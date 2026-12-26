@@ -54,6 +54,7 @@ test("the interaction's label is shown before the list and names it, and each op
 
 /**
  * player/rendering#Options that are a picture and a formula
+ * player/rendering#Options that differ by the alphabet of a letter
  * player/rendering#Options that are powers
  * player/rendering#Options that are roots
  * player/rendering#Option that is a sum in columns
@@ -62,7 +63,7 @@ test("the interaction's label is shown before the list and names it, and each op
 test("an option shows an image by its alternative text, and a formula and a script on one line", async () => {
   const { list } = await placeList(
     itemMarkup(
-      '<p>Pour <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="A">10<sup>2</sup></qti-inline-choice><qti-inline-choice identifier="B">10<sup>−4</sup></qti-inline-choice><qti-inline-choice identifier="C">2<sup>x</sup></qti-inline-choice><qti-inline-choice identifier="D">1<sup>st</sup></qti-inline-choice><qti-inline-choice identifier="X"><img src="cup.png" alt="a full cup"/></qti-inline-choice><qti-inline-choice identifier="Y"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12</mn><mfrac><mn>1</mn><mn>2</mn></mfrac></mrow><annotation encoding="application/x-tex">12\\frac{1}{2}</annotation></semantics></math> ml</qti-inline-choice><qti-inline-choice identifier="Z"><math xmlns="http://www.w3.org/1998/Math/MathML"><mfenced open="[" close=")"><mi>a</mi><mi>b</mi></mfenced></math></qti-inline-choice><qti-inline-choice identifier="S"><math xmlns="http://www.w3.org/1998/Math/MathML"><msqrt><mn>8</mn></msqrt></math></qti-inline-choice><qti-inline-choice identifier="T"><math xmlns="http://www.w3.org/1998/Math/MathML"><mroot><mn>8</mn><mn>3</mn></mroot></math></qti-inline-choice><qti-inline-choice identifier="U"><math xmlns="http://www.w3.org/1998/Math/MathML"><mroot><mn>8</mn><mn>5</mn></mroot></math></qti-inline-choice><qti-inline-choice identifier="V"><math xmlns="http://www.w3.org/1998/Math/MathML"><mstack><mn>424</mn><msrow><mo>+</mo><mn>33</mn></msrow></mstack></math></qti-inline-choice></qti-inline-choice-interaction>.</p>',
+      '<p>Pour <qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="A">10<sup>2</sup></qti-inline-choice><qti-inline-choice identifier="B">10<sup>−4</sup></qti-inline-choice><qti-inline-choice identifier="C">2<sup>x</sup></qti-inline-choice><qti-inline-choice identifier="D">1<sup>st</sup></qti-inline-choice><qti-inline-choice identifier="X"><img src="cup.png" alt="a full cup"/></qti-inline-choice><qti-inline-choice identifier="Y"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>12</mn><mfrac><mn>1</mn><mn>2</mn></mfrac></mrow><annotation encoding="application/x-tex">12\\frac{1}{2}</annotation></semantics></math> ml</qti-inline-choice><qti-inline-choice identifier="Z"><math xmlns="http://www.w3.org/1998/Math/MathML"><mfenced open="[" close=")"><mi>a</mi><mi>b</mi></mfenced></math></qti-inline-choice><qti-inline-choice identifier="S"><math xmlns="http://www.w3.org/1998/Math/MathML"><msqrt><mn>8</mn></msqrt></math></qti-inline-choice><qti-inline-choice identifier="T"><math xmlns="http://www.w3.org/1998/Math/MathML"><mroot><mn>8</mn><mn>3</mn></mroot></math></qti-inline-choice><qti-inline-choice identifier="U"><math xmlns="http://www.w3.org/1998/Math/MathML"><mroot><mn>8</mn><mn>5</mn></mroot></math></qti-inline-choice><qti-inline-choice identifier="V"><math xmlns="http://www.w3.org/1998/Math/MathML"><mstack><mn>424</mn><msrow><mo>+</mo><mn>33</mn></msrow></mstack></math></qti-inline-choice><qti-inline-choice identifier="W"><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>v</mi></math></qti-inline-choice><qti-inline-choice identifier="WW"><math xmlns="http://www.w3.org/1998/Math/MathML"><mi mathvariant="bold">v</mi></math></qti-inline-choice></qti-inline-choice-interaction>.</p>',
       '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>',
     ),
   );
@@ -79,6 +80,25 @@ test("an option shows an image by its alternative text, and a formula and a scri
     "∛8",
     "8^(1/5)",
     "424; +33",
+    "v",
+    "𝐯",
+  ]);
+});
+
+/** player/rendering#Options that are kanji with furigana */
+test("an option gives each annotation of ruby in brackets after its base, in those of the ruby where it has any, and none where the annotation is empty", async () => {
+  const { list } = await placeList(
+    itemMarkup(
+      '<p>これは<qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="A"><ruby>本<rt>ほん</rt></ruby>です</qti-inline-choice><qti-inline-choice identifier="B"><ruby>漢<rt>かん</rt>字<rt>じ</rt></ruby></qti-inline-choice><qti-inline-choice identifier="C"><ruby>月<rp>【</rp><rt>つき</rt><rp>】</rp></ruby></qti-inline-choice><qti-inline-choice identifier="D"><ruby><rb>Mars</rb> <rtc><rt>red</rt></rtc></ruby></qti-inline-choice><qti-inline-choice identifier="E"><ruby>月<rt> </rt></ruby></qti-inline-choice></qti-inline-choice-interaction></p>',
+      '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>',
+    ),
+  );
+  expect([...list.options].slice(1).map(({ text }) => text)).toEqual([
+    "本(ほん)です",
+    "漢(かん)字(じ)",
+    "月【つき】",
+    "Mars (red)",
+    "月",
   ]);
 });
 
@@ -117,6 +137,22 @@ test("read-only, the list is marked aria-readonly and an option picked with the 
   expect(component.response).toEqual(responses.RESPONSE);
   expect(reported).toEqual(new Map());
   expect(list.getAttribute("aria-readonly")).toBe("true");
+});
+
+test("an option picked again, once the host has shown another response in its place, is recorded again", async () => {
+  const { item, list, reported } = await placeList(moons());
+  list.focus();
+  await userEvent.keyboard("o");
+  expect(reported.get("RESPONSE")).toEqual({ base: { identifier: "X" } });
+  reported.clear();
+  item.responses = {
+    ["RESPONSE" as ResponseId]: { base: { identifier: "Y" } },
+  };
+  await item.updateComplete;
+  await expect.poll(() => list.value).toBe("Y");
+  await userEvent.keyboard("o");
+  expect(list.value).toBe("X");
+  expect(reported.get("RESPONSE")).toEqual({ base: { identifier: "X" } });
 });
 
 test("the first option shows the interaction's data-prompt, and the list the response recorded", async () => {

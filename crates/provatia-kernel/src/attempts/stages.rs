@@ -150,8 +150,7 @@ pub(crate) async fn apply(
     // with the replacements of the rescorings up to the latest when it
     // started.
     let content = Arc::clone(&attempt.record.content);
-    let presented = attempt.presented();
-    let before = attempt.item_sessions();
+    let before = attempt.before_change();
     if let Err(rejection) = attempt.session.stage(
         &attempt.record.content,
         timestamp(now),
@@ -198,8 +197,7 @@ pub(crate) async fn apply(
         .await?;
     attempt.record.end_wait();
     // A stage of no items ends the section, and the test when nothing follows.
-    let change = (presented.as_slice(), &before);
-    completion::write(transaction, &mut attempt, EventActor::Kernel, change).await?;
+    completion::write(transaction, &mut attempt, EventActor::Kernel, &before).await?;
     Ok(Applied::Taken)
 }
 
@@ -228,8 +226,7 @@ pub(crate) async fn cut_short(
     if !awaited {
         return Ok(());
     }
-    let presented = attempt.presented();
-    let before = attempt.item_sessions();
+    let before = attempt.before_change();
     attempt
         .session
         .no_stage(
@@ -245,8 +242,7 @@ pub(crate) async fn cut_short(
         })?;
     attempt.record.sections_cut_short.push(section);
     attempt.record.end_wait();
-    let change = (presented.as_slice(), &before);
-    completion::write(transaction, &mut attempt, EventActor::Kernel, change).await
+    completion::write(transaction, &mut attempt, EventActor::Kernel, &before).await
 }
 
 /// Records on the trail of the attempt `attempt`, as the kernel at `at`,
@@ -269,27 +265,6 @@ pub(crate) async fn record_failure(
     )
     .await?;
     Ok(())
-}
-
-/// The outcome variables `stage` reports, of the test and of items, or
-/// `None` when one is not in the binding's form. A variable an engine
-/// reports twice for an item has the later value.
-fn stage_outcomes(stage: &Stage) -> Option<StageOutcomes> {
-    let mut outcomes = StageOutcomes {
-        test: outcome_values(&stage.outcomes)?,
-        ..StageOutcomes::default()
-    };
-    for (item, reported) in &stage.item_outcomes {
-        let item = item.parse().ok()?;
-        let of_item = outcomes.items.entry(item).or_default();
-        of_item.extend(outcome_values(reported)?);
-    }
-    Some(outcomes)
-}
-
-/// What becomes of a stage the section cannot take for `reason`.
-fn unacceptable(reason: &str) -> Applied {
-    Applied::Unacceptable(reason.to_owned())
 }
 
 /// Queues End Session, of `tenant`, for the engine sessions `attempts` hold
@@ -327,6 +302,27 @@ pub(super) async fn end_sessions(
         calls::insert(transaction, tenant, call).await?;
     }
     Ok(())
+}
+
+/// The outcome variables `stage` reports, of the test and of items, or
+/// `None` when one is not in the binding's form. A variable an engine
+/// reports twice for an item has the later value.
+fn stage_outcomes(stage: &Stage) -> Option<StageOutcomes> {
+    let mut outcomes = StageOutcomes {
+        test: outcome_values(&stage.outcomes)?,
+        ..StageOutcomes::default()
+    };
+    for (item, reported) in &stage.item_outcomes {
+        let item = item.parse().ok()?;
+        let of_item = outcomes.items.entry(item).or_default();
+        of_item.extend(outcome_values(reported)?);
+    }
+    Some(outcomes)
+}
+
+/// What becomes of a stage the section cannot take for `reason`.
+fn unacceptable(reason: &str) -> Applied {
+    Applied::Unacceptable(reason.to_owned())
 }
 
 /// An engine session that receives no further results, with its delivery

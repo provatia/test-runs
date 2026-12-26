@@ -14,7 +14,15 @@ import {
   InteractionElement,
 } from "./interaction-element.js";
 import { LABEL_STYLES } from "./label-styles.js";
+import { Room } from "./room.js";
 import { slottedContent } from "./slotted.js";
+
+/**
+ * An order interaction whose author asks for its choices side by side: a class
+ * of an orientation goes before the attribute (INT-154).
+ */
+const HORIZONTAL =
+  '.qti-orientation-horizontal, [orientation="horizontal"]:not(.qti-orientation-vertical)';
 
 /** The lists of the order interaction: the candidate's order and the rest. */
 type List = "answer" | "choices";
@@ -38,9 +46,13 @@ interface DropPlace {
  * counterpart in the choice's new list, in the choice's new place. The
  * response is the order, NULL until the candidate first moves a choice
  * when every choice is ordered, since the order shown first is not the
- * candidate's. The rows of a list always run down the page: `orientation`,
- * which QTI 3.0.1 calls a hint to rendering systems, is not followed, so
- * that the controls up and down keep their meaning.
+ * candidate's.
+ *
+ * Of the class `qti-orientation-horizontal`, or of the `orientation` of that
+ * name without a class of one, the choices of each list stand side by side
+ * while all have {@link Room} on one line, and the controls that move a choice
+ * are named for the sides they move it to. Elsewhere they stand one under
+ * another.
  *
  * The classes of the QTI 3 shared vocabulary label the places of the
  * candidate's order, and place the second list on the side
@@ -148,6 +160,39 @@ class ProvatiaOrderInteraction extends InteractionElement {
         flex-wrap: wrap;
         gap: var(--provatia-semantic-space-gap-small);
       }
+      /* Side by side, as wide as one another, and none narrower than its
+         longest word beside its handle, by which they are seen to have no
+         room. */
+      .across :is(ol, ul) {
+        display: flex;
+      }
+      .across li {
+        display: grid;
+        flex: 1 1 0;
+        grid-template-columns: auto auto 1fr;
+        grid-template-rows: 1fr auto;
+        column-gap: 0;
+        min-inline-size: min-content;
+      }
+      /* Its dots, which begin at 6 of the 20 units of the icon, begin where the
+         buttons below them do. */
+      .across .grip {
+        margin-inline: calc(-0.3 * var(--provatia-semantic-size-icon)) auto;
+      }
+      .across .choice-label {
+        margin-inline-end: var(--provatia-semantic-space-gap-small);
+      }
+      .across .content {
+        grid-column: 3;
+        min-width: min-content;
+        overflow-wrap: normal;
+      }
+      .across .moves {
+        grid-column: 1 / -1;
+      }
+      .across .provatia-button {
+        padding-inline: var(--provatia-semantic-space-gap-small);
+      }
     `,
   ];
 
@@ -160,6 +205,8 @@ class ProvatiaOrderInteraction extends InteractionElement {
   #dragged: string | undefined;
   /** Where the dragged choice would be dropped, if anywhere. */
   #target: DropPlace | undefined;
+  /** The room of the choices side by side, where the content asks for it. */
+  #room: Room | undefined;
 
   protected override renderContent(): void {
     const choices = [...this.interaction.children].filter(
@@ -172,6 +219,9 @@ class ProvatiaOrderInteraction extends InteractionElement {
     this.#places = new Map(
       this.#choices.map((identifier, place) => [identifier, place]),
     );
+    if (this.interaction.matches(HORIZONTAL)) {
+      this.#room = new Room(this, "ol, ul");
+    }
     this.replaceChildren(
       ...this.promptContent(),
       ...choices.map((choice, index) => {
@@ -207,6 +257,31 @@ class ProvatiaOrderInteraction extends InteractionElement {
   /** Whether the candidate orders a subset of the choices. */
   get #isSubset(): boolean {
     return this.interaction.hasAttribute("min-choices");
+  }
+
+  /** Whether the choices of a list stand side by side. */
+  get #isAcross(): boolean {
+    return this.#room?.isEnough ?? false;
+  }
+
+  /** Whether the text runs from right to left. */
+  get #isRightToLeft(): boolean {
+    return getComputedStyle(this).direction === "rtl";
+  }
+
+  /**
+   * The words of the interface, by which the controls that move a choice up and
+   * down name the sides they move it to where the choices stand side by side.
+   */
+  get #strings() {
+    const strings = this.locale.strings.order;
+    if (!this.#isAcross) {
+      return strings;
+    }
+    const { left, right } = strings;
+    return this.#isRightToLeft
+      ? { ...strings, up: right, down: left }
+      : { ...strings, up: left, down: right };
   }
 
   /** Whether the order holds as many choices as it may. */
@@ -258,8 +333,8 @@ class ProvatiaOrderInteraction extends InteractionElement {
 
   /**
    * The place of a list at `point`: before the row under the pointer, or
-   * after it from its lower half on, and after the last row elsewhere in
-   * the list.
+   * after it from its lower half on, or its further half where the rows stand
+   * side by side, and after the last row elsewhere in the list.
    */
   #placeAt(point: DragPoint): DropPlace | undefined {
     for (const element of point.stack) {
@@ -269,13 +344,17 @@ class ProvatiaOrderInteraction extends InteractionElement {
       }
       const row = element.closest<HTMLElement>("li");
       const rows = [...list.querySelectorAll(":scope > li")];
-      const box = row?.getBoundingClientRect();
+      if (row === null) {
+        return { list: list.dataset["list"] as List, index: rows.length };
+      }
+      const { height, left, top, width } = row.getBoundingClientRect();
+      const isRight = point.x > left + width / 2;
+      const isPast = this.#isAcross
+        ? isRight !== this.#isRightToLeft
+        : point.y > top + height / 2;
       return {
         list: list.dataset["list"] as List,
-        index:
-          row === null || box === undefined
-            ? rows.length
-            : rows.indexOf(row) + (point.y > box.top + box.height / 2 ? 1 : 0),
+        index: rows.indexOf(row) + (isPast ? 1 : 0),
       };
     }
     return undefined;
@@ -322,7 +401,7 @@ class ProvatiaOrderInteraction extends InteractionElement {
 
   /** The row of `identifier` in the list `list`, at `index` of it. */
   #row(identifier: string, list: List, index: number, count: number) {
-    const strings = this.locale.strings.order;
+    const strings = this.#strings;
     const choice = this.#places.get(identifier) ?? -1;
     const content = `content-${String(choice)}`;
     const element = this.#elements[choice];
@@ -429,7 +508,7 @@ class ProvatiaOrderInteraction extends InteractionElement {
     const ordered = new Set(order);
     const rest = this.#choices.filter((choice) => !ordered.has(choice));
     return html` ${this.promptTemplate()}
-      <div class="layout">
+      <div class=${this.#isAcross ? "layout across" : "layout"}>
         <div class="list">
           ${
             this.#isSubset

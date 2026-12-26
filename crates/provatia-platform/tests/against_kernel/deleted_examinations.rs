@@ -201,9 +201,11 @@ async fn a_deletion_repeated_after_a_failed_commit_is_made_once() {
     admitted_and_closed(&published).await;
     let administrator = administrator(&published).await;
     let database = &published.instance.database;
-    database.fail_commits_writing("examinations").await;
+    database.fail_commits_writing("examination_deletions").await;
     let failed = delete(&published, &administrator).await;
-    database.allow_commits_writing("examinations").await;
+    database
+        .allow_commits_writing("examination_deletions")
+        .await;
     assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(recorded(&published).await, (Vec::new(), 0));
 
@@ -223,9 +225,11 @@ async fn a_deletion_that_is_not_repeated_is_recorded_once_the_delivery_is_gone()
     admitted_and_closed(&published).await;
     let administrator = administrator(&published).await;
     let database = &published.instance.database;
-    database.fail_commits_writing("examinations").await;
+    database.fail_commits_writing("examination_deletions").await;
     let failed = delete(&published, &administrator).await;
-    database.allow_commits_writing("examinations").await;
+    database
+        .allow_commits_writing("examination_deletions")
+        .await;
     assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
     assert_ne!(rows(&published).await, 0);
 

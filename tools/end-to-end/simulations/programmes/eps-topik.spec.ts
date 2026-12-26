@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { checkAnswers } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectResult } from "../../steps/candidate.ts";
@@ -13,16 +13,12 @@ import {
   option,
   publishExamination,
   question,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { kindsOfPackage, take } from "../../steps/take.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
-import { admissionRuns } from "../steps/delivery.ts";
 import { detailsRun, expectOptions } from "../steps/question-screen.ts";
 import { resultLaterRun } from "../steps/results.ts";
-import { Runs } from "../steps/runs.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { test } from "../steps/runs.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -89,8 +85,8 @@ async function endFromTheLast(page: Page): Promise<void> {
 
 test("a candidate of EPS-TOPIK answers Reading, waits for each recording of Listening to play twice and move on, and the results are released later, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("eps-topik");
   const options = {
     programme: "eps-topik",
     test: "EPS-TOPIK",
@@ -256,9 +252,4 @@ test("a candidate of EPS-TOPIK answers Reading, waits for each recording of List
       ),
     ).toHaveCount(1);
   });
-  await admissionRuns(runs, browser, {
-    programme: "eps-topik",
-    test: "EPS-TOPIK",
-  });
-  runs.write();
 });

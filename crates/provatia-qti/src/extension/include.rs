@@ -135,21 +135,17 @@ impl<T> Include<T> {
             }
         }
         let mut has_fallback = false;
-        let content = element
-            .content
-            .iter()
-            .map(|node| match node {
-                Node::Text { text, .. } => Ok(IncludeNode::Text(text.clone())),
-                Node::Element(child) if is_fallback(&child.name) && !has_fallback => {
-                    has_fallback = true;
-                    Fallback::read(reporter, child, read).map(IncludeNode::Fallback)
-                }
-                Node::Element(child) if !is_xinclude(&child.name) => Ok(IncludeNode::Element(
-                    ExtensionElement::read(reporter, child),
-                )),
-                Node::Element(child) => read::not_allowed(reporter, child, element),
-            })
-            .collect();
+        let content = read::all(element.content.iter().map(|node| match node {
+            Node::Text { text, .. } => Ok(IncludeNode::Text(text.clone())),
+            Node::Element(child) if is_fallback(&child.name) && !has_fallback => {
+                has_fallback = true;
+                Fallback::read(reporter, child, read).map(IncludeNode::Fallback)
+            }
+            Node::Element(child) if !is_xinclude(&child.name) => Ok(IncludeNode::Element(
+                ExtensionElement::read(reporter, child),
+            )),
+            Node::Element(child) => read::not_allowed(reporter, child, element),
+        }));
         Ok(Self {
             href: href?,
             parse: parse?,
@@ -157,7 +153,7 @@ impl<T> Include<T> {
             accept: accept?,
             accept_language: accept_language?,
             extensions,
-            content: read::all(content)?,
+            content: content?,
         })
     }
 
@@ -252,10 +248,8 @@ impl<T> Fallback<T> {
     fn read(reporter: &mut Reporter, element: &Element, read: ReadFallback<'_, T>) -> Read<Self> {
         let extensions =
             Attributes::new(element).finish_with_namespaced_extensions(reporter, XINCLUDE);
-        let content = element
-            .content
-            .iter()
-            .map(|node| match node {
+        let content = read::all(element.content.iter().map(|node| {
+            match node {
                 Node::Text { text, .. } => Ok(FallbackNode::Text(text.clone())),
                 Node::Element(child) if is_include(&child.name) => {
                     Include::read(reporter, child, read)
@@ -273,11 +267,11 @@ impl<T> Fallback<T> {
                         reporter, child,
                     ))),
                 },
-            })
-            .collect();
+            }
+        }));
         Ok(Self {
             extensions,
-            content: read::all(content)?,
+            content: content?,
         })
     }
 }

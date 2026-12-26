@@ -46,7 +46,7 @@ pub use self::settings::ExaminationSettings;
 pub(crate) use self::settings::{
     Admission, DeviceCheck, ExaminationTitle, MAX_TITLE_CHARACTERS, ResultsReleased, SolutionsShown,
 };
-pub use self::storage::delete;
+use self::storage::delete;
 pub use self::storage::insert;
 pub use self::storage::list_by_delivery;
 pub use self::storage::load;

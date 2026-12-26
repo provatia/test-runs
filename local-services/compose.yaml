@@ -37,14 +37,16 @@ services:
     image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
     # weed mini serves S3 on port 8333 with no credential configured, so
     # every S3 operation is permitted without authentication (SeaweedFS
-    # wiki, "S3-Credentials"). The image keeps its data in an anonymous
-    # volume at /data, which down --volumes deletes. Each bucket takes a
-    # volume of its own, and without -volume.max weed mini allows as many as
-    # the free disk space holds volumes of 128 MB, so that a write to a new
-    # bucket past them answers 500; the kernel's tests create a bucket for
-    # each test. A volume takes disk space only as it is written, since
-    # -master.volumePreallocate is off.
-    command: mini -dir=/data -volume.max=1000
+    # wiki, "S3-Credentials"). Each bucket takes a volume of SeaweedFS's own,
+    # and without -volume.max weed mini allows as many as the free disk space
+    # holds volumes of 128 MB, so that a write to a new bucket past them
+    # answers 500; the kernel's tests create a bucket for each test. A volume
+    # takes disk space only as it is written, since -master.volumePreallocate
+    # is off. Without -master.telemetry=false, a store of 10 GiB reports its
+    # statistics to the maker of SeaweedFS.
+    command: mini -dir=/data -volume.max=1000 -master.telemetry=false
+    volumes:
+      - seaweedfs:/data
     ports:
       - 127.0.0.1:8334:8333
     healthcheck:
@@ -59,5 +61,8 @@ services:
       interval: 2s
       retries: 15
 
+# Each volume that an image declares, by a name: the next `up` after `down`
+# finds none that has no name.
 volumes:
   postgres:
+  seaweedfs:

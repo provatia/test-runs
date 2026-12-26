@@ -175,6 +175,7 @@ async fn a_file_of_a_taken_response_is_downloaded_by_its_marker_alone() {
     let downloaded = ask(&published, &first, (Method::GET, &path), None).await;
 
     assert_eq!(file["mime"], "image/png");
+    assert_eq!(file["extension"], "png");
     assert_eq!(downloaded.status(), StatusCode::OK);
     assert_eq!(downloaded.headers()[CONTENT_TYPE], "image/png");
     assert_eq!(downloaded.headers()[CONTENT_DISPOSITION], "attachment");

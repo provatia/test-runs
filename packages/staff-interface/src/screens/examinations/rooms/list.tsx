@@ -1,7 +1,9 @@
 /**
  * The rooms of an examination: how many candidates sit in each, who watches
- * over it, and when its candidates may start. A room nobody watches over
- * stands out before the day, on which nobody there could let a candidate in.
+ * over it, and when its candidates may start. A room that nobody is assigned
+ * to itself stands out before the day, on which nobody there may be able to
+ * let a candidate in: whoever created the examination is assigned to every
+ * room, wherever they are.
  */
 import "./rooms.css";
 import type { ExaminationInFull, StaffMember } from "@provatia/platform-client";
@@ -17,7 +19,7 @@ import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import { shownWindow } from "../../../time/shown.ts";
 import type { Reach } from "../reach.ts";
-import { roomsOf, shownHours } from "./rooms.ts";
+import { assignedToWhole, roomsOf, shownHours } from "./rooms.ts";
 
 /**
  * The rooms of the examination `id`, for `me`, who may change it; the staff
@@ -56,6 +58,9 @@ export function RoomsScreen({
     );
   }
   const rooms = roomsOf(examination, members.entries);
+  const everywhere = assignedToWhole(members.entries, id);
+  const namesOf = (staff: readonly StaffMember[]) =>
+    names.format(staff.map((each) => staffMemberName(each, strings)));
   const placed = rooms.reduce((sum, { candidates }) => sum + candidates, 0);
   const without = examination.entries - placed;
   return (
@@ -74,6 +79,9 @@ export function RoomsScreen({
         <p>
           <Highlight>{words.withoutRoom(without)}</Highlight>
         </p>
+      ) : null}
+      {everywhere.length > 0 && rooms.length > 0 ? (
+        <p>{words.watchEverywhere(namesOf(everywhere))}</p>
       ) : null}
       {rooms.length === 0 ? (
         <p>{words.none}</p>
@@ -95,11 +103,7 @@ export function RoomsScreen({
               >
                 {words.candidates(room.candidates)}
                 {!seesStaff ? null : room.staff.length > 0 ? (
-                  `, ${words.watchedBy(
-                    names.format(
-                      room.staff.map((each) => staffMemberName(each, strings)),
-                    ),
-                  )}`
+                  `, ${words.watchedBy(namesOf(room.staff))}`
                 ) : room.candidates === 0 ? (
                   `, ${words.unwatched}`
                 ) : (

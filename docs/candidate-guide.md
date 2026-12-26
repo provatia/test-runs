@@ -125,7 +125,7 @@ Enter the same code again once your result is released. Until then: "The results
 | To | Press |
 |---|---|
 | See each question with your answer | **See my answers**, or **See the answers and explanations**, then **Back to the result** |
-| Get your score report | **Open the score report**, then **Download the PDF** or **Print** |
+| Get your score report, a PDF to print or to send | **Download the score report**. On the exam computer it may say to do so in your own browser |
 | See the score board | **Open the score board**. It shows your entry number and scores, never your name |
 
 Where the examination issues score reports, yours is issued once your result is final. An examination ended for you has none.
@@ -134,7 +134,7 @@ Where the examination issues score reports, yours is issued once your result is 
 
 For anyone shown a score report, such as a school or an employer.
 
-1. Scan the report's QR code, or open the **Report page** printed on it. Or open the page **Check a score report** of the organisation that issued it, and type the **Report number**: 16 letters and digits. Press **Check**.
+1. Scan the report's QR code, or open the address printed beside it as "Report page". Or open the page **Check a score report** of the organisation that issued it, and type the **Report number**: 16 letters and digits. Press **Check**.
 2. "This report is issued, and shows the following." Compare the name and scores with the paper.
 
 "This report was withdrawn on …" means it no longer holds, and "No report has this number." that the number is wrong.

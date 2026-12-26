@@ -382,6 +382,23 @@ function cardsFollow(shown: HTMLElement): HTMLElement {
 }
 
 /**
+ * The text of `shown`, a term, without the annotations of a ruby in it, whose
+ * text follows the ruby for a screen reader and is taken there.
+ */
+function termOf(shown: HTMLElement): string {
+  const texts = document.createNodeIterator(shown, NodeFilter.SHOW_TEXT);
+  let term = "";
+  for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+    const annotation = text.parentElement?.closest("rp, rt, rtc");
+    // The ruby around a term that is an annotation itself is not in it.
+    if (!shown.contains(annotation?.closest("ruby") ?? null)) {
+      term += text.textContent ?? "";
+    }
+  }
+  return term.replaceAll(/\s+/g, " ").trim();
+}
+
+/**
  * Presents `card`, of `support`, at `shown`, adding what is to be inserted
  * there to `nodes`: a long description as the description of `shown` to
  * assistive technology, shown after it only where the PNP document gives
@@ -423,7 +440,7 @@ function presentCard(
     // The term keeps the language of the content, within a label in the
     // locale's (WCAG 2.2 success criterion 3.1.2), and the direction of it.
     const term = document.createElement("bdi");
-    term.textContent = shown.textContent.replaceAll(/\s+/g, " ").trim();
+    term.textContent = termOf(shown);
     term.lang = languageOf(shown) ?? "";
     if (term.lang) {
       term.dir = directionOf(term.lang);

@@ -30,7 +30,6 @@ use utoipa::ToSchema;
 use crate::api::kernel;
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::database::{directory_transaction, organization_transaction};
-use crate::examinations::entries::AdmittedAttempt;
 use crate::examinations::offered_test::described_scoring;
 use crate::examinations::{self, Examination, ExaminationState};
 use crate::id::{ExaminationId, OrganizationId};
@@ -300,25 +299,10 @@ impl Board {
     /// holds now of its rows: none, past the last.
     async fn read_page(&self, state: &ApiState, page: usize) -> Result<Bytes, ApiError> {
         let rows = self.rows.chunks(ROWS_A_PAGE).nth(page - 1).unwrap_or(&[]);
-        let admitted: Vec<AdmittedAttempt> = rows
-            .iter()
-            .map(|(_, attempt)| AdmittedAttempt {
-                id: attempt.clone(),
-                started_at: time::OffsetDateTime::UNIX_EPOCH,
-                completed: true,
-                chosen: None,
-                terminated: false,
-                not_rescored: false,
-            })
-            .collect();
+        let shown: Vec<AttemptId> = rows.iter().map(|(_, attempt)| attempt.clone()).collect();
         let reader = (state, &self.client);
-        let (mut held, versions) = results::read_described(
-            reader,
-            self.organization,
-            &self.examination,
-            admitted.iter(),
-        )
-        .await?;
+        let (mut held, versions) =
+            results::read_described(reader, self.organization, &self.examination, &shown).await?;
         let mut read = outcomes_for_candidates(&self.description);
         read.truncate(MAX_OUTCOMES_READ);
         // That of every value under the heading, or none where two versions

@@ -6,9 +6,10 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::instance::{Answer, wait_for_locks};
-use crate::release_at_completion::{read_results, read_review};
+use crate::release_at_completion::{answer, chosen, read_results, reviewed_item};
 use crate::support::{
-    Published, end, examination_members, examination_with_entries, open_window, taken_attempt,
+    Published, end, examination_members, examination_with_entries, open_window,
+    planets_with_solutions, taken_attempt,
 };
 
 /// The members of a practice examination open now.
@@ -139,18 +140,18 @@ async fn an_invigilator_gives_a_practice_examination_neither_admission_nor_solut
 /// platform/examinations#Practice examination with solutions of an author
 #[tokio::test]
 async fn an_author_s_practice_examination_shows_its_solutions_as_each_attempt_ends() {
-    let files = provatia_service_testing::content::files();
+    let files = planets_with_solutions();
     let published = Published::of_members((&files, 1), &with_solutions()).await;
     let entry_token = published.enter(published.entry()).await;
     let (token, attempt) = taken_attempt(&published, &entry_token).await;
+    answer(&token, &attempt, "I1", "ChoiceA").await;
 
     end(&token, &attempt).await;
 
     read_results(&published, &entry_token).await;
-    let review = read_review(&published, &entry_token, &attempt).await;
     assert_eq!(
-        review["review_policy"], "responses_and_solutions",
-        "{review}"
+        reviewed_item(&published, &entry_token, &attempt).await,
+        (chosen("ChoiceA"), Some(chosen("ChoiceB")))
     );
 }
 

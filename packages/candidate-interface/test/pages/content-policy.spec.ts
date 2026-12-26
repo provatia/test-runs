@@ -20,11 +20,7 @@ test("a page of another origin cannot show the entry page in a frame", async ({
   page,
   baseURL,
 }) => {
-  await expectNoFrameOf(
-    page,
-    `${baseURL ?? ""}/candidate/`,
-    "provatia-candidate",
-  );
+  await expectNoFrameOf(page, `${baseURL ?? ""}/candidate/`);
 });
 
 test("a script of another origin the entry page is made to load is blocked", async ({

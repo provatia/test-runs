@@ -8,8 +8,8 @@ import { choiceName } from "./text-alternative.js";
 export interface Associable {
   readonly element: Element;
   readonly identifier: string;
-  /** What a message calls it. */
-  readonly name: string;
+  /** What a message calls it, asked late: what names a formula loads later. */
+  readonly name: () => string;
   /** The most associations it takes part in, 0 for no limit. */
   readonly matchMax: number;
   /** The identifiers it may be associated with, where it names any. */
@@ -28,10 +28,11 @@ interface AssociationRules {
   readonly most: number;
 }
 
-/** `element`, a choice that messages call `name`, as an associable choice. */
+/** `element`, a choice of `host` that messages call `name`, as an associable. */
 export function associable(
+  host: InteractionElement,
   element: Element,
-  name: string = choiceName(element),
+  name = () => choiceName(element, host),
 ): Associable {
   return {
     element,
@@ -198,11 +199,11 @@ export class Associations {
     return ({ language, strings }) => {
       const partners = this.#partners.get(identifier);
       return strings.association.matched(
-        name,
+        name(),
         new Intl.ListFormat(language).format(
           this.#choices
             .filter((choice) => partners?.has(choice.identifier))
-            .map((choice) => `“${choice.name}”`),
+            .map((choice) => `“${choice.name()}”`),
         ),
       );
     };

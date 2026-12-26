@@ -185,12 +185,21 @@ export const ENGLISH = {
         : `You can take it ${String(left)} more times, with the same code.`,
     unavailable:
       "Your answers could not be opened. Try again in a moment. If this lasts, check your network.",
-    report: "Open the score report",
+    report: "Download the score report",
+    /** The name of the file it is saved as, without its extension. */
+    reportFile: (number: string) => `Score report ${number}`,
     reportPending: "A score report is issued once this result is final.",
     noReport:
       "No score report is issued for this result: your examination was ended for you.",
-    reportUnavailable:
-      "The score report could not be opened. Try again in a moment. If this lasts, check your network.",
+    reportUnprintable:
+      "The score report holds letters that cannot be printed. Ask whoever gave you the code to have them written in Latin letters.",
+    reportWithdrawn:
+      "This score report was withdrawn. Enter the same code again to see your result as it is now.",
+    reportFailed:
+      "The score report could not be downloaded. Try again in a moment. If this lasts, check your network.",
+    /** In Safe Exam Browser. */
+    reportElsewhere:
+      "Download the score report in your own browser, with the same code.",
   },
   review: {
     title: "Your answers",

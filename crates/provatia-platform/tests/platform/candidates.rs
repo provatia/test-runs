@@ -8,6 +8,7 @@ use reqwest::header::LOCATION;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use crate::examinations::invalid_fields;
 use crate::instance::{Answer, Instance, SendChecked};
 use crate::support::{KERNEL, audit_trail, published_entries, signed_in, staff_member_id};
 
@@ -361,7 +362,7 @@ async fn access_needs_are_written_into_the_document_and_told_in_no_record() {
         .patch(
             &path,
             &session,
-            &json!({ "access_needs": needs(json!({})) }),
+            &json!({ "access_needs": { "more_time": null } }),
         )
         .await;
 
@@ -425,6 +426,89 @@ async fn access_needs_are_written_into_the_document_and_told_in_no_record() {
     }
 }
 
+/// services/api-conventions#One member of an object
+#[tokio::test]
+async fn a_change_of_one_need_keeps_the_others() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    let created: Value = create_budi(&instance, &session).await.json();
+    let path = format!(
+        "/v1/candidate-records/{}",
+        created["id"].as_str().expect("an identifier")
+    );
+    let half = json!({ "kind": "multiplier", "multiplier": 1.5 });
+    let minutes = json!({ "kind": "minutes", "minutes": 30 });
+    for (change, held) in [
+        (json!({ "more_time": half }), json!({ "more_time": half })),
+        (
+            json!({ "breaks": true }),
+            json!({ "more_time": half, "breaks": true }),
+        ),
+        (
+            json!({ "more_time": minutes }),
+            json!({ "more_time": minutes, "breaks": true }),
+        ),
+        (
+            json!({ "more_time": { "minutes": 45 } }),
+            json!({ "more_time": { "kind": "minutes", "minutes": 45 }, "breaks": true }),
+        ),
+        (json!({ "more_time": null }), json!({ "breaks": true })),
+    ] {
+        let changed = instance
+            .patch(&path, &session, &json!({ "access_needs": change }))
+            .await;
+        assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+        assert_eq!(
+            changed.json::<Value>()["access_needs"],
+            needs(held),
+            "{change}"
+        );
+    }
+}
+
+/// platform/candidates#Time of another kind
+#[tokio::test]
+async fn a_time_takes_the_member_of_its_kind_alone_and_another_kind_takes_its_place() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    let created: Value = create_budi(&instance, &session).await.json();
+    let path = format!(
+        "/v1/candidate-records/{}",
+        created["id"].as_str().expect("an identifier")
+    );
+    let change = async |time: &Value| {
+        let change = json!({ "access_needs": { "more_time": time } });
+        instance.patch(&path, &session, &change).await
+    };
+    let half = json!({ "kind": "multiplier", "multiplier": 1.5 });
+    assert_eq!(change(&half).await.status(), StatusCode::OK);
+    for (time, member) in [
+        (json!({ "minutes": 30 }), "minutes"),
+        (json!({ "kind": "multiplier", "minutes": 30 }), "minutes"),
+        (
+            json!({ "kind": "minutes", "minutes": 30, "multiplier": 2 }),
+            "multiplier",
+        ),
+        (json!({ "kind": "unlimited", "minutes": 30 }), "minutes"),
+        (json!({ "kind": "minutes" }), "minutes"),
+    ] {
+        let refused = change(&time).await;
+        let field = format!("/access_needs/more_time/{member}");
+        assert_eq!(invalid_fields(&refused), [field], "{time}");
+    }
+    let held = instance.read(&path, &session).await;
+    assert_eq!(held["access_needs"]["more_time"], half);
+
+    for time in [
+        json!({ "kind": "minutes", "minutes": 30 }),
+        json!({ "kind": "unlimited" }),
+        half,
+    ] {
+        let changed = change(&time).await;
+        assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+        let changed: Value = changed.json();
+        assert_eq!(changed["access_needs"]["more_time"], time);
+    }
+}
+
 /// platform/candidates#Needs and a document in one change
 #[tokio::test]
 async fn access_needs_at_fault_are_refused_at_their_place_and_change_nothing() {
@@ -456,8 +540,12 @@ async fn access_needs_at_fault_are_refused_at_their_place_and_change_nothing() {
             "/access_needs/active/0/support",
         ),
         (
-            json!({ "access_needs": { "breaks": true, "interface_languages": [], "active": [] } }),
+            json!({ "access_needs": { "breaks": true, "offered": null } }),
             "/access_needs/offered",
+        ),
+        (
+            json!({ "access_needs": { "breaks": true, "interface_languages": vec!["id"; 21], "active": [], "offered": [] } }),
+            "/access_needs/interface_languages",
         ),
     ] {
         let refused = instance.patch(&path, &session, &change).await;

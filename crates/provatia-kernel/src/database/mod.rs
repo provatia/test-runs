@@ -6,11 +6,9 @@ pub(crate) mod notifications;
 pub mod schema;
 
 use std::ops::{Deref, DerefMut};
-use std::sync::{Arc, LazyLock};
-use std::time::Instant;
+use std::sync::Arc;
 use std::{fmt, iter};
 
-use opentelemetry::metrics::Histogram;
 use opentelemetry::trace::{SpanKind, Status, TraceContextExt, Tracer};
 use opentelemetry::{Context, KeyValue, global};
 use provatia_service::telemetry::SCOPE;
@@ -40,36 +38,12 @@ use crate::id::TenantId;
 /// connection for one statement. The number is chosen, not measured.
 const DIRECTORY_POOL_SIZE: u32 = 4;
 
-/// The duration of each transaction, by database, role, and outcome.
-static TRANSACTION_DURATION: LazyLock<Histogram<f64>> = LazyLock::new(|| {
-    global::meter(SCOPE)
-        .f64_histogram("provatia.db.transaction.duration")
-        .with_unit("s")
-        .with_description("Duration of database transactions")
-        .build()
-});
-
 /// A configured database: a pool of connections to it, and what the instance
 /// keeps of it whichever pool reaches it. Copies share both.
 #[derive(Clone, Debug)]
 pub struct Database {
     pool: PgPool,
     shared: Arc<Shared>,
-}
-
-/// What an instance keeps of a database once.
-#[derive(Debug)]
-struct Shared {
-    /// Sends the notifications of the changes committed on it.
-    outbox: Outbox<Subject>,
-    /// The requests waiting for those changes.
-    waiting: Arc<Waiting<Subject>>,
-    /// Notified as a transaction that queued a call to a CAT engine
-    /// commits.
-    queued: Notify,
-    /// Held by the waiting request that applies a time limit overdue, one
-    /// at a time.
-    overdue_turns: Semaphore,
 }
 
 impl Database {
@@ -146,7 +120,6 @@ impl Databases {
         self.with_names().map(|(_, database)| database)
     }
 
-    /// The database with this name.
     #[must_use]
     pub(crate) fn named(&self, name: &DatabaseName) -> Option<&Database> {
         self.with_names()
@@ -277,6 +250,35 @@ pub struct Transaction {
 }
 
 impl Transaction {
+    /// Notifies a change to `subject` once the transaction commits, and not
+    /// if it does not.
+    pub(crate) fn notify_after_commit(&mut self, subject: Subject) {
+        self.notifications.push(subject);
+    }
+
+    /// Has the instance's worker of the calls to CAT engines look for one to
+    /// claim once the transaction, which queued one, commits. The workers of
+    /// the others find it at their next look, should this one have enough to
+    /// do.
+    pub(crate) fn wake_worker_after_commit(&mut self) {
+        self.queued = true;
+    }
+
+    /// Commits the transaction and, once it has committed, sends the
+    /// notifications it gathered. A commit that gathered some runs to its
+    /// end though the request that made it is dropped, as when its client
+    /// leaves: a change committed unannounced would wake no waiting request.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error when the commit fails.
+    pub async fn commit(self) -> Result<(), sqlx::Error> {
+        if self.notifications.is_empty() {
+            return self.commit_and_notify().await;
+        }
+        uninterrupted(self.commit_and_notify()).await
+    }
+
     /// Opens a transaction on `database` by `beginning`, which takes `role`
     /// and names `tenant`, if given, in the setting `provatia.tenant`, in one
     /// round trip.
@@ -314,35 +316,6 @@ impl Transaction {
         })
     }
 
-    /// Notifies a change to `subject` once the transaction commits, and not
-    /// if it does not.
-    pub(crate) fn notify_after_commit(&mut self, subject: Subject) {
-        self.notifications.push(subject);
-    }
-
-    /// Has the instance's worker of the calls to CAT engines look for one to
-    /// claim once the transaction, which queued one, commits. The workers of
-    /// the others find it at their next look, should this one have enough to
-    /// do.
-    pub(crate) fn wake_worker_after_commit(&mut self) {
-        self.queued = true;
-    }
-
-    /// Commits the transaction and, once it has committed, sends the
-    /// notifications it gathered. A commit that gathered some runs to its
-    /// end though the request that made it is dropped, as when its client
-    /// leaves: a change committed unannounced would wake no waiting request.
-    ///
-    /// # Errors
-    ///
-    /// Returns the database's error when the commit fails.
-    pub async fn commit(self) -> Result<(), sqlx::Error> {
-        if self.notifications.is_empty() {
-            return self.commit_and_notify().await;
-        }
-        uninterrupted(self.commit_and_notify()).await
-    }
-
     async fn commit_and_notify(self) -> Result<(), sqlx::Error> {
         let Self {
             inner,
@@ -371,9 +344,7 @@ impl Transaction {
 
 impl fmt::Debug for Transaction {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Transaction")
-            .field("database", &self.observation.database)
-            .finish_non_exhaustive()
+        f.debug_struct("Transaction").finish_non_exhaustive()
     }
 }
 
@@ -440,6 +411,13 @@ pub(crate) enum Opening<'a> {
 }
 
 impl<'a> Opening<'a> {
+    /// The database the work is on.
+    pub(crate) fn database(&self) -> &'a Database {
+        match self {
+            Self::Database(database) | Self::Opened(_, database) => database,
+        }
+    }
+
     /// The transaction, acting for `tenant`, and the database it is on.
     ///
     /// # Errors
@@ -512,6 +490,21 @@ pub struct DatabaseListenError {
     /// timeout.
     #[source]
     pub error: sqlx::Error,
+}
+
+/// What an instance keeps of a database once.
+#[derive(Debug)]
+struct Shared {
+    /// Sends the notifications of the changes committed on it.
+    outbox: Outbox<Subject>,
+    /// The requests waiting for those changes.
+    waiting: Arc<Waiting<Subject>>,
+    /// Notified as a transaction that queued a call to a CAT engine
+    /// commits.
+    queued: Notify,
+    /// Held by the waiting request that applies a time limit overdue, one
+    /// at a time.
+    overdue_turns: Semaphore,
 }
 
 /// Connects to `database`, keeping at most `pool_size` connections in its
@@ -593,12 +586,9 @@ impl Outcome {
     }
 }
 
-/// The span and timing of a transaction, recorded when it is dropped.
+/// The span of a transaction, which ends when this is dropped.
 struct Observation {
     trace: Context,
-    started: Instant,
-    database: String,
-    role: Role,
     outcome: Outcome,
 }
 
@@ -611,7 +601,7 @@ impl Observation {
             .with_attributes(
                 [
                     KeyValue::new("db.system.name", "postgresql"),
-                    KeyValue::new("db.namespace", database.clone()),
+                    KeyValue::new("db.namespace", database),
                     KeyValue::new("provatia.db.role", role.name()),
                 ]
                 .into_iter()
@@ -620,9 +610,6 @@ impl Observation {
             .start_with_context(&tracer, &Context::current());
         Self {
             trace: Context::current_with_span(span),
-            started: Instant::now(),
-            database,
-            role,
             outcome: Outcome::Rollback,
         }
     }
@@ -636,13 +623,5 @@ impl Drop for Observation {
             span.set_status(Status::error("the commit failed"));
         }
         span.end();
-        TRANSACTION_DURATION.record(
-            self.started.elapsed().as_secs_f64(),
-            &[
-                KeyValue::new("db.namespace", self.database.clone()),
-                KeyValue::new("provatia.db.role", self.role.name()),
-                KeyValue::new("provatia.db.outcome", self.outcome.name()),
-            ],
-        );
     }
 }

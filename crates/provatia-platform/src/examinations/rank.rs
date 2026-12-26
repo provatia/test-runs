@@ -4,7 +4,7 @@
 //! read from a request, checked against the test the examination offers, and
 //! kept with the examination as the API writes it.
 
-use provatia_api::{InvalidField, Members, json_pointer, member};
+use provatia_api::{InvalidField, Members, ObjectPatch, RequestError, json_pointer, member};
 use provatia_kernel_client::{BaseType, Cardinality, ContentDescription};
 use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
@@ -120,38 +120,41 @@ impl<'de> Deserialize<'de> for Multiple {
 /// The rank the member `rank` of `members` states, when it is present;
 /// each fault is recorded at the member that holds it, as `/rank/outcomes/0`.
 pub(crate) fn read(members: &mut Members<ApiError>) -> Option<Rank> {
-    members.optional_object(RANK, |rank| {
-        let count = 1..=MAX_RANK_OUTCOMES;
-        let outcomes = rank.required_list("outcomes", count, member::parsed::<Identifier>);
-        let shown_to_candidates = rank.required("shown_to_candidates", member::boolean);
-        let cut = rank.optional_object("cut", |cut| {
-            let places = cut.required("places", |value| {
-                value
-                    .as_u64()
-                    .and_then(|places| u32::try_from(places).ok())
-                    .filter(|places| (1..=MAX_CUT_PLACES).contains(places))
-                    .ok_or_else(|| format!("must be a whole number from 1 to {MAX_CUT_PLACES}"))
-            });
-            let multiple = cut.required("multiple", |value| {
-                value
-                    .as_f64()
-                    .and_then(Multiple::of)
-                    .ok_or_else(|| "must be a number from 1 to 100 with at most 2 decimals".into())
-            });
-            let label = cut.required("label", label);
-            let eligible = cut.optional("eligible", member::parsed::<Identifier>);
-            Some(Cut {
-                places: places?,
-                multiple: multiple?,
-                label: label?,
-                eligible,
-            })
+    members.optional_object(RANK, stated)
+}
+
+/// The rank whose members `rank` holds.
+fn stated<E: From<RequestError>>(rank: &mut Members<E>) -> Option<Rank> {
+    let count = 1..=MAX_RANK_OUTCOMES;
+    let outcomes = rank.required_list("outcomes", count, member::parsed::<Identifier>);
+    let shown_to_candidates = rank.required("shown_to_candidates", member::boolean);
+    let cut = rank.optional_object("cut", |cut| {
+        let places = cut.required("places", |value| {
+            value
+                .as_u64()
+                .and_then(|places| u32::try_from(places).ok())
+                .filter(|places| (1..=MAX_CUT_PLACES).contains(places))
+                .ok_or_else(|| format!("must be a whole number from 1 to {MAX_CUT_PLACES}"))
         });
-        Some(Rank {
-            outcomes: outcomes?,
-            shown_to_candidates: shown_to_candidates?,
-            cut,
+        let multiple = cut.required("multiple", |value| {
+            value
+                .as_f64()
+                .and_then(Multiple::of)
+                .ok_or_else(|| "must be a number from 1 to 100 with at most 2 decimals".into())
+        });
+        let label = cut.required("label", label);
+        let eligible = cut.optional("eligible", member::parsed::<Identifier>);
+        Some(Cut {
+            places: places?,
+            multiple: multiple?,
+            label: label?,
+            eligible,
         })
+    });
+    Some(Rank {
+        outcomes: outcomes?,
+        shown_to_candidates: shown_to_candidates?,
+        cut,
     })
 }
 
@@ -161,13 +164,30 @@ fn label(value: &Value) -> Result<String, String> {
     member::line(value, MAX_CUT_LABEL_CHARACTERS)
 }
 
+/// A change of a rank.
+pub(crate) type UpdateRank = ObjectPatch<Rank>;
+
 /// The change of the member `rank` of a merge patch `members`, when it is
 /// present: `null` removes the rank.
-pub(crate) fn read_change(members: &mut Members<ApiError>) -> Option<member::Change<Rank>> {
-    if members.optional(RANK, |value| Ok(value.is_null())) == Some(true) {
+pub(crate) fn read_change(members: &mut Members<ApiError>) -> Option<member::Change<UpdateRank>> {
+    if members.optional(RANK, |value| Ok(value.is_null()))? {
         return Some(member::Change::Removed);
     }
-    read(members).map(member::Change::To)
+    UpdateRank::read(members, RANK, stated).map(member::Change::To)
+}
+
+/// What `change` makes of the rank `held`.
+///
+/// # Errors
+///
+/// Refuses a rank that then lacks a member, or holds one that is none, as
+/// [`read`] does.
+pub(crate) fn changed(
+    held: Option<&Rank>,
+    change: &member::Change<UpdateRank>,
+) -> Result<Option<Rank>, RequestError> {
+    let patch = change.value();
+    patch.map(|patch| patch.made_to(held, stated)).transpose()
 }
 
 /// The faults of what `rank` names that the test `described` does not declare

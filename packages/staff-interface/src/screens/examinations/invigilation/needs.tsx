@@ -19,13 +19,7 @@ import {
 
 import { useOperation } from "../../../api/operation.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
-import {
-  type Act,
-  Button,
-  Portrait,
-  Row,
-  Rows,
-} from "../../../components/index.ts";
+import { type Act, Button, Row, Rows } from "../../../components/index.ts";
 import { focusHeading } from "../../../heading.ts";
 import { useSteady } from "../../../lists/steady.tsx";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
@@ -33,6 +27,7 @@ import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
 import { minutesSince, shownMinutes } from "../../../time/shown.ts";
 import { nameOf, referenceOf } from "./observation.ts";
+import { Photo } from "./photo.tsx";
 import { useQueue } from "./queue.ts";
 
 /** What an invigilator's roles let them do. */
@@ -139,11 +134,7 @@ const Need = memo(function Need({
         // It stays with a row that is served, which keeps its height, and
         // the button of the next stays where it is.
         isShowingPhotos && isWaiting ? (
-          <Portrait
-            src={`/v1/examinations/${id}/entries/${entry.id}/photo`}
-            alt={words.photo}
-            missingText={words.noPhoto}
-          />
+          <Photo id={id} entry={entry} />
         ) : undefined
       }
       title={

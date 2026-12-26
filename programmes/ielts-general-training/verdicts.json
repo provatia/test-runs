@@ -1,0 +1,90 @@
+{
+  "candidate-photo-at-check-in": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: photo beside the waiting entry"]
+  },
+  "contrast-and-text-size-for-every-candidate": {
+    "verdict": "met",
+    "runs": ["browser: contrast for every candidate"]
+  },
+  "flag-for-review": {
+    "verdict": "met",
+    "runs": ["browser: flag a question"]
+  },
+  "form-to-blueprint-recorded": {
+    "verdict": "met",
+    "runs": ["form.json"]
+  },
+  "free-movement-within-a-part": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "highlight-and-notes": {
+    "verdict": "met",
+    "runs": ["browser: highlight and note"]
+  },
+  "identity-check-before-start": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: refused at the check"]
+  },
+  "kinds-of-question": {
+    "verdict": "met",
+    "runs": ["scores.json", "browser: kinds of question"]
+  },
+  "marker-scored-response": {
+    "verdict": "met",
+    "runs": ["scores.json", "browser: result after release"]
+  },
+  "overall-from-part-scores": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "part-score": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "part-scores-shown-to-candidate": {
+    "verdict": "met",
+    "runs": ["browser: all scores read"]
+  },
+  "question-list-marks-answered": {
+    "verdict": "met",
+    "runs": ["browser: list marks answered"]
+  },
+  "recording-continues-across-questions": {
+    "verdict": "met",
+    "runs": ["browser: recording plays on", "browser: recording plays once"]
+  },
+  "remaining-time-shown": {
+    "verdict": "met",
+    "runs": ["browser: time left"]
+  },
+  "result-lookup-by-number": {
+    "verdict": "met",
+    "runs": ["browser: report looked up by number"]
+  },
+  "results-released-later": {
+    "verdict": "met",
+    "runs": ["browser: result comes later", "browser: result after release"]
+  },
+  "scaled-score-from-a-table": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "time-limit-of-a-part": {
+    "verdict": "met",
+    "runs": ["time-limit.json"]
+  },
+  "time-warning-before-the-end": {
+    "verdict": "met",
+    "runs": ["browser: time warning setting"]
+  },
+  "volume-control": {
+    "verdict": "met",
+    "runs": ["browser: volume"]
+  },
+  "word-count-shown": {
+    "verdict": "met",
+    "runs": ["browser: word count"]
+  }
+}

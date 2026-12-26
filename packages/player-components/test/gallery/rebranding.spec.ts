@@ -86,10 +86,12 @@ for (const { id } of STORIES) {
         };
         const visit = (scope: ParentNode) => {
           for (const element of scope.querySelectorAll("*")) {
-            if (element.matches(samples)) {
+            const computed = getComputedStyle(element);
+            // What no slot shows has no value of any property, and paints
+            // nothing.
+            if (element.matches(samples) || computed.display === "") {
               continue;
             }
-            const computed = getComputedStyle(element);
             // A field paints its value, which no text node holds.
             const hasText =
               element.matches(

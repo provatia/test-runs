@@ -215,6 +215,19 @@ pub(crate) async fn list_held(
     Ok(held.into_iter().collect())
 }
 
+/// Those of `records`, as [`list_held`] gives them, when the scopes `scopes`
+/// of the request let it read photos, and `None` otherwise.
+pub(crate) async fn list_readable(
+    transaction: &mut PgConnection,
+    scopes: &[Scope],
+    records: &[CandidateRecordId],
+) -> Result<Option<HashSet<CandidateRecordId>>, sqlx::Error> {
+    if !scopes.contains(&Scope::AdmissionWrite) {
+        return Ok(None);
+    }
+    list_held(transaction, records).await.map(Some)
+}
+
 /// When the first photo of the organisation `transaction` acts for may be
 /// erased, or `None` when it holds none.
 ///
@@ -231,13 +244,13 @@ pub async fn load_due(
 
 /// Has the worker look again at the photo of each candidate record with an
 /// entry in `examination`, of the organisation `transaction` acts for, or
-/// with the entry `entry` alone when given: the examination or the entry is
-/// about to be deleted, or the draft's `closes_at` has moved, so that the
-/// photo's retention may end earlier than it was to be looked at.
+/// with one of `entries` alone when given: they are about to be deleted, or
+/// the draft's `closes_at` has moved, so that the photo's retention may end
+/// earlier than it was to be looked at.
 pub(crate) async fn update_due(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-    entry: Option<EntryId>,
+    entries: Option<&[EntryId]>,
 ) -> Result<(), sqlx::Error> {
     let due: Option<OffsetDateTime> = sqlx::query_scalar(
         // Locked in one order, so that two transactions wait one way.
@@ -245,7 +258,7 @@ pub(crate) async fn update_due(
              SELECT candidate_record_id FROM candidate_photos
              WHERE candidate_record_id IN (
                  SELECT candidate_record_id FROM entries
-                 WHERE examination_id = $1 AND ($2::uuid IS NULL OR entry_id = $2))
+                 WHERE examination_id = $1 AND ($2::uuid[] IS NULL OR entry_id = ANY($2)))
              ORDER BY candidate_record_id FOR UPDATE),
          looked_at AS (
              UPDATE candidate_photos AS photo
@@ -258,7 +271,7 @@ pub(crate) async fn update_due(
          SELECT min(due_at) FROM looked_at",
     )
     .bind(examination)
-    .bind(entry)
+    .bind(entries)
     .fetch_one(&mut *transaction)
     .await?;
     if let Some(due) = due {

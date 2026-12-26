@@ -8,6 +8,8 @@
 | `server_url` | The URL of that server's own database, for a test that needs no table |
 | `StatementLog` | The statements that a database is sent, so that a test counts them |
 | `foreign_keys_without_an_index` | The foreign keys for which a deletion reads the whole table |
+| `rows_by_table` | How many rows of a tenant, or of another owner, each table holds, the tables read from the catalogue, so that a test of a removal misses none that a migration adds |
+| `refuse_limited_deletions` | A database that refuses to delete a row in a statement with a time limit, by which a test of a removal knows that many rows do not cut it short |
 | `LocalServer`, `StandIn` | A router on a local port; a server that gives one answer and keeps what it was asked |
 | `free_address` | An address on which nothing listens, and which the system gives to nobody else until the server a test starts listens on it |
 | `FreezingProxy` | A server that is gone without closing a connection, or that answers late |

@@ -265,7 +265,7 @@
         }
       ],
       "demands": ["level-from-score"],
-      "note": "67% and 34% of the 21 questions, each of 1 point, rounded up."
+      "note": "67% and 34% of the 21 questions, each of 1 point, rounded up: 15 and 8."
     },
     {
       "of": ["GRAMMAR"],
@@ -282,7 +282,7 @@
         }
       ],
       "demands": ["level-from-score"],
-      "note": "67% and 34% of the 17 questions, each of 1 point, rounded up."
+      "note": "67% and 34% of the 17 questions, each of 1 point, rounded up: 12 and 6."
     },
     {
       "of": ["READING"],
@@ -299,7 +299,7 @@
         }
       ],
       "demands": ["level-from-score"],
-      "note": "67% and 34% of the 5 questions, each of 1 point, rounded up."
+      "note": "67% and 34% of the 5 questions, each of 1 point, rounded up: 4 and 2."
     }
   ],
   "parts": [

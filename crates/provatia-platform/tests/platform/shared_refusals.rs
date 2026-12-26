@@ -14,6 +14,7 @@ use reqwest::header::{CONTENT_TYPE, COOKIE, HeaderMap, HeaderValue, ORIGIN};
 use reqwest::{Method, RequestBuilder, StatusCode, Url};
 use serde_json::{Value, json};
 
+use crate::examinations::invalid_fields;
 use crate::instance::staff_operations::{body, filled, identifier_of_none, with_body};
 use crate::instance::{Answer, Instance, PUBLIC_URL, SendChecked, Served};
 use crate::support::{KERNEL, description, published_entries, signed_in};
@@ -344,6 +345,56 @@ async fn every_endpoint_that_takes_json_refuses_another_media_type_and_what_is_n
     assert!(departures.is_empty(), "{departures:#?}");
 }
 
+/// services/api-conventions#Faults within an object and beside it
+#[tokio::test]
+async fn a_change_at_fault_within_an_object_and_beside_it_names_both() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    for (template, change, fields) in [
+        (
+            "/v1/candidate-records/{record}",
+            json!({
+                "name": "",
+                "access_needs": {
+                    "breaks": "yes",
+                    "more_time": { "multiplier": "much" },
+                },
+            }),
+            vec![
+                "/name",
+                "/access_needs/more_time/multiplier",
+                "/access_needs/breaks",
+            ],
+        ),
+        (
+            "/v1/examinations/{examination}",
+            json!({
+                "title": "",
+                "context_values": { "COHORT": "B2" },
+                "rank": { "shown_to_candidates": 1, "cut": { "places": 0 } },
+            }),
+            vec![
+                "/title",
+                "/context_values/COHORT",
+                "/rank/shown_to_candidates",
+                "/rank/cut/places",
+            ],
+        ),
+        (
+            "/v1/examinations/{examination}/entries/{entry}",
+            json!({
+                "context_values": { "SUBJECT": 2 },
+                "additional_seconds": { "P1": -1 },
+                "room": "",
+            }),
+            vec!["/context_values/SUBJECT", "/additional_seconds", "/room"],
+        ),
+    ] {
+        let path = filled(template, none);
+        let refused = instance.patch(&path, &session, &change).await;
+        assert_eq!(invalid_fields(&refused), fields, "{template}");
+    }
+}
+
 /// platform/api-conventions#Form on another site
 #[tokio::test]
 async fn every_endpoint_that_a_staff_session_changes_with_refuses_another_origin() {
@@ -495,7 +546,12 @@ async fn a_stored_name_the_release_does_not_know_is_told_to_the_operator_alone()
         .send_checked()
         .await;
     assert_eq!(refused.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(refused.json::<Value>()["code"], "internal_error");
+    let told: Value = refused.json();
+    assert_eq!(told["code"], "internal_error");
+    assert_eq!(
+        told["detail"],
+        "the assessment platform could not complete the request"
+    );
     assert!(!refused.text().contains("eo"), "{}", refused.text());
     let log = served.log();
     assert!(

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { expect, onTestFinished, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { ENGLISH as ACCOUNT } from "../../../src/locales/account/english.ts";
 import { ENGLISH as NEEDS } from "../../../src/locales/access-needs/english.ts";
 import { ENGLISH as CANDIDATES } from "../../../src/locales/candidates/english.ts";
 import { ENGLISH } from "../../../src/locales/english.ts";
@@ -356,7 +357,7 @@ test("a code typed anew while a sign-in link refuses one stays typed", async () 
 });
 
 test("a password typed while another is refused stays typed, with its code", async () => {
-  const words = ENGLISH.account;
+  const words = ACCOUNT.account;
   const { host, sent } = sending(
     <Account
       me={{ display_name: "Ani", roles: [] } as never}

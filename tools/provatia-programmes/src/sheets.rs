@@ -26,7 +26,7 @@ pub(crate) const FORMAT: &str = "format.json";
 const JOURNEY: &str = "journey.json";
 
 /// The verdicts, in the directory of a testing programme.
-pub(crate) const VERDICTS: &str = "runs/verdicts.json";
+pub(crate) const VERDICTS: &str = "verdicts.json";
 
 /// A testing programme.
 #[derive(Debug)]
@@ -39,77 +39,6 @@ pub(crate) struct Programme {
     /// What each value of its format sheet and each statement of its journey
     /// sheet rests on, by the sheet and the JSON Pointer in it.
     grounds: Vec<(&'static str, String, Grounds)>,
-}
-
-/// A journey sheet: the screens of a testing programme in the order a
-/// candidate meets them.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-#[expect(dead_code, reason = "people read it")]
-struct Journey {
-    #[serde(deserialize_with = "listed")]
-    screens: Vec<Screen>,
-}
-
-/// A screen, by the name its owner gives it where it gives one, with what
-/// the candidate can do on it, or what happens.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-#[expect(dead_code, reason = "people read it")]
-struct Screen {
-    screen: String,
-    #[serde(deserialize_with = "listed")]
-    statements: Vec<Cited<Statement>>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-#[expect(dead_code, reason = "people read it")]
-struct Statement {
-    statement: String,
-}
-
-/// Every demand, once, by its identifier.
-pub(crate) type Demands = BTreeMap<String, Demand>;
-
-/// What an owner, or a practice test, asks of Provatia.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Demand {
-    /// One sentence that a run shows to hold or not.
-    #[expect(dead_code, reason = "people read it")]
-    statement: String,
-    /// Where it comes from, where not from the sheets that name it.
-    source: Option<Source>,
-    /// The decision that leaves it out of a simulation, and its reason. It
-    /// then needs no run and no verdict.
-    pub(crate) outside: Option<String>,
-    /// The part of it that Provatia does not meet, by a decision, which the
-    /// coverage matrix shows beside each verdict on it.
-    pub(crate) exception: Option<String>,
-    /// Why Provatia does not meet that part.
-    pub(crate) reason: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-enum Source {
-    /// Practice tests, of which no owner publishes it.
-    Practice,
-}
-
-impl Demand {
-    pub(crate) fn is_practice(&self) -> bool {
-        self.source.is_some()
-    }
-}
-
-/// The list of demands, below `root`.
-pub(crate) fn demands(root: &Path) -> Result<Demands> {
-    read(
-        &format!("{PROGRAMMES}/{DEMANDS}"),
-        &parse(&root.join(DEMANDS))?,
-    )
 }
 
 impl Programme {
@@ -224,6 +153,81 @@ impl Programme {
     }
 }
 
+/// A journey sheet: the screens of a testing programme in the order a
+/// candidate meets them.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[expect(dead_code, reason = "people read it")]
+struct Journey {
+    #[serde(deserialize_with = "listed")]
+    screens: Vec<Screen>,
+}
+
+/// A screen, by the name its owner gives it where it gives one, with what
+/// the candidate can do on it, or what happens.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[expect(dead_code, reason = "people read it")]
+struct Screen {
+    screen: String,
+    #[serde(deserialize_with = "listed")]
+    statements: Vec<Cited<Statement>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[expect(dead_code, reason = "people read it")]
+struct Statement {
+    statement: String,
+}
+
+/// Every demand, once, by its identifier.
+pub(crate) type Demands = BTreeMap<String, Demand>;
+
+/// What an owner, or a practice test, asks of Provatia.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Demand {
+    /// One sentence that a run shows to hold or not.
+    #[expect(dead_code, reason = "people read it")]
+    statement: String,
+    /// Where it comes from, where not from the sheets that name it.
+    source: Option<Source>,
+    /// Whether it says who is admitted, by whom, or with which code, which
+    /// one run shows for every testing programme.
+    #[serde(default)]
+    pub(crate) admission: bool,
+    /// The decision that leaves it out of a simulation and says why. It then
+    /// needs no run and no verdict.
+    pub(crate) outside: Option<String>,
+    /// The part of it that Provatia does not meet, by a decision, which the
+    /// coverage matrix shows beside each verdict on it.
+    pub(crate) exception: Option<String>,
+    /// Why Provatia does not meet that part.
+    pub(crate) reason: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Source {
+    /// Practice tests, of which no owner publishes it.
+    Practice,
+}
+
+impl Demand {
+    pub(crate) fn is_practice(&self) -> bool {
+        self.source.is_some()
+    }
+}
+
+/// The list of demands, below `root`.
+pub(crate) fn demands(root: &Path) -> Result<Demands> {
+    read(
+        &format!("{PROGRAMMES}/{DEMANDS}"),
+        &parse(&root.join(DEMANDS))?,
+    )
+}
+
 /// Each problem of what `programmes` cite and demand, and of the list of
 /// `demands`: the file, the place in it, and what is wrong.
 pub(crate) fn problems(programmes: &[Programme], demands: &Demands) -> Vec<String> {
@@ -248,6 +252,11 @@ pub(crate) fn problems(programmes: &[Programme], demands: &Demands) -> Vec<Strin
                     }
                     Some(_) => {}
                 }
+            }
+            for number in &grounds.unquoted {
+                problem(format!(
+                    "{number} stands neither in a quote of its citation nor in its note"
+                ));
             }
             for demand in &grounds.demands {
                 match demands.get(demand) {
@@ -281,6 +290,12 @@ pub(crate) fn problems(programmes: &[Programme], demands: &Demands) -> Vec<Strin
         }
     }
     problems
+}
+
+/// The JSON of the file at `path`, or an error naming the file.
+pub(crate) fn parse(path: &Path) -> Result<Value> {
+    serde_json::from_str(&crate::read(path)?)
+        .map_err(|error| format!("{}: {error}", path.display()).into())
 }
 
 /// The first `placeholder` of `value`, at the JSON Pointer `at`, whose reason
@@ -380,12 +395,6 @@ fn blank(value: &Value) -> Option<String> {
         }
         _ => None,
     }
-}
-
-/// The JSON of the file at `path`, or an error naming the file.
-pub(crate) fn parse(path: &Path) -> Result<Value> {
-    serde_json::from_str(&crate::read(path)?)
-        .map_err(|error| format!("{}: {error}", path.display()).into())
 }
 
 #[cfg(test)]
@@ -630,6 +639,93 @@ mod tests {
                 problems_at(address),
                 [format!(
                     "programmes/toefl-itp/format.json: /parts/1/timeLimit: cites NEWS, at {address}, which is no https address on a host of the owners"
+                )]
+            );
+        }
+    }
+
+    #[test]
+    fn a_number_told_to_a_candidate_that_its_owners_words_do_not_hold_is_named() {
+        // programmes/coverage#Time copied wrongly
+        const SECTION: &str = "/parts/0/sections/0";
+        type Case = (
+            &'static str,
+            fn(Value) -> Value,
+            Value,
+            Value,
+            &'static str,
+            &'static str,
+        );
+        let limit: fn(Value) -> Value = |of| json!({ "seconds": of });
+        let speech = |of| json!([{ "interaction": "spokenAnswer", "responseSeconds": of }]);
+        let scale = |of| json!({ "minimum": 0, "maximum": of });
+        let levels = |of| json!([{ "of": ["SCORE"], "table": [[of, "A"], [0, "B"]] }]);
+        let cases: [Case; 7] = [
+            ("/timeLimit", limit, json!(2400), json!(2500), "40 min", "-"),
+            (
+                "/timeLimit",
+                limit,
+                json!(5400),
+                json!(5401),
+                "1.5 hours",
+                "-",
+            ),
+            (
+                "/timeLimit",
+                limit,
+                json!(1800),
+                json!(600),
+                "3 x 9 menit",
+                "30 minutes",
+            ),
+            (
+                "/questionKinds",
+                speech,
+                json!(35),
+                json!(40),
+                "35 seconds",
+                "-",
+            ),
+            (
+                "/threshold",
+                |of| json!({ "minimum": of }),
+                json!(65),
+                json!(64),
+                "65.",
+                "-",
+            ),
+            ("/scale", scale, json!(1000), json!(100), "up to 1,000", "-"),
+            ("", levels, json!(72.5), json!(75.5), "nilai 72,50", "-"),
+        ];
+        for (member, value, right, wrong, quote, note) in cases {
+            let place = if member.is_empty() {
+                "/levels".to_owned()
+            } else {
+                format!("{SECTION}{member}")
+            };
+            let problems_with = |number: &Value| {
+                let mut value = value(number.clone());
+                let cited = if value.is_array() {
+                    &mut value[0]
+                } else {
+                    &mut value
+                };
+                cited["cites"] = json!([{ "document": "HB", "at": "p. 1", "quote": quote }]);
+                cited["note"] = json!(note);
+                let mut sheets = programme();
+                sheets.format = changed(json!({ (place.as_str()): value }));
+                problems(&[sheets.read()], &demands())
+            };
+            assert_eq!(problems_with(&right), Vec::<String>::new(), "{place}");
+            let place = if value(right).is_array() {
+                place.clone() + "/0"
+            } else {
+                place.clone()
+            };
+            assert_eq!(
+                problems_with(&wrong),
+                [format!(
+                    "programmes/toefl-itp/format.json: {place}: {wrong} stands neither in a quote of its citation nor in its note"
                 )]
             );
         }

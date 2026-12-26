@@ -127,14 +127,14 @@ function stepsOf(
       return [
         ...(item.marks?.marks ?? []).map((mark) => ({
           id: mark.id,
-          at: mark.recorded_at,
+          at: mark.marked_at,
           title: words.markedAs(
             Object.values(mark.values)
               .map((value) => number.format(value))
               .join(" + "),
             question,
           ),
-          actor: mark.marker,
+          actor: mark.marked_by,
           changes: refusal(mark),
         })),
         ...(item.marks?.corrections ?? []).map((correction) => ({

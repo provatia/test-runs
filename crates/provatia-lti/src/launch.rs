@@ -74,6 +74,34 @@ pub struct Launch {
     pub message: Message,
 }
 
+/// A message whose ID token holds, from a deployment that the tool has yet to
+/// look up among those it accepts messages for. A learning platform may have
+/// thousands, such as one of each course.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use]
+pub struct PendingLaunch(Launch);
+
+impl PendingLaunch {
+    /// The deployment the message is for.
+    #[must_use]
+    pub fn deployment_id(&self) -> &str {
+        &self.0.deployment_id
+    }
+
+    /// The launch, when its deployment `is_registered`.
+    ///
+    /// # Errors
+    ///
+    /// Rejects the launch when it is not.
+    pub fn complete(self, is_registered: bool) -> Result<Launch, LaunchError> {
+        if is_registered {
+            Ok(self.0)
+        } else {
+            Err(LaunchError::UnknownDeployment(self.0.deployment_id))
+        }
+    }
+}
+
 impl Launch {
     /// Whether the user is a learner in the launch's context: their roles
     /// include `Learner`, by its URI, by a sub-role of it, or by the simple
@@ -287,7 +315,7 @@ pub(crate) fn validate_claims(
     platform: &Platform,
     nonce: &str,
     claims: IdTokenClaims,
-) -> Result<Launch, LaunchError> {
+) -> Result<PendingLaunch, LaunchError> {
     if claims.iss != platform.issuer {
         return Err(LaunchError::WrongIssuer);
     }
@@ -302,9 +330,6 @@ pub(crate) fn validate_claims(
     }
     if claims.version != LTI_VERSION {
         return Err(LaunchError::UnsupportedVersion(claims.version));
-    }
-    if !platform.deployment_ids.contains(&claims.deployment_id) {
-        return Err(LaunchError::UnknownDeployment(claims.deployment_id));
     }
     let (roles, message) = match claims.message_type.as_str() {
         RESOURCE_LINK_REQUEST => {
@@ -333,7 +358,7 @@ pub(crate) fn validate_claims(
         }
         _ => return Err(LaunchError::UnsupportedMessageType(claims.message_type)),
     };
-    Ok(Launch {
+    Ok(PendingLaunch(Launch {
         issuer: claims.iss,
         deployment_id: claims.deployment_id,
         subject: claims.sub.filter(|subject| !subject.trim().is_empty()),
@@ -342,7 +367,7 @@ pub(crate) fn validate_claims(
             .launch_presentation
             .and_then(|presentation| presentation.locale),
         message,
-    })
+    }))
 }
 
 #[cfg(test)]

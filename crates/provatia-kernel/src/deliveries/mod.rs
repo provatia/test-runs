@@ -5,6 +5,7 @@ pub(crate) mod changes;
 pub(crate) mod creation;
 pub(crate) mod deletion;
 pub(crate) mod ends;
+mod engine_credentials;
 pub(crate) mod rescorings;
 pub(crate) mod schedules;
 
@@ -19,15 +20,13 @@ use uuid::Uuid;
 
 use provatia_api::{InvalidField, Page, PageQuery, Tagged, fingerprint, member, safe_exam_browser};
 
-use changes::UpdateDelivery;
 use rescorings::Replaced;
 
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::pagination::{self, ListOrder};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
-use crate::cat_engines;
-use crate::database::Transaction;
+use crate::database::{Transaction, tenant_transaction};
 use crate::events::{self, EventType, NewEvent, Resource};
 use crate::id::{DeliveryId, ItemId, TestId};
 use crate::tenancy::authentication::Credential;
@@ -36,7 +35,8 @@ use crate::tenancy::scope::Scope;
 /// The columns of a delivery, as [`Delivery`] reads them.
 macro_rules! delivery_columns {
     () => {
-        "delivery_id AS id, title, test_id AS test, test_version, state, review_policy, ends_at,
+        "delivery_id AS id, title, test_id AS test, test_version,
+         CASE WHEN ends_at <= now() THEN 'closed' ELSE state END AS state, review_policy, ends_at,
          end_waits_for_answers, answers_final_when_chosen, time_warning_minutes,
          break_seconds, part_schedule, latest_rescoring,
          coalesce((SELECT jsonb_agg(jsonb_build_array(latest.content_id, latest.version)
@@ -49,13 +49,6 @@ macro_rules! delivery_columns {
                            AND NOT replacement.annulled
                          ORDER BY content_id, rescoring DESC) latest),
                   '[]') AS replacements,
-         ARRAY(SELECT latest.content_id
-               FROM (SELECT DISTINCT ON (content_id) content_id, annulled
-                     FROM delivery_replacements replacement
-                     WHERE replacement.tenant_id = deliveries.tenant_id
-                       AND replacement.delivery_id = deliveries.delivery_id
-                     ORDER BY content_id, rescoring DESC) latest
-               WHERE latest.annulled ORDER BY latest.content_id) AS annulled_items,
          (SELECT version FROM delivery_replacements scoring
           WHERE scoring.tenant_id = deliveries.tenant_id
             AND scoring.delivery_id = deliveries.delivery_id
@@ -78,7 +71,7 @@ macro_rules! delivery_columns {
               ELSE jsonb_build_object('config_key', safe_exam_browser_config_key,
                                       'browser_exam_keys', to_jsonb(safe_exam_browser_browser_exam_keys))
          END AS safe_exam_browser,
-         created_at,
+         created_at, engine_credential_changes,
          ARRAY(SELECT engine FROM delivery_cat_engines e
                WHERE e.tenant_id = deliveries.tenant_id AND e.delivery_id = deliveries.delivery_id
                ORDER BY engine) AS cat_engines"
@@ -192,12 +185,6 @@ pub(crate) struct Delivery {
     #[sqlx(try_from = "sqlx::types::Json<Vec<(Uuid, i32)>>")]
     #[schema(value_type = Vec<ItemVersion>)]
     replacements: ItemVersions,
-    /// The items its rescorings annulled, in order of item: every candidate
-    /// given one has its points, until a rescoring with a version of the
-    /// item takes the place of that.
-    #[sqlx(try_from = "Vec<Uuid>")]
-    #[schema(value_type = Vec<ItemId>)]
-    annulled_items: ItemIds,
     /// The version of its test whose scoring a rescoring put in the place of
     /// that of the version delivered: its outcome declarations, its outcome
     /// processing, and the weights, variable mappings, and categories of its
@@ -231,6 +218,9 @@ pub(crate) struct Delivery {
     /// on, in order, each the `href` of a `qti-adaptive-engine-ref`; the
     /// credentials given for them are never returned.
     cat_engines: Vec<String>,
+    /// How often those credentials were given anew.
+    #[serde(skip)]
+    engine_credential_changes: i32,
 }
 
 /// The keys of Safe Exam Browser of a delivery, each 64 hexadecimal digits,
@@ -394,7 +384,7 @@ pub(crate) async fn get(
     credential.require(Scope::DeliveriesRead)?;
     let id: DeliveryId = provatia_api::from_path(&delivery?.0)?;
     let delivery = retrieve(&credential, id).await?;
-    Ok(Tagged::of::<UpdateDelivery>(delivery))
+    Ok(changes::tagged(delivery))
 }
 
 /// The delivery `id` of the tenant of `credential`, once its end, if it has
@@ -460,14 +450,18 @@ impl DeliveryFilter {
 
 /// The query of the list whose page holds the deliveries whose identifiers
 /// are `$after` the cursor's, in the order `$order` of their identifiers, in
-/// which they were created.
+/// which they were created. `$6` holds those that are closed, but whose end is
+/// not applied, where the list asks for closed ones and there are any; without
+/// it, the condition on the state is one that its index answers.
 macro_rules! select_page {
     ($after:literal, $order:literal) => {
         select_deliveries!(
-            "WHERE removal IS NULL AND ($1::uuid IS NULL OR delivery_id ",
+            "WHERE removal_job IS NULL AND ($1::uuid IS NULL OR delivery_id ",
             $after,
             " $1)
-               AND ($3::text IS NULL OR state = $3)
+               AND ($3::text IS NULL
+                    OR state = $3 AND ($3 = 'closed' OR ends_at IS NULL OR ends_at > now())
+                    OR $6::uuid[] IS NOT NULL AND delivery_id = ANY ($6))
                AND ($4::uuid IS NULL OR test_id = $4)
                AND ($5::text IS NULL OR strpos(lower(normalize(title)), lower(normalize($5))) > 0)
              ORDER BY delivery_id ",
@@ -501,7 +495,11 @@ pub(crate) async fn list(
 ) -> Result<Json<Page<Delivery>>, ApiError> {
     credential.require(Scope::DeliveriesRead)?;
     let (page, filter) = page?.0.validate_with(filter?.0.check())?;
-    let mut transaction = ends::begin_list(&credential.database, credential.tenant).await?;
+    let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
+    let passed = match filter.state {
+        Some(DeliveryState::Closed) => ends::list_passed(&mut transaction).await?,
+        Some(DeliveryState::Open) | None => None,
+    };
     let query = match filter.order {
         ListOrder::OldestFirst => select_page!(">", "ASC"),
         ListOrder::NewestFirst => select_page!("<", "DESC"),
@@ -512,6 +510,7 @@ pub(crate) async fn list(
         .bind(filter.state)
         .bind(filter.test.map(TestId::uuid))
         .bind(filter.title)
+        .bind(passed)
         .fetch_all(&mut *transaction)
         .await?;
     transaction.commit().await?;
@@ -564,7 +563,7 @@ pub(crate) async fn close(
             // second event. The update waits for the starts that locked the
             // row, as `load_open` states.
             sqlx::query_as(concat!(
-                "UPDATE deliveries SET state = $2 WHERE delivery_id = $1 AND state = $3 AND removal IS NULL
+                "UPDATE deliveries SET state = $2 WHERE delivery_id = $1 AND state = $3 AND removal_job IS NULL
                  RETURNING ",
                 delivery_columns!()
             ))
@@ -578,7 +577,7 @@ pub(crate) async fn close(
     };
     let delivery = match closed {
         Some(delivery) => {
-            cat_engines::sections::end_if_finished(&mut transaction, credential.tenant, id).await?;
+            ends::end_sections_if_finished(&mut transaction, credential.tenant, id).await?;
             events::insert(
                 &mut transaction,
                 credential.tenant,
@@ -612,17 +611,58 @@ pub(crate) async fn load(
     id: DeliveryId,
 ) -> Result<Option<Delivery>, sqlx::Error> {
     sqlx::query_as(select_deliveries!(
-        "WHERE delivery_id = $1 AND removal IS NULL"
+        "WHERE delivery_id = $1 AND removal_job IS NULL"
     ))
     .bind(id.uuid())
     .fetch_optional(&mut **transaction)
     .await
 }
 
-/// The delivery `id`, open, in which an attempt is to start. Its row is
-/// locked FOR SHARE until the transaction ends, which blocks the update of
-/// a closing (PostgreSQL, "Row-Level Locks"): the start sees a closing that
-/// committed first, and a later one waits until the start ends.
+/// What a delivery delivers to its attempts, without the rescorings that its
+/// representation lists.
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct Delivered {
+    state: DeliveryState,
+    #[sqlx(try_from = "Uuid")]
+    pub(crate) test: TestId,
+    pub(crate) test_version: i32,
+    #[sqlx(json(nullable))]
+    pub(crate) part_schedule: Option<Vec<schedules::ScheduledPart>>,
+    /// The number of its latest rescoring, 0 before the first.
+    pub(crate) latest_rescoring: i32,
+}
+
+/// The query of what the delivery `$1` delivers, completed by the lock given.
+macro_rules! select_delivered {
+    ($lock:literal) => {
+        concat!(
+            "SELECT state, test_id AS test, test_version, part_schedule, latest_rescoring
+             FROM deliveries WHERE delivery_id = $1 AND removal_job IS NULL ",
+            $lock
+        )
+    };
+}
+
+/// What the delivery `id` delivers.
+///
+/// # Errors
+///
+/// Answers 404 when the tenant has no such delivery.
+pub(crate) async fn load_delivered(
+    transaction: &mut Transaction,
+    id: DeliveryId,
+) -> Result<Delivered, ApiError> {
+    sqlx::query_as(select_delivered!(""))
+        .bind(id.uuid())
+        .fetch_optional(&mut **transaction)
+        .await?
+        .ok_or_else(|| not_found(id))
+}
+
+/// What the delivery `id`, open, delivers, in which an attempt is to start.
+/// Its row is locked FOR SHARE until the transaction ends, which blocks the
+/// update of a closing (PostgreSQL, "Row-Level Locks"): the start sees a
+/// closing that committed first, and a later one waits until the start ends.
 ///
 /// # Errors
 ///
@@ -631,21 +671,19 @@ pub(crate) async fn load(
 pub(crate) async fn load_open(
     transaction: &mut Transaction,
     id: DeliveryId,
-) -> Result<Delivery, ApiError> {
-    let delivery: Delivery = sqlx::query_as(select_deliveries!(
-        "WHERE delivery_id = $1 AND removal IS NULL FOR SHARE"
-    ))
-    .bind(id.uuid())
-    .fetch_optional(&mut **transaction)
-    .await?
-    .ok_or_else(|| not_found(id))?;
-    if delivery.state == DeliveryState::Closed {
+) -> Result<Delivered, ApiError> {
+    let delivered: Delivered = sqlx::query_as(select_delivered!("FOR SHARE"))
+        .bind(id.uuid())
+        .fetch_optional(&mut **transaction)
+        .await?
+        .ok_or_else(|| not_found(id))?;
+    if delivered.state == DeliveryState::Closed {
         return Err(ApiError::new(
             Code::DeliveryClosed,
             format!("the delivery {id} is closed, so it starts no new attempt"),
         ));
     }
-    Ok(delivery)
+    Ok(delivered)
 }
 
 /// The deliveries of any of the test versions `versions`, a test and the
@@ -664,7 +702,7 @@ pub(crate) async fn list_by_test_versions(
     // `unnest` returns, and would read every delivery of the table where its
     // statistics hold those of a few tests.
     let deliveries: Vec<(Uuid, bool)> = sqlx::query_as(
-        "SELECT d.delivery_id, d.removal IS NOT NULL FROM deliveries d
+        "SELECT d.delivery_id, d.removal_job IS NOT NULL FROM deliveries d
          JOIN unnest($1::uuid[], $2::integer[]) AS listed (test_id, test_version) USING (test_id, test_version)
          WHERE d.test_id = ANY($1)
          ORDER BY d.delivery_id",
@@ -722,17 +760,6 @@ impl From<sqlx::types::Json<Vec<(Option<Uuid>, i32, bool)>>> for AcceptedRescori
                 })
                 .collect(),
         )
-    }
-}
-
-/// The identifiers of items, as a query reads them.
-#[derive(Debug, Serialize)]
-#[serde(transparent)]
-struct ItemIds(Vec<ItemId>);
-
-impl From<Vec<Uuid>> for ItemIds {
-    fn from(read: Vec<Uuid>) -> Self {
-        Self(read.into_iter().map(ItemId::from).collect())
     }
 }
 

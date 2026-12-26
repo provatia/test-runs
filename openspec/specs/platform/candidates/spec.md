@@ -77,7 +77,7 @@ The assessment platform SHALL return, to those who may read a candidate record's
 - **THEN** it is returned without access needs, and with the three named, the equipment without its description
 
 ### Requirement: Change of access needs
-A change that states access needs SHALL replace those stated before in the PNP document of the candidate record, or in a new one. The settings of a support no longer needed SHALL go with it, but for the look of text besides its size, and whatever else the document states SHALL stay. A document that would state nothing SHALL be removed. A change that states a PNP document too SHALL be refused with 422.
+A change of the access needs ("Changes by merge patch" of `specs/services/api-conventions`) SHALL be written into the candidate record's PNP document, or a new one. A testing time of another `kind` SHALL replace the one held. The settings of a support no longer needed SHALL go with it, but for the look of text besides its size, and all else the document states SHALL stay. A document that would state nothing SHALL be removed. A change that states a PNP document too SHALL be refused with 422.
 
 #### Scenario: Needs stated without a document
 - **WHEN** an invigilator states a time multiplier of 1.5 and text at 24 points from the start for a candidate record without a PNP document, and the candidate starts an attempt of a test with a 30-minute maximum
@@ -92,8 +92,12 @@ A change that states access needs SHALL replace those stated before in the PNP d
 - **THEN** its PNP document stays as it was written, character by character, and no change is recorded
 
 #### Scenario: Last need removed
-- **WHEN** a candidate record's PNP document states additional testing time alone, and an invigilator states access needs without any
+- **WHEN** a candidate record's PNP document states additional testing time alone, and an invigilator removes it from the access needs
 - **THEN** the candidate record holds no PNP document
+
+#### Scenario: Time of another kind
+- **WHEN** a candidate record holds a time multiplier of 1.5, and an invigilator changes its `more_time` with `{"minutes": 30}`, and then with `{"kind": "minutes", "minutes": 30}`
+- **THEN** the first change is refused with 422, naming `/access_needs/more_time/minutes`, and changes nothing, and the second gives 30 minutes in the place of the multiplier
 
 #### Scenario: Needs and a document in one change
 - **WHEN** a change states access needs and a PNP document
@@ -224,7 +228,7 @@ At a request with the scopes that read each part of it, the assessment platform 
 
 #### Scenario: Candidate who asks for their data
 - **WHEN** an administrator exports a candidate record of the group "Year 12" that has an attempt with an essay and the drawing `orbits.png` in a closed examination, and an entry in a draft
-- **THEN** the archive holds the drawing and a document, which holds the name, the group, both entries, and of the first the attempt with the essay and its comment
+- **THEN** the archive holds the drawing, under a name that ends in `.png`, and a document, which holds the name, the group, both entries, and of the first the attempt with the essay and its comment
 
 #### Scenario: Candidate whose rank a rescoring changed
 - **WHEN** a rescoring took a candidate from rank 1 to rank 2, and an administrator exports their candidate record once the results are released
@@ -330,6 +334,21 @@ The assessment platform SHALL return the photo of an entry's candidate record on
 #### Scenario: Photo asked for by a proctoring service without admission
 - **WHEN** a platform credential with `examinations:read` and `invigilation:read` asks for the photo of an entry during the window
 - **THEN** the assessment platform refuses with 403 and names `admission:write`
+
+### Requirement: Whether an entry has a photo
+An observed entry that waits (`specs/platform/invigilation` "Observing an examination") and each access code disclosed (`specs/platform/entries` "Disclosing access codes"), also in the answer that adds or moves the entry, SHALL say to a request with `admission:write`, and to no other, whether the entry's candidate record holds a photo, so that none is asked for that is not held, and a photo that does not come is not taken for one that is not held.
+
+#### Scenario: One of two who wait has a photo
+- **WHEN** two candidates wait, of whom one's candidate record holds a photo, and an invigilator observes the examination
+- **THEN** each of the two entries says whether its candidate record holds a photo, and the audit trail has no `entry.view_photo` record
+
+#### Scenario: Observer without admission
+- **WHEN** a platform credential with `invigilation:read` alone observes the same examination
+- **THEN** neither entry says whether its candidate record holds a photo
+
+#### Scenario: Slips of candidates with and without a photo
+- **WHEN** an invigilator enters a candidate whose record holds a photo in a published examination that has an entry of one without, and reads the access codes, as a platform credential with `examinations:write` alone does after them
+- **THEN** the answer that adds the entry and the invigilator's list say of each code whether there is a photo for its slip, and the list of the credential says nothing of photos
 
 ### Requirement: Removing a photo
 A request with `candidates:write` SHALL remove the photo of a candidate record, leaving the record otherwise as it was.

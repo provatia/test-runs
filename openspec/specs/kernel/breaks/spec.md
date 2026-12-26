@@ -102,6 +102,10 @@ A request for a break SHALL carry an identifier. One repeated with it, one sent 
 - **WHEN** a copy of a candidate's request for a break arrives once they are back from it
 - **THEN** it is answered with the attempt in progress, whose time runs on
 
+#### Scenario: Request of another tab that arrives after the return
+- **WHEN** a candidate on a break asks for one in a second tab, returns in the first, and a copy of the second tab's request arrives then
+- **THEN** it is answered with the attempt in progress, whose time runs on
+
 #### Scenario: Two tabs
 - **WHEN** a candidate returns in two tabs at the same moment
 - **THEN** the attempt is in progress, and the trail holds one resumption

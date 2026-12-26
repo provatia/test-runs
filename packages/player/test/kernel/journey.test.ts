@@ -90,6 +90,41 @@ test("a question chosen in the list is shown, with the focus on it, and the list
   );
 });
 
+/** player/shell#Question handed in for good */
+test("a question that may not be reviewed gives way, once it is handed in and on coming back, to the words that say so, and the list says that it is answered", async () => {
+  const { candidateSessionToken } = await commands.startUnreviewableQuestion();
+  const player = placePlayer(candidateSessionToken);
+  await expectQuestion(player, "Which planet is called the evening star?");
+  await answer(player, "ChoiceA");
+  const done = await whenShown(player, '[data-response-identifier="DONE"]');
+  (await whenShown(done, "button")).click();
+  const isHandedIn = async () => {
+    await expect
+      .poll(() => textOf(player, ".state"))
+      .toBe(STRINGS.player.handedIn);
+    await expect
+      .poll(() => findThroughShadowRoots(player, '[slot="prompt"]'))
+      .toBeUndefined();
+    await expect
+      .poll(() => focusedElement()?.getAttribute("part"))
+      .toBe("item");
+  };
+  await isHandedIn();
+  expect(await questionsOf(player)).toEqual([
+    "Question 1, answered",
+    "Question 2, not answered",
+    "Question 3, not answered",
+  ]);
+
+  await press(player, '[part="next"]');
+  await expect
+    .poll(() => textOf(player, '[slot="prompt"]'))
+    .not.toBeUndefined();
+  expect(textOf(player, ".state")).toBe("");
+  await press(player, '[part="previous"]');
+  await isHandedIn();
+});
+
 /**
  * player/shell#List after a reload
  * player/shell#Save state of a question answered before
@@ -575,7 +610,6 @@ test("a page of no question that ends a linear test is named by its title, and n
         next_ends_test: true,
       })),
       number: undefined,
-      test_part_last_number: undefined,
     }),
   );
   const player = await openPlayer(PLANETS);

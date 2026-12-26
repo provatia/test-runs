@@ -8,7 +8,7 @@ use reqwest::Url;
 use sqlx::{PgConnection, PgPool};
 
 use super::LearnerLaunch;
-use super::attempts::LaunchedAttempt;
+use crate::attempts::LaunchedAttempt;
 use crate::binding::Binding;
 use crate::database::{directory_transaction, registration_transaction};
 use crate::id::RegistrationId;

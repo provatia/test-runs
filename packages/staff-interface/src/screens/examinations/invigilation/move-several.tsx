@@ -6,6 +6,7 @@
 import type {
   Entry,
   ExaminationInFull,
+  LeftOut,
   Me,
   MovedEntry,
   ObservedEntry,
@@ -23,13 +24,22 @@ import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useQuery } from "../../../navigation/routing.tsx";
 import { shownDay, shownRemaining } from "../../../time/shown.ts";
 import { ChosenCandidates } from "../chosen-candidates.tsx";
+import { LeftBehindNotice } from "../left-out.tsx";
 import { NewCodes } from "../new-codes.tsx";
 import { Appointment, type Move, MoveForm } from "./move.tsx";
 import { isOnBreak, nameOf, standingPath } from "./observation.ts";
 
-/** What moving a candidate came to: their entry in `to`, or why there is none. */
+/**
+ * What moving a candidate came to: their entry in `to` and what it lacks of
+ * the one they left, or why there is none.
+ */
 type Outcome =
-  { readonly to: string; readonly added: Entry } | { readonly why: string };
+  | {
+      readonly to: string;
+      readonly added: Entry;
+      readonly leftOut: readonly LeftOut[];
+    }
+  | { readonly why: string };
 
 /** The refusals that concern one candidate alone, so that the next is moved. */
 const OF_ONE = ["entry_exists", "entry_moved", "entry_waiting"] as const;
@@ -97,7 +107,7 @@ export function MoveCandidatesScreen({
       ? [{ id: entry.id, name: nameOf(entry), why: outcome.why }]
       : [];
   });
-  const leftOut =
+  const notMoved =
     left.length === 0 ? null : (
       <Notice tone="error">
         <div>
@@ -115,9 +125,10 @@ export function MoveCandidatesScreen({
 
   if (moved !== undefined) {
     const { to } = moved;
-    const added = all.flatMap((outcome) =>
-      "added" in outcome && outcome.to === to.id ? [outcome.added] : [],
+    const there = all.flatMap((outcome) =>
+      "added" in outcome && outcome.to === to.id ? [outcome] : [],
     );
+    const added = there.map((outcome) => outcome.added);
     // The code of one alone is shown without a name.
     const [only] = added.length === 1 ? added : [];
     const named = open.find(
@@ -133,7 +144,12 @@ export function MoveCandidatesScreen({
         parent={parent}
         lead={<Appointment examination={to} room={moved.room} />}
       >
-        {leftOut}
+        {notMoved}
+        <LeftBehindNotice
+          leftOut={there.flatMap((outcome) => outcome.leftOut)}
+          title={to.title}
+          from={id}
+        />
         <NewCodes examination={to} added={added} known={open} me={me}>
           <p>{added.length === 1 ? words.formerCode : words.formerCodes}</p>
         </NewCodes>
@@ -152,25 +168,22 @@ export function MoveCandidatesScreen({
     entry: ObservedEntry,
     move: Move,
   ): Promise<Outcome | undefined> => {
-    const path = `/v1/examinations/${id}/entries/${entry.id}`;
-    const now = await moving.answerTo<ObservedEntry>(
-      "GET",
-      `${path}/observation`,
+    const answer = await moving.answerTo<MovedEntry>(
+      "POST",
+      `/v1/examinations/${id}/entries/${entry.id}/move`,
+      // As the list shows them, so that whoever has ended it since stays.
+      { body: { ...move, attempt: entry.attempt?.id, attempt_open: true } },
     );
-    if (now?.ok !== true) {
-      return undefined;
+    if (answer?.ok === true) {
+      const { added, left_out: leftOut } = answer.value;
+      return { to: move.examination, added, leftOut };
     }
-    if (now.value.state === "completed") {
+    const code = answer?.problem?.code;
+    if (code === "attempt_changed") {
       return { why: words.hasEnded };
     }
-    const answer = await moving.answerTo<MovedEntry>("POST", `${path}/move`, {
-      body: move,
-    });
-    if (answer?.ok === true) {
-      return { to: move.examination, added: answer.value.added };
-    }
-    const code = OF_ONE.find((each) => each === answer?.problem?.code);
-    return code && { why: problems[code] };
+    const own = OF_ONE.find((each) => each === code);
+    return own && { why: problems[own] };
   };
 
   const moveChosen = async (to: ExaminationInFull, move: Move) => {
@@ -255,7 +268,7 @@ export function MoveCandidatesScreen({
                 )
               : null}
           </p>
-          {isMoving ? null : leftOut}
+          {isMoving ? null : notMoved}
         </>
       )}
     </Page>

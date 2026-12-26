@@ -10,6 +10,7 @@ import { type Variant, VARIANTS } from "@provatia/tokens";
 import type { BuiltGallery } from "./gallery.ts";
 import {
   type AcceptedIncomplete,
+  shownParts,
   type WcagFinding,
   wcagFindings,
   wcagResults,
@@ -49,28 +50,6 @@ export function testScreenshots(
       });
     }
   }
-}
-
-/**
- * The parts of the elements `page` shows, through every shadow root, as
- * `part` names them.
- */
-async function shownParts(page: Page): Promise<Set<string>> {
-  return new Set(
-    await page.evaluate(() => {
-      const parts: string[] = [];
-      const visit = (root: Document | ShadowRoot) => {
-        for (const element of root.querySelectorAll("*")) {
-          parts.push(...element.part);
-          if (element.shadowRoot !== null) {
-            visit(element.shadowRoot);
-          }
-        }
-      };
-      visit(document);
-      return parts;
-    }),
-  );
 }
 
 /**

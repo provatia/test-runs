@@ -5,16 +5,19 @@
 //! a kernel, with the bundles of `bundles/` as its interfaces; the
 //! executable served as a process of its own, and what it exports to a
 //! collector; staff members invited, enrolled, and signed in to it; a stand-in
-//! kernel that holds results; and the answers of its API, each checked against
+//! kernel that holds results; the documents of its reports, read; and the
+//! answers of its API, each checked against
 //! its description.
 
 mod answer;
+pub(crate) mod document;
 pub(crate) mod exports;
 pub(crate) mod results;
 mod served;
 mod staff;
 pub(crate) mod staff_operations;
 mod statements;
+pub(crate) mod waiting;
 
 pub(crate) use answer::{Answer, SendChecked};
 pub(crate) use provatia_service_testing::wait_for_locks;
@@ -31,16 +34,17 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use provatia_kernel_client::{ApiCredential, KernelUrl, TenantId};
 use provatia_platform::configuration::{self, Configuration};
-use provatia_platform::database::{self, DATABASE, Database};
-use provatia_platform::id::OrganizationId;
+use provatia_platform::database::{self, DATABASE, Database, organization_transaction};
+use provatia_platform::id::{ExaminationId, OrganizationId};
 use provatia_platform::kernel::{Kernel, Tenant};
 use provatia_platform::organizations::{self, OrganizationName};
 use provatia_platform::pages::Pages;
 use provatia_platform::score_reports::document::ReportFonts;
+use provatia_platform::score_reports::keys;
 use provatia_platform::state::ApiState;
 use provatia_service::sealing::{SealingKey, SealingKeys};
 use provatia_service::{Configured, Variables};
-use provatia_service_testing::{LocalServer, StatementLog, TestDatabase};
+use provatia_service_testing::{LocalServer, StatementLog, TestDatabase, database_now};
 use reqwest::Url;
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use tokio::net::TcpListener;
@@ -218,6 +222,57 @@ impl PlatformDatabase {
         .expect("the organisation is stored")
     }
 
+    /// Lets `examination` issue score reports, and issues one of each attempt
+    /// completed by now, as the queue does by the results of a kernel, which a
+    /// suite may run without: numbered by the attempt's identifier, of the
+    /// score 4 of 4.
+    pub(crate) async fn issue_reports(
+        &self,
+        organization: OrganizationId,
+        examination: ExaminationId,
+    ) {
+        let mut transaction = organization_transaction(&self.pool, organization)
+            .await
+            .expect("a transaction of the organisation");
+        let now = database_now(&self.pool).await;
+        let key = keys::insert(&mut transaction, &sealing_key(), organization, now)
+            .await
+            .expect("a report key");
+        transaction.commit().await.expect("the key is stored");
+        sqlx::query("UPDATE examinations SET score_reports = true WHERE examination_id = $1")
+            .bind(examination.uuid())
+            .execute(&self.pool)
+            .await
+            .expect("the examination issues reports");
+        sqlx::query(
+            "INSERT INTO score_reports (organization_id, report_number, entry_id, attempt_id, held,
+                                        statement, report_key_id, issued_at)
+             SELECT entry.organization_id, upper(left(md5(attempt.attempt_id), 16)), entry.entry_id,
+                    attempt.attempt_id,
+                    jsonb_build_object(
+                        'organization_name', organization.name, 'examination', $2,
+                        'examination_title', examination.title, 'name', record.name,
+                        'reference', record.reference, 'entry_number', entry.number,
+                        'completed_at', to_char(attempt.completed_at AT TIME ZONE 'UTC',
+                                                'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'),
+                        'outcomes', '[{\"identifier\": \"SCORE\", \"value\": {\"base\": {\"float\": 4}},
+                                       \"maximum\": 4}]'::jsonb),
+                    repeat('e', 800), $3, now()
+             FROM entries AS entry
+             JOIN examinations AS examination USING (organization_id, examination_id)
+             JOIN organization_directory AS organization USING (organization_id)
+             JOIN candidate_records AS record USING (organization_id, candidate_record_id)
+             JOIN entry_attempts AS attempt USING (organization_id, entry_id)
+             WHERE entry.examination_id = $1 AND attempt.completed_at IS NOT NULL",
+        )
+        .bind(examination.uuid())
+        .bind(examination.to_string())
+        .bind(key.id)
+        .execute(&self.pool)
+        .await
+        .expect("the reports are issued");
+    }
+
     /// As [`command`], on this database.
     pub(crate) fn command(&self, executable: &str, kernel_url: &str) -> Command {
         command(executable, self.url(), kernel_url)
@@ -294,6 +349,32 @@ pub(crate) fn sealing_key() -> SealingKeys {
     .into()
 }
 
+/// An instance of the assessment platform on the database at `url`, with
+/// `configuration`, which nothing serves yet.
+pub(crate) async fn open(
+    url: &str,
+    configuration: &Configuration,
+) -> provatia_platform::instance::Instance {
+    let pool = DATABASE
+        .open(url)
+        .await
+        .expect("the test database is reachable");
+    let pages = Pages::read(
+        &configuration.staff_interface_directory,
+        &configuration.candidate_interface_directory,
+        &configuration.kernel_url,
+    )
+    .await
+    .expect("the bundles of the tests are read");
+    let fonts = ReportFonts::read(&configuration.font_directory)
+        .await
+        .unwrap_or_else(|error| panic!("{error}"));
+    let state = ApiState::start(pool, configuration, fonts)
+        .await
+        .expect("the instance listens for notifications");
+    provatia_platform::instance::Instance::new(state, pages)
+}
+
 /// The assessment platform, served on a local port of the test's process
 /// on a database of its own, as a client of a kernel. It stops serving when
 /// this is dropped.
@@ -366,26 +447,7 @@ impl Instance {
         // connections close when the server stops.
         let url = database.url().to_owned();
         let state = configuration.clone();
-        let app = async move {
-            let pool = DATABASE
-                .open(&url)
-                .await
-                .expect("the test database is reachable");
-            let pages = Pages::read(
-                &state.staff_interface_directory,
-                &state.candidate_interface_directory,
-                &state.kernel_url,
-            )
-            .await
-            .expect("the bundles of the tests are read");
-            let fonts = ReportFonts::read(&state.font_directory)
-                .await
-                .unwrap_or_else(|error| panic!("{error}"));
-            let state = ApiState::start(pool, &state, fonts)
-                .await
-                .expect("the instance listens for notifications");
-            provatia_service::app(&provatia_platform::instance::Instance::new(state, pages))
-        };
+        let app = async move { provatia_service::app(&open(&url, &state).await) };
         let server = if test_clock {
             LocalServer::serve_with_test_clock(listener, app).await
         } else {

@@ -43,7 +43,7 @@ class ProvatiaAssociateInteraction extends InteractionElement {
   protected override renderContent(): void {
     const choices = [...this.interaction.children]
       .filter((child) => child.localName === "qti-simple-associable-choice")
-      .map((choice) => associable(choice));
+      .map((choice) => associable(this, choice));
     this.#pairing = new Pairing(this, choices);
     this.replaceChildren(
       ...this.promptContent(),

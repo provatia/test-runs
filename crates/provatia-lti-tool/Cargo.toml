@@ -23,7 +23,7 @@ serde_json.workspace = true
 sha2.workspace = true
 sqlx = { workspace = true, features = ["macros", "migrate", "time", "tls-rustls-aws-lc-rs-native-roots", "uuid"] }
 thiserror.workspace = true
-time.workspace = true
+time = { workspace = true, features = ["formatting", "serde"] }
 tokio = { workspace = true, features = ["rt", "time"] }
 
 [dev-dependencies]

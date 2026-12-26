@@ -11,6 +11,7 @@ import { GAP_FILLING_STYLES, GapFilling } from "./gap-filling.js";
 import { GraphicInteraction } from "./graphic-interaction.js";
 import { boxOf, drawnHotspots, type Shape } from "./graphic.js";
 import { slottedContent } from "./slotted.js";
+import { choiceName } from "./text-alternative.js";
 
 /**
  * The attributes the component sets on a hotspot from what the candidate
@@ -94,7 +95,9 @@ class ProvatiaGraphicGapMatchInteraction extends GraphicInteraction {
     super.renderContent();
     this.#hotspots = new Map(
       this.hotspotsOf("qti-associable-hotspot")
-        .map((element) => associable(element, this.hotspotName(element)))
+        .map((element) =>
+          associable(this, element, () => this.hotspotName(element)),
+        )
         .map((hotspot) => [hotspot.identifier, hotspot]),
     );
     this.#filling = new GapFilling(
@@ -120,7 +123,7 @@ class ProvatiaGraphicGapMatchInteraction extends GraphicInteraction {
     );
     this.#choices = new Map(
       elements.map((element, index) => {
-        const choice = associable(element);
+        const choice = associable(this, element);
         const source = contents[index]?.querySelector("img")?.src;
         return [choice.identifier, { ...choice, source }];
       }),
@@ -139,7 +142,7 @@ class ProvatiaGraphicGapMatchInteraction extends GraphicInteraction {
     return held.map((choice, index) => {
       const x = box.x + width * index;
       return choice.source === undefined
-        ? svg`<text x=${x + width / 2} y=${box.y + box.height / 2}>${choice.name}</text>`
+        ? svg`<text x=${x + width / 2} y=${box.y + box.height / 2}>${choiceName(choice.element, { writing: this.writing })}</text>`
         : svg`<image
             href=${choice.source}
             x=${x}
@@ -153,7 +156,7 @@ class ProvatiaGraphicGapMatchInteraction extends GraphicInteraction {
 
   /** The name of `hotspot` without the choices it holds. */
   #ownName({ element, name }: Associable): string {
-    return element.getAttribute("aria-label") ?? name;
+    return element.getAttribute("aria-label") ?? name();
   }
 
   /**
@@ -184,7 +187,7 @@ class ProvatiaGraphicGapMatchInteraction extends GraphicInteraction {
         const names = this.#describing(
           hotspot,
           held.get(hotspot.identifier) ?? [],
-        ).map((choice) => choice.name);
+        ).map((choice) => choice.name());
         return names.length === 0
           ? nothing
           : html`<span id=${`held-${hotspot.identifier}`} hidden>
@@ -227,7 +230,7 @@ class ProvatiaGraphicGapMatchInteraction extends GraphicInteraction {
                       this.#ownName(hotspot),
                       ...holding
                         .filter((choice) => choice.source === undefined)
-                        .map((choice) => choice.name),
+                        .map((choice) => choice.name()),
                     ].join(", ")}
                     aria-disabled=${this.readOnly ? "true" : nothing}
                     ?data-drop-target=${this.#filling.dropTarget === hotspot}

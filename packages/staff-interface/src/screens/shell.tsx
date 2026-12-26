@@ -23,6 +23,7 @@ import type { Language } from "../locales/locale.ts";
 import { useStrings } from "../locales/localization.tsx";
 import {
   accessNeedsStrings,
+  accountStrings,
   candidatesStrings,
   examinationsStrings,
   itemBankStrings,
@@ -65,7 +66,13 @@ const WITHOUT_NAVIGATION: readonly ScreenPath[] = [
   "/examinations/:examination/marking/:item/:taken",
 ];
 
-const Account = part(async () => (await import("./account.tsx")).Account);
+const Account = part(async (language) => {
+  const [{ Account: Loaded }] = await Promise.all([
+    import("./account.tsx"),
+    accountStrings.load(language),
+  ]);
+  return Loaded;
+});
 
 /** The screen of a path the staff member has no screen at. */
 function NotFound(): ReactNode {
@@ -147,6 +154,8 @@ const AREA_PARTS: Readonly<Record<AreaPath, Part<AreaScreen>>> = {
     async () => (await import("./settings/index.tsx")).settingsScreens,
     settingsStrings,
     listEntryStrings,
+    // It leads to one's own account, and says what that is for.
+    accountStrings,
   ),
 };
 

@@ -192,11 +192,12 @@ async fn a_set_of_twenty_is_held_by_two_tests_and_scored_in_each() {
             .map(|(outcome, value, _)| (outcome.as_str(), value.as_f64().expect("a score")))
             .collect();
         assert_eq!(held, expected);
-        let titles = PreviewAttempt::start(&instance, &session, &test, 1)
+        let presented = PreviewAttempt::start(&instance, &session, &test, 1)
             .await
-            .titles()
+            .item_identifiers()
             .await;
-        assert_eq!(titles.iter().collect::<HashSet<_>>().len(), titles.len());
+        let distinct: HashSet<_> = presented.iter().collect();
+        assert_eq!(distinct.len(), presented.len());
         tests.push(test["id"].clone());
     }
 
@@ -321,12 +322,9 @@ async fn a_set_corrected_reaches_the_tests_assembled_afterwards_alone() {
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 
     let after = assembled(&instance, &session, &assembly).await;
-    for (test, titles) in [
-        (&before, ["Question 0", "Question 1"]),
-        (&after, ["Question 1", "Question 2"]),
-    ] {
+    for (test, presented) in [(&before, ["q0", "q1"]), (&after, ["q1", "q2"])] {
         let attempt = PreviewAttempt::start(&instance, &session, test, 1).await;
-        assert_eq!(attempt.titles().await, titles);
+        assert_eq!(attempt.item_identifiers().await, presented);
     }
 
     let id = stored["id"].as_str().expect("an identifier");

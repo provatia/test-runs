@@ -11,9 +11,10 @@ function readFile(path: string, signal: AbortSignal) {
 
 /**
  * The file that `GET path` answers with, `undefined` until it is read, and
- * why it was not, which is said where the file would stand.
+ * why it was not, which is said where the file would stand; none while `path`
+ * is `undefined`.
  */
-export function useFile(path: string): Pick<
+export function useFile(path: string | undefined): Pick<
   Loaded<Blob>,
   "refusal" | "retry"
 > & {
@@ -40,4 +41,31 @@ export function useAddress(file: Blob | undefined): string | undefined {
     };
   }, [file]);
   return address;
+}
+
+/**
+ * The address at which an image shows `file`, a data URL: the page's content
+ * security policy shows images of its own origin and of data URLs alone.
+ */
+export function useImageAddress(file: Blob | undefined): string | undefined {
+  const [address, setAddress] = useState<{
+    readonly file: Blob;
+    readonly url: string;
+  }>();
+  useEffect(() => {
+    if (file === undefined) {
+      return;
+    }
+    const reader = new FileReader();
+    reader.addEventListener("load", () => {
+      if (typeof reader.result === "string") {
+        setAddress({ file, url: reader.result });
+      }
+    });
+    reader.readAsDataURL(file);
+    return () => reader.abort();
+  }, [file]);
+  return address !== undefined && address.file === file
+    ? address.url
+    : undefined;
 }

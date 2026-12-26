@@ -50,7 +50,7 @@ class ProvatiaGraphicAssociateInteraction extends GraphicInteraction {
     this.#pairing = new Pairing(
       this,
       this.hotspotsOf("qti-associable-hotspot").map((element) =>
-        associable(element, this.hotspotName(element)),
+        associable(this, element, () => this.hotspotName(element)),
       ),
     );
   }
@@ -87,7 +87,7 @@ class ProvatiaGraphicAssociateInteraction extends GraphicInteraction {
                   class="hotspot"
                   data-choice-identifier=${hotspot.identifier}
                   role="button"
-                  aria-label=${hotspot.name}
+                  aria-label=${hotspot.name()}
                   aria-pressed=${String(this.#pairing.picked === hotspot)}
                   aria-disabled=${this.readOnly || associations.refusalOf(hotspot) !== undefined ? "true" : nothing}
                   tabindex="0"
@@ -106,7 +106,7 @@ class ProvatiaGraphicAssociateInteraction extends GraphicInteraction {
       })}`,
     )}
     ${this.#pairing.pairsTemplate(
-      (identifier) => choices.get(identifier)?.name ?? identifier,
+      (identifier) => choices.get(identifier)?.name() ?? identifier,
     )}
     ${this.messagesTemplate()}`;
   }

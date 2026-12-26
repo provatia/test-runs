@@ -28,14 +28,13 @@ import {
   place,
   publishExamination,
 } from "../../steps/simulation.ts";
-import { admissionRuns, identityRuns } from "../steps/delivery.ts";
 import { reportRuns, resultLaterRun, scoresReadRun } from "../steps/results.ts";
 import {
   timeLeftRun,
   volumeRun,
   wordCountRun,
 } from "../steps/question-screen.ts";
-import { Runs } from "../steps/runs.ts";
+import type { Runs } from "../steps/runs.ts";
 
 /** The number of the last question of Listening. */
 const LISTENING = 40;
@@ -76,12 +75,12 @@ async function playing(page: Page): Promise<{ at: number; paused: boolean }> {
  * the journey sheet of its programme says.
  */
 export async function takeIelts(
+  runs: Runs,
   browser: Browser,
   { programme, test, lastTask, chosen }: IeltsTest,
 ): Promise<void> {
   const mark = crypto.randomUUID().slice(0, 8);
   const ani = { name: "Ani Wulandari", reference: `${mark}-1` };
-  const runs = new Runs(programme);
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme,
     test,
@@ -256,7 +255,6 @@ export async function takeIelts(
     await endPartOrTest(candidate);
   }
   await expectPage(candidate, "Done. All your answers are saved.");
-  runs.write();
 
   // Two markers give each task band 6: Writing (6 + 2 × 6) / 3 is 6, and
   // with Listening's 3 points, band 1, and Reading's 1, band 0.5, the
@@ -294,9 +292,4 @@ export async function takeIelts(
     { page: candidate, code: codeOf(ani), candidate: ani.name },
     ["report looked up by number"],
   );
-  await admissionRuns(runs, browser, { programme, test });
-  await identityRuns(runs, browser, { programme, test }, [
-    "photo beside the waiting entry",
-  ]);
-  runs.write();
 }

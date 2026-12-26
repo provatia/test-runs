@@ -10,18 +10,22 @@ import type {
   TestTemplates,
 } from "@provatia/platform-client";
 
-/** A section of 5 points a question, all of them choices. */
+/**
+ * A section of 5 points a question, all of them choices, whose worst answer
+ * gives `least`.
+ */
 const choices = (
   qti_identifier: string,
   title: string,
   question_count: number,
+  least = 0,
 ): TemplateSection => ({
   qti_identifier,
   title,
   question_count,
   question_kinds: ["choice"],
   points: 5 * question_count,
-  wrong_costs: 0,
+  answer_points: { least, most: 5 },
 });
 
 /** The template of the release that has one test part with three sections. */
@@ -44,7 +48,7 @@ export const CIVIL_SERVICE: TestTemplate = {
       sections: [
         choices("TWK", "Tes Wawasan Kebangsaan", 30),
         choices("TIU", "Tes Intelegensia Umum", 35),
-        choices("TKP", "Tes Karakteristik Pribadi", 45),
+        choices("TKP", "Tes Karakteristik Pribadi", 45, 1),
       ],
     },
   ],
@@ -78,7 +82,7 @@ export const ENGLISH_FOR_GUIDES: TestTemplate = {
         question_count: 10,
         question_kinds: ["typed"],
         points: 10,
-        wrong_costs: 0,
+        answer_points: { least: 0, most: 1 },
       })),
     },
     {
@@ -91,7 +95,7 @@ export const ENGLISH_FOR_GUIDES: TestTemplate = {
           question_count: 40,
           question_kinds: ["choice", "typed"],
           points: 40,
-          wrong_costs: 0.25,
+          answer_points: { least: -0.25, most: 1 },
         },
       ],
     },
@@ -105,7 +109,7 @@ export const ENGLISH_FOR_GUIDES: TestTemplate = {
           question_count: 2,
           question_kinds: ["essay"],
           points: 27,
-          wrong_costs: 0,
+          answer_points: { least: 0, most: 9 },
           places: [
             { points: 9, weight: 1 },
             { points: 9, weight: 2 },

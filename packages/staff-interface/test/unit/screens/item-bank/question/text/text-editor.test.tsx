@@ -5,6 +5,7 @@ import axe from "axe-core";
 import { beforeAll, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { ENGLISH as WORDS } from "../../../../../../src/locales/english.ts";
 import { ENGLISH as FORMULA } from "../../../../../../src/locales/formula-editor/english.ts";
 import {
   formulaEditorStrings,
@@ -26,9 +27,11 @@ import {
   settle,
 } from "../../../../../support.tsx";
 import {
+  beginFormula,
   choose,
   clipboard,
   compose,
+  formulaField,
   MARK,
   paste,
   SELECT_ALL,
@@ -40,6 +43,13 @@ beforeAll(async () => {
   await textEditorStrings.load("en");
   await formulaEditorStrings.load("en");
 });
+
+/** Where the last letter of `field` ends on the page. */
+function rangeOfEnd(field: HTMLElement): DOMRect {
+  const range = document.createRange();
+  range.selectNodeContents(field.lastElementChild ?? field);
+  return range.getBoundingClientRect();
+}
 
 /** A picture as a file, as a clipboard holds a screenshot. */
 function pictureFile(): DataTransfer {
@@ -398,24 +408,10 @@ test("another value given replaces the text, and the editor's own does not move 
   await expect.poll(() => field.textContent).toBe("Another");
 });
 
-/** The field of the formula being written in `host`, once it has the focus. */
-async function formulaField(host: HTMLElement): Promise<HTMLElement> {
-  await expect.poll(() => host.querySelector("math-field")).not.toBeNull();
-  const field = host.querySelector<HTMLElement>("math-field");
-  if (field === null) {
-    throw new Error("no formula is being written");
-  }
-  await expect.poll(() => document.activeElement).toBe(field);
-  return field;
-}
-
 test("a formula is written by its keys, stands in the text as MathML, is opened and changed again, and is taken out when emptied", async () => {
   const { host, field, value } = show("<p>Half is </p>");
   await moveCursor(field, "{End}");
-  buttonOf(host, ENGLISH.insert).click();
-  await drawn();
-  press(buttonOf(host, ENGLISH.formula));
-  expect((await formulaField(host)).ariaLabel).toBe(FORMULA.formula);
+  expect((await beginFormula(host)).ariaLabel).toBe(FORMULA.formula);
   await userEvent.keyboard("1/2{Enter}");
   await expect.poll(value).toContain("<mfrac><mn>1</mn><mn>2</mn></mfrac>");
   expect(host.querySelector("math-field")).toBeNull();
@@ -454,10 +450,7 @@ test("the formulas of a text are drawn in the font of formulas, which the page t
 test("a formula being written is drawn in the fonts it needs, and no other is fetched", async () => {
   const { host, field } = show();
   field.focus();
-  buttonOf(host, ENGLISH.insert).click();
-  await drawn();
-  press(buttonOf(host, ENGLISH.formula));
-  await formulaField(host);
+  await beginFormula(host);
   await userEvent.keyboard("x+1");
   const fetched = () =>
     performance
@@ -472,10 +465,7 @@ test("a formula being written is drawn in the fonts it needs, and no other is fe
 test("a formula given up leaves the text as it was", async () => {
   const { host, field, value } = show("<p>Half</p>");
   await moveCursor(field, "{End}");
-  buttonOf(host, ENGLISH.insert).click();
-  await drawn();
-  press(buttonOf(host, ENGLISH.formula));
-  await formulaField(host);
+  await beginFormula(host);
   await userEvent.keyboard("x{Escape}");
   await expect.poll(() => host.querySelector("math-field")).toBeNull();
   expect(value()).toBe("<p>Half</p>");
@@ -511,10 +501,7 @@ test("a formula of another program loses its links and scripts, and says that it
 test("the buttons of a formula write its parts around what stands before", async () => {
   const { host, field, value } = show();
   field.focus();
-  buttonOf(host, ENGLISH.insert).click();
-  await drawn();
-  press(buttonOf(host, ENGLISH.formula));
-  await formulaField(host);
+  await beginFormula(host);
   await userEvent.keyboard("x");
   press(buttonOf(host, FORMULA.names.power));
   await userEvent.keyboard("2");
@@ -547,7 +534,7 @@ test.for([
   String.raw`\int_0^1 x\,\differentialD x`,
   String.raw`\begin{pmatrix}1&2\\3&4\end{pmatrix}`,
 ])("a formula is valid MathML without a style: %s", (latex) => {
-  const markup = mathmlOf(latex) ?? "";
+  const markup = mathmlOf(latex);
   const formula = new DOMParser().parseFromString(
     markup,
     "application/xml",
@@ -573,10 +560,7 @@ test.for<readonly [typed: string, latex: string]>([
   async ([typed, latex]) => {
     const first = show();
     first.field.focus();
-    buttonOf(first.host, ENGLISH.insert).click();
-    await drawn();
-    press(buttonOf(first.host, ENGLISH.formula));
-    const written = (await formulaField(first.host)) as HTMLElement & {
+    const written = (await beginFormula(first.host)) as HTMLElement & {
       value: string;
     };
     await userEvent.keyboard(typed);
@@ -602,19 +586,149 @@ test.for<readonly [typed: string, latex: string]>([
   },
 );
 
-test("a formula with a part that is not known is not put in the text, and says so", async () => {
+/** platform/staff-interface/questions#Words written behind a formula */
+test.for(["going on in the text", "Tab"])(
+  "a formula is part of its text from its first letter, and is left where it was begun by %s",
+  async (way) => {
+    const { host, field, value } = show("<p>Half is less</p>");
+    await moveCursor(field, "{Home}");
+    await userEvent.keyboard("{ArrowRight>4/}");
+    await beginFormula(host);
+    await userEvent.keyboard("x");
+    await expect.poll(value).toMatch(/^<p>Half<math .*<\/math> is less<\/p>$/);
+    await userEvent.keyboard("+1");
+    const written =
+      /^<p>Half<math .*<mi>x<\/mi><mo>\+<\/mo><mn>1<\/mn>.*<\/math> is less<\/p>$/;
+    await expect.poll(value).toMatch(written);
+    if (way === "Tab") {
+      await userEvent.tab();
+      expect(value()).toMatch(written);
+      return;
+    }
+    const { right, top, height } = rangeOfEnd(field);
+    await userEvent.click(field, {
+      position: {
+        x: right - field.getBoundingClientRect().left - 1,
+        y: top + height / 2 - field.getBoundingClientRect().top,
+      },
+    });
+    await expect.poll(() => host.querySelector("math-field")).toBeNull();
+    expect(value()).toMatch(written);
+    await userEvent.keyboard("!");
+    expect(value()).toMatch(/<\/math> is less!<\/p>$/);
+    await userEvent.keyboard(UNDO);
+    expect(value()).toMatch(written);
+    await userEvent.keyboard(UNDO);
+    expect(value()).toBe("<p>Half is less</p>");
+  },
+);
+
+/** platform/staff-interface/questions#Second formula begun within one */
+test("a formula that is begun or opened while another is written leaves that in the text", async () => {
+  const { host, field, value } = show("<p>a</p>");
+  await moveCursor(field, "{End}");
+  await beginFormula(host);
+  await userEvent.keyboard("x");
+  await beginFormula(host);
+  await userEvent.keyboard("y");
+  await expect.poll(value).toMatch(/<mi>x<\/mi>.*<mi>y<\/mi>/);
+  expect(host.querySelectorAll("math-field")).toHaveLength(1);
+  await userEvent.click(field.querySelector("mi") ?? field);
+  await expect
+    .poll(() => host.querySelector<HTMLInputElement>("math-field")?.value)
+    .toBe("x");
+  await formulaField(host);
+  await userEvent.keyboard("{End}z{Enter}");
+  await expect
+    .poll(value)
+    .toMatch(/<mi>x<\/mi><mi>z<\/mi>.*<\/math><math .*<mi>y<\/mi>/);
+});
+
+/** platform/staff-interface/questions#Command typed and left */
+test.for<readonly [way: string, leave: (host: HTMLElement) => Promise<void>]>([
+  ["Enter", () => userEvent.keyboard("{Enter}")],
+  ["Tab", () => userEvent.tab()],
+  [
+    "a press elsewhere",
+    (host) => userEvent.click(host.querySelector("label, [id$=label]") ?? host),
+  ],
+])(
+  "a command of LaTeX is in the text once it is left by %s",
+  async ([, leave]) => {
+    const { host, field, value } = show();
+    field.focus();
+    const formula = await beginFormula(host);
+    await userEvent.keyboard(String.raw`x+\alpha`);
+    await expect.poll(value).toContain("<mi>x</mi><mo>+</mo>");
+    expect(value()).not.toContain("<mi>α</mi>");
+    await leave(host);
+    await expect.poll(value).toContain("<mi>α</mi>");
+    expect(document.activeElement).not.toBe(formula);
+  },
+);
+
+/** platform/staff-interface/questions#Formula given up */
+test.for(["{Escape}", FORMULA.formula])(
+  "a formula that was changed is as it was once that is given up with %s",
+  async (way) => {
+    const text = `<p>${mathmlOf("x")} is</p>`;
+    const { host, field, value } = show(text);
+    await userEvent.click(field.querySelector("mi") ?? field);
+    await formulaField(host);
+    await userEvent.keyboard("{End}+1");
+    await expect.poll(value).toContain("<mn>1</mn>");
+    if (way === "{Escape}") {
+      await userEvent.keyboard(way);
+    } else {
+      press(buttonOf(host, WORDS.cancel));
+    }
+    await expect.poll(value).toBe(text);
+    expect(document.activeElement).toBe(field);
+    await userEvent.keyboard("!");
+    expect(value()).toBe(text.replace(" is", "! is"));
+  },
+);
+
+/** platform/staff-interface/questions#Formula of another program opened */
+test("a formula of another program stays as it was where nothing is written instead of it", async () => {
+  const foreign =
+    '<p><math xmlns="http://www.w3.org/1998/Math/MathML"><mi>q</mi></math></p>';
+  const { host, field, value } = show(foreign);
+  await userEvent.click(field.querySelector("mi") ?? field);
+  await formulaField(host);
+  await userEvent.keyboard("x");
+  await expect.poll(value).not.toContain("<mi>q</mi>");
+  await userEvent.keyboard("{Backspace}");
+  await expect.poll(value).toBe(foreign);
+  press(buttonOf(host, FORMULA.done));
+  expect(value()).toBe(foreign);
+});
+
+/** platform/staff-interface/questions#Formula with a part that is not known */
+test("a formula with a part that is not known is kept as it is written, and says so until it is completed", async () => {
   const { host, field, value } = show();
   field.focus();
-  buttonOf(host, ENGLISH.insert).click();
-  await drawn();
-  press(buttonOf(host, ENGLISH.formula));
-  const written = (await formulaField(host)) as HTMLElement & { value: string };
-  written.value = String.raw`x+\unknown`;
+  const formula = await beginFormula(host);
+  await userEvent.keyboard(String.raw`x+\unknown`);
   press(buttonOf(host, FORMULA.done));
   await expect
     .poll(() => host.querySelector("[role=alert]")?.textContent)
     .toBe(FORMULA.incomplete);
-  expect(value()).toBe("");
+  expect(formula.getAttribute("aria-describedby")).toBe(
+    host.querySelector("[role=alert]")?.id,
+  );
+  expect(host.textContent).not.toContain(ENGLISH.unreadFormula);
+
+  const again = show(value());
+  expect(again.field.ariaInvalid).toBe("true");
+  expect(again.host.textContent).toContain(ENGLISH.unreadFormula);
+  await userEvent.click(again.field.querySelector("mtext") ?? again.field);
+  const opened = (await formulaField(again.host)) as HTMLInputElement;
+  expect(opened.value).toBe(String.raw`x+\unknown`);
+  await userEvent.keyboard("{End}{Backspace}1{Enter}");
+  await expect.poll(again.value).toContain("<mo>+</mo><mn>1</mn>");
+  expect(again.field.ariaInvalid).not.toBe("true");
+  expect(again.host.textContent).not.toContain(ENGLISH.unreadFormula);
 });
 
 test("the buttons of a text keep the axe-core rules of WCAG 2.2 level AA, and the icon of a pressed one is drawn in the ink of its fill", async () => {

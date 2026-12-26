@@ -91,8 +91,10 @@ element!(part MatchInteraction at location = "qti-match-interaction" [
 /// The two sets of a match interaction.
 impl ChildField for [SimpleMatchSet; 2] {
     fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        let sets: Vec<_> =
-            std::iter::from_fn(|| SimpleMatchSet::read_next(reporter, children)).collect();
+        let parent = children.parent();
+        let sets: Vec<_> = children
+            .take(|child| SimpleMatchSet::read_child(reporter, child, parent))
+            .collect();
         match <[Read<SimpleMatchSet>; 2]>::try_from(sets) {
             Ok([sources, targets]) => Ok([sources?, targets?]),
             Err(sets) => {

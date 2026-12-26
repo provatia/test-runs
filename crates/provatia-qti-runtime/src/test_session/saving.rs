@@ -350,10 +350,7 @@ impl<P: Plan> TestSession<P> {
                 return Err(RestoreError::ItemVersion(key.reference));
             }
             let template_defaults = saved::from_saved(record.template_defaults);
-            // They were evaluated for the item delivered, whatever version of
-            // it has been put in its place since.
-            let delivered = content.delivered_item(&key.reference);
-            check_template_defaults(delivered.unwrap_or(&place.item), &template_defaults)?;
+            check_template_defaults(&place.item, &template_defaults)?;
             let instance = ItemInstance {
                 seed: record.seed,
                 template_defaults,

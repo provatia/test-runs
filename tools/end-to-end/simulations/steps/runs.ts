@@ -1,13 +1,38 @@
 /**
- * The runs in a browser of one reference simulation: each shows a demand
- * held or not, and is recorded, passed or failed with what it saw, for the
- * judgement of `verdicts.spec.ts`. A failed run does not fail the test that
- * performs it: the verdict says whether it should. It is printed at once,
- * since a step that fails for the same cause ends the test before the
- * judgement.
+ * A test of a testing programme with its runs: each shows in a browser
+ * whether the reference simulation meets a demand, and is recorded for
+ * `verdicts.spec.ts`, which judges the verdicts by them.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { test as base, expect } from "@playwright/test";
+
+const PROGRAMMES = new URL("../../../../programmes/", import.meta.url);
+
+/**
+ * What the verdicts say of each run that they name, by the directory of its
+ * programme and its own name: a verdict of another programme gives both.
+ */
+const VERDICTS = new Map<string, Set<string>>();
+for (const file of globSync("*/verdicts.json", { cwd: PROGRAMMES })) {
+  const judged = JSON.parse(
+    readFileSync(new URL(file, PROGRAMMES), "utf8"),
+  ) as Record<
+    string,
+    { readonly verdict: string; readonly runs: readonly string[] }
+  >;
+  for (const { verdict, runs } of Object.values(judged)) {
+    for (const run of runs) {
+      const named = run.includes("/browser: ")
+        ? run
+        : `${file.split("/")[0] ?? ""}/${run}`;
+      VERDICTS.set(named, (VERDICTS.get(named) ?? new Set()).add(verdict));
+    }
+  }
+}
+
+/** The results of runs, by their names: `passed`, or what a failed one saw. */
+type Results = Record<string, "passed" | { readonly failed: string }>;
 
 /**
  * What a failed check saw: its message without colours, up to its call log,
@@ -29,10 +54,10 @@ function seen(error: unknown): string {
   return `${message ?? ""} (${places.join(", ")})`;
 }
 
-/** The results of the runs of one testing programme, by their names. */
+/** The runs of one test. */
 export class Runs {
+  readonly results: Results = {};
   readonly #programme: string;
-  readonly #results: Record<string, "passed" | { failed: string }> = {};
 
   /** The runs of the programme of the directory `programme`. */
   constructor(programme: string) {
@@ -41,41 +66,47 @@ export class Runs {
 
   /**
    * Performs `check`, the run `name` of the verdicts without its prefix
-   * `browser: `, and records whether it passed; returns whether it did.
+   * `browser: `. One that fails fails its test, which first goes on to the
+   * others, unless a verdict `unmet` names it. One that no verdict names shows
+   * nothing, and is refused.
    */
-  async run(name: string, check: () => Promise<void>): Promise<boolean> {
+  async run(name: string, check: () => Promise<void>): Promise<void> {
     const run = `browser: ${name}`;
-    if (run in this.#results) {
-      throw new Error(`two runs are named ${name}, of which one would be lost`);
+    const verdicts = VERDICTS.get(`${this.#programme}/${run}`);
+    if (verdicts === undefined) {
+      throw new Error(`no verdict names the run "${name}"`);
     }
-    try {
-      await check();
-      this.#results[run] = "passed";
-      return true;
-    } catch (error) {
-      const failed = seen(error);
-      this.#results[run] = { failed };
-      console.log(`${this.#programme}, run "${name}" failed: ${failed}`);
-      return false;
+    const failed = await check().then(() => undefined, seen);
+    this.results[run] = failed === undefined ? "passed" : { failed };
+    if (!verdicts.has("unmet")) {
+      expect.soft(failed, `the run "${name}" failed`).toBeUndefined();
     }
-  }
-
-  /**
-   * Writes the results where the judgement reads them, beside those of the
-   * earlier tests of the programme. The tests of one file run in turn, so
-   * none writes at the same time.
-   */
-  write(): void {
-    const file = join(
-      process.env["PROVATIA_SIMULATION_RESULTS"] ?? "",
-      `${this.#programme}.json`,
-    );
-    const earlier = existsSync(file)
-      ? (JSON.parse(readFileSync(file, "utf8")) as object)
-      : {};
-    writeFileSync(
-      file,
-      JSON.stringify({ ...earlier, ...this.#results }, null, 2),
-    );
   }
 }
+
+/**
+ * Writes `results` where the judgement reads those of `programme`, beside
+ * those of its earlier tests: the tests of one file run in turn.
+ */
+function write(programme: string, results: Results): void {
+  const file = join(
+    process.env["PROVATIA_SIMULATION_RESULTS"] ?? "",
+    `${programme}.json`,
+  );
+  const earlier = existsSync(file)
+    ? (JSON.parse(readFileSync(file, "utf8")) as Results)
+    : {};
+  writeFileSync(file, JSON.stringify({ ...earlier, ...results }, null, 2));
+}
+
+/** A test of the programme that its file is named after, with its runs. */
+export const test = base.extend<{ runs: Runs }>({
+  // Playwright reads from the pattern which fixtures this one needs.
+  // eslint-disable-next-line no-empty-pattern
+  runs: async ({}, use, { file }) => {
+    const programme = basename(file, ".spec.ts");
+    const runs = new Runs(programme);
+    await use(runs);
+    write(programme, runs.results);
+  },
+});

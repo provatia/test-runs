@@ -26,7 +26,7 @@ use crate::api::change::{Access, Changed, act_once, change, held_scopes};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED};
-use crate::candidates::{self, CandidateQuery};
+use crate::candidates::{self, CandidateQuery, photos};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::notifications::Subject;
 use crate::records::AuditRecord;
@@ -203,6 +203,11 @@ pub(crate) struct DisclosedAccessCode {
     /// The link that enters with the code by itself, whose fragment, the
     /// code, reaches no server; a printed slip holds it as a QR code.
     entry_url: String,
+    /// Whether the candidate's record holds a photo, for a request with
+    /// `admission:write`, which reads the photo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    has_photo: Option<bool>,
 }
 
 #[utoipa::path(
@@ -213,7 +218,8 @@ pub(crate) struct DisclosedAccessCode {
     summary = "Disclose the access codes of an examination",
     description = "The access code of each entry of a published or closed examination that is not withdrawn, with the entry's \
                    number and the link that enters with the code by itself, and to a request with `candidates:read` \
-                   with its candidate's name and reference, \
+                   with its candidate's name and reference, and to one with `admission:write` with whether the \
+                   candidate's record holds a photo, \
                    a page at a time in the order of the entries' identifiers. In an \
                    examination with rooms, an invigilator or a coordinator who is not an administrator receives the \
                    codes of the entries their assignments cover alone. Each disclosure is recorded in the audit \
@@ -248,16 +254,15 @@ pub(crate) async fn disclose(
                 entries::list_access_codes(transaction, examination.id, covered.rooms(), page)
                     .await?;
             let sealed = page.page(sealed, |code| code.entry.uuid().as_u128());
+            let scopes = held_scopes(transaction, actor).await?;
+            let entered: Vec<_> = sealed
+                .data
+                .iter()
+                .map(|code| code.candidate_record)
+                .collect();
+            let photos = photos::list_readable(transaction, &scopes, &entered).await?;
             // Names follow `candidates:read`, as in a list of entries.
-            let named = held_scopes(transaction, actor)
-                .await?
-                .contains(&Scope::CandidatesRead);
-            let records: HashMap<_, _> = if named {
-                let entered: Vec<_> = sealed
-                    .data
-                    .iter()
-                    .map(|code| code.candidate_record)
-                    .collect();
+            let records: HashMap<_, _> = if scopes.contains(&Scope::CandidatesRead) {
                 candidates::list(transaction, &CandidateQuery::of(&entered))
                     .await?
                     .into_iter()
@@ -278,6 +283,9 @@ pub(crate) async fn disclose(
                     reference: record.map(|record| record.reference.clone()),
                     entry_url: entry_url(&PublicUrl::from_ref(&state), &access_code),
                     access_code,
+                    has_photo: photos
+                        .as_ref()
+                        .map(|photos| photos.contains(&code.candidate_record)),
                 });
             }
             Ok(Changed::recorded(

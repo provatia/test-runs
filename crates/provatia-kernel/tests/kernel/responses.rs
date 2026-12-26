@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::support::documents::{
     ITEM_TYPE, TEST_TYPE, item, item_package, item_ref, package, test,
 };
-use crate::support::{CandidateAttempt, without_status};
+use crate::support::{CandidateAttempt, unanswered, without_status};
 
 /// Saves `accepted` as the response `RESPONSE` and checks that it is
 /// recorded and returned with the item, then saves `refused`, which the
@@ -196,12 +196,8 @@ async fn a_question_whose_recording_was_played_is_not_answered_until_an_option_i
     assert_eq!(attempt.view().await["moves"]["answered"], json!([]));
     let refused = attempt.end().await;
     assert_eq!(
-        (
-            refused.status,
-            refused.code(),
-            &refused.json()["unanswered_items"]
-        ),
-        (StatusCode::CONFLICT, json!("items_unanswered"), &json!([1]))
+        (refused.status, refused.code(), unanswered(&refused)),
+        (StatusCode::CONFLICT, json!("items_unanswered"), vec![1])
     );
     let chosen = attempt.save("I1", "save-1", 1, "ChoiceB").await;
     assert_eq!(chosen.status, StatusCode::OK, "{}", chosen.text());

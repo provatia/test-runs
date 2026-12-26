@@ -12,7 +12,7 @@ use sqlx::PgPool;
 use super::results::ResultRevision;
 use super::{FollowError, REQUESTS_AT_ONCE};
 use crate::id::RegistrationId;
-use crate::launch::starts::{self, Start, StartId, StartedAttempt, Starts};
+use crate::starts::{self, Start, StartId, StartedAttempt, Starts};
 
 /// What the kernel holds of launches under way.
 #[derive(Debug, Default)]

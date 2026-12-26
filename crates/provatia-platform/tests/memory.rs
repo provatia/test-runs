@@ -70,6 +70,7 @@ async fn what_staff_send_export_and_have_computed_takes_no_more_memory_than_stat
     pictures_of_questions().await;
     results_as_qti_documents().await;
     results_as_a_table().await;
+    reports_in_one_document().await;
     cohort_scores().await;
 }
 
@@ -183,7 +184,7 @@ async fn results_as_qti_documents() {
         "attempt": "att_01m92px12qfcma3avvey6jgs5a", "delivery": "dlv_1", "status": "final",
         "scored_test_version": 1, "revision": 1, "reason": "completion",
         "revised_at": "2027-01-11T09:41:07Z",
-        "created_at": "2027-01-11T09:41:07Z", "test_outcomes": {},
+        "completed_at": "2027-01-11T09:41:07Z", "test_outcomes": {},
         "items": [{
             "key": "ESSAY", "item": "itm_01m92px12qfcma3avvey6jgs5a", "delivered_version": 1,
             "scored_version": 1, "outcomes": {}, "awaiting_scores": [], "unsettled_outcomes": [],
@@ -194,7 +195,7 @@ async fn results_as_qti_documents() {
     let kernel = kernel_with_results(get(async |query| final_results(query, |_| 4.0)))
         .route("/v1/attempts/{attempt}/result", served(&result));
     let [(few, _), (many, sent)] =
-        exports_of(kernel, "results/documents", [(1, 100), (2, 1_000)]).await;
+        exports_of(kernel, "results/documents", None, [(1, 100), (2, 1_000)]).await;
     assert!(sent > 10_000 * 1_000, "{sent} bytes");
     assert!(
         many < few + MIB / 2,
@@ -210,7 +211,7 @@ async fn results_as_qti_documents() {
 async fn results_as_a_table() {
     let kernel = kernel_with_results(get(async |query| final_results(query, |_| 4.0)));
     let [(few, _), (many, sent)] =
-        exports_of(kernel, "results/export", [(3, 100), (4, 10_000)]).await;
+        exports_of(kernel, "results/export", None, [(3, 100), (4, 10_000)]).await;
     assert!(sent > 50 * 10_000, "{sent} bytes");
     assert!(
         many < few + MIB,
@@ -220,12 +221,36 @@ async fn results_as_a_table() {
     );
 }
 
+/// The document of the score reports of 10 attempts and of 110, which are read
+/// in two parts, and whose table of objects is written in two.
+///
+/// platform/score-reports#Reports of a large examination
+async fn reports_in_one_document() {
+    let asked = json!({ "language": "id", "time_zone": "Asia/Jakarta" });
+    let [(few, _), (many, sent)] = exports_of(
+        Router::new(),
+        "results/reports",
+        Some(asked),
+        [(5, 10), (6, 110)],
+    )
+    .await;
+    assert!(sent > 20_000 * 110, "{sent} bytes");
+    assert!(
+        many < few + MIB / 2,
+        "10 reports took {} KiB, and 110 took {} KiB",
+        few / 1024,
+        many / 1024
+    );
+}
+
 /// The most bytes that the export at `path` below each of two examinations,
 /// each given by its number and its attempts, held, sent to a client that
-/// keeps none of it, and the bytes it sent, as a client of `kernel`.
+/// keeps none of it, and the bytes it sent, as a client of `kernel`. One that
+/// is asked for with a body is `asked` for with a POST.
 async fn exports_of(
     kernel: Router,
     path: &str,
+    asked: Option<Value>,
     examinations: [(u32, usize); 2],
 ) -> [(usize, usize); 2] {
     let kernel = LocalServer::start(future::ready(kernel)).await;
@@ -239,12 +264,20 @@ async fn exports_of(
         store_attempts(&instance, number, attempts).await;
         let examination = ExaminationId::from(numbered(number));
         let path = format!("/v1/examinations/{examination}/{path}");
+        let request = match &asked {
+            None => instance.with_session(Method::GET, &path, &session),
+            Some(asked) => {
+                instance
+                    .database
+                    .issue_reports(organization, examination)
+                    .await;
+                instance
+                    .with_session(Method::POST, &path, &session)
+                    .json(asked)
+            }
+        };
         *peak = peak_of(async {
-            let mut answer = instance
-                .with_session(Method::GET, &path, &session)
-                .send()
-                .await
-                .expect("an answer");
+            let mut answer = request.send().await.expect("an answer");
             assert_eq!(answer.status(), StatusCode::OK);
             while let Some(part) = answer.chunk().await.expect("a whole export") {
                 *sent += part.len();
@@ -275,7 +308,7 @@ async fn cohort_scores() {
         format!(
             r#"{{"attempt":"{attempt}","delivery":"dlv_1","scored_test_version":1,"revision":1,
                 "status":"pending_external_scoring","reason":"completion",
-                "revised_at":"2027-01-11T09:41:07Z","created_at":"2027-01-11T09:41:07Z",
+                "revised_at":"2027-01-11T09:41:07Z","completed_at":"2027-01-11T09:41:07Z",
                 "test_outcomes":{{}},"awaiting_scores":["ABILITY"],"items":{items}}}"#
         )
     };
@@ -369,9 +402,11 @@ async fn store_attempts(instance: &Instance, number: u32, attempts: usize) {
                   \"cut\": {\"places\": 1, \"multiple\": 1, \"label\": \"1\"}}'
          FROM organizations",
         "INSERT INTO entries
-             (organization_id, entry_id, examination_id, candidate_record_id, state, attempt_id)
+             (organization_id, entry_id, examination_id, candidate_record_id, number, state,
+              attempt_id)
          SELECT organization_id, md5($1 || '-' || n)::uuid, lpad($1, 32, '0')::uuid,
-                md5($1 || '-' || n)::uuid, 'completed', 'att_' || lpad($1 || '0' || n, 26, '0')
+                md5($1 || '-' || n)::uuid, n, 'completed',
+                'att_' || lpad($1 || '0' || n, 26, '0')
          FROM organizations, generate_series(1, $2) AS n",
         "INSERT INTO entry_attempts
              (organization_id, attempt_id, entry_id, started_at, completed_at)

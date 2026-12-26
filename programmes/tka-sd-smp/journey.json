@@ -110,6 +110,7 @@
           ]
         },
         { "$ref": "../tka/journey.json#/screens/8/statements/1" },
+        { "$ref": "../tka/journey.json#/screens/8/statements/2" },
         {
           "statement": "Each score is reported with a category: Baik, Memadai, or Kurang, and Istimewa from 95.00.",
           "cites": [

@@ -242,7 +242,10 @@ export function pnpPresentation(supports: ActiveSupports): PnpPresentation {
   const appearance = appearanceElement && textSettings(appearanceElement);
   const host = appearanceDeclarations(appearance, text ?? 1);
   if (allContent !== undefined) {
-    host.push(`zoom: ${String(allContent)};`);
+    host.push(
+      `zoom: ${String(allContent)};`,
+      `--provatia-component-item-zoom: ${String(allContent)};`,
+    );
   }
   host.push(...colorDeclarations(supports));
   const lineReader = colorOf(

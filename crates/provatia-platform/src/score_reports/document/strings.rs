@@ -1,6 +1,7 @@
 //! The strings of the document of a score report in each language the
-//! platform prints it in, with the glossary's words: the same as the
-//! candidate pages' report (`packages/candidate-interface/src/locales/`),
+//! platform prints it in, with the glossary's words: those that its lookup
+//! page shows too are the same there
+//! (`packages/candidate-interface/src/locales/report.ts`),
 //! and the dates and numbers written as `Intl.DateTimeFormat` with
 //! `dateStyle: "long"`, `timeStyle: "short"`, and `hourCycle: "h23"`, and
 //! `Intl.NumberFormat`, write them in that language. The tests of this module
@@ -47,6 +48,21 @@ pub(super) struct Words {
     /// organisation's report keys.
     pub(super) page: &'static str,
     pub(super) keys: &'static str,
+    /// The heading of the list of those who have no report, and the labels of
+    /// their room and of the reason.
+    pub(super) missing: &'static str,
+    pub(super) room: &'static str,
+    pub(super) reason: &'static str,
+    /// The reasons.
+    pub(super) withdrawn: &'static str,
+    pub(super) no_attempt: &'static str,
+    pub(super) in_progress: &'static str,
+    pub(super) terminated: &'static str,
+    pub(super) cancelled: &'static str,
+    pub(super) not_final: &'static str,
+    pub(super) not_released: &'static str,
+    pub(super) not_issued: &'static str,
+    pub(super) not_printable: &'static str,
     /// What stands between the whole part of a number and its fraction.
     pub(super) decimal_separator: &'static str,
     /// What stands between the groups of three digits of a number.
@@ -76,6 +92,18 @@ const ENGLISH: Words = Words {
     verified_on_page: "It is verified on its page, which its QR code opens.",
     page: "Report page",
     keys: "Keys that verify it",
+    missing: "Candidates without a score report",
+    room: "Room",
+    reason: "Reason",
+    withdrawn: "Withdrawn",
+    no_attempt: "No attempt",
+    in_progress: "Still writing",
+    terminated: "Ended for misconduct",
+    cancelled: "Cancelled by the candidate",
+    not_final: "Not final yet",
+    not_released: "Not released",
+    not_issued: "Not issued yet",
+    not_printable: "Has letters that cannot be printed",
     decimal_separator: ".",
     group_separator: ",",
     months: [
@@ -115,6 +143,18 @@ const INDONESIAN: Words = Words {
     verified_on_page: "Laporan ini diverifikasi di halamannya, yang dibuka oleh kode QR-nya.",
     page: "Halaman laporan",
     keys: "Kunci yang memverifikasinya",
+    missing: "Peserta tanpa laporan skor",
+    room: "Ruang",
+    reason: "Alasan",
+    withdrawn: "Dikeluarkan",
+    no_attempt: "Tidak mengerjakan",
+    in_progress: "Masih mengerjakan",
+    terminated: "Dihentikan karena pelanggaran",
+    cancelled: "Dibatalkan oleh peserta",
+    not_final: "Belum final",
+    not_released: "Belum dirilis",
+    not_issued: "Belum diterbitkan",
+    not_printable: "Ada huruf yang tidak bisa dicetak",
     decimal_separator: ",",
     group_separator: ".",
     months: [
@@ -166,31 +206,60 @@ mod tests {
 
     use super::*;
 
-    /// The page of a report and its document say the same, in each language.
+    /// A document and the lookup page that verifies it name each value alike,
+    /// in each language.
     #[test]
-    fn the_document_uses_the_words_of_the_candidate_pages() {
+    fn the_document_uses_the_words_of_the_lookup_page() {
         let pages =
             include_str!("../../../../../packages/candidate-interface/src/locales/report.ts");
         let (english, indonesian) = pages.split_once("\n  id: {").expect("both languages");
         for (words, page) in [(&ENGLISH, english), (&INDONESIAN, indonesian)] {
             for said in [
-                words.title,
                 words.number,
                 words.organization,
                 words.examination,
                 words.name,
-                words.reference,
                 words.entry_number,
                 words.completed,
                 words.issued,
                 words.scores,
-                words.qr_code,
-                words.verified,
-                words.verified_on_page,
-                words.page,
-                words.keys,
             ] {
                 assert!(page.contains(&format!("\"{said}\",")), "{said}");
+            }
+        }
+    }
+
+    /// The list of who has no report calls a state as the staff's list of
+    /// results does.
+    #[test]
+    fn a_reason_is_said_as_the_results_of_the_staff_interface_say_it() {
+        for (words, results) in [
+            (
+                &ENGLISH,
+                include_str!(
+                    "../../../../../packages/staff-interface/src/locales/examinations/english.ts"
+                ),
+            ),
+            (
+                &INDONESIAN,
+                include_str!(
+                    "../../../../../packages/staff-interface/src/locales/examinations/indonesian.ts"
+                ),
+            ),
+        ] {
+            let (_, results) = results.split_once("\n  results: {").expect("the results");
+            for (name, said) in [
+                ("withdrawn", words.withdrawn),
+                ("in_progress", words.in_progress),
+                ("terminated", words.terminated),
+                ("cancelled", words.cancelled),
+                ("notReleased", &format!("{}.", words.not_released)),
+            ] {
+                assert!(
+                    results.contains(&format!("\n      {name}: \"{said}\","))
+                        || results.contains(&format!("\n    {name}: \"{said}\",")),
+                    "{said}"
+                );
             }
         }
     }

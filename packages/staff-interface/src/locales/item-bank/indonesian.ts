@@ -134,7 +134,7 @@ export const INDONESIAN: typeof ENGLISH = {
     importPurpose: "Dari sistem ujian lain, berupa paket QTI 3.",
     testFromTemplate: "Tes baru dari templat",
     templatePurpose:
-      "Bagian, waktu, dan penilaiannya sudah jadi. Anda mengisi soalnya.",
+      "Bagian, waktu, dan penskorannya sudah jadi. Anda mengisi soalnya.",
     kinds: {
       item: "Soal",
       test: "Tes",
@@ -161,6 +161,8 @@ export const INDONESIAN: typeof ENGLISH = {
     importing:
       "Sedang diimpor. Paket besar perlu beberapa menit: biarkan halaman ini terbuka.",
     importRules: { "/file": "Pilih paket yang akan diimpor." },
+    unreadPackage:
+      "Ini bukan paket QTI 3 yang bisa dibaca, atau terlalu besar. Pilih berkas ZIP seperti yang disimpan program pembuatnya.",
     imported: (count) => `${shown(count)} isi sudah diimpor.`,
     storedHeading: "Isi paketnya",
     toCheck: (count) => `${shown(count)} perlu diperiksa`,
@@ -220,6 +222,8 @@ export const INDONESIAN: typeof ENGLISH = {
       "qti-ordering": "Urutan soal sebuah subbagian",
       "qti-selection": "Pemilihan soal sebuah subbagian",
     },
+    extensionAt: (extension, place, title) =>
+      `${extension} ${place}${title === undefined ? "" : ` dalam “${title}”`}`,
     outcomes: "Skor",
     outcome: "Skor",
     minimum: "Terkecil",
@@ -291,6 +295,15 @@ export const INDONESIAN: typeof ENGLISH = {
         "Ada soal di kumpulan ini yang tidak menyebutkan poin tertingginya, atau kumpulan ini sudah tidak ada atau sudah dipakai tes ini. Hapus, pilih versi lain, atau pilih Poin di pengaturan tes.",
     },
   },
+  answers: {
+    mustGive: (least, most) =>
+      least > 0
+        ? `di sini tiap pilihan harus punya poinnya sendiri, dari ${shown(least)} sampai ${shown(most)}`
+        : least < 0
+          ? `di sini jawaban benar harus bernilai ${shown(most)} poin, dan jawaban salah mengurangi ${shown(-least)}`
+          : "di sini jawaban salah tidak boleh bernilai atau mengurangi poin",
+    areUnknown: "nilai jawaban salahnya tidak diketahui",
+  },
   exchange: {
     offer: "Tukar soal",
     refusals: {
@@ -310,7 +323,7 @@ export const INDONESIAN: typeof ENGLISH = {
     laterVersion: (later, held) =>
       `Versi ${String(later)} menggantikan versi ${String(held)}`,
     notCompared:
-      "Soal lamanya tidak menyebutkan poinnya, jadi poinnya tidak dibandingkan.",
+      "Salah satu dari kedua soal ini tidak menyebutkan semua penskorannya, jadi keduanya tidak dibandingkan. Pastikan penskorannya sama.",
     putBack: "Kembalikan",
     putBackTitle: (title) => `Kembalikan ${title}`,
     isPutBack: (title) => `${title} kembali ke tempatnya.`,
@@ -325,6 +338,8 @@ export const INDONESIAN: typeof ENGLISH = {
     mustGive: (points) => `di sini harus ${shown(points)} poin`,
     otherPoints: (title, points, before) =>
       `${title} ${points === undefined ? "tidak menyebutkan poinnya" : `bernilai ${shown(points)} poin`}, sedangkan soal yang digantikan ${shown(before)} poin. Poinnya harus sama.`,
+    scoresOtherwise: (title, must) =>
+      `Penskoran ${title} lain dari soal yang digantikan: ${must}.`,
     takesPlace: (title, before) => `${title} menggantikan ${before}.`,
     count: (count) =>
       count === 0
@@ -512,8 +527,6 @@ export const INDONESIAN: typeof ENGLISH = {
     submitRevision: (version) => `Simpan versi ${String(version)}`,
     sending: "Sedang disimpan.",
     saved: "Tes sudah disimpan.",
-    savedAfter: (version) =>
-      `Punya Anda menjadi versi ${String(version)}, karena versi lain disimpan sementara itu. Keduanya tetap ada.`,
     rules: {
       settings: {
         "/title": "Isi judul dengan 1 sampai 200 karakter.",
@@ -522,7 +535,7 @@ export const INDONESIAN: typeof ENGLISH = {
         "/least_time_seconds":
           "Isi menit, misalnya 10, atau menit dan detik, misalnya 0:25, tidak lebih dari batas waktunya, atau kosongkan.",
         "/instructions":
-          "Pakai kata, daftar, tabel, dan rumus saja, atau persingkat petunjuknya.",
+          "Pakai kata, daftar, tabel, dan rumus yang lengkap saja, atau persingkat petunjuknya.",
         "/pass_score":
           "Isi poin berupa angka dengan paling banyak 2 desimal, tidak lebih dari poin tes, atau kosongkan.",
         "/score_scale":
@@ -543,7 +556,7 @@ export const INDONESIAN: typeof ENGLISH = {
       sectionPassScore:
         "Isi poin berupa angka dengan paling banyak 2 desimal, tidak lebih dari poin bagian, atau kosongkan.",
       instructions:
-        "Pakai kata, daftar, tabel, dan rumus saja, atau persingkat petunjuknya.",
+        "Pakai kata, daftar, tabel, dan rumus yang lengkap saja, atau persingkat petunjuknya.",
       items: "Tambahkan setidaknya satu soal.",
       select:
         "Isi bilangan bulat dari 1 sampai jumlah soal di bagian ini, atau kosongkan.",

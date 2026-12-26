@@ -23,7 +23,7 @@ use super::{
     NewCandidateRecord, PnpDocumentError, PnpDocumentText, StorageError, groups,
 };
 use crate::access::Scope;
-use crate::access_needs::{self, AccessNeeds, OtherNeeds};
+use crate::access_needs::{self, AccessNeeds, OtherNeeds, UpdateAccessNeeds};
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change, change_once};
 use crate::api::idempotency::{IdempotencyKey, recorded};
@@ -139,6 +139,9 @@ impl CreateCandidateRecord {
     }
 }
 
+/// The member of a candidate record that holds its access needs.
+const ACCESS_NEEDS: &str = "access_needs";
+
 /// A change to a candidate record, as a JSON merge patch.
 #[derive(Debug, ToSchema)]
 struct UpdateCandidateRecord {
@@ -154,10 +157,11 @@ struct UpdateCandidateRecord {
     /// AccessForAll PNP 3.0, or `null` for none.
     #[schema(value_type = Option<String>, required = false, max_length = 65536)]
     pnp_document: Option<member::Change<PnpDocumentText>>,
-    /// The access needs from now on, whole, which are written into the PNP
-    /// document; not beside a `pnp_document`.
+    /// The access needs that change, which are written into the PNP
+    /// document; not beside a `pnp_document`. A `more_time` of another
+    /// `kind` takes the place of the one held.
     #[schema(nullable = false, required = false)]
-    access_needs: Option<AccessNeeds>,
+    access_needs: Option<UpdateAccessNeeds>,
 }
 
 impl UpdateCandidateRecord {
@@ -166,9 +170,9 @@ impl UpdateCandidateRecord {
         let name = members.optional("name", member::parsed);
         let reference = members.optional("reference", member::parsed);
         let pnp_document = members.optional("pnp_document", member::removable(pnp_text));
-        let access_needs = AccessNeeds::of_member(&mut members, "access_needs");
+        let access_needs = access_needs::read_change(&mut members, ACCESS_NEEDS);
         if pnp_document.is_some() && access_needs.is_some() {
-            members.fault("access_needs", "must not be stated beside pnp_document");
+            members.fault(ACCESS_NEEDS, "must not be stated beside pnp_document");
         }
         members.finish(Some(()))?;
         let pnp_document = match pnp_document {
@@ -453,10 +457,13 @@ pub(crate) async fn update(
             }
             let pnp_document = match &request.access_needs {
                 None => request.pnp_document,
-                Some(needs) => match needs.written_into(held.pnp_document.as_deref()) {
-                    None => Some(member::Change::Removed),
-                    Some(text) => Some(member::Change::To(written(text)?)),
-                },
+                Some(change) => {
+                    let needs = access_needs::changed(&held.access_needs, change)?;
+                    Some(match needs.written_into(held.pnp_document.as_deref()) {
+                        None => member::Change::Removed,
+                        Some(text) => member::Change::To(written(text)?),
+                    })
+                }
             };
             let supported = match &pnp_document {
                 None => false,
@@ -593,7 +600,7 @@ fn pnp_text(value: &Value) -> Result<String, String> {
 fn written(text: String) -> Result<PnpDocumentText, ApiError> {
     if text.len() > MAX_PNP_DOCUMENT_BYTES {
         return Err(RequestError::Invalid(vec![InvalidField::new(
-            json_pointer(&["access_needs"]),
+            json_pointer(&[ACCESS_NEEDS]),
             format!("make a PNP document longer than {MAX_PNP_DOCUMENT_BYTES} bytes of UTF-8"),
         )])
         .into());

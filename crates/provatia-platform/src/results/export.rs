@@ -3,31 +3,30 @@
 //! sent a part of the entries at a time.
 
 use std::collections::{HashMap, HashSet};
-use std::error::Error;
 
-use axum::body::Body;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::http::header::CONTENT_TYPE;
 use axum::response::IntoResponse;
 use futures_util::{StreamExt, stream};
 use provatia_kernel_client::{AttemptId, Client, OutcomeDescription, QtiIdentifier};
-use provatia_service::transactions::unless_server_gone;
 use serde::Deserialize;
 use serde_json::Value;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
-use super::endpoints::{AdmittedEntry, marked, published_or_closed, with_attempts};
+use super::endpoints::{AdmittedEntry, load_awaiting_marks, published_or_closed, with_attempts};
 use super::ranks;
 use super::{NumberedAttempt, Results, Standing, TestResult, Values, read_named};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
 use crate::api::kernel;
+use crate::api::parts::body_of;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::candidates::{CandidateRecord, groups};
+use crate::content::outcome_labels::label_of;
 use crate::csv;
 use crate::database::{organization_snapshot, organization_transaction};
 use crate::examinations::Examination;
@@ -36,15 +35,16 @@ use crate::examinations::offered_test::described_scoring;
 use crate::examinations::rank::Rank;
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
 use crate::imports;
+use crate::kernel::ATTEMPTS_A_REQUEST;
 use crate::records::AuditRecord;
 use crate::results;
 use crate::state::ApiState;
 use crate::text::{starts_as_formula, time};
 use crate::turns::SharedTurn;
 
-/// The entries of a part: as many as one request for results names, where
-/// each has one attempt.
-const ENTRIES_A_PART: usize = 100;
+/// The entries of a part, whose results one request names where each has one
+/// attempt.
+const ENTRIES_A_PART: usize = ATTEMPTS_A_REQUEST;
 
 /// The entries whose attempts are held at once as the ranks are read. Chosen,
 /// not measured.
@@ -150,7 +150,7 @@ pub(crate) async fn export(
     let headings = headings(&description.outcomes, has_labels);
     let adaptive = !description.adaptive_sections.is_empty();
     let database = state.database.clone();
-    let mut export = Export {
+    let export = Export {
         _turn: turn,
         state,
         organization,
@@ -162,21 +162,18 @@ pub(crate) async fn export(
         examination: found,
         ranking,
     };
-    // The first part is read before the answer begins, so that a kernel
-    // that serves no request is answered with its problem.
-    let mut first = export.columns();
-    if let Some(part) = export.next_part().await? {
-        first += &part;
-    }
-    let rest = stream::unfold(Some(export), async |export| {
-        let mut export = export?;
-        match unless_server_gone(export.next_part()).await {
-            Ok(part) => part.map(|part| (Ok(part), Some(export))),
-            Err(_) => Some((Err("a part of the export could not be read".into()), None)),
-        }
+    // The columns go with the first part.
+    let columns = Some(export.columns());
+    let parts = stream::try_unfold((export, columns), async |(mut export, columns)| {
+        let part = export.next_part().await?;
+        let written = match (columns, part) {
+            (Some(columns), part) => columns + &part.unwrap_or_default(),
+            (None, Some(part)) => part,
+            (None, None) => return Ok(None),
+        };
+        Ok::<_, ApiError>(Some((written, (export, None))))
     });
-    let first = stream::once(async { Ok::<_, Box<dyn Error + Send + Sync>>(first) });
-    let written = Body::from_stream(first.chain(rest));
+    let written = body_of(parts.boxed()).await?;
     change(
         &database,
         organization,
@@ -313,7 +310,7 @@ impl Ranking {
 
     /// Gives `attempt`, read since, the termination and the cancellation it
     /// had at the moment of the ranks.
-    fn restate(&self, attempt: &mut AdmittedAttempt) {
+    fn restore(&self, attempt: &mut AdmittedAttempt) {
         attempt.terminated = self.terminated.contains(&attempt.id);
         if attempt.cancelled() && !self.cancelled.contains(&attempt.id) {
             attempt.chosen = None;
@@ -360,7 +357,8 @@ impl Export {
             .iter()
             .flat_map(|entered| &entered.admitted)
             .collect();
-        let marked = marked(&mut transaction, &[&self.examination], &admitted).await?;
+        let awaiting_marks =
+            load_awaiting_marks(&mut transaction, &[&self.examination], &admitted).await?;
         let records: Vec<CandidateRecordId> = entries
             .iter()
             .map(|entered| entered.entry.candidate_record)
@@ -369,7 +367,7 @@ impl Export {
         transaction.commit().await?;
         if let Some(ranking) = &self.ranking {
             for attempt in entries.iter_mut().flat_map(|entered| &mut entered.admitted) {
-                ranking.restate(attempt);
+                ranking.restore(attempt);
             }
         }
         entries.sort_by(|a, b| a.record.reference.cmp(&b.record.reference));
@@ -393,7 +391,7 @@ impl Export {
         for result in read.values_mut() {
             result.leave_out_unsettled(&outcomes);
         }
-        results::restate(&mut read, &self.examination, &marked);
+        results::restate(&mut read, &self.examination, &awaiting_marks);
         Ok(Some(written(
             entries,
             (&held, &groups),
@@ -410,8 +408,7 @@ impl Export {
 /// spreadsheet program would read as a formula, keeps its identifier.
 fn headings(outcomes: &[OutcomeDescription], has_labels: bool) -> Vec<String> {
     let label = |outcome: &OutcomeDescription| {
-        let label = outcome.interpretation.clone();
-        label.filter(|label| has_labels && !starts_as_formula(label))
+        label_of(outcome).filter(|label| has_labels && !starts_as_formula(label))
     };
     outcomes
         .iter()

@@ -97,10 +97,11 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await check();
       await press(words.whichTest);
       await hands.type(words.findTest, mark);
-      // The screen is checked with what was found, not with every test.
-      await expect(
-        main.getByRole("listitem").filter({ hasNotText: mark }),
-      ).toHaveCount(0);
+      // The screen is checked with what was found, not with every test, nor
+      // before any is there.
+      const tests = main.getByRole("listitem");
+      await expect(tests.filter({ hasText: mark }).first()).toBeVisible();
+      await expect(tests.filter({ hasNotText: mark })).toHaveCount(0);
       await check();
       await press(`${mark} Mars examination`);
       await press(words.whom);
@@ -843,10 +844,11 @@ test("an opening time entered in Jakarta is sent in UTC, and the page names the 
   await blank(words.whom).click();
   await page.getByRole("button", { name: words.later }).click();
   await blank(/^(tomorrow|\w{3},? \d{1,2} \w{3,4})/).click();
-  await page.getByLabel(words.anotherDay).fill(date);
+  const { day, month, year } = COMING;
+  await fillTime(page, words.anotherDay, { day, month, year });
   await page.keyboard.press("Escape");
   await blank("08:00").click();
-  await page.getByLabel(words.anotherTime).fill("15:00");
+  await fillTime(page, words.anotherTime, { hour: 15, minute: 0 });
   await page.keyboard.press("Escape");
   await blank("3 hours").click();
   await page.getByRole("button", { name: "2 hours" }).click();

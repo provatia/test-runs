@@ -16,7 +16,7 @@ stateDiagram-v2
 
 ## Creating an examination
 
-`POST /v1/examinations`, with `examinations:write`, creates an examination as a `draft`. A member that is refused is named in the answer, 422 with `invalid_request`:
+`POST /v1/examinations`, with `examinations:write`, creates an examination as a `draft`. An invigilator or a coordinator who creates one, and is no administrator, is [assigned](staff.md#assignments) to the whole of it. A member that is refused is named in the answer, 422 with `invalid_request`:
 
 | Member | Values | When omitted | Also refused |
 |---|---|---|---|
@@ -38,7 +38,7 @@ stateDiagram-v2
 | `offered_supports` | A PNP document of at most 8,192 bytes that offers supports, such as contrast and larger text, as options to every candidate | None | One that activates or prohibits a support, declares additional testing time, or gives a support its `activate-as-option-set` does not name |
 | `offered_needs` | The same supports as [access needs](candidates.md#access-needs), written into `offered_supports`, whose other supports stay, and are named in `other_offered` | None | A support stated twice, or without the setting it takes |
 | `marking` | [How the responses are marked](marking.md#the-marking-settings) | By 1 marker | |
-| `candidates_read` | What a candidate reads with their access code once their result is released: `nothing`, `score`, `score_and_responses`, or `score_responses_and_solutions` | `nothing` | |
+| `candidates_read` | What a candidate reads with their access code once their result is released: `nothing`, `score`, `score_and_responses`, or `score_responses_and_solutions`, the solutions where the test [shows them](results.md#reviewing-an-attempt) | `nothing` | |
 | `solutions_shown` | When they read the solutions and explanations: `at_close`, or [as each result is released](results.md#solutions-at-completion), `at_completion` | `at_close` | Where candidates read no solutions |
 | `results_released` | `by_staff`, who [release](results.md#release) them after the close, or [`at_completion`](results.md#release-at-completion) of each attempt | `by_staff` | |
 | `candidates_may_cancel` | Whether a candidate may [cancel](results.md#cancelling-a-result) a result they read at its end | `false` | Where candidates read `nothing` |
@@ -92,7 +92,7 @@ resit=$(jq --raw-output '.id' <<<"$resit")
 | Member | Holds |
 |---|---|
 | `entries` | How many of its entries are not withdrawn, in the rooms of the reader's [assignments](staff.md#assignments) |
-| `entries_absent` | How many of those are of candidates who never entered their access code |
+| `entries_absent` | How many of those are `absent`: their candidates have not entered their access code, or made no attempt before their admission ended |
 | `test_title` | The title of the version of its test; absent when the kernel does not give it within 1 second |
 | `first_released_at` | When its first result was released: from then on what its candidates read, its cohort scores, and its rank do not change |
 
@@ -310,15 +310,15 @@ A delivery the kernel refuses leaves the examination a draft, and the refusal ho
 
 ## Access codes
 
-`GET /v1/examinations/{examination}/access-codes`, with `examinations:write`, discloses the access code of each entry of a published or closed examination that is not withdrawn, with its `entry_number` and its `entry_url`, a page at a time in the order of the entries, and records each disclosure. The `entry_url` is the address of the [candidate interface](../platform.md#pages) that enters with that code by itself, and takes it out of the address; a printed slip holds it as a QR code. A request that also has `candidates:read` receives each candidate's name and reference; one without receives the codes with the entry numbers alone, as a room that names no candidate hands them out:
+`GET /v1/examinations/{examination}/access-codes`, with `examinations:write`, discloses the access code of each entry of a published or closed examination that is not withdrawn, with its `entry_number` and its `entry_url`, a page at a time in the order of the entries, and records each disclosure. The `entry_url` is the address of the [candidate interface](../platform.md#pages) that enters with that code by itself, and takes it out of the address; a printed slip holds it as a QR code. A request that also has `candidates:read` receives each candidate's name and reference; one without receives the codes with the entry numbers alone, as a room that names no candidate hands them out. To one that has `admission:write`, `has_photo` says whose slip may hold a [photo](candidates.md#photos):
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes" | jq '.data[] | del(.entry)'
 ```
 
 ```json
-{ "entry_number": 482915, "room": "Lab 2", "name": "Ani Wulandari", "reference": "2027-0041", "access_code": "Q4W7N2KD9XHM", "entry_url": "http://127.0.0.1:8082/candidate/#..." }
-{ "entry_number": 73104, "room": null, "name": "Budi Santoso", "reference": "2027-0042", "access_code": "B8T3RZ6PV0CJ", "entry_url": "http://127.0.0.1:8082/candidate/#..." }
+{ "entry_number": 482915, "room": "Lab 2", "name": "Ani Wulandari", "reference": "2027-0041", "access_code": "Q4W7N2KD9XHM", "entry_url": "http://127.0.0.1:8082/candidate/#...", "has_photo": false }
+{ "entry_number": 73104, "room": null, "name": "Budi Santoso", "reference": "2027-0042", "access_code": "B8T3RZ6PV0CJ", "entry_url": "http://127.0.0.1:8082/candidate/#...", "has_photo": false }
 ```
 
 `POST /v1/examinations/{examination}/entries/{entry}/access-code`, with `examinations:write`, gives an entry of a published or closed examination a new access code, as when another candidate has seen the one it had, which is refused from then on as `unknown_access_code`. Whoever entered with that one is out too, unless an attempt of the entry is open: every [entry token](admission.md#entry-tokens) of the entry ends, and an entry that waited or was admitted is `absent`, or `completed` after an attempt. The answer discloses the new code, once for an idempotency key, and the audit trail holds `entry.replace_access_code`, with the event `entry.refused` where the entry waited or was admitted:
@@ -390,7 +390,9 @@ A review the candidate has open goes on until its candidate session token ends.
 
 ## Moving an entry
 
-`POST /v1/examinations/{examination}/entries/{entry}/move`, with `examinations:write`, moves an entry of a published examination to another examination of the organisation, as a candidate who could not finish to a make-up examination, with `{"examination": "exm_…", "reason": "Taken ill, 09:20", "room": "Lab 2"}`, a reason of 1 to 500 characters and, if any, the room the candidate sits in there. In one step it withdraws the entry, as a [withdrawal](#withdrawal) does, and adds to the other examination an entry of the same candidate record that has made no attempt, with its own number and, once that examination is published, its own access code, which the answer discloses as for an [entry added](#access-codes); it answers with both, `withdrawn` and `added`. The entry added states the `additional_seconds`, the `context_values`, and the `outcomes` of the one withdrawn, but for those that the test there does not take: a unit whose time it does not limit, a variable it does not declare, a score it does not need. What the [candidate record](candidates.md) holds, such as its accommodations, applies there by itself. An attempt open at the move is completed with the responses saved so far, as soon as the kernel answers, which is no termination: the [record](invigilation.md#record-of-an-entry) of each entry and the [report](invigilation.md#report-of-an-examination) of the examination hold the move, with its reason and actor. The moved entry is neither released, ranked, nor reported, its access code is refused with 409, `entry_moved`, and the other examination's `examination_title` and `opens_at`, and its reinstatement with `entry_moved`. The move stays in the record and the report, with the title the other examination had, when that examination, a draft, or the entry added to it is deleted: its `to_entry` is then `null`. Once the entry added is deleted, or withdrawn, as after a move to the wrong examination, the entry moved may be reinstated, or moved again. A move is refused, changing nothing, for an entry that is waiting with `entry_waiting`, for one moved already with `entry_moved`, from or into a closed examination with `examination_closed`, and into one where the candidate record has an entry with `entry_exists`.
+`POST /v1/examinations/{examination}/entries/{entry}/move`, with `examinations:write`, moves an entry of a published examination to another examination of the organisation, as a candidate who could not finish to a make-up examination, with `{"examination": "exm_…", "reason": "Taken ill, 09:20", "room": "Lab 2", "attempt": "att_…", "attempt_open": true}`: a reason of 1 to 500 characters; if any, the room the candidate sits in there; and `attempt` and `attempt_open` as the entry was read, with `null` for an entry without an `attempt`. Where its candidate has begun or ended an attempt since, the move is refused with `attempt_changed`, so that no result is withdrawn that the client has not seen: read the entry again, and move it if it is still to go.
+
+In one step it withdraws the entry, as a [withdrawal](#withdrawal) does, and adds to the other examination an entry of the same candidate record that has made no attempt, with its own number and, once that examination is published, its own access code, which the answer discloses as for an [entry added](#access-codes); it answers with both, `withdrawn` and `added`, and with `left_out`. The entry added states the `additional_seconds`, the `context_values`, and the `outcomes` of the one withdrawn, but for those that the test there does not take: a unit whose time it does not limit, a variable it does not declare, a score it does not need. `left_out` names each of these, such as `{"field": "/additional_seconds/P1", "entries": 1}`; the answer to a repeat names none. What the [candidate record](candidates.md) holds, such as its accommodations, applies there by itself. An attempt open at the move is completed with the responses saved so far, as soon as the kernel answers, which is no termination: the [record](invigilation.md#record-of-an-entry) of each entry and the [report](invigilation.md#report-of-an-examination) of the examination hold the move, with its reason and actor. The moved entry is neither released, ranked, nor reported, its access code is refused with 409, `entry_moved`, and the other examination's `examination_title` and `opens_at`, and its reinstatement with `entry_moved`. The move stays in the record and the report, with the title the other examination had, when that examination, a draft, or the entry added to it is deleted: its `to_entry` is then `null`. Once the entry added is deleted, or withdrawn, as after a move to the wrong examination, the entry moved may be reinstated, or moved again. A move is refused, changing nothing, for an entry that is waiting with `entry_waiting`, for one moved already with `entry_moved`, from or into a closed examination with `examination_closed`, and into one where the candidate record has an entry with `entry_exists`.
 
 ## Changing an examination
 
@@ -475,11 +477,13 @@ refused 422 invalid_request "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entri
   --data '{"context_values": {"SUBJECTS": {"list": {"identifier": ["physics", "biology"]}}}}'
 ```
 
-The same request gives an entry time of its own, as `additional_seconds`: the whole seconds its attempt adds to the maximum time of each timed unit it names, the test or a test part, section, or item reference by its identifier, those of its section documents included, in place of what the candidate's PNP document adds there, up to 100 units, or `null` for none ([Accommodations](../kernel-api/accommodations.md#additional-testing-time)). A unit the test does not hold, and the test, a part, or a section without a time limit, which `timed_units` of [the test](item-bank.md#the-tests) leaves out, are refused with 422, each named, such as `/additional_seconds/P3`. The time and the values change only until an attempt of the entry starts, and are refused after with 409 and `attempt_started`; so is a change while the entry's start waits for the kernel, which has read them, so that no change is lost. Once a start has failed, or 60 seconds after it began where it was given up, as when the candidate's browser leaves, a change asks the kernel first whether it started the attempt, and is refused so when it did, and otherwise made:
+The same request gives an entry time of its own, as `additional_seconds`: the whole seconds its attempt adds to the maximum time of each timed unit it names, the test or a test part, section, or item reference by its identifier, those of its section documents included, in place of what the candidate's PNP document adds there, up to 100 units ([Accommodations](../kernel-api/accommodations.md#additional-testing-time)). A unit the test does not hold, and the test, a part, or a section without a time limit, which `timed_units` of [the test](item-bank.md#the-tests) leaves out, are refused with 422, each named, such as `/additional_seconds/P3`. The time and the values change only until an attempt of the entry starts, and are refused after with 409 and `attempt_started`; so is a change while the entry's start waits for the kernel, which has read them, so that no change is lost. Once a start has failed, or 60 seconds after it began where it was given up, as when the candidate's browser leaves, a change asks the kernel first whether it started the attempt, and is refused so when it did, and otherwise made:
 
 ```json
 { "additional_seconds": { "P1": 1800, "P2": 300 } }
 ```
+
+A later `{"additional_seconds": {"P1": null}}` removes those of `P1` and leaves those of `P2`, and `{"additional_seconds": null}` removes all.
 
 A test may need more of each candidate than their answers: `candidate_needs` of the examination, as of [the test](item-bank.md#the-tests), names as `parts` the test parts that a candidate chooses among, each with the `variable` whose value holds the identifiers of those they chose, and as `scores` the [scores from elsewhere](results.md#scores-from-elsewhere). Of the entries that are not withdrawn, the examination counts those that hold no score, as `missing` of each, and those that take each number of chosen parts, as `parts_taken`, such as `[{ "parts": 2, "entries": 485 }, { "parts": 0, "entries": 15 }]`. It is absent while the kernel does not describe the test. A candidate for whom the variable holds nothing takes none of the parts whose condition also asks whether it does, and each of the others, since a condition without an answer keeps nobody from a part.
 
@@ -526,6 +530,8 @@ staff --request DELETE "$PROVATIA_PLATFORM_URL/v1/examinations/$spare"
 refused 404 not_found "$PROVATIA_PLATFORM_URL/v1/examinations/$spare" --cookie "__Host-provatia-staff-session=$session"
 staff "$PROVATIA_PLATFORM_URL/v1/audit-records?resource=$spare" | jq --exit-status '[.data[].action] | index("examination.publish") != null' >/dev/null
 ```
+
+The examination is gone with the answer, however many entries it has: no request, list, or export finds anything of it. The request goes on removing its rows from the database for 5 seconds, 1,000 entries at a time, and the [queue](../platform.md#queued-work) removes those left.
 
 A published one is refused with 409 and `examination_published`: it is closed first. A closed one whose results are issued as score reports, read alone with `records:delete`, says how many its deletion would erase, as `score_reports_issued`.
 

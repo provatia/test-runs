@@ -1,15 +1,9 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { checkAnswers } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import { closeExamination, giveNeeded } from "../../steps/staff.ts";
-import {
-  admissionRuns,
-  deliveryRuns,
-  identityRuns,
-  noQuestionBeforeStart,
-  startCodeRun,
-} from "../steps/delivery.ts";
+import { deliveryRuns, noQuestionBeforeStart } from "../steps/delivery.ts";
 import {
   answer,
   endControl,
@@ -18,15 +12,17 @@ import {
   open,
   option,
   publishExamination,
-  questionShown,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
 import {
+  answerEach,
+  answeredCountRun,
   answeredRuns,
   beforeEndRuns,
   detailsRun,
   expectOptions,
+  keyShown,
+  optionOf,
   timeLeftRun,
 } from "../steps/question-screen.ts";
 import {
@@ -35,9 +31,7 @@ import {
   reportRuns,
   scoreBoardRun,
 } from "../steps/results.ts";
-import { Runs } from "../steps/runs.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { test } from "../steps/runs.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -49,40 +43,14 @@ const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 const QUESTIONS = 100;
 
 /**
- * The number of the question shown in the reference simulation: each
- * candidate meets the questions in an order of their own.
- */
-async function shown(page: Page): Promise<number> {
-  await expect.poll(() => questionShown(page)).toBeDefined();
-  return Number(/\d+/.exec((await questionShown(page)) ?? "")?.[0]);
-}
-
-/** The label of the correct option of question `number`. */
-function correct(number: number): string {
-  return "ABCDE"[(number - 1) % 5] ?? "";
-}
-
-/** The label of an option that is not correct in question `number`. */
-function wrong(number: number): string {
-  return "ABCDE"[number % 5] ?? "";
-}
-
-/**
- * Answers each question on `page` from the first, with the option `chosen`
- * gives the question's number, and ends the test.
+ * Answers each question on `page` from the first, with the option that
+ * `chosen` gives its key, and ends the test.
  */
 async function takeTest(
   page: Page,
-  chosen: (number: number) => string,
+  chosen: (key: string) => string,
 ): Promise<void> {
-  await open(page, 1, QUESTIONS);
-  for (let place = 1; place <= QUESTIONS; place += 1) {
-    await expectPlace(page, place, QUESTIONS);
-    await answer(page, chosen(await shown(page)));
-    if (place < QUESTIONS) {
-      await page.locator('[part="next"]').click();
-    }
-  }
+  await answerEach(page, QUESTIONS, chosen);
   // The part after SKB is presented to nobody whose entry does not name
   // it, so the page before the end offers the end of the part.
   await checkAnswers(page);
@@ -92,8 +60,8 @@ async function takeTest(
 
 test("a candidate of SKB CPNS enters, meets its 100 questions in an order of their own, ends, and is ranked with their SKD score, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("skb-cpns");
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "skb-cpns",
     test: "SKB CPNS",
@@ -121,8 +89,9 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
   await runs.run("five options", async () => {
     await expectOptions(ani, "ABCDE");
   });
-  const first = correct(await shown(ani));
+  const first = optionOf(await keyShown(ani));
   await answer(ani, first);
+  await answeredCountRun(runs, ani);
   await answeredRuns(runs, ani, first);
 
   // The candidate moves to the last question and back, and changes an
@@ -142,7 +111,7 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
 
   // Ani answers every question rightly, for 500, and Budi none: with their
   // SKD scores of 440 and 550, their final scores are 92 and 40.
-  await takeTest(ani, correct);
+  await takeTest(ani, optionOf);
   await runs.run("score at end", async () => {
     await expect(ani.locator(".score")).toHaveText(/^\s*500\s+of 500\s*$/);
   });
@@ -151,7 +120,7 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
   await enterCode(budi, codeOf(BUDI));
   await budi.getByRole("button", { name: "Start" }).click();
   const board = await openScoreBoard(browser, id);
-  await takeTest(budi, wrong);
+  await takeTest(budi, (key) => optionOf(key, 1));
 
   // The results.
   await closeExamination(administrator, id, true);
@@ -180,18 +149,4 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
     ["report downloaded", "report verified by code"],
   );
   await deliveryRuns(runs, administrator, id, ["report of the examination"]);
-  runs.write();
-});
-
-test("the staff of SKB CPNS admit its candidates, release the start code, and see who waits, as the rules of its owner ask", async ({
-  browser,
-}) => {
-  const runs = new Runs("skb-cpns");
-  const simulation = { programme: "skb-cpns", test: "SKB CPNS" };
-  await admissionRuns(runs, browser, simulation);
-  await startCodeRun(runs, browser, simulation);
-  await identityRuns(runs, browser, simulation, [
-    "photo beside the waiting entry",
-  ]);
-  runs.write();
 });

@@ -475,7 +475,7 @@ pub(crate) async fn list(
 /// awaits its release by the assessment platform: its results are released as
 /// each attempt is completed, or, where its candidates may cancel them, those
 /// not chosen by its close.
-macro_rules! awaits_release {
+macro_rules! awaits_release_at_completion {
     () => {
         concat!(
             "examination.results_released = 'at_completion'
@@ -495,7 +495,7 @@ pub(crate) async fn list_awaiting_release(
 ) -> Result<Vec<ExaminationId>, sqlx::Error> {
     sqlx::query_scalar(concat!(
         "SELECT examination_id FROM examinations AS examination WHERE ",
-        awaits_release!()
+        awaits_release_at_completion!()
     ))
     .fetch_all(transaction)
     .await
@@ -508,7 +508,7 @@ pub(crate) async fn load_any_awaiting_release(
 ) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar(concat!(
         "SELECT EXISTS (SELECT FROM examinations AS examination WHERE ",
-        awaits_release!(),
+        awaits_release_at_completion!(),
         ")"
     ))
     .fetch_one(transaction)
@@ -686,22 +686,16 @@ pub(super) async fn update_closed(
     .await
 }
 
-/// Deletes the examination `examination` with every row that refers to it,
-/// and whether it existed.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete(
+/// Deletes the examination `examination` with every row that refers to it.
+pub(super) async fn delete(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-) -> Result<bool, sqlx::Error> {
-    photos::update_due(transaction, examination, None).await?;
-    let deleted = sqlx::query("DELETE FROM examinations WHERE examination_id = $1")
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM examinations WHERE examination_id = $1")
         .bind(examination)
-        .execute(&mut *transaction)
+        .execute(transaction)
         .await?;
-    Ok(deleted.rows_affected() == 1)
+    Ok(())
 }
 
 /// Queues the first end of the admission of `published`, an examination of the

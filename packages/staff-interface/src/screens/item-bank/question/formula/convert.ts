@@ -5,7 +5,7 @@
  */
 import temml from "temml";
 
-import { onlyPresenting } from "./mathml.ts";
+import { onlyPresenting, unreadFormula } from "./mathml.ts";
 
 /** What MathLive writes for the letters that it knows a meaning of. */
 const MACROS = {
@@ -17,9 +17,9 @@ const MACROS = {
 
 /**
  * The MathML of `latex` with it in an annotation, an empty text for an empty
- * formula, and `undefined` for one that is not complete.
+ * formula, and {@link unreadFormula} for one that cannot be read.
  */
-export function mathmlOf(latex: string): string | undefined {
+export function mathmlOf(latex: string): string {
   if (latex.trim() === "") {
     return "";
   }
@@ -32,13 +32,13 @@ export function mathmlOf(latex: string): string | undefined {
     });
   } catch (error) {
     if (error instanceof Error && error.name === "ParseError") {
-      return undefined;
+      return unreadFormula(latex);
     }
     throw error;
   }
   const formula = holder.firstElementChild;
   if (formula === null) {
-    return undefined;
+    return unreadFormula(latex);
   }
   // The classes are of a style sheet of Temml's that no candidate loads.
   for (const styled of [formula, ...formula.querySelectorAll("[class]")]) {

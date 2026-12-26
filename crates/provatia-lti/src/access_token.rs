@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use reqwest::{StatusCode, Url};
@@ -37,28 +37,38 @@ const EXPIRY_MARGIN: Duration = Duration::from_secs(60);
 /// client identifier, deployment, and scope until 60 seconds before the `expires_in`
 /// of its response, so that a token is requested once in its lifetime: the
 /// Security Framework, section 4.1, lets a consumer "freely re-use the
-/// access token up until the token's expiry time". The token of a response
-/// that states no `expires_in`, or one past the range of the clock, serves
-/// one request.
+/// access token up until the token's expiry time". One request for a token
+/// is under way at a time, and whoever needs the token meanwhile shares its
+/// answer, a failure too. The token of a response that states no
+/// `expires_in`, or one past the range of the clock, serves nobody else.
 #[derive(Debug, Default)]
 pub struct AccessTokenCache {
-    tokens: Mutex<HashMap<TokenKey, KeptToken>>,
+    answers: Mutex<HashMap<TokenKey, Arc<tokio::sync::Mutex<Option<Answer>>>>>,
 }
 
 /// What a token is granted for: the token endpoint, the client
 /// identifier, the deployment, and the scope.
 type TokenKey = (Url, String, String, String);
 
-/// A kept access token and when it stops being used.
-struct KeptToken {
-    value: String,
-    until: Instant,
+/// The answer to the last request for a token.
+#[derive(Debug)]
+struct Answer {
+    came_at: Instant,
+    granted: Result<GrantedToken, AccessTokenError>,
 }
 
-impl fmt::Debug for KeptToken {
+/// An access token, and when it stops being used by those who need it after
+/// it came, unless that is at once.
+#[derive(Clone)]
+struct GrantedToken {
+    value: String,
+    until: Option<Instant>,
+}
+
+impl fmt::Debug for GrantedToken {
     /// Writes when the token stops being used, and not the token.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("KeptToken")
+        f.debug_struct("GrantedToken")
             .field("until", &self.until)
             .finish_non_exhaustive()
     }
@@ -71,19 +81,10 @@ impl AccessTokenCache {
         Self::default()
     }
 
-    /// The kept token for `scope` in `deployment_id` of `platform`, if it is
-    /// still used.
-    fn kept(&self, platform: &Platform, deployment_id: &str, scope: &str) -> Option<String> {
-        let tokens = self.tokens.lock().unwrap_or_else(PoisonError::into_inner);
-        tokens
-            .get(&token_key(platform, deployment_id, scope))
-            .filter(|kept| Instant::now() < kept.until)
-            .map(|kept| kept.value.clone())
-    }
-
-    /// An access token for `scope` in `deployment_id` of `platform`: the kept
-    /// one, or one requested with a client assertion signed with `key` and
-    /// kept, and whether it was kept.
+    /// An access token for `scope` in `deployment_id` of `platform`, other than
+    /// `refused`, which the learning platform took no more, and whether it was
+    /// kept from before: otherwise it was requested now, with a client
+    /// assertion signed with `key`.
     pub(crate) async fn token(
         &self,
         http: &reqwest::Client,
@@ -91,43 +92,59 @@ impl AccessTokenCache {
         deployment_id: &str,
         key: &SigningKey,
         scope: &str,
+        refused: Option<&str>,
     ) -> Result<(String, bool), AccessTokenError> {
-        if let Some(kept) = self.kept(platform, deployment_id, scope) {
-            return Ok((kept, true));
-        }
-        self.renew(http, platform, deployment_id, key, scope)
-            .await
-            .map(|value| (value, false))
-    }
-
-    /// A new access token for `scope` in `deployment_id` of `platform`, kept
-    /// in place of the one before, as when the learning platform refused that
-    /// one.
-    pub(crate) async fn renew(
-        &self,
-        http: &reqwest::Client,
-        platform: &Platform,
-        deployment_id: &str,
-        key: &SigningKey,
-        scope: &str,
-    ) -> Result<String, AccessTokenError> {
-        let granted = request(http, platform, deployment_id, key, scope).await?;
-        let until = granted
-            .expires_in
-            .map(Duration::from_secs)
-            .and_then(|lifetime| lifetime.checked_sub(EXPIRY_MARGIN))
-            .and_then(|kept| Instant::now().checked_add(kept));
-        if let Some(until) = until {
-            let kept = KeptToken {
-                value: granted.access_token.clone(),
-                until,
-            };
-            self.tokens
+        let needed_at = Instant::now();
+        let answer = Arc::clone(
+            self.answers
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
-                .insert(token_key(platform, deployment_id, scope), kept);
+                .entry(token_key(platform, deployment_id, scope))
+                .or_default(),
+        );
+        // Held across the request, so that those who need the token meanwhile
+        // wait for its answer.
+        let mut answer = answer.lock().await;
+        let serving = match answer
+            .take()
+            .filter(|answer| answer.serves(needed_at, refused))
+        {
+            Some(serving) => serving,
+            None => Answer::now(request(http, platform, deployment_id, key, scope).await),
+        };
+        let kept = serving.came_at < needed_at;
+        let granted = answer.insert(serving).granted.clone();
+        granted.map(|token| (token.value, kept))
+    }
+}
+
+impl Answer {
+    /// The answer `granted`, which came now.
+    fn now(granted: Result<AccessTokenResponse, AccessTokenError>) -> Self {
+        let came_at = Instant::now();
+        let granted = granted.map(|response| GrantedToken {
+            value: response.access_token,
+            until: response
+                .expires_in
+                .map(Duration::from_secs)
+                .and_then(|lifetime| lifetime.checked_sub(EXPIRY_MARGIN))
+                .and_then(|used| came_at.checked_add(used)),
+        });
+        Self { came_at, granted }
+    }
+
+    /// Whether this answer serves whoever has needed a token since
+    /// `needed_at`, other than `refused`: they waited for it, or its token is
+    /// still used.
+    fn serves(&self, needed_at: Instant, refused: Option<&str>) -> bool {
+        let waited = needed_at < self.came_at;
+        match &self.granted {
+            Ok(token) => {
+                let used = token.until.is_some_and(|until| Instant::now() < until);
+                (waited || used) && refused != Some(token.value.as_str())
+            }
+            Err(_) => waited,
         }
-        Ok(granted.access_token)
     }
 }
 
@@ -142,7 +159,7 @@ fn token_key(platform: &Platform, deployment_id: &str, scope: &str) -> TokenKey 
 }
 
 /// An error code of the token endpoint, RFC 6749, section 5.2.
-#[derive(Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OAuthError {
     /// The request lacks a parameter, or is otherwise malformed.
@@ -168,7 +185,7 @@ impl fmt::Display for OAuthError {
 /// The client credentials grant did not yield a bearer token. No variant
 /// keeps the token endpoint's body: a success's may hold an access token,
 /// and an error's is the learning platform's text.
-#[derive(Debug, Error)]
+#[derive(Debug, Clone, Error)]
 pub enum AccessTokenError {
     /// The client assertion could not be signed.
     #[error("the client assertion cannot be signed")]
@@ -192,7 +209,7 @@ pub enum AccessTokenError {
     NotBearerToken(StatusCode),
     /// The request could not be sent or its response read.
     #[error("the request failed")]
-    Transport(#[source] reqwest::Error),
+    Transport(#[source] Arc<reqwest::Error>),
 }
 
 /// An access token for `scope` in `deployment_id` from `platform`'s token
@@ -207,6 +224,7 @@ async fn request(
 ) -> Result<AccessTokenResponse, AccessTokenError> {
     let claims = assertion_claims(platform, deployment_id, OffsetDateTime::now_utc());
     let assertion = key.sign(&claims).map_err(AccessTokenError::Signing)?;
+    let failed = |error| AccessTokenError::Transport(Arc::new(error));
     let response = http
         .post(platform.token_url.clone())
         .form(&[
@@ -218,11 +236,11 @@ async fn request(
         .headers(trace_headers())
         .send()
         .await
-        .map_err(AccessTokenError::Transport)?;
+        .map_err(failed)?;
     let status = response.status();
     let body = body::read(response, MAX_RESPONSE_BYTES)
         .await
-        .map_err(AccessTokenError::Transport)?;
+        .map_err(failed)?;
     if !status.is_success() {
         // A body that is not an error response naming a code of section 5.2
         // states no reason the error may keep; its parse error, which can
@@ -296,9 +314,9 @@ mod tests {
 
     #[test]
     fn a_kept_token_is_not_written_for_debugging() {
-        let kept = KeptToken {
+        let kept = GrantedToken {
             value: "secret-token".to_owned(),
-            until: Instant::now(),
+            until: Some(Instant::now()),
         };
         assert!(!format!("{kept:?}").contains("secret-token"));
     }
@@ -311,7 +329,6 @@ mod tests {
         let platform = Platform {
             issuer: "https://platform.example".to_owned(),
             client_id: "tool-1".to_owned(),
-            deployment_ids: vec!["deployment-1".to_owned()],
             key_set_url: url("jwks"),
             authorization_url: url("authorize"),
             token_url: url("token"),

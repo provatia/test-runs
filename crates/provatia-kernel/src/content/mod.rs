@@ -18,7 +18,7 @@ macro_rules! select_objects {
     ($as_of:literal, $($rest:literal),+) => {
         concat!(
             "SELECT o.content_id AS id, o.kind, o.qti_identifier, o.interactions, o.maximum_score,
-                    o.external_scored, ",
+                    o.answer_scores, o.external_scored, ",
             topic_of_object!(),
             ", held.title, held.version, held.root_id AS root, held.path, held.key_fault,
                     held.companion_materials, o.created_at
@@ -57,6 +57,7 @@ pub(crate) mod referrers;
 pub(crate) mod roots;
 pub(crate) mod section_files;
 pub(crate) mod test_content;
+pub(crate) mod tests_at_hand;
 pub(crate) mod topics;
 pub(crate) mod versions;
 

@@ -85,9 +85,9 @@ async fn sets_of_two_organizations(instance: &Instance) -> [&'static str; 2] {
     let items = vec![json!({ "item": "itm_01m92pkxq2ebc9va3d6mefk9v4" }); 20];
     sqlx::query(
         "INSERT INTO question_sets (organization_id, section_id, version, qti_identifier,
-                                    question_set, item_versions)
+                                    question_set, item_versions, answer_points)
          SELECT organization_id, CASE organization_id WHEN $4 THEN $2 ELSE $1 END, 1, 'RATIOS',
-                $3, array_fill(1, ARRAY[20])
+                $3, array_fill(1, ARRAY[20]), '[]'
          FROM organizations",
     )
     .bind(sets[0])
@@ -116,8 +116,15 @@ async fn what_leaves_a_template_unfilled_is_refused_by_its_place() {
         let sections = [&[filled("TWK"), filled("TKP")], others].concat();
         ("civil-service-basic-competence", sections)
     };
-    let korean = vec![filled("READING"), filled("LISTENING")];
     let subtests = ["VERBAL", "KUANTITATIF", "MASALAH", "PETUNJUK_MASALAH"];
+    let english = [
+        "LISTENING1",
+        "LISTENING2",
+        "LISTENING3",
+        "LISTENING4",
+        "READING",
+        "WRITING",
+    ];
 
     for ((template, sections), field, told) in [
         (civil(&[]), "/sections", "TIU, which asks for 175 points"),
@@ -165,9 +172,9 @@ async fn what_leaves_a_template_unfilled_is_refused_by_its_place() {
             "that asks for questions: VERBAL, KUANTITATIF, MASALAH",
         ),
         (
-            ("korean-for-work", korean),
-            "/sections/1/questions",
-            "20 questions, one for each place of LISTENING, and holds 1",
+            ("english-for-university", english.map(filled).to_vec()),
+            "/sections/5/questions",
+            "2 questions, one for each place of WRITING, and holds 1",
         ),
     ] {
         let path = format!("/v1/test-templates/{template}/tests");

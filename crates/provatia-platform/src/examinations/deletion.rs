@@ -1,46 +1,61 @@
-//! The deletion of a closed examination, with everything that refers to it and
-//! its delivery in the kernel, whose attempts and results go with it: at a
-//! request, or once its [retention] has passed, when the candidate records it
-//! leaves without an entry and in no group are erased with it. The kernel is
-//! asked first, and the examination deleted once it has deleted the delivery.
-//! In whose name is stored before the kernel is asked, so that the queue's
-//! worker, as work of the kind [`Kind::Deletions`], deletes an examination
-//! whose delivery is gone though the answer was lost. The module owns no
-//! table.
+//! The deletion of an examination, with everything that refers to it and, of a
+//! closed one, its delivery in the kernel, whose attempts and results go with
+//! it: at a request, or once its [retention] has passed, when the candidate
+//! records it leaves without an entry and in no group are erased with it. The
+//! kernel is asked first, and the examination deleted once it has deleted the
+//! delivery. In whose name is stored before the kernel is asked, so that the
+//! queue's worker, as work of the kind [`Kind::Deletions`], deletes an
+//! examination whose delivery is gone though the answer was lost.
+//!
+//! One transaction deletes the examination for every reader, however many
+//! entries it has ([`Deletion::insert`]). Its rows are removed after that,
+//! some entries a transaction ([`Deletion::remove`]): by the request, which
+//! goes on for [`RUN`], and by the worker, which removes what is left. The
+//! module owns the table `examination_deletions`.
+
+use std::time::Duration;
 
 use axum::extract::State;
 use axum::http::StatusCode;
 use provatia_kernel_client::{Client, DeliveryId, ProblemCode, RequestError};
+use provatia_service::log;
 use serde_json::json;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
+use tokio::time::Instant;
 
 use super::endpoints::unknown;
 use super::kernel_requests::{self, Asked, KernelRequest};
-use super::{ExaminationState, closing, retention};
+use super::{ExaminationState, closing, entries, retention};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
-use crate::candidates::{self, erasures};
+use crate::candidates::{self, erasures, photos};
 use crate::database::{organization_transaction, read_time};
 use crate::id::{ExaminationId, OrganizationId};
 use crate::kernel::{Tenant, TenantError};
-use crate::queue::Kind;
+use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor, AuditRecord, Event};
 use crate::staff::assignments;
 use crate::state::ApiState;
 
-/// The action of the audit record of a deletion a request asks for.
-const DELETED: &str = "examination.delete";
-
 /// The examinations whose retention has passed that one run of the queue's
 /// worker begins to delete at most, so that it ends before it is cut off,
 /// and other work of its organisation follows. Chosen, not measured.
 const EXPIRED_AT_ONCE: i64 = 10;
+
+/// How many entries one transaction removes at most, with every row that
+/// refers to them: less than a second's work, for which it holds their
+/// candidate records.
+const ENTRIES_AT_ONCE: i64 = 1_000;
+
+/// How long a request, or one run of the queue's worker, goes on removing the
+/// rows of deleted examinations. Chosen, not measured.
+const RUN: Duration = Duration::from_secs(5);
 
 /// What the kernel is asked for that deletes an examination.
 const ASKED: [Asked; 2] = [Asked::Deletion, Asked::Expiry];
@@ -65,28 +80,109 @@ pub(crate) async fn ask(
     }
 }
 
-/// Deletes the examination `examination` with everything that refers to it,
-/// and returns the records of that, the audit record of `action`; `None`
-/// when it does not exist.
-async fn record(
-    transaction: &mut PgConnection,
+/// An examination that is deleted while rows of it are left.
+#[derive(Debug, sqlx::FromRow)]
+struct Deletion {
+    /// The examination.
+    #[sqlx(rename = "examination_id")]
     examination: ExaminationId,
-    action: &'static str,
-) -> Result<Option<(AuditRecord, Event)>, sqlx::Error> {
-    let deleted = super::delete(transaction, examination).await?;
-    Ok(deleted.then(|| {
+    /// In whose name.
+    #[sqlx(flatten)]
+    actor: Actor,
+    /// Whether its retention had passed, so that the candidate records it
+    /// leaves without an entry and in no group are erased with it.
+    expired: bool,
+}
+
+impl Deletion {
+    /// Deletes the examination, which `transaction` has locked, for every
+    /// reader, and returns the records of that; `None` when another deletion
+    /// was first.
+    async fn insert(
+        &self,
+        transaction: &mut PgConnection,
+        organization: OrganizationId,
+    ) -> Result<Option<(AuditRecord, Event)>, sqlx::Error> {
+        let inserted = sqlx::query(
+            "INSERT INTO examination_deletions
+               (organization_id, examination_id, expired, actor, actor_id)
+             VALUES ($1, $2, $3, $4, $5)
+             ON CONFLICT DO NOTHING",
+        )
+        .bind(organization)
+        .bind(self.examination)
+        .bind(self.expired)
+        .bind(self.actor.kind())
+        .bind(self.actor.id())
+        .execute(&mut *transaction)
+        .await?;
+        if inserted.rows_affected() == 0 {
+            return Ok(None);
+        }
+        // Read with each staff member, and refused in a change of theirs where
+        // no examination is found.
+        assignments::delete_by_examination(transaction, self.examination).await?;
+        kernel_requests::delete_by_examination(transaction, self.examination).await?;
+        queue::insert_after(transaction, Kind::Deletions, Duration::ZERO).await?;
+        let action = if self.expired {
+            "examination.expire"
+        } else {
+            "examination.delete"
+        };
         let event = Event {
             kind: EventType::ExaminationDeleted,
-            resource: examination.to_string(),
+            resource: self.examination.to_string(),
             state: json!({}),
         };
-        (AuditRecord::new(action, &examination), event)
-    }))
+        Ok(Some((AuditRecord::new(action, &self.examination), event)))
+    }
+
+    /// Removes what is left of the examination, of `tenant`, until `until`.
+    async fn remove(&self, tenant: &Tenant, until: Instant) -> Result<(), sqlx::Error> {
+        while Instant::now() < until && self.remove_next(tenant).await? {}
+        Ok(())
+    }
+
+    /// Removes [`ENTRIES_AT_ONCE`] of the entries left, or, when none is, the
+    /// examination, and returns whether something of it is left. Two that
+    /// remove the same entries wait for each other at their candidate records,
+    /// and the later finds the entries gone.
+    async fn remove_next(&self, tenant: &Tenant) -> Result<bool, sqlx::Error> {
+        let mut transaction = tenant.begin().await?;
+        let left = entries::list_first(&mut transaction, self.examination, ENTRIES_AT_ONCE).await?;
+        if left.is_empty() {
+            // First, since no statement finds the examination while it stands.
+            sqlx::query("DELETE FROM examination_deletions WHERE examination_id = $1")
+                .bind(self.examination)
+                .execute(&mut *transaction)
+                .await?;
+            super::delete(&mut transaction, self.examination).await?;
+            transaction.commit().await?;
+            return Ok(false);
+        }
+        // Before the entries, as the erasure of a record reaches them.
+        let entered = candidates::lock_entered(&mut transaction, &left).await?;
+        photos::update_due(&mut transaction, self.examination, Some(&left)).await?;
+        entries::delete(&mut transaction, &left).await?;
+        if self.expired {
+            let organization = tenant.organization;
+            let erased = candidates::delete_left(&mut transaction, &entered).await?;
+            erasures::insert_each(&mut transaction, organization, &erased).await?;
+            let audited: Vec<AuditRecord> = erased
+                .iter()
+                .map(|(record, _)| AuditRecord::new("candidate.expire", record))
+                .collect();
+            records::write(&mut transaction, organization, self.actor, &audited, &[]).await?;
+        }
+        transaction.commit().await?;
+        Ok(true)
+    }
 }
 
 /// Deletes the closed examinations of `tenant` whose retention has passed, a
-/// bounded number at once, and settles each deletion asked for: one whose
-/// request is no longer at work, and one the retention began before a failure.
+/// bounded number at once, settles each deletion asked for, one whose request
+/// is no longer at work and one the retention began before a failure, and
+/// removes what is left of the examinations deleted, for [`RUN`] at most.
 ///
 /// # Errors
 ///
@@ -107,15 +203,40 @@ pub async fn delete_due(tenant: &Tenant) -> Result<(), TenantError> {
     let requests = kernel_requests::list_due(&mut transaction, &ASKED).await?;
     transaction.commit().await?;
     let named = |request: &KernelRequest| request.examination.to_string();
-    tenant.each(Kind::Deletions, requests, named, settle).await
+    let settled = tenant.each(Kind::Deletions, requests, named, settle).await;
+    // Though the kernel answers none, since the rows wait for no answer.
+    let left: Vec<Deletion> = tenant
+        .read(async |transaction| {
+            sqlx::query_as(
+                "SELECT examination_id, expired, actor, actor_id FROM examination_deletions
+                 ORDER BY examination_id",
+            )
+            .fetch_all(transaction)
+            .await
+        })
+        .await?;
+    let until = Instant::now() + RUN;
+    for deletion in left {
+        deletion.remove(tenant, until).await?;
+    }
+    settled
 }
 
 /// When the first deletion of an examination of the organisation
-/// `transaction` acts for is due, or `None` when none is.
-pub(crate) async fn load_due(
+/// `transaction` acts for is due, or `None` when none is: now, while rows of a
+/// deleted one are left.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
+    let left = sqlx::query_scalar("SELECT now() WHERE EXISTS (SELECT FROM examination_deletions)")
+        .fetch_optional(&mut *transaction)
+        .await?;
     Ok([
+        left,
         kernel_requests::load_due(transaction, &ASKED).await?,
         retention::load_due(transaction).await?,
     ]
@@ -149,22 +270,26 @@ async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantEr
         kernel_requests::delete(&mut transaction, request.id).await?;
         return Ok(transaction.commit().await?);
     }
-    let mut transaction = tenant.begin().await?;
-    let (records, events) = if request.asked == Asked::Expiry {
-        record_expiry(&mut transaction, tenant.organization, examination).await?
-    } else {
-        let deleted = record(&mut transaction, examination, DELETED).await?;
-        deleted.into_iter().unzip()
+    let deletion = Deletion {
+        examination,
+        actor: request.actor,
+        expired: request.asked == Asked::Expiry,
     };
-    records::write(
-        &mut transaction,
-        tenant.organization,
-        request.actor,
-        &records,
-        &events,
-    )
-    .await?;
-    transaction.commit().await?;
+    let organization = tenant.organization;
+    let mut transaction = tenant.begin().await?;
+    if super::lock(&mut transaction, examination).await?.is_some()
+        && let Some((audited, event)) = deletion.insert(&mut transaction, organization).await?
+    {
+        records::write(
+            &mut transaction,
+            organization,
+            request.actor,
+            &[audited],
+            &[event],
+        )
+        .await?;
+        transaction.commit().await?;
+    }
     Ok(())
 }
 
@@ -175,36 +300,6 @@ async fn is_held(client: &Client, delivery: &DeliveryId) -> Result<bool, Request
         Err(error) if error.is_refused_with(&ProblemCode::NotFound) => Ok(false),
         Err(error) => Err(error),
     }
-}
-
-/// Deletes the examination `examination` of `organization` as [`record`]
-/// does, and erases each candidate record it leaves without an entry and in
-/// no group, and returns the records of both; none when another deletion was
-/// first.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn record_expiry(
-    transaction: &mut PgConnection,
-    organization: OrganizationId,
-    examination: ExaminationId,
-) -> Result<(Vec<AuditRecord>, Vec<Event>), sqlx::Error> {
-    super::lock(transaction, examination).await?;
-    let entered = candidates::lock_entered(transaction, examination).await?;
-    let Some((expired, event)) = record(transaction, examination, "examination.expire").await?
-    else {
-        return Ok((Vec::new(), Vec::new()));
-    };
-    let left = candidates::delete_left(transaction, &entered).await?;
-    erasures::insert_each(transaction, organization, &left).await?;
-    let erased = left
-        .iter()
-        .map(|(record, _)| AuditRecord::new("candidate.expire", record));
-    Ok((
-        std::iter::once(expired).chain(erased).collect(),
-        vec![event],
-    ))
 }
 
 #[utoipa::path(
@@ -264,7 +359,12 @@ pub(crate) async fn delete(
             .await
             .map_err(|error| kernel::failure(&error))?;
     }
-    change(
+    let deletion = Deletion {
+        examination,
+        actor,
+        expired: false,
+    };
+    let deleted = change(
         &state.database,
         organization,
         actor,
@@ -279,11 +379,24 @@ pub(crate) async fn delete(
                     format!("the examination {examination} is published, so it is not deleted"),
                 ));
             }
-            let (audited, event) = record(transaction, examination, DELETED)
+            let (audited, event) = deletion
+                .insert(transaction, organization)
                 .await?
                 .ok_or_else(|| unknown(examination))?;
             Ok(Changed::new(StatusCode::NO_CONTENT, audited, vec![event]))
         },
     )
-    .await
+    .await?;
+    let until = Instant::now() + RUN;
+    if let Err(error) = deletion.remove(&state.tenant(organization), until).await {
+        log::warning(
+            "the rows of a deleted examination wait for the queue",
+            [
+                ("organization", json!(organization)),
+                ("examination", json!(examination)),
+                ("error", json!(log::chain(&error))),
+            ],
+        );
+    }
+    Ok(deleted)
 }

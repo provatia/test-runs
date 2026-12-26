@@ -42,6 +42,19 @@
     var(--provatia-semantic-color-selected-border);
 }
 
+/* Its edge, and the band beneath the ring of the part `focus`. */
+.provatia-pick:is([aria-pressed="true"], [aria-checked="true"]):focus-visible {
+  box-shadow:
+    inset 0 0 0
+      calc(
+        var(--provatia-semantic-size-border-selected) -
+          var(--provatia-semantic-size-border-default)
+      )
+      var(--provatia-semantic-color-selected-border),
+    0 0 0 var(--provatia-semantic-size-halo-default)
+      var(--provatia-semantic-color-surface-default);
+}
+
 .provatia-pick[aria-disabled="true"] {
   border-color: var(--provatia-semantic-color-border-subtle);
   background: var(--provatia-semantic-color-surface-disabled);

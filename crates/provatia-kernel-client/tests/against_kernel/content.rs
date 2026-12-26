@@ -23,6 +23,7 @@ async fn a_test_version_is_described_with_its_score_maximum() {
     assert_eq!(score.maximum, Some(3.0));
     assert_eq!(description.adaptive_sections, []);
     assert_eq!(description.context_variables, []);
+    assert!(!description.shows_solutions(), "the test does not say so");
     let structure = description.structure.expect("a test's structure");
     let references: Vec<&str> = structure.parts[0].sections[0]
         .item_references

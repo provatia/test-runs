@@ -12,7 +12,6 @@ import {
   type Answer,
   type AttemptAccess,
   type CandidateEntry,
-  type CandidateReport,
   type CandidateResult,
   type CandidateResults,
   type Choice,
@@ -132,19 +131,10 @@ export function results(
   return request("GET", "/v1/entry/results", { bearer: entryToken, signal });
 }
 
-/** The score report numbered `number`, issued for the entry. */
-export function report(
-  entryToken: string,
-  number: string,
-  signal: AbortSignal,
-): Promise<Answer<CandidateReport>> {
-  return request("GET", `/v1/entry/reports/${number}`, {
-    bearer: entryToken,
-    signal,
-  });
-}
-
-/** The PDF document of the score report numbered `number`, as `printed` asks. */
+/**
+ * The PDF document of the score report numbered `number`, issued for the
+ * entry, as `printed` asks.
+ */
 export function reportDocument(
   entryToken: string,
   number: string,

@@ -5,7 +5,7 @@ import "@provatia/tokens/parts/select.css";
 import type { ReactNode } from "react";
 
 import type { Act } from "./act.ts";
-import type { FieldOption } from "./field-option.ts";
+import { type FieldOption, spokenIn } from "./field-option.ts";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
 /** The properties of a select. */
@@ -78,7 +78,11 @@ export function Select<Value extends string>({
           }}
         >
           {options.map((option) => (
-            <option key={option.value} value={option.value}>
+            <option
+              key={option.value}
+              value={option.value}
+              {...spokenIn(option.language)}
+            >
               {option.label}
             </option>
           ))}

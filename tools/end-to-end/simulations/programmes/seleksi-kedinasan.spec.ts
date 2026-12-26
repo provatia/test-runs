@@ -1,15 +1,12 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { checkAnswers, endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import { closeExamination } from "../../steps/staff.ts";
 import {
-  admissionRuns,
   cutRun,
   deliveryRuns,
-  identityRuns,
   noQuestionBeforeStart,
-  startCodeRun,
 } from "../steps/delivery.ts";
 import {
   answer,
@@ -17,28 +14,23 @@ import {
   expectPlace,
   newPage,
   publishExamination,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
-import { detailsRun } from "../steps/question-screen.ts";
+import { answerEach, detailsRun, optionOf } from "../steps/question-screen.ts";
 import {
   openScoreBoard,
   rankRun,
   reportRuns,
   scoreBoardRun,
 } from "../steps/results.ts";
-import { Runs } from "../steps/runs.ts";
+import { test } from "../steps/runs.ts";
 import {
-  answerEach,
-  best,
   COLUMNS,
   expectFullSections,
   least,
   questionRuns,
   QUESTIONS,
 } from "../steps/skd.ts";
-
-test.use({ timezoneId: TIME_ZONE });
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -60,9 +52,9 @@ const FURTHER = 30;
  */
 async function takeTest(
   page: Page,
-  chosen: (number: number) => string,
+  chosen: (key: string) => string,
 ): Promise<void> {
-  await answerEach(page, chosen);
+  await answerEach(page, QUESTIONS, chosen);
   await checkAnswers(page);
   await endControl(page).click();
   for (let index = 1; index <= FURTHER; index += 1) {
@@ -78,8 +70,8 @@ async function takeTest(
 
 test("a candidate of Seleksi Kedinasan takes SKD and Seleksi Lanjutan of PKN STAN, ends, and reads the result, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("seleksi-kedinasan");
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "seleksi-kedinasan",
     test: "Seleksi Kedinasan",
@@ -112,19 +104,21 @@ test("a candidate of Seleksi Kedinasan takes SKD and Seleksi Lanjutan of PKN STA
   await questionRuns(runs, ani);
 
   // Ani answers every question of SKD with its best option, for 550.
-  await takeTest(ani, best);
+  await takeTest(ani, optionOf);
   await runs.run("score at end", async () => {
     await expect(ani.locator(".score")).toHaveText(/^\s*550\s+of 550\s*$/);
   });
 
-  // Budi answers the first question rightly, and every other with the
+  // Budi answers one question of TWK rightly, and every other with the
   // option that scores least: 5, and 1 for each of the 45 of TKP, for 50.
   // Meanwhile anyone with the address reads the board.
   const budi = await newPage(browser);
   await enterCode(budi, codeOf(BUDI));
   await budi.getByRole("button", { name: "Start" }).click();
   const board = await openScoreBoard(browser, id);
-  await takeTest(budi, (number) => (number === 1 ? best(1) : least(number)));
+  await takeTest(budi, (key) =>
+    key === "TWK-01" ? optionOf(key) : least(key),
+  );
 
   // The results.
   await closeExamination(administrator, id, true);
@@ -155,29 +149,12 @@ test("a candidate of Seleksi Kedinasan takes SKD and Seleksi Lanjutan of PKN STA
     "report of the examination",
     "cut of the rank",
   ]);
-  runs.write();
-});
-
-test("the staff of Seleksi Kedinasan admit its candidates, release the start code, and see who waits, as the rules of its owner ask", async ({
-  browser,
-}) => {
-  const runs = new Runs("seleksi-kedinasan");
-  const simulation = {
-    programme: "seleksi-kedinasan",
-    test: "Seleksi Kedinasan",
-  };
-  await admissionRuns(runs, browser, simulation);
-  await startCodeRun(runs, browser, simulation);
-  await identityRuns(runs, browser, simulation, [
-    "photo beside the waiting entry",
-  ]);
-  runs.write();
 });
 
 test("three times the places of Seleksi Kedinasan pass its cut, and every entry tied at it, as the rules of its owner ask", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("seleksi-kedinasan");
   await cutRun(runs, browser, {
     programme: "seleksi-kedinasan",
     test: "Seleksi Kedinasan",
@@ -189,5 +166,4 @@ test("three times the places of Seleksi Kedinasan pass its cut, and every entry 
       await endTest(page);
     },
   });
-  runs.write();
 });

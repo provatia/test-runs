@@ -19,6 +19,8 @@ export PROVATIA_TEST_S3_ENDPOINT=http://127.0.0.1:8334
 
 On macOS, Chromium asks the system for a microphone even for its fake one, which the tests of recording use: the terminal they run from needs access to the microphone (System Settings, Privacy & Security, Microphone), or they wait for it to the end of their time. WebKit plays the recordings of the staff interface's tests aloud there.
 
+On Linux without a sound device, Firefox plays no recording, as the unit tests of the player's components and the suite [`access`](../tools/end-to-end/README.md#access) need: `pulseaudio --start` gives it one that leads nowhere.
+
 ## Commands
 
 | Command | Runs |
@@ -60,7 +62,7 @@ The screenshots of a visual test are taken in the container alone, since each sy
 |---|---|
 | `PROVATIA_TEST_DATABASE_URL` | A PostgreSQL server for the tests, with a superuser. Each test creates a database of its own there and removes it. One test of each service migrates and uses it as an owner who is no superuser |
 | `PROVATIA_TEST_S3_ENDPOINT` | An S3-compatible service without authentication |
-| `PROPTEST_CASES` | How many cases each property test runs: 256 when not set; 60 of the kernel's sequences of requests, each checked against a [model of an attempt](../crates/provatia-kernel/tests/kernel/attempt_model.rs); and 2 of its `adaptive_sequences`, whose CAT engines fail, and `rescoring_sequences`, each case up to 16 attempts or 12 deliveries at once. A longer search names one of them, as in `PROPTEST_CASES=40 cargo test --package provatia-kernel --test kernel adaptive_sequences`, which takes some minutes |
+| `PROPTEST_CASES` | How many cases each property test runs, in place of its own number: 256 where it states none, and as few as 2 where a case takes seconds. A longer search names one test, as in `PROPTEST_CASES=40 cargo test --package provatia-kernel --test kernel adaptive_sequences`, which takes some minutes |
 | `PROVATIA_TEST_SEQUENCES` | How many sequences of steps the [attempt controller's test over an unreliable network](../packages/attempt-controller/test/unreliable-network.test.ts) draws: 500 when not set |
 
 `pnpm test-with-kernel` needs none of these, and sets the variables its suites read, which `scripts/test-with-kernel.sh` holds. It tells the kernel alone where the kernel's database is, which lets no other role in, and where its objects are: a service that would read them itself fails its suite.
@@ -69,20 +71,22 @@ Runs against a kernel go on at once, each with a kernel, databases whose owners 
 
 ## In CI
 
-CI runs the same commands (`.github/workflows/ci.yml`). `scripts/changed-parts.ts` names what each job runs, from the files that changed. What needs a crate or an npm package is read from the manifests, what reads a file from the paths in the text of code, and what else a job reads stands in the script. A file that nothing there holds, such as `Cargo.lock`, runs everything. A job whose browser tests failed keeps their pictures, the [traces of their steps](../tools/end-to-end/README.md#commands), and the logs of the services, as an artifact for 7 days.
+CI runs the same commands (`.github/workflows/ci.yml`). `scripts/changed-parts.ts` names what each job runs, from the files that changed. What a crate or an npm package is built with is read from the manifests, which test or program reads a file from the paths and the imports in the text of code, and what no code names stands in the script. A file that nothing there holds, such as `.github/workflows/ci.yml`, runs everything. A job whose browser tests failed keeps their pictures, the [traces of their steps](../tools/end-to-end/README.md#commands), and the logs of the services, as an artifact for 7 days.
 
 | Change | Runs |
 |---|---|
-| Any | The checks of the documents and the specs, and the secret scan |
-| Code | `pnpm check`, with the lints of the crates when one of them is concerned |
+| Any | The checks of the documents, the specs, and the shell scripts, the tests of the scripts, and the secret scan |
+| Code | `pnpm check`, with the lints of the crates when Rust or a manifest of Cargo changed |
 | A crate | Its tests, those of each crate that needs it, and the suites, the installation, and the local start that run one of these |
 | The kernel | Its tests, and everything that runs a kernel |
 | An npm package | The same as of a crate, and the galleries that show it |
-| Tests alone, or their screenshots | These tests |
-| A crate or a package that tests alone need | The tests of each that has it |
+| What every crate or every npm package is built with, such as `Cargo.lock` or `pnpm-lock.yaml` | What a change of each of them runs |
+| Tests alone, or their screenshots | These tests, but for those with a [screen reader](#screen-reader-run) and those that [measure performance](../performance/README.md#measuring) |
+| A crate that tests alone need | The tests of each that has it |
+| What the tests of npm packages share | The tests that import it |
 | A fixture, a content package, or a document | The tests that name it, or a directory that holds it: of a README, who names it itself |
 
-The suites against a kernel are shared among as few machines as keep each at about 16 minutes, by the minutes that `scripts/test-with-kernel.sh` gives each: correct these when a suite grows.
+The suites against a kernel are shared among machines by the minutes that `scripts/test-with-kernel.sh` gives each: correct these when a suite grows.
 
 The advisories and the licences of the dependencies, and the layers of the crates, are read when a manifest changes, and once a day besides (`.github/workflows/dependencies.yml`); GitHub ends the daily runs of a public repository in which nothing has happened for 60 days, and tells whoever last changed their time when one fails ([Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)).
 
@@ -94,7 +98,7 @@ The advisories and the licences of the dependencies, and the layers of the crate
 |---|---|
 | `scripts/test-kernel-api-guide.ts`, `scripts/test-platform-api-guide.ts` | Every shell block of the two API guides, in order, each printing the output its page shows after it |
 | `test-kernel` of the [npm packages](../packages/) | The client, the attempt controller, the components, the player, and the pages of both interfaces, in a browser whose page has another origin than the kernel |
-| [`tools/end-to-end`](../tools/end-to-end/README.md) | A launch through the LTI tool, answered and scored; attempts through the API alone, with templates, adaptive sections, interventions, rescoring, and erasure; an examination held through both interfaces, from its content to its released results; each reference simulation of `programmes/` taken as its candidates take it, with every verdict judged against its runs; and each taken again with the keyboard alone and by touch on a small screen |
+| [`tools/end-to-end`](../tools/end-to-end/README.md) | A launch through the LTI tool, answered and scored; attempts through the API alone, with templates, adaptive sections, interventions, rescoring, and erasure; an examination held through both interfaces, from its content to its released results; each reference simulation of `programmes/` taken as its candidates take it, with every verdict judged against its runs; and each taken again with the keyboard alone and by touch on a small screen. In Chromium, and in Firefox and WebKit too [what can break in one engine alone](../tools/end-to-end/README.md#engines) |
 | `against_kernel` of `provatia-kernel-client`, `provatia-lti-tool`, and `provatia-platform` | What each does with a real kernel, and that it sends only requests the API description documents |
 
 ## Screen reader run
@@ -137,7 +141,7 @@ The tests check everything Provatia controls. What only a person, or a device CI
 
 ### Safe Exam Browser
 
-The tests check the configuration, its Config Key against the example of Safe Exam Browser's developer page "Config Key", the keys of each request, and the links of each page. A run in the browser itself shows that it sends keys the platform accepts, gives the device check the microphone, closes at the quit link, and before that only with the quit password. It has not been made yet: what the platform writes was compared with the sources of Safe Exam Browser 3.7.2 for macOS and 3.10.3 for Windows. It needs the platform [served locally](operating.md#commands) and [Safe Exam Browser](https://safeexambrowser.org/download_en.html) installed.
+The tests check the configuration, its Config Key against the example of Safe Exam Browser's developer page "Config Key", the keys of each request, and the links of each page. A run in the browser itself shows that it sends keys the platform accepts, gives the device check the microphone, closes at the quit link, and before that only with the quit password. It has not been made yet: what the platform writes was compared with the sources of Safe Exam Browser 3.7.2 for macOS and 3.10.3 for Windows. It needs the platform [served locally](../README.md#run-the-whole-system-locally), with the staff interface open in a browser other than Safari, and [Safe Exam Browser](https://safeexambrowser.org/download_en.html) installed.
 
 An examination taken in [Safe Exam Browser](platform-api/examinations.md#safe-exam-browser) opens on the computer that serves them, whose browser reaches both services at `127.0.0.1`: the configuration allows the addresses of `PROVATIA_PLATFORM_PUBLIC_URL` and `PROVATIA_PLATFORM_KERNEL_URL` alone, so another computer needs both variables at addresses it reaches.
 
@@ -158,6 +162,23 @@ A run against [saLTIre's emulator](https://saltire.lti.app/platform) shows the L
 | Launch | A user with the role `membership#Learner`, the custom parameter, and a line item. saLTIre does not launch the link it was given, so its parameter was entered by hand | The link was bound, and the player showed "Item 1 of 3" |
 | Attempt | The three items answered, and the test ended | `result.finalized` with `SCORE` 3 |
 | Score | | saLTIre's gradebook: 1 as a ratio, `Completed`, `FullyGraded`, with the event's time to the millisecond |
+
+### LTI tool in Moodle and Canvas
+
+saLTIre does not show whether the fields that the guide names for [Moodle](lti-tool.md#moodle) and [Canvas](lti-tool.md#canvas) stand so in them, nor what their gradebooks make of a score. A run in each shows it. It has not been made yet: the guide was compared with their documentation.
+
+1. Register the tool as the section of that learning platform says, and with it a course with a teacher and a learner.
+2. As the teacher, make a quiz of the test "Planets" with 2 attempts through the picker.
+3. As the learner, open it, answer the three items, and end: the gradebook of the teacher and the learner shows 3 of 3.
+4. As the learner, open the quiz again: the tool asks before a further attempt, and the gradebook keeps the score.
+
+### Lists in Excel
+
+The tests read workbooks and CSV files as Excel writes them, and what Provatia writes. A run in Excel itself shows that it opens the workbooks without repairing them, and that Provatia takes what it saves. It has not been made yet: on 2026-12-26, openpyxl 3.1.5 read a workbook of Provatia, and Provatia read those of openpyxl and XlsxWriter 3.3.7, each with every text, number, and date as the other had written it.
+
+1. In the staff interface, press **Download the empty list** in the candidates of an examination whose test needs a score from elsewhere. In Excel, on a computer whose region is Indonesia, enter a candidate with the number 0042 and a score with a decimal, and save the list as a workbook and as "CSV UTF-8".
+2. Enter each of the two files: the candidate has the number 0042, and the score as it was typed.
+3. Once the examination is closed, open what **Download the results** and the **Download** beside the access codes save: Excel says nothing of a repair, and shows 0042 and the times of that computer.
 
 ## Breaking the code
 

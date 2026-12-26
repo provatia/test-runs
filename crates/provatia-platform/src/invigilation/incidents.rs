@@ -7,7 +7,6 @@ use std::collections::HashMap;
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
 use provatia_api::{
     InvalidField, Members, Page, PageQuery, PageRequest, RequestError, ResourceIdError, member,
 };
@@ -24,6 +23,7 @@ use crate::api::change::{Access, Changed, authorized, change_once};
 use crate::api::idempotency::{IdempotencyKey, recorded};
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED};
+use crate::api::{Created, created};
 use crate::database::{Database, read_time};
 use crate::examinations::endpoints::found;
 use crate::examinations::entries::endpoints::{lock_entry, readable_records};
@@ -299,7 +299,9 @@ fn severity(value: &Value) -> Result<f64, String> {
     ),
     request_body(content = RecordIncident, content_type = "application/json"),
     responses(
-        (status = 201, description = "The incident", body = Incident),
+        (status = 201, description = "The incident", body = Incident, headers(
+            ("Location" = String, description = "The path of the record of the entry, which lists the incident"),
+        )),
         (status = 403, description = ENTRY_NOT_ASSIGNED),
         (status = 422, description = "The text is missing, a member is outside its bounds or holds a control character, or the time is more than a minute later than the request: `invalid_request`"),
     ),
@@ -311,8 +313,9 @@ pub(crate) async fn record(
     key: IdempotencyKey,
     named: Result<PathIds<ExaminationId, EntryId>, ApiError>,
     members: Members<ApiError>,
-) -> Result<(StatusCode, Json<Incident>), ApiError> {
+) -> Result<Created<Incident>, ApiError> {
     let PathIds(examination, entry) = named?;
+    let read_at = format!("/v1/examinations/{examination}/entries/{entry}/record");
     let once = key.of(members.fingerprint(
         "record incident",
         &[examination.uuid().as_bytes(), entry.uuid().as_bytes()],
@@ -326,7 +329,7 @@ pub(crate) async fn record(
     };
     let organization = authenticated.organization();
     let recorder = authenticated.actor();
-    change_once(
+    let incident = change_once(
         &database,
         organization,
         recorder,
@@ -348,18 +351,18 @@ pub(crate) async fn record(
             let record = AuditRecord::new("incident.record", &incident.id);
             Ok((
                 incident.id.to_string(),
-                Changed::new((StatusCode::CREATED, Json(incident)), record, vec![event]),
+                Changed::new(incident, record, vec![event]),
             ))
         },
         async |transaction, incident| {
             let incident: IncidentId = recorded(&incident)?;
-            let incident = load(transaction, incident)
+            load(transaction, incident)
                 .await?
-                .ok_or_else(|| ApiError::not_found(format!("no incident is {incident}")))?;
-            Ok((StatusCode::CREATED, Json(incident)))
+                .ok_or_else(|| ApiError::not_found(format!("no incident is {incident}")))
         },
     )
-    .await
+    .await?;
+    Ok(created(read_at, incident))
 }
 
 /// The incidents a list is limited to.

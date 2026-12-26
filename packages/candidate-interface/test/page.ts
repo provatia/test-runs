@@ -8,3 +8,15 @@ export const PAGES = "/candidate/";
 export async function expectPage(page: Page, title: string): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
 }
+
+/**
+ * Has the document it runs in say that its tab is hidden, or shown again:
+ * Playwright shows every tab.
+ */
+export function tellHidden(isHidden: boolean): void {
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    get: () => (isHidden ? "hidden" : "visible"),
+  });
+  document.dispatchEvent(new Event("visibilitychange"));
+}

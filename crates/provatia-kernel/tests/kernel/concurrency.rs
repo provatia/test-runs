@@ -1,13 +1,16 @@
-//! Interventions at the moment of a candidate's save: each takes effect,
-//! and no response acknowledged to the candidate is lost, whichever of the
-//! two reaches the attempt first.
+//! Two requests that reach an attempt at one moment, whichever of them is
+//! first. An intervention at the moment of the candidate's save takes effect,
+//! and no response acknowledged to the candidate is lost; a start at the
+//! moment the open attempt ends or is erased returns an open one.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
+use sqlx::{Postgres, Transaction};
 
 use crate::support::documents::timed_planets;
+use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
     Checked, SCOPES, Tenant, TenantClient, attempt_uuid, choice, server_process, waiting_for,
 };
@@ -199,68 +202,59 @@ async fn check(
     );
 }
 
-/// The answers to the candidate's save and to `intervention` in `prepared`,
-/// the save reaching the attempt's record first unless `after` holds: a
-/// connection of the test holds the record's lock until the first request
-/// waits for it and the second waits behind the first, so that the first
-/// takes the lock first once it is released.
-async fn in_order(
+/// The answers to `first` and to `second`, and whether `second` waited for
+/// `first`: `holder`, a transaction of the test, holds a lock that `first`
+/// waits for, and releases it once `second` waits behind `first` or is
+/// answered.
+async fn one_behind_the_other(
     tenant: &Tenant,
-    prepared: &Prepared,
-    intervention: Intervention,
-    after: bool,
-) -> (Checked, Checked) {
+    mut holder: Transaction<'_, Postgres>,
+    first: impl Future<Output = Checked>,
+    second: impl Future<Output = Checked>,
+) -> (Checked, Checked, bool) {
     let database = tenant.database();
-    let mut holder = database.begin().await.expect("a transaction begins");
     let holder_pid = server_process(&mut holder).await;
-    sqlx::query("SELECT FROM attempts WHERE attempt_id = $1 FOR UPDATE")
-        .bind(attempt_uuid(&prepared.attempt))
-        .execute(&mut *holder)
-        .await
-        .expect("the attempt's record is locked");
-    let client = &tenant.client;
-    let request = async |save: bool| {
-        if save {
-            prepared.save(client).await
-        } else {
-            prepared.intervene(client, intervention).await
-        }
-    };
     let (first_ended, second_ended) = (AtomicBool::new(false), AtomicBool::new(false));
-    let (first, second) = tokio::join!(
+    let (first, (second, waited)) = tokio::join!(
         async {
-            let answer = request(!after).await;
+            let answer = first.await;
             first_ended.store(true, Ordering::SeqCst);
             answer
         },
         async {
             let first = waiting_for(&database, holder_pid, &first_ended)
                 .await
-                .expect("the first request waits for the record");
-            let (answer, ()) = tokio::join!(
+                .expect("the first request waits for the lock");
+            tokio::join!(
                 async {
-                    let answer = request(after).await;
+                    let answer = second.await;
                     second_ended.store(true, Ordering::SeqCst);
                     answer
                 },
                 async {
-                    waiting_for(&database, first, &second_ended)
-                        .await
-                        .expect("the second request waits behind the first");
-                    holder
-                        .rollback()
-                        .await
-                        .expect("the record's lock is released");
+                    let waiting = waiting_for(&database, first, &second_ended).await;
+                    holder.rollback().await.expect("the lock is released");
+                    waiting.is_some()
                 },
-            );
-            answer
+            )
         },
     );
-    if after {
-        (second, first)
-    } else {
-        (first, second)
-    }
+    (first, second, waited)
+}
+
+/// A transaction of the test that holds the lock of `attempt`'s record.
+async fn holding_record(tenant: &Tenant, attempt: &str) -> Transaction<'static, Postgres> {
+    let mut holder = tenant
+        .database()
+        .begin()
+        .await
+        .expect("a transaction begins");
+    sqlx::query("SELECT FROM attempts WHERE attempt_id = $1 FOR UPDATE")
+        .bind(attempt_uuid(attempt))
+        .execute(&mut *holder)
+        .await
+        .expect("the attempt's record is locked");
+    holder
 }
 
 /// kernel/attempts#Suspension during a save
@@ -276,15 +270,77 @@ async fn each_intervention_and_a_save_take_effect_in_either_order() {
             let candidate_name = format!("candidate-{intervention:?}-{after}");
             let prepared =
                 Prepared::start(&tenant.client, &delivery, &candidate_name, intervention).await;
-            let answers = in_order(&tenant, &prepared, intervention, after).await;
+            let holder = holding_record(&tenant, &prepared.attempt).await;
+            let save = prepared.save(&tenant.client);
+            let intervene = prepared.intervene(&tenant.client, intervention);
+            let (saved, intervened, waited) = if after {
+                let (intervened, saved, waited) =
+                    one_behind_the_other(&tenant, holder, intervene, save).await;
+                (saved, intervened, waited)
+            } else {
+                one_behind_the_other(&tenant, holder, save, intervene).await
+            };
+            assert!(waited, "{intervention:?}: the second request waits");
             check(
                 &tenant.client,
                 &prepared,
                 intervention,
-                (&answers.0, &answers.1),
+                (&saved, &intervened),
                 intervention.refusal(after),
             )
             .await;
         }
+    }
+}
+
+/// kernel/attempts#Second attempt by the same candidate
+/// kernel/attempts#Erasure request
+#[tokio::test]
+async fn a_start_beside_an_end_or_an_erasure_returns_an_open_attempt() {
+    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let client = &tenant.client;
+    let (_, delivery) = client.deliver_planets().await;
+    for (erases, after) in [(false, false), (false, true), (true, false), (true, true)] {
+        let case = format!("erases-{erases}-after-{after}");
+        let (open, _) = client.start_attempt(&delivery, &case).await;
+        let (path, body) = if erases {
+            ("/v1/erasures".to_owned(), json!({ "candidate": case }))
+        } else {
+            Intervention::Terminate.request(&open)
+        };
+        let end = client.post_json(&path, &body, None);
+        let start = json!({ "candidate": case });
+        let start = client.post_attempt_with(&delivery, &start, Some(&case));
+        let (started, ended) = if after {
+            let holder = holding_record(&tenant, &open).await;
+            let (ended, started, _) = one_behind_the_other(&tenant, holder, end, start).await;
+            (started, ended)
+        } else {
+            // A start claims its key once it has found the open attempt.
+            let mut holder = tenant
+                .database()
+                .begin()
+                .await
+                .expect("a transaction begins");
+            sqlx::query("LOCK TABLE idempotency_keys IN SHARE MODE")
+                .execute(&mut *holder)
+                .await
+                .expect("the keys are locked");
+            let (started, ended, _) = one_behind_the_other(&tenant, holder, start, end).await;
+            (started, ended)
+        };
+        assert!(ended.status.is_success(), "{case}: {}", ended.text());
+        let returned = &started.json()["attempt"];
+        let status = if returned["id"] == open.as_str() {
+            StatusCode::OK
+        } else {
+            StatusCode::CREATED
+        };
+        assert_eq!(
+            (started.status, &returned["state"]),
+            (status, &json!("in_progress")),
+            "{case}: {}",
+            started.text()
+        );
     }
 }

@@ -22,7 +22,6 @@
     "@provatia/player": "workspace:*",
     "@provatia/player-components": "workspace:*",
     "@provatia/tokens": "workspace:*",
-    "lean-qr": "catalog:",
     "lit": "catalog:"
   },
   "devDependencies": {

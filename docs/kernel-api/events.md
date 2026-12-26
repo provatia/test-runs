@@ -9,22 +9,24 @@ GET /v1/events?after=<position>&wait=55
 ```
 
 ```json
-{ "data": [ { "position": "5k2m9q7v1h3x8c0t4w6r2n8p1d", "type": "attempt.completed", "occurred_at": "2026-12-05T09:12:51.918Z", "actor": { "kind": "candidate" }, "resource": { "type": "attempt", "id": "att_01m92qk88xekcvsskd1yrmwf1d" }, "state": { "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "state": "completed" }, "preview": false } ], "position": "5k2m9q7v1h3x8c0t4w6r2n8p1d" }
+{ "data": [ { "position": "5k2m9q7v1h3x8c0t4w6r2n8p1d", "type": "attempt.completed", "occurred_at": "2026-12-05T09:12:51.918Z", "actor": { "kind": "candidate" }, "resource": { "type": "attempt", "id": "att_01m92qk88xekcvsskd1yrmwf1d" }, "state": { "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "state": "completed", "completed_at": "2026-12-05T09:12:51.918Z" }, "preview": false } ], "position": "5k2m9q7v1h3x8c0t4w6r2n8p1d" }
 ```
 
 | Parameter | Effect |
 |---|---|
 | `after` | Returns the tenant's events after this position; without it, from the first event [kept](#how-long-events-are-kept). A position the tenant's log did not return is refused with `invalid_request` |
 | `limit` | At most this many events, from 1 to 100; 100 by default |
-| `types` | Only these event types, separated by commas |
-| `wait` | Up to 55 seconds: a read that finds no later event stays open until one is recorded or the wait elapses, when it returns an empty list and the position described below |
+| `types` | Only these event types, separated by commas, of the first 10,000 events after `after` |
+| `wait` | Up to 55 seconds: a read that finds no later event, 10,000 at a time where `types` is given, stays open until one is recorded or the wait elapses, when it returns an empty list and the position described below |
 
 Events come in the order they were recorded, and reading from one position always yields the same events, none omitted. A client stores the answer's `position` and reads after it next:
 
 | A read that | Answers with the `position` of |
 |---|---|
 | Returns its `limit` | The last event returned |
-| Returns fewer, or none | The last event visible, whether or not `types` names its type, so that the next read does not examine it again; in a log without an event, the log's beginning |
+| Returns fewer, or none | The last event it examined, whether or not `types` names its type, so that the next read does not examine it again: the last visible or, with `types`, the 10,000th after `after` where more follow. In a log without an event, the log's beginning |
+
+A client stands at the log's end when a read answers with the very position it was given. An empty `data` does not say so: with `types`, the events asked for may follow behind 10,000 of others.
 
 A position is opaque, and reveals nothing of other tenants ([Event positions](../kernel.md#event-positions)).
 
@@ -33,7 +35,7 @@ A position is opaque, and reveals nothing of other tenants ([Event positions](..
 | Type | Recorded when | Actor | `state` |
 |---|---|---|---|
 | `delivery.created` | A delivery is created | The credential | `test`, `test_version`, `state` |
-| `delivery.updated` | A delivery's title, review policy, end, schedule, or keys of Safe Exam Browser change | The credential | `title`, `review_policy`, `ends_at` when the delivery has an end, and `part_schedule` when it has one |
+| `delivery.updated` | A delivery's title, review policy, end, schedule, keys of Safe Exam Browser, or credentials of CAT engines change | The credential | `title`, `review_policy`, `ends_at` when the delivery has an end, and `part_schedule` when it has one |
 | `delivery.closed` | A delivery is closed, on request or at its end | The credential, or the kernel at the delivery's end | `state` |
 | `delivery.rescored` | The rescoring of a delivery ends: every completed attempt reflects its replacements, except those skipped and the items [left out](deliveries.md#rescoring-a-delivery) | The kernel | `attempts_skipped`, the number of completed attempts whose stored state could not be re-evaluated, and `skipped`, the identifiers of the first 1,000 |
 | `delivery.deleted` | A delivery is deleted | The credential | None |
@@ -43,7 +45,7 @@ A position is opaque, and reveals nothing of other tenants ([Event positions](..
 | `attempt.resumed` | A client resumes an attempt, or a break ends | The credential; or, at the end of a break, the candidate who returns, or the kernel at the limit | `delivery`, `state`, and the `reason` `break` at the end of a break |
 | `candidate.erased` | A client erases a candidate; the resource is `{ "type": "candidate" }`, with no identifier | The credential | `erasure`, the identifier the answer to the erasure gives; `attempts`, the attempts erased |
 | `candidate.removed` | The data of an erasure's attempts is removed; the resource is as for `candidate.erased` | The kernel | `erasure` and `attempts`, as for `candidate.erased` |
-| `attempt.completed` | An attempt is completed | The candidate; the credential that terminated it; or the kernel, when the test's maximum time elapses or the delivery ends | `delivery`, `state` |
+| `attempt.completed` | An attempt is completed | The candidate; the credential that terminated it; or the kernel, when the test's maximum time elapses or the delivery ends | `delivery`, `state`, and `completed_at`, when it completed, as its [result](results.md) gives it: before the event's own `occurred_at` where the kernel came to it late |
 | `result.created` | A completed attempt's result is created | The actor of its `attempt.completed` | `attempt`, `status`, `revision` |
 | `result.revised` | A result gains a revision that does not make it final: a score supplied while another is still missing, a score corrected, or other versions that a rescoring scored it with | The credential that supplied the score; the kernel, for a rescoring | `attempt`, `status`, `revision` |
 | `result.finalized` | A result becomes final: at once for a fully machine-scored attempt, or in the revision that records its last missing score, which records no `result.revised` | The actor of its `attempt.completed`, or the credential that supplied the last score | `attempt`, `status`, `revision` |

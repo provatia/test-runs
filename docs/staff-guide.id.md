@@ -47,7 +47,7 @@ Anggota staf hanya melihat bagian yang diberikan perannya: **Ujian**, **Soal**, 
 | Menerima peserta, menjeda, menambah waktu, mengakhiri ujian seorang peserta | Pengawas, koordinator, administrator | [Pengawasan](#pengawasan) |
 | Merilis token | Koordinator, administrator | [Token](#token) |
 | Menutup ujian, dan menandatangani berita acaranya | Pengawas, koordinator, administrator | [Penutupan dan berita acara](#penutupan-dan-berita-acara) |
-| Memasukkan yang tidak hadir ke ujian susulan | Pengawas, koordinator, administrator | [Masukkan yang tidak hadir ke ujian lain](#masukkan-yang-tidak-hadir-ke-ujian-lain) |
+| Memasukkan yang tidak hadir ke ujian susulan | Pengawas, koordinator, administrator | [Masukkan yang tidak hadir ke ujian lain](#memasukkan-yang-tidak-hadir-ke-ujian-lain) |
 | Menilai jawaban | Penilai | [Penilaian](#penilaian) |
 | Membaca, mengunduh, dan merilis hasil, dan mengeluarkan peserta darinya | Hasil, administrator | [Hasil](#hasil) |
 | Mengoreksi skor, menghitung ulang | Administrator | [Hasil](#hasil) |
@@ -63,7 +63,7 @@ Operator memberi administrator pertama tautan undangan ([The first organisation]
 3. Di **Tambahkan aplikasi autentikator**, pindai **Kode QR kunci Anda** dengan aplikasi autentikator di ponsel, misalnya Google Authenticator, atau ketik **Kunci** di aplikasi itu. Di ponsel itu sendiri, tekan **Buka aplikasinya**, atau **Salin kuncinya** lalu tempel di sana. Kunci hanya ditampilkan di halaman ini.
 4. Isi **Kode** dengan 6 angka yang muncul di aplikasi. Anda langsung masuk. Halaman itu menyebut organisasi Anda dan alamat tempat Anda masuk seterusnya.
 
-Tautan hanya berlaku satu kali: tautan undangan selama 72 jam, tautan atur ulang selama 24 jam. Bila halaman berkata "Tautan ini sudah dipakai atau sudah lewat waktunya. Minta yang baru kepada administrator.", minta administrator [mengatur ulang akun Anda](#atur-ulang-akun).
+Tautan hanya berlaku satu kali: tautan undangan selama 72 jam, tautan atur ulang selama 24 jam. Bila halaman berkata "Tautan ini sudah dipakai atau sudah lewat waktunya. Minta yang baru kepada administrator.", minta administrator [mengatur ulang akun Anda](#mengatur-ulang-akun).
 
 ### Setiap hari
 
@@ -71,9 +71,9 @@ Tautan hanya berlaku satu kali: tautan undangan selama 72 jam, tautan atur ulang
 2. Isi **Alamat email** dan **Kata sandi**, lalu tekan **Lanjut**.
 3. Isi **Kode** dengan 6 angka dari aplikasi. Kode terkirim begitu angka keenam diketik; **Masuk** juga mengirimnya.
 
-Bila layar berkata isiannya tidak diterima, periksa ketiganya. Setelah beberapa kali gagal, Anda harus menunggu 15 menit. Bila Anda dikeluarkan saat bekerja, masuk lagi: Anda kembali ke layar tadi, dengan isian Anda.
+Bila layar berkata isiannya tidak diterima, periksa ketiganya. Setelah sepuluh kali gagal berturut-turut, Anda harus menunggu 15 menit, dan setelah seratus kali, sampai akun Anda [diatur ulang](#mengatur-ulang-akun). Bila Anda dikeluarkan saat bekerja, masuk lagi: Anda kembali ke layar tadi, dengan isian Anda.
 
-Anggota staf yang lupa kata sandi atau kehilangan ponsel meminta administrator [mengatur ulang akunnya](#atur-ulang-akun). Bila tidak ada administrator yang bisa masuk, operator mengatur ulang akun salah satunya ([Recovering a staff member's sign-in](operating.md#recovering-a-staff-members-sign-in)).
+Anggota staf yang lupa kata sandi atau kehilangan ponsel meminta administrator [mengatur ulang akunnya](#mengatur-ulang-akun). Bila tidak ada administrator yang bisa masuk, operator mengatur ulang akun salah satunya ([Recovering a staff member's sign-in](operating.md#recovering-a-staff-members-sign-in)).
 
 ## Akun Anda
 
@@ -99,7 +99,7 @@ Bila Anda masuk lebih dari 10 menit yang lalu, Anda diminta mengisi **Kata sandi
 2. Isi **Nama** dan **Alamat email**, centang perannya di **Tugasnya**, lalu tekan **Tambahkan**.
 3. "… sudah ditambahkan" muncul bersama **Tautan undangan**. Tekan **Salin tautan**, lalu kirimkan sendiri kepadanya. Tautan ini tidak ditampilkan lagi setelah Anda meninggalkan halaman.
 
-Bila tautannya tidak muncul, buka halaman orangnya dan [atur ulang akunnya](#atur-ulang-akun) untuk mendapat yang baru.
+Bila tautannya tidak muncul, buka halaman orangnya dan [atur ulang akunnya](#mengatur-ulang-akun) untuk mendapat yang baru.
 
 ### Memasukkan daftar staf
 
@@ -118,7 +118,7 @@ Untuk banyak orang sekaligus, misalnya pengawas semua ruang.
 2. Tekan **Masukkan daftar** dan pilih berkas Anda, buku kerja Excel atau CSV. Halamannya menyebut berapa baris yang dibaca; tombol di bawahnya memasukkannya.
 3. Tautan undangannya disimpan ke berkas `tautan-undangan.xlsx`, berisi baris-baris Anda dan, di setiap baris, tautannya serta batas berlakunya. Kirimkan kepada setiap orang tautannya sendiri saja, karena siapa pun yang memegangnya bisa masuk sebagai orang itu, lalu hapus berkasnya. **Simpan tautannya lagi** memberikannya sekali lagi, selama Anda belum meninggalkan halaman.
 
-Bila satu baris tidak diterima, seluruh daftar tidak diambil, dan halamannya menampilkan tiap baris yang perlu dibetulkan, isinya, dan yang bisa dimasukkan. Orang yang sudah ada tetap dengan nama dan perannya, jadi baris yang isinya lain tidak diterima, begitu juga baris orang yang dinonaktifkan.
+Bila satu baris tidak diterima, seluruh daftar tidak diambil, dan halamannya menampilkan tiap baris yang perlu diperbaiki, isinya, dan yang bisa dimasukkan. Orang yang sudah ada tetap dengan nama dan perannya, jadi baris yang isinya lain tidak diterima, begitu juga baris orang yang dinonaktifkan.
 
 Daftar yang sama boleh dimasukkan lagi kapan saja: tidak ada yang ditambahkan dua kali, dan ruang baru ditambahkan ke ruang yang sudah dipegang orangnya. Untuk mencabut ruang, buka halaman orangnya.
 
@@ -126,19 +126,19 @@ Setiap tautan berlaku 72 jam. Bila dibagikan bertahap, masukkan hanya orang untu
 
 ### Mengubah nama, alamat, atau peran
 
-Buka halaman orangnya. Di **Nama, alamat, dan tugas**, ubah yang perlu, lalu tekan **Simpan**. **Alamat email** lain mengeluarkan orangnya di semua tempat, dan tautan undangan atau atur ulang yang belum dipakai tidak berlaku lagi: [atur ulang akunnya](#atur-ulang-akun) untuk mendapat yang lain. Organisasi selalu punya setidaknya satu administrator: "Ini administrator terakhir. Jadikan orang lain administrator dulu."
+Buka halaman orangnya. Di **Nama, alamat, dan tugas**, ubah yang perlu, lalu tekan **Simpan**. **Alamat email** lain mengeluarkan orangnya di semua tempat, dan tautan undangan atau atur ulang yang belum dipakai tidak berlaku lagi: [atur ulang akunnya](#mengatur-ulang-akun) untuk mendapat yang lain. Organisasi selalu punya setidaknya satu administrator: "Ini administrator terakhir. Jadikan orang lain administrator dulu."
 
 ### Menugaskan ke ujian atau ruang
 
-Dalam ujian yang pesertanya punya ruang, pengawas atau koordinator hanya melihat dan menangani peserta dari tugasnya. Orang lain tidak dibatasi, begitu pula administrator yang merangkap pengawas. Hasil dibaca dan dirilis untuk semua ruang. Yang ditugaskan hanya di ruang tertentu tidak menemukan **Pengaturan**, **Terbitkan**, atau **Tutup ujian** di sana: semua itu menyangkut setiap ruang, dan memerlukan tugas untuk seluruh ujian.
+Dalam ujian yang pesertanya punya ruang, pengawas atau koordinator hanya melihat dan menangani peserta dari tugasnya. Orang lain tidak dibatasi, begitu pula administrator yang merangkap pengawas. Hasil dibaca dan dirilis untuk semua ruang. Yang ditugaskan hanya di ruang tertentu tidak menemukan **Pengaturan** di sana, dan tidak bisa menerbitkan atau menutup ujiannya: semua itu menyangkut setiap ruang, dan memerlukan tugas untuk seluruh ujian. Pembuat ujian otomatis ditugaskan ke seluruh ujiannya, sampai administrator menghapus tugas itu.
 
 1. Buka halaman orangnya. Di **Ujian dan ruang**, pilih **Ujian**.
 2. Pilih **Ruang** dari ruang para pesertanya, **Semua ruang**, atau **Ruang lain** lalu ketik namanya. Bila pesertanya belum punya ruang, ketik namanya, atau kosongkan untuk semua ruang.
 3. Tekan **Tugaskan**. **Hapus** mencabut tugas itu.
 
-Di **Ruang** pada halaman ujiannya, administrator melihat siapa yang mengawasi tiap ruang, dan bisa menugaskannya di sana juga. Sebelum hari ujian, periksa apakah di sana ada "belum ada pengawas".
+Di **Ruang** pada halaman ujiannya, administrator melihat siapa yang ditugaskan di tiap ruang, dan bisa menugaskannya di sana juga. Sebelum hari ujian, periksa apakah di sana ada "belum punya pengawas sendiri". Yang ditugaskan ke seluruh ujian disebut sekali, di atas daftar ruangnya.
 
-### Atur ulang akun
+### Mengatur ulang akun
 
 Untuk yang lupa kata sandi, kehilangan ponsel, atau tautannya sudah lewat waktu.
 
@@ -167,7 +167,7 @@ Hanya administrator, di **Pengaturan**.
 |---|---|
 | **Kredensial platform**: sistem lain, misalnya layanan pengawasan, bekerja di sini | Tekan **Terbitkan kredensial**. Isi **Nama**, centang **Yang boleh dilakukan**, dan isi **Sampai kapan**, atau kosongkan. Tekan **Terbitkan**, lalu **Salin rahasia**, dan masukkan di sistem itu: rahasianya tidak ditampilkan lagi. Untuk menghentikannya, buka kredensialnya dan tekan **Cabut** |
 | **Ujian yang sudah ditutup**, yang disimpan sampai Anda menghapusnya, atau selama jumlah hari yang Anda pilih | [Menghapus ujian lama secara otomatis](#menghapus-ujian-lama-secara-otomatis) |
-| **Foto peserta**, yang dicocokkan dengan orang yang datang oleh yang menerima peserta | Isi **Lama setiap foto disimpan, dalam hari**, dari 1 sampai 1.095, lalu tekan **Simpan foto**. Harinya dihitung sejak ujian terakhir peserta itu ditutup; ujian yang tidak pernah Anda terbitkan dianggap ditutup pada waktu tutupnya. **Berhenti menyimpan foto** langsung menghapus semua foto |
+| **Foto peserta**, yang dicocokkan dengan orang yang datang oleh yang menerima peserta | Isi **Lama setiap foto disimpan, dalam hari**, dari 1 sampai 1.095, lalu tekan **Simpan foto**. Harinya dihitung sejak ujian terakhir peserta itu ditutup, atau sejak fotonya disimpan bila itu lebih akhir, misalnya untuk peserta yang belum dimasukkan ke ujian mana pun; ujian yang tidak pernah Anda terbitkan dianggap ditutup pada waktu tutupnya. **Berhenti menyimpan foto** langsung menghapus semua foto |
 | **Jejak audit**: siapa melakukan apa, dan kapan | Terbuka pada catatan hari ini. **Tampilkan sebagian saja** membatasinya menurut **Siapa**, **Yang dilakukan**, **Dari**, dan **Sampai**. Dari halaman anggota staf, ujian, atau peserta, **Lainnya** › **Siapa yang mengubah ini** menampilkan catatan hal itu saja. Auditor dari luar tidak memerlukan akun: sebuah program dengan kredensial platform yang hanya boleh **Membaca jejak audit** [menuliskannya ke berkas](platform-api/audit.md) |
 
 ### Menghapus ujian lama secara otomatis
@@ -182,6 +182,7 @@ Di **Pengaturan** › **Ujian yang sudah ditutup**, isi **Lama ujian disimpan se
 | Berapa hari, bila laporan skor Anda diperiksa orang lain | Paling sedikit selama laporannya berlaku: nomornya hanya bisa diperiksa selama ujiannya disimpan. Bila lebih dari 3.650 hari, simpan semua ujian |
 | Cara menyimpan satu ujian lebih lama | Unduh [hasilnya](#hasil) sebelum harinya, atau tambah harinya untuk semua: tidak ada ujian yang bisa dikecualikan |
 | Cara menghentikannya | Tekan **Simpan semua ujian** |
+| Cara menghapus satu ujian sekarang | Di halamannya, tekan **Lainnya** › **Hapus ujian**, lalu pastikan. Pesertanya tetap ada. Ujian yang masih terbuka [ditutup](#penutupan-dan-berita-acara) dulu |
 
 ## Soal
 
@@ -189,12 +190,12 @@ Penyusun soal dan administrator. **Soal** memuat isi organisasi Anda: soal, baca
 
 ### Menulis soal
 
-1. Di **Soal**, tekan **Soal baru**, atau **Tulis soal** jika belum ada isinya.
+1. Di **Soal**, tekan **Soal baru**, atau **Tulis soal** bila belum ada isinya.
 2. Tulis **Soal**, dengan baris baru untuk setiap paragraf, dan **Pilihan jawaban**, lalu tandai yang benar. Pilihan yang kosong tidak ikut. **Lainnya** di samping sebuah pilihan memindahkan atau menghapusnya, dan **Tambah pilihan** menambah satu, sampai 20.
-3. Soal bernilai 1 poin jika pilihan yang benar dipilih, dan jawaban salah tidak mengurangi nilai. Cara mengubahnya ada di [Di bawah jawaban](#di-bawah-jawaban).
+3. Soal bernilai 1 poin bila pilihan yang benar dipilih, dan jawaban salah tidak mengurangi nilai. Cara mengubahnya ada di [Di bawah jawaban](#di-bawah-jawaban).
 4. Tekan **Pratinjau** untuk menjawabnya seperti peserta, dan **Kembali ke soal** untuk melanjutkan menulis.
-5. Tekan **Simpan soal**. Jika ada yang kurang, halamannya menyebutkannya, dan setiap barisnya membawa Anda ke sana.
-6. Di halaman soal yang tersimpan, tekan **Masukkan ke tes baru**, isi **Judul tes**, lalu tekan **Buat tes**. Administrator kemudian menekan **Pakai untuk ujian**, dan melanjutkan seperti di [Menyiapkan ujian](#menyiapkan-ujian).
+5. Tekan **Simpan soal**. Bila ada yang kurang, halamannya menyebutkannya, dan setiap barisnya membawa Anda ke sana.
+6. Di halaman soal yang tersimpan, tekan **Masukkan ke tes baru**, isi **Judul tes**, lalu tekan **Buat tes**. Administrator kemudian menekan **Pakai untuk ujian**, atau pengawas memilih tes itu di **Ujian baru**, dan melanjutkan seperti di [Menyiapkan ujian](#menyiapkan-ujian).
 
 Sebelum disimpan, soal itu tersimpan di browser ini, juga setelah browsernya ditutup. Soal itu dihapus dari browser saat Anda keluar, atau saat orang lain masuk.
 
@@ -234,11 +235,11 @@ Letakkan kursor di tempatnya di dalam teks, lalu tekan **Sisipkan**.
 | **Suara** | Tulis **Isi suaranya**, atau centang **Soal ini menguji kemampuan mendengar**. **Peserta boleh memutarnya** membatasi berapa kali |
 | **Video** | Tekan **Pilih takarir** dan ambil berkas WebVTT, atau centang **Tidak ada yang diucapkan di dalamnya** |
 | **Bantuan kata** | Pilih dulu kata-katanya. Isi **Artinya**, terjemahan, atau **Video bahasa isyarat**. Yang membacanya adalah peserta yang [kebutuhan khususnya](#peserta) meminta bantuan itu. Ujian bisa menawarkan penjelasannya kepada setiap peserta, di [**Setiap peserta boleh menyalakan**](#pengaturan-ujian) |
-| **Bahasa kata yang dipilih** | Pilih dulu kata-katanya, misalnya kata Inggris di soal Indonesia, lalu pilih bahasanya: kata itu dibacakan dalam bahasa tersebut, dan arah tulisannya mengikutinya. Jika tidak ada kata yang dipilih, isian ini menjadi **Bahasa paragraf ini**. Kata dalam huruf Arab ditandai sendiri sebagai bahasa Arab; pilih bahasa lain untuk kata Persia atau Urdu. **Sama dengan soal** menghapus tandanya. Nama bahasa di belakang kata hanya terlihat oleh Anda |
+| **Bahasa kata yang dipilih** | Pilih dulu kata-katanya, misalnya kata Inggris di soal Indonesia, lalu pilih bahasanya: kata itu dibacakan dalam bahasa tersebut, dan arah tulisannya mengikutinya. Bila tidak ada kata yang dipilih, isian ini menjadi **Bahasa paragraf ini**. Kata dalam huruf Arab ditandai sendiri sebagai bahasa Arab; pilih bahasa lain untuk kata Persia atau Urdu. **Sama dengan seluruh teks** menghapus tandanya. Nama bahasa di belakang kata hanya terlihat oleh Anda |
 
 Gambar, rumus, dan bahasa kata dalam sebuah pilihan jawaban ada di **Lainnya** di sampingnya.
 
-Suara dan video menyimpan keterangan lain di dalam berkasnya, misalnya nama atau tempat. Hapus dulu keterangan itu sebelum memilih berkasnya, kalau peserta tidak boleh mengetahuinya. Dari gambar, yang disimpan hanya apa yang terlihat.
+Suara dan video menyimpan keterangan lain di dalam berkasnya, misalnya nama atau tempat. Hapus dulu keterangan itu sebelum memilih berkasnya, bila peserta tidak boleh mengetahuinya. Dari gambar, yang disimpan hanya apa yang terlihat.
 
 Suara berupa MP3, M4A, atau WAV paling besar 50 MiB, dan video berupa MP4 paling besar 95 MiB. Utamakan MP3 atau M4A, yang besarnya kira-kira sepersepuluh WAV: tes yang berkas-berkasnya lebih dari 128 MiB seluruhnya [tidak bisa diekspor utuh](#mengekspor-atau-menghapus).
 
@@ -253,10 +254,10 @@ Biarkan apa adanya yang tidak diperlukan soal itu:
 | **Pembahasan** | Mengapa jawabannya benar. Tes dan ujian menentukan kapan peserta membacanya |
 | **Jawaban salah** | Untuk satu jawaban benar: pengurangan nilai untuk jawaban salah, atau poin sendiri untuk setiap pilihan |
 | **Poin diberikan untuk** | Untuk beberapa pilihan, kata, atau tempat yang benar: **Seluruh jawaban**; **Setiap yang benar**, dan setiap yang salah mengurangi sebanyak itu juga; atau **Setiap yang benar, yang salah tidak mengurangi**, dan peserta memilih paling banyak sejumlah yang benar |
-| **Dihitung sebagai** | Muncul jika soal punya beberapa jawaban. Teks dengan sepuluh rumpang adalah satu soal, kecuali Anda mencentang **Setiap jawaban adalah satu soal**: peserta lalu membaca Soal 11–20, dan soal itu dihitung sepuluh. Soal yang diimpor bisa menyebut jumlah lain, yang ditampilkan baris ini dan tetap berlaku sampai Anda mencentangnya |
+| **Dihitung sebagai** | Muncul bila soal punya beberapa jawaban. Teks dengan sepuluh rumpang adalah satu soal, kecuali Anda mencentang **Setiap jawaban adalah satu soal**: peserta lalu membaca Soal 11–20, dan soal itu dihitung sepuluh. Soal yang diimpor bisa menyebut jumlah lain, yang ditampilkan baris ini dan tetap berlaku sampai Anda mencentangnya |
 | **Tampilan** | Misalnya huruf di depan pilihan, atau di sisi mana kata-kata diletakkan |
 | **Petunjuk** | Yang dibaca peserta sebelum soalnya |
-| **Bahasa** | Bahasa soal, jika bukan bahasa Anda. Bahasa sebagian katanya ada di [**Sisipkan**](#gambar-suara-dan-bantuan) |
+| **Bahasa** | Bahasa soal, bila bukan bahasa Anda. Bahasa sebagian katanya ada di [**Sisipkan**](#gambar-suara-dan-bantuan) |
 
 ### Soal tentang bacaan
 
@@ -269,7 +270,7 @@ Buka soalnya, tekan **Ubah**, lalu **Simpan perubahan**. Soal itu punya versi ba
 
 | Di halamannya | Yang dilakukan |
 |---|---|
-| **Pakai soal yang sudah dibetulkan** menyebutkan setiap ujian dengan versi sebelumnya, yang sudah berlangsung maupun yang akan datang | Administrator menekan **Hitung ulang**, atau **Pakai versi …** kalau belum ada yang mulai. Jawaban semua yang sudah mulai [dihitung ulang](#menghitung-ulang), dan yang belum mulai mendapat soal yang sudah dibetulkan |
+| **Pakai soal yang sudah dibetulkan** menyebutkan setiap ujian dengan versi sebelumnya, yang sudah berlangsung maupun yang akan datang | Administrator menekan **Hitung ulang**, atau **Pakai versi …** bila belum ada yang mulai. Jawaban semua yang sudah mulai [dihitung ulang](#menghitung-ulang), dan yang belum mulai mendapat soal yang sudah dibetulkan |
 | **Untuk ujian berikutnya** menyebutkan tes dan kumpulan soal dengan versi sebelumnya | Tekan **Ubah tes**, lalu simpan. Tes yang mengambil soal ini dari kumpulan mengikuti kumpulannya: tekan **Ubah kumpulan** lebih dulu |
 
 Soal yang tidak punya jawaban benar tidak diperbaiki: [semua peserta mendapat poinnya](#menghitung-ulang).
@@ -280,19 +281,19 @@ Di halaman soal, **Lainnya** › **Buat soal lain seperti ini** membuka soal bar
 
 ### Menempel soal
 
-1. Di **Soal**, tekan **Lainnya** › **Tempel soal**, atau **Tempel soal** jika belum ada isinya.
-2. Salin soal dari dokumen atau spreadsheet, lalu tempel di **Soal Anda**. Di dokumen, setiap soal punya teks, 2 sampai 20 pilihan yang diawali A, B, dan seterusnya, dan baris seperti "Jawaban: B", "Jawab: B", atau "Jawaban yang benar adalah B". Di spreadsheet, setiap soal satu baris: soalnya, pilihannya, dan hurufnya. Baris judul kolom boleh ada di atasnya. Di dokumen, kuncinya boleh juga ditulis bersama setelah semua soal, masing-masing dengan nomor soalnya: "Kunci: 1. B 2. A", atau satu baris atau satu baris tabel untuk setiap soal. Jika setiap pilihan punya poinnya sendiri, tulis poinnya sebagai ganti huruf itu, misalnya "Jawaban: A5 B4 C3". Paling banyak 200 dibaca sekaligus.
-3. Untuk memberi soal pembahasannya, awali satu baris sebelum atau sesudah jawabannya dengan "Pembahasan:", "Penjelasan:", atau "Explanation:", atau tambahkan satu kolom sesudah hurufnya di spreadsheet. Pembahasan boleh beberapa baris, dan berakhir di nomor berikutnya, atau di baris kosong jika soalnya tidak bernomor.
+1. Di **Soal**, tekan **Lainnya** › **Tempel soal**, atau **Tempel soal** bila belum ada isinya.
+2. Salin soal dari dokumen atau spreadsheet, lalu tempel di **Soal Anda**. Di dokumen, setiap soal punya teks, 2 sampai 20 pilihan yang diawali A, B, dan seterusnya, dan baris seperti "Jawaban: B", "Jawab: B", atau "Jawaban yang benar adalah B". Bila beberapa pilihan benar, sebutkan semuanya, misalnya "Jawaban: A, C": soalnya menjadi pilihan ganda dengan beberapa jawaban. Di spreadsheet, setiap soal satu baris: soalnya, pilihannya, dan hurufnya. Baris judul kolom boleh ada di atasnya. Di dokumen, kuncinya boleh juga ditulis bersama setelah semua soal, masing-masing dengan nomor soalnya: "Kunci: 1. B 2. A", atau satu baris atau satu baris tabel untuk setiap soal. Bila setiap pilihan punya poinnya sendiri, tulis poinnya sebagai ganti huruf itu, misalnya "Jawaban: A5 B4 C3". Paling banyak 200 dibaca sekaligus.
+3. Untuk memberi soal pembahasannya, awali satu baris sebelum atau sesudah jawabannya dengan "Pembahasan:", "Penjelasan:", atau "Explanation:", atau tambahkan satu kolom sesudah hurufnya di spreadsheet. Pembahasan boleh beberapa baris, dan berakhir di nomor berikutnya, atau di baris kosong bila soalnya tidak bernomor.
 4. Esai tidak punya pilihan. Tulis contoh jawabannya di tempat huruf jawaban soal lain, misalnya "Jawaban: Debunya oksida besi.", sebanyak baris yang diperlukan. Contoh itu menjadi **Pedoman penilai**, yang tidak dibaca peserta. Soal tanpa pilihan yang hanya punya pembahasan juga menjadi esai.
-5. Periksa hasilnya. Tekan baris sebuah soal, **Soal …**, untuk melihatnya seperti yang dilihat peserta: dengan huruf pilihannya, jawaban yang benar terpilih, dan pembahasannya. Soal pertama sudah terbuka, begitu juga setiap soal yang masih kurang sesuatu. Jika tertulis **Tidak ada baris jawaban** atau **Jawaban tidak jelas**, pilih **Pilihan yang benar**, dan jika tertulis **Belum ada poin untuk** sebuah pilihan, isi poinnya. Jika sebuah pilihan **sama bunyinya dengan** pilihan lain, ubah salah satunya di **Soal Anda**. Yang ada di bawah **Tidak terbaca sebagai soal** tidak disimpan: perbaiki di teks di atasnya.
+5. Periksa hasilnya. Tekan baris sebuah soal, **Soal …**, untuk melihatnya seperti yang dilihat peserta: dengan huruf pilihannya, jawaban yang benar terpilih, dan pembahasannya. Soal pertama sudah terbuka, begitu juga setiap soal yang masih kurang sesuatu. Bila tertulis **Tidak ada baris jawaban** atau **Jawaban tidak jelas**, pilih **Pilihan yang benar** atau, bila beberapa pilihan benar, sebutkan semuanya di **Soal Anda**. Bila tertulis **Belum ada poin untuk** sebuah pilihan, isi poinnya. Bila sebuah pilihan **sama bunyinya dengan** pilihan lain, ubah salah satunya di **Soal Anda**. Bila tertulis **Penskorannya lain dari subbagiannya**, ubah baris jawabannya di sana, atau keluarkan soalnya. Yang ada di bawah **Tidak terbaca sebagai soal** tidak disimpan: perbaiki di teks di atasnya.
 6. Isi **Poin per soal**, dan **Topik** untuk semua soal itu bila perlu. **Poin** di baris sebuah soal mengubah poin soal itu saja.
-7. Dari Word dan LibreOffice Writer, gambar ikut bersama teksnya di Chrome, Edge, dan Firefox. Di browser apa pun, gambar yang disalin sendiri masuk di tempat kursor. Teksnya menunjukkan tempatnya, misalnya "[gambar 1]", yang bisa dipindahkan seperti kata. Di baris soalnya, isi **Keterangan gambar** bagi yang tidak bisa melihatnya, atau centang **Hanya hiasan**. Jika ada gambar, rumus, atau tabel yang tidak ikut, teksnya menyebutkannya tanpa nomor, misalnya "[gambar]", dan soalnya juga. Salin gambar itu saja, lalu tempel menggantikan "[gambar]".
-8. Tekan **Simpan … soal**. Jika koneksi terputus, tekan **Simpan … lainnya** setelah tersambung lagi: tidak ada yang tersimpan dua kali.
+7. Dari Word dan LibreOffice Writer, gambar ikut bersama teksnya di Chrome, Edge, dan Firefox. Di browser apa pun, gambar yang disalin sendiri masuk di tempat kursor. Teksnya menunjukkan tempatnya, misalnya "[gambar 1]", yang bisa dipindahkan seperti kata. Di baris soalnya, isi **Keterangan gambar** bagi yang tidak bisa melihatnya, atau centang **Hanya hiasan**. Bila ada gambar, rumus, atau tabel yang tidak ikut, teksnya menyebutkannya tanpa nomor, misalnya "[gambar]", dan soalnya juga. Salin gambar itu saja, lalu tempel menggantikan "[gambar]".
+8. Tekan **Simpan … soal**. Bila koneksi terputus, tekan **Simpan … lainnya** setelah tersambung lagi: tidak ada yang tersimpan dua kali.
 9. Soal yang kehilangan sesuatu tercantum di **Tersimpan tanpa sebagian isinya**, juga saat Anda kembali ke halaman ini di browser yang sama. Buka soalnya untuk melihat apakah tetap bisa dijawab, atau tekan **Kesampingkan**. Daftar ini terhapus saat Anda keluar.
 
 ### Mengimpor paket
 
-1. Di **Soal**, tekan **Lainnya** › **Impor paket**, atau **Impor paket** jika belum ada isinya.
+1. Di **Soal**, tekan **Lainnya** › **Impor paket**, atau **Impor paket** bila belum ada isinya.
 2. Tekan **Pilih berkas**, lalu pilih paket QTI 3: berkas ZIP, paling besar 128 MiB. Paket QTI 1.2 atau 2 ditolak: ubah dulu menjadi QTI 3.
 3. Tekan **Impor**. Paket besar perlu beberapa menit: biarkan halamannya terbuka.
 4. "… isi sudah diimpor." mencantumkan **Isi paketnya**. Atau tidak ada yang disimpan, dan **Yang perlu diperbaiki di paketnya** menyebut **Berkas**, **Baris**, **Kolom**, dan **Yang salah** dari setiap kesalahan. Perbaiki paketnya di tempat paket itu dibuat, lalu impor lagi.
@@ -306,11 +307,11 @@ Paket yang diimpor lagi dengan soal yang berubah memberi soal itu versi baru. Uj
 Tes yang diimpor atau dibuat dari templat tetap memakai bagian, waktu, dan cara menilainya, dan menerima soal lain di tempat yang sudah ada.
 
 1. Buka tesnya, lalu tekan **Tukar soal**.
-2. Tekan **Tukar** di samping sebuah soal, cari soal lain, lalu tekan **Pakai**. Poinnya harus sama. Untuk soal yang sudah diperbaiki, di sana ada **Pakai versi …**.
+2. Tekan **Tukar** di samping sebuah soal, cari soal lain, lalu tekan **Pakai**. Poinnya harus sama, juga untuk jawaban salah. Untuk soal yang sudah diperbaiki, di sana ada **Pakai versi …**.
 3. **Kembalikan** memasang lagi soal yang tadinya ada di tempat itu.
 4. Tekan **Simpan versi …**. Ujian yang sudah dibuat tetap memakai versinya.
 
-Kumpulan soal di tes itu tetap apa adanya. Jika tesnya memakai berkas dari paketnya, seperti gambar, atau terlalu besar, halamannya menyebutkan bahwa soalnya tidak bisa ditukar: ubah tesnya di tempat paketnya dibuat, lalu impor lagi.
+Kumpulan soal di tes itu tetap apa adanya. Bila tesnya memakai berkas dari paketnya, seperti gambar, atau terlalu besar, halamannya menyebutkan bahwa soalnya tidak bisa ditukar: ubah tesnya di tempat paketnya dibuat, lalu impor lagi.
 
 ### Pratinjau
 
@@ -325,8 +326,8 @@ Templat berisi bagian, waktu, dan cara penskoran sebuah tes yang sudah dikenal, 
 1. Di **Soal**, tekan **Tes baru**, lalu **Dari templat**. Cari menurut kelompoknya, atau isi satu kata seperti "Fisika", lalu buka templatnya. **Skor perkiraan** menyebutkan skor yang tidak dihitung seperti di tes aslinya.
 2. Isi **Judul tes**.
 3. Tekan **Pilih soal** di samping sebuah subbagian. **Halaman petunjuk, sudah tersedia** tidak perlu Anda isi. Tambahkan **Soal** satu per satu, atau **Tambah semua … yang tampil**, tambahkan satu kumpulan utuh dari **Kumpulan soal**, atau tekan **Tempel soal**, yang memasukkannya ke subbagian ini setelah disimpan.
-4. Baris di atasnya menyebutkan berapa poin yang sudah ada dari yang diminta, dan apa yang kurang. Jika subbagian punya **Tempat kosong**, tiap tempat diisi satu soal dengan poin yang disebutkan. Tekan **Selesai**.
-5. Tekan **Buat tes**. Jika ada yang kurang, halamannya membawa Anda ke sana.
+4. Baris di atasnya menyebutkan berapa poin yang sudah ada dari yang diminta, dan apa yang kurang. Bila subbagian punya **Tempat kosong**, tiap tempat diisi satu soal dengan poin yang disebutkan. Penilaian soalnya juga harus sama dengan subbagiannya: bila di subbagian tertulis "jawaban salah mengurangi 1 poin" atau "tiap pilihan bernilai 1 sampai 5 poin", soalnya harus begitu juga. Soal yang lain menyebutkan berapa yang harus diberikannya, di tempat tombol **Tambah**: buka soal itu di **Soal**, ubah poinnya, lalu kembali. Esai, atau soal dengan beberapa pilihan benar, tidak bisa dinilai seperti di sebagian subbagian: tambahkan soal lain. Tekan **Selesai**.
+5. Tekan **Buat tes**. Bila ada yang kurang, halamannya membawa Anda ke sana.
 6. Tes siap dipakai untuk [ujian](#menyiapkan-ujian), yang sudah punya skor kohort templatnya tanpa Anda isi. Soalnya masih bisa [ditukar](#menukar-soal).
 
 Pilihan Anda tersimpan di browser ini, juga setelah ditutup, sampai Anda keluar. Untuk mengerjakan satu subbagian bersama rekan, atau di beberapa perangkat, [buat kumpulan soal](#memakai-soal-yang-sama-di-beberapa-tes) lalu tambahkan ke subbagian itu.
@@ -396,16 +397,16 @@ Pengawas, koordinator, dan administrator. Peserta didaftarkan satu kali, lalu bi
 
 | Untuk | Lakukan |
 |---|---|
-| Mendaftarkan banyak peserta | **Peserta** › **Masukkan daftar**. Tekan **Unduh daftar kosong**, tulis satu baris untuk setiap peserta, dengan `;` di antara dua grup, lalu tekan **Masukkan daftar** dan pilih berkas Anda, buku kerja Excel atau CSV. Halamannya menyebut berapa yang baru sebelum tombol di bawahnya memasukkan mereka. Nomor yang sudah ada mendapat grup di barisnya. Bila satu baris tidak diterima, seluruh daftar tidak diambil, dan halamannya menampilkan tiap baris yang perlu dibetulkan, isinya, dan yang bisa dimasukkan |
-| Mengganti nama peserta yang nomornya sudah milik orang lain di sini | Halamannya menyebut mereka satu per satu sebelum dimasukkan, misalnya "Budi Santoso menjadi Siti Aminah". Centang **Ganti nama … peserta ini** hanya jika orangnya memang sama: semua hasil mereka lalu memakai nama baru. Jika bukan, beri mereka nomor lain, misalnya dengan tahun di depannya |
+| Mendaftarkan banyak peserta | **Peserta** › **Masukkan daftar**. Tekan **Unduh daftar kosong**, tulis satu baris untuk setiap peserta, dengan `;` di antara dua grup, lalu tekan **Masukkan daftar** dan pilih berkas Anda, buku kerja Excel atau CSV. Halamannya menyebut berapa yang baru sebelum tombol di bawahnya memasukkan mereka. Nomor yang sudah ada mendapat grup di barisnya. Satu baris yang tidak diterima menahan seluruh daftar, seperti [pada staf](#memasukkan-daftar-staf) |
+| Mengganti nama peserta yang nomornya sudah milik orang lain di sini | Halamannya menyebut mereka satu per satu sebelum dimasukkan, misalnya "Budi Santoso menjadi Siti Aminah". Centang **Ganti nama … peserta ini** hanya bila orangnya memang sama: semua hasil mereka lalu memakai nama baru. Bila bukan, beri mereka nomor lain, misalnya dengan tahun di depannya |
 | Mendaftarkan satu peserta | **Tambah peserta**: isi **Nama** dan **Nomor**, misalnya nomor induk siswa, lalu tekan **Tambahkan** |
 | Membedakan peserta dari beberapa sekolah | Awali setiap nomor dengan sekolahnya, misalnya `SMA1-0001`. Lalu ketik `SMA1-` di kolom pencarian **Peserta**, atau **Hasil** sebuah ujian, untuk melihat sekolah itu saja |
 | Mengumpulkan satu kelas | **Grup** › **Grup baru**: isi **Nama**, tekan **Buat grup**, lalu **Tambah peserta** |
 | Mengganti nama atau menghapus grup | Buka halaman grupnya. **Nama grup** mengganti namanya. **Lainnya** › **Hapus grup** menghapusnya, sedangkan peserta dan ujian mereka tetap ada |
 | Memperbaiki nama atau nomor | Buka halaman pesertanya. Di **Nama dan nomor**, ubah, lalu tekan **Simpan**. Laporan skor yang memuat yang lama ditarik, lalu diterbitkan lagi |
-| Memberi kebutuhan khusus, misalnya waktu tambahan atau teks lebih besar | Buka halaman pesertanya. Di **Kebutuhan khusus**, buka **Ubah kebutuhan khusus**, pilih yang dibutuhkan, lalu tekan **Simpan kebutuhan khusus**. Halaman itu lalu menyebutnya dalam satu baris, misalnya "Waktu tambah setengah, teks lebih besar". Kalau salah peserta, tekan **Batalkan**. Setiap ujian yang dimulainya sejak itu mengikutinya |
+| Memberi kebutuhan khusus, misalnya waktu tambahan atau teks lebih besar | Buka halaman pesertanya. Di **Kebutuhan khusus**, buka **Ubah kebutuhan khusus**, pilih yang dibutuhkan, lalu tekan **Simpan kebutuhan khusus**. Halaman itu lalu menyebutnya dalam satu baris, misalnya "Waktu tambah setengah, teks lebih besar". Bila salah peserta, tekan **Batalkan**. Setiap ujian yang dimulainya sejak itu mengikutinya |
 | Mengambil kebutuhan khusus dari sistem lain | Di **Kebutuhan khusus**, buka **Dokumen PNP**, lalu tambahkan berkas XML dari sistem itu, paling besar 64 KiB. Isinya menggantikan kebutuhan yang ada, dan halaman itu menyebut isi yang tidak ada di formulir. Isi itu tetap ada saat kebutuhannya Anda ubah |
-| Menyimpan foto, bila foto disimpan | Buka halaman pesertanya. Di **Foto**, tekan **Pilih foto**, lalu **Simpan foto** |
+| Menyimpan foto, bila foto disimpan, atau menghapusnya | Buka halaman pesertanya. Di **Foto**, tekan **Pilih foto**, lalu **Simpan foto**, atau **Hapus foto** |
 | Memberi seseorang salinan data tentang dirinya, sebagai administrator | Buka halaman pesertanya, lalu tekan **Lainnya** › **Unduh semua tentang orang ini**. Berkas ZIP itu memuat nama, kebutuhan, apa yang terjadi di setiap ujian, serta jawaban, nilai, hasil, dan berkas yang diunggahnya. Hasil suatu ujian ikut termuat setelah dirilis. Baca isinya sebelum diserahkan: komentar penilai dan alasan yang ditulis staf ada di dalamnya |
 | Menghapus peserta, sebagai administrator | Buka halaman pesertanya, tekan **Hapus semua tentang orang ini**, lalu pastikan. Jawaban, nilai, dan hasilnya ikut terhapus |
 
@@ -420,19 +421,19 @@ Pengawas, koordinator, dan administrator. **Ujian** mencantumkannya di **Sekaran
 3. **Pengaturan lain** memuat sisanya, kecuali skor kohort; kebanyakan ujian tidak memerlukannya. Lihat [Pengaturan ujian](#pengaturan-ujian).
 4. Tekan **Buat ujian**. Halaman ujiannya terbuka, "Belum terbit, jadi belum ada yang bisa masuk."
 
-Isian Anda tetap ada selama halaman terbuka, dan muncul lagi bila Anda kembali.
+Isian Anda tetap ada selama halaman terbuka, dan muncul lagi bila Anda kembali. Selama belum terbit, ujian yang tidak jadi dipakai dihapus dengan **Lainnya** › **Hapus ujian** di halamannya.
 
 ### Memasukkan peserta
 
 1. Di halaman ujian, tekan **Tambah peserta**, atau buka **Peserta**.
-2. Untuk memasukkan banyak orang sekaligus, tekan **Unduh daftar kosong**, tulis satu baris untuk setiap peserta, lalu tekan **Masukkan daftar** dan pilih berkas Anda, buku kerja Excel atau CSV. Kolomnya nomor, nama, ruang, dan yang diperlukan tesnya, misalnya "Nilai SKD". Siapa yang belum terdaftar ikut didaftarkan. Kalau ada baris yang perlu dibetulkan, belum ada yang dimasukkan, dan halamannya menyebut tiap baris. Bila ujiannya sudah punya ruang, halaman itu menyebut ruang baru di berkas Anda. Periksa apakah ada nama yang salah tulis: nama itu akan menjadi ruang tersendiri, yang dibuka pada jam ujiannya.
+2. Untuk memasukkan banyak orang sekaligus, tekan **Unduh daftar kosong**, atau **Unduh daftar** bila sudah ada yang dimasukkan, tulis satu baris untuk setiap peserta, lalu tekan **Masukkan daftar** dan pilih berkas Anda, buku kerja Excel atau CSV. Kolomnya nomor, nama, ruang, dan yang diperlukan tesnya, misalnya "Nilai SKD". Siapa yang belum terdaftar ikut didaftarkan. Bila ada baris yang perlu diperbaiki, belum ada yang dimasukkan, dan halamannya menyebut tiap baris. Bila ujiannya sudah punya ruang, halaman itu menyebut ruang baru di berkas Anda. Periksa apakah ada nama yang salah tulis: nama itu akan menjadi ruang tersendiri, yang dibuka pada jam ujiannya.
 3. Untuk menambah orang yang sudah terdaftar, ketik awal nama atau nomor di kotak pencarian. Di **Belum terdaftar di ujian ini**, tekan **Tambah**, atau **Tambah semua … yang tampil**. **Tambah satu grup** memasukkan satu grup sekaligus.
-4. Untuk memasukkan grup atau peserta ke suatu ruang, pilih **Ruang** di tempat Anda memilihnya, atau **Ruang lain** lalu ketik namanya. Ruang pertama sebuah ujian diketik, oleh administrator atau oleh yang [ditugaskan](#menugaskan-ke-ujian-atau-ruang) di sana. Kalau Anda hanya ditugaskan di satu ruang, ruang itu sudah terpilih, dan peserta di daftar Anda yang tidak diberi ruang juga masuk ke sana.
+4. Untuk memasukkan grup atau peserta ke suatu ruang, pilih **Ruang** di tempat Anda memilihnya, atau **Ruang lain** lalu ketik namanya. Ruang pertama sebuah ujian diketik, oleh pembuatnya, oleh yang [ditugaskan](#menugaskan-ke-ujian-atau-ruang) di sana, atau oleh administrator. Bila Anda hanya ditugaskan di satu ruang, ruang itu sudah terpilih, dan peserta di daftar Anda yang tidak diberi ruang juga masuk ke sana.
 5. Tekan nama peserta untuk membuka halamannya di ujian ini, lalu **Simpan** yang Anda ubah:
    - **Ruang**;
    - **Bagian pilihan**, bila tesnya punya bagian yang dipilih tiap peserta. Bisa diubah sampai ia mulai;
    - skor dari luar yang ikut dihitung tes, misalnya "Nilai SKD". Administrator mengisinya, sebelum atau sesudah tes, dan hasilnya dihitung ulang. Daftar peserta menampilkannya di ujung baris, atau **Belum ada**. Setelah hasilnya dirilis, halaman itu meminta **Alasan perubahan**;
-   - **Waktu tambahan sendiri**, dalam menit yang ditambahkan pada tesnya, atau pada bagian atau subbagian yang punya batas waktu sendiri. Menit ini menggantikan tambahan dari kebutuhan khususnya. Kalau pengerjaannya sudah dimulai, tekan **Tambah waktu**, seperti di [Membantu satu peserta](#membantu-satu-peserta).
+   - **Waktu tambahan sendiri**, dalam menit yang ditambahkan pada tesnya, atau pada bagian atau subbagian yang punya batas waktu sendiri. Menit ini menggantikan tambahan dari kebutuhan khususnya. Bila pengerjaannya sudah dimulai, tekan **Tambah waktu**, seperti di [Membantu satu peserta](#membantu-satu-peserta).
 
 Bila masih ada yang belum punya skor yang diperlukan, daftarnya menyebut berapa, dan **Tampilkan mereka saja** menampilkan mereka. **Unduh daftar** memberi buku kerja berisi peserta yang sedang tampil. Isi atau betulkan skornya di sana, lalu **Masukkan daftar** lagi: halamannya menunjukkan yang berubah, dari berapa menjadi berapa, sebelum tombol di bawahnya mengubahnya. Sel yang kosong tidak mengubah apa pun.
 
@@ -444,35 +445,37 @@ Di halaman seorang peserta, **Keluarkan dari ujian ini** mengeluarkannya dari uj
 
 | Kelompok | Pengaturan | Gunanya |
 |---|---|---|
-| Waktu | **Dibuka**, **Tidak ada yang mulai setelah** | Yang sudah mulai mengerjakan sampai waktunya sendiri habis |
+| Paling atas | **Berapa kali tiap peserta boleh mengikuti** | Dari 1 sampai 10 kali |
+| | **Dibuka**, **Tidak ada yang mulai setelah** | Yang sudah mulai mengerjakan sampai waktunya sendiri habis |
 | | **Semua berhenti** | Mengakhiri semua pengerjaan pada satu waktu, berapa pun sisanya |
 | | **Paling lama istirahat setiap peserta, dalam menit** | Untuk peserta yang [kebutuhan khususnya](#peserta) membolehkan istirahat. Tes berjalan lagi sendiri setelah menit itu habis. Kosongkan bila tidak dibatasi |
-| | **Berapa kali tiap peserta boleh mengikuti** | Dari 1 sampai 10 kali |
-| Masuk | **Siapa yang menerima peserta** | **Pengawas, yang memeriksa tiap peserta**, atau **Kodenya sendiri, saat dimasukkan** |
+| **Safe Exam Browser** | **Dikerjakan di Safe Exam Browser** | Dengan **Browser Exam Key**, **Simpan konfigurasi**, dan [kata sandi keluar](#kata-sandi-keluar) |
+| **Penerimaan peserta** | **Siapa yang menerima peserta** | **Pengawas, yang memeriksa tiap peserta**, atau **Kodenya sendiri, saat dimasukkan** |
 | | **Menit sampai token berganti** | Dari 5 sampai 120. Peserta hanya bisa mulai dengan [token](#token). Kosongkan bila tanpa token |
 | | **Uji perangkat sebelum Mulai ujian** | **Tidak ada**; **Suara: peserta mendengar bunyi contoh**; atau **Suara dan mikrofon: peserta juga merekam suaranya dan mendengarnya diputar kembali**. Ujian baru dimulai dengan uji yang sesuai dengan tesnya |
-| | **Safe Exam Browser** | **Dikerjakan di Safe Exam Browser**, dengan **Browser Exam Key**, **Simpan konfigurasi**, dan [kata sandi keluar](#kata-sandi-keluar) |
 | **Layar soal** | **Ujian baru bisa diakhiri setelah semua soal dijawab** | Sampai saat itu, ujian berakhir ketika waktu habis |
 | | **Jadikan opsi pertama yang dikonfirmasi sebagai jawaban final** | Peserta mengonfirmasi satu opsi, dan tidak bisa mengubahnya |
 | | **Sisa menit saat peserta diingatkan** | Waktu lalu tampil sendiri |
 | | **Setiap peserta boleh menyalakan** | Dukungan dari [kebutuhan khusus](#peserta), dengan sebutan yang sama: **Teks lebih besar**, **Kontras tinggi**, **Pembacaan nyaring**, dan sisanya di **Dukungan lainnya** |
 | | **Setiap bagian dibuka dan ditutup pada waktunya sendiri** | Waktu untuk tiap bagian tes |
-| Penilaian | **Siapa yang menilai tiap jawaban** | **Satu penilai** atau **Dua penilai**, dengan **Selisih terbesar kedua nilai** dan **Skor dari kedua nilai**. Bila selisihnya lebih besar, perlu orang ketiga dengan peran Penilai, yang memutuskan |
-| **Hasil** | **Peserta melihat hasilnya** | **Setelah Anda merilisnya, sesudah ujian ditutup**, atau **Begitu mereka selesai**. Pengawas hanya bisa memilih yang kedua untuk latihan: **Kodenya sendiri, saat dimasukkan**, dan dengan pembahasan hanya jika ia juga penyusun soal |
-| | **Peserta melihat kunci jawaban dan pembahasan** | **Sesudah ujian ditutup**, atau **Bersama hasilnya**, hanya untuk latihan: yang sudah selesai bisa memberi tahu jawabannya kepada yang belum |
-| | **Yang dilihat peserta setelah dirilis** | **tidak ada**, **skornya saja**, **skor dan jawabannya**, atau **skor, jawaban, dan pembahasannya** |
-| | **Peserta membaca komentar penilai** | Bersama hasilnya, bila penilai menulisnya. Komentar yang ditulis sebelum pilihan ini dicentang tidak pernah menyertainya |
+| **Penilaian** | **Siapa yang menilai tiap jawaban** | **Satu penilai** atau **Dua penilai**, dengan **Selisih terbesar kedua nilai** dan **Skor dari kedua nilai**. Bila selisihnya lebih besar, perlu orang ketiga dengan peran Penilai, yang memutuskan |
+| **Hasil** | **Peserta melihat hasilnya** | **Setelah Anda merilisnya, sesudah ujian ditutup**, atau **Begitu mereka selesai**. Pengawas hanya bisa memilih yang kedua untuk latihan: **Kodenya sendiri, saat dimasukkan**, dan dengan pembahasan hanya bila ia juga penyusun soal |
 | | **Peserta boleh membatalkan hasilnya** | Peserta mempertahankan atau membatalkannya begitu selesai, sampai ujian ditutup |
+| | **Yang dilihat peserta setelah dirilis** | **tidak ada**, **skornya saja**, **skor dan jawabannya**, atau **skor, jawaban, dan pembahasannya**. Tes impor bisa saja tidak mengizinkan kunci jawabannya ditampilkan: layar lalu menyebutkannya |
+| | **Peserta melihat kunci jawaban dan pembahasan** | Ditanyakan bila peserta melihat hasilnya begitu selesai: **Sesudah ujian ditutup**, atau **Bersama hasilnya**, hanya untuk latihan: yang sudah selesai bisa memberi tahu jawabannya kepada yang belum |
+| | **Peserta membaca komentar penilai** | Bersama hasilnya, bila penilai menulisnya. Komentar yang ditulis sebelum pilihan ini dicentang tidak pernah menyertainya |
 | | **Peringkat**, **Peserta dalam batas peringkat lolos ke tahap berikutnya** | Memeringkat peserta dari semua ruang bersama, menurut paling banyak 5 skor, dan menandai batas peringkat. Daftar hasil menampilkan skor pertama di antaranya di samping setiap peringkat. Peringkat mengikuti setiap hasil baru dalam 30 detik, dan peserta yang skornya baru berubah tidak punya peringkat sampai saat itu. Peserta yang melihat hasilnya begitu selesai melihat peringkatnya sejauh ini bersamanya. Dari beberapa percobaan, yang terakhir menentukan peringkat, atau yang pertama bila peserta melihat pembahasan bersama hasilnya. Untuk peringkat di setiap formasi, buat satu ujian untuk setiap formasi |
-| | **Terbitkan setiap hasil final sebagai laporan skor** | Laporan bertanda tangan yang diunduh peserta, yang dapat diperiksa siapa pun lewat nomornya |
-| | **Skor kohort** | Skor yang dihitung dari semua peserta setelah ujian ditutup, lewat tautan **Ubah skor kohort**. Tes dari templat sudah membawanya. Untuk tes impor, pilih berkas JSON yang datang bersama tesnya: layar menampilkan skornya dan apa yang berubah sebelum Anda menekan **Pakai skor ini**. [Contoh isi berkasnya](platform-api/results.md#cohort-scores) |
-| **Papan skor** | **Tampilkan papan skor** | Halaman umum berisi hasil yang sudah dirilis menurut nomor ujian, tanpa nama |
+| | **Terbitkan setiap hasil final sebagai laporan skor** | Laporan bertanda tangan yang diunduh peserta dan Anda [cetak](#mencetak-laporan-skor), yang dapat diperiksa siapa pun lewat nomornya |
+| **Skor kohort** | **Ubah skor kohort** | Skor yang dihitung dari semua peserta setelah ujian ditutup, untuk administrator, atau pengawas yang juga penyusun soal. Tes dari templat sudah membawanya. Skor terstandar, misalnya di tryout UTBK, hanya membandingkan peserta satu ujian, dan jawaban yang sama mendapat skor lain di ujian lain: selenggarakan sesi yang ingin Anda bandingkan [dalam satu ujian](#menyelenggarakannya-di-banyak-tempat). Untuk tes impor, pilih berkas JSON yang datang bersama tesnya: layar menampilkan skornya dan apa yang berubah sebelum Anda menekan **Pakai skor ini**. [Contoh isi berkasnya](platform-api/results.md#cohort-scores) |
+| **Papan skor** | **Tampilkan papan skor** | Halaman umum berisi hasil yang sudah dirilis menurut nomor ujian, tanpa nama. Papan ini memerlukan hasil yang dilihat peserta **Begitu mereka selesai** |
+
+Hanya administrator, atau pengawas yang juga berperan **Hasil**, yang mengizinkan peserta membatalkan hasil, menerbitkan laporan skor, dan menampilkan papan skor. Bagi yang lain, layar hanya menunjukkan keadaannya.
 
 ### Menerbitkan ujian
 
 Penerbitan memberi setiap peserta kode akses. Setelah itu, sebagian pengaturannya tidak bisa diubah lagi.
 
-1. Di halaman ujian, baca yang tertulis di bawah "Setelah terbit, ini tidak bisa diubah lagi". **Ubah pengaturan** membetulkannya.
+1. Di halaman ujian, baca yang tertulis di bawah "Setelah terbit, ini tidak bisa diubah lagi". **Ubah pengaturan** memperbaikinya.
 2. Tekan **Terbitkan untuk … peserta**.
 3. Bila ujian ini memakai soal yang sama dengan ujian lain, layar menyebut ujian itu dan bertanya sekali lagi.
 4. "Sudah terbit. Tiap peserta punya kodenya sendiri." muncul.
@@ -487,7 +490,7 @@ Bila tesnya tidak bisa ditampilkan kepada peserta, layar menyebut sebabnya. Bila
 
 ### Membuat ujian lain seperti ini
 
-Di halaman ujian, **Lainnya** › **Buat ujian lain seperti ini** membuka ujian baru dengan pengaturan yang sama, misalnya untuk ujian susulan, ujian berikutnya dalam satu seri, atau pengganti ujian yang terbit dengan pengaturan keliru. Peserta, kode, dan jadwalnya tidak ikut disalin.
+Di halaman ujian, **Lainnya** › **Buat ujian lain seperti ini** membuka ujian baru dengan pengaturan yang sama, misalnya untuk ujian susulan, ujian berikutnya dalam satu seri, atau pengganti ujian yang terbit dengan pengaturan keliru. Peserta, kode, dan jadwalnya tidak ikut disalin. [Skor terstandar](#pengaturan-ujian) kedua ujian itu tidak bisa dibandingkan: agar peserta susulan diperingkat bersama yang lain, beri mereka [ruang dengan jam yang lebih akhir](#menyelenggarakannya-di-banyak-tempat) di ujian pertama, sebelum ujian itu ditutup.
 
 ### Menjual tes satu per satu
 
@@ -500,10 +503,10 @@ Tes latihan yang dijual dibuka sebelum ada pembelinya:
 
 ### Menyelenggarakannya di banyak tempat
 
-Satu ujian memuat semua tempat dan semua sesi, dengan satu peringkat dan satu papan skor. Beri setiap peserta **Ruang** yang menyebut keduanya, misalnya "Bandung, sesi 1", lalu buka **Ruang** di halaman ujiannya:
+Satu ujian memuat semua tempat dan semua sesi, dengan satu peringkat, satu papan skor, dan skor terstandar yang membandingkan semua pesertanya. Beri setiap peserta **Ruang** yang menyebut keduanya, misalnya "Bandung, sesi 1", lalu buka **Ruang** di halaman ujiannya:
 
 1. Buka ruangnya, atau tekan **Tambah ruang**. Pilih kapan **Dibuka**, dan **Tidak ada yang mulai setelah** pukul berapa, di dalam waktu ujiannya. Ruang tanpa jam memakai jam ujiannya, dan tersimpan begitu punya pengawas atau peserta.
-2. Centang **Pengawas**-nya, yang lalu tidak menangani ruang lain. Ruang berisi peserta yang belum punya pengawas menonjol di daftar.
+2. Centang **Pengawas**-nya. Mereka menangani setiap ruang tempat mereka dicentang, dan tidak menangani ruang lain. Ruang berisi peserta yang belum punya pengawas sendiri menonjol di daftar.
 3. Cetak kartunya di [Kode akses](#kode-akses). Setiap kartu menulis kapan pesertanya datang, dan paling lambat mulai pukul berapa.
 
 Bila sebuah sesi dipindah, ubah jam ruangnya, lalu tekan **Cetak lagi … kartu**. Bila sebuah sesi batal, pilih ruang lain di **Ruang ini batal dipakai?**, lalu tekan **Pindahkan … peserta**: kodenya tetap berlaku, dan yang sudah mulai tetap di sana. Semua ruang mendapat tes yang sama, jadi yang sudah selesai bisa memberi tahu yang datang belakangan.
@@ -516,7 +519,7 @@ Peserta yang memakai perangkat sendiri memerlukan Chrome atau Edge 135, Firefox 
 
 | Untuk | Lakukan |
 |---|---|
-| Membagikan kartu login | Tekan **Cetak kartu**. Setiap kartu memuat nama dan nomor peserta, ujian dan waktunya, ruang, kode, alamat, dan kode QR yang memasukkan kodenya sendiri; serta fotonya, bila foto disimpan |
+| Membagikan kartu login | Tekan **Cetak kartu**. Setiap kartu memuat nama dan nomor peserta, ujian dan waktunya, ruang, kode, alamat, dan kode QR yang memasukkan kodenya sendiri; serta fotonya, bila foto disimpan. Bila ada foto atau kode QR yang gagal dimuat, halaman itu menyebut berapa kartu yang kekurangan sebelum mencetak: **Coba lagi**, atau **Tetap cetak** |
 | Mengirim tautan kepada satu peserta, yang memasukkan kodenya sendiri | Tekan **Salin tautan** di barisnya |
 | Menyimpannya dalam buku kerja Excel, masing-masing dengan tautannya | Tekan **Unduh** |
 | Memberi peserta kode baru, misalnya karena kodenya dilihat orang lain | Tekan **Ganti** di barisnya, lalu pastikan. Kode lama tidak berlaku lagi |
@@ -529,9 +532,9 @@ Judulnya menyebut siapa yang memerlukan Anda: "… orang menunggu Anda", atau **
 
 ### Menerima peserta
 
-Peserta yang memasukkan kodenya menunggu di **Menunggu mulai**, yang paling lama di atas, dengan fotonya bila foto disimpan.
+Peserta yang memasukkan kodenya menunggu di bagian atas layar, yang paling lama di atas, dengan fotonya bila foto disimpan. Selama ada peserta lain yang perlu dilihat, yang menunggu ada di bawah mereka, di **Menunggu mulai**.
 
-1. Cocokkan orangnya dengan nama, nomor, dan fotonya.
+1. Cocokkan orangnya dengan nama, nomor, dan fotonya. "Tidak ada foto" berarti datanya memang belum berfoto. Bila tertulis "Foto gagal dimuat", tekan **Coba lagi**.
 2. Tekan **Terima**, atau **Tolak**. Peserta yang ditolak bisa memasukkan kodenya lagi.
 3. **Terima semua … orang** menerima semua yang tampil sekaligus.
 
@@ -547,8 +550,8 @@ Tekan namanya, dari **Periksa satu per satu** atau dari **Semua peserta**, yang 
 | Menambah waktu | **Tambah waktu** | **Beri … menit**, atau **Menit lain** dan **Beri**. Bila waktu seluruh tes dan waktu satu bagiannya sama-sama berjalan, **Ditambahkan ke** memilih salah satunya |
 | Memanggilnya kembali dari istirahat | **Akhiri istirahat** | Selama istirahat waktunya berhenti, dan peserta mengakhirinya sendiri. Tombol ini mengakhirinya untuk dia |
 | Mengakhiri ujiannya karena pelanggaran | **Akhiri ujiannya**, lalu pastikan | Jawabannya sejauh ini tersimpan, ia tidak mendapat laporan skor maupun peringkat, dan kodenya tidak memberi kesempatan lagi. Daftar hasil menampilkan "dihentikan karena pelanggaran" pada namanya. Bila penghentiannya keliru, pindahkan ia ke ujian lain dengan **Pindahkan ke ujian lain** di halamannya, sampai ujian ditutup |
-| Memindahkannya ke ujian susulan, misalnya karena sakit | **Akhiri ujiannya**, lalu tautan **pindahkan ke ujian susulan** | Pilih **Ujian**, dan **Ruang** bila ujian itu punya beberapa, isi **Alasan**, lalu tekan **Pindahkan …**. Jawabannya tersimpan, dan kode barunya ditampilkan: **Salin tautan**, atau cetak sebagai kartu. Buat ujian susulan lebih dulu |
-| Mencatat kejadian | Di **Catat kejadian**, isi **Apa yang terjadi**, dan jamnya di bawah **Bila bukan baru saja** | Tekan **Catat**. Catatan tidak bisa diubah: tulis catatan lain untuk membetulkannya |
+| Memindahkannya ke ujian susulan, misalnya karena sakit | **Pindahkan ke ujian lain** | Pilih **Ujian**, dan **Ruang** bila ujian itu punya beberapa, isi **Alasan**, lalu tekan **Pindahkan …**. Jawabannya tersimpan, dan kode barunya ditampilkan: **Salin tautan**, atau cetak sebagai kartu. Bila ia selesai mengerjakan sesudah halaman itu Anda buka, halamannya mengatakannya dan belum memindahkannya, karena hasilnya akan ikut keluar dari ujian ini: tekan lagi bila ia tetap dipindahkan. Buat ujian susulan lebih dulu |
+| Mencatat kejadian | Di **Catat kejadian**, isi **Apa yang terjadi**, dan jamnya di bawah **Bila bukan baru saja** | Tekan **Catat**. Catatan tidak bisa diubah: tulis catatan lain untuk memperbaikinya |
 
 **Semua yang terjadi** mencantumkan setiap langkah peserta, dari memasukkan kode sampai selesai.
 
@@ -558,13 +561,13 @@ Tekan namanya, dari **Periksa satu per satu** atau dari **Semua peserta**, yang 
 
 Selama semua ruang dijeda, peserta yang belum mulai juga tidak bisa mulai, termasuk setelah Anda melanjutkan peserta satu per satu: layar menulis "Tidak ada yang bisa mulai sampai ujian dilanjutkan untuk semua." Tekan **Lanjutkan untuk semua** untuk mengakhirinya. Tombol itu ada pada administrator dan siapa pun yang ditugaskan ke semua ruang.
 
-Bila ujian memakai **Semua berhenti**, jeda dan tambahan waktu tidak menggesernya: layar menulis "Semua berhenti pukul …, juga yang dijeda atau diberi tambahan waktu." Untuk menambah waktu semua orang, koordinator atau administrator menekan **Ubah waktu berhentinya** di sampingnya, lalu mengisi waktu yang lebih akhir.
+Bila ujian memakai **Semua berhenti**, jeda dan tambahan waktu tidak menggesernya: layar menulis "Semua berhenti pukul …, juga yang dijeda atau diberi tambahan waktu." Untuk menambah waktu semua orang, siapa pun yang boleh mengubah pengaturan seluruh ujian menekan **Ubah waktu berhentinya** di sampingnya, lalu mengisi waktu yang lebih akhir.
 
 Ruang yang tidak bisa melanjutkan, misalnya karena listrik padam, bisa mengikuti tes di hari lain:
 
 1. Buat ujian susulannya, lalu pilih ruangnya di **Ruang**.
 2. Di **Seluruh ruang**, tekan **Jeda semua … orang**, lalu **Pindahkan mereka ke ujian lain**. Yang dijeda sudah tercentang. Hilangkan centang siapa pun yang tetap di sini, atau tekan **Pilih semua … orang**.
-3. Isi ujian tujuan dan alasannya, seperti untuk satu peserta, lalu tekan **Pindahkan …**. Percobaan setiap orang berakhir dengan jawaban yang tersimpan sejauh ini, dan tidak bisa dilanjutkan. Waktu tambahan, bagian pilihan, dan skornya [ikut terbawa](#masukkan-yang-tidak-hadir-ke-ujian-lain).
+3. Isi ujian tujuan dan alasannya, seperti untuk satu peserta, lalu tekan **Pindahkan …**. Percobaan setiap orang berakhir dengan jawaban yang tersimpan sejauh ini, dan tidak bisa dilanjutkan. Waktu tambahan, bagian pilihan, dan skornya [ikut terbawa](#memasukkan-yang-tidak-hadir-ke-ujian-lain).
 4. Tekan **Cetak … kartu** untuk kode barunya. Siapa yang tidak dipindahkan disebut beserta sebabnya, misalnya karena sudah mengakhiri tesnya sebelum itu.
 
 ### Token
@@ -592,7 +595,7 @@ Dalam ujian yang dikerjakan di Safe Exam Browser, peserta keluar dari browser le
 
 ## Penutupan dan berita acara
 
-Ujian tertutup sendiri saat waktunya habis. Untuk menutupnya lebih awal, tekan **Lainnya** › **Tutup ujian** di halaman ujian, lalu pastikan: semua yang masih mengerjakan langsung berakhir, dan ujian tidak bisa dibuka lagi. Ruang ujian menampilkan "Ujian sudah bisa ditutup." begitu semua selesai.
+Ujian tertutup sendiri saat waktunya habis. Untuk menutupnya lebih awal, tekan **Lainnya** › **Tutup ujian** di halaman ujian, lalu pastikan: semua yang masih mengerjakan langsung berakhir, dan ujian tidak bisa dibuka lagi. **Pengawasan** menampilkan "Ujian sudah bisa ditutup." begitu semua selesai.
 
 Setelah ujian ditutup, **Berita acara** di halaman ujian menampilkan siapa yang tidak ikut, **Daftar hadir**, **Kejadian**, dan **Tanda tangan**. Sebuah ruang punya berita acara sendiri begitu jamnya lewat dan semua di dalamnya selesai, selagi ruang lain masih mengerjakan: pengawasnya membukanya dari **Pengawasan**, atau dari halaman ujian, dan menandatangani untuk ruangnya saja. Berita acara seluruh ujian lalu memuat tanda tangan mereka.
 
@@ -600,7 +603,7 @@ Setelah ujian ditutup, **Berita acara** di halaman ujian menampilkan siapa yang 
 2. Tekan **Tandatangani berita acara**. Nama Anda dan waktunya ditambahkan. Bila berita acara berubah setelah Anda membukanya, halaman menampilkan yang terbaru dan belum menandatanganinya: baca lagi, lalu tekan sekali lagi.
 3. Tanda tangan bertuliskan "Sesuai dengan yang ditandatangani." sampai berita acara berubah, lalu "Berita acara sudah berubah sejak itu." Tandatangani lagi bila begitu.
 
-### Masukkan yang tidak hadir ke ujian lain
+### Memasukkan yang tidak hadir ke ujian lain
 
 Setelah ujian ditutup, halamannya menyebutkan berapa yang tidak hadir, beserta namanya. Mereka tetap tercatat tidak hadir di ujian itu, dan mendapat kode baru untuk ujian yang lain.
 
@@ -616,7 +619,7 @@ Waktu tambahan, bagian yang dipilih peserta, dan skor dari luar ikut terbawa. Bi
 
 Penilai, selama ada jawaban yang menunggu. Penilai tidak melihat nama peserta.
 
-1. Di **Penilaian**, tekan **Nilai** di samping ujiannya. Atau buka ujiannya, lalu **Penilaian**, yang mencantumkan tiap soal dengan sisa jawabannya.
+1. Di **Penilaian**, tekan **Nilai** di samping ujiannya. Atau tekan nama ujiannya di sana, yang mencantumkan tiap soal dengan sisa jawabannya.
 2. Jawaban pertama terbuka: soal, jawabannya, dan rubrik di bawah "Pedoman penilaian". Jawaban rekaman punya **Putar** dan **Jeda**.
 3. Tekan nilainya, atau ketik tombolnya, atau isi di **Nilai Anda**. **Komentar** menambahkan alasan, dan menyebut kapan peserta membacanya: bersama hasilnya, atau hanya bila meminta datanya.
 4. Tekan **Catat …**, atau Enter. Jawaban berikutnya terbuka sendiri.
@@ -640,13 +643,19 @@ Dengan peran **Hasil** saja, Anda membaca, mengunduh, merilis, dan [mengeluarkan
 
 Ujian harus sudah ditutup. Tombolnya menghitung hasil yang sudah final; hasil yang masih menunggu nilai dirilis kemudian.
 
-1. Periksa kuncinya. **Paling jarang dijawab benar** mendaftar paling banyak tiga soal, dengan berapa orang yang memilih kuncinya dan berapa yang memilih jawaban salah terbanyak. Tekan soalnya untuk membacanya. Kalau kuncinya salah, [betulkan](#memperbaiki-soal) dan [hitung ulang](#menghitung-ulang) dulu. Kalau tidak ada jawaban yang benar, [beri semua orang poinnya](#menghitung-ulang). Tepat setelah ujian ditutup, halamannya mengatakan bahwa jawaban sedang dihitung, lalu menampilkan daftarnya. Perlu 30 peserta.
+1. Periksa kuncinya. **Paling jarang dijawab benar** mendaftar paling banyak tiga soal, dengan berapa orang yang memilih kuncinya dan berapa yang memilih jawaban salah terbanyak. Tekan soalnya untuk membacanya. Bila kuncinya salah, [betulkan](#memperbaiki-soal) dan [hitung ulang](#menghitung-ulang) dulu. Bila tidak ada jawaban yang benar, [beri semua orang poinnya](#menghitung-ulang). Tepat setelah ujian ditutup, halamannya mengatakan bahwa jawaban sedang dihitung, lalu menampilkan daftarnya. Perlu 30 peserta.
 2. Tekan **Rilis … hasil**.
 3. Dialognya menyebut bahwa peserta langsung melihatnya, dan rilis tidak bisa ditarik kembali. Tekan **Rilis … hasil** lagi.
 
-**Lainnya** › **Rilis sebagian saja** membuat Anda bisa mencentang hasil siapa yang dirilis lebih dulu. **Lainnya** › **Unduh hasil** mengunduh buku kerja Excel dengan satu baris untuk setiap percobaan: pesertanya, ruang dan grupnya, kapan mulai dan selesai menurut jam Anda, dengan zona waktunya di judul kolom, dan setiap skor tes. **Lainnya** › **Unduh … hasil sebagai QTI** mengunduh berkas untuk sistem lain, misalnya sistem informasi akademik, dengan satu dokumen untuk setiap hasil. Isinya jawaban tanpa nama: kolom **Dokumen** di buku kerja menunjukkan milik siapa setiap dokumen.
+**Lainnya** › **Rilis sebagian saja** membuat Anda bisa mencentang hasil siapa yang dirilis lebih dulu. **Lainnya** › **Unduh hasil** mengunduh buku kerja Excel dengan satu baris untuk setiap percobaan: pesertanya, ruang dan grupnya, kapan mulai dan selesai menurut jam Anda, dengan zona waktunya di judul kolom, dan setiap skor tes. **Lainnya** › **Unduh … hasil sebagai QTI** mengunduh berkas untuk sistem lain, misalnya sistem informasi akademik, dengan satu dokumen untuk setiap hasil. Isinya tanpa nama: kolom **Dokumen** di buku kerja menunjukkan milik siapa setiap dokumen. Dengan peran **Hasil** saja, isinya skor tanpa jawaban.
 
 Bila pengaturannya **Begitu mereka selesai**, setiap hasil dirilis saat pesertanya selesai, dan tidak ada yang perlu menekan Rilis.
+
+### Mencetak laporan skor
+
+Bila ujian itu menerbitkan laporan skor, **Lainnya** › **Unduh laporan skor** menyimpan satu berkas untuk dicetak satu sisi: satu halaman untuk setiap laporan, urut nomor ujian. Bila ujiannya memakai beberapa ruang, **Laporan skor dari** membatasinya pada satu ruang. Setiap laporan terbit dalam satu menit setelah hasilnya dirilis.
+
+Halaman-halaman pertama mencantumkan siapa yang belum punya laporan, beserta alasannya, misalnya "Belum dirilis" atau "Tidak mengerjakan". "Ada huruf yang tidak bisa dicetak" berarti nama atau judulnya memakai huruf selain Latin, Yunani, Kiril, Arab, Jepang, atau Korea, misalnya huruf Thai. Tulislah dengan huruf Latin, lalu laporan baru terbit dengan nomor lain. Sebelum itu, laporannya tetap terbaca di halaman laporan lewat nomornya.
 
 ### Membaca satu hasil
 
@@ -654,9 +663,9 @@ Tekan nama seorang peserta. Halamannya menjawab peserta yang bertanya tentang sk
 
 1. **Yang dibaca peserta**: skor-skornya, masing-masing dengan nilai penuhnya, dan peringkatnya, bila peserta melihatnya. Skor yang masih ditunggu tertulis begitu.
 2. **Bagaimana hasil ini terjadi**, yang terbaru di atas: siapa yang merilisnya, setiap nilai, koreksi, dan skor dari luar tes, dengan siapa yang mengisi atau mengubahnya, alasannya, dan perubahan skornya, lalu kapan peserta selesai, dan dengan versi tes yang mana. Skor yang Anda isi sebelum ujian tercantum di dekat selesainya, saat skornya masuk ke hasil.
-3. **Soal**: masing-masing dengan jawaban peserta, jawaban yang benar, dan poinnya. Soal yang tidak pernah dibuka juga ada di sana, sehingga poinnya pas dijumlahkan. Jika tes memberi bobot pada soalnya, seperti IELTS Writing yang menghitung Task 2 dua kali, yang tampil di sini adalah poin sebelum bobot itu. Tekan sebuah soal untuk melihatnya seperti yang dilihat peserta.
+3. **Soal**: masing-masing dengan jawaban peserta, jawaban yang benar, dan poinnya. Soal yang tidak pernah dibuka juga ada di sana, sehingga poinnya pas dijumlahkan. Bila tes memberi bobot pada soalnya, seperti IELTS Writing yang menghitung Task 2 dua kali, yang tampil di sini adalah poin sebelum bobot itu. Tekan sebuah soal untuk melihatnya seperti yang dilihat peserta.
 
-Bila ujian itu menerbitkan laporan skor, **Laporan skor** di samping namanya membuka laporan yang dipegang peserta, seperti yang dilihat siapa pun yang punya nomornya.
+Bila ujian itu menerbitkan laporan skor, **Unduh laporan skor** di samping namanya menyimpan laporan yang dipegang peserta, untuk dicetak.
 
 ### Mengisi skor yang belum masuk
 
@@ -707,7 +716,9 @@ Soal yang tidak punya jawaban benar dianulir, dan tidak perlu versi baru:
 
 Semua yang mendapat soal itu mendapat poinnya, apa pun jawabannya, juga yang tidak pernah membukanya. Yang masih mengerjakan mendapatnya setelah selesai. Setiap hasil lalu menyebutkan siapa yang memberikannya, kapan, dan mengapa. Nilai dari penilai [dikoreksi](#mengoreksi-skor) dengan tangan. Jangan pakai soal itu lagi di tes berikutnya.
 
-Hasil yang sudah dirilis ikut berubah, dan nilai dari penilai tetap. "Menghitung ulang: … dari … selesai." menunjukkan kemajuannya. Setelah itu **Hasil** menyebutkan berapa skor dan peringkat yang berubah. Tekan untuk membaca milik siapa saja, dengan skor dan peringkat sebelum dan sesudahnya, dan **Unduh yang berubah** untuk menyimpan daftarnya: hitung ulang berikutnya menggantinya.
+Hasil yang sudah dirilis ikut berubah. Nilai dari penilai tetap, kecuali yang tidak diizinkan versi itu, misalnya 4 poin padahal versi itu memberi paling banyak 2. Layar menyebutkannya sebelum Anda menekan: "… jawaban punya nilai yang tidak diizinkan versi ini." Jawaban itu menunggu penilai lagi, dan sampai dinilai, pesertanya tidak punya skor dan peringkat. Bila poinnya keliru, perbaiki lalu hitung ulang lagi: nilai yang semula kembali dihitung, kecuali jawabannya sudah dinilai lagi sejak itu.
+
+"Menghitung ulang: … dari … selesai." menunjukkan kemajuannya. Setelah itu **Hasil** menyebutkan berapa skor dan peringkat yang berubah. Tekan untuk membaca milik siapa saja, dengan skor dan peringkat sebelum dan sesudahnya, dan **Unduh yang berubah** untuk menyimpan daftarnya: hitung ulang berikutnya menggantinya.
 
 Peserta yang skornya tetap bisa berganti peringkat, karena peserta lain bergeser. Pada ujian dengan skor kohort, daftarnya muncul setelah skor itu dihitung lagi, dalam semenit.
 
@@ -719,5 +730,4 @@ Beberapa soal hasil impor tetap memakai skor lama, dan **Hasil** lalu menyebutka
 | Soalnya | Skor lama siapa yang tetap | Versi yang menilainya |
 |---|---|---|
 | Memberi petunjuk di antara percobaan | Peserta yang mencoba lebih dari sekali, karena hanya jawaban terakhir yang disimpan | Tidak memberi petunjuk di antara percobaan, dan menilai semua peserta dari jawaban terakhirnya |
-| Menampilkan angka yang berbeda bagi tiap peserta | Peserta yang akan melihat angka lain dengan versi itu | Menampilkan angka yang sama, dan hanya memperbaiki penilaiannya |
-| Sudah dinilai penilai | Peserta yang nilainya tidak dibolehkan versi itu, misalnya 4 poin padahal versi itu memberi paling banyak 2 | Membolehkan poin sebanyak itu. Nilai yang salah dikoreksi dulu, lalu ujiannya dihitung ulang dengan versi berikutnya |
+| Menampilkan angka yang berbeda bagi tiap peserta | Peserta yang akan melihat angka lain dengan versi itu | Menampilkan angka yang sama, dan hanya memperbaiki penskorannya |

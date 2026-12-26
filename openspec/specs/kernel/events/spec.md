@@ -63,7 +63,7 @@ An event SHALL identify resources and their state and SHALL NOT contain a candid
 - **THEN** the `candidate.erased` event lists the identifiers of the two attempts and not the candidate identifier
 
 ### Requirement: Ordered retrieval
-The kernel SHALL return a tenant's events in recorded order, after a position the client supplies or from the first event kept, filterable by event type. A read SHALL return at most its `limit` of events (`specs/services/api-conventions` "Page size") and the position to read after next: that of the last event returned when it returns its `limit`, and otherwise that of the last visible event, of any type.
+The kernel SHALL return a tenant's events in recorded order, after a position the client supplies or from the first event kept, filterable by event type. A read SHALL return at most its `limit` of events (`specs/services/api-conventions` "Page size") and the position to read after next: that of the last event returned when it returns its `limit`, and otherwise that of the last event it examined, of any type.
 
 #### Scenario: Catching up after downtime
 - **WHEN** 4 events were recorded after the position of the last event a client processed, and the client reads after that position with a `limit` of 3 and then after the position the answer returns
@@ -76,6 +76,17 @@ The kernel SHALL return a tenant's events in recorded order, after a position th
 #### Scenario: Reading from the beginning
 - **WHEN** a client reads a tenant's events without a position and with a `limit` of 3
 - **THEN** the kernel returns the first 3 events of the tenant that it keeps, in order
+
+### Requirement: Events of some types in a long log
+A read filtered by type SHALL examine at most the first 10,000 visible events after its position, so that its work does not grow with the log. One that waits SHALL go on, 10,000 at a time, until it finds an event of its types or has examined the last visible one. The position that a read was given, answered again, SHALL mean that no visible event follows it.
+
+#### Scenario: Filtered read of a long log
+- **WHEN** 10,005 events of other types and then an `attempt.completed` were recorded after a position, and a client reads after it the events of the type `attempt.completed`, and then after the position the answer returns
+- **THEN** the first read returns no events and the position of the 10,000th, the second returns the `attempt.completed`, and a third read, after the position of the second, answers with that same position
+
+#### Scenario: Event far behind others
+- **WHEN** 10,005 events of other types and then an `attempt.completed` were recorded after a position, and a client waits 55 seconds after it for the events of the type `attempt.completed`
+- **THEN** the one request returns the `attempt.completed` before its wait elapses
 
 ### Requirement: Repeatable reads
 Reads of the event log from one position SHALL yield the same events in the same order, none omitted, or be refused as "Events kept for 90 days" states.

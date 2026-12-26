@@ -1,17 +1,29 @@
+import "@provatia/tokens/tokens.css";
+
 import type {
   Me,
   ObservedEntry,
   Organization,
 } from "@provatia/platform-client";
+import type { ReactNode } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import "../../../src/components/components.css";
 import { Portrait } from "../../../src/components/portrait.tsx";
+import { ENGLISH } from "../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../src/locales/examinations/english.ts";
 import { ENGLISH as SETTINGS } from "../../../src/locales/settings/english.ts";
 import { Needs } from "../../../src/screens/examinations/invigilation/needs.tsx";
 import { PhotoSettings } from "../../../src/screens/settings/photos.tsx";
-import { buttonOf, showScreen } from "../../support.tsx";
+import {
+  answerRequests,
+  buttonOf,
+  enlargeText,
+  refused,
+  shownButton,
+  showScreen,
+} from "../../support.tsx";
 
 /** A PNG of one pixel. */
 const PIXEL =
@@ -26,6 +38,7 @@ const ANI: ObservedEntry = {
   state: "waiting",
   room: null,
   waiting_began_at: "2027-01-11T08:01:00Z",
+  has_photo: false,
 };
 
 /** The portraits `host` shows, as their state and what they say. */
@@ -54,13 +67,15 @@ test("a portrait shows its photo once it loads, and says so where there is none"
     .toEqual(["shown: Candidate's photo", "missing: No photo"]);
 });
 
-/** platform/staff-interface/invigilation#Entry without a photo */
-test("who waits is shown beside their photo, named as the candidate's, where photos are shown, and is told of where there is none", async () => {
-  const words = EXAMINATIONS.invigilation;
-  const needs = (isShowingPhotos: boolean) => (
+/** The address of the photo of Ani's entry. */
+const PHOTO = "/v1/examinations/exm_1/entries/ent_ani/photo";
+
+/** The list in which `entry` waits, beside the photos where they are shown. */
+function needs(entry: ObservedEntry, isShowingPhotos = true): ReactNode {
+  return (
     <Needs
       id="exm_1"
-      entries={[ANI]}
+      entries={[entry]}
       left={[]}
       isAdmitting
       isIntervening
@@ -69,21 +84,79 @@ test("who waits is shown beside their photo, named as the candidate's, where pho
       onAdmitAll={() => undefined}
     />
   );
-  const { host, show } = showScreen(needs(false));
+}
+
+/** platform/staff-interface/invigilation#Entry without a photo */
+test("who waits is shown beside their photo where photos are shown, and one whose record holds none is asked for none", () => {
+  const asked = answerRequests(() => ({}));
+  const { host, show } = showScreen(needs(ANI, false));
   expect(portraits(host)).toEqual([]);
 
-  show(needs(true));
-  const photo = host.querySelector("img");
-  expect(photo?.getAttribute("src")).toBe(
-    "/v1/examinations/exm_1/entries/ent_ani/photo",
-  );
-  expect(photo?.alt).toBe(words.photo);
+  show(needs(ANI));
+  expect(portraits(host)).toEqual([
+    `missing: ${EXAMINATIONS.invigilation.noPhoto}`,
+  ]);
+  expect(asked()).toEqual([]);
+});
+
+/** platform/staff-interface/invigilation#Photo that does not load */
+test("a photo that is held and does not load is not said to be missing, and is loaded again with the focus kept", async () => {
+  const words = EXAMINATIONS.invigilation;
+  const photo = await (await fetch(PIXEL)).blob();
+  const answers = [
+    () => refused(500, "internal_error"),
+    () => Promise.reject(new TypeError("Failed to fetch")),
+    () => new Response(photo),
+  ];
+  const asked = answerRequests(() => answers.shift()?.());
+  const { host } = showScreen(needs({ ...ANI, has_photo: true }));
+  const again = words.loadPhotoAgain("Ani Wulandari", "2027-0041");
+  const failed = `missing: ${words.photoNotLoaded}${ENGLISH.retry}`;
+  await expect.poll(() => portraits(host)).toEqual([failed]);
+
+  const button = buttonOf(host, again);
+  button.focus();
+  button.click();
+  await expect.poll(asked).toHaveLength(2);
+  expect(portraits(host)).toEqual([failed]);
+  expect(document.activeElement).toBe(button);
+
+  button.click();
+  await expect.poll(() => portraits(host)).toEqual([`shown: ${words.photo}`]);
+  expect(document.activeElement).toBe(host.querySelector("img"));
   expect(words.photo).not.toContain(ANI.name);
-  // The test's server holds no photo at the address.
+  expect(asked()).toEqual([PHOTO, PHOTO, PHOTO]);
+});
+
+test("a photo removed since the entry was read is said not to be held", async () => {
+  answerRequests(() => refused(404, "not_found"));
+  const { host } = showScreen(needs({ ...ANI, has_photo: true }));
   await expect
     .poll(() => portraits(host))
-    .toEqual([`missing: ${words.noPhoto}`]);
+    .toEqual([`missing: ${EXAMINATIONS.invigilation.noPhoto}`]);
 });
+
+test.for(["100%", "200%"])(
+  "with the text at %s, what is said of a photo that did not load stands within its frame",
+  async (size) => {
+    answerRequests(() => refused(500, "internal_error"));
+    enlargeText(size);
+    const { host } = showScreen(needs({ ...ANI, has_photo: true }));
+    await shownButton(
+      host,
+      EXAMINATIONS.invigilation.loadPhotoAgain("Ani Wulandari", "2027-0041"),
+    );
+    const frame = host.querySelector(".provatia-portrait");
+    const edges = frame?.getBoundingClientRect() ?? new DOMRect();
+    for (const part of frame?.querySelectorAll("span, button") ?? []) {
+      const { top, right, bottom, left } = part.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(edges.top);
+      expect(right).toBeLessThanOrEqual(edges.right);
+      expect(bottom).toBeLessThanOrEqual(edges.bottom);
+      expect(left).toBeGreaterThanOrEqual(edges.left);
+    }
+  },
+);
 
 /** An administrator of an organisation that holds no photos. */
 const ADMINISTRATOR: Me = {

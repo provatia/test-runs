@@ -7,6 +7,7 @@
 import type {
   Entry,
   ExaminationInFull,
+  LeftOut,
   ListedExamination,
   Me,
   MovedEntry,
@@ -24,7 +25,12 @@ import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { shownMoment } from "../../../time/shown.ts";
-import { isOf, LeftOutNotice, useLeftOut } from "../left-out.tsx";
+import {
+  isOf,
+  LeftBehindNotice,
+  LeftOutNotice,
+  useLeftOut,
+} from "../left-out.tsx";
 import { NewCodes } from "../new-codes.tsx";
 import { describedBy, useOthers } from "../others.ts";
 import { hoursOf, roomChoices } from "../rooms/rooms.ts";
@@ -36,7 +42,7 @@ const REASON_LINES = 3;
 /** The pointer of the room in the request. */
 const ROOM = "/room";
 
-/** What the request to move an entry says. */
+/** Where entries are moved, and why, as the request of each says. */
 export interface Move {
   readonly examination: string;
   readonly reason: string;
@@ -201,6 +207,7 @@ export function MoveEntryScreen({
   const [moved, setMoved] = useState<{
     readonly to: ExaminationInFull;
     readonly added: Entry;
+    readonly leftOut: readonly LeftOut[];
   }>();
   if (held.value === undefined) {
     return (
@@ -216,7 +223,7 @@ export function MoveEntryScreen({
   }
   const name = nameOf(held.value);
   if (moved !== undefined) {
-    const { to, added } = moved;
+    const { to, added, leftOut } = moved;
     return (
       <Page
         title={words.moved(name, to.title)}
@@ -226,12 +233,14 @@ export function MoveEntryScreen({
         }}
         lead={<Appointment examination={to} room={added.room} />}
       >
+        <LeftBehindNotice leftOut={leftOut} title={to.title} from={id} />
         <NewCodes examination={to} added={[added]} known={[held.value]} me={me}>
           <p>{words.formerCode}</p>
         </NewCodes>
       </Page>
     );
   }
+  const { attempt = null, attempt_open: isOpen } = held.value;
   return (
     <Page
       title={words.title}
@@ -239,6 +248,13 @@ export function MoveEntryScreen({
       parent={{ to: `/examinations/${id}/invigilation/${entry}`, title: name }}
     >
       <p>{words.purpose}</p>
+      <p>
+        {isOpen
+          ? words.standing.open
+          : attempt === null
+            ? words.standing.notBegun
+            : words.standing.ended}
+      </p>
       <MoveForm
         id={id}
         records={[held.value.candidate_record]}
@@ -246,10 +262,13 @@ export function MoveEntryScreen({
         submit={() => words.move(name)}
         onMove={async (to, move) => {
           const answer = await moving.send<MovedEntry>("POST", `${path}/move`, {
-            body: move,
+            body: { ...move, attempt, attempt_open: isOpen },
+            // Refused, the page says where the candidate stands now.
+            changes: { tag: undefined, renew: held.renew },
           });
           if (answer !== undefined) {
-            setMoved({ to, added: answer.value.added });
+            const { added, left_out: leftOut } = answer.value;
+            setMoved({ to, added, leftOut });
             focusHeading();
           }
         }}

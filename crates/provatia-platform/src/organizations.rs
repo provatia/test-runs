@@ -9,6 +9,7 @@ use std::str::FromStr;
 use provatia_api::EVENT_LIFETIME;
 use provatia_api::text::{TextError, bounded};
 use provatia_kernel_client::{ApiCredential, Client, KernelUrl, RequestError, Scope, TenantId};
+use provatia_service::lift_statement_timeout;
 use provatia_service::sealing::{OpenError, SealingKeys};
 use serde::Serialize;
 use sqlx::{PgConnection, PgPool};
@@ -315,6 +316,7 @@ pub async fn delete(
         }
     }
     act_for_directory(&mut transaction).await?;
+    lift_statement_timeout(&mut transaction).await?;
     let tenant: Option<String> = sqlx::query_scalar(
         "DELETE FROM organization_directory WHERE organization_id = $1 RETURNING tenant_id",
     )

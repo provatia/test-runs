@@ -14,7 +14,9 @@ use crate::support::documents::{
     timed_planets,
 };
 use crate::support::operations::EVERY_SCOPE;
-use crate::support::{CANDIDATE, CandidateAttempt, Tenant, choice, lock_table, time_left};
+use crate::support::{
+    CANDIDATE, CandidateAttempt, Tenant, choice, lock_table_against_changes, time_left,
+};
 
 /// The scopes of the tenant that starts attempts.
 pub(crate) const SCOPES: [&str; 3] = ["content:write", "deliveries:write", "attempts:write"];
@@ -245,7 +247,7 @@ async fn an_attempt_start_reads_no_test_document_the_instance_holds() {
         .filter(|statement| {
             statement
                 .message
-                .contains("SELECT version, root_id, path, document FROM content_versions")
+                .contains("SELECT version, root_id, path, memory, document FROM content_versions")
         })
         .count();
     assert_eq!(
@@ -261,7 +263,7 @@ async fn two_starts_at_once_return_one_attempt_with_two_tokens() {
     // Both requests have found no attempt to return when the first stores its
     // own: neither may store one while the test holds the table.
     let database = tenant.database();
-    let held = lock_table(&database, "attempts").await;
+    let held = lock_table_against_changes(&database, "attempts").await;
     let (first, second, ()) = tokio::join!(
         tenant.client.post_attempt(&delivery, CANDIDATE, None),
         tenant.client.post_attempt(&delivery, CANDIDATE, None),

@@ -140,6 +140,45 @@ test.each<{
   },
 );
 
+/** player/accessibility#Choices that differ by the alphabet of a letter */
+test.each([
+  { interaction: "choice", tagName: "qti-simple-choice", role: "radio" },
+  {
+    interaction: "inline-choice",
+    tagName: "qti-inline-choice",
+    role: "option",
+  },
+])(
+  "a letter of another alphabet of mathematics is named by it in the $interaction interaction, in the language of the choice",
+  async ({ interaction, tagName, role }) => {
+    const plain = math("<mi>v</mi>");
+    const bold = math('<mi mathvariant="bold">v</mi>');
+    const nodes = await nodesOf(
+      interaction,
+      [
+        `>${plain}`,
+        `>${bold}`,
+        `>the speed ${bold}`,
+        ` xml:lang="id">${bold}`,
+        ` xml:lang="de">${bold}`,
+      ]
+        .map(
+          (choice, index) =>
+            `<${tagName} identifier="C${String(index)}"${choice}</${tagName}>`,
+        )
+        .join(""),
+      'cardinality="single" base-type="identifier"',
+    );
+    expect(namesOf(nodes, role).slice(-5)).toEqual([
+      "v",
+      "bold v",
+      "the speed bold v",
+      "v tebal",
+      "𝐯",
+    ]);
+  },
+);
+
 test("the name keeps the words that the author gives a formula, a part, or a choice, leaves out what is hidden, and keeps lines apart", async () => {
   const nodes = await nodesOf(
     "choice",

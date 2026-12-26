@@ -84,7 +84,7 @@ export const INDONESIAN: typeof ENGLISH = {
     nameRemoved: "Nama dan alamatnya dihapus.",
     assignmentsHeading: "Ujian dan ruang",
     assignmentsPurpose:
-      "Dalam ujian yang pesertanya punya ruang, mereka hanya melihat dan menangani peserta dari tugasnya. Administrator tidak dibatasi.",
+      "Dalam ujian yang pesertanya punya ruang, mereka hanya melihat dan menangani peserta dari tugasnya. Pembuat ujian otomatis ditugaskan ke seluruh ujiannya. Administrator tidak dibatasi.",
     noAssignments: "Belum ditugaskan di mana pun.",
     everyRoom: "semua ruang",
     assignment: (title, room) => `${title}, ${room}`,
@@ -344,12 +344,12 @@ export const INDONESIAN: typeof ENGLISH = {
       "Apakah foto peserta disimpan, agar yang menerima peserta mencocokkannya dengan yang datang, dan berapa lama.",
     notHeld: "Foto peserta tidak disimpan.",
     held: (days) =>
-      `Setiap foto disimpan ${shown(days)} hari setelah ujian terakhir pesertanya ditutup.`,
+      `Setiap foto disimpan ${shown(days)} hari sejak ujian terakhir pesertanya ditutup, atau sejak fotonya disimpan bila itu lebih akhir.`,
     whoSees:
       "Foto ditampilkan kepada yang menerima pesertanya, sejak sehari sebelum setiap ujian sampai ujian ditutup, dan setiap kali dilihat dicatat.",
     retention: "Lama setiap foto disimpan, dalam hari",
     retentionDescription:
-      "Dari 1 sampai 1.095, dihitung sejak ujian terakhir pesertanya ditutup.",
+      "Dari 1 sampai 1.095, dihitung sejak ujian terakhir pesertanya ditutup, atau sejak fotonya disimpan bila itu lebih akhir.",
     retentionRule: "Isi jumlah hari, dari 1 sampai 1.095.",
     turnOn: "Simpan foto",
     turnOff: "Berhenti menyimpan foto",

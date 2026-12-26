@@ -146,7 +146,7 @@ When a launch through one registration takes over an attempt launched before thr
 - **THEN** the learning platform receives one score of the attempt once the launch is settled
 
 ### Requirement: Access tokens reused
-The tool SHALL request an access token with a client assertion that names the deployment of the attempt's latest launch with the line item, as LTI Core 1.3 section 6.2.1 has a tool do, SHALL use a token for every score of that deployment until 60 seconds before the token's stated expiry, as 1EdTech Security Framework 1.0 section 4.1 allows, a new one after, and SHALL replace a kept token the score service refuses with 401 and send the score with the new one.
+The client assertion for an access token SHALL name the deployment of the attempt's latest launch with the line item (LTI Core 1.3 section 6.2.1). The token SHALL serve every score of that deployment until 60 seconds before its stated expiry (1EdTech Security Framework 1.0 section 4.1). A score answered 401 with a token granted for an earlier one SHALL go with a new one. An instance SHALL request one token of a deployment at a time, and its answer, a failure too, serves each score that waits.
 
 #### Scenario: Access token reused
 - **WHEN** the tool publishes three scores of one deployment to a learning platform within an hour of a token granted for an hour
@@ -156,16 +156,24 @@ The tool SHALL request an access token with a client assertion that names the de
 - **WHEN** the tool publishes a score of the deployment `deployment-1`, and one of `deployment-2` of the same learning platform
 - **THEN** it requests an access token for each, with a client assertion whose `https://purl.imsglobal.org/spec/lti/claim/deployment_id` names the deployment
 
+#### Scenario: Scores of several deployments at once
+- **WHEN** 24 scores wait for one learning platform, 8 of each of three deployments
+- **THEN** the tool requests three access tokens, and the learning platform records every score
+
+#### Scenario: Token endpoint that fails while several scores need a token
+- **WHEN** the tool publishes three scores of one deployment at once, and the token endpoint answers the first request with 503
+- **THEN** it requests one access token, and none of the three is sent
+
 #### Scenario: Access token near its expiry
 - **WHEN** the tool publishes two scores with a token granted for 60 seconds, and two with one granted for 90 seconds, each at once after the other
 - **THEN** it requests a token for each of the first two, and one token for the others
 
 #### Scenario: Access token expired
-- **WHEN** the score service refuses a kept access token with 401
-- **THEN** the tool requests a new token and the score is recorded
+- **WHEN** the score service refuses a kept access token with 401 for each of three scores sent at once
+- **THEN** the tool requests one new token, and the three scores are recorded
 
 ### Requirement: Publication of several scores
-The tool SHALL publish at most 8 scores of one learning platform at once on an instance, a number that is chosen, and the first alone, so that the others use the access token granted for it. It SHALL read the delivery and the test of the scores it publishes together once for each delivery. Publishing SHALL NOT delay the reading of the event log.
+The tool SHALL publish at most 8 scores of one learning platform at once on an instance, a number that is chosen, and the first alone, so that one that does not answer is asked once. It SHALL read the delivery and the test of the scores it publishes together once for each delivery. Publishing SHALL NOT delay the reading of the event log.
 
 #### Scenario: Several scores at once
 - **WHEN** 17 scores of one delivery wait for a learning platform that answers the first, and then answers only once 8 scores wait for its answer

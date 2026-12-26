@@ -20,7 +20,7 @@ takeWholePauses();
  * retrieval `retrieval`.
  */
 function shownGrant(snapshot: Snapshot, retrieval: number): boolean {
-  return snapshot.item?.markup.includes(`/grant-${retrieval}/`) ?? false;
+  return snapshot.item?.markup?.includes(`/grant-${retrieval}/`) ?? false;
 }
 
 /** player/attempt-controller#Item on screen until half its asset URLs' time has passed */

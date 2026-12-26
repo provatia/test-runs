@@ -5,12 +5,15 @@
 
 #![cfg_attr(not(test), warn(clippy::disallowed_methods))]
 
+mod attempts;
 pub mod binding;
 pub mod configuration;
 pub mod database;
 mod deep_linking;
 pub mod deep_links;
 pub mod endpoints;
+pub mod expiry;
+pub mod export;
 pub mod id;
 pub mod key_replacement;
 mod launch;
@@ -22,4 +25,5 @@ mod published_score;
 pub mod registrations;
 pub mod score_publication;
 pub mod signing_keys;
+mod starts;
 pub mod state;

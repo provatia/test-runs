@@ -9,6 +9,9 @@
  *   loaded later, a chunk any chunk imports dynamically, with the chunks it
  *   imports statically that the initial code lacks, and 207 kB for the font of
  *   formulas, which a device without its own loads;
+ * - all those parts together, but for the font, within a budget that no
+ *   scenario states: most are far smaller than 12.4 kB, so that one could
+ *   double and pass by that alone;
  * - platform/staff-interface/loading#First load of the staff interface: the initial
  *   code and the stylesheet, with the strings of the language that has the
  *   most;
@@ -29,15 +32,22 @@
  * Each budget is the size measured when it was last lowered, with a margin
  * of 1 % rounded to 100 bytes, less than a component adds, such as the 908
  * bytes of `<provatia-comment>`, so that code added to a load fails here and
- * is weighed before a budget is raised.
+ * is weighed before a budget is raised. Of the parts together 1 % would hide
+ * a component, so their margin is 500 bytes.
  *
  * The hashes in the names of imported files are settled before a file is
  * compressed, since they alone moved the first load of the staff interface
  * by 46 bytes when a chunk it loads later changed.
  *
+ * On x64, which CI runs on, zlib makes the player's first load some 70 bytes
+ * larger than on the arm64 of a Mac: a size that near its budget here fails
+ * there.
+ *
  * Usage: `pnpm check-bundle-size`, after `pnpm build`.
  */
 import { readFileSync } from "node:fs";
+import { relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 
 import {
@@ -49,9 +59,10 @@ import {
   withSettledNames,
 } from "./bundles/manifest.ts";
 import { FIRST_ITEM_BUDGET_BYTES } from "./bundles/player-budget.ts";
+import { type Finding, report, ROOT } from "./lib/workspace.ts";
 
 /** A page of the assessment platform, with what it loads. */
-interface Interface {
+export interface Interface {
   readonly name: string;
   /** The directory `vite build` writes its bundle to. */
   readonly directory: URL;
@@ -67,6 +78,12 @@ const PLAYER = new URL("../packages/player/dist/bundle/", import.meta.url);
 
 /** The budget of each part loaded later, in bytes. */
 const PART_BUDGET_BYTES = 12_400;
+
+/**
+ * The budget of what the parts loaded later load, but for the font, summed: a
+ * chunk that several import counts for each, as each loads it.
+ */
+const PARTS_BUDGET_BYTES = 217_200;
 
 /** The part that holds the font of formulas, and its budget, in bytes. */
 const FORMULA_FONT = { name: "built-formula-font.js", budgetBytes: 207_000 };
@@ -119,14 +136,25 @@ const INTERFACES: readonly Interface[] = [
   },
 ];
 
-const failures: string[] = [];
+/** Where a finding about the bundle in `directory` is, from the root. */
+function placeOf(directory: URL): string {
+  return relative(ROOT, fileURLToPath(directory));
+}
 
-/** Prints the size of `subject` beside its budget, and notes one exceeded. */
-function compare(subject: string, size: number, budget: number): void {
-  console.log(`${subject}: ${size} bytes compressed, budget ${budget}`);
-  if (size > budget) {
-    failures.push(`${subject} exceeds its budget`);
-  }
+/**
+ * What compares the loads of the bundle in `directory` with their budgets: it
+ * prints the size of each, and adds one that exceeds its budget to `findings`.
+ */
+function comparison(directory: URL, findings: Finding[]) {
+  return (subject: string, size: number, budget: number): void => {
+    console.log(`${subject}: ${size} bytes compressed, budget ${budget}`);
+    if (size > budget) {
+      findings.push({
+        place: placeOf(directory),
+        message: `${subject} takes ${size} bytes compressed, and its budget is ${budget}`,
+      });
+    }
+  };
 }
 
 /**
@@ -163,13 +191,15 @@ function keyOf(manifest: Manifest, ending: string): string {
 }
 
 /**
- * Compares what the player loads before its first item, and each part loaded
- * later, with their budgets.
+ * Compares what the player whose bundle is in `directory` loads before its
+ * first item, and each part loaded later, with their budgets, and adds what
+ * exceeds one to `findings`.
  */
-function checkPlayer(): void {
-  const manifest = bundleManifest(PLAYER);
+export function checkPlayer(directory: URL, findings: Finding[]): void {
+  const compare = comparison(directory, findings);
+  const manifest = bundleManifest(directory);
   const size = (keys: Iterable<string>) =>
-    compressedSize(PLAYER, manifest, keys, (file) =>
+    compressedSize(directory, manifest, keys, (file) =>
       gzipSync(file, { level: 9 }),
     );
   const initial = initialChunks(manifest);
@@ -197,24 +227,35 @@ function checkPlayer(): void {
     Object.values(manifest).flatMap((found) => found.dynamicImports ?? []),
   );
   if (parts.size === 0) {
-    failures.push("the player loads no part later");
+    findings.push({
+      place: placeOf(directory),
+      message: "the player loads no part later",
+    });
   }
+  let sum = 0;
   for (const part of parts) {
-    const loaded = [...staticImportClosure(manifest, part)].filter(
-      (key) => !initial.has(key),
+    const loaded = size(
+      [...staticImportClosure(manifest, part)].filter(
+        (key) => !initial.has(key),
+      ),
     );
+    const isFont = part.endsWith(`/${FORMULA_FONT.name}`);
     compare(
       `the part ${part}`,
-      size(loaded),
-      part.endsWith(`/${FORMULA_FONT.name}`)
-        ? FORMULA_FONT.budgetBytes
-        : PART_BUDGET_BYTES,
+      loaded,
+      isFont ? FORMULA_FONT.budgetBytes : PART_BUDGET_BYTES,
     );
+    sum += isFont ? 0 : loaded;
   }
+  compare("the sum of the parts loaded later", sum, PARTS_BUDGET_BYTES);
 }
 
-/** Compares the first load of `checked` with its budget. */
-function checkInterface(checked: Interface): void {
+/**
+ * Compares the first load of `checked` with its budget, and adds one that
+ * exceeds it to `findings`.
+ */
+export function checkInterface(checked: Interface, findings: Finding[]): void {
+  const compare = comparison(checked.directory, findings);
   const manifest = bundleManifest(checked.directory, checked.manifest);
   const initial = initialChunks(manifest);
   const size = (keys: Iterable<string>) =>
@@ -231,11 +272,11 @@ function checkInterface(checked: Interface): void {
   );
 }
 
-checkPlayer();
-for (const checked of INTERFACES) {
-  checkInterface(checked);
+if (import.meta.main) {
+  const findings: Finding[] = [];
+  checkPlayer(PLAYER, findings);
+  for (const checked of INTERFACES) {
+    checkInterface(checked, findings);
+  }
+  report(findings);
 }
-for (const failure of failures) {
-  console.error(failure);
-}
-process.exit(failures.length === 0 ? 0 : 1);

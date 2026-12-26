@@ -116,11 +116,11 @@ impl TestSession {
         })
     }
 
-    /// The number of the last question of the candidate's test part, where
-    /// nothing ahead can change it: `None` while an adaptive section of the
-    /// part may present another item, while a pre-condition or a branch rule
-    /// ahead in a part navigated in linear mode may pass one over, and where
-    /// the session stands at no item.
+    /// The number of the last question of the candidate's test part or, where
+    /// the part asks none, of the last before it, 0 where there is none.
+    /// `None` while an adaptive section of the part may present another item,
+    /// while a pre-condition or a branch rule ahead in a part navigated in
+    /// linear mode may pass one over, and where the session stands at no item.
     #[must_use]
     pub fn last_question_number(&self, content: &TestContent) -> Option<usize> {
         self.position(content)?;

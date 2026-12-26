@@ -353,7 +353,7 @@
               }
             ],
             "demands": ["audio-repeats-then-moves-on"],
-            "note": "The demonstration goes on to the next question 7 seconds after the recording ends."
+            "note": "The demonstration goes on to the next question 7 seconds after the recording ends: 27 seconds with the 20 of the recording of the reference simulation."
           },
           "questionKinds": [
             {

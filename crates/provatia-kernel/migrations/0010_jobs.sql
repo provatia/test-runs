@@ -1,8 +1,8 @@
 -- Bulk jobs: work over many rows that a client's request starts and a
 -- worker finishes in the background.
 
--- A bulk job: an erasure, which removes the attempts whose `removal` names
--- it; a delivery's deletion, which removes the delivery whose `removal`
+-- A bulk job: an erasure, which removes the attempts whose `removal_job` names
+-- it; a delivery's deletion, which removes the delivery whose `removal_job`
 -- names it with the delivery's attempts; or a rescoring, which re-evaluates
 -- the completed attempts of the delivery whose `rescoring_job` names it. A
 -- worker of any instance claims it for the time of its lease, works on a

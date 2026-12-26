@@ -2,17 +2,24 @@
 //! against a kernel, whose result gains a revision, at once or once the queue
 //! has sent it the correction.
 
-use provatia_kernel_client::RoleView;
+use std::time::Duration;
+
+use provatia_kernel_client::{ResultStatus, RoleView};
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
+use reqwest::header::LOCATION;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::{Answer, SendChecked};
+use crate::marking::essay_scored_for;
 use crate::marking_races::unheard;
-use crate::rescoring::rescore_essay;
-use crate::support::{Published, essay_package, essays_written_through, the_attempt};
-use crate::two_markers::send_due;
+use crate::rescoring::{rescore_essay, rescore_with};
+use crate::support::{
+    Published, essay_package, essay_worth, essays_written_through, the_attempt, with_document,
+    within,
+};
+use crate::two_markers::{result, send_due, state, take_and_mark};
 
 /// An examination of one written essay, which two markers mark, of whom
 /// the first `markers` have marked 3, with the identifier of the response
@@ -25,15 +32,24 @@ struct Marked {
 
 impl Marked {
     async fn new(markers: usize) -> Self {
-        Self::through(provatia_kernel_testing::kernel_url().as_str(), markers).await
+        Self::of(&essay_package(), markers).await
     }
 
     /// As [`Self::new`], on an instance that reaches the kernel at
     /// `kernel_url`, as through a proxy.
     async fn through(kernel_url: &str, markers: usize) -> Self {
+        Self::written(kernel_url, &essay_package(), markers).await
+    }
+
+    /// As [`Self::new`], of the essay package `files`.
+    async fn of(files: &[(String, Vec<u8>)], markers: usize) -> Self {
+        let kernel_url = provatia_kernel_testing::kernel_url();
+        Self::written(kernel_url.as_str(), files, markers).await
+    }
+
+    async fn written(kernel_url: &str, files: &[(String, Vec<u8>)], markers: usize) -> Self {
         let marking = json!({ "markers": 2, "tolerance": 0, "resolution": "higher" });
-        let content = (&essay_package()[..], 1);
-        let published = essays_written_through(kernel_url, content, &marking).await;
+        let published = essays_written_through(kernel_url, (files, 1), &marking).await;
         let administrator = published
             .staff_session("dewi@example.org", &[Role::Administrator])
             .await;
@@ -59,13 +75,10 @@ impl Marked {
     /// The answer to the administrator's correction of `SCORE` to `value`
     /// for `reason`.
     async fn correct(&self, value: &Value, reason: &str) -> Answer {
+        let correction = json!({ "outcome": "SCORE", "value": value, "reason": reason });
         self.published
             .instance
-            .post(
-                &format!("/v1/responses/{}/corrections", self.response),
-                &self.administrator,
-                &json!({ "outcome": "SCORE", "value": value, "reason": reason }),
-            )
+            .correct(&self.response, &self.administrator, &correction)
             .await
     }
 
@@ -158,14 +171,15 @@ async fn a_result_names_the_response_whose_marks_name_their_markers() {
     let given: Vec<&Value> = marks["marks"].as_array().expect("marks").iter().collect();
     assert_eq!(given.len(), 2);
     for mark in &given {
-        assert!(text(&mark["marker"]).starts_with("stf_"), "{mark}");
-        assert!(mark["recorded_at"].is_string(), "{mark}");
+        assert!(text(&mark["marked_by"]).starts_with("stf_"), "{mark}");
+        assert!(mark["marked_at"].is_string(), "{mark}");
         assert_eq!(mark["values"], json!({ "SCORE": 3.0 }));
     }
-    assert_ne!(given[0]["marker"], given[1]["marker"]);
+    assert_ne!(given[0]["marked_by"], given[1]["marked_by"]);
 }
 
 /// platform/marking#Appeal upheld
+/// services/api-conventions#Location of what a request created
 #[tokio::test]
 async fn a_correction_revises_the_result_and_leaves_both_marks_as_they_were() {
     let marked = Marked::new(2).await;
@@ -184,6 +198,8 @@ async fn a_correction_revises_the_result_and_leaves_both_marks_as_they_were() {
         "{}",
         corrected.text()
     );
+    let marks_at = format!("/v1/responses/{}/marks", marked.response);
+    assert_eq!(corrected.headers()[LOCATION], marks_at);
     let corrected: Value = corrected.json();
     assert_eq!(corrected["outcome"], "SCORE");
     assert_eq!(corrected["value"], json!(4.0));
@@ -200,6 +216,52 @@ async fn a_correction_revises_the_result_and_leaves_both_marks_as_they_were() {
     assert_eq!(given, [&json!(3.0), &json!(3.0)]);
     assert_eq!(marks["corrections"], json!([corrected]));
     assert_eq!(marked.recorded().await, one_by_dewi());
+}
+
+/// platform/results#Two people correct one score
+#[tokio::test]
+async fn a_correction_made_on_marks_that_a_colleague_corrected_since_is_refused() {
+    let marked = Marked::new(2).await;
+    let instance = &marked.published.instance;
+    let colleague = marked
+        .published
+        .staff_session("citra@example.org", &[Role::Administrator])
+        .await;
+    let me = instance.read("/v1/me", &colleague).await;
+    let marks = format!("/v1/responses/{}/marks", marked.response);
+    let read = instance.tag_of(&marks, &marked.administrator).await;
+    assert_eq!(read, instance.tag_of(&marks, &colleague).await);
+    let corrections = format!("/v1/responses/{}/corrections", marked.response);
+    let correct = async |session: &str, tag: Option<&str>, value: u8, reason: &str| {
+        let correction = json!({ "outcome": "SCORE", "value": value, "reason": reason });
+        let request = (Method::POST, corrections.as_str());
+        instance
+            .replace_score(request, session, tag, &correction)
+            .await
+    };
+
+    let first = correct(&colleague, read.as_deref(), 4, UPHELD).await;
+    let second = correct(&marked.administrator, read.as_deref(), 5, "Added up").await;
+    let without = correct(&marked.administrator, None, 5, "Added up").await;
+
+    assert_eq!(first.status(), StatusCode::CREATED, "{}", first.text());
+    assert_eq!(second.status(), StatusCode::PRECONDITION_FAILED);
+    assert_eq!(second.json::<Value>()["code"], "precondition_failed");
+    assert_eq!(without.status(), StatusCode::PRECONDITION_REQUIRED);
+    assert_eq!(without.json::<Value>()["code"], "precondition_required");
+    assert_eq!(marked.result().await, (3, Some(4.0)));
+    let given = marked.marks().await["corrections"].clone();
+    assert_eq!(given.as_array().map(Vec::len), Some(1), "{given}");
+    assert_eq!(given[0]["corrected_by"], me["id"]);
+    assert_eq!(given[0]["reason"], UPHELD);
+    let once_read = marked.correct(&json!(5), "Added up").await;
+    assert_eq!(
+        once_read.status(),
+        StatusCode::CREATED,
+        "{}",
+        once_read.text()
+    );
+    assert_eq!(marked.result().await, (4, Some(5.0)));
 }
 
 /// platform/marking#Kernel gone once a correction is recorded
@@ -255,13 +317,179 @@ async fn a_correction_the_kernel_refuses_is_kept_with_why_and_leaves_the_score()
     assert_eq!(marked.result().await.1, Some(4.0));
 }
 
+/// platform/marking#Refused correction that a later version allows
+#[tokio::test]
+async fn a_correction_refused_alone_stays_so_as_the_marks_and_another_count_again() {
+    let files = |maximum: u32| {
+        let files = essay_scored_for(&["STYLE".to_owned()]);
+        with_document(&files, "items/essay.xml", |essay| {
+            let maximum = format!(r#"normal-maximum="{maximum}""#);
+            essay.replace(r#"normal-maximum="5""#, &maximum)
+        })
+    };
+    let proxy = RecordingProxy::start().await;
+    let marking = json!({ "markers": 1 });
+    let published = essays_written_through(proxy.url().as_str(), (&files(5), 1), &marking).await;
+    let ani = published
+        .staff_session("ani@example.org", &[Role::Marker])
+        .await;
+    let dewi = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let taken: Value = published.take(&ani).await.json();
+    let response = text(&taken["id"]);
+    let threes = json!({ "SCORE": 3, "STYLE": 3 });
+    let given = published.mark(&ani, &response, &threes).await;
+    assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
+    let correct = async |outcome: &str, value: u32| {
+        let correction = json!({ "outcome": outcome, "value": value, "reason": UPHELD });
+        let instance = &published.instance;
+        let corrected = instance.correct(&response, &dewi, &correction).await;
+        assert_eq!(
+            corrected.status(),
+            StatusCode::CREATED,
+            "{}",
+            corrected.text()
+        );
+        corrected
+    };
+
+    unheard(&proxy, correct("SCORE", 5)).await;
+    rescore_with(&published, &dewi, &files(4), "examination-mars").await;
+    send_due(&published).await;
+    correct("STYLE", 1).await;
+    for (maximum, becomes) in [(2, "awaiting_first"), (5, "settled")] {
+        rescore_with(&published, &dewi, &files(maximum), "examination-mars").await;
+        within(Duration::from_secs(60), async || {
+            state(&published).await == becomes
+        })
+        .await;
+    }
+
+    let path = format!("/v1/responses/{response}/marks");
+    let marks = published.instance.read(&path, &dewi).await;
+    assert_eq!(
+        json!([
+            marks["corrections"][0]["refused"],
+            marks["corrections"][1]["refused"]
+        ]),
+        json!(["5 exceeds the declared maximum 4", null])
+    );
+    let essay = published
+        .kernel
+        .get_result_item(&the_attempt(&published).await, "ESSAY", RoleView::Scorer)
+        .await
+        .expect("the essay");
+    let held = |name: &str| {
+        let mut outcomes = essay.outcomes.iter();
+        let (_, value) = outcomes.find(|(outcome, _)| outcome.as_str() == name)?;
+        value.number()
+    };
+    assert_eq!([held("SCORE"), held("STYLE")], [Some(3.0), Some(1.0)]);
+}
+
+/// The two markers give 0 anew, which is what the kernel holds while it awaits
+/// a score.
+///
+/// platform/marking#Correction that a rescoring lets go
+#[tokio::test]
+async fn a_correction_that_a_rescoring_lets_go_takes_the_marks_it_replaced_with_it() {
+    let marked = Marked::new(2).await;
+    let published = &marked.published;
+    let upheld = marked.correct(&json!(5), UPHELD).await;
+    assert_eq!(upheld.status(), StatusCode::CREATED);
+
+    rescore_essay(published, &marked.administrator, 4).await;
+
+    within(Duration::from_secs(60), async || {
+        marked.marks().await["state"] == "awaiting_first"
+    })
+    .await;
+    let given = marked.marks().await;
+    let refused = json!("5 exceeds the declared maximum 4");
+    assert_eq!(
+        [
+            &given["marks"][0]["refused"],
+            &given["marks"][1]["refused"],
+            &given["corrections"][0]["refused"],
+        ],
+        [&refused; 3]
+    );
+    let early = marked.correct(&json!(4), UPHELD).await;
+    assert_eq!(early.json::<Value>()["code"], "response_not_settled");
+    for email_address in ["citra@example.org", "eka@example.org"] {
+        let session = published
+            .staff_session(email_address, &[Role::Marker])
+            .await;
+        let anew = take_and_mark(published, &session, &json!(0)).await;
+        assert_eq!(anew.status(), StatusCode::CREATED, "{}", anew.text());
+    }
+    assert_eq!(marked.marks().await["state"], "settled");
+    let (status, _, score) = result(published).await;
+    assert_eq!((status, score), (ResultStatus::Final, Some(0.0)));
+}
+
+/// platform/marking#Score below 0
+#[tokio::test]
+async fn a_mark_and_a_correction_below_0_are_refused_where_no_minimum_is_declared() {
+    let files = with_document(&essay_package(), "items/essay.xml", |essay| {
+        let declared = r#"normal-minimum="0""#;
+        assert!(essay.contains(declared), "the essay holds {declared}");
+        essay.replace(declared, "")
+    });
+    let marked = Marked::of(&files, 1).await;
+    let published = &marked.published;
+    let citra = published
+        .staff_session("citra@example.org", &[Role::Marker])
+        .await;
+    let taken: Value = published.take(&citra).await.json();
+
+    let mark = published
+        .mark(&citra, &marked.response, &json!({ "SCORE": -1 }))
+        .await;
+    let settled = published
+        .mark(&citra, &marked.response, &json!({ "SCORE": 3 }))
+        .await;
+    let correction = marked.correct(&json!(-1), UPHELD).await;
+
+    assert_eq!(taken["outcomes"][0]["minimum"], 0.0, "{taken}");
+    assert_eq!(settled.json::<Value>()["state"], "settled");
+    for (refused, field) in [(mark, "/values/SCORE"), (correction, "/value")] {
+        assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            refused.json::<Value>()["errors"][0],
+            json!({ "field": field, "detail": "must be from 0 to 5" })
+        );
+    }
+}
+
+/// The files of the essay package, whose essay is worth `maximum` and prints
+/// the number that `value` gives.
+fn printing(value: &str, maximum: u32) -> Vec<(String, Vec<u8>)> {
+    let drawn = format!(
+        r#"<qti-template-declaration identifier="MOONS" cardinality="single" base-type="integer"/>
+  <qti-template-processing>
+    <qti-set-template-value identifier="MOONS">{value}</qti-set-template-value>
+  </qti-template-processing>
+  <qti-item-body>
+    <p>Mars has <qti-printed-variable identifier="MOONS"/> moons.</p>"#
+    );
+    with_document(&essay_worth(maximum), "items/essay.xml", |essay| {
+        essay.replace("<qti-item-body>", &drawn)
+    })
+}
+
 /// platform/marking#Correction of an essay that a rescoring left out
 #[tokio::test]
 async fn a_score_that_a_rescoring_left_out_is_corrected_within_the_range_that_gave_it() {
-    let marked = Marked::new(2).await;
-    let upheld = marked.correct(&json!(5), UPHELD).await;
-    assert_eq!(upheld.status(), StatusCode::CREATED);
-    rescore_essay(&marked.published, &marked.administrator, 4).await;
+    let drawn = printing(r#"<qti-random-integer min="1" max="9"/>"#, 5);
+    let marked = Marked::of(&drawn, 2).await;
+    let other = printing(
+        r#"<qti-base-value base-type="integer">10</qti-base-value>"#,
+        4,
+    );
+    let (published, administrator) = (&marked.published, &marked.administrator);
+    rescore_with(published, administrator, &other, "examination-mars").await;
 
     let corrected = marked.correct(&json!(4.5), UPHELD).await;
 
@@ -326,14 +554,11 @@ async fn a_correction_is_refused_naming_what_is_wrong_and_changes_nothing() {
         ("SCORE", json!(3), UPHELD, "/value"),
         ("SCORE", json!(4), "", "/reason"),
     ] {
+        let correction = json!({ "outcome": outcome, "value": value, "reason": reason });
         let refused = marked
             .published
             .instance
-            .post(
-                &format!("/v1/responses/{}/corrections", marked.response),
-                &marked.administrator,
-                &json!({ "outcome": outcome, "value": value, "reason": reason }),
-            )
+            .correct(&marked.response, &marked.administrator, &correction)
             .await;
 
         assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);

@@ -139,7 +139,8 @@ test("the volume of a recording that its content mutes is at 0%, and has it hear
   rangeOf(control).focus();
   await userEvent.keyboard("{ArrowUp>3/}");
   await control.updateComplete;
-  expect([media.muted, media.volume]).toEqual([false, 0.3]);
+  expect(media.muted).toBe(false);
+  expect(media.volume).toBeCloseTo(0.3);
   expect(rangeOf(control).getAttribute("aria-valuetext")).toBe("30%");
 });
 

@@ -1,17 +1,21 @@
 //! The states portable custom interactions report, kept with their item
 //! session in a stored form of their own, which carries its version.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::{AssessmentItem, Identifier};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::portable::{self, MAX_STATE_BYTES};
 use crate::api::problem::ApiError;
 
 /// The version of the stored form of [`InteractionStates`].
 const FORM_VERSION: u32 = 1;
+
+/// The longest state a portable custom interaction reports, in bytes of
+/// UTF-8: 64 KiB, which the 750 kbit/s upload of `specs/player/performance`
+/// "Reference device" sends in 0.7 seconds with every save of the item.
+pub(super) const MAX_STATE_BYTES: usize = 65_536;
 
 /// The state each portable custom interaction of an item last reported, an
 /// opaque string, by the identifier of the response it is bound to. An
@@ -55,7 +59,7 @@ impl InteractionStates {
         if form.version != FORM_VERSION {
             return Err(unusable("its interaction states are not in their form"));
         }
-        let bound = portable::bound_responses(item);
+        let bound = bound_responses(item);
         if form.states.keys().any(|response| !bound.contains(response)) {
             return Err(unusable(
                 "an interaction state is of a response no portable custom interaction is bound to",
@@ -79,6 +83,15 @@ impl InteractionStates {
 struct StoredStates {
     version: u32,
     states: BTreeMap<Identifier, String>,
+}
+
+/// The identifiers of the responses that the portable custom interactions
+/// of `item` are bound to.
+pub(super) fn bound_responses(item: &AssessmentItem) -> BTreeSet<&Identifier> {
+    item.portable_custom_interactions()
+        .into_iter()
+        .map(|interaction| &interaction.response_identifier)
+        .collect()
 }
 
 #[cfg(test)]

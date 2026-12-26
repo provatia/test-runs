@@ -1,11 +1,13 @@
 /**
- * The values of a score report as its pages show them, the report a
- * candidate prints and the lookup page alike: times in the browser's time
- * zone, named beside them, which its PDF document prints too, and what
- * staff wrote and the candidate's name in a language nobody stated, which
- * an empty `lang` says.
+ * The values of a score report as its lookup page shows them: times in the
+ * browser's time zone, named beside them, as its PDF document prints them,
+ * and what staff wrote and the candidate's name in a language nobody stated,
+ * which an empty `lang` says.
  */
-import type { CandidateOutcome } from "@provatia/platform-client";
+import type {
+  CandidateOutcome,
+  LookedUpReport,
+} from "@provatia/platform-client";
 import { html, type TemplateResult } from "lit";
 
 import type { Language } from "../locales/locale.ts";
@@ -14,18 +16,8 @@ import { SCORE_STRINGS } from "../locales/score.ts";
 import { outcomeLabel, shownValue } from "../page/outcome-value.ts";
 import { valueList } from "../page/value-list.ts";
 
-/** What a report shows, as both endpoints give it while it is issued. */
-export interface ShownReport {
-  readonly organization_name: string;
-  readonly examination_title: string;
-  readonly name: string;
-  /** The candidate's reference, which the lookup does not give. */
-  readonly reference?: string;
-  readonly entry_number: number;
-  readonly completed_at: string;
-  readonly outcomes: readonly CandidateOutcome[];
-  readonly issued_at: string;
-}
+/** A report that is issued. */
+type IssuedReport = Extract<LookedUpReport, { readonly state: "issued" }>;
 
 /** `instant` as `format` writes it, and the time zone it is written in. */
 function zoned(instant: string, format: Intl.DateTimeFormat): string {
@@ -61,12 +53,11 @@ function valueOf(
 }
 
 /**
- * The values of `report`, each under its label, in the order its pages
- * show them, and whether staff wrote the value, or it is the candidate's
- * name.
+ * The values of `report`, each under its label, in the order shown, and
+ * whether staff wrote the value, or it is the candidate's name.
  */
 function detailsOf(
-  report: ShownReport,
+  report: IssuedReport,
   language: Language,
 ): readonly (readonly [string, string, boolean])[] {
   const words = REPORT_STRINGS[language];
@@ -74,9 +65,6 @@ function detailsOf(
     [words.organization, report.organization_name, true],
     [words.examination, report.examination_title, true],
     [words.name, report.name, true],
-    ...(report.reference === undefined
-      ? []
-      : [[words.reference, report.reference, true] as const]),
     [words.entryNumber, String(report.entry_number), false],
     [words.completed, zonedDate(report.completed_at, language), false],
   ];
@@ -90,7 +78,7 @@ function written(text: string): TemplateResult {
 /** What `report` shows: its values, its outcomes, and when it was issued. */
 export function reportValues(
   language: Language,
-  report: ShownReport,
+  report: IssuedReport,
 ): TemplateResult {
   const words = REPORT_STRINGS[language];
   return html`${valueList(

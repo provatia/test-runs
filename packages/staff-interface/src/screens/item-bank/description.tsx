@@ -155,8 +155,9 @@ export function KeyRemedy({
 }
 
 /**
- * Says of a version that holds what QTI leaves to a vendor what follows from
- * it, and where each stands in the document; nothing of another version.
+ * Says of a version that holds what QTI leaves to a vendor, itself or in a
+ * question or a section document of it, what follows from it, and where each
+ * stands; nothing of another version.
  */
 export function NotRun({
   extensions,
@@ -170,9 +171,13 @@ export function NotRun({
     <Notice>
       <p>{words.cannotRun}</p>
       <ul className="staff-list">
-        {extensions.map(({ kind, line, column }) => (
-          <li key={`${String(line)}:${String(column)}`}>
-            {names[kind] ?? kind} {strings.diagnostics.place(line, column)}
+        {extensions.map(({ kind, title, line, column }, index) => (
+          <li key={index}>
+            {words.extensionAt(
+              names[kind] ?? kind,
+              strings.diagnostics.place(line, column),
+              title,
+            )}
           </li>
         ))}
       </ul>

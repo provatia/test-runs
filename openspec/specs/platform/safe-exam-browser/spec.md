@@ -185,11 +185,19 @@ The assessment platform SHALL return the quit password of an examination to a re
 - **THEN** the assessment platform refuses with 409 and the code `no_quit_password`
 
 ### Requirement: Quit link
-In an examination that requires Safe Exam Browser, the end page and the page of `specs/platform/candidate-interface` "Result at the end" SHALL offer a link to the configuration's quit address, labelled as leaving Safe Exam Browser, once nothing remains to be saved or chosen. The quit address SHALL be of the candidate interface, and SHALL answer with a page that says that the examination is over.
+In an examination that requires Safe Exam Browser, the end page and the page of `specs/platform/candidate-interface` "Result at the end" SHALL offer a link to the configuration's quit address, labelled as leaving Safe Exam Browser, once nothing remains to be saved or chosen, as SHALL the page of "Released result" there, read in Safe Exam Browser. The quit address SHALL be of the candidate interface, and SHALL answer with a page that says that the examination is over.
 
 #### Scenario: Browser left at the end
 - **WHEN** a candidate in Safe Exam Browser ends the attempt and every answer is saved
 - **THEN** the end page offers a link to the configuration's quit address
+
+#### Scenario: Browser left from the result
+- **WHEN** a candidate in Safe Exam Browser opens the review from the end page and goes back to the result, or enters the access code of a released entry
+- **THEN** the page of the result offers the link, which it does not in another browser
+
+#### Scenario: Result read in a school's own Safe Exam Browser
+- **WHEN** a candidate reads, in a Safe Exam Browser that the school has configured itself, the released result of an examination that does not require it
+- **THEN** the page offers no link that leaves the browser, which would open the quit address as a page like any other
 
 #### Scenario: Choice still open
 - **WHEN** a candidate of an examination whose candidates may cancel a result reaches the end page in Safe Exam Browser

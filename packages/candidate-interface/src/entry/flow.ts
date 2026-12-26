@@ -41,11 +41,6 @@ interface FlowOptions {
    */
   readonly loadPlayer: () => Promise<boolean>;
   /**
-   * Loads the page and the document of a score report and answers whether
-   * they have loaded, as `loadPlayer` does the player.
-   */
-  readonly loadReport: () => Promise<boolean>;
-  /**
    * Loads the steps that follow an accepted access code, once, and answers
    * them, or `undefined` where they did not load; never rejects.
    */

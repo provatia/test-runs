@@ -18,7 +18,7 @@ test("a support's parameters apply only while the support is on", async () => {
   item.supports = turnedOn(["magnification", "text-appearance"], pnp);
   await item.updateComplete;
   expect(getComputedStyle(item).zoom).toBe("2");
-  expect(getComputedStyle(item).letterSpacing).toBe("2.66667px");
+  expect(getComputedStyle(item).letterSpacing).toMatch(/^2\.6+7px$/);
 });
 
 /** player/accessibility#Support turned off again */

@@ -59,7 +59,7 @@ A document that violates the profile is refused with 422 and `invalid_request`, 
 
 ## Access needs
 
-`access_needs` states the needs of the PNP document without its XML, for those a candidate is given in an attempt. A change of it replaces them whole, and is written into the document, whose other statements stay: `other_needs` names them, in `stated` and `prohibited`, without their values. It is refused beside a `pnp_document`:
+`access_needs` states the needs of the PNP document without its XML, for those a candidate is given in an attempt. A change leaves the needs it omits as they are, and `{"access_needs": {"more_time": null}}` removes the additional testing time. A `more_time` of another `kind` takes the place of the one held. One without a `kind` changes the number of the kind held, so `{"minutes": 30}` is refused for a candidate who has a `multiplier`. It is written into the document, whose other statements stay: `other_needs` names them, in `stated` and `prohibited`, without their values. It is refused beside a `pnp_document`:
 
 ```sh
 needs='{"more_time": {"kind": "multiplier", "multiplier": 1.5}, "breaks": true, "interface_languages": [], "active": [{"support": "text-appearance", "font_size": 24}], "offered": [{"support": "line-reader"}]}'
@@ -89,7 +89,7 @@ change "$PROVATIA_PLATFORM_URL/v1/organization" --data '{"photo_retention_days":
 { "photo_retention_days": 365 }
 ```
 
-`PUT /v1/candidate-records/{record}/photo`, with `candidates:write`, takes a JPEG or a PNG of at most 10 MiB and 10,000 pixels on a side, as `image/jpeg` or `image/png`, and answers with the record, whose `has_photo` is then true. It stores, in the place of an earlier photo, a JPEG of at most 400 pixels on its longer side, turned as the file's orientation says, and holding none of the file's metadata, such as where it was taken, sealed under the key of `PROVATIA_PLATFORM_SECRET_KEY`. Another file is refused with 422 and `invalid_request`, naming `photo`, and the record keeps its earlier photo; in an organisation that holds no photos, the request is refused with 409 and `photos_off`:
+`PUT /v1/candidate-records/{record}/photo`, with `candidates:write`, takes a JPEG or a PNG of at most 10 MiB and 10,000 pixels on a side, as `image/jpeg` or `image/png`, and answers with the record, whose `has_photo` is then true. It stores, in the place of an earlier photo, whoever stored that, a JPEG of at most 400 pixels on its longer side, turned as the file's orientation says, and holding none of the file's metadata, such as where it was taken, sealed under the key of `PROVATIA_PLATFORM_SECRET_KEY`. Another file is refused with 422 and `invalid_request`, naming `photo`, and the record keeps its earlier photo; in an organisation that holds no photos, the request is refused with 409 and `photos_off`:
 
 ```sh
 citra_id=$(jq --raw-output '.id' <<<"$citra")
@@ -113,6 +113,8 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$photo_check/entries/$photo_entry/
 ```text
 image/jpeg
 ```
+
+To a request with `admission:write`, `has_photo` says whether there is one, so that none is asked for in vain: of an entry that waits, where it is [observed](invigilation.md#observing-an-examination), and beside each [access code](examinations.md#access-codes) disclosed.
 
 `DELETE /v1/candidate-records/{record}/photo`, with `candidates:write`, removes the photo, as at the candidate's request, and leaves the record otherwise as it was. Storing and removing a photo are recorded as `candidate.store_photo` and `candidate.remove_photo`.
 

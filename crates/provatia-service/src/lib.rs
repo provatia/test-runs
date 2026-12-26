@@ -21,7 +21,7 @@ pub mod telemetry;
 pub mod transactions;
 mod unread_body;
 
-pub use background::Background;
+pub use background::{Background, LONGEST_RETRY_WAIT};
 pub use command::{RefusalError, read_secret_line, refused_if, run_command};
 pub use configuration::{
     ConfigurationError, ConfigurationFailure, Configured, DatabaseUrl, Variables,
@@ -29,7 +29,8 @@ pub use configuration::{
 };
 pub(crate) use database::DATABASE_CONNECT_TIMEOUT;
 pub use database::{
-    connect_options, is_database_unavailable, open_pool, pool_attributes, pool_options, within,
+    connect_options, is_database_unavailable, lift_statement_timeout, open_pool, pool_attributes,
+    pool_options, within,
 };
 pub use process::{Process, ProcessStartError, Service, app};
 pub use serve::{ListenError, SHUTDOWN, Shutdown, TERMINATION_PERIOD};

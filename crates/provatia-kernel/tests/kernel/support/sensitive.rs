@@ -67,7 +67,6 @@ impl Sensitive {
         lock(&self.addresses).push(address);
     }
 
-    /// The registered texts.
     pub(crate) fn texts(&self) -> Texts {
         Arc::clone(&self.texts)
     }

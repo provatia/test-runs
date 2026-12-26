@@ -108,8 +108,11 @@ fn rows_scanned(node: &Value) -> u64 {
     let below: u64 = node["Plans"]
         .as_array()
         .map_or(0, |plans| plans.iter().map(rows_scanned).sum());
-    // The counts are whole numbers of rows.
-    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a count of rows, whole and not negative"
+    )]
     let own = own as u64;
     own + below
 }

@@ -27,7 +27,8 @@ export function webkit() {
 
 /**
  * The `browser` option of a Vitest project whose tests run in headless
- * Chromium, Firefox, and WebKit, which each draw mathematics their own way.
+ * Chromium, Firefox, and WebKit. What asks for Chromium's protocol takes it
+ * from `chromium-protocol.ts`, which leaves the others out.
  */
 export function everyEngine() {
   return {

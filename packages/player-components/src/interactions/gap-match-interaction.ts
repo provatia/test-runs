@@ -75,7 +75,7 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
     );
     this.#choices = new Map(
       choices
-        .map((choice) => associable(choice))
+        .map((choice) => associable(this, choice))
         .map((choice) => [choice.identifier, choice]),
     );
     const gaps = new Map(
@@ -153,7 +153,7 @@ class ProvatiaGapMatchInteraction extends InteractionElement {
     shown.setAttribute("role", "button");
     shown.tabIndex = 0;
     const gap = {
-      ...associable(element),
+      ...associable(this, element),
       matchMax: 1,
       shown,
       isNamed:

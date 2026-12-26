@@ -8,7 +8,7 @@ import {
 import { signIn } from "@provatia/platform-testing/staff-screens";
 import { staffSessionCookie } from "@provatia/platform-testing/staff-session";
 
-import { ENGLISH } from "../../src/locales/english.ts";
+import { ENGLISH as ACCOUNT } from "../../src/locales/account/english.ts";
 import {
   DISPLAY_NAME,
   handsOn,
@@ -99,7 +99,7 @@ test("one's own staff sessions are listed with their browsers, and ended one by 
   const enrolled = await administrator();
   await staffSessionCookie(baseURL ?? "", enrolled);
   await signIn(page, enrolled, stepAt(Date.now()));
-  const words = ENGLISH.ownSessions;
+  const words = ACCOUNT.ownSessions;
   await page.goto("/account");
   const rows = page
     .getByRole("list", { name: words.heading })

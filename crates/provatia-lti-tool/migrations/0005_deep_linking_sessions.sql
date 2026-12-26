@@ -5,7 +5,7 @@
 -- its picker's URL, with where its response goes, the data it returns, and
 -- the language of its user's pages; and, once its user has chosen, the deep
 -- link the response returned, which a repeated choice returns again. The tool
--- deletes the expired rows as it looks for new registrations.
+-- deletes the expired rows once a minute.
 CREATE TABLE deep_linking_sessions (
     session_id      text        PRIMARY KEY,
     registration_id bigint      NOT NULL,

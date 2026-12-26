@@ -1,4 +1,9 @@
-import type { ExaminationInFull, Scope, Test } from "@provatia/platform-client";
+import type {
+  CohortScore,
+  ExaminationInFull,
+  Scope,
+  Test,
+} from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -7,6 +12,7 @@ import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { ChangeExamination } from "../../../../src/screens/examinations/change.tsx";
 import { NewExamination } from "../../../../src/screens/examinations/new.tsx";
+import { Publication } from "../../../../src/screens/examinations/publication.tsx";
 import { FixedByPublication } from "../../../../src/screens/examinations/settings/fixed.tsx";
 import {
   labelledOutcomes,
@@ -22,6 +28,8 @@ import {
   drawn,
   heldAnswer,
   press,
+  refused,
+  shownButton,
   showScreen,
 } from "../../../support.tsx";
 import { DRAFT, refusal } from "./support.ts";
@@ -41,7 +49,11 @@ const SIMAK: Test = {
   timed_units: [],
   candidate_needs: { parts: [], scores: [] },
   device_check: "none",
+  shows_solutions: true,
 };
+
+/** The same, whose author lets no solution be shown. */
+const UNSOLVED: Test = { ...SIMAK, shows_solutions: false };
 
 /**
  * The settings screen of `examination`, of the test `held`, shown to a staff
@@ -159,7 +171,10 @@ test("a new examination takes nothing while it is created and its group is enter
   window.history.replaceState(null, "", "/examinations/new?test=tst_1");
   onTestFinished(() => window.history.replaceState(null, "", "/"));
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   await expect.poll(() => host.querySelector("form") === null).toBe(false);
   press(buttonOf(host, WORDS.whom));
@@ -478,7 +493,10 @@ test("an examination whose creation was not answered is changed, and not created
   window.history.replaceState(null, "", "/examinations/new?test=tst_2");
   onTestFinished(() => window.history.replaceState(null, "", "/"));
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   await expect.poll(() => host.querySelector("form") === null).toBe(false);
   press(buttonOf(host, WORDS.whom));
@@ -565,7 +583,10 @@ async function pick(host: HTMLElement, label: string): Promise<void> {
 /** platform/staff-interface/examinations#Practice examination of an invigilator */
 test("an invigilator has the results of a practice examination released as each ends, until it is one no more", async () => {
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   expect(host.textContent).toContain(WORDS.releasedForPractice);
 
@@ -632,6 +653,83 @@ test("the solutions are offered with a result seen at once alone, with who may l
   expect(host.textContent).not.toContain(WORDS.solutionsTold);
 });
 
+/** platform/staff-interface/results#Test that does not allow its solutions */
+test("the settings say that candidates see no solutions where the test shows none, and only where they were to see them", async () => {
+  // What is not saved here stays in the browser by the identifier.
+  const draft = { ...DRAFT, id: "exm_4" };
+  const shown = await settingsShown(["examinations:write"], draft);
+  expect(shown.textContent).not.toContain(WORDS.noSolutions);
+  const host = await settingsShown(["examinations:write"], draft, UNSOLVED);
+  expect(host.textContent).toContain(
+    `${WORDS.noSolutions} ${WORDS.toShowSolutions}`,
+  );
+
+  const field = [...host.querySelectorAll("select")].find(
+    ({ labels }) => labels[0]?.textContent === WORDS.candidatesRead,
+  );
+  await userEvent.selectOptions(field ?? host, "score_and_responses");
+  expect(host.textContent).not.toContain(WORDS.noSolutions);
+});
+
+/** platform/staff-interface/results#Published examination whose test allows no solutions */
+test.for(["published", "closed"] as const)(
+  "the settings of a %s examination whose test shows no solutions say so, and neither when candidates see them nor how they would",
+  async (state) => {
+    const host = await settingsShown(
+      ["examinations:write"],
+      { ...DRAFT, id: `exm_${state}`, state },
+      UNSOLVED,
+    );
+    expect(host.textContent).toContain(WORDS.noSolutions);
+    expect(host.textContent).not.toContain(WORDS.toShowSolutions);
+    expect(host.textContent).not.toContain(WORDS.solutionsShown);
+  },
+);
+
+/** platform/staff-interface/results#Last look before solutions that nobody would see */
+test("a draft is published once its page says whether its test shows the solutions that candidates are to see, and when they see them only where it does", async () => {
+  const time = `${WORDS.solutionsShown}: ${WORDS.solutionsWhen.at_completion}`;
+  const publish = WORDS.publish(DRAFT.entries);
+  const page = (examination: ExaminationInFull) =>
+    showScreen(
+      <Publication examination={examination} onPublished={() => undefined} />,
+    ).host;
+  const reading = heldAnswer();
+  const asked = answerRequests(() => reading.answer);
+  const host = page(DRAFT);
+  expect(asked()).toEqual(["/v1/tests/tst_1?version=1"]);
+  expect(host.querySelector("button")).toBeNull();
+
+  await reading.give(UNSOLVED);
+
+  await shownButton(host, publish);
+  expect(host.textContent).not.toContain(time);
+  const [before] = host.textContent.split(publish);
+  expect(before).toContain(`${WORDS.noSolutions} ${WORDS.toShowSolutions}`);
+
+  answerRequests(() => SIMAK);
+  const shown = page(DRAFT);
+  await shownButton(shown, publish);
+  expect(shown.textContent).toContain(time);
+  expect(shown.textContent).not.toContain(WORDS.noSolutions);
+});
+
+test("a draft whose candidates see no solutions, or whose test is not read, is published without what the test says", async () => {
+  const publish = WORDS.publish(DRAFT.entries);
+  const asked = answerRequests(() =>
+    Response.json(...refusal(503, "kernel_unavailable")),
+  );
+  const page = (examination: ExaminationInFull) =>
+    showScreen(
+      <Publication examination={examination} onPublished={() => undefined} />,
+    ).host;
+  await shownButton(page({ ...DRAFT, candidates_read: "score" }), publish);
+  expect(asked()).toEqual([]);
+
+  await shownButton(page(DRAFT), publish);
+  expect(asked()).toHaveLength(1);
+});
+
 test("who may neither release results nor read the content adds no solutions to a published practice examination", async () => {
   const practice: ExaminationInFull = {
     ...DRAFT,
@@ -679,8 +777,22 @@ test("what candidates read, the rank, and the cohort scores stay once a result i
   expect(() => buttonOf(host, WORDS.removeRankOutcome("SCORE"))).toThrow();
 });
 
-/** platform/staff-interface/questions#Fifth score of a rank */
-/** platform/staff-interface/questions#Every score of the test in the rank */
+/** platform/staff-interface/results#Make-up of an examination with a standardised score */
+test("the settings say whom standardised scores compare, where the examination has one", async () => {
+  const shown = async (method: "standardised" | "irt_2pl") => {
+    const host = await settingsShown(["content:read", "examinations:write"], {
+      ...DRAFT,
+      cohort_scores: [{ method } as CohortScore],
+    });
+    return host.textContent;
+  };
+
+  expect(await shown("standardised")).toContain(WORDS.standardisedCompare);
+  expect(await shown("irt_2pl")).not.toContain(WORDS.standardisedCompare);
+});
+
+/** platform/staff-interface/examinations#Fifth score of a rank */
+/** platform/staff-interface/examinations#Every score of the test in the rank */
 test.for([
   [6, 5, WORDS.rules["/rank/outcomes"]],
   [2, 2, WORDS.rankHasAll],
@@ -720,6 +832,19 @@ test.for([
     press(button);
     await drawn();
     expect(host.querySelectorAll(".staff-entry")).toHaveLength(taken);
+
+    press(buttonOf(host, WORDS.removeRankOutcome("S1")));
+    const removals = () =>
+      [...host.querySelectorAll(".staff-entry button")]
+        .map(({ textContent }) => textContent)
+        .filter((text) => text.startsWith(WORDS.removeRankOutcome("")));
+    await expect
+      .poll(removals)
+      .toEqual(
+        Array.from({ length: taken - 1 }, (_, index) =>
+          WORDS.removeRankOutcome(`S${String(index + 2)}`),
+        ),
+      );
   },
 );
 
@@ -811,7 +936,10 @@ test("another version of the test leaves the settings as they stand until it is 
   window.history.replaceState(null, "", "/examinations/new?test=tst_1");
   onTestFinished(() => window.history.replaceState(null, "", "/"));
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   await expect.poll(() => host.querySelector("summary")).not.toBeNull();
   await userEvent.click(host.querySelector("summary") ?? host);
@@ -832,7 +960,11 @@ test.for([
   ],
   [
     "of a new one like it",
-    <NewExamination key="" scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      key=""
+      scopes={["examinations:write"]}
+    />,
   ],
 ] as const)(
   "the settings %s are shown once the version it offers is read, and with what depends on it",
@@ -997,6 +1129,16 @@ test("a draft taken in Safe Exam Browser offers its configuration to save before
   expect(host.querySelector("textarea")?.value).toBe("");
 });
 
+test("a configuration of Safe Exam Browser saved too early says from when it can be", async () => {
+  const draft: ExaminationInFull = { ...DRAFT, safe_exam_browser: true };
+  const host = await settingsShown(["examinations:write"], draft);
+  answerRequests(() => refused(409, "configuration_not_served"));
+  press(buttonOf(host, WORDS.saveConfiguration));
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBe(WORDS.configurationRule);
+});
+
 test("the settings of a draft in Safe Exam Browser offer its quit password to a role that invigilates alone", async () => {
   const draft: ExaminationInFull = {
     ...DRAFT,
@@ -1091,7 +1233,9 @@ test("the creation of an examination offers every setting that its settings do, 
     "results:release",
   ] as const;
   const settings = groups(await settingsShown(scopes));
-  const { host, show } = showScreen(<NewExamination scopes={scopes} />);
+  const { host, show } = showScreen(
+    <NewExamination onMeChanged={() => undefined} scopes={scopes} />,
+  );
   expect(settings).toContain(WORDS.results);
   expect(groups(host)).toEqual(
     settings.filter((title) => title !== WORDS.cohortScores),
@@ -1101,7 +1245,12 @@ test("the creation of an examination offers every setting that its settings do, 
   expect(host.textContent).not.toContain(WORDS.candidatesRead);
 
   show(null);
-  show(<NewExamination scopes={["examinations:write"]} />);
+  show(
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
+  );
   expect(radios(host)).not.toContain(WORDS.releasedWhen.at_completion);
   expect(host.textContent).toContain(WORDS.releasedByReleasers);
 });
@@ -1287,6 +1436,7 @@ test("before its publication, a draft names each setting that then stays, and wh
   const { host, show } = showScreen(
     <FixedByPublication
       examination={{ ...DRAFT, test_title: "SIMAK UI", test_version: 2 }}
+      test={SIMAK}
     />,
   );
   const lines = () =>
@@ -1318,6 +1468,7 @@ test("before its publication, a draft names each setting that then stays, and wh
         time_warning_minutes: 10,
         marking: { markers: 2, tolerance: 1, resolution: "mean" },
       }}
+      test={undefined}
     />,
   );
   // The title of the test is absent where the kernel did not answer with it.
@@ -1383,7 +1534,10 @@ test("another examination like one has its settings and neither its title nor it
 /** platform/staff-interface/examinations#Practice test open for months */
 test("an examination is open until the end of a last day, which stays as its opening moves", async () => {
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   const blank = (index: number) => {
     const blanks = host.querySelectorAll(".staff-sentence .staff-blank");
@@ -1393,32 +1547,34 @@ test("an examination is open until the end of a last day, which stays as its ope
     }
     return button;
   };
-  const enter = async (at: number, field: string, value: string) => {
+  const enter = async (
+    at: number,
+    field: string,
+    date: readonly [day: string, month: string, year: string],
+  ) => {
     press(blank(at));
     await drawn();
-    const input = [...document.querySelectorAll("label")]
-      .find(({ textContent }) => textContent === field)
-      ?.querySelector("input");
-    if (input == null) {
+    const inputs = [...document.querySelectorAll("fieldset")]
+      .find((each) => each.querySelector("legend")?.textContent === field)
+      ?.querySelectorAll("input");
+    if (inputs === undefined) {
       throw new Error(`the blank has the field ${field}`);
     }
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value",
-    )?.set?.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    await drawn();
-    press(blank(at));
+    for (const [index, input] of [...inputs].entries()) {
+      await userEvent.fill(input, date[index] ?? "");
+    }
+    // Closed, the popover gives the focus back, and the date counts.
+    await userEvent.keyboard("{Escape}");
     await drawn();
   };
   expect(blank(4).textContent).toBe("for 3 hours");
   const year = String(new Date().getFullYear() + 1);
-  await enter(4, WORDS.lastDay, `${year}-06-30`);
+  await enter(4, WORDS.lastDay, ["30", "6", year]);
   const until = blank(4).textContent;
   expect(until).toMatch(/^until \w{3},? .*30.*23:59$/);
-  await enter(2, WORDS.anotherDay, `${year}-02-02`);
+  await enter(2, WORDS.anotherDay, ["2", "2", year]);
   expect(blank(4).textContent).toBe(until);
   // No last day before the opening is taken.
-  await enter(4, WORDS.lastDay, `${year}-02-01`);
+  await enter(4, WORDS.lastDay, ["1", "2", year]);
   expect(blank(4).textContent).toBe(until);
 });

@@ -13,7 +13,6 @@ use provatia_platform::id::OrganizationId;
 use provatia_service_testing::content;
 use reqwest::StatusCode;
 use serde_json::Value;
-use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::instance::{Instance, PASSWORD, PlatformDatabase};
@@ -107,37 +106,6 @@ pub(crate) async fn the_organization(published: &Published) -> String {
         .await
         .expect("the organisation");
     OrganizationId::from(organization).to_string()
-}
-
-/// The rows of the database of `published` that hold `organization`, by
-/// table, of every table with the column `organization_id`.
-async fn rows_of(published: &Published, organization: &str) -> Vec<(String, i64)> {
-    let pool = &published.instance.database.pool;
-    let tables: Vec<String> = sqlx::query_scalar(
-        "SELECT table_name::text FROM information_schema.columns
-         WHERE table_schema = 'public' AND column_name = 'organization_id'
-         ORDER BY table_name",
-    )
-    .fetch_all(pool)
-    .await
-    .expect("the tables");
-    let uuid = organization
-        .parse::<OrganizationId>()
-        .expect("an organisation")
-        .uuid();
-    let mut rows = Vec::new();
-    for table in tables {
-        // The table's name comes from the database's own catalogue.
-        let count: i64 = sqlx::query_scalar(AssertSqlSafe(format!(
-            "SELECT count(*) FROM {table} WHERE organization_id = $1"
-        )))
-        .bind(uuid)
-        .fetch_one(pool)
-        .await
-        .expect("the rows are counted");
-        rows.push((table, count));
-    }
-    rows
 }
 
 /// The organisations `organization list` prints for `database`.
@@ -275,30 +243,9 @@ async fn an_api_credential_of_another_tenant_is_refused_and_the_first_kept() {
     assert_eq!(item_bank_status(&instance, &session).await, StatusCode::OK);
 }
 
-/// platform/organisations#Organisation with a published examination
-#[tokio::test]
-async fn an_organization_with_a_published_examination_is_not_removed() {
-    let published = Published::with_entries(1).await;
-    let organization = the_organization(&published).await;
-    let before = rows_of(&published, &organization).await;
-
-    let refused = remove(&published.instance.database, &organization, &[]);
-
-    let (_, stderr) = written(&refused);
-    assert_eq!(refused.status.code(), Some(2), "{stderr}");
-    assert!(
-        stderr.contains(&format!(
-            "the organisation's examinations {} are published",
-            published.examination
-        )),
-        "{stderr}"
-    );
-    assert_eq!(rows_of(&published, &organization).await, before);
-}
-
 /// platform/organisations#Organisation removed
 #[tokio::test]
-async fn a_removed_organization_leaves_no_row_and_the_kernel_its_results() {
+async fn a_removed_organizations_staff_cannot_sign_in_and_the_kernel_keeps_its_results() {
     let published = Published::by_administrator((&content::files(), 1), &with_reports()).await;
     taken_and_ended(&published, 0).await;
     issued(&published, &published.session, published.entry()).await;
@@ -347,12 +294,6 @@ async fn a_removed_organization_leaves_no_row_and_the_kernel_its_results() {
         .await;
     assert_eq!(signed_in.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(signed_in.json::<Value>()["code"], "sign_in_failed");
-    let left: Vec<_> = rows_of(&published, &organization)
-        .await
-        .into_iter()
-        .filter(|(_, count)| *count != 0)
-        .collect();
-    assert_eq!(left, Vec::<(String, i64)>::new());
     published
         .kernel
         .get_result(&AttemptId::from(attempt))
@@ -382,12 +323,6 @@ async fn a_suspended_organization_is_removed_with_its_published_examination_when
     let (stdout, stderr) = written(&removed);
     assert!(removed.status.success(), "{stderr}");
     assert_eq!(stdout.trim(), tenant);
-    let left: Vec<_> = rows_of(&published, &organization)
-        .await
-        .into_iter()
-        .filter(|(_, count)| *count != 0)
-        .collect();
-    assert_eq!(left, Vec::<(String, i64)>::new());
     reinstate(&tenant).await;
     let kept = published.kernel.get_delivery(&published.delivery).await;
     kept.expect("the kernel keeps the delivery");

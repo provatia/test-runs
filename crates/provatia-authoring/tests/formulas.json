@@ -166,5 +166,13 @@
   {
     "formula": "90<sup>∘</sup>, p<sup>*</sup>",
     "line": "90∘, p*"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi mathvariant=\"bold\">v</mi><mo>≠</mo><mi>v</mi><mo>∈</mo><mi mathvariant=\"double-struck\">R</mi></math>",
+    "line": "𝐯≠v∈ℝ"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mstyle mathvariant=\"bold\"><mn>2</mn><mi>F</mi><mi mathvariant=\"normal\">x</mi></mstyle><mi mathvariant=\"fraktur\">g</mi></math>",
+    "line": "𝟐𝐅x𝔤"
   }
 ]

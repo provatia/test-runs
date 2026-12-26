@@ -103,6 +103,8 @@ flowchart LR
 | A list takes no more rows | Leave the button that adds one where it is, focusable and without effect, and say beside it how many there may be: "There may be 20." |
 | A row is taken out of a list | A text button, named for the row: "Remove Moons", before the buttons that move it |
 | A person has no photo | The frame of the photo holds the outline of a person and says so: "No photo held" |
+| What is there did not load | Say that, and never that it is not there, and give the button that loads it again where it would stand: "Photo not loaded", "Try again" |
+| What is to be printed did not load | Say before the print how many pages lack what, and let whoever prints it load it again or print anyway |
 | A list is long | Show the rows that need someone, and a search for the rest |
 | Nothing is there | Say so, and give the button that changes it |
 | Something is refused | Keep what was entered, and say what to change, beside the field, whose `aria-describedby` names it. A screen reader says it as it comes, also where the focus is in the field already |
@@ -129,7 +131,7 @@ Why a control did not do its job stands in a notice directly above the control. 
 
 A dialog asks one thing over a scrim: its title, larger and heavier than its text, the text, and below it the buttons at the start, the filled one first. The staff interface, the candidate interface, and the player's feedback share it, and feedback that stands in the page has the same title.
 
-The ring of the focus is one, round, and clear of what it surrounds: around a control, around the whole row a link opens, and around a choice whose control is not seen.
+The ring of the focus is one, round, and clear of what it surrounds: around a control, around the whole row a link opens, and around a choice whose control is not seen. It lies on a band of the surface's colour, so that it stands out also on a question or a picture with colours of its own.
 
 One button of a screen is filled: the job. A screen of a thing that holds several forms, each for a part of it, has no one job, and fills none. The others are outlined, and what is seldom used is text. The filled button stands at the outer edge of its group: first in a group at the start, last in a group at the end of a row. Where every row of a list waits for the same act, as in the room or the marking, that act is filled in each.
 
@@ -140,7 +142,7 @@ A button carries words, always so for the job of a screen and for whatever publi
 | An icon beside its words | The same few places are found again by eye: the staff's areas at the foot of a phone, and "Flag" on a wider screen |
 | An icon alone | Its shape is known everywhere, what it does is easily undone, and room is short or every row repeats it: "Back" and "Flag" on a phone, and up and down in a list of the staff interface. It has an accessible name, shows it to a pointer that rests on it, and is as large a target as one with words |
 
-A candidate under time is not to guess at a picture, so the tools of the player and the "Up" and "Down" of a question keep their words. One action has one icon, and one icon one action.
+A candidate under time is not to guess at a picture, so the tools of the player and the "Up" and "Down", or "Left" and "Right", of a question keep their words. One action has one icon, and one icon one action.
 
 A button, an icon, a field, a dropdown, a check box, a notice, a dialog, the ring of the focus, and the highlighter are drawn once, in `@provatia/tokens`, and worn by every interface. What a control does belongs to the interface that uses it. What looks or behaves differently in two places is mended in the lowest layer that holds it: the tokens, a part of `@provatia/tokens`, a component, and only then a screen.
 

@@ -1,6 +1,7 @@
 //! Each instance's cache of the content attempts read: the test versions,
 //! each with the item versions, section documents, and locations it is
-//! presented with, and the stimulus versions read from their QTI documents.
+//! presented with, and the stimulus versions read from their QTI documents,
+//! with the room for those being read.
 //! Content versions never change, so an entry is never stale;
 //! `docs/kernel.md#caches` gives each cache's size and eviction.
 
@@ -15,18 +16,25 @@ use provatia_qti::AssessmentStimulus;
 use provatia_service::telemetry::SCOPE;
 use quick_cache::sync::{Cache, DefaultLifecycle};
 use quick_cache::{DefaultHashBuilder, OptionsBuilder, Weighter};
+use tokio::sync::OwnedSemaphorePermit;
 
 use super::Location;
 use super::cached_test::{CachedItem, CachedTest};
 use super::test_content::Replacements;
 use crate::api::problem::ApiError;
 use crate::id::{ItemId, RootId, StimulusId, TenantId, TestId};
+use crate::turns::Turns;
 
 /// The memory the test versions an instance keeps take, in bytes, the items
 /// they hold included, and so the most that one may take: 128 MiB of the
-/// memory `docs/kernel.md#capacity` adds up. An evicted test version is read
+/// memory `docs/kernel.md#capacity` adds up, which has as much again for the
+/// tests and stimuli being read. An evicted test version is read
 /// again from its documents when an attempt of it next needs it.
 pub(super) const TESTS_BYTES: u64 = 128 * 1024 * 1024;
+
+/// The memory that an ordinary test takes at most, in bytes, as one of 100
+/// items of 6 kB of prose does: an eighth of the room.
+const ORDINARY_BYTES: u64 = TESTS_BYTES / 8;
 
 /// The memory the stimulus versions an instance keeps take, in bytes.
 const STIMULI_BYTES: u64 = 16 * 1024 * 1024;
@@ -34,15 +42,20 @@ const STIMULI_BYTES: u64 = 16 * 1024 * 1024;
 /// The memory the sets of roots an instance keeps take, in bytes.
 const ROOTS_BYTES: u64 = 4 * 1024 * 1024;
 
-/// The memory a document takes once parsed, in bytes for each byte of its
-/// XML, an item's with its `candidate` view: the items of the conformance
-/// fixtures take 8.4 together, counted by the allocator.
-const BYTES_HELD_PER_DOCUMENT_BYTE: u64 = 10;
+/// The memory a document takes once parsed, an item's with its `candidate`
+/// view, in bytes for each of its elements, for each of its WAI-ARIA
+/// attributes, whose element then has a place for every one, and for each
+/// byte of its XML. Of 31 items that each repeat one construct, counted by the
+/// allocator, cells with a `role` take the most of it, 95 %, and an ordinary
+/// item takes half.
+const BYTES_HELD_PER_ELEMENT: u64 = 1_250;
+const BYTES_HELD_PER_ARIA_ATTRIBUTE: u64 = 1_750;
+const BYTES_HELD_PER_DOCUMENT_BYTE: u64 = 3;
 
 /// The entries each cache is made for, from which `quick_cache` sizes its
 /// record of what it evicted: the stimuli of 64 kB that fill the cache of
-/// stimuli, and twice the test versions of 100 items of 1 kB, 1 MB each, that
-/// fill the cache of tests.
+/// stimuli, and more than the test versions of 100 items of 1.5 kB, 3 MB each,
+/// that fill the cache of tests.
 const ENTRIES: usize = 256;
 
 /// The item versions whose sharing the cache keeps track of.
@@ -117,9 +130,43 @@ pub(crate) struct ContentCache {
     /// version, so that a test version read takes those from another. An
     /// item no test version holds any more is gone.
     items: Cache<(TenantId, ItemId, i32), Weak<CachedItem>>,
+    /// The room for the test and stimulus versions being read.
+    reading: Turns,
 }
 
 impl ContentCache {
+    /// Room to read documents that take `memory` bytes once read, held until
+    /// what they make is built. Those that take more than all of it, as a
+    /// test with its corrections may, have all of it, and are read alone.
+    /// Those that take more than [`ORDINARY_BYTES`] wait for it one at a time,
+    /// so that an ordinary test, or a stimulus, waits behind one of them at
+    /// most, however many there are.
+    ///
+    /// # Errors
+    ///
+    /// Refuses the request that has waited too long, as [`Turns::room_for`]
+    /// does.
+    pub(super) async fn room_to_read(&self, memory: u64) -> Result<OwnedSemaphorePermit, ApiError> {
+        let held = usize::try_from(memory.min(TESTS_BYTES)).unwrap_or(usize::MAX);
+        if memory > ORDINARY_BYTES {
+            self.reading.room_in_turn(held).await
+        } else {
+            self.reading.room_for(held).await
+        }
+    }
+
+    /// Version `version` of `test` with `replacements`, if the instance holds
+    /// it.
+    pub(super) fn kept_test(
+        &self,
+        tenant: TenantId,
+        (test, version): (TestId, i32),
+        replacements: &Replacements,
+    ) -> Option<Arc<CachedTest>> {
+        let key = (tenant, test, version, replacements.clone());
+        Some(self.tests.0.get(&key)?.value)
+    }
+
     /// Version `version` of `test` with `replacements`, read by `read` when
     /// the instance does not hold it.
     ///
@@ -207,15 +254,30 @@ impl Default for ContentCache {
             stimuli: Bounded::new(STIMULI_BYTES),
             roots: Bounded::new(ROOTS_BYTES),
             items: Cache::new(SHARED_ITEMS),
+            reading: Turns::new(usize::try_from(TESTS_BYTES).unwrap_or(usize::MAX)),
         }
     }
 }
 
-/// The memory the document `xml` takes once parsed, in bytes.
+/// The memory the document `xml` takes once parsed, in bytes, at most. `xml`
+/// is as a model writes it, where each `<` begins a tag.
 pub(super) fn held_by(xml: &str) -> u64 {
-    u64::try_from(xml.len())
-        .unwrap_or(u64::MAX)
-        .saturating_mul(BYTES_HELD_PER_DOCUMENT_BYTE)
+    let count = |text: &str| xml.matches(text).count();
+    [
+        (count("<") - count("</"), BYTES_HELD_PER_ELEMENT),
+        (
+            count(" role=") + count(" aria-"),
+            BYTES_HELD_PER_ARIA_ATTRIBUTE,
+        ),
+        (xml.len(), BYTES_HELD_PER_DOCUMENT_BYTE),
+    ]
+    .into_iter()
+    .map(|(parts, bytes)| {
+        u64::try_from(parts)
+            .unwrap_or(u64::MAX)
+            .saturating_mul(bytes)
+    })
+    .fold(0, u64::saturating_add)
 }
 
 /// A cache whose entries take at most a given memory together, by what
@@ -293,6 +355,8 @@ impl<K, V> Weighter<K, Entry<V>> for ByWeight {
 
 #[cfg(test)]
 mod tests {
+    use futures_util::FutureExt;
+
     use super::*;
 
     /// A value of a given weight.
@@ -315,6 +379,40 @@ mod tests {
             assert!(cache.0.weight() <= 10_000, "after {key}");
         }
         assert!(cache.0.weight() > 9_000, "{}", cache.0.weight());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn what_takes_more_than_the_room_is_read_alone() {
+        let cache = ContentCache::default();
+        let large = cache.room_to_read(2 * TESTS_BYTES).await;
+        let large = large.expect("it has all of the room");
+        assert!(cache.room_to_read(1).await.is_err(), "none is left");
+        drop(large);
+        assert!(cache.room_to_read(1).await.is_ok());
+    }
+
+    /// kernel/content-repository#Ordinary test behind large ones
+    #[tokio::test]
+    async fn an_ordinary_test_waits_behind_one_of_the_large_ones_that_wait() {
+        let cache = ContentCache::default();
+        let read = cache.room_to_read(TESTS_BYTES).await.expect("room");
+        let mut first = Box::pin(cache.room_to_read(TESTS_BYTES));
+        let mut second = Box::pin(cache.room_to_read(TESTS_BYTES));
+        let mut ordinary = Box::pin(cache.room_to_read(ORDINARY_BYTES));
+        assert!((&mut first).now_or_never().is_none());
+        assert!((&mut second).now_or_never().is_none());
+        assert!((&mut ordinary).now_or_never().is_none());
+
+        drop(read);
+        let first = first.await.expect("the first has its room");
+        assert!((&mut second).now_or_never().is_none());
+        assert!((&mut ordinary).now_or_never().is_none());
+
+        drop(first);
+        let ordinary = ordinary.now_or_never().expect("it waits for no other");
+        assert!(ordinary.is_ok());
+        drop(ordinary);
+        assert!(second.await.is_ok());
     }
 
     #[tokio::test]

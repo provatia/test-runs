@@ -5,11 +5,11 @@ use std::fmt;
 
 use super::{AreaMapping, LookupTable, Mapping, Value};
 use crate::diagnostics::{DocumentError, Location};
-use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::read::{self, Attributes, Children, Read, Reported, Reporter};
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::element::{Child, ElementType, element};
 use crate::simple_types::{FromText, Identifier, Lexical, NonNegative, Views, qti_enumeration};
-use crate::variable_value::repeated_field;
+use crate::variable_value::{Single, VariableValue, repeated_field};
 use crate::xml::{Element, QTI};
 
 qti_enumeration! {
@@ -101,16 +101,18 @@ macro_rules! value_container {
         impl Child for $type {
             const NAMES: &'static str = $name;
 
-            fn read_next(
+            fn read_child(
                 reporter: &mut Reporter,
-                children: &mut Children<'_>,
+                child: &Element,
+                parent: &Element,
             ) -> Option<Read<Self>> {
-                let element = children.optional($name)?;
-                let read = read_container(reporter, element, children.parent());
-                Some(read.map(|(interpretation, values)| Self {
-                    interpretation,
-                    values,
-                }))
+                child.name.is(Some(QTI), $name).then(|| {
+                    let (interpretation, values) = read_container(reporter, child, parent)?;
+                    Ok(Self {
+                        interpretation,
+                        values,
+                    })
+                })
             }
         }
 
@@ -279,6 +281,64 @@ impl OutcomeDeclaration {
     pub fn to_xml(&self) -> String {
         Writer::document(self)
     }
+
+    /// Why an external scorer cannot give the outcome `value`: a float that
+    /// is not finite (`NaN`, `INF`, `-INF`), or a number outside the range
+    /// from its `normal-minimum` to its `normal-maximum`. That of an outcome
+    /// a human scores starts at the default minimum, 0, where it declares a
+    /// maximum alone; one a machine scores may be an ability, which lies
+    /// below 0 as well (interpretation INT-044). `None` for a value within
+    /// the range, or no number.
+    ///
+    /// ```
+    /// use provatia_qti::{OutcomeDeclaration, Single, VariableValue, xml};
+    ///
+    /// let root = xml::parse(r#"<qti-outcome-declaration xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+    ///     identifier="SCORE" cardinality="single" base-type="float" external-scored="human" normal-maximum="8"/>"#)?;
+    /// let score = OutcomeDeclaration::read_tree(&root)?;
+    /// let refused = |number| score.out_of_range(&VariableValue::Single(Single::Float(number)));
+    /// assert_eq!(refused(8.0), None);
+    /// assert_eq!(refused(10.0).as_deref(), Some("10 exceeds the declared maximum 8"));
+    /// assert_eq!(refused(-1.0).as_deref(), Some("-1 is below the default minimum 0"));
+    /// # Ok::<(), provatia_qti::DocumentError>(())
+    /// ```
+    #[must_use]
+    pub fn out_of_range(&self, value: &VariableValue) -> Option<String> {
+        if matches!(value, VariableValue::Record(_)) {
+            return None;
+        }
+        value.singles().find_map(|single| {
+            let number = match single {
+                Single::Integer(integer) => {
+                    #[expect(
+                        clippy::cast_precision_loss,
+                        reason = "an integer score is compared with the bounds, which are floats"
+                    )]
+                    let number = *integer as f64;
+                    number
+                }
+                Single::Float(float) if !float.is_finite() => {
+                    return Some(format!("{float} is not a finite number"));
+                }
+                Single::Float(float) => *float,
+                _ => return None,
+            };
+            match (&self.normal_minimum, &self.normal_maximum) {
+                (_, Some(maximum)) if number > *maximum.value() => {
+                    Some(format!("{number} exceeds the declared maximum {maximum}"))
+                }
+                (Some(minimum), _) if number < *minimum.value() => {
+                    Some(format!("{number} is below the declared minimum {minimum}"))
+                }
+                (None, Some(_))
+                    if number < 0.0 && self.external_scored == Some(ExternalScored::Human) =>
+                {
+                    Some(format!("{number} is below the default minimum 0"))
+                }
+                _ => None,
+            }
+        })
+    }
 }
 
 /// A `qti-template-declaration`: a variable that template processing gives
@@ -315,7 +375,8 @@ impl Attributes<'_> {
     fn declared_base_type(&mut self, reporter: &mut Reporter) -> Read<Option<BaseType>> {
         let base_type = self.optional(reporter, "base-type")?;
         let element = self.element();
-        if base_type.is_some() && declared(element, "cardinality") == Some(Cardinality::Record) {
+        if base_type.is_some() && declared(element, "cardinality") == Ok(Some(Cardinality::Record))
+        {
             reporter.report(
                 element.position,
                 format!(
@@ -328,10 +389,45 @@ impl Attributes<'_> {
     }
 }
 
-/// The attribute `name` of `declaration`, unless it is absent or invalid,
-/// which its own reading reports.
-fn declared<T: FromText>(declaration: &Element, name: &str) -> Option<T> {
-    T::from_text(&declaration.attribute(None, name)?.value)
+/// The attribute `name` of `declaration`, unless it is absent. That it is
+/// invalid, its own reading reports.
+fn declared<T: FromText>(declaration: &Element, name: &str) -> Read<Option<T>> {
+    let attribute = declaration.attribute(None, name);
+    let value = attribute.map(|attribute| T::from_text(&attribute.value).ok_or(Reported));
+    value.transpose()
+}
+
+/// The base type that `declaration` gives the values of `container`, one of
+/// its children: none where each value states its own, as those of a record
+/// do. That another variable lacks what a value needs is reported once.
+fn base_type_of_values(
+    reporter: &mut Reporter,
+    container: &Element,
+    declaration: &Element,
+) -> Read<Option<BaseType>> {
+    let base_type = declared(declaration, "base-type")?;
+    if base_type.is_some() {
+        return Ok(base_type);
+    }
+    if reporter.is_partly_read(declaration.position) {
+        return Err(Reported);
+    }
+    let cardinality: Cardinality = declared(declaration, "cardinality")?.ok_or(Reported)?;
+    let mut values = container
+        .elements()
+        .filter(|child| child.name.is(Some(QTI), "qti-value"));
+    if cardinality == Cardinality::Record
+        || values.all(|value| value.attribute(None, "base-type").is_some())
+    {
+        return Ok(None);
+    }
+    reporter.reject_attribute(
+        declaration,
+        format!(
+            "{} has {cardinality} cardinality, so it needs a base-type",
+            declaration.name.local
+        ),
+    )
 }
 
 /// Reads the interpretation and the `qti-value` children of `element`, a
@@ -347,17 +443,17 @@ fn read_container(
     attributes.finish(reporter);
     let mut children = Children::new(reporter, element);
     let cardinality = declared(declaration, "cardinality");
-    let declared = declared(declaration, "base-type");
+    let declared = base_type_of_values(reporter, element, declaration);
     let values = children.at_least_one(reporter, "qti-value", |reporter, element| {
         let value = Value::read(reporter, element, declared)?;
         match (cardinality, value.base_type, declared) {
-            (Some(Cardinality::Record), ..) if value.field_identifier.is_none() => {
+            (Ok(Some(Cardinality::Record)), ..) if value.field_identifier.is_none() => {
                 reporter.report(
                     element.position,
                     "qti-value of a record needs a field-identifier",
                 );
             }
-            (Some(cardinality), Some(own), Some(declared))
+            (Ok(Some(cardinality)), Some(own), Ok(Some(declared)))
                 if cardinality != Cardinality::Record && own != declared =>
             {
                 reporter.report(
@@ -372,9 +468,9 @@ fn read_container(
         }
         Ok(value)
     });
-    children.finish(reporter);
+    children.finish(reporter)?;
     let (interpretation, values) = (interpretation?, values?);
-    if matches!(cardinality, Some(Cardinality::Single)) && values.len() > 1 {
+    if cardinality == Ok(Some(Cardinality::Single)) && values.len() > 1 {
         reporter.report(
             element.position,
             format!(
@@ -438,6 +534,72 @@ mod tests {
                 "4:24: qti-value of base type float is \"x\"; expected a number",
             ]
         );
+    }
+
+    /// qti/item-processing#Maximum alone
+    #[test]
+    fn a_maximum_alone_starts_the_range_at_0_where_a_human_scores() {
+        let lie_outside = |scorer: &str| {
+            let declared = format!(
+                "<qti-outcome-declaration xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" \
+                 identifier=\"SCORE\" cardinality=\"single\" base-type=\"float\" \
+                 external-scored=\"{scorer}\" normal-maximum=\"5\"/>"
+            );
+            let root = crate::xml::parse(&declared).expect("well-formed XML");
+            let declaration = OutcomeDeclaration::read_tree(&root).expect("a declaration");
+            [-1.0, 6.0].map(|score| {
+                let score = VariableValue::Single(Single::Float(score));
+                declaration.out_of_range(&score).is_some()
+            })
+        };
+        assert_eq!(lie_outside("human"), [true, true]);
+        assert_eq!(lie_outside("externalMachine"), [false, true]);
+    }
+
+    /// qti/content-model#Misspelt base type
+    #[test]
+    fn a_base_type_that_is_not_read_makes_nothing_else_wrong() {
+        let item = |base_type: &str| {
+            format!(
+                "<qti-assessment-item xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" identifier=\"i\" title=\"t\" time-dependent=\"false\">\n<qti-response-declaration identifier=\"R\" cardinality=\"single\" {base_type}>\n<qti-correct-response><qti-value>A</qti-value></qti-correct-response>\n</qti-response-declaration>\n<qti-item-body>\n<qti-choice-interaction response-identifier=\"R\"><qti-simple-choice identifier=\"A\">a</qti-simple-choice></qti-choice-interaction>\n</qti-item-body>\n</qti-assessment-item>"
+            )
+        };
+        let told = |base_type: &str| diagnostics(AssessmentItem::read, &item(base_type));
+        let misspelt = told("base-type=\"identifer\"");
+        assert_eq!(misspelt.len(), 1, "{misspelt:?}");
+        assert!(
+            misspelt[0].starts_with("2:63: attribute base-type of qti-response-declaration is")
+        );
+        let unknown = told("basetype=\"identifier\"");
+        assert_eq!(unknown.len(), 1, "{unknown:?}");
+        assert!(
+            unknown[0].starts_with(
+                "2:63: qti-response-declaration does not allow the attribute basetype"
+            )
+        );
+    }
+
+    /// qti/content-model#Declaration without its base type
+    #[test]
+    fn a_declaration_without_its_base_type_is_told_so_once_in_place_of_its_values() {
+        let item = |cardinality: &str, own: &str| {
+            let value = |value: &str| format!("<qti-value{own}>{value}</qti-value>");
+            format!(
+                "<qti-assessment-item xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" identifier=\"i\" title=\"t\" time-dependent=\"false\">\n<qti-response-declaration identifier=\"R\" cardinality=\"{cardinality}\">\n<qti-default-value>{}</qti-default-value>\n<qti-correct-response>{}{}{}</qti-correct-response>\n</qti-response-declaration>\n</qti-assessment-item>",
+                value("1"),
+                value("1"),
+                value("2"),
+                value("3")
+            )
+        };
+        assert_eq!(
+            diagnostics(AssessmentItem::read, &item("multiple", "")),
+            ["2:1: qti-response-declaration has multiple cardinality, so it needs a base-type"]
+        );
+        let misspelt = diagnostics(AssessmentItem::read, &item("multipel", ""));
+        assert_eq!(misspelt.len(), 1, "{misspelt:?}");
+        AssessmentItem::read(&item("multiple", " base-type=\"integer\""))
+            .expect("each value states its base type");
     }
 
     /// qti/content-model#Several values for a variable of one

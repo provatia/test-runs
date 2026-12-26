@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use opentelemetry::{KeyValue, global};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{ConnectOptions, Connection, PgPool};
+use sqlx::{ConnectOptions, Connection, PgConnection, PgPool};
 
 use crate::telemetry::SCOPE;
 use crate::transactions::LONGEST_SILENCE;
@@ -19,7 +19,8 @@ use crate::transactions::LONGEST_SILENCE;
 pub(crate) const DATABASE_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// The statement timeout. A request's statements touch the rows of that
 /// request, so one running longer is a fault to report, not to wait for; a
-/// migration that needs longer sets `statement_timeout` itself.
+/// migration that needs longer sets `statement_timeout` itself, and a removal
+/// has none ([`lift_statement_timeout`]).
 const STATEMENT_TIMEOUT: Duration = Duration::from_secs(30);
 /// The timeout of a statement's wait for a lock, which another request
 /// holds for one transaction.
@@ -44,6 +45,20 @@ pub fn connect_options(url: &str) -> Result<PgConnectOptions, sqlx::Error> {
             milliseconds(LONGEST_SILENCE),
         ),
     ]))
+}
+
+/// Lets each statement of `transaction` run for as long as it takes: that of
+/// a removal, which an operator's command waits for and no request, deletes
+/// every row of its owner, however many there are.
+///
+/// # Errors
+///
+/// Returns the database's error when the setting cannot be changed.
+pub async fn lift_statement_timeout(transaction: &mut PgConnection) -> Result<(), sqlx::Error> {
+    sqlx::raw_sql("SET LOCAL statement_timeout = 0")
+        .execute(transaction)
+        .await?;
+    Ok(())
 }
 
 /// How long a connection with nothing to do may take to answer, as a pool
@@ -201,7 +216,6 @@ mod tests {
     use super::*;
 
     use provatia_service_testing::{Cut, CuttingProxy, free_address, server_url};
-    use sqlx::PgConnection;
     use sqlx::error::DatabaseError;
     use uuid::Uuid;
 

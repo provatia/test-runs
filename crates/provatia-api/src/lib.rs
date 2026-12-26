@@ -42,7 +42,7 @@ pub use idempotency::{fingerprint, idempotency_key};
 pub use identifier::{Id, Resource, ResourceIdError, base32_decode, written_identifier};
 pub use json_bounds::{MAX_NESTING_LEVELS, MAX_VALUES, json_within};
 pub use members::{Members, json_pointer};
-pub use merge_patch::{MergePatch, merge_patch};
+pub use merge_patch::{MergePatch, ObjectPatch, merge_patch};
 pub use method::refuse_method;
 pub use named::UnknownNameError;
 pub use pagination::{Page, PageQuery, PageRequest};

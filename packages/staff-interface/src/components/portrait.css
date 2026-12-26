@@ -1,5 +1,6 @@
 /* A photo of three by four beside a name, whose frame holds its place
-   while it loads, and the outline of a person where there is none. */
+   while it loads, and says in words where there is none to show: it grows
+   with them where the text is large. */
 .provatia-portrait {
   display: flex;
   flex: none;
@@ -10,7 +11,6 @@
   box-sizing: border-box;
   inline-size: var(--provatia-component-portrait-inline-size);
   aspect-ratio: 3 / 4;
-  overflow: hidden;
   border: var(--provatia-semantic-size-border-default) solid
     var(--provatia-semantic-color-border-subtle);
   border-radius: var(--provatia-semantic-radius-control);
@@ -24,6 +24,10 @@
 .provatia-portrait > img {
   inline-size: 100%;
   block-size: 100%;
+  border-radius: calc(
+    var(--provatia-semantic-radius-control) -
+      var(--provatia-semantic-size-border-default)
+  );
   object-fit: cover;
 }
 
@@ -33,5 +37,12 @@
 }
 
 .provatia-portrait > span {
+  padding-inline: var(--provatia-semantic-space-gap-small);
+}
+
+/* It keeps within the frame, above the link that the rest of a row follows. */
+.provatia-portrait .provatia-button[data-variant="text"] {
+  position: relative;
+  margin-inline: 0;
   padding-inline: var(--provatia-semantic-space-gap-small);
 }

@@ -35,9 +35,7 @@ pub(crate) fn latest(
         })
         .filter(|point| attribute.is_none_or(|(key, text)| has_text(&point.attributes, key, text)))
         .filter_map(|point| match point.value? {
-            // The counts of the tests are far below 2^53, which a float
-            // holds exactly.
-            #[expect(clippy::cast_precision_loss)]
+            #[expect(clippy::cast_precision_loss, reason = "the counts are far below 2^53")]
             Number::AsInt(value) => Some(value as f64),
             Number::AsDouble(value) => Some(value),
         })

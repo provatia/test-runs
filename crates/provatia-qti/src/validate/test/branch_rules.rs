@@ -1,20 +1,18 @@
 //! The targets of branch rules: what the QTI 3.0.1 information model allows
 //! (sections 5.23, 5.98, and 7.5).
 
-use super::structure::{NodeKind, Structure};
-use crate::simple_types::Identifier;
+use super::structure::{Named, NodeKind, Structure};
 use crate::test::BranchRule;
 use crate::validate::Report;
 
 /// The targets of a branch rule that name no node of the test.
 const RESERVED_TARGETS: [&str; 3] = ["EXIT_SECTION", "EXIT_TESTPART", "EXIT_TEST"];
 
-/// A branch rule, with the kind and the identifier of the node it belongs
-/// to, and the inclusion of the section document it is written in, if it is
-/// written in one.
+/// A branch rule, with the number of the node it belongs to, and the
+/// inclusion of the section document it is written in, if it is written in
+/// one.
 pub(super) struct Rule<'m> {
-    pub(super) owner_kind: NodeKind,
-    pub(super) owner: &'m Identifier,
+    pub(super) owner: usize,
     pub(super) branch: &'m BranchRule,
     pub(super) inclusion: Option<usize>,
 }
@@ -26,7 +24,6 @@ impl Structure<'_> {
     /// may branch to a node of the test that includes it.
     pub(super) fn check_targets(&self, report: &mut Report<'_>, whole_test: bool) {
         for Rule {
-            owner_kind,
             owner,
             branch,
             inclusion,
@@ -36,31 +33,31 @@ impl Structure<'_> {
             if RESERVED_TARGETS.contains(&target.as_str()) {
                 continue;
             }
-            let Some(owner) = self.nodes.get(owner.as_str()) else {
-                continue;
-            };
-            let problem = match self.nodes.get(target.as_str()) {
-                None if whole_test && self.complete => {
+            let owner = &self.nodes[*owner];
+            let problem = match self.named(target.as_str()) {
+                Named::Nothing if whole_test && self.complete => {
                     Some("which names no test part, section, or item reference of the test")
                 }
-                Some(node) if !self.is_visible_from(node.inclusion, *inclusion) => Some(
+                Named::Node(node) if !self.is_visible_from(node.inclusion, *inclusion) => Some(
                     "which is inside a section document a qti-assessment-section-ref includes; a \
                      branch rule may target the reference but nothing inside the section it \
                      includes",
                 ),
-                Some(node) if *owner_kind == NodeKind::TestPart => {
+                Named::Node(node) if owner.kind == NodeKind::TestPart => {
                     (node.kind != NodeKind::TestPart || node.start <= owner.start)
                         .then_some("but a branch rule of a test part must target a later test part")
                 }
-                Some(node) if node.kind == NodeKind::TestPart || node.part != owner.part => Some(
-                    "but a branch rule of a section or an item reference must target a section or \
-                     an item reference of its own test part",
-                ),
-                Some(node) if node.start <= owner.end => Some(
+                Named::Node(node) if node.kind == NodeKind::TestPart || node.part != owner.part => {
+                    Some(
+                        "but a branch rule of a section or an item reference must target a \
+                         section or an item reference of its own test part",
+                    )
+                }
+                Named::Node(node) if node.start <= owner.end => Some(
                     "which does not follow the section or item reference the rule belongs to; a \
                      branch rule targets what has not been presented",
                 ),
-                Some(node) if node.repeated => Some(
+                Named::Node(node) if node.repeated => Some(
                     "an item reference that a selection with replacement may present more than \
                      once, which a branch rule must not target",
                 ),
@@ -202,6 +199,57 @@ pub(super) mod tests {
                 "3:88: qti-branch-rule targets P2, but a branch rule of a test part must target a later test part",
             ]
         );
+    }
+
+    /// qti/content-model#Identifier of two sections
+    #[test]
+    fn an_identifier_of_two_nodes_makes_no_branch_rule_wrong() {
+        let part = |identifier: &str, sections: &str| {
+            format!(
+                "  <qti-test-part identifier=\"{identifier}\" navigation-mode=\"linear\" submission-mode=\"individual\">\n{sections}\n  </qti-test-part>"
+            )
+        };
+        let section = |identifier: &str, item: &str, rule: &str| {
+            format!(
+                "    <qti-assessment-section identifier=\"{identifier}\" title=\"s\" visible=\"true\">{rule}<qti-assessment-item-ref identifier=\"{item}\" href=\"a.xml\"/></qti-assessment-section>"
+            )
+        };
+        let test = |parts: [String; 2]| {
+            format!(
+                "<qti-assessment-test xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" identifier=\"t\" title=\"t\">\n{}\n</qti-assessment-test>",
+                parts.join("\n")
+            )
+        };
+        let owner = [
+            part("P1", &section("S1", "I1", "")),
+            part(
+                "P2",
+                &[
+                    section("S1", "I2", &branch_rule("S2")),
+                    section("S2", "I3", ""),
+                ]
+                .join("\n"),
+            ),
+        ];
+        let target = [
+            part("P1", &section("S1", "I1", "")),
+            part(
+                "P2",
+                &[
+                    section("S2", "I2", &branch_rule("S1")),
+                    section("S1", "I3", ""),
+                ]
+                .join("\n"),
+            ),
+        ];
+        for (parts, line) in [(owner, 6), (target, 7)] {
+            assert_eq!(
+                diagnostics(AssessmentTest::read, &test(parts)),
+                [format!(
+                    "{line}:5: qti-assessment-section has the identifier S1, which the qti-assessment-section at 3:5 already has; it must be unique in the document"
+                )]
+            );
+        }
     }
 
     #[test]

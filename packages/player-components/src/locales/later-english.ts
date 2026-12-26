@@ -17,6 +17,11 @@ export const ENGLISH_LATER = {
      * no list of them.
      */
     early: "More questions follow",
+    /** Heads the page asked for while a CAT engine may present another. */
+    mayFollow: "More questions may follow",
+    /** Where only a move from an earlier question asks for them. */
+    earlier: (next: string) =>
+      `To see them, open an earlier question and choose “${next}” there.`,
     /** Heads the page of a part whose questions cannot be opened again. */
     last: "This was the last question",
     lastUnanswered: "You have not answered this question",

@@ -14,11 +14,21 @@ import type {
 import { type ReactNode, useState } from "react";
 
 import { useLoaded } from "../../api/loading.ts";
-import { useOperation } from "../../api/operation.ts";
+import { isStored, mergePatch } from "../../api/merge-patch.ts";
+import {
+  type Operation,
+  type Read,
+  useOperation,
+} from "../../api/operation.ts";
 import { ReadInPlace } from "../../api/reads.tsx";
 import { errorAt, RefusalNotice } from "../../api/refusal.tsx";
 import { Button, CheckboxGroup, TextField } from "../../components/index.ts";
-import { Details, Form, useEntered } from "../../forms/form.tsx";
+import {
+  Details,
+  Form,
+  useEntered,
+  useEnteredTexts,
+} from "../../forms/form.tsx";
 import {
   enteredSeconds,
   writtenSeconds,
@@ -48,6 +58,48 @@ const REASON = "/reason";
 
 /** The pointer at which the score `identifier` is refused. */
 const scoreAt = (identifier: string) => `/outcomes/${identifier}`;
+
+/** A score from elsewhere, as a request gives it. */
+interface GivenScore {
+  readonly identifier: string;
+  readonly body: { readonly value: unknown; readonly reason?: string };
+}
+
+/**
+ * Gives the entry of `path`, as `read` read it, each of `scores` until one is
+ * refused, and resolves with whether all were taken. The answer to one names
+ * no tag, so the entry is read again for the next; where a colleague has
+ * changed a score between the two, the next is sent on what was read before,
+ * so that the platform refuses it.
+ */
+async function giveScores(
+  giving: Operation,
+  path: string,
+  read: Read,
+  scores: readonly GivenScore[],
+): Promise<boolean> {
+  let changes = read;
+  for (const [place, { identifier, body }] of scores.entries()) {
+    const given = await giving.send<Entry>(
+      "PUT",
+      `${path}/outcomes/${encodeURIComponent(identifier)}`,
+      { body, changes },
+    );
+    if (given === undefined) {
+      return false;
+    }
+    if (place + 1 < scores.length) {
+      const now = await giving.send<Entry>("GET", path);
+      if (now === undefined) {
+        return false;
+      }
+      if (isStored(now.value.outcomes, given.value.outcomes)) {
+        changes = { ...read, tag: now.tag };
+      }
+    }
+  }
+  return true;
+}
 
 /** What the screen shows of one candidate, and changes. */
 interface CandidateProps {
@@ -89,7 +141,7 @@ function CandidateForm({
   const givesScores =
     needs.scores.length > 0 && scopes.includes("results:write");
   const held = entry.outcomes ?? {};
-  const [scores, setScores] = useEntered<Readonly<Record<string, string>>>(
+  const [scores, setScores, changedScores] = useEnteredTexts(
     Object.fromEntries(
       needs.scores.map(({ identifier }) => [
         identifier,
@@ -113,8 +165,7 @@ function CandidateForm({
   const timesBefore = Object.fromEntries(
     Object.entries(seconds).map(([unit, time]) => [unit, writtenSeconds(time)]),
   );
-  const [times, setTimes] =
-    useEntered<Readonly<Record<string, string>>>(timesBefore);
+  const [times, setTimes, changedTimes] = useEnteredTexts(timesBefore);
   const [areTimesShown, setAreTimesShown] = useState(false);
   const test = useLoaded<Test>(
     areTimesShown || (!isUnstarted && Object.keys(seconds).length > 0)
@@ -168,28 +219,35 @@ function CandidateForm({
       ...(JSON.stringify(times) === JSON.stringify(timesBefore)
         ? {}
         : {
-            additional_seconds: Object.fromEntries(
-              own.map(([unit, time]) => [unit, enteredSeconds(time)]),
+            additional_seconds: mergePatch(
+              seconds,
+              Object.fromEntries(
+                own.map(([unit, time]) => [unit, enteredSeconds(time)]),
+              ),
             ),
           }),
     };
-    let isWhole =
-      Object.keys(body).length === 0 ||
-      (await saving.send("PATCH", path, {
-        body,
-        mediaType: "application/merge-patch+json",
-        changes: { tag, renew: onSaved },
-      })) !== undefined;
-    for (const { identifier, value } of given) {
-      isWhole &&=
-        (await saving.send(
-          "PUT",
-          `${path}/outcomes/${encodeURIComponent(identifier)}`,
-          {
-            body: { value, ...(needsReason ? { reason: reason.trim() } : {}) },
-          },
-        )) !== undefined;
-    }
+    const read = { tag, renew: onSaved };
+    const saved =
+      Object.keys(body).length === 0
+        ? read
+        : await saving.send("PATCH", path, {
+            body,
+            mediaType: "application/merge-patch+json",
+            changes: read,
+          });
+    const why = needsReason ? { reason: reason.trim() } : {};
+    const isWhole =
+      saved !== undefined &&
+      (await giveScores(
+        saving,
+        path,
+        { ...read, tag: saved.tag },
+        given.map(({ identifier, value }) => ({
+          identifier,
+          body: { value, ...why },
+        })),
+      ));
     if (isWhole) {
       setReason("");
       say(words.contextSaved(name));
@@ -212,7 +270,12 @@ function CandidateForm({
             autoComplete="off"
             value={scores[identifier] ?? ""}
             onChange={(score) => setScores({ ...scores, [identifier]: score })}
-            {...errorAt(saving.refusal, rules, scoreAt(identifier))}
+            {...errorAt(
+              saving.refusal,
+              rules,
+              scoreAt(identifier),
+              changedScores[identifier],
+            )}
           />
         ) : (
           <p key={identifier}>
@@ -292,9 +355,12 @@ function CandidateForm({
                   onChange={(time) =>
                     setTimes({ ...times, [unit.identifier]: time })
                   }
-                  {...(index === 0
-                    ? errorAt(saving.refusal, rules, TIMES)
-                    : {})}
+                  {...errorAt(
+                    saving.refusal,
+                    index === 0 ? rules : {},
+                    TIMES,
+                    changedTimes[unit.identifier],
+                  )}
                 />
               ))}
             </>
@@ -398,24 +464,29 @@ export function CandidateOfExamination({
     const { context_values: values, additional_seconds: seconds } = before;
     // An entry takes the rest by changes alone, made on what was read.
     const read = await acting.send<Entry>("GET", `${entries}/${again}`);
-    let isWhole = read !== undefined;
-    if (read !== undefined && (values ?? seconds) !== undefined) {
-      isWhole =
-        (await acting.send("PATCH", `${entries}/${again}`, {
-          body: { context_values: values, additional_seconds: seconds },
-          mediaType: "application/merge-patch+json",
-          changes: { tag: read.tag, renew: () => Promise.resolve() },
-        })) !== undefined;
-    }
-    for (const [outcome, value] of Object.entries(before.outcomes ?? {})) {
-      const given = await acting.send(
-        "PUT",
-        `${entries}/${again}/outcomes/${encodeURIComponent(outcome)}`,
-        { body: { value } },
-      );
-      isWhole &&= given !== undefined;
-    }
-    say(isWhole ? words.entered(1) : words.enteredWithoutAll(name));
+    const renew = () => Promise.resolve();
+    const changed =
+      read === undefined || (values ?? seconds) === undefined
+        ? read
+        : await acting.send("PATCH", `${entries}/${again}`, {
+            body: { context_values: values, additional_seconds: seconds },
+            mediaType: "application/merge-patch+json",
+            changes: { tag: read.tag, renew },
+          });
+    const hasScores = await giveScores(
+      acting,
+      `${entries}/${again}`,
+      { tag: (changed ?? read)?.tag, renew },
+      Object.entries(before.outcomes ?? {}).map(([identifier, value]) => ({
+        identifier,
+        body: { value },
+      })),
+    );
+    say(
+      changed !== undefined && hasScores
+        ? words.entered(1)
+        : words.enteredWithoutAll(name),
+    );
     navigate(`${list}/${again}`);
   };
   const isOpen = state !== "closed" && scopes.includes("examinations:write");

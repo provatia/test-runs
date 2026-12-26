@@ -50,6 +50,7 @@ assert_eq!(errors[0].detail, "expected the identifier of an examination, which b
 | Export | Holds |
 |---|---|
 | `Members`, `MergePatch`, `member` | A JSON body or merge patch read member by member, so that each fault is named, and the readers of members |
+| `ObjectPatch`, `merge_patch` | What a merge patch changes of an object within a resource, whose schema follows from the object's, and the merge itself |
 | `EntityTag`, `Tagged`, `IfMatch` | A change made on the resource as it was read: the `ETag` of what a merge patch of it changes, and the `If-Match` a `PATCH` is refused without |
 | `read_document`, `read_limited`, `next_chunk`, and what stands beside them | A body read within its length and its time |
 | `parameter`, `PageQuery`, `Page`, `refuse_invalid_query`, `refuse_method` | Query parameters, cursor pagination, and the refusals of a parameter that an endpoint does not take and of a method that no endpoint takes |

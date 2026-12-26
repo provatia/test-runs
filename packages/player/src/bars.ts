@@ -52,7 +52,9 @@ function bringInSight(control: Element): void {
  * scrolls the question, beside the host page's own, so that the browser takes
  * it for out of sight: it brings a control that takes the focus out from under
  * the bar (WCAG 2.2, success criterion 2.4.11), and goes on by Page Down no
- * further than the candidate has read.
+ * further than the candidate has read. What stays in sight at the top of the
+ * question itself, as the headings of a table do, is told the same by a design
+ * token.
  */
 export class Bars implements ReactiveController {
   readonly #player: LitElement;
@@ -146,11 +148,25 @@ export class Bars implements ReactiveController {
       }
       taken += bar.offsetHeight;
       bar.toggleAttribute("data-scrolls", taken > scroller.clientHeight / 2);
+      const stated = getComputedStyle(scroller)[side];
+      let covered = stated === "auto" ? "0px" : stated;
       if (getComputedStyle(bar).position === "sticky") {
-        const stated = getComputedStyle(scroller)[side];
-        const own = stated === "auto" ? "0px" : stated;
-        style[side] = `calc(${own} + ${bar.offsetHeight + FOCUS_ROOM}px)`;
+        covered = `calc(${covered} + ${bar.offsetHeight}px)`;
+        style[side] = `calc(${covered} + ${FOCUS_ROOM}px)`;
       }
+      if (side === "scrollPaddingTop") {
+        this.#tellQuestion(covered);
+      }
+    }
+  }
+
+  /** Tells the question the height `covered` of what is above it in sight. */
+  #tellQuestion(covered: string): void {
+    const question =
+      this.#player.renderRoot.querySelector<HTMLElement>('[part="item"]');
+    if (question !== null) {
+      const { style } = question;
+      style.setProperty("--provatia-component-item-covered-top", covered);
     }
   }
 

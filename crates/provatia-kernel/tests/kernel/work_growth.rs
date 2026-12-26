@@ -8,19 +8,20 @@ use std::time::Duration;
 
 use futures_util::future::join_all;
 use provatia_kernel::configuration::DatabaseName;
-use provatia_kernel::id::TenantId;
+use provatia_kernel::id::{ItemId, TenantId};
 use provatia_service_testing::LoggedStatement;
-use reqwest::StatusCode;
+use reqwest::{Method, StatusCode};
 use serde_json::json;
 use sqlx::{AssertSqlSafe, PgPool, Postgres, Transaction};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use crate::rescoring::{reader, red_planet, rescore_accepted, revise_item};
 use crate::support::documents::item_package;
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
-    CANDIDATE, CandidateAttempt, Installation, SCOPES, Tenant, TenantClient, WAIT_SECONDS,
-    assert_constant, attempt_uuid, poll,
+    CANDIDATE, CandidateAttempt, Installation, ORIGIN, SCOPES, Tenant, TenantClient, WAIT_SECONDS,
+    assert_constant, attempt_uuid, delivery_uuid, poll, rows_passed_over,
 };
 
 /// The numbers of attempts compared.
@@ -184,18 +185,17 @@ async fn a_delivery_of_more_attempts_than_a_slice_is_removed_from_the_last_visit
 /// delivery, whose lock keeps its starts and completions waiting.
 #[tokio::test]
 async fn a_rescoring_counts_its_attempts_before_it_locks_its_delivery() {
-    let tenant = Tenant::logging_statements(&SCOPES).await;
-    let client = &tenant.client;
-    let (import, delivery) = client.deliver_planets().await;
-    let path = format!("/v1/deliveries/{delivery}/rescoring");
-    let body = json!({ "item": import["items"][0]["id"], "version": 1 });
-    let asked = client.post_json(&path, &body, None);
-    let (refused, statements) = tenant.statements_of(asked).await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request")),
-        "version 1 is the one delivered"
-    );
+    let attempt = CandidateAttempt::start_logging_statements().await;
+    let reader = reader(&attempt).await;
+    let (item, version) = revise_item(
+        &attempt,
+        &reader,
+        "items/item-1.xml",
+        &red_planet("ChoiceA"),
+    )
+    .await;
+    let asked = rescore_accepted(&attempt, &item, version);
+    let (_, statements) = attempt.tenant.statements_of(asked).await;
     let place = |text: &str| {
         statements
             .iter()
@@ -205,13 +205,109 @@ async fn a_rescoring_counts_its_attempts_before_it_locks_its_delivery() {
     assert!(
         place("SELECT count(*) FROM attempts")
             < place(
-                "rescoring_job FROM deliveries WHERE delivery_id = $1 AND removal IS NULL FOR UPDATE"
+                "rescoring_job FROM deliveries WHERE delivery_id = $1 AND removal_job IS NULL FOR UPDATE"
             ),
         "{statements:?}"
     );
 }
 
-/// The rows of `table` that `transaction` has read.
+/// The ends that have passed and that no worker has applied yet are the
+/// workers' to apply: a list, whose page need hold none of them, sends as much
+/// for nine as for one.
+#[tokio::test]
+async fn a_list_of_deliveries_sends_as_many_statements_for_nine_ends_passed_as_for_one() {
+    let tenant =
+        Tenant::logging_statements(&["content:write", "deliveries:read", "deliveries:write"]).await;
+    let client = &tenant.client;
+    let (_, first) = client.deliver_planets().await;
+    let mut sent = Vec::new();
+    for count in SIZES {
+        // Their identifiers follow that of the first delivery.
+        sqlx::query(
+            "WITH ended AS (
+                 INSERT INTO deliveries SELECT copy.* FROM deliveries AS copied
+                 CROSS JOIN generate_series(1, $2) AS number
+                 CROSS JOIN LATERAL jsonb_populate_record(copied, jsonb_build_object(
+                     'delivery_id', overlay(gen_random_uuid()::text PLACING 'f' FROM 1),
+                     'title', 'Planets ' || number, 'ends_at', now() - interval '1 second'
+                 )) AS copy
+                 WHERE copied.delivery_id = $1
+                 RETURNING tenant_id, delivery_id, ends_at)
+             INSERT INTO delivery_ends (tenant_id, delivery_id, due_at, claimed_until)
+             SELECT tenant_id, delivery_id, ends_at, now() + interval '1 hour' FROM ended",
+        )
+        .bind(delivery_uuid(&first))
+        .bind(i32::try_from(count).expect("a small number"))
+        .execute(&tenant.database())
+        .await
+        .expect("deliveries have ended");
+        let mut lists = Vec::new();
+        for path in [
+            "/v1/deliveries?limit=1",
+            "/v1/deliveries?limit=1&state=open",
+            "/v1/deliveries?limit=1&state=closed",
+        ] {
+            let (listed, statements) = tenant.statements_of(client.get(path)).await;
+            assert_eq!(listed.status, StatusCode::OK, "{}", listed.text());
+            lists.push((path, statements));
+        }
+        sent.push(lists);
+    }
+    for ((path, few), (_, many)) in sent[0].iter().zip(&sent[1]) {
+        assert_constant(path, few, many);
+    }
+}
+
+/// A start, and each request that restores its attempt, reads the rescorings
+/// of the delivery once, for the versions they put in place, and none of what
+/// the delivery's representation lists of them. The instance holds the test,
+/// for want of which a start begins again.
+#[tokio::test]
+async fn a_start_and_a_request_of_its_attempt_read_the_rescorings_of_the_delivery_once() {
+    let tenant = Tenant::logging_plans(&SCOPES).await;
+    let client = &tenant.client;
+    let (import, delivery) = client.deliver_planets().await;
+    let item = import["items"][0]["id"].as_str().expect("an identifier");
+    let item = item.parse::<ItemId>().expect("an item identifier");
+    for (count, candidate) in SIZES.into_iter().zip([CANDIDATE, "candidate-second"]) {
+        sqlx::query(
+            "WITH recorded AS (
+                 INSERT INTO delivery_replacements
+                     (tenant_id, delivery_id, rescoring, content_id, version, annulled, with_test)
+                 SELECT tenant_id, delivery_id, rescoring, $2, 1, false, false
+                 FROM deliveries, generate_series(latest_rescoring + 1, $3) AS rescoring
+                 WHERE delivery_id = $1)
+             UPDATE deliveries SET latest_rescoring = $3 WHERE delivery_id = $1",
+        )
+        .bind(delivery_uuid(&delivery))
+        .bind(item.uuid())
+        .bind(i32::try_from(count).expect("a small number"))
+        .execute(&tenant.database())
+        .await
+        .expect("the delivery is rescored");
+        let before = format!("{candidate}-before");
+        client.start_attempt(&delivery, &before).await;
+        let starting = client.start_attempt(&delivery, candidate);
+        let ((attempt, token), started) = tenant.statements_of(starting).await;
+        let item = client
+            .api
+            .request(Method::GET, &format!("/v1/attempts/{attempt}/item"))
+            .bearer_auth(token)
+            .header("origin", ORIGIN);
+        let (item, viewed) = tenant.statements_of(client.api.send(item)).await;
+        assert_eq!(item.status, StatusCode::OK, "{}", item.text());
+        for (request, statements) in [("the start", started), ("the item", viewed)] {
+            let found = rows_passed_over(&statements, 0).join("\n");
+            let reads: Vec<&str> = found
+                .lines()
+                .filter(|read| read.contains("of \"delivery_replacements\""))
+                .collect();
+            assert_eq!(reads.len(), 1, "{request}, {count} rescorings: {reads:?}");
+            assert!(reads[0].starts_with(&format!("{count} rows")), "{reads:?}");
+        }
+    }
+}
+
 async fn rows_read(transaction: &mut Transaction<'_, Postgres>, table: &str) -> i64 {
     sqlx::query_scalar(
         "SELECT seq_tup_read + idx_tup_fetch FROM pg_stat_xact_user_tables WHERE relname = $1",
@@ -341,6 +437,38 @@ async fn a_claim_takes_a_row_that_failed_and_one_that_did_not_and_reads_none_hel
             "{read} rows of {table} are read for a claim, where 6 were measured"
         );
     }
+}
+
+/// The count of the attempts overdue, which every export of the metrics
+/// carries, reads none of the deadlines to come.
+#[tokio::test]
+async fn the_attempts_overdue_are_counted_without_reading_the_deadlines_to_come() {
+    let installation = Installation::new().await;
+    let pool = installation.pool(&DatabaseName::main());
+    // The attempts and tenants they would name are left out.
+    sqlx::raw_sql(
+        "BEGIN;
+         SET LOCAL session_replication_role = replica;
+         INSERT INTO attempt_deadlines (tenant_id, attempt_id, due_at)
+         SELECT gen_random_uuid(), gen_random_uuid(),
+                now() + make_interval(hours => CASE WHEN n <= 3 THEN -1 ELSE 1 END)
+         FROM generate_series(1, 5000) AS n;
+         COMMIT;
+         ANALYZE attempt_deadlines",
+    )
+    .execute(&pool)
+    .await
+    .expect("the deadlines are stored");
+
+    let mut transaction = pool.begin().await.expect("the transaction opens");
+    let overdue: i64 = sqlx::query_scalar("SELECT provatia_attempts_overdue(now())")
+        .fetch_one(&mut *transaction)
+        .await
+        .expect("the attempts overdue are counted");
+    let read = rows_read(&mut transaction, "attempt_deadlines").await;
+
+    assert_eq!(overdue, 3);
+    assert!(read <= 3, "{read} rows are read to count 3");
 }
 
 /// Expects `deletion`, a call of a function of the schema that deletes the

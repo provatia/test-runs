@@ -1,7 +1,7 @@
 //! What an attempt allows the candidate of an entry beside what the entry
 //! and its examination state (`specs/platform/admission` "What an attempt
-//! allows"): the time, the questions, and the titles of the parts of the
-//! test, from the kernel's description of it.
+//! allows"): the time, the questions, the titles of the parts of the test,
+//! and whether it shows solutions, from the kernel's description of it.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -15,7 +15,7 @@ use serde_json::json;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::Followed;
+use super::{EndedEntryToken, Followed, FollowedEntry};
 use crate::api::kernel;
 use crate::examinations::entries::Entry;
 use crate::examinations::part_schedule::ScheduledPart;
@@ -107,6 +107,8 @@ impl Followed {
         self.maximum_seconds =
             breaks::maximum_time(&described, seconds, *additional).map(|time| time.as_secs());
         self.questions = numbering.questions();
+        self.candidates_read = self.candidates_read.of_test(&described);
+        self.solutions_shown = self.solutions_shown.filter(|_| described.shows_solutions());
         let parts = described.structure.iter().flat_map(|test| &test.parts);
         for part in parts {
             for scheduled in &mut self.part_schedule {
@@ -116,6 +118,26 @@ impl Followed {
             }
         }
         self
+    }
+}
+
+impl EndedEntryToken {
+    /// As [`Followed::with_test`].
+    async fn with_test(mut self, state: &ApiState, organization: OrganizationId) -> Self {
+        if let Some((described, _)) = described(state, organization, &self.test).await {
+            self.candidates_read = self.candidates_read.of_test(&described);
+        }
+        self
+    }
+}
+
+impl FollowedEntry {
+    /// As [`Followed::with_test`].
+    pub(super) async fn with_test(self, state: &ApiState, organization: OrganizationId) -> Self {
+        match self {
+            Self::Entry(entry) => Self::Entry(Box::new(entry.with_test(state, organization).await)),
+            Self::Ended(ended) => Self::Ended(ended.with_test(state, organization).await),
+        }
     }
 }
 

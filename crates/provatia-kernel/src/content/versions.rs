@@ -11,6 +11,7 @@ use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use provatia_qti::{ExternalScored, Identifier, OutcomeDeclaration};
 use serde::Deserialize;
+use sqlx::types::Json as Jsonb;
 use uuid::Uuid;
 
 use super::documents::Measure;
@@ -127,6 +128,9 @@ pub(super) struct LocatedVersion {
     /// Where it is.
     #[sqlx(flatten)]
     pub(super) location: Location,
+    /// The memory that the document takes once read, in bytes.
+    #[sqlx(try_from = "i64")]
+    pub(super) memory: u64,
     /// The document as submitted.
     pub(super) document: String,
 }
@@ -290,6 +294,7 @@ pub(super) async fn store_objects(
     let mut titles = Vec::with_capacity(objects.len());
     let mut interactions = Vec::with_capacity(objects.len());
     let mut maxima = Vec::with_capacity(objects.len());
+    let mut answer_scores = Vec::with_capacity(objects.len());
     for object in objects {
         ids.push(object.id.uuid);
         kinds.push(object.id.kind);
@@ -297,22 +302,27 @@ pub(super) async fn store_objects(
         titles.push(object.title);
         interactions.push(object.item.map(|item| joined(&item.interactions)));
         maxima.push(object.item.and_then(|item| item.maximum_score));
+        answer_scores.push(object.item.map(|item| Jsonb(&item.answer_scores)));
     }
     // Who scores a test is known once its pins are stored.
     sqlx::query(
         "INSERT INTO content_objects AS held
-             (tenant_id, content_id, kind, qti_identifier, title, interactions, maximum_score, external_scored)
+             (tenant_id, content_id, kind, qti_identifier, title, interactions, maximum_score,
+              answer_scores, external_scored)
          SELECT $1, object.content_id, object.kind, object.qti_identifier, object.title,
                 string_to_array(object.interactions, E'\\x1f'), object.maximum_score,
+                object.answer_scores,
                 CASE object.kind WHEN 'test' THEN '{}'::text[] END
-         FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::float8[]) WITH ORDINALITY
-              AS object (content_id, kind, qti_identifier, title, interactions, maximum_score, place)
+         FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::float8[], $8::jsonb[])
+              WITH ORDINALITY AS object
+              (content_id, kind, qti_identifier, title, interactions, maximum_score, answer_scores, place)
          ORDER BY object.place
          ON CONFLICT (tenant_id, qti_identifier, kind) DO UPDATE
              SET title = excluded.title, interactions = excluded.interactions,
-                 maximum_score = excluded.maximum_score
-             WHERE (held.title, held.interactions, held.maximum_score)
-                   IS DISTINCT FROM (excluded.title, excluded.interactions, excluded.maximum_score)",
+                 maximum_score = excluded.maximum_score, answer_scores = excluded.answer_scores
+             WHERE (held.title, held.interactions, held.maximum_score, held.answer_scores)
+                   IS DISTINCT FROM (excluded.title, excluded.interactions, excluded.maximum_score,
+                                     excluded.answer_scores)",
     )
     .bind(tenant.uuid())
     .bind(&ids)
@@ -321,6 +331,7 @@ pub(super) async fn store_objects(
     .bind(&titles)
     .bind(&interactions)
     .bind(&maxima)
+    .bind(&answer_scores)
     .execute(&mut **transaction)
     .await?;
     // By a statement of its own, which sees what a request that held an object
@@ -452,7 +463,7 @@ pub(super) async fn list_exported(
     let rows: Vec<ExportedRow> = sqlx::query_as(concat!(
         "SELECT v.content_id AS id, o.kind, o.qti_identifier, ",
         topic_of_object!(),
-        ", v.imported, v.version, v.root_id, v.path, v.document
+        ", v.imported, v.version, v.root_id, v.path, v.memory, v.document
          FROM content_versions v
          JOIN unnest($1::uuid[], $2::integer[]) AS listed (content_id, version) USING (content_id, version)
          JOIN content_objects o ON o.tenant_id = v.tenant_id AND o.content_id = v.content_id",
@@ -472,7 +483,7 @@ pub(super) async fn load_located(
     version: i32,
 ) -> Result<Option<LocatedVersion>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT version, root_id, path, document FROM content_versions
+        "SELECT version, root_id, path, memory, document FROM content_versions
          WHERE content_id = $1 AND version = $2",
     )
     .bind(id)
@@ -633,7 +644,7 @@ pub(super) async fn load(
         .filter(|number| *number > 0)
         .ok_or_else(missing)?;
     let stored: Option<LocatedVersion> = sqlx::query_as(
-        "SELECT v.version, v.root_id, v.path, v.document
+        "SELECT v.version, v.root_id, v.path, v.memory, v.document
          FROM content_objects o JOIN content_versions v USING (tenant_id, content_id)
          WHERE o.content_id = $1 AND o.kind = $2 AND v.version = $3",
     )

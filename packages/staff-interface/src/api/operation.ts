@@ -35,9 +35,9 @@ export interface Read {
 /** What a request sends. */
 type Sent = Pick<RequestOptions, "body" | "mediaType" | "file"> & {
   /**
-   * What a `PATCH` changes, or a signature is of, as the screen read it: its
-   * tag is sent as `If-Match`, and it is read again when someone changed it
-   * since.
+   * What a `PATCH` changes, a signature is of, or a score is replaced on, as
+   * the screen read it: its tag is sent as `If-Match`, and it is read again
+   * when someone changed it since.
    */
   readonly changes?: Read;
   /**

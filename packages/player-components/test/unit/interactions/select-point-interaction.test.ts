@@ -1,3 +1,4 @@
+import { nextEvent } from "@provatia/browser-testing/events";
 import {
   activate,
   MODALITIES,
@@ -102,6 +103,104 @@ test.each([
     ).toBeLessThan(1);
   },
 );
+
+/** The interaction that {@link placeImage} places. */
+type PlacedImage = Awaited<ReturnType<typeof placeImage>>;
+
+/** Where a picture is drawn, from the corner of its box: x, y, width, height. */
+type Place = readonly [number, number, number, number];
+
+/** Where the surface lies, from the corner of the box of the image. */
+function placeOf({ image, surface }: PlacedImage): number[] {
+  const { left, top } = image.getBoundingClientRect();
+  const { x, y, width, height } = surface.getBoundingClientRect();
+  return [x - left, y - top, width, height].map(Math.round);
+}
+
+/**
+ * Presses the picture, drawn at a place of its box, where its point 80, 120 is,
+ * and expects that point to be recorded, and marked there.
+ */
+async function expectPressed(
+  { component, image, surface, reported }: PlacedImage,
+  [x, y, width, height]: Place,
+): Promise<void> {
+  const { left, top } = image.getBoundingClientRect();
+  const pressed = {
+    x: left + x + (width * 80) / 400,
+    y: top + y + (height * 120) / 300,
+  };
+  await tapAt(surface, pressed, "pointer");
+  expect(reported.get("RESPONSE")).toEqual({ base: { point: [80, 120] } });
+  await component.updateComplete;
+  const mark = partOf(component, ".mark", "mark").getBoundingClientRect();
+  expect(
+    Math.hypot(
+      mark.x + mark.width / 2 - pressed.x,
+      mark.y + mark.height / 2 - pressed.y,
+    ),
+  ).toBeLessThan(1);
+}
+
+/** player/rendering#Picture drawn in a part of its box */
+test.each<[string, Place]>([
+  ["object-fit: contain", [100, 0, 400, 300]],
+  ["object-fit: contain; object-position: left top", [0, 0, 400, 300]],
+  [
+    "object-fit: contain; object-position: right 10px top 0",
+    [190, 0, 400, 300],
+  ],
+  [
+    "height: 360px; object-fit: scale-down; object-position: 25%",
+    [50, 30, 400, 300],
+  ],
+  ["object-fit: none; object-position: 0 -20px", [0, -20, 400, 300]],
+  ["object-fit: cover", [0, -75, 600, 450]],
+  [
+    "object-fit: contain; padding: 0 20px; border: 5px solid",
+    [107, 5, 387, 290],
+  ],
+  [
+    "object-fit: contain; width: 300px; height: 150px; zoom: 2",
+    [100, 0, 400, 300],
+  ],
+  ["object-fit: fill", [0, 0, 600, 300]],
+])(
+  "with '%s' in a box of another shape, a point is that of the picture where it is drawn, and marked there",
+  async (declarations, place) => {
+    await resizeViewport(1280, 900);
+    const placed = await placeImage(crater("single", 1));
+    const { item, component, image, surface } = placed;
+    const style = document.createElement("style");
+    style.textContent = `img[alt] { box-sizing: border-box; width: 600px; height: 300px; ${declarations}; }`;
+    bodyRoot(item).prepend(style);
+    await expect.poll(() => placeOf(placed)).toEqual(place);
+    await expectPressed(placed, place);
+    // What the box cuts off of the picture is over nothing beside it.
+    const { left, top } = image.getBoundingClientRect();
+    expect(
+      component.shadowRoot?.elementFromPoint(left + 300, top - 2),
+    ).not.toBe(surface);
+  },
+);
+
+/** player/rendering#Stylesheet that loads after the picture */
+test("a picture that a stylesheet fits into its box after it is shown is pressed, and marked, where it is drawn", async () => {
+  await resizeViewport(1280, 900);
+  const placed = await placeImage(crater("single", 1));
+  const { item, component, image } = placed;
+  image.style.cssText = "width: 600px; height: 300px";
+  await expect.poll(() => placeOf(placed)).toEqual([0, 0, 600, 300]);
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = "data:text/css,img { object-fit: contain }";
+  const loaded = nextEvent(link, "load");
+  bodyRoot(item).prepend(link);
+  await loaded;
+  await component.updateComplete;
+  expect(placeOf(placed)).toEqual([100, 0, 400, 300]);
+  await expectPressed(placed, [100, 0, 400, 300]);
+});
 
 test("with the keyboard, the image shows a cursor at its centre that the arrow keys move, and Enter marks a point there, or removes it", async () => {
   const { component, surface, reported } = await placeImage(

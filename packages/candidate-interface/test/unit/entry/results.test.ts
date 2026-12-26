@@ -2,7 +2,6 @@
 import type {
   AttemptAccess,
   CandidateEntry,
-  CandidateReport,
   CandidateResults,
 } from "@provatia/platform-client";
 import { expect, test, vi } from "vitest";
@@ -30,7 +29,10 @@ import {
   useFlowTimers,
 } from "./support.ts";
 
-/** What a page in Indonesian asks of the document of a report. */
+/** The number of a score report. */
+const NUMBER = "7K3M9QX2T4HW8RNC";
+
+/** What a page in Indonesian asks of its document. */
 const PRINTED = { language: "id", time_zone: "Asia/Jakarta" } as const;
 
 useFlowTimers();
@@ -245,49 +247,36 @@ test("a review refused while the organisation is suspended leaves the results, s
   });
 });
 
-test("a score report opens with the entry token the tab no longer keeps, and leads back to the results", async () => {
+test("a score report is downloaded with the entry token the tab no longer keeps, beside the results, and one whose token is refused asks for the access code", async () => {
   const { flow, views, endpoints, page } = await reading();
-  const report = { number: "7K3M9QX2T4HW8RNC" } as CandidateReport;
-  endpoints.report.mockResolvedValueOnce(ok(report));
-  await flow.openReport("7K3M9QX2T4HW8RNC");
-  expect(endpoints.report.mock.calls[0]?.slice(0, 2)).toEqual([
-    "ent_secret",
-    "7K3M9QX2T4HW8RNC",
-  ]);
-  expect(views.at(-1)).toMatchObject({ page: "report", report });
-  await flow.showResults();
-  expect(page()).toBe("result");
-});
-
-test("a score report's document is asked for with the entry token, and one not downloaded is said to be so, or asks for the access code", async () => {
-  const { flow, views, endpoints, page } = await reading();
-  const report = { number: "7K3M9QX2T4HW8RNC" } as CandidateReport;
-  endpoints.report.mockResolvedValueOnce(ok(report));
-  await flow.openReport(report.number);
-  const shown = { page: "report", report };
   const document = new Blob(["%PDF-"]);
 
-  endpoints.reportDocument.mockResolvedValueOnce(ok(document));
-  expect(await flow.downloadReport(PRINTED)).toBe(document);
+  for (const answer of [ok(document), refused(503)]) {
+    endpoints.reportDocument.mockResolvedValueOnce(answer);
+    expect(await flow.downloadReport(NUMBER, PRINTED)).toBe(answer);
+  }
   expect(endpoints.reportDocument.mock.calls[0]?.slice(0, 3)).toEqual([
     "ent_secret",
-    report.number,
+    NUMBER,
     PRINTED,
   ]);
-  expect(views.slice(-2)).toEqual([
-    { ...shown, document: "awaited" },
-    { ...shown, document: undefined },
-  ]);
-
-  endpoints.reportDocument.mockResolvedValueOnce(refused(503));
-  expect(await flow.downloadReport(PRINTED)).toBeUndefined();
-  expect(views.at(-1)).toEqual({ ...shown, document: "failed" });
+  expect(views).toEqual([CHECKING, RELEASED]);
 
   endpoints.reportDocument.mockResolvedValueOnce(
     refused(401, "unauthenticated"),
   );
-  expect(await flow.downloadReport(PRINTED)).toBeUndefined();
+  expect(await flow.downloadReport(NUMBER, PRINTED)).toBeUndefined();
   expect(page()).toBe("entry");
+});
+
+test("a score report that comes after its candidate left the results is dropped", async () => {
+  const { flow, endpoints } = await reading();
+  const document = later<Blob>();
+  endpoints.reportDocument.mockReturnValueOnce(document.answer);
+  const downloaded = flow.downloadReport(NUMBER, PRINTED);
+  void flow.review("att_1");
+  document.give(ok(new Blob(["%PDF-"])));
+  expect(await downloaded).toBeUndefined();
 });
 
 test("a score report's document is asked for with the hashes of Safe Exam Browser, and is not downloaded where no answer comes for 30 seconds", async () => {
@@ -298,7 +287,7 @@ test("a score report's document is asked for with the hashes of Safe Exam Browse
   swallowRequests();
   const answer = reportDocument(
     "ent_secret",
-    "7K3M9QX2T4HW8RNC",
+    NUMBER,
     PRINTED,
     new AbortController().signal,
   );
@@ -306,25 +295,6 @@ test("a score report's document is asked for with the hashes of Safe Exam Browse
   expect(headers.get("Safe-Exam-Browser-Config-Key-Hash")).toBe("c0");
   await vi.advanceTimersByTimeAsync(30_000);
   expect(await answer).toMatchObject({ ok: false, status: 0 });
-});
-
-test("a score report that is not answered for, or whose page does not load, leaves the results, saying so", async () => {
-  const { flow, views, endpoints, loadReport } = await reading();
-  endpoints.report.mockResolvedValueOnce(refused(503));
-  await flow.openReport("7K3M9QX2T4HW8RNC");
-  expect(views.at(-1)).toMatchObject({
-    page: "result",
-    unopened: "7K3M9QX2T4HW8RNC",
-  });
-  endpoints.report.mockResolvedValueOnce(
-    ok({ number: "7K3M9QX2T4HW8RNC" } as CandidateReport),
-  );
-  loadReport.mockResolvedValueOnce(false);
-  await flow.openReport("7K3M9QX2T4HW8RNC");
-  expect(views.at(-1)).toMatchObject({
-    page: "result",
-    unopened: "7K3M9QX2T4HW8RNC",
-  });
 });
 
 test("a review whose entry token is refused asks for an access code, and forgets the results", async () => {

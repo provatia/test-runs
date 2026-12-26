@@ -1,0 +1,54 @@
+{
+  "title": "The choices of an order interaction stand side by side where its class asks for it, or its orientation without a class of one, and are put in order there",
+  "features": ["I-19", "Q-15"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-19 QTI Shared Interaction Vocabulary Subset"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.97.4 \"orientation\" Characteristic Description",
+      "quote": "The orientation attribute provides a hint to rendering systems that the ordering has an inherent vertical or horizontal interpretation."
+    }
+  ],
+  "interpretations": ["INT-154"],
+  "viewportWidth": 1000,
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "order",
+      "interaction": "CLASS",
+      "choices": ["C", "A", "B"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "CLASS": {
+        "list": {
+          "identifier": ["C", "A", "B"]
+        }
+      }
+    },
+    "shown": [
+      {
+        "text": "Venus",
+        "beside": "Earth"
+      },
+      {
+        "text": "Earth",
+        "beside": "Mars"
+      },
+      {
+        "text": "Europa",
+        "beside": "Io"
+      },
+      {
+        "text": "Titan",
+        "above": "Rhea"
+      }
+    ]
+  }
+}

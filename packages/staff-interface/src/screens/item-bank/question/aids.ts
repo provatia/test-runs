@@ -4,14 +4,8 @@
  */
 import type { Passage } from "@provatia/platform-client";
 
-import type { Fault, Place } from "./answers/asked.ts";
-import {
-  filesIn,
-  hasUndescribed,
-  isBlank,
-  markedPlacesOf,
-  rootOf,
-} from "./words.ts";
+import { type Fault, heldFaults, type Place } from "./answers/asked.ts";
+import { filesIn, isBlank, markedPlacesOf, rootOf } from "./words.ts";
 
 /** Help with words, as the API takes it. */
 type Help = NonNullable<Passage["help"]>[number];
@@ -108,13 +102,9 @@ export function helpFaults(
   const translations = writtenTranslations(help);
   const at = (name: string) => place(`help-${id}-${name}`);
   const faults: Fault[] = [];
-  if (hasUndescribed(explanation)) {
-    faults.push({ kind: "description", at: at("explanation") });
-  }
+  faults.push(...heldFaults(explanation, at("explanation")));
   for (const { language, text } of translations) {
-    if (hasUndescribed(text)) {
-      faults.push({ kind: "description", at: at(language) });
-    }
+    faults.push(...heldFaults(text, at(language)));
   }
   if (signed?.language === "") {
     faults.push({ kind: "signs", at: at("signed") });

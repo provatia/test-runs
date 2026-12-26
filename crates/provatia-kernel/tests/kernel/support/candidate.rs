@@ -728,6 +728,17 @@ pub(crate) fn seconds_left(body: &Value, unit: &str) -> f64 {
     time_left(body, unit).unwrap_or_else(|| panic!("{body} reports the time left in {unit}"))
 }
 
+/// The numbers of the questions that `refused`, the refusal of an end that
+/// waits for every answer, names as unanswered.
+pub(crate) fn unanswered(refused: &Checked) -> Vec<usize> {
+    let refusal = refused.json();
+    let detail = refusal["detail"].as_str().expect("why it is refused");
+    detail
+        .split(|other: char| !other.is_ascii_digit())
+        .filter_map(|number| number.parse().ok())
+        .collect()
+}
+
 /// The response of an item of the planets test choosing `identifier`.
 pub(crate) fn choice(identifier: &str) -> Value {
     json!({ "RESPONSE": { "base": { "identifier": identifier } } })

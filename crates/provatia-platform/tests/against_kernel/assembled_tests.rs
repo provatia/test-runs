@@ -13,7 +13,9 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::instance::{Answer, Instance, SendChecked};
-use crate::support::{PreviewAttempt, import_package, kernel, numbered_package, signed_in, title};
+use crate::support::{
+    PreviewAttempt, import_package, item_identifier, kernel, numbered_package, signed_in,
+};
 
 /// Imports a package of the test `test` and the items `q<number>` of
 /// `items`, returning the identifiers of the items in order.
@@ -181,12 +183,12 @@ async fn a_test_of_sixty_pairs_presents_one_question_of_each_pair() {
 
     let test = assembled(&instance, &session, &assembly).await;
     let preview = PreviewAttempt::start(&instance, &session, &test, 1).await;
-    let titles = preview.titles().await;
+    let presented = preview.item_identifiers().await;
 
-    assert_eq!(titles.len(), 60, "{titles:?}");
-    for (title, first) in titles.iter().zip((100..).step_by(2)) {
-        let pair = [first, first + 1].map(|number| format!("Question {number}"));
-        assert!(pair.contains(title), "{title} of {pair:?}");
+    assert_eq!(presented.len(), 60, "{presented:?}");
+    for (item, first) in presented.iter().zip((100..).step_by(2)) {
+        let pair = [first, first + 1].map(|number| format!("q{number}"));
+        assert!(pair.contains(item), "{item} of {pair:?}");
     }
 }
 
@@ -219,9 +221,9 @@ async fn a_test_of_two_sections_presents_the_items_of_two_imports_in_order() {
     assert_eq!(
         PreviewAttempt::start(&instance, &session, &test, 1)
             .await
-            .titles()
+            .item_identifiers()
             .await,
-        ["Question 1", "Question 3", "Question 2"]
+        ["q1", "q3", "q2"]
     );
 
     let id = test["id"].as_str().expect("an identifier");
@@ -333,14 +335,17 @@ async fn a_test_part_is_left_for_good_and_has_its_score() {
     ] {
         let item = preview.item().await;
         assert_eq!(item["item"], key);
-        first_part.push(title(&item));
+        first_part.push(item_identifier(&item));
         preview.answer(key, choice).await;
         preview.moved(onward).await;
     }
-    assert_eq!(first_part, ["Red planet", "Largest planet", "Morning star"]);
+    assert_eq!(first_part, ["red-planet", "largest-planet", "morning-star"]);
     // The second test part opens its two items, and none of the first.
     assert_eq!(preview.item().await["moves"]["items"], json!(["I4", "I5"]));
-    assert_eq!(preview.titles().await, ["Red planet", "Largest planet"]);
+    assert_eq!(
+        preview.item_identifiers().await,
+        ["red-planet", "largest-planet"]
+    );
     preview.answer("I5", "ChoiceC").await;
     preview.answer("I4", "ChoiceA").await;
     let outcomes = preview.ended(&credential).await;
@@ -395,7 +400,7 @@ async fn a_candidate_returns_from_the_last_section_to_the_first_and_changes_a_re
     preview.answer("I1", "ChoiceA").await;
     preview.answer("I3", "ChoiceA").await;
     let first = move_to_item(&preview.token, &preview.attempt, "I1").await;
-    assert_eq!(title(&first), "Red planet");
+    assert_eq!(item_identifier(&first), "red-planet");
     preview.answer("I1", "ChoiceB").await;
     let outcomes = preview.ended(&credential).await;
     let value = |identifier: &str| outcomes[identifier]["base"]["float"].as_f64();
@@ -482,13 +487,13 @@ async fn each_candidate_is_presented_ten_of_twenty_items_in_an_order_of_its_own(
     let test = assembled(&instance, &session, &assembly).await;
     let mut orders = HashSet::new();
     for _ in 0..2 {
-        let titles = PreviewAttempt::start(&instance, &session, &test, 1)
+        let presented = PreviewAttempt::start(&instance, &session, &test, 1)
             .await
-            .titles()
+            .item_identifiers()
             .await;
-        assert_eq!(titles.len(), 10);
-        assert_eq!(titles.iter().collect::<HashSet<_>>().len(), 10);
-        orders.insert(titles);
+        assert_eq!(presented.len(), 10);
+        assert_eq!(presented.iter().collect::<HashSet<_>>().len(), 10);
+        orders.insert(presented);
     }
     // Two draws of 10 of 20 in order are alike once in 6.7e11.
     assert_eq!(orders.len(), 2);
@@ -624,7 +629,7 @@ async fn a_revised_assembly_is_the_next_version_and_the_first_stays_as_it_was() 
     assert_eq!(now["assembly"]["scores_shown"]["each"], "section");
     for (version, presented) in [(1, 3), (2, 4)] {
         let preview = PreviewAttempt::start(&instance, &session, &test, version).await;
-        assert_eq!(preview.titles().await.len(), presented);
+        assert_eq!(preview.item_identifiers().await.len(), presented);
     }
 }
 
@@ -780,7 +785,10 @@ async fn a_test_part_moved_first_is_presented_first_and_keeps_its_score() {
         revised
     );
     let preview = PreviewAttempt::start(&instance, &session, &test, 2).await;
-    assert_eq!(preview.titles().await, ["Largest planet", "Morning star"]);
+    assert_eq!(
+        preview.item_identifiers().await,
+        ["largest-planet", "morning-star"]
+    );
     preview.answer("I1", "ChoiceC").await;
     preview.answer("I2", "ChoiceA").await;
     let outcomes = preview.ended(&credential).await;
@@ -882,6 +890,7 @@ async fn an_author_reads_the_test_at_the_path_its_creation_names() {
             "id",
             "outcomes",
             "parts",
+            "shows_solutions",
             "timed_units",
             "title",
             "version"
@@ -931,6 +940,7 @@ async fn an_invigilator_lists_the_tests_with_their_outcomes_and_parts_and_no_ite
             "id",
             "outcomes",
             "parts",
+            "shows_solutions",
             "timed_units",
             "title",
             "version"

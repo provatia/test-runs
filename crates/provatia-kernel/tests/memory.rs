@@ -1,7 +1,7 @@
-//! The memory that an instance takes for the content clients send it and for
-//! the responses of candidates, counted by the allocator of this process,
-//! which therefore runs one test. The clients run in the process too, and
-//! their requests count with it.
+//! The memory that an instance takes for the content clients send it, for the
+//! tests of attempts, and for the responses of candidates, counted by the
+//! allocator of this process, which therefore runs one test. The clients run
+//! in the process too, and their requests count with it.
 
 use axum::Json;
 use axum::body::Body;
@@ -45,6 +45,8 @@ const SECTION_FILES: [(&str, &str); 3] = [
 /// kernel/content-repository#Items of many imports
 /// kernel/content-repository#Metadata that takes too much memory
 /// kernel/content-repository#Item that many sections lead to
+/// kernel/content-repository#Large tests kept
+/// kernel/content-repository#Large tests asked for at once
 #[tokio::test(flavor = "multi_thread")]
 async fn an_instance_takes_no_more_memory_than_the_guide_states() {
     let tenant = Tenant::new(&["content:read", "content:write"]).await;
@@ -103,15 +105,12 @@ async fn an_instance_takes_no_more_memory_than_the_guide_states() {
     let peak = peak_of(join_all((0..12).map(|_| describe(&large)))).await;
     assert!(peak < 128 * MIB, "12 descriptions took {} MiB", peak / MIB);
 
-    // Describing a test holds what it describes of each item it pins, neither
-    // the item nor its text: one of four times the items takes little more.
-    let content = format!(
-        "<qti-item-body><div>{}{}</div>",
-        "a<table><tr><td/></tr></table>".repeat(1_500),
-        "a".repeat(150_000)
-    );
+    // Describing a test reads its items in turn, and holds what it describes
+    // of each, neither the item nor its text: one of eight times the items
+    // takes little more.
+    let content = format!("<qti-item-body><div>{}</div>", "a".repeat(1_200_000));
     let mut described = Vec::new();
-    for size in [4, 16] {
+    for size in [2, 16] {
         let mut references = String::new();
         for place in 0..size {
             let name = format!("described-{size}-{place}");
@@ -129,7 +128,7 @@ async fn an_instance_takes_no_more_memory_than_the_guide_states() {
     }
     assert!(
         described[1] < 2 * described[0],
-        "describing 4 and 16 items took {} and {} MiB",
+        "describing 2 and 16 items took {} and {} MiB",
         described[0] / MIB,
         described[1] / MIB
     );
@@ -155,6 +154,7 @@ async fn an_instance_takes_no_more_memory_than_the_guide_states() {
     adaptive_deliveries_created_at_once_take_no_more().await;
     exports_of_many_imports_take_no_more().await;
     an_item_behind_many_sections_takes_no_more().await;
+    large_tests_take_no_more().await;
 }
 
 /// Exports an item of each of 24 imports, whose manifests describe another
@@ -256,6 +256,55 @@ async fn an_item_behind_many_sections_takes_no_more() {
         "a test of 40 sections took {} MiB",
         peak / MIB
     );
+}
+
+/// Delivers three tests, each of which takes nearly all that one may, so that
+/// the instance keeps one of them, and starts an attempt of each at once, for
+/// which it reads the others.
+async fn large_tests_take_no_more() {
+    let tenant = Tenant::new(&[
+        "content:read",
+        "content:write",
+        "deliveries:write",
+        "attempts:write",
+    ])
+    .await;
+    let client = &tenant.client;
+    let tables = format!(
+        "<qti-item-body><div>{}</div>",
+        "a<table><tr><td/></tr></table>".repeat(28_000)
+    );
+    let mut tests = Vec::new();
+    for number in 0..3 {
+        let name = format!("mars-{number}");
+        let large = item(&name, "Mars", None).replace("<qti-item-body>", &tables);
+        let test = test(&format!("planets-{number}"), &item_ref("Q1", "mars.xml"));
+        let documents = [("mars.xml", large), ("test.xml", test)];
+        let created = client
+            .create_each(&client.create_root().await, documents)
+            .await;
+        tests.push(created[1].clone());
+    }
+    let before = ALLOCATOR.current_usage();
+    let mut deliveries = Vec::new();
+    for test in &tests {
+        deliveries.push(client.deliver_test(test).await);
+    }
+    let kept = ALLOCATOR.current_usage().saturating_sub(before);
+    assert!(kept < 128 * MIB, "the tests kept take {} MiB", kept / MIB);
+    let starts = deliveries.iter().map(async |delivery| {
+        let candidate = &json!({ "candidate": "ada" });
+        // One refused once it has waited for room is sent again.
+        loop {
+            let started = client.post_attempt_with(delivery, candidate, None).await;
+            if started.header("retry-after").is_empty() {
+                assert_eq!(started.status, StatusCode::CREATED, "{}", started.text());
+                break;
+            }
+        }
+    });
+    let peak = peak_of(join_all(starts)).await;
+    assert!(peak < 128 * MIB, "reading tests took {} MiB", peak / MIB);
 }
 
 /// The ends of attempts whose responses are nearly as long as they may be:

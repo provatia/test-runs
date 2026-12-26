@@ -14,7 +14,7 @@ import { usePagedRows } from "../../../api/lists.ts";
 import { type Loaded } from "../../../api/loading.ts";
 import { Button, Row } from "../../../components/index.ts";
 import { Listing } from "../../../lists/listing.tsx";
-import { useLanguage, useStrings } from "../../../locales/localization.tsx";
+import { useLanguage } from "../../../locales/localization.tsx";
 import {
   type ExaminationsStrings,
   examinationsStrings,
@@ -128,8 +128,8 @@ export function EntryRecordSection({
   /** What a unit of the test with that QTI identifier is called. */
   readonly unitName: (identifier: string) => string;
 }): ReactNode {
-  const strings = useStrings();
-  const words = examinationsStrings.useStrings().incidents;
+  const areaStrings = examinationsStrings.useStrings();
+  const words = areaStrings.incidents;
   const language = useLanguage();
   const names = useActorNames();
   const { value, refusal, reload } = loaded;
@@ -162,7 +162,7 @@ export function EntryRecordSection({
       <div className="staff-head">
         <h2>{words.entryRecord}</h2>
         <Button variant="text" onPress={reload}>
-          {strings.refresh}
+          {areaStrings.examinations.refresh}
         </Button>
       </div>
       <Listing

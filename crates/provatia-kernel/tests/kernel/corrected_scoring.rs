@@ -4,6 +4,8 @@
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
+use crate::rescoring::essay_worth;
+use crate::results::supply;
 use crate::support::documents::{ITEM_TYPE, TEST_TYPE, item, package};
 use crate::support::{CandidateAttempt, Checked, TenantClient, float};
 
@@ -419,6 +421,83 @@ async fn a_question_worth_other_points_goes_with_the_test_that_counts_them() {
     assert_eq!(errors[0]["field"], "/test_version", "{errors}");
     let detail = errors[0]["detail"].as_str().expect("the detail");
     assert!(detail.contains("the item one"), "{detail}");
+}
+
+/// A test of 22 points, an essay of 10, a question of 2, and one of 5 that
+/// counts twice, whose essay is corrected to be worth 8, so that it has 20.
+/// With the mark 10 the first candidate would have 22 of 20.
+///
+/// kernel/results#Total of a test whose essay is worth less
+#[tokio::test]
+async fn a_total_counts_no_mark_above_what_the_corrected_test_allows() {
+    let files = |essay: &str, total: &str| {
+        let test = format!(
+            r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets">
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="{total}"/>
+  <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="individual">
+    <qti-assessment-section identifier="S1" title="Planets" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="items/essay.xml"/>
+      <qti-assessment-item-ref identifier="I2" href="items/two.xml"/>
+      <qti-assessment-item-ref identifier="I3" href="items/three.xml"><qti-weight identifier="W" value="2"/></qti-assessment-item-ref>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum><qti-test-variables variable-identifier="SCORE" weight-identifier="W"/></qti-sum>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>
+"#
+        );
+        package(&[
+            (TEST_TYPE, "test.xml".to_owned(), test),
+            (ITEM_TYPE, "items/essay.xml".to_owned(), essay_worth(essay)),
+            (ITEM_TYPE, "items/two.xml".to_owned(), worth("two", "2")),
+            (ITEM_TYPE, "items/three.xml".to_owned(), worth("three", "5")),
+        ])
+    };
+    let all_right = CandidateAttempt::start_of_package(&files("10", "22")).await;
+    let reader = reader(&all_right).await;
+    let scorer = all_right.tenant.client_with(&["results:score"]).await;
+    let one_wrong = all_right.start_for("cand-58").await;
+    let written = json!({ "RESPONSE": { "base": { "string": "Iron oxide covers it." } } });
+    for (attempt, second, mark) in [(&all_right, "ChoiceB", 10.0), (&one_wrong, "ChoiceA", 8.0)] {
+        assert_eq!(attempt.item().await.status, StatusCode::OK);
+        for taken in [
+            attempt.save_responses("I1", "save-I1", 0, &written).await,
+            attempt.submit("I1", 1).await,
+        ] {
+            assert_eq!(taken.status, StatusCode::OK, "{}", taken.text());
+        }
+        attempt.move_from("I1", "next").await;
+        submit(attempt, "I2", second).await;
+        submit(attempt, "I3", "ChoiceB").await;
+        let supplied = supply(&scorer, attempt, "SCORE", float(mark)).await;
+        assert_eq!(supplied.status, StatusCode::OK, "{}", supplied.text());
+    }
+    let read = async |attempt: &CandidateAttempt| {
+        let result = result(&reader, attempt).await;
+        json!([
+            result["status"],
+            result["test_outcomes"]["SCORE"]["base"]["float"],
+            result["unsettled_outcomes"],
+        ])
+    };
+    assert_eq!(read(&all_right).await, json!(["final", 22.0, []]));
+    assert_eq!(read(&one_wrong).await, json!(["final", 18.0, []]));
+
+    let import = all_right.tenant.client.import(&files("8", "20")).await;
+    assert_eq!(import.status, StatusCode::CREATED, "{}", import.text());
+    rescored(&all_right, &reader, &json!({ "test_version": 2 }), 1).await;
+
+    assert_eq!(
+        read(&all_right).await,
+        json!(["pending_external_scoring", 12.0, ["SCORE"]])
+    );
+    assert_eq!(read(&one_wrong).await, json!(["final", 18.0, []]));
+    let marked = supply(&scorer, &all_right, "SCORE", float(8.0)).await;
+    assert_eq!(marked.status, StatusCode::OK, "{}", marked.text());
+    assert_eq!(read(&all_right).await, json!(["final", 20.0, []]));
 }
 
 /// kernel/results#Question a candidate never reached

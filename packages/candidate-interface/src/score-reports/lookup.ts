@@ -26,7 +26,7 @@ import { refusalNotice } from "../page/refusal-notice.ts";
 import { grouped, symbolsOf } from "../page/symbols.ts";
 import { UNSEEN } from "../page/unseen.ts";
 import { VALUE_LIST_STYLES } from "../page/value-list.ts";
-import { reportValues, type ShownReport, zonedTime } from "./report-values.ts";
+import { reportValues, zonedTime } from "./report-values.ts";
 
 /** The path under which each report has its page. */
 const REPORTS = "/reports/";
@@ -44,7 +44,7 @@ type Shown =
 /** Whether `report` is issued, or since when it is withdrawn. */
 function stateOf(report: LookedUpReport, language: Language): string {
   const words = REPORT_STRINGS[language].lookUp;
-  return report.state === "withdrawn" && report.withdrawn_at !== undefined
+  return report.state === "withdrawn"
     ? words.withdrawn(zonedTime(report.withdrawn_at, language))
     : words.isIssued;
 }
@@ -245,10 +245,7 @@ class ProvatiaReportLookup extends LitElement {
             ${words.lookUp.signedAgain(zonedTime(signedAgain, language))}
           </p>`
     }
-    ${
-      // The API gives an issued report each of the values it shows.
-      reportValues(language, report as ShownReport)
-    }`;
+    ${reportValues(language, report)}`;
   }
 }
 

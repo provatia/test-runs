@@ -1,21 +1,10 @@
 import { MATHML_NAMESPACE } from "../content/content-document.js";
-import {
-  formulaOnOneLine,
-  type ScriptKind,
-  scriptOnOneLine,
-} from "../content/formula-on-one-line.js";
+import type { Writing } from "../content/formula-on-one-line.js";
+import { withBracketedAnnotations } from "../content/html-subset.js";
+import type { InteractionElement } from "./interaction-element.js";
 
-/** How text gives a formula, and a script of the kind `kind` after `before`. */
-export interface Writing {
-  readonly formula: (formula: Element) => string;
-  readonly script: (kind: ScriptKind, text: string, before: string) => string;
-}
-
-/** The writing of a line that is shown. */
-export const ON_ONE_LINE: Writing = {
-  formula: formulaOnOneLine,
-  script: scriptOnOneLine,
-};
+/** What stands for a formula or a script until the code that writes it loads. */
+const TO_COME: Writing = { formula: () => "…", script: () => "…" };
 
 /** The elements that break a line, or stand on lines of their own. */
 const LINES =
@@ -46,23 +35,34 @@ function textOf(node: Node, writing: Writing, before = ""): string {
  * The text that stands for `element`, a QTI element of content, where only
  * text can show it, as in an option of a list: its text, with each image
  * given by its alternative text, an `img` by its `alt` and an `object` by
- * its fallback content, each formula and each script in `writing`, and each run
- * of whitespace read as one space.
+ * its fallback content, each formula and each script in `writing`, or as `…`
+ * without one, each annotation of a ruby in brackets, those of its `rp` where
+ * it has any, and each run of whitespace read as one space.
  */
-export function textAlternativeOf(
-  element: Element,
-  writing = ON_ONE_LINE,
+export function textAlternativeOf(element: Element, writing = TO_COME): string {
+  return textOf(withBracketedAnnotations(element), writing)
+    .replaceAll(/\s+/g, " ")
+    .trim();
+}
+
+/** What an interaction knows of formulas once the code for them has loaded. */
+type Formulas = Partial<Pick<InteractionElement, "nameOf" | "writing">>;
+
+/** What names `content` where only text can: its text alternative. */
+export function textNameOf(
+  content: Element,
+  { nameOf, writing }: Formulas,
 ): string {
-  return textOf(element, writing).replaceAll(/\s+/g, " ").trim();
+  return nameOf?.(content) ?? textAlternativeOf(content, writing);
 }
 
 /**
  * The name of `choice` where only text can give it: its `object-label`, its
  * text alternative, or, where it has neither, its identifier.
  */
-export function choiceName(choice: Element): string {
+export function choiceName(choice: Element, formulas: Formulas): string {
   return (
     choice.getAttribute("object-label") ??
-    (textAlternativeOf(choice) || (choice.getAttribute("identifier") ?? ""))
+    (textNameOf(choice, formulas) || (choice.getAttribute("identifier") ?? ""))
   );
 }

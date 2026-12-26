@@ -1,6 +1,16 @@
 -- CAT engines: the credentials each delivery holds for the CAT engines its
--- test references, the adaptive sections created on them, the engine
--- sessions of attempts, and the queue of calls to the engines.
+-- test references, and the key they are sealed under, the adaptive sections
+-- created on them, the engine sessions of attempts, and the queue of calls
+-- to the engines.
+
+-- The identifier of the key the credentials of every database are sealed
+-- under, which the first kernel given a key records, so that one given
+-- another refuses to start. Only the database named main uses it, and only
+-- the owner of the tables reads and writes it.
+CREATE TABLE sealing_key (
+    recorded boolean PRIMARY KEY DEFAULT true CHECK (recorded),
+    key_id   bytea   NOT NULL CHECK (length(key_id) = 8)
+);
 
 -- The credentials of a delivery for one CAT engine: an OAuth 2.0 client,
 -- its secret, and the token endpoint that grants it access tokens, sealed
@@ -116,6 +126,8 @@ CREATE UNIQUE INDEX cat_engine_calls_attempt ON cat_engine_calls (tenant_id, att
 -- longest, of those that failed or of those that did not.
 CREATE INDEX cat_engine_calls_claims
     ON cat_engine_calls (engine, (processing_failures > 0), greatest(due_at, claimed_until));
+-- Credentials given anew find the calls of their delivery.
+CREATE INDEX cat_engine_calls_delivery ON cat_engine_calls (tenant_id, delivery_id);
 
 ALTER TABLE delivery_cat_engines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE delivery_cat_engines FORCE ROW LEVEL SECURITY;
@@ -141,9 +153,10 @@ CREATE POLICY tenant_isolation ON cat_engine_calls
     USING (tenant_id = (SELECT provatia_current_tenant()))
     WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
 
--- The credentials and sections are written when the delivery is created,
--- and deleted with it, a section marked once End Section is queued for it;
--- an engine session is written with each stage.
+-- The credentials and sections are written when the delivery is created, and
+-- deleted with it. The credentials are written again when a client gives them
+-- anew or another key takes the place of theirs, and a section is marked once
+-- End Section is queued for it. An engine session is written with each stage.
 GRANT SELECT, INSERT, DELETE ON delivery_cat_engines, adaptive_sections TO provatia_tenant;
 GRANT UPDATE (ended) ON adaptive_sections TO provatia_tenant;
 GRANT UPDATE (credentials) ON delivery_cat_engines TO provatia_tenant;

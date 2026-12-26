@@ -76,9 +76,8 @@ impl Outcome {
     /// The score `score` on its scale, where a conversion places it there.
     fn scaled(score: &ComponentScore<'_>) -> Option<Self> {
         let scale = score.scale?;
-        let rows = score.conversion?.rows(score.maximum, scale);
         Some(Self {
-            table: Some(table(rows)),
+            table: Some(table(score.rows()?)),
             ..Self::on(Some(scale), format!("{}{SCALED}", score.identifier))
         })
     }

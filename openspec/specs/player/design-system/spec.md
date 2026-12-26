@@ -193,3 +193,10 @@ The design tokens SHALL hold a font family for text in Japanese, one for Korean,
 #### Scenario: Scripts in the gallery
 - **WHEN** a developer opens the gallery entry of the choice interaction
 - **THEN** it shows a state with a prompt and options in Japanese, one in Korean, and one in Arabic laid out right to left
+
+### Requirement: Line height of Arabic
+The design tokens SHALL hold a line height for text in Arabic, with room for the vowel marks over and under its letters. The player SHALL set content whose declared language is `ar` with it, the prompt of an interaction and the title of feedback included.
+
+#### Scenario: Question and feedback in Arabic
+- **WHEN** an item declares `xml:lang="ar"` and shows a paragraph, an interaction with a prompt, and modal feedback with a title
+- **THEN** each of the three has the line height of the Arabic token

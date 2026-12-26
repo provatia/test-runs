@@ -241,10 +241,7 @@ function ChangeForm({
           scopes={scopes}
         />
       </SavedForm>
-      <FixedSettings
-        examination={examination}
-        parts={offered.test?.parts ?? []}
-      />
+      <FixedSettings examination={examination} test={offered.test} />
     </>
   );
 }

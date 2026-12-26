@@ -30,7 +30,7 @@ pub(crate) use lookup::LookupTable;
 pub(crate) use presentation::Printer;
 pub(crate) use saving::is_qti_context;
 pub(crate) use variables::{BuiltIn, QTI_CONTEXT};
-pub(crate) use visibility::Visibility;
+pub(crate) use visibility::{Visibility, rests_on};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;

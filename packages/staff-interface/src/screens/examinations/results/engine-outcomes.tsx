@@ -6,9 +6,10 @@
  * (`specs/platform/staff-interface/results` "Score from outside the test").
  */
 import type { ResultOfOneAttempt, Scope } from "@provatia/platform-client";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
-import { useOperation } from "../../../api/operation.ts";
+import { actorName, useActorNames } from "../../../api/actor-names.tsx";
+import { type Read, useOperation } from "../../../api/operation.ts";
 import { errorAt } from "../../../api/refusal.tsx";
 import { Button, TextField } from "../../../components/index.ts";
 import { useSentDraft } from "../../../forms/drafts.tsx";
@@ -22,6 +23,7 @@ import { ActionLink } from "../../../navigation/routing.tsx";
 import { useToast } from "../../../toast.tsx";
 import { calledOf, type NeededScore } from "../needs.tsx";
 import { SavedForm } from "../saved-form.tsx";
+import { shownValue } from "./values.tsx";
 
 /** A score of the test that its CAT engine sets. */
 export type EngineOutcome = ResultOfOneAttempt["engine_outcomes"][number];
@@ -54,27 +56,34 @@ const THOUSAND = 1000;
 const REASON_LINES = 3;
 
 /**
- * The form that gives `outcome` of the attempt `attempt` a value, or none,
- * with the reason where the candidate has the result.
+ * The form that gives `outcome` of `result` a value, or none, with the reason
+ * where the candidate has the result.
  */
 export function OutcomeForm({
-  attempt,
+  result,
+  read,
   outcome,
   name,
-  isReleased,
   onGiven,
   onCancel,
 }: {
-  readonly attempt: string;
+  readonly result: ResultOfOneAttempt;
+  /** What `result` was read as. */
+  readonly read: Read;
   readonly outcome: EngineOutcome;
   /** What the score is called. */
   readonly name: string;
-  readonly isReleased: boolean;
   readonly onGiven: () => void;
   /** Leaves the form without a change, where it stands over the page. */
   readonly onCancel?: () => void;
 }): ReactNode {
-  const { cancel } = useStrings();
+  const { cancel, actors } = useStrings();
+  const language = useLanguage();
+  const names = useActorNames();
+  const { attempt, revisions } = result;
+  const isReleased = result.released_at !== undefined;
+  /** How many revisions there were when the form was last sent. */
+  const [known, setKnown] = useState(revisions.length);
   const areaStrings = examinationsStrings.useStrings();
   const { results } = areaStrings;
   const words = results.engine;
@@ -89,15 +98,34 @@ export function OutcomeForm({
   );
   const { value, reason } = draft;
   const rule = useRule(outcome);
+  const isIt = (one: { readonly identifier: string }) =>
+    one.identifier === identifier;
+  const first = revisions
+    .slice(known)
+    .findLast(({ given }) => given.some(isIt));
+  const by = first?.given_by;
   const rules = {
     "/value": mayBeThousands ? areaStrings.marking.typedValueRule : rule,
     "/reason": results.correctionRules["/reason"],
+    ...(first === undefined || by === undefined
+      ? {}
+      : {
+          precondition_failed: results.changedFirst(
+            actorName(by, names, actors) ?? by,
+            shownValue(first.given.find(isIt)?.after, language, results),
+            first.reason,
+          ),
+        }),
   };
   const give = async (given: unknown) => {
+    setKnown(revisions.length);
     const answer = await giving.send(
       "PUT",
       `/v1/attempts/${attempt}/result/outcomes/${encodeURIComponent(identifier)}`,
-      { body: { value: given, ...(isReleased ? { reason } : {}) } },
+      {
+        body: { value: given, ...(isReleased ? { reason } : {}) },
+        changes: read,
+      },
     );
     if (answer !== undefined) {
       say(given === null ? words.isLeftOut(name) : words.isGiven(name));
@@ -171,11 +199,14 @@ export function OutcomeForm({
 /** The scores from outside the test that `result` awaits, where it does. */
 export function AwaitedScores({
   result,
+  read,
   needed,
   scopes,
   onGiven,
 }: {
   readonly result: ResultOfOneAttempt;
+  /** What `result` was read as. */
+  readonly read: Read;
   /** The scores that the test needs from elsewhere. */
   readonly needed: readonly NeededScore[];
   readonly scopes: readonly Scope[];
@@ -183,7 +214,12 @@ export function AwaitedScores({
 }): ReactNode {
   const words = examinationsStrings.useStrings().results.engine;
   const list = new Intl.ListFormat(useLanguage());
+  /** The score whose form stays, since a colleague gave it one first. */
+  const [taken, setTaken] = useState<string>();
   const awaited = result.engine_outcomes.filter((outcome) => outcome.awaited);
+  const entered = result.engine_outcomes.filter(
+    (outcome) => outcome.awaited || outcome.identifier === taken,
+  );
   const missing = needed.filter(({ identifier }) =>
     result.outcomes.some(
       (one) => one.identifier === identifier && one.value === undefined,
@@ -191,20 +227,30 @@ export function AwaitedScores({
   );
   const names = [...awaited, ...missing].map(calledOf);
   // A cancelled result waits for nothing.
-  return names.length === 0 || result.status === "cancelled" ? null : (
+  return (names.length === 0 && entered.length === 0) ||
+    result.status === "cancelled" ? null : (
     <section className="staff-section">
       <h2>{words.heading}</h2>
-      <p>{words.awaited(list.format(names))}</p>
+      {names.length === 0 ? null : <p>{words.awaited(list.format(names))}</p>}
       {scopes.includes("results:write") ? (
         <>
-          {awaited.map((outcome) => (
+          {entered.map((outcome) => (
             <OutcomeForm
               key={outcome.identifier}
-              attempt={result.attempt}
+              result={result}
+              read={{
+                ...read,
+                renew: () => {
+                  setTaken(outcome.identifier);
+                  return read.renew();
+                },
+              }}
               outcome={outcome}
               name={calledOf(outcome)}
-              isReleased={result.released_at !== undefined}
-              onGiven={onGiven}
+              onGiven={() => {
+                setTaken(undefined);
+                onGiven();
+              }}
             />
           ))}
           {missing.length === 0 ? null : (

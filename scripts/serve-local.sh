@@ -5,9 +5,9 @@
 # example page, which runs an attempt of the sample test in the complete
 # player; and the assessment platform, with an organisation bound to the
 # tenant and its first administrator, whose invitation link it prints. The
-# three serve until interrupted, the logs of the kernel and of the
-# assessment platform written to target/provatia-kernel.log and
-# target/provatia-platform.log. README.md, "Run the whole system locally",
+# three serve until interrupted. The logs of the kernel and of the assessment
+# platform are in target/, each named by its service and port, so that a start
+# beside another keeps its own. README.md, "Run the whole system locally",
 # states what it needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -35,16 +35,21 @@ export PROVATIA_PLATFORM_STAFF_INTERFACE_DIRECTORY=$PWD/packages/staff-interface
 export PROVATIA_PLATFORM_CANDIDATE_INTERFACE_DIRECTORY=$PWD/packages/candidate-interface/dist
 export PROVATIA_PLATFORM_FONT_DIRECTORY=$PWD/crates/provatia-platform/fonts/fetched
 
+for address in "$kernel" "$page" "$platform"; do
+  if probe "$address"; then
+    echo "$address is taken, by another local start or another service: the variables at the head of $0 name other ports" >&2
+    exit 1
+  fi
+done
+# Removed here and only appended to below, where one of two starts begun at the
+# same moment finds that the other has taken its port.
+kernel_log=target/provatia-kernel-${PROVATIA_LISTEN_ADDRESS##*:}.log
+platform_log=target/provatia-platform-${PROVATIA_PLATFORM_LISTEN_ADDRESS##*:}.log
+rm -f "$kernel_log" "$platform_log"
+
 work=$(mktemp -d)
-kernel_pid=
-page_pid=
-platform_pid=
 cleanup() {
-  local pid
-  for pid in $platform_pid $page_pid $kernel_pid; do
-    kill "$pid" 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true
-  done
+  stop_started
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -66,10 +71,9 @@ target/debug/provatia-kernel migrate >/dev/null
 target/debug/provatia-platform migrate >/dev/null
 tenant=$(target/debug/provatia-kernel tenant create --name "Sample School")
 credential=$(target/debug/provatia-kernel credential issue --tenant "$tenant" "${SCOPES[@]/#/--scope=}")
-target/debug/provatia-kernel serve >target/provatia-kernel.log &
+target/debug/provatia-kernel serve >>"$kernel_log" &
 kernel_pid=$!
 node packages/player/scripts/serve-page.ts packages/player/example/index.html "$PROVATIA_PAGE_PORT" >/dev/null &
-page_pid=$!
 wait_for 60 probe --fail "$kernel/health/ready"
 wait_for 60 probe --fail "$page"
 
@@ -85,8 +89,7 @@ organization=$(target/debug/provatia-platform organization create --name "Sample
 administrator=administrator-$(secret | cut -c 1-8)@example.org
 invitation=$(target/debug/provatia-platform staff create-administrator --organization "$organization" \
   --email-address "$administrator" --display-name "Sample Administrator")
-target/debug/provatia-platform serve >target/provatia-platform.log &
-platform_pid=$!
+target/debug/provatia-platform serve >>"$platform_log" &
 wait_for 60 probe --fail "${platform}health/ready"
 
 cat <<EOF
@@ -94,9 +97,9 @@ kernel: $kernel
 API credential: $credential
 delivery of the sample test: $delivery
 example host page: $page?$query
-staff interface: $platform
+staff interface: $platform (not in Safari, which keeps no sign-in over plain HTTP)
 administrator's email address: $administrator
 administrator's invitation link: $invitation
-logs: target/provatia-kernel.log, target/provatia-platform.log
+logs: $kernel_log, $platform_log
 EOF
 wait "$kernel_pid"

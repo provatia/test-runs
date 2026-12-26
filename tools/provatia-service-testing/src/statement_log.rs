@@ -43,13 +43,23 @@ impl StatementLog {
     ///
     /// # Panics
     ///
-    /// Panics if the server's user may not list its log files or change the
-    /// database's settings.
+    /// Panics if the server keeps no log as JSON, or its user may not list
+    /// the log files or change the database's settings.
     pub async fn start(database: &TestDatabase) -> Self {
-        let directory = sqlx::query_scalar("SELECT current_setting('log_directory')")
-            .fetch_one(&mut database.connect_to_server().await)
-            .await
-            .expect("the server names its log directory");
+        let (collector, destination, directory): (String, String, String) = sqlx::query_as(
+            "SELECT current_setting('logging_collector'), current_setting('log_destination'),
+                    current_setting('log_directory')",
+        )
+        .fetch_one(&mut database.connect_to_server().await)
+        .await
+        .expect("the server names its settings");
+        assert!(
+            collector == "on" && destination.contains("jsonlog"),
+            "the PostgreSQL server of this test keeps no log to count statements in, having \
+             logging_collector={collector} and log_destination={destination}: start the one of \
+             local-services/compose.yaml, or give yours logging_collector=on and \
+             log_destination=jsonlog"
+        );
         let from_now = Self::from_now(database, directory).await;
         // The name is built from fixed text and a UUID.
         sqlx::query(AssertSqlSafe(format!(

@@ -11,25 +11,35 @@
 # Usage: scripts/test-gallery.sh <package directory> [--config <directory>] [playwright test arguments]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-package="${1:?the package directory, such as packages/staff-interface}"
+
+usage() {
+  echo "usage: scripts/test-gallery.sh <package directory> [--config <directory>] [playwright test arguments]" >&2
+  exit 2
+}
+
+[ -n "${1-}" ] || usage
+package=$1
 shift
-if [[ ${1-} == --config ]]; then
-  configurations=("${2:?the directory of a configuration, such as test/pictures}")
+if [ "${1-}" = --config ]; then
+  [ -n "${2-}" ] || usage
+  configurations=("$2")
   shift 2
 else
   configurations=()
   for configuration in test/gallery test/pictures; do
-    [[ ! -d $package/$configuration ]] || configurations+=("$configuration")
+    [ ! -d "$package/$configuration" ] || configurations+=("$configuration")
   done
   : "${configurations[0]:?$package has neither test/gallery nor test/pictures}"
 fi
 
 # Runs the tests of the project $3 of the configuration $2 on the platform $1.
 # Further arguments may leave a project without a test, and the staff's
-# screens have screenshots alone.
+# screens have screenshots alone. The image's tag names its Dockerfile's
+# content, since another checkout may build one of another version meanwhile.
 run_project() {
-  local platform=$1 configuration=$2 project=$3 image=provatia-gallery:${1#linux/}
+  local platform=$1 configuration=$2 project=$3 image
   shift 3
+  image=provatia-gallery:${platform#linux/}-$(git hash-object scripts/gallery-image/Dockerfile)
   docker build --quiet --platform "$platform" --tag "$image" \
     scripts/gallery-image >/dev/null || return
   docker run --rm --ipc=host --platform "$platform" --volume "$PWD":/work \
@@ -43,9 +53,9 @@ run_project() {
 # checks compare no picture with another, and run without that emulation, which
 # slows them.
 native=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')
-failed=
+failed=0
 for configuration in "${configurations[@]}"; do
   run_project linux/amd64 "$configuration" screenshots ${1+--pass-with-no-tests "$@"} || failed=1
   run_project "$native" "$configuration" checks --pass-with-no-tests "$@" || failed=1
 done
-[ -z "$failed" ]
+((failed == 0))

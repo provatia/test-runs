@@ -19,7 +19,7 @@ use sqlx::PgConnection;
 use utoipa::ToSchema;
 
 use super::candidate::{CandidateResult, candidate_results};
-use super::{read_described, releases};
+use super::{read_described, releases, with_result};
 use crate::admission::bearer::{Bearer, Presented};
 use crate::admission::last_completed;
 use crate::api::change::{Changed, change_in};
@@ -104,8 +104,9 @@ pub(crate) async fn read(
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let last = vec![last];
+    let reader = (&state, &client);
     let (results, versions) =
-        read_described((&state, &client), organization, &examination, last.iter()).await?;
+        read_described(reader, organization, &examination, &with_result(&last)).await?;
     candidate_results(&examination, (&versions, results), (last, None))
         .pop()
         .map(Json)
@@ -199,7 +200,7 @@ async fn record_choice(
         .find(|made| &made.id == attempt && made.completed)
         .ok_or_else(|| unknown(attempt))?;
     if let Some(choice) = made.chosen {
-        return answered(choice, asked).map(|()| Changed::unchanged(Some(choice)));
+        return refuse_another(choice, asked).map(|()| Changed::unchanged(Some(choice)));
     }
     if !examination.choosing() {
         return Err(choice_closed(&examination));
@@ -216,7 +217,7 @@ async fn record_choice(
             state: json!({ "examination": examination.id, "attempt": attempt }),
         }],
         Choice::Kept => {
-            release_kept(transaction, organization, &examination, entry).await?;
+            release_at_keeping(transaction, organization, &examination, entry).await?;
             Vec::new()
         }
     };
@@ -282,7 +283,7 @@ fn releases_at_keeping(examination: &Examination) -> bool {
 /// Releases `entry`, whose candidate kept a result of `examination`, of
 /// `organization`, when the examination releases its results as each attempt
 /// is completed (`specs/platform/results-release` "Release at completion").
-async fn release_kept(
+async fn release_at_keeping(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     examination: &Examination,
@@ -295,9 +296,9 @@ async fn release_kept(
     releases::write(transaction, organization, examination.id, &released).await
 }
 
-/// Answers a choice `asked` of a result whose candidate chose `made`: the
-/// same choice has the effect of one, and the other is refused.
-fn answered(made: Choice, asked: Choice) -> Result<(), ApiError> {
+/// Refuses a choice `asked` of a result whose candidate chose `made`, unless
+/// it is the same, which has the effect of one.
+fn refuse_another(made: Choice, asked: Choice) -> Result<(), ApiError> {
     if made == asked {
         Ok(())
     } else {

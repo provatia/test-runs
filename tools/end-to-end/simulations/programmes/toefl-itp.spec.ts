@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
@@ -9,14 +9,10 @@ import {
   estimate,
   newPage,
   publishExamination,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { admissionRuns } from "../steps/delivery.ts";
 import { expectOptions, playsOnceRun } from "../steps/question-screen.ts";
 import { resultLaterRun, terminatedRuns } from "../steps/results.ts";
-import { Runs } from "../steps/runs.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { test } from "../steps/runs.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -25,8 +21,8 @@ const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 
 test("a candidate of TOEFL ITP hears each recording of Listening once, takes the three sections in order, ends, and reads the result once released, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("toefl-itp");
   const simulation = { programme: "toefl-itp", test: "TOEFL ITP" };
   const { administrator, id, codeOf } = await publishExamination(browser, {
     ...simulation,
@@ -68,7 +64,5 @@ test("a candidate of TOEFL ITP hears each recording of Listening once, takes the
       ].map(estimate),
     );
   });
-  await admissionRuns(runs, browser, simulation);
   await terminatedRuns(runs, browser, simulation);
-  runs.write();
 });

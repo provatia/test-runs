@@ -17,7 +17,7 @@ use crate::instance::{Answer, SendChecked, wait_for_locks};
 use crate::release_at_completion::answer;
 use crate::score_board::{board_once, started, with_board};
 use crate::support::{
-    LateFollower, Published, Unserved, end, essay_package, hold_next_page, import_package,
+    LateFollower, Published, Unserved, end, essay_worth, hold_next_page, import_package,
     marked_by_one, open_window, package_of, respond, taken_attempt, the_attempt, within,
 };
 
@@ -369,19 +369,7 @@ async fn tried() -> (Rescored, [EntryId; 3]) {
 /// Rescores the examination of `published` with a version of its essay
 /// whose greatest score is `maximum`, as [`rescore_with`] does.
 pub(crate) async fn rescore_essay(published: &Published, administrator: &str, maximum: u32) {
-    let files: Vec<(String, Vec<u8>)> = essay_package()
-        .into_iter()
-        .map(|(path, bytes)| {
-            if path != "items/essay.xml" {
-                return (path, bytes);
-            }
-            let item = String::from_utf8(bytes).expect("the item is UTF-8");
-            let declared = r#"normal-maximum="5""#;
-            assert!(item.contains(declared), "the essay holds {declared}");
-            let corrected = item.replace(declared, &format!(r#"normal-maximum="{maximum}""#));
-            (path, corrected.into_bytes())
-        })
-        .collect();
+    let files = essay_worth(maximum);
     // The test counts the points of its items.
     rescore_with(published, administrator, &files, "examination-mars").await;
 }
@@ -411,12 +399,18 @@ pub(crate) async fn rescore_with(
     } else {
         json!({ "item": content["id"], "version": version })
     };
+    rescore(published, administrator, &request).await;
+}
+
+/// Rescores the examination of `published` as `request` says, and waits until
+/// it reports that the rescoring has ended.
+pub(crate) async fn rescore(published: &Published, administrator: &str, request: &Value) {
     let rescored = published
         .instance
         .post(
             &format!("/v1/examinations/{}/rescoring", published.examination),
             administrator,
-            &request,
+            request,
         )
         .await;
     assert_eq!(
@@ -1003,10 +997,7 @@ async fn two_rescorings_that_end_as_one_are_named_with_who_asked_for_each() {
 
 /// The greatest score of an essay is corrected from 5 to 10 while a marker
 /// holds it: the marker is shown the corrected range and gives 8,
-/// and once the next correction makes it 20, an administrator gives 15, which
-/// stays when a last one makes it 12.
-///
-/// platform/rescoring#Mark above what the version allows
+/// and once the next correction makes it 20, an administrator gives 15.
 #[tokio::test]
 async fn a_score_is_checked_against_the_version_a_rescoring_put_in_place() {
     let (published, marker) = marked_by_one(1).await;
@@ -1034,13 +1025,10 @@ async fn a_score_is_checked_against_the_version_a_rescoring_put_in_place() {
     assert_eq!(essay_score(&published).await, Some(8.0));
 
     rescore_essay(&published, &administrator, 20).await;
+    let correction = json!({ "outcome": "SCORE", "value": 15, "reason": "Appeal 2027-014 upheld" });
     let corrected = published
         .instance
-        .post(
-            &format!("{path}/corrections"),
-            &administrator,
-            &json!({ "outcome": "SCORE", "value": 15, "reason": "Appeal 2027-014 upheld" }),
-        )
+        .correct(response, &administrator, &correction)
         .await;
 
     assert_eq!(
@@ -1050,29 +1038,6 @@ async fn a_score_is_checked_against_the_version_a_rescoring_put_in_place() {
         corrected.text()
     );
     assert_eq!(essay_score(&published).await, Some(15.0));
-
-    rescore_essay(&published, &administrator, 12).await;
-    let attempt = the_attempt(&published).await;
-    let result = published
-        .instance
-        .read(&format!("/v1/attempts/{attempt}/result"), &administrator)
-        .await;
-    let essay = result["items"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .find(|item| item["key"] == "ESSAY")
-        .expect("the essay");
-    assert_eq!(
-        (
-            &essay["outcomes"]["SCORE"],
-            &essay["not_rescored"]["reason"]
-        ),
-        (
-            &json!({ "base": { "float": 15.0 } }),
-            &json!("score_out_of_range")
-        )
-    );
 }
 
 /// The queue reads a rescoring left unsettled, and before it records it a

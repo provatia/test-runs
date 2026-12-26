@@ -1,34 +1,25 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import { closeExamination } from "../../steps/staff.ts";
-import {
-  newPage,
-  place,
-  publishExamination,
-  TIME_ZONE,
-} from "../../steps/simulation.ts";
+import { newPage, place, publishExamination } from "../../steps/simulation.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
 import {
-  admissionRuns,
   cutRun,
   deliveryRuns,
-  identityRuns,
   noQuestionBeforeStart,
-  startCodeRun,
 } from "../steps/delivery.ts";
-import { detailsRun } from "../steps/question-screen.ts";
+import { answerEach, detailsRun, optionOf } from "../steps/question-screen.ts";
 import {
   openScoreBoard,
   rankRun,
   reportRuns,
   scoreBoardRun,
 } from "../steps/results.ts";
-import { Runs } from "../steps/runs.ts";
+import { roomRuns } from "../steps/room.ts";
+import { test } from "../steps/runs.ts";
 import {
-  answerEach,
-  best,
   COLUMNS,
   expectFullSections,
   FIRST_TIU,
@@ -37,8 +28,6 @@ import {
   questionRuns,
   QUESTIONS,
 } from "../steps/skd.ts";
-
-test.use({ timezoneId: TIME_ZONE });
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -83,8 +72,8 @@ function kernelAnswersSolving(page: Page): () => Promise<string[]> {
 /** platform/score-board#Board of SKD CPNS */
 test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and reads the result, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("skd-cpns");
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "skd-cpns",
     test: "SKD CPNS",
@@ -119,7 +108,7 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
   await questionRuns(runs, ani);
 
   // Ani answers every question with its best option, for 550.
-  await answerEach(ani, best);
+  const keys = await answerEach(ani, QUESTIONS, optionOf);
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
   await runs.run("score at end", async () => {
@@ -137,7 +126,7 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
   ).toBeVisible();
   const solvedBeforeClose = [await correct.count(), await solving()];
 
-  // Budi answers the first question rightly, and every other with the
+  // Budi answers one question of TWK rightly, and every other with the
   // option that scores least, as the end waits for every answer: 5, and 1
   // for each of the 45 of TKP, for 50. Meanwhile anyone with the address
   // reads the board.
@@ -145,7 +134,9 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
   await enterCode(budi, codeOf(BUDI));
   await budi.getByRole("button", { name: "Start" }).click();
   const board = await openScoreBoard(browser, id);
-  await answerEach(budi, (number) => (number === 1 ? best(1) : least(number)));
+  await answerEach(budi, QUESTIONS, (key) =>
+    key === "TWK-01" ? optionOf(key) : least(key),
+  );
   await endTest(budi);
   await expectPage(budi, "Done. All your answers are saved.");
 
@@ -199,7 +190,9 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
           .getByRole("article", { name: `Question ${String(number)}` })
           .locator("provatia-item")
           .nth(1)
-          .getByRole("radio", { name: `Jawaban ${best(number)}` }),
+          .getByRole("radio", {
+            name: `Jawaban ${optionOf(keys[number - 1] ?? "")}`,
+          }),
       ).toBeChecked();
     }
   });
@@ -222,31 +215,23 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
     "report of the examination",
     "cut of the rank",
   ]);
-  runs.write();
 });
 
-test("the staff of SKD CPNS admit its candidates, release the start code, and see who waits, as the rules of its owner ask", async ({
+test("the staff of a room see who waits, admit, refuse, release the start code, and move a candidate, as the rules of the owners ask", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("skd-cpns");
-  const simulation = { programme: "skd-cpns", test: "SKD CPNS" };
-  await admissionRuns(runs, browser, simulation);
-  await startCodeRun(runs, browser, simulation);
-  await identityRuns(runs, browser, simulation, [
-    "photo beside the waiting entry",
-  ]);
-  runs.write();
+  await roomRuns(runs, browser);
 });
 
 test("three times the places of SKD CPNS pass its cut, and every entry tied at it, as the rules of its owner ask", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("skd-cpns");
   await cutRun(runs, browser, {
     programme: "skd-cpns",
     test: "SKD CPNS",
     label: CUT_LABEL,
     end: endTest,
   });
-  runs.write();
 });

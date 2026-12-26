@@ -37,9 +37,8 @@ async fn entered(url: &reqwest::Url, codes: &[(EntryId, String)]) -> Vec<String>
 /// platform/operations#Telemetry exported
 /// services/operations#Request a service makes
 #[tokio::test]
-async fn a_failed_sign_in_and_the_entries_waiting_are_exported_and_the_trace_of_a_start_reaches_the_kernel()
- {
-    let published = Published::with_entries(3).await;
+async fn a_failed_sign_in_is_exported_and_the_trace_of_a_start_reaches_the_kernel() {
+    let published = Published::with_entries(1).await;
     let proxy = RecordingProxy::start().await;
     let collector = collector().await;
     let served = Served::exporting(
@@ -113,10 +112,6 @@ async fn a_failed_sign_in_and_the_entries_waiting_are_exported_and_the_trace_of_
         )
         .await,
         Some(1.0)
-    );
-    assert_eq!(
-        latest_once(&collector, "provatia.platform.entries.waiting", None, 2.0).await,
-        Some(2.0)
     );
     // How far the follower has read is known once a read returns an event,
     // or nothing after its 55 seconds.

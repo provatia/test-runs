@@ -38,10 +38,10 @@ pub use catalog::{
 };
 pub use content::interaction::InteractionKind;
 pub use content_inspection::{
-    AdaptiveSection, AssetHref, AssetKind, CatalogCard, ContextVariable, Description, DocumentKind,
-    Feature, Outcome, PartStructure, SectionStructure, SectionsDescription, TestStructure,
-    TimeLimitsDescription, UnmatchedKey, UsedInteraction, VendorExtension, VendorExtensionKind,
-    rewrite_file_references, visit_asset_references,
+    AdaptiveSection, AnswerScores, AssetHref, AssetKind, CatalogCard, ContextVariable, Description,
+    DocumentKind, Feature, Outcome, PartStructure, SectionStructure, SectionsDescription,
+    TestStructure, TimeLimitsDescription, UnmatchedKey, UsedInteraction, VendorExtension,
+    VendorExtensionKind, rewrite_file_references, visit_asset_references,
 };
 pub use diagnostics::{
     Diagnostic, DocumentError, Location, MAX_DIAGNOSTICS_REPORTED, MAX_QUOTED_BYTES, Position,
@@ -71,11 +71,11 @@ pub use simple_types::{
 pub use stylesheet::Stylesheet;
 pub use test::{
     AdaptiveRef, AdaptiveSelection, AssessmentItemRef, AssessmentSection, AssessmentSectionRef,
-    AssessmentTest, BranchRule, Controls, HeldRubricBlock, ItemSessionControl, ItemVariableName,
-    NavigationMode, Ordering, PreCondition, ResolvedTest, ScoringComparison, ScoringPart,
-    SectionAssembly, SectionMember, Selection, SubmissionMode, TemplateDefault, TestDifference,
-    TestDifferenceKind, TestFeedback, TestFeedbackAccess, TestPart, TestPartSection, TimeLimits,
-    VariableMapping, Weight,
+    AssessmentTest, BranchRule, Controls, HeldRubricBlock, ItemControl, ItemSessionControl,
+    ItemVariableName, NavigationMode, Ordering, PreCondition, ResolvedTest, ScoringComparison,
+    ScoringPart, SectionAssembly, SectionMember, Selection, SubmissionMode, TemplateDefault,
+    TestDifference, TestDifferenceKind, TestFeedback, TestFeedbackAccess, TestPart,
+    TestPartSection, TimeLimits, VariableMapping, Weight,
 };
 pub use validate::DeclaredVariables;
 pub use variable_value::{

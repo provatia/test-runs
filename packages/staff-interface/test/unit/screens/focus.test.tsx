@@ -295,7 +295,7 @@ test("ending the choice of items to export gives the focus to the heading", asyn
         }
       : { data: [] },
   );
-  const host = showMain(<ItemBank scopes={["content:read"]} />);
+  const host = showMain(<ItemBank />);
   await pressFocused(host, ENGLISH.more);
   await pressFocused(host, ITEM_BANK.itemBank.exportSome);
   await pressFocused(host, ENGLISH.cancel);

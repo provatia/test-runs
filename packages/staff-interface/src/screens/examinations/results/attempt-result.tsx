@@ -12,12 +12,13 @@ import type { ReactNode } from "react";
 
 import { useActorNames } from "../../../api/actor-names.tsx";
 import { useLoaded } from "../../../api/loading.ts";
-import { ButtonLink } from "../../../components/index.ts";
+import { FileButton } from "../../../forms/file-button.tsx";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
 import { shownMoment } from "../../../time/shown.ts";
+import { localTimeZone } from "../../../time/time-zone.ts";
 import { CutShort } from "./cut-short.tsx";
 import { AwaitedScores } from "./engine-outcomes.tsx";
 import { History } from "./history.tsx";
@@ -42,8 +43,10 @@ export function AttemptResult({
   const names = useActorNames();
   const {
     value: result,
+    tag,
     refusal,
     reload,
+    renew,
   } = useLoaded<ResultOfOneAttempt>(`/v1/attempts/${id}/result`);
   // It says what candidates read, what the test needs of them, and whether it
   // is closed: until then, a candidate is withdrawn on their own screen.
@@ -61,7 +64,8 @@ export function AttemptResult({
   if (result === undefined) {
     return <UnreadPage title={words.title} parent={parent} refusal={refusal} />;
   }
-  const scores = { result, examination: held, scopes, onChanged: reload };
+  const read = { tag, renew };
+  const scores = { result, read, examination: held, scopes, onChanged: reload };
   return (
     <Page
       title={result.name}
@@ -85,15 +89,19 @@ export function AttemptResult({
       }
       actions={
         result.report_number === undefined ? undefined : (
-          <ButtonLink href={`/reports/${result.report_number}`}>
-            {words.scoreReport}
-          </ButtonLink>
+          <FileButton
+            label={words.downloadReport}
+            path={`/v1/reports/${result.report_number}/document`}
+            body={{ language, time_zone: localTimeZone() }}
+            name={`${result.report_number}.pdf`}
+          />
         )
       }
     >
       <WithdrawnNotice result={result} names={names} />
       <AwaitedScores
         result={result}
+        read={read}
         needed={held?.candidate_needs?.scores ?? []}
         scopes={scopes}
         onGiven={reload}

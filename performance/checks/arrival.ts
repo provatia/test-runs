@@ -92,8 +92,8 @@ async function recordedEnd(
 ): Promise<{ seconds: number; recorded: number }> {
   for (;;) {
     const [[recorded, last] = []] = await query(
-      `SELECT count(*), extract(epoch FROM max(completed_at))
-       FROM entry_attempts WHERE completed_at >= to_timestamp(${String(endsAt)})`,
+      `SELECT count(*), extract(epoch FROM max(occurred_at))
+       FROM events WHERE type = 'entry.completed' AND occurred_at >= to_timestamp(${String(endsAt)})`,
       "platform-postgres",
     );
     if (

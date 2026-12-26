@@ -28,7 +28,6 @@ import {
   endedBy,
   entered,
   ITEM_TEXT,
-  LOOKED_UP,
   MOVED_TO,
   OFFERED,
   ON_BOARD,
@@ -38,6 +37,7 @@ import {
   REFUSED,
   released,
   REPORT,
+  REPORT_DOCUMENT,
   RESULT,
   REVIEW_TOKEN,
   REVIEWED,
@@ -74,8 +74,6 @@ export const DATA = [
   WAITING.organization_name,
   MOVED_TO,
   REPORT.organization_name,
-  REPORT.page,
-  REPORT.keys,
   ...OUTCOMES.map(({ label = "" }) => label),
   CUT_LABEL,
   ...ITEM_TEXT,
@@ -102,6 +100,8 @@ const DAY_BEFORE = "2027-01-10T02:00:00Z";
 export interface Shown {
   readonly at?: string;
   readonly answers?: Answers;
+  /** Whether the browser is Safe Exam Browser, which gives a page an API. */
+  readonly isInSafeExamBrowser?: boolean;
   /** What the candidate does there, until the page is in its state. */
   readonly then?: (page: Page) => Promise<void>;
 }
@@ -114,6 +114,11 @@ const press = (name: string) => async (page: Page) => {
 /** Waits for `text` on `page`. */
 const see = (text: string) => async (page: Page) => {
   await expect(page.getByText(text).first()).toBeVisible();
+};
+
+/** Expects no button `name` on `page`. */
+const lack = (name: string) => async (page: Page) => {
+  await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
 };
 
 /** Takes each of `steps` on `page`. */
@@ -279,13 +284,6 @@ export const statesIn = ({
     answers: { ...released([RESULT], { reviewable: true }), ...REVIEWED },
     then: each(press(pages.result.review), see("Which planet")),
   },
-  "score report": {
-    answers: {
-      ...released([{ ...RESULT, report_number: REPORT.number }]),
-      [`GET /v1/entry/reports/${REPORT.number}`]: REPORT,
-    },
-    then: each(press(pages.result.report), see(report.verified)),
-  },
   // platform/candidate-interface#Result not released
   closed: {
     answers: {
@@ -314,7 +312,7 @@ export const statesIn = ({
   lookup: { at: "/reports/" },
   "lookup, a report issued": {
     at: `/reports/${REPORT.number}`,
-    answers: { [`GET /v1/reports/${REPORT.number}`]: LOOKED_UP },
+    answers: { [`GET /v1/reports/${REPORT.number}`]: REPORT },
     then: see(report.lookUp.isIssued),
   },
   "lookup, no report": {
@@ -461,35 +459,37 @@ export const saidIn = ({
     },
     then: each(press(pages.result.review), see(pages.result.unavailable)),
   },
-  "result, whose score report does not open": {
+  "result, whose score report is awaited": {
     answers: {
       ...released([{ ...RESULT, report_number: REPORT.number }]),
-      [`GET /v1/entry/reports/${REPORT.number}`]: refusal(
-        503,
-        "temporarily_unavailable",
-      ),
+      [REPORT_DOCUMENT]: "never",
     },
-    then: each(press(pages.result.report), see(pages.result.reportUnavailable)),
+    then: each(press(pages.result.report), see(pages.reading)),
   },
-  "score report, whose document does not download": {
+  "result, whose score report does not download": {
     answers: {
       ...released([{ ...RESULT, report_number: REPORT.number }]),
-      // Whose statement a QR code cannot hold.
-      [`GET /v1/entry/reports/${REPORT.number}`]: {
-        ...REPORT,
-        qr_code: REPORT.page,
-        statement_in_qr_code: false,
-      },
-      [`POST /v1/entry/reports/${REPORT.number}/document`]: refusal(
-        503,
-        "temporarily_unavailable",
-      ),
+      [REPORT_DOCUMENT]: refusal(503, "temporarily_unavailable"),
     },
+    then: each(press(pages.result.report), see(pages.result.reportFailed)),
+  },
+  // platform/score-reports#Report in Safe Exam Browser
+  "result, with a score report, in Safe Exam Browser": {
+    answers: {
+      ...released([{ ...RESULT, report_number: REPORT.number }]),
+      "POST /v1/entry": entered({
+        ...WAITING,
+        state: "completed",
+        examination_state: "closed",
+        results_readable: true,
+        safe_exam_browser: true,
+      }),
+    },
+    isInSafeExamBrowser: true,
     then: each(
-      press(pages.result.report),
-      see(report.verifiedOnPage),
-      press(report.download),
-      see(report.downloadFailed),
+      see(pages.result.reportElsewhere),
+      see(pages.end.quitSafeExamBrowser),
+      lack(pages.result.report),
     ),
   },
   // platform/candidate-interface#Examination whose candidates read nothing
@@ -521,7 +521,7 @@ export const saidIn = ({
     at: `/reports/${REPORT.number}`,
     answers: {
       [`GET /v1/reports/${REPORT.number}`]: {
-        ...LOOKED_UP,
+        ...REPORT,
         signed_again_at: "2027-02-03T10:00:00Z",
       },
     },
@@ -549,8 +549,18 @@ export async function show(
   words: Words = WORDS.en,
 ): Promise<void> {
   const states = { ...statesIn(words), ...saidIn(words) };
-  const { at = WITH_CODE, answers = {}, then } = states[name] ?? {};
+  const {
+    at = WITH_CODE,
+    answers = {},
+    isInSafeExamBrowser = false,
+    then,
+  } = states[name] ?? {};
   await page.clock.setFixedTime(DAY_BEFORE);
+  if (isInSafeExamBrowser) {
+    await page.addInitScript(() => {
+      Object.assign(globalThis, { SafeExamBrowser: { security: {} } });
+    });
+  }
   await answerWith(page, answers);
   await page.goto(at);
   const isAccepted = at === WITH_CODE && !name.startsWith("entry");

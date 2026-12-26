@@ -417,6 +417,21 @@ The library SHALL reject, with a located diagnostic, an attribute that the conte
 - **WHEN** a manifest's `manifest` element carries `xsi:schemaLocation` and `version`, a resource's `imsqti:composite` carries `foo`, and its `file` carries `xsi:schemaLocation`
 - **THEN** the library rejects the manifest, locating `version`, `foo`, and the `xsi:schemaLocation` of the `file`
 
+### Requirement: Element of a manifest out of place
+Of the elements in one element of a manifest, the library SHALL report as out of place the fewest without which the others stand in the order of their schema, each once, and SHALL NOT report as lacking what stands there out of order, as `specs/qti/content-model` "Violation reported alone" has it of a document.
+
+#### Scenario: Metadata between the files of a resource
+- **WHEN** the `metadata` of a resource stands after the first of its three files
+- **THEN** the library rejects the manifest and reports the `metadata` alone
+
+#### Scenario: Foreign element before the metadata of a manifest
+- **WHEN** a `title`, which the content package schema does not declare, stands before the `metadata` of a manifest
+- **THEN** the library rejects the manifest and reports the `title` alone
+
+#### Scenario: Last element of the QTI metadata first
+- **WHEN** the `toolVendor` of a resource's QTI metadata stands before its `itemTemplate`, `timeDependent`, and `composite`
+- **THEN** the library rejects the manifest and reports the `toolVendor` alone
+
 ### Requirement: Manifest metadata is preserved
 The library SHALL retain each resource's QTI metadata, and the curriculum standards and LOM metadata the content package schema admits in the manifest and in each resource uninterpreted, and SHALL write both back when it writes the package.
 

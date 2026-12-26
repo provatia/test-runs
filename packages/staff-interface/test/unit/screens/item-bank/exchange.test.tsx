@@ -14,17 +14,24 @@ import {
   showScreen,
 } from "../../../support.tsx";
 
-const { assembly, exchange: words } = ITEM_BANK;
+const { answers, assembly, exchange: words } = ITEM_BANK;
 
-/** The most points of each item that declares them. */
-const POINTS: Readonly<Record<string, { readonly points: number }>> = {
-  itm_mars: { points: 1 },
-  itm_earth: { points: 1 },
-  itm_saturn: { points: 2.5 },
+/** What each item gives that shows it, for the whole and for one answer. */
+const POINTS: Readonly<
+  Record<string, Pick<ListedContent, "points" | "answer_points">>
+> = {
+  itm_mars: { points: 1, answer_points: [{ least: 0, most: 1 }] },
+  itm_earth: { points: 1, answer_points: [{ least: 0, most: 1 }] },
+  itm_saturn: { points: 2.5, answer_points: [{ least: 0, most: 2.5 }] },
 };
 
 /** The content object `id` in version `version`. */
-function listed(id: string, title: string, version = 1): ListedContent {
+function listed(
+  id: string,
+  title: string,
+  version = 1,
+  points = POINTS[id],
+): ListedContent {
   return {
     id,
     kind: id.startsWith("tst") ? "test" : "item",
@@ -32,9 +39,7 @@ function listed(id: string, title: string, version = 1): ListedContent {
     qti_identifier: id,
     version,
     created_at: "2026-12-05T09:00:00Z",
-    ...(id.startsWith("tst")
-      ? {}
-      : { question_kinds: ["choice"], ...POINTS[id] }),
+    ...(id.startsWith("tst") ? {} : { question_kinds: ["choice"], ...points }),
   };
 }
 
@@ -62,6 +67,7 @@ function held(version: number, mars = 1): QuestionsOfTest {
                 item: "itm_mars",
                 title: "Mars",
                 points: 1,
+                answer_points: [{ least: 0, most: 1 }],
               },
               {
                 ...question,
@@ -122,6 +128,11 @@ function showExchange(
       ? {
           data: [
             listed("itm_earth", "Earth"),
+            {
+              ...listed("itm_neptune", "Neptune"),
+              points: 1,
+              answer_points: [{ least: -1, most: 1 }],
+            },
             listed("itm_saturn", "Saturn"),
             listed("itm_pluto", "Pluto"),
             later,
@@ -145,6 +156,18 @@ function expectNotOffered(page: HTMLElement, title: string, why: string): void {
   expect(page.querySelector("dialog")?.textContent).toContain(why);
   expect(() => buttonOf(page, words.useTitle(title))).toThrow();
 }
+
+/** platform/staff-interface/tests#Question whose wrong answers cost a point */
+test("a question of the same points whose wrong answers cost some says what they must give, and is not offered", async () => {
+  const page = showExchange(() => undefined);
+  (await shownButton(page, words.exchangeTitle("Mars"))).click();
+  await shownButton(page, words.useTitle("Earth"));
+  expectNotOffered(
+    page,
+    "Neptune",
+    `${words.points(1)} \u00b7 ${answers.mustGive(0, 1)}`,
+  );
+});
 
 test("a question of other points, or of none, says so and is not offered, and one of the same takes the place until it is put back", async () => {
   const page = showExchange(() => undefined);
@@ -231,6 +254,21 @@ test("a question takes the place of one that states no points, and those of a qu
   await expect.poll(() => page.textContent).toContain(words.notCompared);
   expect(page.textContent).toContain(words.ofQuestionSet);
   expect(() => buttonOf(page, words.exchangeTitle("Moon"))).toThrow();
+});
+
+test("a question whose answers give what is not known says so, and takes the place as one that was not compared", async () => {
+  const page = showExchange(
+    () => undefined,
+    () => held(1),
+    listed("itm_mars", "Mars", 2, { points: 1 }),
+  );
+  (await shownButton(page, words.exchangeTitle("Mars"))).click();
+  const later = await shownButton(page, words.useVersion(2));
+  expect(page.querySelector("dialog")?.textContent).toContain(
+    `${words.points(1)} \u00b7 ${answers.areUnknown}`,
+  );
+  later.click();
+  await expect.poll(() => page.textContent).toContain(words.notCompared);
 });
 
 test("the later version of a question that gives other points says so, and is not offered", async () => {

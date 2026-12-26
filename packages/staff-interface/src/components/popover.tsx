@@ -73,8 +73,8 @@ export function Popover({
           }
         }}
         onKeyDown={(event) => {
-          // What is entered is taken as it is typed, so Enter ends it, and
-          // does not submit the form the popover stands in.
+          // What is entered counts by now, as it was typed or by this key, so
+          // Enter ends it, and does not submit the form the popover stands in.
           if (
             event.key === "Enter" &&
             !event.defaultPrevented &&

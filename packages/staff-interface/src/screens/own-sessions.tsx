@@ -13,8 +13,11 @@ import { useOperation } from "../api/operation.ts";
 import { RefusalNotice } from "../api/refusal.tsx";
 import { Button, Row, Rows } from "../components/index.ts";
 import { headingAfter } from "../heading.ts";
-import type { Strings } from "../locales/locale.ts";
-import { useLanguage, useStrings } from "../locales/localization.tsx";
+import { useLanguage } from "../locales/localization.tsx";
+import {
+  type AccountStrings,
+  accountStrings,
+} from "../locales/part-strings.ts";
 import { shownMoment } from "../time/shown.ts";
 import { useToast } from "../toast.tsx";
 import { browserOf } from "./browser-name.ts";
@@ -22,7 +25,7 @@ import { browserOf } from "./browser-name.ts";
 /** What `session` is called: its browser and system, as far as known. */
 function nameOf(
   { user_agent: header }: OwnStaffSession,
-  words: Strings["ownSessions"],
+  words: AccountStrings["ownSessions"],
 ): string {
   const { browser, system } = browserOf(header);
   return browser === undefined
@@ -34,7 +37,7 @@ function nameOf(
 
 /** The section of one's own staff sessions. */
 export function OwnSessions(): ReactNode {
-  const words = useStrings().ownSessions;
+  const words = accountStrings.useStrings().ownSessions;
   const language = useLanguage();
   const say = useToast();
   const sessions = useEvery<OwnStaffSession>("/v1/me/staff-sessions");

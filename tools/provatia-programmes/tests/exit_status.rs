@@ -41,8 +41,18 @@ fn check_fails_where_it_cannot_read_a_file_and_where_it_finds_a_problem() {
 #[test]
 fn run_fails_where_a_run_in_a_browser_does_not_bear_out_its_verdict() {
     let results = tempfile::tempdir().expect("a directory is made");
-    let failed = r#"{ "browser: result after release": { "failed": "no result" } }"#;
-    fs::write(results.path().join("eps-topik.json"), failed).expect("a file is written");
+    let write = |file: &str, failed: &str| {
+        fs::write(results.path().join(file), failed).expect("a file is written");
+    };
+    write(
+        "eps-topik.json",
+        r#"{ "browser: result after release": { "failed": "no result" } }"#,
+    );
+    // programmes/coverage#Run of SKD CPNS on admission
+    write(
+        "skd-cpns.json",
+        r#"{ "browser: refused at the check": { "failed": "let in" } }"#,
+    );
     // An adapter that supports no session leaves every script pending.
     let adapter = r#"while read -r _; do echo '{ "pending": "no session" }'; done"#;
     let browser = results.path().to_str().expect("the path is text");
@@ -58,8 +68,13 @@ fn run_fails_where_a_run_in_a_browser_does_not_bear_out_its_verdict() {
     ];
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let (succeeds, printed) = run(&repository, &arguments);
-    assert!(
-        !succeeds && printed.contains("its run browser: result after release failed: no result"),
-        "{printed}"
-    );
+    for problem in [
+        "its run browser: result after release failed: no result",
+        "/identity-check-before-start: recorded met, and its run skd-cpns/browser: refused at the check failed: let in",
+    ] {
+        let is_named = printed
+            .lines()
+            .any(|line| line.starts_with("programmes/eps-topik/") && line.ends_with(problem));
+        assert!(!succeeds && is_named, "{printed}");
+    }
 }

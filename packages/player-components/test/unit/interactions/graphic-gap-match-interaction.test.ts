@@ -133,6 +133,36 @@ test("a choice for a hotspot that holds as many as it takes is refused by their 
   );
 });
 
+/** player/accessibility#Letter of another alphabet put on a picture */
+test("a hotspot shows a formula put in it on one line, in the letters of the choice, and is named by their alphabet, as is what is told of it", async () => {
+  const letter = (identifier: string, attributes: string) =>
+    `<qti-gap-text identifier="${identifier}" match-max="1"><math xmlns="http://www.w3.org/1998/Math/MathML"><mi${attributes}>v</mi></math></qti-gap-text>`;
+  const { component, part } = await placeOrbits(
+    WIDE_ORBIT.replace(
+      "<qti-associable-hotspot",
+      `${letter("LENGTH", "")}${letter("VECTOR", ' mathvariant="bold"')}<qti-associable-hotspot`,
+    ),
+    { responses: filled(["LENGTH", "H1"], ["VECTOR", "H2"]) },
+  );
+  const hotspots = ["H1", "H2"].map(part);
+  await expect
+    .poll(() =>
+      hotspots.map((hotspot) => [
+        hotspot.querySelector(".held text")?.textContent,
+        hotspot.ariaLabel,
+      ]),
+    )
+    .toEqual([
+      ["v", "Inner orbit, v"],
+      ["𝐯", "Middle orbit, bold v"],
+    ]);
+  await userEvent.click(part("H2"));
+  await component.updateComplete;
+  expect(
+    component.shadowRoot?.querySelector('[role="status"]')?.textContent,
+  ).toBe("“bold v” taken out.");
+});
+
 /** What a screen reader says of `hotspot`: its name, and its descriptions. */
 function saidOf(hotspot: HTMLElement) {
   return {

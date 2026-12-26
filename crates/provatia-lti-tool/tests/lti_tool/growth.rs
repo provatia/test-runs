@@ -6,10 +6,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use axum::Router;
 use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::routing::post;
+use axum::{Json, Router};
 use provatia_kernel_client::DeliveryId;
 use provatia_lti_tool::binding::Binding;
 use provatia_lti_tool::database::DATABASE;
@@ -19,6 +19,9 @@ use provatia_lti_tool::score_publication;
 use provatia_lti_tool::state::ToolState;
 use provatia_lti_tool_testing::{DEPLOYMENT_ID, Installation};
 use provatia_service_testing::{LocalServer, StatementLog};
+use reqwest::Url;
+use serde_json::json;
+use sqlx::PgPool;
 use tokio::sync::Barrier;
 
 use crate::support::{KERNEL, UNUSED_CREDENTIAL, kernel, stop, until};
@@ -77,7 +80,7 @@ impl ScoreService {
 /// learning platform registered, each for a line item of its own at
 /// `service`. A launch needs a kernel and the player's bundle, which this
 /// suite runs without.
-async fn wait_for(tool: &Installation, service: &ScoreService, count: usize) {
+async fn wait_for(tool: &Installation, service: &Url, count: usize) {
     for statement in [
         "WITH launched AS (
              INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
@@ -93,12 +96,24 @@ async fn wait_for(tool: &Installation, service: &ScoreService, count: usize) {
          FROM registrations, generate_series(1, $2) AS number",
     ] {
         sqlx::query(statement)
-            .bind(service.server.url().as_str())
+            .bind(service.as_str())
             .bind(i32::try_from(count).expect("a few scores"))
             .execute(&tool.database.pool)
             .await
             .expect("the scores wait");
     }
+}
+
+/// Waits until every score that waited has been published.
+async fn until_none_waits(pool: &PgPool) {
+    until(async || {
+        let left: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_scores")
+            .fetch_one(pool)
+            .await
+            .expect("the scores are counted");
+        left == 0
+    })
+    .await;
 }
 
 /// lti/score-publication#Several scores at once
@@ -115,17 +130,10 @@ async fn the_scores_of_an_examination_are_published_eight_at_once_and_read_its_t
     // One score, then one alone and two rounds of eight.
     for count in [1, 1 + 2 * AT_ONCE] {
         let service = ScoreService::start().await;
-        wait_for(&tool, &service, count).await;
+        wait_for(&tool, service.server.url(), count).await;
         let before = read();
         let follower = tokio::spawn(score_publication::follow(state.clone(), registration));
-        until(async || {
-            let left: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_scores")
-                .fetch_one(pool)
-                .await
-                .expect("the scores are counted");
-            left == 0
-        })
-        .await;
+        until_none_waits(pool).await;
         stop(follower).await;
 
         let after = read();
@@ -141,6 +149,55 @@ async fn the_scores_of_an_examination_are_published_eight_at_once_and_read_its_t
     }
     // One access token, and the client assertion it was granted for.
     assert_eq!(tool.platform.granted().len(), 2);
+}
+
+/// The token endpoint takes [`ONE_MORE`] to answer, in which every score that
+/// is sent at the same time has come to need the token.
+///
+/// lti/score-publication#Scores of several deployments at once
+#[tokio::test]
+async fn an_access_token_is_asked_for_once_by_the_scores_of_a_deployment_sent_at_once() {
+    let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
+    let tool = Installation::start(kernel.url().as_str()).await;
+    let registration = tool.register_platform(UNUSED_CREDENTIAL).await;
+    let pool = &tool.database.pool;
+    let tokens = Arc::new(AtomicUsize::new(0));
+    let asked = Arc::clone(&tokens);
+    let grant = move || async move {
+        asked.fetch_add(1, Ordering::SeqCst);
+        tokio::time::sleep(ONE_MORE).await;
+        Json(json!({ "access_token": "a".repeat(32), "token_type": "bearer", "expires_in": 3600 }))
+    };
+    let scores = Arc::new(AtomicUsize::new(0));
+    let received = Arc::clone(&scores);
+    let take = move || async move {
+        received.fetch_add(1, Ordering::SeqCst);
+        StatusCode::OK
+    };
+    let app = Router::new()
+        .route("/token", post(grant))
+        .route("/lineitems/{user}/scores", post(take));
+    let platform = LocalServer::start(future::ready(app)).await;
+    wait_for(&tool, platform.url(), 24).await;
+    sqlx::query("UPDATE registrations SET token_url = $1")
+        .bind(format!("{}token", platform.url()))
+        .execute(pool)
+        .await
+        .expect("the token endpoint");
+    sqlx::query(
+        "UPDATE pending_scores SET deployment_id = 'deployment-' || (pending_score_id % 3)",
+    )
+    .execute(pool)
+    .await
+    .expect("scores of three deployments");
+    let state = ToolState::load(pool.clone(), tool.configuration.clone())
+        .await
+        .expect("the signing key");
+    let follower = tokio::spawn(score_publication::follow(state, registration));
+    until_none_waits(pool).await;
+    stop(follower).await;
+    assert_eq!(tokens.load(Ordering::SeqCst), 3);
+    assert_eq!(scores.load(Ordering::SeqCst), 24);
 }
 
 /// A launch of a link bound already sends one statement for it, which

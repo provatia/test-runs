@@ -3,13 +3,13 @@
 
 use std::fmt;
 
-use provatia_qti::xml::{Attribute, Element, Writer, WrittenAttributes};
+use provatia_qti::xml::{Attribute, Children, Element, Writer, WrittenAttributes};
 use provatia_qti::{CappedList, Diagnostic, ExtensionElement, Identifier, enumeration, excerpt};
 
 use super::metadata::{FileMetadata, ResourceMetadata};
 use super::{
-    MANIFEST_NAMESPACE, XML_BASE, based, no_other_attribute, no_other_child, required_attribute,
-    required_identifier,
+    MANIFEST_NAMESPACE, XML_BASE, based, named, no_other_attribute, no_other_child,
+    required_attribute, required_identifier, whole,
 };
 use crate::path::{self, Base, PackagePath};
 
@@ -94,33 +94,24 @@ impl Resource {
         let href = element
             .attribute(None, "href")
             .map(|attribute| resolved_href(element, attribute, base.as_ref(), problems));
-        let mut children = element.elements().peekable();
-        let metadata = children
-            .next_if(|child| child.name.is(Some(MANIFEST_NAMESPACE), "metadata"))
+        let mut children = Children::of(element);
+        let metadata = named(&mut children, MANIFEST_NAMESPACE, "metadata")
+            .next()
             .map(|metadata| ResourceMetadata::read(metadata, problems));
-        let files: Vec<Option<ResourceFile>> = std::iter::from_fn(|| {
-            children.next_if(|child| child.name.is(Some(MANIFEST_NAMESPACE), "file"))
-        })
-        .map(|file| ResourceFile::read(file, base.as_ref(), problems))
-        .collect();
-        if files.is_empty() {
+        let files = named(&mut children, MANIFEST_NAMESPACE, "file");
+        let files = whole(files.map(|file| ResourceFile::read(file, base.as_ref(), problems)));
+        if files.as_ref().is_some_and(Vec::is_empty) {
             problems.push(element.missing_child("file"));
         }
-        let dependencies: Vec<Option<Identifier>> = std::iter::from_fn(|| {
-            children.next_if(|child| child.name.is(Some(MANIFEST_NAMESPACE), "dependency"))
-        })
-        .map(|dependency| {
+        let dependencies = named(&mut children, MANIFEST_NAMESPACE, "dependency");
+        let dependencies = whole(dependencies.map(|dependency| {
             no_other_attribute(dependency, &[(None, "identifierref")], problems);
-            no_other_child(dependency, dependency.elements(), problems);
-            required_identifier(dependency, "identifierref", problems)
-        })
-        .collect();
-        let variants: Vec<Option<Variant>> = std::iter::from_fn(|| {
-            children.next_if(|child| child.name.is(Some(EXTENSION_NAMESPACE), "variant"))
-        })
-        .map(|variant| Variant::read(variant, problems))
-        .collect();
-        no_other_child(element, children, problems);
+            no_other_child(Children::of(dependency), problems);
+            required_identifier(dependency, "identifierref", problems).map(ResourceIdentifier)
+        }));
+        let variants = named(&mut children, EXTENSION_NAMESPACE, "variant");
+        let variants = whole(variants.map(|variant| Variant::read(variant, problems)));
+        no_other_child(children, problems);
         Some(Self {
             identifier: ResourceIdentifier(identifier?),
             resource_type: resource_type?,
@@ -132,12 +123,9 @@ impl Resource {
                 Some(read) => Some(read?),
                 None => None,
             },
-            files: files.into_iter().collect::<Option<_>>()?,
-            dependencies: dependencies
-                .into_iter()
-                .map(|dependency| dependency.map(ResourceIdentifier))
-                .collect::<Option<_>>()?,
-            variants: variants.into_iter().collect::<Option<_>>()?,
+            files: files?,
+            dependencies: dependencies?,
+            variants: variants?,
         })
     }
 
@@ -189,11 +177,11 @@ impl ResourceFile {
         no_other_attribute(element, &[(None, "href")], problems);
         let path = required_attribute(element, "href", problems)
             .and_then(|attribute| resolved_href(element, attribute, base, problems));
-        let mut children = element.elements().peekable();
-        let metadata = children
-            .next_if(|child| child.name.is(Some(MANIFEST_NAMESPACE), "metadata"))
+        let mut children = Children::of(element);
+        let metadata = named(&mut children, MANIFEST_NAMESPACE, "metadata")
+            .next()
             .map(|metadata| FileMetadata::read(metadata, problems));
-        no_other_child(element, children, problems);
+        no_other_child(children, problems);
         Some(Self {
             path: path?,
             metadata: match metadata {
@@ -238,18 +226,16 @@ impl Variant {
         no_other_attribute(element, &declared, problems);
         let identifier = required_identifier(element, "identifier", problems);
         let resource = required_identifier(element, "identifierref", problems);
-        let mut children = element.elements().peekable();
-        let metadata =
-            children.next_if(|child| child.name.is(Some(EXTENSION_NAMESPACE), "metadata"));
+        let mut children = Children::of(element);
+        let metadata = named(&mut children, EXTENSION_NAMESPACE, "metadata").next();
         let access_for_all = metadata.and_then(|metadata| {
             no_other_attribute(metadata, &[], problems);
-            let mut children = metadata.elements().peekable();
-            let resource = children
-                .next_if(|child| child.name.is(Some(DRD_NAMESPACE), "accessForAllResource"));
-            no_other_child(metadata, children, problems);
+            let mut children = Children::of(metadata);
+            let resource = named(&mut children, DRD_NAMESPACE, "accessForAllResource").next();
+            no_other_child(children, problems);
             resource
         });
-        no_other_child(element, children, problems);
+        no_other_child(children, problems);
         if access_for_all.is_none() {
             problems.push(Diagnostic::new(
                 metadata.map_or(element.position, |metadata| metadata.position),

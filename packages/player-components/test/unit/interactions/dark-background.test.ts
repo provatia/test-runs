@@ -3,6 +3,7 @@ import { contrastOf } from "@provatia/browser-testing/contrast";
 import { allThroughShadowRoots } from "@provatia/browser-testing/shadow-roots";
 import type { QtiValue, ResponseId } from "@provatia/kernel-client";
 import { expect, test } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { bodyRoot, placeInteraction } from "../../placed-item.ts";
@@ -18,7 +19,7 @@ const INTERACTIONS = `<div class="backdrop">
   <p>Text of the question.</p>
   <div class="qti-well"><p>Text in a well.</p></div>
   <qti-choice-interaction response-identifier="CHOICE" max-choices="1" min-choices="1"><qti-prompt>Which?</qti-prompt><qti-simple-choice identifier="A">Venus</qti-simple-choice><qti-simple-choice identifier="B">Mars</qti-simple-choice></qti-choice-interaction>
-  <qti-choice-interaction response-identifier="CLEARED" max-choices="1"><qti-simple-choice identifier="A">Venus</qti-simple-choice><qti-simple-choice identifier="B">Mars</qti-simple-choice></qti-choice-interaction>
+  <qti-choice-interaction class="qti-input-control-hidden" response-identifier="CLEARED" max-choices="1"><qti-simple-choice identifier="A">Venus</qti-simple-choice><qti-simple-choice identifier="B">Mars</qti-simple-choice></qti-choice-interaction>
   <qti-extended-text-interaction class="qti-counter-down" response-identifier="ESSAY" expected-length="40"><qti-prompt>Write.</qti-prompt></qti-extended-text-interaction>
   <p>A <qti-text-entry-interaction response-identifier="ENTRY"/> and <qti-inline-choice-interaction response-identifier="INLINE"><qti-inline-choice identifier="A">Venus</qti-inline-choice></qti-inline-choice-interaction></p>
   <qti-slider-interaction response-identifier="SLIDER" lower-bound="0" upper-bound="10" step="1" step-label="true"/>
@@ -30,6 +31,10 @@ const INTERACTIONS = `<div class="backdrop">
   <qti-upload-interaction response-identifier="UPLOAD"><qti-prompt>Give a file.</qti-prompt></qti-upload-interaction>
   <qti-graphic-order-interaction response-identifier="PLACES">${PICTURE}<qti-hotspot-choice identifier="A" shape="circle" coords="60,100,20"/></qti-graphic-order-interaction>
   <qti-graphic-associate-interaction response-identifier="LINES" max-associations="1">${PICTURE}<qti-associable-hotspot identifier="A" match-max="1" shape="circle" coords="60,100,20"/><qti-associable-hotspot identifier="B" match-max="1" shape="circle" coords="160,100,20"/></qti-graphic-associate-interaction>
+  <qti-hotspot-interaction response-identifier="SPOT" max-choices="1">${PICTURE}<qti-hotspot-choice identifier="A" shape="circle" coords="60,100,20"/></qti-hotspot-interaction>
+  <qti-select-point-interaction response-identifier="POINT" max-choices="1">${PICTURE}</qti-select-point-interaction>
+  <qti-position-object-stage>${PICTURE}<qti-position-object-interaction response-identifier="ROVER" max-choices="1">${PICTURE}</qti-position-object-interaction></qti-position-object-stage>
+  <qti-drawing-interaction response-identifier="DRAWING">${PICTURE}</qti-drawing-interaction>
   <qti-media-interaction response-identifier="MEDIA" autostart="false" max-plays="2"><audio src="/test/images/none.mp3"/></qti-media-interaction>
   <qti-end-attempt-interaction response-identifier="HINT" title="Show a hint"/>
 </div>`;
@@ -49,6 +54,10 @@ const DECLARATIONS = [
   ["UPLOAD", "single", "file"],
   ["PLACES", "ordered", "identifier"],
   ["LINES", "multiple", "pair"],
+  ["SPOT", "single", "identifier"],
+  ["POINT", "single", "point"],
+  ["ROVER", "single", "point"],
+  ["DRAWING", "single", "file"],
   ["MEDIA", "single", "integer"],
   ["HINT", "single", "boolean"],
 ]
@@ -159,5 +168,83 @@ test.each(["light", "dark", "high-contrast"])(
     expect(
       contrastOf(getComputedStyle(joint).stroke, backgroundOf(joint)),
     ).toBeGreaterThanOrEqual(3);
+  },
+);
+
+/** What a keyboard reaches. */
+const CONTROLS =
+  'a[href], button, input, select, textarea, [contenteditable="true"], [tabindex="0"]';
+
+/**
+ * The colours of the ring that the focused `control` has, on itself or on what
+ * frames it, and of the band that the ring lies on; empty where it lies on none.
+ */
+function ringOf(control: Element): readonly string[] {
+  const drawn = [".focus-line", ".focus-halo"].flatMap((part) =>
+    [...control.querySelectorAll(part)].map(
+      (line) => getComputedStyle(line).stroke,
+    ),
+  );
+  if (drawn.length > 0) {
+    return drawn;
+  }
+  // An element of SVG reports a shadow, and shows none.
+  const style = withAncestors(control)
+    .filter((element) => element instanceof HTMLElement)
+    .map((element) => getComputedStyle(element))
+    .find(({ outlineStyle }) => outlineStyle === "solid");
+  if (style === undefined) {
+    return [];
+  }
+  const { boxShadow, outlineColor, outlineOffset, outlineWidth } = style;
+  const reach =
+    Number.parseFloat(outlineOffset) + Number.parseFloat(outlineWidth);
+  return boxShadow
+    .split(/, (?=rgb)/)
+    .filter(
+      (shadow) =>
+        Number(/ 0px 0px 0px ([\d.]+)px$/.exec(shadow)?.[1] ?? 0) >= reach,
+    )
+    .flatMap((shadow) => [outlineColor, shadow.replace(/\).*/, ")")]);
+}
+
+/** player/accessibility#Ring of the focus on a background of the content */
+test.each(["light", "dark", "high-contrast"])(
+  "in the %s variant the ring around each control lies on a band that it stands out from, whatever background the content has",
+  async (variant) => {
+    const { item } = await placeInteraction(
+      itemMarkup(INTERACTIONS, DECLARATIONS),
+      "provatia-choice-interaction",
+      { base: location.origin, responses: RESPONSES },
+    );
+    item.setAttribute("data-provatia-variant", variant);
+    // The band is there at once.
+    item.style.setProperty("--provatia-semantic-motion-duration-short", "0s");
+    const controls = () =>
+      allThroughShadowRoots(bodyRoot(item), CONTROLS).filter(
+        (control) =>
+          control.checkVisibility({ visibilityProperty: true }) &&
+          !control.matches(":disabled"),
+      ) as HTMLElement[];
+    const nameOf = (control: Element) =>
+      withAncestors(control)
+        .map(({ localName }) => localName)
+        .find((name) => name.endsWith("-interaction"));
+    // Each interaction is there once it has a control.
+    await expect
+      .poll(() => new Set(controls().map(nameOf)).size)
+      .toBe(new Set(INTERACTIONS.match(/[a-z-]+-interaction(?= )/g)).size);
+    // After a key, a script gives the focus as the keyboard does.
+    await userEvent.keyboard("{Tab}");
+    const contrasts = controls().map((control) => {
+      control.focus();
+      const [ring, band] = ringOf(control);
+      return {
+        control: `${nameOf(control) ?? ""} ${control.outerHTML.slice(0, 90)}`,
+        contrast:
+          ring === undefined || band === undefined ? 0 : contrastOf(ring, band),
+      };
+    });
+    expect(contrasts.filter(({ contrast }) => contrast < 3)).toEqual([]);
   },
 );

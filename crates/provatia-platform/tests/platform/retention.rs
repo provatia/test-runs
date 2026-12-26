@@ -123,6 +123,9 @@ async fn the_first_examination_to_be_deleted_is_told_with_its_day_and_how_many_f
     closed(&instance, "Planets 2025", 400).await;
     closed(&instance, "Planets 2024", 800).await;
     closed(&instance, "Planets 2025, resit", 370).await;
+    // Deleted 1 day, less the time this test takes, after the first, and 2.
+    closed(&instance, "Planets 2025, third", 357).await;
+    closed(&instance, "Planets 2025, fourth", 356).await;
     closed(&instance, "Planets 2026", 1).await;
 
     let given = retain(&instance, &administrator, Some(365)).await;
@@ -135,7 +138,7 @@ async fn the_first_examination_to_be_deleted_is_told_with_its_day_and_how_many_f
     );
     assert_eq!(
         (&next["title"], &next["count"]),
-        (&json!("Planets 2024"), &json!(3))
+        (&json!("Planets 2024"), &json!(4))
     );
 
     // Lengthened, the first goes alone, after its days.
@@ -358,6 +361,55 @@ async fn candidate_records(pool: &PgPool) -> Vec<CandidateRecordId> {
     .expect("the candidate records")
 }
 
+/// Deletes `examination` for every reader, as at the end of its retention when
+/// `expired`, and at a request otherwise, with every row of it left.
+async fn delete_for_readers(pool: &PgPool, examination: ExaminationId, expired: bool) {
+    sqlx::query(
+        "INSERT INTO examination_deletions
+             (organization_id, examination_id, expired, actor, actor_id)
+         SELECT organization_id, examination_id, $2, 'staff_member', gen_random_uuid()
+         FROM examinations WHERE examination_id = $1",
+    )
+    .bind(examination)
+    .bind(expired)
+    .execute(pool)
+    .await
+    .expect("the deletion");
+}
+
+/// A candidate record that two deleted examinations leave goes with the one
+/// whose retention passed, though entries of the other are left.
+#[tokio::test]
+async fn a_record_entered_in_deleted_examinations_alone_goes_with_the_expired_one() {
+    let instance = Instance::start(KERNEL).await;
+    let (instance, organization, expired, _) = published_on(instance, 1).await;
+    let pool = &instance.database.pool;
+    // Removed after the expired one, in the order of their identifiers.
+    let deleted: ExaminationId = Uuid::max().into();
+    sqlx::query("UPDATE examinations SET examination_id = $1 WHERE examination_id = $2")
+        .bind(deleted)
+        .bind(draft_beside(pool).await)
+        .execute(pool)
+        .await
+        .expect("the draft renamed");
+    let mut entering = organization_transaction(pool, organization)
+        .await
+        .expect("a transaction");
+    let records = candidate_records(pool).await;
+    entries::insert(&mut entering, organization, deleted, &records, None)
+        .await
+        .expect("the entry");
+    entering.commit().await.expect("the entry committed");
+    delete_for_readers(pool, expired, true).await;
+    delete_for_readers(pool, deleted, false).await;
+
+    deletion::delete_due(&instance.database.tenant(organization, KERNEL).await)
+        .await
+        .expect("the examinations are removed");
+
+    assert_eq!(candidate_records(pool).await, []);
+}
+
 /// A candidate record entered in a draft while the examination it is left by
 /// goes is found entered, and stays.
 #[tokio::test]
@@ -373,20 +425,15 @@ async fn a_record_entered_elsewhere_as_its_examination_goes_stays() {
     entries::insert(&mut entering, organization, draft, &records, None)
         .await
         .expect("the entry");
-    let mut deleting = organization_transaction(pool, organization)
-        .await
-        .expect("a transaction");
+    delete_for_readers(pool, examination, true).await;
+    let tenant = instance.database.tenant(organization, KERNEL).await;
 
-    let (deleted, ()) = tokio::join!(
-        deletion::record_expiry(&mut deleting, organization, examination),
-        async {
-            wait_for_locks(pool, 1).await;
-            entering.commit().await.expect("the entry committed");
-        }
-    );
+    let (deleted, ()) = tokio::join!(deletion::delete_due(&tenant), async {
+        wait_for_locks(pool, 1).await;
+        entering.commit().await.expect("the entry committed");
+    });
 
-    deleted.expect("the examination is deleted");
-    deleting.commit().await.expect("the deletion committed");
+    deleted.expect("the examination is removed");
     assert_eq!(candidate_records(pool).await, records);
 }
 
@@ -408,24 +455,19 @@ async fn a_record_is_entered_elsewhere_while_the_deletion_of_its_examination_wai
         .execute(&mut *held)
         .await
         .expect("the first record held");
-    let mut deleting = organization_transaction(pool, organization)
-        .await
-        .expect("a transaction");
+    delete_for_readers(pool, examination, true).await;
+    let tenant = instance.database.tenant(organization, KERNEL).await;
     let path = format!("/v1/examinations/{draft}/entries");
     let body = json!({ "candidate_records": [records[1].to_string()] });
 
-    let (deleted, added) = tokio::join!(
-        deletion::record_expiry(&mut deleting, organization, examination),
-        async {
-            wait_for_locks(pool, 1).await;
-            let added = instance.post(&path, &session, &body).await;
-            held.commit().await.expect("the first record let go");
-            added
-        }
-    );
+    let (deleted, added) = tokio::join!(deletion::delete_due(&tenant), async {
+        wait_for_locks(pool, 1).await;
+        let added = instance.post(&path, &session, &body).await;
+        held.commit().await.expect("the first record let go");
+        added
+    });
 
     assert_eq!(added.status(), StatusCode::OK, "{}", added.text());
-    deleted.expect("the examination is deleted");
-    deleting.commit().await.expect("the deletion committed");
+    deleted.expect("the examination is removed");
     assert_eq!(candidate_records(pool).await, records[1..]);
 }

@@ -103,6 +103,7 @@ fn a_part_of_three_sections_is_described_with_its_limit_and_their_items() {
         structure(&description),
         &TestStructure {
             time_limits: TimeLimitsDescription::default(),
+            shows_solutions: false,
             parts: vec![PartStructure {
                 identifier: Identifier::from_static("SKD"),
                 title: None,
@@ -155,6 +156,46 @@ fn a_section_that_selects_is_described_with_what_it_holds_and_presents() {
         [described, untimed("INNER", 1, (1, 2))],
         "a section document that is not given is left out"
     );
+}
+
+/// qti/content-inspection#Solutions of one section
+/// qti/content-inspection#Solutions that no review shows
+#[test]
+fn a_test_shows_solutions_where_the_control_in_force_for_an_item_of_it_does() {
+    let control = |declared: &str| format!("<qti-item-session-control {declared}/>");
+    let shown = control(r#"show-solution="true""#);
+    let withheld = control(r#"show-solution="false""#);
+    let unreviewed = control(r#"allow-review="false" show-solution="true""#);
+    let reviewed = control(r#"allow-review="true""#);
+    for (part, section, item, shows_solutions) in [
+        ("", "", "", false),
+        (shown.as_str(), "", "", true),
+        ("", shown.as_str(), "", true),
+        ("", "", shown.as_str(), true),
+        (&shown, &withheld, "", false),
+        (&shown, &withheld, shown.as_str(), true),
+        (&unreviewed, "", "", false),
+        (&unreviewed, "", &reviewed, true),
+    ] {
+        let document = AssessmentSection::read(&format!(
+            r#"<qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="INNER" title="Inner" visible="true"><qti-assessment-item-ref identifier="I1" href="1.xml">{item}</qti-assessment-item-ref></qti-assessment-section>"#
+        ))
+        .expect("the section document reads");
+        let test = AssessmentTest::read(&format!(
+            r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="T" title="T">
+  <qti-test-part identifier="P" navigation-mode="nonlinear" submission-mode="simultaneous">{part}
+    <qti-assessment-section identifier="S" title="S" visible="true">{section}<qti-assessment-section-ref identifier="R" href="inner.xml"/></qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>"#
+        ))
+        .expect("the test reads");
+        let description = test.describe(|_, _| None, |_, _| Some(("inner.xml", &document)));
+        assert_eq!(
+            structure(&description).shows_solutions,
+            shows_solutions,
+            "{part} {section} {item}"
+        );
+    }
 }
 
 /// qti/content-inspection#Parts a candidate chooses

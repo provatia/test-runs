@@ -1,13 +1,15 @@
 /** The text editor as its tests show it and write in it. */
 import { createRef, useState } from "react";
+import { expect } from "vitest";
 import { cdp } from "vitest/browser";
 
+import { ENGLISH } from "../../../../../../src/locales/text-editor/english.ts";
 import type { MadePlace } from "../../../../../../src/screens/item-bank/question/text/places.ts";
 import {
   type PlacesHandle,
   TextEditor,
 } from "../../../../../../src/screens/item-bank/question/text/text-editor.tsx";
-import { drawn, showScreen } from "../../../../../support.tsx";
+import { buttonOf, drawn, press, showScreen } from "../../../../../support.tsx";
 
 /** What the button says that marks a place. */
 export const MARK = "Mark";
@@ -154,4 +156,23 @@ export function paste(field: HTMLElement, html: string): void {
       cancelable: true,
     }),
   );
+}
+
+/** The field of the formula being written in `host`, once it has the focus. */
+export async function formulaField(host: HTMLElement): Promise<HTMLElement> {
+  await expect.poll(() => host.querySelector("math-field")).not.toBeNull();
+  const field = host.querySelector<HTMLElement>("math-field");
+  if (field === null) {
+    throw new Error("no formula is being written");
+  }
+  await expect.poll(() => document.activeElement).toBe(field);
+  return field;
+}
+
+/** Begins a formula at the cursor of the text in `host`, and gives its field. */
+export async function beginFormula(host: HTMLElement): Promise<HTMLElement> {
+  buttonOf(host, ENGLISH.insert).click();
+  await drawn();
+  press(buttonOf(host, ENGLISH.formula));
+  return formulaField(host);
 }

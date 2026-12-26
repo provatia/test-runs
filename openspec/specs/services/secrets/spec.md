@@ -14,14 +14,14 @@ The LTI tool SHALL store the API credential of a registration and the private pa
 - **THEN** no row holds one of these secrets in a form that can be read
 
 ### Requirement: Key of the secrets
-Each of these secrets SHALL be encrypted under the key of `PROVATIA_LTI_SECRET_KEY` or `PROVATIA_PLATFORM_SECRET_KEY`, 32 bytes written in base64, so that it decrypts in its own row alone. `serve`, and each command that reads or stores one of these secrets, SHALL refuse with exit status 2 when the keys it is given do not decrypt what the database holds.
+Each of these secrets SHALL be encrypted under the key of `PROVATIA_CAT_CREDENTIAL_KEY`, `PROVATIA_LTI_SECRET_KEY`, or `PROVATIA_PLATFORM_SECRET_KEY`, 32 bytes written in base64, so that it decrypts in its own row alone. `serve`, and each command that reads or stores one of these secrets, SHALL refuse with exit status 2 when the keys it is given do not decrypt what the database holds.
 
 #### Scenario: Secret moved to another row
 - **WHEN** a person who can write the LTI tool's database, without the key, copies the encrypted API credential of one registration to another, or an encrypted signing key to another row
 - **THEN** the tool uses neither, and a login of the registration fails
 
 #### Scenario: Another key
-- **WHEN** an operator runs `serve` of the LTI tool or of the assessment platform with a key other than the one the database's secrets were encrypted under
+- **WHEN** an operator runs `serve` of the kernel, the LTI tool, or the assessment platform with a key other than the one the database's secrets were encrypted under
 - **THEN** the command exits with status 2, naming the variable of the key and not its value
 
 ### Requirement: Replacement of the key
@@ -44,7 +44,7 @@ A service SHALL encrypt under its first key alone, and also read what is encrypt
 - **THEN** each secret is still read after the first run, and the second encrypts the rest
 
 #### Scenario: Second key taken away too soon
-- **WHEN** an operator starts the LTI tool or the assessment platform with the new key alone before `replace-key` has ended, and again after it
+- **WHEN** an operator starts the kernel, the LTI tool, or the assessment platform with the new key alone before `replace-key` has ended, and again after it
 - **THEN** the first start exits with status 2, naming the variable of the key, and the second serves
 
 #### Scenario: Publication repeated across the replacement

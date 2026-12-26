@@ -1,5 +1,7 @@
 import { css, svg, type SVGTemplateResult } from "lit";
 
+import { drawnIn } from "./picture-fit.js";
+
 /**
  * What the graphic interactions share: the image they are drawn over, the
  * coordinate space of that image, the shapes of their hotspots, and the
@@ -61,6 +63,22 @@ export const GRAPHIC_STYLES = css`
     width: 100%;
     height: 100%;
     overflow: visible;
+  }
+  /* What the box of an image cuts off of it would lie over the text beside,
+     where only the ring of a hotspot at the edge may go. */
+  .overlay[data-cut] {
+    clip-path: inset(
+      calc(
+        -0.5 *
+          (
+            var(--provatia-semantic-size-halo-selected) + 4 *
+              var(--provatia-semantic-size-focus-width)
+          )
+      )
+    );
+  }
+  .provatia-frame > .overlay[data-cut] {
+    clip-path: inset(0);
   }
   .overlay * {
     vector-effect: non-scaling-stroke;
@@ -389,9 +407,10 @@ export function drawnHotspots(
 
 /**
  * The box in the viewport that the file of `image` is drawn in, within the
- * border and the padding that a stylesheet of the content may give it.
+ * border and the padding, and by the `object-fit`, that a stylesheet of the
+ * content may give it.
  */
-export function pictureBox(image: HTMLElement): DOMRect {
+export function pictureBox(image: HTMLImageElement): DOMRect {
   const { left, top, width, height } = image.getBoundingClientRect();
   const style = getComputedStyle(image);
   // `zoom` magnifies the box, and not the lengths that the style gives.
@@ -401,11 +420,14 @@ export function pictureBox(image: HTMLElement): DOMRect {
     ["border-$-width", "padding-$"]
       .map((name) => style.getPropertyValue(name.replace("$", side)))
       .reduce((sum, length) => sum + Number.parseFloat(length), 0);
-  return new DOMRect(
-    left + inset("left"),
-    top + inset("top"),
-    width - inset("left") - inset("right"),
-    height - inset("top") - inset("bottom"),
+  return drawnIn(
+    new DOMRect(
+      left + inset("left"),
+      top + inset("top"),
+      width - inset("left") - inset("right"),
+      height - inset("top") - inset("bottom"),
+    ),
+    image,
   );
 }
 

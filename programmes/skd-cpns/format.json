@@ -186,6 +186,17 @@
               }
             ]
           },
+          "shuffled": {
+            "cites": [
+              {
+                "document": "M2020",
+                "at": "paragraph on the questions",
+                "quote": "setiap peserta akan mendapatkan soal yang berbeda dengan peserta lainnya meskipun meja bersebelahan"
+              }
+            ],
+            "demands": ["neighbours-see-different-items"],
+            "note": "The page gives each candidate other questions than their neighbour. No document says from how many they are drawn, so the reference simulation gives every candidate the same questions, each in an order of their own."
+          },
           "questionKinds": [
             {
               "interaction": "choice",
@@ -251,6 +262,9 @@
               }
             ]
           },
+          "shuffled": {
+            "$ref": "#/parts/0/sections/0/shuffled"
+          },
           "questionKinds": [
             {
               "interaction": "choice",
@@ -315,6 +329,9 @@
                 "quote": "TKP terdiri dari 45 (empat puluh lima) butir soal"
               }
             ]
+          },
+          "shuffled": {
+            "$ref": "#/parts/0/sections/0/shuffled"
           },
           "questionKinds": [{ "$ref": "#/parts/0/sections/1/questionKinds/0" }],
           "scoring": {

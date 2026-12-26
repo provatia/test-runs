@@ -15,40 +15,6 @@ use crate::matrix::{row, table};
 use crate::package;
 use crate::sheets::Programme;
 
-/// What a reference simulation asks of whoever writes its questions, in the
-/// order of the matrix.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Asked {
-    Questions,
-    Kind(usize),
-    Passages,
-    Recordings,
-    ItemResponseWeights,
-}
-
-impl Asked {
-    /// Its name in the matrix.
-    fn name(self) -> String {
-        match self {
-            Self::Questions => "Questions".to_owned(),
-            Self::Kind(kind) => format!("Questions of the kind `{}`", AnswerKind::ALL[kind]),
-            Self::Passages => "Passages that questions share".to_owned(),
-            Self::Recordings => "Questions with a sound of their own".to_owned(),
-            Self::ItemResponseWeights => {
-                "Questions with weights of item response theory".to_owned()
-            }
-        }
-    }
-}
-
-/// How often a reference simulation asks for something, and how often staff
-/// write it themselves.
-#[derive(Debug, Clone, Copy, Default)]
-struct Count {
-    asked: usize,
-    written: usize,
-}
-
 /// Who writes the questions of one reference simulation.
 #[derive(Debug, Default)]
 pub(crate) struct Authoring {
@@ -143,6 +109,40 @@ impl Authoring {
             _ => "written".to_owned(),
         }
     }
+}
+
+/// What a reference simulation asks of whoever writes its questions, in the
+/// order of the matrix.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Asked {
+    Questions,
+    Kind(usize),
+    Passages,
+    Recordings,
+    ItemResponseWeights,
+}
+
+impl Asked {
+    /// Its name in the matrix.
+    fn name(self) -> String {
+        match self {
+            Self::Questions => "Questions".to_owned(),
+            Self::Kind(kind) => format!("Questions of the kind `{}`", AnswerKind::ALL[kind]),
+            Self::Passages => "Passages that questions share".to_owned(),
+            Self::Recordings => "Questions with a sound of their own".to_owned(),
+            Self::ItemResponseWeights => {
+                "Questions with weights of item response theory".to_owned()
+            }
+        }
+    }
+}
+
+/// How often a reference simulation asks for something, and how often staff
+/// write it themselves.
+#[derive(Debug, Clone, Copy, Default)]
+struct Count {
+    asked: usize,
+    written: usize,
 }
 
 /// The path of the first item of each kind of question of each section of

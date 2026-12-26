@@ -170,6 +170,7 @@
           "quote": "145 to 174 points are assessed as A1, 175 to 199 points as A2.1, and 200 to 250 points as A2.2 (A2). For scores below 145, assessment results will not be displayed and will appear as ＊."
         }
       ],
+      "note": "＊ stands for every score below 145, from the 10 at which the scale begins.",
       "demands": ["level-from-score"]
     }
   ],

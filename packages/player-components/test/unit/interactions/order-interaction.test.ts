@@ -13,6 +13,7 @@ import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { handleOf, partOf, placeInteraction } from "../../placed-item.ts";
+import { resizeViewport } from "../../viewport.ts";
 
 /** An order interaction of three planets, carrying `attributes`. */
 function planets(attributes = ""): string {
@@ -320,4 +321,119 @@ test("Enter pressed twice at once moves a choice up two places, and adds a choic
     await component.updateComplete;
   }
   expect(rows(component, "answer")).toEqual(["B"]);
+});
+
+/** The planets side by side, in a viewport `width` pixels wide. */
+async function placeAcross(
+  width: number,
+  attributes = ' class="qti-orientation-horizontal"',
+  direction = "ltr",
+) {
+  await resizeViewport(width, 896);
+  const { component, reported } = await placeInteraction(
+    planets(attributes).replace(
+      /<qti-order-interaction.*<\/qti-order-interaction>/,
+      `<div dir="${direction}">$&</div>`,
+    ),
+    "provatia-order-interaction",
+  );
+  return {
+    component,
+    order: () =>
+      (
+        reported.get("RESPONSE") as
+          { list: { identifier: string[] } } | undefined
+      )?.list.identifier,
+    /** The words of the control `move` of `identifier`. */
+    words: (identifier: string, move: string) =>
+      control(component, identifier, move).textContent.trim(),
+    /** The rows of the order from the left to the right, or as they stand. */
+    lefts: () =>
+      [...(component.shadowRoot?.querySelectorAll("ol > li") ?? [])].map(
+        (row) => row.getBoundingClientRect().left,
+      ),
+  };
+}
+
+/** player/rendering#Order side by side */
+test("side by side, a choice is moved to the left, and keeps the focus on the control pressed", async () => {
+  const { component, lefts, order, words } = await placeAcross(1280);
+  const [first = 0, second = 0, third = 0] = lefts();
+  expect(first).toBeLessThan(second);
+  expect(second).toBeLessThan(third);
+  expect(["up", "down"].map((move) => words("C", move))).toEqual([
+    "Left",
+    "Right",
+  ]);
+  const left = control(component, "C", "up");
+  left.focus();
+  for (const expected of [
+    ["A", "C", "B"],
+    ["C", "A", "B"],
+  ]) {
+    await userEvent.keyboard("{Enter}");
+    await component.updateComplete;
+    expect(order()).toEqual(expected);
+    expect(focusedElement()).toBe(left);
+  }
+});
+
+/** player/rendering#Order without room side by side */
+test("320 pixels wide, the choices of a horizontal order stand one under another, and move up and down", async () => {
+  const { component, lefts, order, words } = await placeAcross(320);
+  await expect.poll(() => new Set(lefts()).size).toBe(1);
+  expect(["up", "down"].map((move) => words("B", move))).toEqual([
+    "Up",
+    "Down",
+  ]);
+  expect(component.scrollWidth).toBeLessThanOrEqual(component.clientWidth);
+  await userEvent.click(control(component, "B", "up"));
+  expect(order()).toEqual(["B", "A", "C"]);
+  await userEvent.click(control(component, "B", "down"));
+  expect(order()).toEqual(["A", "B", "C"]);
+});
+
+/** player/rendering#Order side by side from right to left */
+test("from right to left, the first choice stands at the right, and moves to the left", async () => {
+  const { component, lefts, order, words } = await placeAcross(
+    1280,
+    ' orientation="horizontal"',
+    "rtl",
+  );
+  const [first = 0, second = 0, third = 0] = lefts();
+  expect(first).toBeGreaterThan(second);
+  expect(second).toBeGreaterThan(third);
+  expect(["up", "down"].map((move) => words("A", move))).toEqual([
+    "Right",
+    "Left",
+  ]);
+  await userEvent.click(control(component, "A", "down"));
+  expect(order()).toEqual(["B", "A", "C"]);
+});
+
+test.each([
+  ["ltr", ["B", "C", "A"]],
+  ["rtl", ["B", "A", "C"]],
+])(
+  "side by side, %s, a choice dropped on the right half of the last goes to the right of it",
+  async (direction, expected) => {
+    const { component, order } = await placeAcross(
+      1280,
+      ' class="qti-orientation-horizontal"',
+      direction,
+    );
+    const [first, last] = ["A", "C"].map((identifier) =>
+      partOf(component, `[data-choice-identifier="${identifier}"]`, "row"),
+    ) as [HTMLElement, HTMLElement];
+    await drag(handleOf(first), last, "pointer", { x: 0.9, y: 0.5 });
+    expect(order()).toEqual(expected);
+  },
+);
+
+test("a class of an orientation goes before the attribute", async () => {
+  const { lefts } = await placeAcross(
+    1280,
+    ' class="qti-orientation-vertical" orientation="horizontal"',
+  );
+  expect(new Set(lefts()).size).toBe(1);
 });

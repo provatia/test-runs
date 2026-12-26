@@ -227,6 +227,7 @@ const TEST: Test = {
     ],
   },
   device_check: "none",
+  shows_solutions: true,
 };
 
 /** The examination that is open, with two rooms. */
@@ -407,6 +408,7 @@ function itemOf(
     qti_identifier: title.toLowerCase().replaceAll(" ", "-"),
     version: 1,
     points: 1,
+    answer_points: [{ least: 0, most: about.points ?? 1 }],
     created_at: "2026-12-01T02:00:00Z",
     ...about,
   };
@@ -657,7 +659,9 @@ const HELD: QuestionsOfTest = {
           version: 1,
           title: asked,
           question_kinds: kinds,
-          ...(index === 0 ? { points: 1 } : {}),
+          ...(index === 0
+            ? { points: 1, answer_points: [{ least: 0, most: 1 }] }
+            : {}),
           exchangeable: true,
         })),
       })),
@@ -785,7 +789,6 @@ export const ABSENT: readonly Entry[] = ENTRIES.slice(0, 3).map((entry) => ({
 
 /** The identifier of the entry `index` of those added to an examination. */
 const addedId = (index: number) => identifier("ent", index + 10);
-const ADDED = ABSENT.map((_, index) => addedId(index));
 
 /**
  * The entry `held` as it is added to another examination, with its code: the
@@ -800,6 +803,7 @@ export function addedAnew(held: Entry | undefined, index: number): object {
     room: null,
     entry_number: index + 1,
     access_code: `Q3WD8HPA6NC${String(index)}`,
+    has_photo: false,
   };
 }
 
@@ -816,7 +820,7 @@ const OBSERVED: readonly ObservedEntry[] = ENTRIES.map(
     room,
     state,
     ...(state === "waiting"
-      ? { waiting_began_at: "2027-01-11T02:14:00Z" }
+      ? { waiting_began_at: "2027-01-11T02:14:00Z", has_photo: false }
       : {}),
     ...(index === 2
       ? {
@@ -1069,8 +1073,8 @@ const MARKS: MarksOfResponse = {
   marks: [
     {
       id: identifier("mrk", 1),
-      marker: ADMINISTRATOR.id,
-      recorded_at: "2027-01-09T02:00:00Z",
+      marked_by: ADMINISTRATOR.id,
+      marked_at: "2027-01-09T02:00:00Z",
       values: { SCORE: 3 },
       comment: "It names scattering, and not its cause.",
     },
@@ -1095,7 +1099,7 @@ const RESPONSES = {
 };
 
 /** The response taken. */
-const TAKEN: TakenResponse = {
+export const TAKEN: TakenResponse = {
   id: RESPONSE,
   examination_title: CLOSED.title,
   title: "Why the sky is blue",
@@ -1216,6 +1220,7 @@ const CODES: readonly DisclosedAccessCode[] = ENTRIES.map(
     room,
     access_code: `7K3M9QX2T4H${String(index)}`,
     entry_url: `https://platform.example/candidate/#7K3M9QX2T4H${String(index)}`,
+    has_photo: false,
   }),
 );
 
@@ -1299,6 +1304,8 @@ export const CORRECTED: readonly CorrectedContent[] = [
     corrected_at: "2027-01-09T07:20:00Z",
     corrected_by: ADMINISTRATOR.display_name,
     scoring: ["conversion_table", "pass_mark"],
+    items: 1,
+    marks_out_of_range: 12,
     differences: [],
   },
   {
@@ -1335,12 +1342,6 @@ function ofExamination(id: string): Answers {
     ...each(`/v1/examinations/${id}/entries`, ENTRIES),
     ...Object.fromEntries(
       OBSERVED.map((entry) => [`${at}/entries/${entry.id}/observation`, entry]),
-    ),
-    ...Object.fromEntries(
-      [...ENTRIES.map(({ id: entry }) => entry), ...ADDED].map((entry) => [
-        `${at}/entries/${entry}/photo`,
-        refusal(404, "not_found"),
-      ]),
     ),
     ...Object.fromEntries(
       ENTRIES.map((entry) => [

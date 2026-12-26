@@ -16,13 +16,16 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
 import { useRead } from "../../api/reads.tsx";
 import { copyText } from "../../clipboard.ts";
+import { Button, Modal } from "../../components/index.ts";
 import { grouped } from "../../language/grouped.ts";
-import { useLanguage } from "../../locales/localization.tsx";
+import { importedOnce } from "../../locales/imported-once.ts";
+import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 import { useStableCallback } from "../../stable-callback.ts";
 import { printedMoment, printedWindow } from "../../time/shown.ts";
@@ -84,12 +87,15 @@ export function useCopyLink(): (code: DisclosedAccessCode) => Promise<void> {
 const PHOTOS_BEFORE_OPENING_MILLISECONDS = DAY_MILLISECONDS;
 
 /**
- * How long a print waits for the next photo: an image the browser asks for has
- * no time limit of its own, so one that gets no answer would hold the print
- * for good. A photo of a few tens of kilobytes comes well within it on a
- * slow connection; those that have not are left off their slips.
+ * How long a print waits for the next photo, or for what draws the QR codes:
+ * an image the browser asks for has no time limit of its own, so one that gets
+ * no answer would hold the print for good. A photo of a few tens of kilobytes
+ * comes well within it on a slow connection.
  */
-const PHOTOS_WAIT_MILLISECONDS = 10_000;
+const WAIT_MILLISECONDS = 10_000;
+
+/** What draws the QR codes, which loads as slips are first shown. */
+const qrCodes = importedOnce(() => import("../../qr-code.ts"));
 
 /** What a slip says of its candidate's photo. */
 type SlipPhoto =
@@ -127,34 +133,17 @@ export function useSlipPhoto(
       };
 }
 
-/** The printing of slips. */
-interface Printing {
-  /** Whether a print waits for the photos on them. */
-  readonly isAwaitingPrint: boolean;
-  /** Prints them, once each photo has loaded where they hold any. */
-  readonly print: (holdPhotos: boolean) => void;
-  /** What {@link Slips} calls once no photo is awaited. */
-  readonly onPhotosRead: () => void;
-}
-
-/** The printing of the {@link Slips} shown. */
-export function usePrinting(): Printing {
-  const [isAwaitingPrint, setAwaitingPrint] = useState(false);
-  const onPhotosRead = useCallback(() => {
-    setAwaitingPrint(false);
-    window.print();
-  }, []);
-  return {
-    isAwaitingPrint,
-    print: (holdPhotos) => {
-      if (holdPhotos) {
-        setAwaitingPrint(true);
-      } else {
-        window.print();
-      }
-    },
-    onPhotosRead,
-  };
+/**
+ * Prints the page as it is after what calls this, once each image of `slips`
+ * is drawn: a print waits for none, and Firefox and Safari draw one of a data
+ * URL, as a QR code is, a moment after it has come to the page.
+ */
+async function printDrawn(slips: HTMLElement | null): Promise<void> {
+  const images = [...(slips?.querySelectorAll("img") ?? [])];
+  await Promise.allSettled(
+    images.filter(({ complete }) => !complete).map((image) => image.decode()),
+  );
+  window.print();
 }
 
 /** The address at which candidates enter their codes, as a person types it. */
@@ -189,7 +178,7 @@ const Slip = memo(function Slip({
   readonly isPhotoAwaited: boolean;
   /** What the slip says in the place of the photo, if anything. */
   readonly note: string | undefined;
-  /** Is told whether the photo has come: a record without one has none. */
+  /** Is told whether the photo has come. */
   readonly onPhoto: (entry: string, hasCome: boolean) => void;
 }): ReactNode {
   const areaStrings = examinationsStrings.useStrings();
@@ -239,71 +228,107 @@ const Slip = memo(function Slip({
 
 /**
  * The printed slips of `codes`, one for each candidate, with the photo as
- * `photo` says; `onPhotosRead` is called, where `isAwaitingPrint`, once each
- * photo has come or is left off.
+ * `photo` says. While `isPrinting`, they wait for their QR codes and photos and
+ * are then printed; where some did not load, whoever prints them is told how
+ * many slips lack which, and loads those again, prints the slips as they are,
+ * or leaves it (`specs/platform/staff-interface/examinations` "Slips printed
+ * once they are complete").
  */
 export function Slips({
   codes,
   title,
   hoursIn,
   photo,
-  isAwaitingPrint,
   othersElsewhere,
-  onPhotosRead,
+  isPrinting,
+  setPrinting,
 }: {
   readonly codes: readonly DisclosedAccessCode[];
   readonly title: string;
   /** The hours of the candidates in `room`, or in none. */
   readonly hoursIn: (room: string | null) => Hours;
   readonly photo: SlipPhoto;
-  readonly isAwaitingPrint: boolean;
   /** What the pages say of the slips of the rooms of others, if anything. */
   readonly othersElsewhere: string | undefined;
-  readonly onPhotosRead: () => void;
+  readonly isPrinting: boolean;
+  /** Is given `false` as they are printed, or are not to be. */
+  readonly setPrinting: (isPrinting: boolean) => void;
 }): ReactNode {
-  const [draw, setDraw] = useState<{
-    readonly image: (text: string) => string;
-  }>();
+  const strings = useStrings();
+  const words = examinationsStrings.useStrings().examinations;
+  const list = useRef<HTMLUListElement>(null);
+  const [qrCode, setQrCode] = useState<
+    { readonly draw: (text: string) => string } | "failed"
+  >();
+  /** Whether each photo has come, by its entry, once that is known. */
+  const [photos, setPhotos] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const loadAgain = () => {
+    setQrCode((read) => (read === "failed" ? undefined : read));
+    setPhotos((read) => new Map([...read].filter(([, hasCome]) => hasCome)));
+  };
+  // What did not load for one print is loaded again for the next.
+  const [wasPrinting, setWasPrinting] = useState(false);
+  if (wasPrinting !== isPrinting) {
+    setWasPrinting(isPrinting);
+    if (isPrinting) {
+      loadAgain();
+    }
+  }
   useEffect(() => {
+    if (qrCode !== undefined) {
+      return undefined;
+    }
     let isShown = true;
-    import("../../qr-code.ts").then(
+    qrCodes.begin().then(
       ({ qrCodeImage }) => {
         if (isShown) {
-          setDraw({ image: qrCodeImage });
+          setQrCode({ draw: qrCodeImage });
         }
       },
       () => {
-        // The code and the address stand on the slip without it.
+        if (isShown) {
+          setQrCode("failed");
+        }
       },
     );
     return () => {
       isShown = false;
     };
-  }, []);
-  /** Whether each photo has come, by its entry, once that is known. */
-  const [photos, setPhotos] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const isAwaited = photo.is === "printed" && isAwaitingPrint;
+  }, [qrCode]);
+
+  const held =
+    photo.is === "printed"
+      ? codes.filter(({ has_photo: isHeld }) => isHeld === true)
+      : [];
+  const isRead =
+    qrCode !== undefined && held.every(({ entry }) => photos.has(entry));
+  const withoutPhoto = held.filter(({ entry }) => photos.get(entry) === false);
+  const withoutQrCode = qrCode === "failed" ? codes : [];
+  const isComplete =
+    isRead && withoutPhoto.length === 0 && withoutQrCode.length === 0;
+  const isAwaited = isPrinting && !isRead;
   useRead(isAwaited);
+  const giveUp = useStableCallback(() => {
+    setQrCode((read) => read ?? "failed");
+    setPhotos(
+      (read) =>
+        new Map([...held.map(({ entry }) => [entry, false] as const), ...read]),
+    );
+  });
   useEffect(() => {
     if (!isAwaited) {
       return undefined;
     }
-    const awaited = codes.filter(({ entry }) => !photos.has(entry));
-    if (awaited.length === 0) {
-      onPhotosRead();
-      return undefined;
-    }
-    // Begins anew with each photo that comes.
-    const timer = setTimeout(() => {
-      setPhotos(
-        new Map([
-          ...photos,
-          ...awaited.map(({ entry }) => [entry, false] as const),
-        ]),
-      );
-    }, PHOTOS_WAIT_MILLISECONDS);
+    // Begins anew with each that comes.
+    const timer = setTimeout(giveUp, WAIT_MILLISECONDS);
     return () => clearTimeout(timer);
-  }, [isAwaited, codes, photos, onPhotosRead]);
+  }, [isAwaited, photos, qrCode, giveUp]);
+  useEffect(() => {
+    if (isPrinting && isComplete) {
+      setPrinting(false);
+      void printDrawn(list.current);
+    }
+  }, [isPrinting, isComplete, setPrinting]);
   const settle = useCallback((entry: string, hasCome: boolean) => {
     setPhotos((before) => new Map(before).set(entry, hasCome));
   }, []);
@@ -314,20 +339,22 @@ export function Slips({
           {othersElsewhere}
         </p>
       )}
-      <ul className="staff-slips" aria-hidden>
-        {codes.map((held) => {
-          const { entry, room } = held;
+      <ul ref={list} className="staff-slips" aria-hidden>
+        {codes.map((code) => {
+          const { entry, room, has_photo: isHeld } = code;
           const { opens_at: opensAt, closes_at: closesAt } = hoursIn(room);
           return (
             <Slip
               key={entry}
-              held={held}
+              held={code}
               title={title}
               opensAt={opensAt}
               closesAt={closesAt}
-              draw={draw?.image}
+              draw={qrCode === "failed" ? undefined : qrCode?.draw}
               photo={
-                photo.is === "printed" && photos.get(entry) !== false
+                photo.is === "printed" &&
+                isHeld === true &&
+                photos.get(entry) !== false
                   ? photo.path(entry)
                   : undefined
               }
@@ -338,6 +365,37 @@ export function Slips({
           );
         })}
       </ul>
+      {isPrinting && isRead && !isComplete ? (
+        <Modal
+          title={words.slipsIncomplete}
+          question={
+            <>
+              {withoutPhoto.length === 0 ? null : (
+                <p>{words.slipsWithoutPhoto(withoutPhoto.length)}</p>
+              )}
+              {withoutQrCode.length === 0 ? null : (
+                <p>{words.slipsWithoutQrCode(withoutQrCode.length)}</p>
+              )}
+            </>
+          }
+          onCancel={() => setPrinting(false)}
+        >
+          <div className="provatia-dialog-actions">
+            <Button variant="primary" onPress={loadAgain}>
+              {strings.retry}
+            </Button>
+            <Button
+              onPress={() => {
+                setPrinting(false);
+                void printDrawn(list.current);
+              }}
+            >
+              {words.printAnyway}
+            </Button>
+            <Button onPress={() => setPrinting(false)}>{strings.cancel}</Button>
+          </div>
+        </Modal>
+      ) : null}
     </>
   );
 }

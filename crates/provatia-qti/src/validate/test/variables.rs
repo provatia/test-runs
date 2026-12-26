@@ -3,13 +3,13 @@
 
 use std::collections::HashMap;
 
-use super::structure::{NodeKind, Structure};
+use super::structure::{Named, NodeKind, Structure};
 use crate::diagnostics::Location;
 use crate::simple_types::Identifier;
 use crate::test::{AssessmentItemRef, AssessmentTest, ItemVariableName};
 use crate::validate::expressions::{self, Resolution, Scope};
 use crate::validate::item::DeclaredVariables;
-use crate::validate::{DeclarationRules, Report, Unique, Variable, VariableKind};
+use crate::validate::{DeclarationRules, Declared, Report, Unique, Variable, VariableKind};
 use crate::variables::{BaseType, Cardinality};
 
 /// The time spent on a test, a test part, or a section, which the QTI
@@ -54,9 +54,9 @@ const DURATION_OUTSIDE_OUTCOME_PROCESSING: &str = "a duration, which only outcom
 /// The variables of a test, those it declares and the built-in ones, with
 /// the structure through whose items and sections its expressions name
 /// variables, and the variables of each item it is given, by the
-/// identifier of its reference.
+/// identifier of its reference, unless another node has it too.
 pub(super) struct TestVariables<'m, 's> {
-    declared: HashMap<&'m str, Variable>,
+    declared: Declared<'m>,
     structure: &'s Structure<'m>,
     items: HashMap<&'m str, ReferencedItem<'m>>,
 }
@@ -81,7 +81,8 @@ impl<'m, 's> TestVariables<'m, 's> {
         items: ItemDocuments<'m>,
     ) -> Self {
         let mut unique = Unique::new("among the test's variables");
-        let mut declared: HashMap<&'m str, Variable> = BUILT_IN.into_iter().collect();
+        let built_in = BUILT_IN.map(|(name, variable)| (name, Some(variable)));
+        let mut declared = Declared::from(built_in);
         let declarations = test
             .context_declarations
             .iter()
@@ -97,6 +98,12 @@ impl<'m, 's> TestVariables<'m, 's> {
         let items = structure
             .item_refs
             .iter()
+            .filter(|(_, reference)| {
+                matches!(
+                    structure.named(reference.identifier.as_str()),
+                    Named::Node(_)
+                )
+            })
             .filter_map(|(inclusion, reference)| {
                 let referrer = inclusion
                     .and_then(|index| structure.inclusions.get(index))
@@ -173,21 +180,28 @@ impl<'m, 's> TestVariables<'m, 's> {
             if identifier.as_str() == "duration" && !outcome_processing {
                 return Resolution::Forbidden(DURATION_OUTSIDE_OUTCOME_PROCESSING);
             }
-            return Resolution::Declared(variable);
+            return variable
+                .as_ref()
+                .map_or(Resolution::Unseen, Resolution::Declared);
         }
-        let is = |identifier: &str, reference: bool| {
-            let node = self.structure.nodes.get(identifier);
-            node.is_some_and(|node| (node.kind == NodeKind::ItemRef) == reference)
+        let is_group = |identifier| match self.structure.named(identifier) {
+            Named::Node(node) => node.kind != NodeKind::ItemRef,
+            Named::Several | Named::Nothing => false,
+        };
+        let is_item = |identifier: &str| match self.structure.named(identifier) {
+            Named::Node(node) => node.kind == NodeKind::ItemRef,
+            Named::Several => true,
+            Named::Nothing => false,
         };
         let group = identifier.as_str().strip_suffix(".duration");
-        if group.is_some_and(|group| is(group, false)) {
+        if group.is_some_and(is_group) {
             return if outcome_processing {
                 Resolution::Declared(&DURATION)
             } else {
                 Resolution::Forbidden(DURATION_OUTSIDE_OUTCOME_PROCESSING)
             };
         }
-        match ItemVariableName::of(identifier, |reference| is(reference, true)) {
+        match ItemVariableName::of(identifier, is_item) {
             Some(named) => self.item_variable(named, outcome_processing),
             None if !self.structure.complete => Resolution::Unseen,
             None => Resolution::Undeclared,
@@ -245,10 +259,11 @@ impl Scope for InContext<'_, '_, '_> {
         location: &Location,
     ) {
         let structure = self.variables.structure;
-        let known = structure
-            .nodes
-            .get(section.as_str())
-            .is_some_and(|node| matches!(node.kind, NodeKind::Section | NodeKind::SectionRef));
+        let known = match structure.named(section.as_str()) {
+            Named::Node(node) => matches!(node.kind, NodeKind::Section | NodeKind::SectionRef),
+            Named::Several => true,
+            Named::Nothing => false,
+        };
         if !known && structure.complete {
             report.at(
                 location,
@@ -552,6 +567,31 @@ mod tests {
                  must not use (QTI 3.0.1 information model, section 2.2.2.2)",
                 "9:192: qti-map-response names J.RESPONSE, a response variable without a mapping; \
                  it must name a response variable with a mapping",
+            ]
+        );
+    }
+
+    /// An item reference copied without a new identifier.
+    #[test]
+    fn an_identifier_of_two_item_references_names_neither_item() {
+        let item = |variable: &str| {
+            item_declaring(
+                &format!(
+                    "<qti-template-declaration identifier=\"{variable}\" cardinality=\"single\" base-type=\"float\"/>"
+                ),
+                false,
+            )
+        };
+        let sections = "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I\" href=\"a.xml\"><qti-template-default template-identifier=\"A\"><qti-null/></qti-template-default></qti-assessment-item-ref>\n      <qti-assessment-item-ref identifier=\"I\" href=\"b.xml\"/>\n    </qti-assessment-section>";
+        let processing = "  <qti-outcome-processing><qti-set-outcome-value identifier=\"SCORE\"><qti-sum><qti-variable identifier=\"I.A\"/><qti-variable identifier=\"I.B\"/></qti-sum></qti-set-outcome-value></qti-outcome-processing>";
+        assert_eq!(
+            with_items(
+                &test_document(SCORE, sections, processing),
+                &[("a.xml", item("A")), ("b.xml", item("B"))]
+            ),
+            [
+                "6:7: qti-assessment-item-ref has the identifier I, which the \
+                 qti-assessment-item-ref at 5:7 already has; it must be unique in the document"
             ]
         );
     }

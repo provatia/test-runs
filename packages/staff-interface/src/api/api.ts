@@ -198,7 +198,8 @@ export async function request<Value>(
 
 /**
  * The answer to a request of a file, as the platform client gives it, with
- * `act` as `request` takes it.
+ * `act` as `request` takes it. It is a read, also where it is asked for with
+ * a body.
  */
 export async function requestFile(
   method: Parameters<typeof sendForFile>[0],
@@ -206,6 +207,6 @@ export async function requestFile(
   options?: Parameters<typeof sendForFile>[2],
   act?: string,
 ): Promise<Answer<Blob>> {
-  const sent = ofScreen(method, options);
+  const sent = ofScreen("GET", options);
   return answered(path, () => sendForFile(method, path, sent), act);
 }

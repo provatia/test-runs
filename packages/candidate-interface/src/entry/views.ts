@@ -5,7 +5,6 @@
 import type {
   AttemptAccess,
   CandidateEntry,
-  CandidateReport,
   CandidateResult,
   CandidateResults,
   CandidatesRead,
@@ -104,10 +103,7 @@ export interface ResultView {
   readonly name: string;
   /** The released results. */
   readonly read: CandidateResults;
-  /**
-   * What was last asked for and could not be opened, if anything: the
-   * attempt of a review, or the number of a score report.
-   */
+  /** The attempt whose review was last asked for and could not be opened. */
   readonly unopened: string | undefined;
   /** Whether that was for the suspension of the organisation. */
   readonly isSuspended?: boolean;
@@ -148,14 +144,6 @@ export interface EndView {
   readonly choice?: CandidateResult;
   /** What the candidate chose. */
   readonly chosen?: Choice;
-}
-
-/** The page of a score report of the results shown. */
-export interface ReportView {
-  readonly page: "report";
-  readonly report: CandidateReport;
-  /** Where its PDF document stands that was asked for and is not there. */
-  readonly document: "awaited" | "failed" | undefined;
 }
 
 /** The page a candidate is shown. */
@@ -199,8 +187,7 @@ export type View =
     }
   | { readonly page: "unanswered" }
   | ResultView
-  | { readonly page: "review"; readonly access: AttemptAccess }
-  | ReportView;
+  | { readonly page: "review"; readonly access: AttemptAccess };
 
 /** The view of the page `Page`. */
 export type ViewOf<Page extends View["page"]> = Extract<

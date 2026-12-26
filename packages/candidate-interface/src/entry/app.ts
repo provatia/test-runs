@@ -197,8 +197,6 @@ class ProvatiaCandidate extends LitElement {
       (await this.#loadLater(({ pages }) =>
         pages.loadPlayer(this.#language),
       )) !== undefined,
-    loadReport: async () =>
-      (await this.#loadLater(({ pages }) => pages.loadReport())) !== undefined,
     loadEntered: async () => (await this.#loadLater())?.pages.steps,
     schedule: whenShownAfter,
     storage: this.#storage,

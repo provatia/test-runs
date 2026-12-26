@@ -13,7 +13,7 @@ pnpm --filter @provatia/staff-interface serve
 
 Vite serves the interface on port 5173 and sends the API's requests to the platform `PROVATIA_PLATFORM_URL` names, `http://127.0.0.1:8082` when it is unset. `pnpm --filter @provatia/staff-interface build` writes the bundle to `dist/`, with `frame-script-hashes.json`, the hash sources of the scripts the frame of a portable custom interaction runs inline, which the platform adds to the page's content security policy. The invitation link `staff create-administrator` prints opens the interface's invitation screen.
 
-It needs a browser with the [Popover API](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API#browser_compatibility): Chrome or Edge from 114, Firefox from 125, Safari from 17, and Safari on an iPhone from 18.3. A preview and marking need what [the player needs](../../docs/player.md) besides. A browser without [`position-area`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/position-area#browser_compatibility) opens a popover in the middle of the page instead of beside its button.
+It needs a browser with the [Popover API](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API#browser_compatibility): Chrome or Edge from 114, Firefox from 125, Safari from 17, and Safari on an iPhone from 18.3. In Safari a sign-in holds over HTTPS alone, so not at the addresses above ([Run the whole system locally](../../README.md#run-the-whole-system-locally)). A preview and marking need what [the player needs](../../docs/player.md) besides. A browser without [`position-area`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/position-area#browser_compatibility) opens a popover in the middle of the page instead of beside its button.
 
 ## Where things are
 
@@ -71,7 +71,7 @@ flowchart LR
   again --> form
 ```
 
-A form checks nothing the API does not: it sends what was entered, and shows the refusal. The API words its refusals in English, so the locale has a sentence for each code a screen meets and for what each field must hold, by the JSON pointer under which the API names the field; a refusal it has no words for is shown as the API words it. A request that creates or acts carries an [idempotency key](../../docs/platform-api/conventions.md#idempotency), which stays the same while the same request is sent again after a refusal or a lost answer.
+A form checks nothing the API does not: it sends what was entered, and shows the refusal. One whose `CommittedField` holds a date that does not exist is not sent, since it would send the date before. The API words its refusals in English, so the locale has a sentence for each code a screen meets and for what each field must hold, by the JSON pointer under which the API names the field; a refusal it has no words for is shown as the API words it, below what to do with it. A request that creates or acts carries an [idempotency key](../../docs/platform-api/conventions.md#idempotency), which stays the same while the same request is sent again after a refusal or a lost answer.
 
 Those who need the invigilator keep the place they came to, so that no row moves under a thumb about to press (`queue.ts`), and a press within 500 ms of a row's move is left out (`src/lists/steady.tsx`):
 
@@ -111,13 +111,13 @@ pnpm --filter @provatia/staff-interface serve-gallery
 | `TextField` | A text field, of one line or, with `lines`, several |
 | `TextEditor` | A text of a question, with its markup, of `src/screens/item-bank/question/text/` |
 | `Checkbox`, `CheckboxGroup`, `RadioGroup`, `Select` | Each choice of a group has a description of what it means, and a radio group starts with none chosen |
-| `DateTimeField` | A day, a month, a year, an hour, and a minute, entered in the browser's time zone or the one it is given, and given back as an instant in UTC; or, with `isDateAlone`, a day, a month, and a year, given back as a date. What names none is given back as it was entered |
+| `DateTimeField` | A day, a month, a year, an hour, and a minute, entered in the browser's time zone or the one it is given, and given back as an instant in UTC; or, with `alone`, a date or a time of the day. What names none is given back as it was entered |
 | `FileField` | A button that opens the browser's file chooser, with the name of the file chosen |
 | `CopyField` | A value to hand on, shown whole, with a button that copies it and says whether it did |
 | `Choice` | A check box or a radio button apart from its group, as beside each option of a question |
 | `Modal`, `Dialog` | A modal `dialog`, and the one that asks for the confirmation of the action it names |
 | `Rows`, `Row` | A list of things, each with what is to be known of it and what is done with it, which stands under the rest on a phone, and with a figure before them, such as a portrait. One that opens something has a small arrow after its title |
-| `Portrait` | A person's photo of three by four, in a frame that keeps its place while it loads and says in words where there is none |
+| `Portrait` | A person's photo of three by four, in a frame that keeps its place while it loads and says in words where there is none, or that it did not load, beside the control that loads it again |
 | `AudioPlayer` | A recording, with buttons that play it, pause it, and move within it by 10 seconds, and its length |
 | `Popover` | A button and what it opens: a choice of a few things, or what is seldom done. A blank of a sentence looks like a word to fill in |
 | `Table` | A table, in a region that takes the focus and scrolls when the table is wider than the page |

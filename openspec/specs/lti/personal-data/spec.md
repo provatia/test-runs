@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines what the LTI tool keeps of a person, and how it erases it with the kernel.
+Defines what the LTI tool keeps of a person, how an operator takes it out, and how the tool erases it with the kernel.
 
 ## Requirements
 
@@ -16,6 +16,21 @@ The tool SHALL store, about a learning platform user, only the issuer, the subje
 #### Scenario: Launch carrying a name and email
 - **WHEN** a launch includes the user's name and email claims
 - **THEN** neither is stored
+
+### Requirement: Export of a registration
+A command SHALL print what the tool holds through one registration, and nothing that belongs to another alone, for an operator to enter a refused score by hand, erase a learner, and give a customer who leaves what is theirs: a JSON object on a line for each link, with its delivery and attempt limit, and for each attempt launched last through the registration or whose scores go through it, with its learner's subject claim and candidate in the kernel, and the line items of those scores.
+
+#### Scenario: Learner of a score that was refused
+- **WHEN** a learning platform refuses the score of an attempt, and the operator exports the registration that the log record of it names
+- **THEN** the export names the attempt of the record, with its learner's subject claim and its line item
+
+#### Scenario: Learning platform that leaves
+- **WHEN** an operator exports a registration with 1,400 links and 1,400 attempts, one of them launched last through another registration of its issuer, which has a link and an attempt of its own too
+- **THEN** the command prints each of the 2,800 once, and neither the link nor the attempt of the other
+
+#### Scenario: Learner who asks to be erased
+- **WHEN** two learners have completed an attempt each, and the operator erases with the kernel the candidate that an export gives for the first
+- **THEN** the next export holds the attempt of the second alone
 
 ### Requirement: Erasure of a candidate's attempts
 In the transaction that stores the position past a `candidate.erased` event, the tool SHALL delete each attempt the event names, with its waiting score and the timestamps of the scores sent for it, whatever line items its launches declared, since `specs/kernel/attempts` "Completion of an erasure" leaves no row of the kernel holding the candidate. An event naming no attempt SHALL change nothing and SHALL NOT be logged as an `error`.

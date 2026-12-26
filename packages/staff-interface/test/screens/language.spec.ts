@@ -7,6 +7,7 @@ import {
 import { enrolledAdministrator } from "@provatia/platform-testing/staff-members";
 import { signIn } from "@provatia/platform-testing/staff-screens";
 
+import { INDONESIAN as ACCOUNT_IN_INDONESIAN } from "../../src/locales/account/indonesian.ts";
 import { INDONESIAN } from "../../src/locales/indonesian.ts";
 import {
   DATA,
@@ -33,7 +34,10 @@ test.describe("with a browser that prefers English", () => {
     await page.getByRole("link", { name: DISPLAY_NAME }).click();
     await page.getByRole("combobox", { name: "Language" }).selectOption("id");
     await page
-      .getByRole("button", { name: INDONESIAN.account.signOut, exact: true })
+      .getByRole("button", {
+        name: ACCOUNT_IN_INDONESIAN.account.signOut,
+        exact: true,
+      })
       .press("Enter");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
 

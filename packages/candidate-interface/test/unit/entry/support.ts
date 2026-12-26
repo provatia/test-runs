@@ -146,7 +146,6 @@ export function tab(entryToken?: string) {
   );
   const answering = platform();
   const loadPlayer = vi.fn(() => Promise.resolve(true));
-  const loadReport = vi.fn(() => Promise.resolve(true));
   const loadEntered = vi.fn<() => Promise<typeof enteredFlow | undefined>>(() =>
     Promise.resolve(enteredFlow),
   );
@@ -160,7 +159,6 @@ export function tab(entryToken?: string) {
   const way = wayOf({
     endpoints: answering,
     loadPlayer,
-    loadReport,
     loadEntered,
     schedule,
     storage: {
@@ -177,17 +175,16 @@ export function tab(entryToken?: string) {
       languages.push(asked);
     },
   });
-  const { choose, complete, openReport, retake, review } = enteredFlow;
+  const { choose, complete, downloadReport, retake, review } = enteredFlow;
   // What the controls of the pages and the page itself do.
   const flow = {
     ask: () => enteredFlow.goBack(way),
     choose: (chosen: Choice) => choose(way, chosen),
     complete: (change: PositionChange, allSaved: boolean) =>
       complete(way, change, allSaved),
-    downloadReport: (printed: ReportDocumentRequest) =>
-      enteredFlow.downloadReport(way, printed),
+    downloadReport: (number: string, printed: ReportDocumentRequest) =>
+      downloadReport(way, number, printed),
     enter: (typed: string) => enter(way, typed),
-    openReport: (number: string) => openReport(way, number),
     retake: () => retake(way),
     retry: () => retry(way),
     review: (attempt: string) => review(way, attempt),
@@ -201,7 +198,6 @@ export function tab(entryToken?: string) {
     flow,
     endpoints: answering,
     loadPlayer,
-    loadReport,
     loadEntered,
     schedule,
     views,
@@ -263,12 +259,13 @@ export async function admitted() {
   return held;
 }
 
-/** A tab whose candidate takes the attempt. */
-export async function taking() {
+/** A tab whose candidate takes the attempt of `entry`. */
+export async function taking(entry = TAKING) {
   const held = tab("ent_secret");
-  held.endpoints.follow.mockResolvedValueOnce(ok(TAKING));
+  held.endpoints.follow.mockResolvedValueOnce(ok(entry));
   held.endpoints.attemptAccess.mockResolvedValueOnce(ok(ACCESS));
-  await held.flow.start();
+  void held.flow.start();
+  await settle();
   expect(held.page()).toBe("attempt");
   return held;
 }

@@ -648,6 +648,7 @@ async fn an_attempt_on_a_break_at_the_end_of_its_delivery_is_completed_then() {
 
 /// kernel/breaks#Break asked for twice
 /// kernel/breaks#Request that arrives after the return
+/// kernel/breaks#Request of another tab that arrives after the return
 /// kernel/breaks#Return that arrives late
 #[tokio::test]
 async fn a_repeated_or_late_request_neither_starts_a_break_nor_ends_one() {
@@ -666,12 +667,14 @@ async fn a_repeated_or_late_request_neither_starts_a_break_nor_ends_one() {
     assert_eq!(interruptions(&tenant.client, &attempt.id).await.len(), 1);
 
     let returned = accepted(&attempt.return_from("break-1").await);
-    let late = accepted(&attempt.take_break("break-1").await);
-    assert_eq!(
-        (&late["state"], &late["version"]),
-        (&json!("in_progress"), &returned["version"]),
-        "a late copy starts no second break"
-    );
+    for save in ["break-1", "break-other"] {
+        let late = accepted(&attempt.take_break(save).await);
+        assert_eq!(
+            (&late["state"], &late["version"]),
+            (&json!("in_progress"), &returned["version"]),
+            "a late copy of {save} starts no second break"
+        );
+    }
     accepted(&attempt.take_break("break-2").await);
     let late = accepted(&attempt.return_from("break-1").await);
     assert_eq!(

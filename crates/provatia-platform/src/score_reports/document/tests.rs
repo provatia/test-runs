@@ -1,28 +1,23 @@
-//! The documents of score reports read back as a PDF reader reads them:
-//! the text of each structure element in the order of the structure tree,
-//! the text of a marked-content sequence being its replacement text where
-//! it has one (ISO 32000-1, 14.9.4), and otherwise its glyphs through the
-//! `ToUnicode` map of their font (9.10.3). They draw with the fonts that
-//! `fonts/fetch-fonts.sh` fetches.
+//! The documents of score reports, read back as a PDF reader reads them. They
+//! are drawn with the fonts that `fonts/fetch-fonts.sh` fetches.
 
-use std::collections::HashMap;
-
-use hayro_syntax::Pdf;
-use hayro_syntax::content::ops::TypedInstruction;
-use hayro_syntax::object::{Dict, Name, Object, Stream};
 use qrcode::{Color, EcLevel, QrCode};
 use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use self::read::Read;
 use super::fonts::FONT_FILES;
 use super::request::{DocumentRequest, Printed, ReportLanguage, time_zone};
 use super::{
-    MARGIN, PAGE_HEIGHT, QR_SIDE, QUIET_ZONE, Report, ReportFonts, bottom, laid_out, render,
-    squares_of,
+    Block, Joined, MARGIN, Missing, NotDrawn, PAGE_HEIGHT, Reason, Report, ReportFonts, bottom,
+    laid_out, render, render_missing,
 };
 use crate::results::candidate::{CandidateOutcome, MAX_OUTCOMES_READ};
 use crate::score_reports::Held;
+
+#[path = "../../../tests/instance/document.rs"]
+mod read;
 
 /// The directory the fonts are fetched to.
 const FONTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/fonts/fetched");
@@ -30,25 +25,38 @@ const FONTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/fonts/fetched");
 /// The address of the lookup page of the report of these tests.
 const PAGE: &str = "https://ujian.example.org/reports/7K3M9QX2T4HW8RNC";
 
+/// Its signed statement, as short as one may be.
+const STATEMENT: &str = "eyJhbGciOiJFZERTQSJ9.e30.c2lnbmF0dXJl";
+
 /// The address of the report keys of its organisation.
 const KEYS: &str = "https://ujian.example.org/v1/report-keys/org_0190a7e2a1b47c3d8e9f0a1b2c3d4e5f";
 
 /// What a document prints in `language`, in the time zone a browser names
 /// `zone`, of a report issued a minute after its attempt completed.
 fn printed_in(language: ReportLanguage, zone: &str) -> Printed {
+    let completed_at = held().completed_at;
+    requested_in(language, zone).printed(completed_at, completed_at + time::Duration::MINUTE)
+}
+
+/// The request of a document in `language`, in the time zone a browser names
+/// `zone`.
+fn requested_in(language: ReportLanguage, zone: &str) -> DocumentRequest {
     let (time_zone, zone) = time_zone(&json!(zone)).expect(zone);
-    let request = DocumentRequest {
+    DocumentRequest {
         language,
         time_zone,
         zone,
-    };
-    let completed_at = held().completed_at;
-    request.printed(completed_at, completed_at + time::Duration::MINUTE)
+    }
 }
 
 /// What a document prints in Indonesian, in the time zone `Asia/Jakarta`.
 fn indonesian() -> Printed {
     printed_in(ReportLanguage::Indonesian, "Asia/Jakarta")
+}
+
+/// The request of a document in Indonesian, in that time zone.
+fn requested() -> DocumentRequest {
+    requested_in(ReportLanguage::Indonesian, "Asia/Jakarta")
 }
 
 /// A report of an examination with a Japanese title, of a candidate with
@@ -87,7 +95,7 @@ async fn rendered(held: &Held, statement_in_qr_code: bool) -> Vec<u8> {
         .await
         .unwrap_or_else(|error| panic!("{error}"));
     let qr_code = if statement_in_qr_code {
-        format!("{PAGE}#eyJhbGciOiJFZERTQSJ9.e30.c2lnbmF0dXJl")
+        format!("{PAGE}#{STATEMENT}")
     } else {
         PAGE.to_owned()
     };
@@ -99,7 +107,7 @@ async fn rendered(held: &Held, statement_in_qr_code: bool) -> Vec<u8> {
         qr_code: &qr_code,
         statement_in_qr_code,
     };
-    render(&fonts, &report, &indonesian()).expect("the document is written")
+    render(&fonts, &report, &indonesian(), None).expect("the document is written")
 }
 
 /// platform/score-reports#Report downloaded
@@ -109,7 +117,7 @@ async fn a_report_in_three_scripts_is_one_tagged_a4_page_whose_text_is_read_in_o
     let pdf = rendered(&held(), true).await;
 
     let read = Read::of(&pdf);
-    assert_eq!(read.pages, 1);
+    assert_eq!(read.title, "Laporan skor 7K3M 9QX2 T4HW 8RNC");
     assert_eq!(read.media_box, [0.0, 0.0, 595.28, 841.89]);
     assert_eq!(read.language.as_deref(), Some("id"));
     assert!(read.is_marked);
@@ -298,6 +306,45 @@ async fn a_report_of_twenty_long_titles_of_wide_characters_ends_within_its_one_p
     }
 }
 
+/// The values stand in line with those above them where every label is short,
+/// and further right beside a long one.
+#[tokio::test]
+async fn a_long_label_of_a_score_takes_the_room_that_its_value_leaves() {
+    let fonts = ReportFonts::read(FONTS.as_ref())
+        .await
+        .unwrap_or_else(|error| panic!("{error}"));
+    // The lines of the first score's label, and how far right of the values of
+    // the table above its value stands.
+    let set = |label: &str| {
+        let mut held = held();
+        held.outcomes[0].label = Some(label.to_owned());
+        let report = Report {
+            number: "7K3M9QX2T4HW8RNC",
+            held: &held,
+            page: PAGE,
+            keys: KEYS,
+            qr_code: PAGE,
+            statement_in_qr_code: false,
+        };
+        let blocks = laid_out(&fonts, &report, &indonesian());
+        let mut tables = blocks.iter().filter_map(|block| match block {
+            Block::Table(rows) => Some(&rows[0]),
+            _ => None,
+        });
+        let [above, score] = [(); 2].map(|()| tables.next().expect("two tables"));
+        (
+            score[0].lines.len(),
+            score[1].lines[0].x - above[1].lines[0].x,
+        )
+    };
+
+    assert_eq!(set("Tes Wawasan"), (1, 0.0));
+    let (lines, further) =
+        set("Bahasa Indonesia dan Literasi Membaca, perkiraan simulasi (simulation estimate)");
+    assert_eq!(lines, 2);
+    assert!(further > 0.0, "{further}");
+}
+
 /// The words of a text stand in the order of its first letter's direction
 /// (UAX #9, P2 and P3), on each of its lines, as a browser sets it with
 /// `dir="auto"`.
@@ -411,373 +458,135 @@ fn a_report_is_dated_in_the_time_zone_that_the_browser_names() {
 }
 
 /// platform/score-reports#Report downloaded
-#[test]
-fn the_qr_code_is_drawn_at_the_error_correction_level_m() {
-    let text = format!("{PAGE}#eyJhbGciOiJFZERTQSJ9.e30.c2lnbmF0dXJl");
-    let squares = squares_of(&text, 0.0);
-    let code = QrCode::with_error_correction_level(text.as_bytes(), EcLevel::M).expect("a code");
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "a QR code has at most 177 modules a side"
-    )]
-    let side = QR_SIDE / (code.width() + 2 * QUIET_ZONE) as f32;
-    let mut drawn = vec![Color::Light; code.width() * code.width()];
-    for square in &squares {
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "a module's place is a small whole number"
-        )]
-        let place = |at: f32| (at / side).round() as usize - QUIET_ZONE;
-        let row = place(square.top());
-        for column in place(square.left() - MARGIN)..place(square.right() - MARGIN) {
-            drawn[row * code.width() + column] = Color::Dark;
-        }
-    }
+#[tokio::test]
+async fn the_qr_code_is_drawn_at_the_error_correction_level_m() {
+    let pdf = rendered(&held(), true).await;
 
-    assert_eq!(drawn, code.to_colors());
-    let at_q = QrCode::with_error_correction_level(text.as_bytes(), EcLevel::Q).expect("a code");
+    let drawn = Read::of(&pdf).code;
+
+    let text = format!("{PAGE}#{STATEMENT}");
+    let code = QrCode::with_error_correction_level(&text, EcLevel::M).expect("a code");
+    let mut colors = vec![Color::Light; code.width() * code.width()];
+    for (row, dark) in drawn {
+        colors[row * code.width()..][dark].fill(Color::Dark);
+    }
+    assert_eq!(colors, code.to_colors());
+    let at_q = QrCode::with_error_correction_level(&text, EcLevel::Q).expect("a code");
     assert_ne!(at_q.to_colors(), code.to_colors());
 }
 
-/// What a reader finds in a document of one page.
-#[derive(Debug)]
-struct Read {
-    pages: usize,
-    media_box: [f32; 4],
-    /// The language of the document (14.9.2.1).
-    language: Option<String>,
-    /// Whether its catalog says that it is tagged (14.7.1).
-    is_marked: bool,
-    /// The structure elements, in the order of the structure tree, those
-    /// that hold content with their text.
-    elements: Vec<Element>,
-    /// Each font drawn, by its name, and the bytes of its embedded file.
-    fonts: Vec<(String, usize)>,
-}
-
-/// A structure element: its type, its language and alternate description
-/// where it has them, and the text of the content it holds.
-#[derive(Debug)]
-struct Element {
-    kind: String,
-    language: Option<String>,
-    alt: Option<String>,
-    text: String,
-}
-
-impl Read {
-    fn of(bytes: &[u8]) -> Self {
-        let pdf = Pdf::new(bytes.to_vec()).expect("a PDF document");
-        let xref = pdf.xref();
-        let catalog: Dict<'_> = xref.get(xref.root_id()).expect("a catalog");
-        let page = &pdf.pages()[0];
-        let rect = page.media_box();
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "a page's size has two decimals"
-        )]
-        let media_box = [rect.x0, rect.y0, rect.x1, rect.y1].map(|value| value as f32);
-        let mut contents = Contents::default();
-        let mut operations = page.typed_operations();
-        while let Some(operation) = operations.next() {
-            contents.apply(page.resources(), operation);
-        }
-        let mut elements = Vec::new();
-        let root: Dict<'_> = catalog.get(b"StructTreeRoot").expect("a structure tree");
-        walk(
-            &root.get::<Object<'_>>(b"K").expect("kids"),
-            &contents.texts,
-            &mut elements,
-        );
-        Self {
-            pages: pdf.pages().len(),
-            media_box,
-            language: catalog
-                .get::<hayro_syntax::object::String<'_>>(b"Lang")
-                .map(|lang| text_string(lang.as_bytes())),
-            is_marked: catalog
-                .get::<Dict<'_>>(b"MarkInfo")
-                .and_then(|info| info.get::<bool>(b"Marked"))
-                .unwrap_or(false),
-            elements,
-            fonts: contents.fonts.into_values().collect(),
-        }
-    }
-}
-
-/// The structure elements of `kids`, and of theirs, in order, with the
-/// text of the marked content each holds by its MCID in `texts`.
-fn walk(kids: &Object<'_>, texts: &HashMap<i64, String>, elements: &mut Vec<Element>) {
-    match kids {
-        Object::Array(array) => {
-            for kid in array.iter::<Object<'_>>() {
-                walk(&kid, texts, elements);
-            }
-        }
-        Object::Dict(element) if element.contains_key(b"S") => {
-            let kind = element
-                .get::<Name<'_>>(b"S")
-                .expect("a type")
-                .as_str()
-                .to_owned();
-            let string = |key: &[u8]| {
-                element
-                    .get::<hayro_syntax::object::String<'_>>(key)
-                    .map(|text| text_string(text.as_bytes()))
-            };
-            let index = elements.len();
-            elements.push(Element {
-                kind,
-                language: string(b"Lang"),
-                alt: string(b"Alt"),
-                text: String::new(),
-            });
-            let mut held = String::new();
-            if let Some(children) = element.get::<Object<'_>>(b"K") {
-                let before = elements.len();
-                content(&children, texts, &mut held);
-                walk_elements(&children, texts, elements);
-                // An element that holds only other elements is a group,
-                // which a reader does not read as text of its own.
-                if elements.len() > before && held.is_empty() {
-                    elements.remove(index);
-                    return;
-                }
-            }
-            elements[index].text = held;
-        }
-        _ => {}
-    }
-}
-
-/// The elements among `kids`.
-fn walk_elements(kids: &Object<'_>, texts: &HashMap<i64, String>, elements: &mut Vec<Element>) {
-    match kids {
-        Object::Array(array) => {
-            for kid in array.iter::<Object<'_>>() {
-                walk_elements(&kid, texts, elements);
-            }
-        }
-        Object::Dict(_) => walk(kids, texts, elements),
-        _ => {}
-    }
-}
-
-/// Appends to `held` the text of the marked content among `kids`: an MCID,
-/// or a marked-content reference (14.7.4.2).
-fn content(kids: &Object<'_>, texts: &HashMap<i64, String>, held: &mut String) {
-    let mcid = match kids {
-        Object::Array(array) => {
-            for kid in array.iter::<Object<'_>>() {
-                content(&kid, texts, held);
-            }
-            return;
-        }
-        Object::Number(number) => Some(number.as_i64()),
-        Object::Dict(reference) if !reference.contains_key(b"S") => reference.get::<i64>(b"MCID"),
-        _ => None,
+/// platform/score-reports#Name in letters that no font has
+#[tokio::test]
+async fn a_report_with_letters_that_no_font_has_is_not_drawn_and_its_candidate_is_listed() {
+    let fonts = ReportFonts::read(FONTS.as_ref())
+        .await
+        .unwrap_or_else(|error| panic!("{error}"));
+    let mut held = held();
+    held.name = "\u{1c5a}\u{1c5f} Ani".to_owned();
+    let report = Report {
+        number: "7K3M9QX2T4HW8RNC",
+        held: &held,
+        page: PAGE,
+        keys: KEYS,
+        qr_code: PAGE,
+        statement_in_qr_code: false,
     };
-    if let Some(text) = mcid.and_then(|mcid| texts.get(&mcid)) {
-        held.push_str(text);
-    }
-}
 
-/// The text of the page's marked content, by MCID, as its operators draw
-/// it, and the fonts they draw with.
-#[derive(Default)]
-struct Contents {
-    texts: HashMap<i64, String>,
-    fonts: HashMap<String, (String, usize)>,
-    /// The `ToUnicode` map of each font, by its resource name, and the bytes
-    /// of a code.
-    maps: HashMap<String, (usize, HashMap<u32, String>)>,
-    font: String,
-    /// The marked-content sequences open, innermost last: each one's MCID,
-    /// or its parent's, and its replacement text.
-    open: Vec<(Option<i64>, Option<String>)>,
-}
+    let refused = render(&fonts, &report, &indonesian(), None);
 
-impl Contents {
-    fn apply(
-        &mut self,
-        resources: &hayro_syntax::page::Resources<'_>,
-        operation: TypedInstruction<'_, '_>,
-    ) {
-        match operation {
-            TypedInstruction::TextFont(font) => {
-                let name = font.0.as_str().to_owned();
-                if !self.maps.contains_key(&name) {
-                    let dict = resources.get_font(font.0).expect("a font of the page");
-                    self.maps.insert(name.clone(), to_unicode(&dict));
-                    self.fonts.insert(name.clone(), embedded(&dict));
-                }
-                self.font = name;
-            }
-            TypedInstruction::BeginMarkedContentWithProperties(marked) => {
-                let parent = self.open.last().and_then(|(mcid, _)| *mcid);
-                let (mcid, actual) = match marked.1 {
-                    Object::Dict(properties) => (
-                        properties.get::<i64>(b"MCID").or(parent),
-                        properties
-                            .get::<hayro_syntax::object::String<'_>>(b"ActualText")
-                            .map(|text| text_string(text.as_bytes())),
-                    ),
-                    _ => (parent, None),
-                };
-                self.open.push((mcid, actual));
-            }
-            TypedInstruction::BeginMarkedContent(_) => {
-                let parent = self.open.last().and_then(|(mcid, _)| *mcid);
-                self.open.push((parent, None));
-            }
-            TypedInstruction::EndMarkedContent(_) => {
-                let (mcid, actual) = self.open.pop().expect("an open sequence");
-                let replaced = self.open.iter().any(|(_, actual)| actual.is_some());
-                if let (Some(mcid), Some(actual), false) = (mcid, actual, replaced) {
-                    self.texts.entry(mcid).or_default().push_str(&actual);
-                }
-            }
-            TypedInstruction::ShowText(shown) => self.show(shown.0.as_bytes()),
-            TypedInstruction::ShowTexts(shown) => {
-                for item in shown.0.iter::<Object<'_>>() {
-                    if let Object::String(text) = item {
-                        self.show(text.as_bytes());
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-
-    /// Adds the text of the codes `bytes` to the sequence open, unless a
-    /// sequence around it gives its replacement text.
-    fn show(&mut self, bytes: &[u8]) {
-        if self.open.iter().any(|(_, actual)| actual.is_some()) {
-            return;
-        }
-        let mcid = self
-            .open
-            .last()
-            .and_then(|(mcid, _)| *mcid)
-            .expect("text in marked content");
-        let (width, map) = &self.maps[&self.font];
-        let text: String = bytes
-            .chunks(*width)
-            .map(|code| {
-                let code = code
-                    .iter()
-                    .fold(0, |code, byte| code << 8 | u32::from(*byte));
-                map.get(&code)
-                    .cloned()
-                    .unwrap_or_else(|| panic!("code {code:x} has no text"))
-            })
-            .collect();
-        self.texts.entry(mcid).or_default().push_str(&text);
-    }
-}
-
-/// The name and the bytes of the embedded file of the font `font`, of its
-/// descendant font where it is composite (9.7).
-fn embedded(font: &Dict<'_>) -> (String, usize) {
-    let name = font
-        .get::<Name<'_>>(b"BaseFont")
-        .map_or_else(String::new, |name| name.as_str().to_owned());
-    let descriptor = font
-        .get::<hayro_syntax::object::Array<'_>>(b"DescendantFonts")
-        .and_then(|fonts| fonts.iter::<Dict<'_>>().next())
-        .unwrap_or_else(|| font.clone())
-        .get::<Dict<'_>>(b"FontDescriptor")
-        .expect("a font descriptor");
-    let file = [b"FontFile2".as_slice(), b"FontFile3", b"FontFile"]
+    let Err(NotDrawn::Letters(letters)) = refused else {
+        panic!("the report is drawn");
+    };
+    assert_eq!(letters, "\u{1c5a}\u{1c5f}");
+    let missing = Missing {
+        number: 7,
+        name: held.name,
+        reference: "0007".to_owned(),
+        reason: Reason::NotPrintable,
+    };
+    let (list, _) =
+        render_missing(&fonts, &requested(), ("TKA", None), &[missing]).expect("the list is drawn");
+    let texts = Read::of(&list).elements;
+    let row = texts[texts.len() - 4..]
         .iter()
-        .find_map(|key| descriptor.get::<Stream<'_>>(key))
-        .expect("an embedded font");
-    (name, file.decoded().expect("a decoded font").len())
+        .map(|cell| cell.text.as_str());
+    let reason = "Ada huruf yang tidak bisa dicetak";
+    assert_eq!(row.collect::<Vec<_>>(), ["7", "–", "0007", reason]);
 }
 
-/// The `ToUnicode` map of `font` (9.10.3): the bytes of a code, from its
-/// code space, and the text of each code, from its `bfchar` and `bfrange`
-/// entries.
-fn to_unicode(font: &Dict<'_>) -> (usize, HashMap<u32, String>) {
-    let stream = font
-        .get::<Stream<'_>>(b"ToUnicode")
-        .expect("a ToUnicode map");
-    let map = String::from_utf8_lossy(&stream.decoded().expect("a decoded map")).into_owned();
-    let hex = |text: &str| -> Vec<u8> {
-        (0..text.len())
-            .step_by(2)
-            .map(|at| u8::from_str_radix(&text[at..at + 2], 16).expect("hexadecimal"))
-            .collect()
-    };
-    let code = |text: &str| {
-        hex(text)
-            .iter()
-            .fold(0, |code, byte| code << 8 | u32::from(*byte))
-    };
-    let utf16 = |text: &str| {
-        let units: Vec<u16> = hex(text)
-            .chunks(2)
-            .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
-            .collect();
-        String::from_utf16(&units).expect("UTF-16")
-    };
-    let strings = |section: &str| -> Vec<Vec<String>> {
-        map.split(&format!("begin{section}"))
-            .skip(1)
-            .flat_map(|block| {
-                block
-                    .split(&format!("end{section}"))
-                    .next()
-                    .expect("a block")
-                    .lines()
-                    .map(|line| {
-                        line.split(['<', '>', '[', ']', ' '])
-                            .filter(|part| !part.is_empty())
-                            .map(str::to_owned)
-                            .collect::<Vec<_>>()
-                    })
-                    .filter(|parts| !parts.is_empty())
-                    .collect::<Vec<_>>()
-            })
-            .collect()
-    };
-    let width = strings("codespacerange")
-        .first()
-        .map_or(2, |range| range[0].len() / 2);
-    let mut codes = HashMap::new();
-    for entry in strings("bfchar") {
-        codes.insert(code(&entry[0]), utf16(&entry[1]));
-    }
-    for entry in strings("bfrange") {
-        let (low, high) = (code(&entry[0]), code(&entry[1]));
-        for (offset, source) in (low..=high).enumerate() {
-            let text = if entry.len() > 3 {
-                utf16(&entry[2 + offset])
-            } else {
-                let first = utf16(&entry[2]);
-                let mut units: Vec<u16> = first.encode_utf16().collect();
-                let last = units.last_mut().expect("a unit");
-                *last += u16::try_from(offset).expect("a small range");
-                String::from_utf16(&units).expect("UTF-16")
+/// The document of the reports of an examination whose texts hold what the
+/// syntax of PDF does, of more pages than a section of its table holds: a page
+/// that lists who has none among them, which stands first.
+#[tokio::test]
+async fn documents_joined_are_read_page_by_page_as_each_is_read_alone() {
+    let odd = r"12 0 R endobj ) stream (\ >> endstream (1 0 R) \( trailer 日本 اختبار";
+    let fonts = ReportFonts::read(FONTS.as_ref())
+        .await
+        .unwrap_or_else(|error| panic!("{error}"));
+    let reports: Vec<Vec<u8>> = ["김민준", odd, "Budi (Beni) \\ Santoso"]
+        .iter()
+        .map(|name| {
+            let mut held = held();
+            held.name = (*name).to_owned();
+            held.examination_title = odd.to_owned();
+            let report = Report {
+                number: "7K3M9QX2T4HW8RNC",
+                held: &held,
+                page: PAGE,
+                keys: KEYS,
+                qr_code: &format!("{PAGE}#{odd}"),
+                statement_in_qr_code: true,
             };
-            codes.insert(source, text);
-        }
-    }
-    (width, codes)
-}
+            render(&fonts, &report, &indonesian(), Some(odd)).expect("a page")
+        })
+        .collect();
+    let missing = Missing {
+        number: 7,
+        name: odd.to_owned(),
+        reference: "0007".to_owned(),
+        reason: Reason::NotReleased,
+    };
+    let (list, _) =
+        render_missing(&fonts, &requested(), (odd, Some(odd)), &[missing]).expect("the list");
 
-/// A text string (7.9.2.2): UTF-16BE after its byte order mark, or
-/// otherwise in `PDFDocEncoding`, whose printable ASCII is ASCII.
-fn text_string(bytes: &[u8]) -> String {
-    match bytes {
-        [0xFE, 0xFF, rest @ ..] => {
-            let units: Vec<u16> = rest
-                .chunks(2)
-                .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
-                .collect();
-            String::from_utf16(&units).expect("UTF-16")
+    let mut whole = Joined::default();
+    let mut written = Vec::new();
+    let mut most = 0;
+    for index in 0..240 {
+        let page = whole.add(&reports[index % 3], false);
+        most = most.max(page.len() - reports[index % 3].len().min(page.len()));
+        written.extend(page);
+        if index == 100 {
+            written.extend(whole.add(&list, true));
         }
-        _ => bytes.iter().map(|byte| char::from(*byte)).collect(),
     }
+    written.extend(whole.finish());
+
+    // How many pages there are, a document of one page says of itself alone.
+    let counted = |document: &[u8]| {
+        let names = document.windows(6).filter(|bytes| bytes == b"NPages");
+        names.count()
+    };
+    assert_eq!((counted(&reports[0]), counted(&written)), (2, 0));
+    let read = Read::each(&written);
+    assert_eq!(read.len(), 241);
+    let alone: Vec<Read> = [&list]
+        .into_iter()
+        .chain(&reports)
+        .map(|one| Read::of(one))
+        .collect();
+    let expected = [0].into_iter().chain((0..240).map(|index| 1 + index % 3));
+    for (page, one) in read.iter().zip(expected) {
+        let one = &alone[one];
+        assert_eq!(page.elements, one.elements);
+        assert_eq!(page.fonts, one.fonts);
+        assert_eq!(page.code, one.code);
+        assert_eq!(page.title, format!("Laporan skor: {odd}"));
+        assert_eq!(
+            (page.language.as_deref(), page.is_marked),
+            (Some("id"), true)
+        );
+    }
+    // The lines of an object in the table are of 20 bytes.
+    assert!(most < 20 * 4_096 + 20 * 60, "{most} bytes beside a page");
 }

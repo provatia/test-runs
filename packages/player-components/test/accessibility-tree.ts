@@ -4,7 +4,7 @@
  * `ElementInternals`, and relations to elements of other trees, reach that
  * tree alone, since a page cannot read them back.
  */
-import { cdp } from "vitest/browser";
+import { chromiumProtocol } from "@provatia/browser-testing/chromium-protocol";
 
 /** A node of the accessibility tree, as the protocol reports it. */
 interface ProtocolNode {
@@ -37,7 +37,7 @@ function frameIds(tree: FrameTree): string[] {
  * of the frame the tests run in.
  */
 export async function accessibleNodes(): Promise<AccessibleNode[]> {
-  const session = cdp();
+  const session = chromiumProtocol();
   const { frameTree } = (await session.send("Page.getFrameTree")) as {
     frameTree: FrameTree;
   };

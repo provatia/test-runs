@@ -1,13 +1,19 @@
 //! Rescoring a delivery with another version of one of its items.
 
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+use provatia_test_cat_engine::{Operation, SectionSettings, TestCatEngine};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::OffsetDateTime;
 
+use crate::large_tests::start_beside;
 use crate::results::supply;
+use crate::support::adaptive::{
+    adaptive_attempt, adaptive_section, answer_and_move, presented, two_stages,
+};
 use crate::support::documents::{
     ESSAY, ITEM_TYPE, QTI, TEST_TYPE, item, item_of, item_ref, package, processed_item_of,
     templated_item, test,
@@ -381,10 +387,8 @@ async fn a_corrected_answer_key_revises_every_result_that_holds_the_item() {
     );
 }
 
-/// A rescoring of a result awaiting an external score.
-///
-/// No rescoring changes a result's status: a result awaiting the score of
-/// `I2`, an essay, stays awaiting it when the rescoring of `I1` revises it.
+/// A result awaiting the score of `I2`, an essay, stays awaiting it when the
+/// rescoring of `I1` revises it.
 #[tokio::test]
 async fn a_rescored_result_awaiting_an_external_score_keeps_awaiting_it() {
     let files: Vec<(String, Vec<u8>)> = provatia_service_testing::content::files()
@@ -447,6 +451,23 @@ async fn a_rescored_result_awaiting_an_external_score_keeps_awaiting_it() {
             .collect::<Vec<_>>(),
         [(&json!("pending_external_scoring"), &json!(2))]
     );
+}
+
+/// kernel/content-repository#Delivery whose test is being read
+#[tokio::test]
+async fn a_rescoring_that_reads_its_version_keeps_no_start_waiting() {
+    let attempt = CandidateAttempt::start().await;
+    let reader = reader(&attempt).await;
+    let (item, version) = revise_item(
+        &attempt,
+        &reader,
+        "items/item-1.xml",
+        &red_planet("ChoiceA"),
+    )
+    .await;
+    let rescoring = rescore(&attempt, &item, version);
+    let (status, answer) = start_beside(&attempt.tenant, &attempt.delivery, rescoring).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{answer}");
 }
 
 /// kernel/results#Incompatible replacement
@@ -752,6 +773,25 @@ async fn a_result_holds_what_each_item_never_opened_is_worth_as_its_last_version
         (&revised["revision"], &revised["unopened_items"]),
         (&json!(2), &unopened(0.5))
     );
+
+    // One that stands for no question, as a page of instructions does, is in
+    // the result no longer, and in each earlier revision as it was.
+    let page = of_difficulty("0.5").replace(
+        r#"identifier="hard""#,
+        r#"identifier="hard" data-questions="0""#,
+    );
+    let (item, version) = revise_item_of("I3", &attempt, &reader, "hard.xml", &page).await;
+    rescore_accepted(&attempt, &item, version).await;
+    rescored(&reader, 2).await;
+    for (revision, expected) in [
+        (3, json!({ "I2": { "SCORE": float(0.0) } })),
+        (2, unopened(0.5)),
+        (1, unopened(1.5)),
+    ] {
+        let path = format!("/v1/attempts/{}/result/revisions/{revision}", attempt.id);
+        let read = reader.get(&path).await.json();
+        assert_eq!(read["unopened_items"], expected, "revision {revision}");
+    }
 }
 
 /// kernel/results#Rescored item viewed
@@ -959,6 +999,94 @@ async fn an_attempt_that_cannot_be_re_evaluated_is_skipped_and_the_rescoring_end
     );
 }
 
+/// kernel/results#Question of a CAT engine rescored
+#[tokio::test]
+async fn a_rescored_item_of_an_adaptive_section_leaves_what_the_engine_chose_and_gave() {
+    let engine = TestCatEngine::start().await;
+    let pool = ["Q1", "Q2", "Q3"];
+    let mut section = adaptive_section("S1", engine.url().as_str(), &pool);
+    let exposure = json!({
+        "identifier": "EXPOSURE",
+        "cardinality": "single",
+        "baseType": "float",
+        "value": [{ "value": "0.2" }],
+    });
+    section.settings = Some(SectionSettings {
+        item_outcomes: BTreeMap::from([("Q1".to_owned(), vec![exposure])]),
+        ..two_stages(&pool)
+    });
+    let attempt = adaptive_attempt(&[&engine], &[section], None).await;
+    let reader = reader(&attempt).await;
+    let take = async |attempt: &CandidateAttempt| {
+        let mut left = None;
+        for item in pool {
+            assert_eq!(presented(attempt, left).await["position"], item);
+            answer_and_move(attempt, item).await;
+            left = Some(item);
+        }
+        let ended = poll(
+            async || attempt.follow(None, 0).await,
+            |state| state["state"] == "completed",
+        )
+        .await;
+        assert_eq!(ended["state"], "completed", "the engine ended the test");
+    };
+    let read = async |attempt: &CandidateAttempt| {
+        let result = result(&reader, attempt).await;
+        let items = result["items"].as_array().expect("the items").iter();
+        let scores: Vec<_> = items
+            .map(|item| json!([item["key"], item["outcomes"]["SCORE"]["base"]["float"]]))
+            .collect();
+        json!([
+            scores,
+            result["items"][0]["outcomes"]["EXPOSURE"]["base"]["float"],
+            result["test_outcomes"]["THETA"]["base"]["float"],
+        ])
+    };
+    take(&attempt).await;
+    assert_eq!(
+        read(&attempt).await,
+        json!([[["Q1", 1.0], ["Q2", 1.0], ["Q3", 1.0]], 0.2, 0.4])
+    );
+    let reported = engine.received_for(Operation::SubmitResults).len();
+
+    let other_key = item("Q1", "Red planet", None).replace(
+        "<qti-value>ChoiceB</qti-value>",
+        "<qti-value>ChoiceA</qti-value>",
+    );
+    let (item, version) = revise_item_of("Q1", &attempt, &reader, "items/Q1.xml", &other_key).await;
+    rescore_accepted(&attempt, &item, version).await;
+    let events = rescored(&reader, 1).await;
+    assert_eq!(
+        events[0]["state"],
+        json!({ "attempts_skipped": 0, "skipped": [] })
+    );
+    let corrected = json!([[["Q1", 0.0], ["Q2", 1.0], ["Q3", 1.0]], 0.2, 0.4]);
+    assert_eq!(read(&attempt).await, corrected);
+    assert_eq!(
+        engine.received_for(Operation::SubmitResults).len(),
+        reported,
+        "the engine is told of no attempt that has ended"
+    );
+
+    let later = attempt.start_for(CANDIDATES[1]).await;
+    take(&later).await;
+    assert_eq!(read(&later).await, corrected, "with the same answers");
+    let told = &engine.received_for(Operation::SubmitResults)[reported].body["assessmentResult"]["itemResult"]
+        [0]["outcomeVariables"];
+    let score = told
+        .as_array()
+        .expect("the outcomes the engine is told")
+        .iter()
+        .find(|outcome| outcome["identifier"] == "SCORE")
+        .map(|outcome| &outcome["value"]);
+    assert_eq!(
+        score,
+        Some(&json!([{ "value": "0" }])),
+        "the engine chooses for who starts afterwards by the corrected key"
+    );
+}
+
 /// An adaptive choice of a planet, `ChoiceB` right for `worth` less half a
 /// point for each attempt before it that was wrong.
 fn penalised(worth: &str) -> String {
@@ -987,7 +1115,7 @@ fn penalised(worth: &str) -> String {
 }
 
 /// [`ESSAY`] worth `maximum` points at most.
-fn essay_worth(maximum: &str) -> String {
+pub(crate) fn essay_worth(maximum: &str) -> String {
     ESSAY.replace(
         r#"normal-maximum="5""#,
         &format!(r#"normal-maximum="{maximum}""#),
@@ -996,7 +1124,7 @@ fn essay_worth(maximum: &str) -> String {
 
 /// kernel/results#Replacement with a lower maximum
 #[tokio::test]
-async fn an_external_score_the_replacement_does_not_allow_stays_and_the_rest_is_rescored() {
+async fn an_external_score_the_replacement_does_not_allow_awaits_another_and_the_rest_stays() {
     let members = item_ref("I1", "items/essay.xml") + &item_ref("I2", "items/plain.xml");
     let high = CandidateAttempt::start_of_package(&package(&[
         (TEST_TYPE, "test.xml".to_owned(), test("planets", &members)),
@@ -1029,8 +1157,10 @@ async fn an_external_score_the_replacement_does_not_allow_stays_and_the_rest_is_
         let result = result(&reader, attempt).await;
         let items = &result["items"];
         json!([
+            result["status"],
+            items[0]["scored_version"],
             items[0]["outcomes"]["SCORE"]["base"]["float"],
-            items[0]["left_out"],
+            items[0]["awaiting_scores"],
             items[1]["outcomes"]["SCORE"]["base"]["float"],
         ])
     };
@@ -1043,28 +1173,81 @@ async fn an_external_score_the_replacement_does_not_allow_stays_and_the_rest_is_
         events[0]["state"],
         json!({ "attempts_skipped": 0, "skipped": [] })
     );
-    let left_out = json!({ "version": version, "reason": "score_out_of_range" });
-    assert_eq!(read(&high).await, json!([8.0, left_out, 1.0]));
-    assert_eq!(read(&low).await, json!([4.0, null, 1.0]));
-    for (score, status) in [
-        (8.0, StatusCode::UNPROCESSABLE_ENTITY),
-        (5.0, StatusCode::OK),
-    ] {
-        let supplied = supply(&scorer, &awaiting, "SCORE", float(score)).await;
-        assert_eq!(supplied.status, status, "{score}: {}", supplied.text());
+    let awaits = json!(["pending_external_scoring", version, 0.0, ["SCORE"], 1.0]);
+    assert_eq!(read(&high).await, awaits);
+    assert_eq!(read(&awaiting).await, awaits);
+    assert_eq!(read(&low).await, json!(["final", version, 4.0, [], 1.0]));
+    let before = reader
+        .get(&format!("/v1/attempts/{}/result/revisions/2", high.id))
+        .await
+        .json();
+    assert_eq!(before["items"][0]["outcomes"]["SCORE"], float(8.0));
+
+    for attempt in [&high, &awaiting] {
+        for (score, status) in [
+            (8.0, StatusCode::UNPROCESSABLE_ENTITY),
+            (5.0, StatusCode::OK),
+        ] {
+            let supplied = supply(&scorer, attempt, "SCORE", float(score)).await;
+            assert_eq!(supplied.status, status, "{score}: {}", supplied.text());
+        }
+        assert_eq!(read(attempt).await, json!(["final", version, 5.0, [], 1.0]));
+    }
+}
+
+/// The second version leaves every outcome as the first did, so that it alone
+/// is what changed: a client that holds a score which the first refused learns
+/// from the event that another may take it.
+///
+/// kernel/results#Two versions that do not allow a score
+#[tokio::test]
+async fn a_result_that_awaits_a_score_is_revised_by_a_version_that_leaves_its_outcomes() {
+    let members = item_ref("I1", "items/essay.xml");
+    let attempt = CandidateAttempt::start_of_package(&package(&[
+        (TEST_TYPE, "test.xml".to_owned(), test("planets", &members)),
+        (ITEM_TYPE, "items/essay.xml".to_owned(), essay_worth("10")),
+    ]))
+    .await;
+    let reader = reader(&attempt).await;
+    let scorer = attempt.tenant.client_with(&["results:score"]).await;
+    assert_eq!(attempt.item().await.status, StatusCode::OK);
+    let essay = json!({ "RESPONSE": { "base": { "string": "Iron oxide covers it." } } });
+    let saved = attempt.save_responses("I1", "save-1", 0, &essay).await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+    let ended = attempt.end().await;
+    assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
+    let supplied = supply(&scorer, &attempt, "SCORE", float(8.0)).await;
+    assert_eq!(supplied.status, StatusCode::OK, "{}", supplied.text());
+
+    let mut last = 0;
+    for (count, maximum) in [(1, "5"), (2, "4")] {
+        let document = essay_worth(maximum);
+        let (item, version) =
+            revise_item_of("I1", &attempt, &reader, "items/essay.xml", &document).await;
+        rescore_accepted(&attempt, &item, version).await;
+        rescored(&reader, count).await;
+        last = version;
     }
 
-    let (plain_item, version) =
-        revise_item_of("I2", &high, &reader, "items/plain.xml", &plain("ChoiceA")).await;
-    rescore_accepted(&high, &plain_item, version).await;
-    rescored(&reader, 2).await;
-    assert_eq!(read(&high).await, json!([8.0, left_out, 0.0]));
-
-    let (item, version) =
-        revise_item_of("I1", &high, &reader, "items/essay.xml", &essay_worth("8")).await;
-    rescore_accepted(&high, &item, version).await;
-    rescored(&reader, 3).await;
-    assert_eq!(read(&high).await, json!([8.0, null, 0.0]));
+    let revised = result(&reader, &attempt).await;
+    let held = &revised["items"][0];
+    assert_eq!(
+        json!([
+            revised["revision"],
+            revised["status"],
+            held["scored_version"],
+            held["awaiting_scores"]
+        ]),
+        json!([4, "pending_external_scoring", last, ["SCORE"]])
+    );
+    let events = reader
+        .events("result.revised", |events| !events.is_empty())
+        .await;
+    let revisions: Vec<&Value> = events
+        .iter()
+        .map(|event| &event["state"]["revision"])
+        .collect();
+    assert_eq!(revisions, [3, 4]);
 }
 
 /// A choice of a planet that is not adaptive, `correct` right for 1.

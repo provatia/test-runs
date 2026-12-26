@@ -199,28 +199,14 @@
         "note": "SD gives band 0 to a candidate who did not attempt the test."
       },
       "conversion": {
-        "table": [
-          [39, 9],
-          [37, 8.5],
-          [34, 8],
-          [32, 7.5],
-          [29, 7],
-          [25, 6.5],
-          [22, 6],
-          [18, 5.5],
+        "roundTo": 0.5,
+        "through": [
           [16, 5],
-          [14, 4.5],
-          [12, 4],
-          [11, 3.5],
-          [9, 3],
-          [8, 2.5],
-          [6, 2],
-          [4, 1.5],
-          [3, 1],
-          [1, 0.5],
-          [0, 0]
+          [23, 6],
+          [30, 7],
+          [35, 8]
         ],
-        "placeholder": "The partners publish no table of a test version, only the average marks out of 40 for bands 5 to 8, which \"will vary slightly from test version to test version\" (SD); the reference simulation's table passes through those averages, 16 marks for band 5, 23 for 6, 30 for 7, and 35 for 8, and runs linearly between them, to 0 at 0 marks and 9 at 40, each band rounded to the nearest half, the half up.",
+        "placeholder": "The partners publish no table of a test version, only the average marks out of 40 for bands 5 to 8, which \"will vary slightly from test version to test version\" (SD); the reference simulation's line goes through those averages.",
         "demands": ["scaled-score-from-a-table"]
       }
     }
@@ -616,28 +602,14 @@
           },
           "scale": { "$ref": "#/scores/0/scale" },
           "conversion": {
-            "table": [
-              [39, 9],
-              [37, 8.5],
-              [34, 8],
-              [32, 7.5],
-              [29, 7],
-              [25, 6.5],
-              [21, 6],
-              [17, 5.5],
+            "roundTo": 0.5,
+            "through": [
               [15, 5],
-              [13, 4.5],
-              [12, 4],
-              [10, 3.5],
-              [9, 3],
-              [7, 2.5],
-              [6, 2],
-              [4, 1.5],
-              [3, 1],
-              [1, 0.5],
-              [0, 0]
+              [23, 6],
+              [30, 7],
+              [35, 8]
             ],
-            "placeholder": "The partners publish no table of a test version, only the average marks out of 40 for bands 5 to 8, which \"will vary slightly from test version to test version\" (SD); the reference simulation's table passes through those averages, 15 marks for band 5, 23 for 6, 30 for 7, and 35 for 8, and runs linearly between them, to 0 at 0 marks and 9 at 40, each band rounded to the nearest half, the half up.",
+            "placeholder": { "$ref": "#/scores/0/conversion/placeholder" },
             "demands": ["scaled-score-from-a-table"]
           }
         }
@@ -651,7 +623,8 @@
         "cites": [
           {
             "document": "FW",
-            "at": "Summary"
+            "at": "Summary",
+            "quote": "Time allowed: 60 minutes"
           }
         ],
         "demands": ["time-limit-of-a-part"]
@@ -754,6 +727,7 @@
                 "at": "IELTS band scores"
               }
             ],
+            "note": "SD describes the bands from 9 down to 0.",
             "demands": ["part-scores-shown-to-candidate"]
           },
           "conversion": {

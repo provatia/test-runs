@@ -20,7 +20,7 @@ mod fields;
 mod statement;
 
 pub(crate) use fields::{
-    AttributeField, AttributeGroup, Child, ChildField, Named, NamedChildren, at_least_one,
+    AttributeField, AttributeGroup, Child, ChildField, Named, NamedChildren, at_least_one, required,
 };
 pub(crate) use statement::{attribute_group, element, elements, hyphenated};
 

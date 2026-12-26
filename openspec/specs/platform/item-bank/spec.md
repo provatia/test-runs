@@ -78,11 +78,15 @@ The list of content SHALL give each item its kinds, among `choice`, `statements`
 - **THEN** that item is returned, with the kinds `words` and `choice`
 
 ### Requirement: Points of a listed question
-The list of content SHALL give each item the points it gives at most, as its latest version declares them, and none where it declares none.
+The list of content SHALL give each item the points it gives at most, as its latest version declares them, and none where it declares none; and what one answer to that version gives (`specs/qti/content-inspection` "Scores of one answer"), where its document shows it.
 
 #### Scenario: Questions of 5 and of 10 points
 - **WHEN** an author lists an item of 5 points, one of 10, and an imported one that declares no maximum
 - **THEN** the first is listed with 5 points, the second with 10, and the third without points
+
+#### Scenario: Options of 1 to 5 points
+- **WHEN** an author lists a question whose five options give 1 to 5 points, and a question set of it and of one whose wrong answers take 1 of its 4 points away
+- **THEN** the question is listed with answers that give 1 to 5 points, and the set with those and with answers that give -1 to 4
 
 ### Requirement: Topic of a question
 A request with `content:write` SHALL state, change, and remove the topic of an item, as `specs/kernel/content-repository` "Topic of an item" defines it, and a request with `content:read` SHALL list the topics in use and the items of a topic, of a kind, and with words in their title, together.
@@ -92,7 +96,7 @@ A request with `content:write` SHALL state, change, and remove the topic of an i
 - **THEN** the 3 choice items are returned
 
 ### Requirement: Reading content
-The assessment platform SHALL return to a request with `content:read`, for a content version, its document as stored and its description: its title, the kinds of question it asks, its outcome declarations with their ranges, the outcomes scored externally, whether it declares a context variable, and the vendor-defined extensions it contains (`specs/kernel/content-repository` "Content description").
+The assessment platform SHALL return to a request with `content:read`, for a content version, its document as stored and its description: its title, the kinds of question it asks, its outcome declarations with their ranges, the outcomes scored externally, whether it declares a context variable, and the vendor-defined extensions of the version and of what it pins (`specs/kernel/content-repository` "Content description"), each of another document with that document's title.
 
 #### Scenario: Essay item
 - **WHEN** an author reads the description of an item whose outcome `SCORE` is scored by a human with a maximum of 5
@@ -101,6 +105,10 @@ The assessment platform SHALL return to a request with `content:read`, for a con
 #### Scenario: Item with a portable custom interaction
 - **WHEN** an author reads the description of an item that holds a portable custom interaction
 - **THEN** the description gives the kind of question `other`
+
+#### Scenario: Test with an item written for another system
+- **WHEN** an author reads the description of a test whose item "Map" holds a `qti-custom-interaction`
+- **THEN** the description lists the extension with the title "Map"
 
 ### Requirement: What will not work in an item
 The answer of an import and the description of an item version SHALL say whether nobody can score on it, or else its key holds an answer that no candidate can give, and which kinds of companion material it declares, which Provatia does not show to candidates. The description SHALL also give each such answer, the number allowed where the key holds more, the options, the line and column of the key, and what the author calls each material. The import SHALL store such an item as any other.
@@ -253,7 +261,7 @@ The assessment platform SHALL return with a test version the structure that `spe
 - **THEN** the staff interface shows that test part second, as `linear`, with a time limit of 42 minutes 30 seconds
 
 ### Requirement: Questions of a test
-A request with `content:read` SHALL read which questions of the latest version of a test can be exchanged: its test parts and sections in order, and of each place the identifier of its item reference, the question the version holds there with its title and its kinds, the points it gives, where its `SCORE` declares a maximum, and whether it can be exchanged. A question of a question set SHALL be one that cannot, since the set stands whole in its version.
+A request with `content:read` SHALL read which questions of the latest version of a test can be exchanged: its test parts and sections in order, and of each place the identifier of its item reference, the question the version holds there with its title and its kinds, the points that it and one answer to it give, where its document shows them, and whether it can be exchanged. A question of a question set SHALL be one that cannot, since the set stands whole in its version.
 
 #### Scenario: Question set among the questions
 - **WHEN** an author reads the questions of a test that holds one question of 1 point, one whose `SCORE` declares no maximum, and a question set of two
@@ -293,11 +301,22 @@ An exchange SHALL be refused with 422, naming what it names wrongly, where it na
 - **THEN** the assessment platform refuses with 422, naming the place, and an exchange of a question beside the set leaves the set in its version
 
 ### Requirement: Points of an exchanged question
-An exchanged question SHALL give the points of the one whose place it takes, by the maxima both declare, and one that gives others, or declares none, SHALL be refused with 422, naming it. Where the question in the place declares no maximum, the exchange SHALL be made, and its answer SHALL name the place as one whose points are not checked.
+An exchanged question SHALL give the points of the one whose place it takes: for the whole, by the maxima both declare, and for one answer, compared as `specs/platform/test-templates` "Points of an answer" compares a question with a section. One that gives others, or declares no maximum, SHALL be refused with 422, naming it.
 
 #### Scenario: Two points for one
 - **WHEN** an author puts a question of 2 points in the place of one of 1 point
 - **THEN** the assessment platform refuses with 422, naming the question, and the test has no new version
+
+#### Scenario: Wrong answer that begins to cost
+- **WHEN** an author puts a question of 1 point whose wrong answers take 1 point away in the place of one of 1 point whose wrong answers take none
+- **THEN** the assessment platform refuses with 422, naming the question, and the test has no new version
+
+### Requirement: Exchange whose points are not known
+Where the question in the place declares no maximum, or the document of either question does not show what an answer gives, the exchange SHALL be made without that comparison, and its answer SHALL name the place as one whose points are not checked.
+
+#### Scenario: New question that does not show what an answer gives
+- **WHEN** an author puts an imported question, whose rules multiply, in the place of one of as many points
+- **THEN** the test gains a version, and the answer names that place as not checked
 
 #### Scenario: Imported question without a maximum
 - **WHEN** an author exchanges a question whose `SCORE` declares no maximum
@@ -330,7 +349,7 @@ A request with `content:write` SHALL store a question set, a title with 1 to 200
 - **THEN** the assessment platform refuses with 422, naming `/select`
 
 ### Requirement: Points of a question set
-A question set SHALL be read and listed with the most points to reach in it, where each of its items declares its maximum and the most is the same for every candidate, and without points otherwise.
+A question set SHALL be read and listed with the most points to reach in it, where each of its items declares its maximum and the most is the same for every candidate, and without points otherwise. It SHALL be listed with what one answer to its items gives, each range once, where the document of each item shows it.
 
 #### Scenario: Set filled over several days
 - **WHEN** an author stores a set of 12 items of 5 points each, and a colleague adds 18 more of 5 points the next day

@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 
 import { Row, Rows } from "../../components/index.ts";
 import { useStrings } from "../../locales/localization.tsx";
-import { settingsStrings } from "../../locales/part-strings.ts";
+import { accountStrings, settingsStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { Link } from "../../navigation/routing.tsx";
 import type { PathsOf, Screens } from "../screens.ts";
@@ -26,6 +26,7 @@ import { StaffMemberScreen } from "./staff-members/staff-member.tsx";
 function Settings(): ReactNode {
   const strings = useStrings();
   const areaStrings = settingsStrings.useStrings();
+  const { account } = accountStrings.useStrings();
   const places = [
     {
       to: "/settings/staff-members",
@@ -54,8 +55,8 @@ function Settings(): ReactNode {
     },
     {
       to: "/account",
-      title: strings.account.title,
-      note: strings.account.purpose,
+      title: account.title,
+      note: account.purpose,
     },
   ];
   return (

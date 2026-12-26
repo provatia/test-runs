@@ -25,7 +25,7 @@ const RESOLUTION: (&str, &str) = (
 
 /// The modules of the root, each a module of the AMD format the portable
 /// custom interaction API loads.
-const MODULES: [&str; 2] = ["modules/graph.js", "modules/axes.js"];
+const MODULES: [&str; 2] = ["modules/graph.js", "modules/axes 2.js"];
 
 /// The text of each module of [`MODULES`].
 const MODULE: &str = "define([], function () { return {}; });";
@@ -50,7 +50,7 @@ const BODY: &str = r#"<p><img src="../images/mars.png" alt="A rust-coloured plan
   <qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:fdc:example.org:pci:graph" module="graph" data-max-points="3">
     <qti-interaction-modules>
       <qti-interaction-module id="graph"/>
-      <qti-interaction-module id="axes" primary-path="modules/axes"/>
+      <qti-interaction-module id="axes" primary-path="modules/axes%202"/>
     </qti-interaction-modules>
     <qti-interaction-markup><div class="graph"/></qti-interaction-markup>
     <qti-template-variable template-identifier="range"/>
@@ -133,7 +133,7 @@ fn expected_interaction(view: &Value) -> Value {
         "context_variables": { "REGION": { "base": { "string": "EU" } } },
         "modules": {
             "axes": {
-                "primary": { "url": format!("{assets}modules/axes.js"), "wait_seconds": 7 },
+                "primary": { "url": format!("{assets}modules/axes%202.js"), "wait_seconds": 7 },
             },
             "graph": {
                 "primary": { "url": format!("{assets}modules/graph.js"), "wait_seconds": 7 },
@@ -207,7 +207,7 @@ async fn a_module_location_resolves_from_the_root_and_an_image_from_its_item() {
         "{markup}"
     );
     assert!(
-        markup.contains(&format!(r#"primary-path="{assets}modules/axes""#)),
+        markup.contains(&format!(r#"primary-path="{assets}modules/axes%202""#)),
         "{markup}"
     );
     let module = view["portable_custom_interactions"][0]["modules"]["graph"]["primary"]["url"]

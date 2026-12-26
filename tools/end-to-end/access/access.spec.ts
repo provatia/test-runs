@@ -5,12 +5,12 @@
  * every screen met is checked as that hand needs it.
  */
 import {
+  test as base,
+  type Browser,
   type BrowserContextOptions,
   expect,
   type Page,
-  test,
 } from "@playwright/test";
-
 import { type Hand, keyboard, touch } from "../steps/hands.ts";
 import {
   KEYWORDS_IN_INDONESIAN,
@@ -19,6 +19,22 @@ import {
 } from "../steps/simulation.ts";
 import { giveAccessNeeds, giveNeeded, type Needed } from "../steps/staff.ts";
 import { kindsOfPackage, take } from "../steps/take.ts";
+
+/**
+ * A test whose staff have a browser of their own, Chromium in every project:
+ * WebKit keeps no `Secure` cookie, as that of a staff session is, of an
+ * address without TLS, and the suite is served at one.
+ */
+const test = base.extend<object, { staffBrowser: Browser }>({
+  staffBrowser: [
+    async ({ playwright }, use) => {
+      const browser = await playwright.chromium.launch();
+      await use(browser);
+      await browser.close();
+    },
+    { scope: "worker" },
+  ],
+});
 
 test.describe.configure({ mode: "parallel" });
 
@@ -139,8 +155,11 @@ const HANDS: readonly {
 
 for (const { programme, test: title, settings, entries = [{}] } of PROGRAMMES) {
   // player/accessibility#Keyboard-only candidate
+  // platform/candidate-interface#Test taken in the engines of Firefox and Safari
   test(`candidates of ${title} take it from the access code to the end page by the keyboard alone and by touch on a small screen, answering every kind of question of its package`, async ({
     browser,
+    browserName,
+    staffBrowser,
   }) => {
     const mark = crypto.randomUUID().slice(0, 8);
     const attempts = HANDS.flatMap((hand) =>
@@ -152,13 +171,16 @@ for (const { programme, test: title, settings, entries = [{}] } of PROGRAMMES) {
         reference: `${mark}-${String(index + 1)}`,
       },
     }));
-    const { administrator, id, codeOf } = await publishExamination(browser, {
-      programme,
-      test: title,
-      candidates: attempts.map(({ candidate }) => candidate),
-      mark,
-      ...settings,
-    });
+    const { administrator, id, codeOf } = await publishExamination(
+      staffBrowser,
+      {
+        programme,
+        test: title,
+        candidates: attempts.map(({ candidate }) => candidate),
+        mark,
+        ...settings,
+      },
+    );
     for (const { entry, candidate } of attempts) {
       if (entry.needed !== undefined) {
         await giveNeeded(administrator, id, candidate, entry.needed);
@@ -175,7 +197,11 @@ for (const { programme, test: title, settings, entries = [{}] } of PROGRAMMES) {
         test.step(hand.name, async () => {
           const answered = new Set<string>();
           for (const attempt of attempts.filter((each) => each.hand === hand)) {
-            const page = await newPage(browser, hand.context);
+            const page = await newPage(browser, {
+              ...hand.context,
+              // Playwright gives Firefox no phone's viewport.
+              ...(browserName === "firefox" && { isMobile: false }),
+            });
             for (const kind of await take(
               page,
               await hand.on(page),
