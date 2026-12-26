@@ -109,7 +109,7 @@ pub(crate) async fn list(
         .data
         .into_iter()
         .filter(|referring| !previews::is_name(&referring.qti_identifier))
-        .filter_map(|referring| Some((ContentKind::of_kernel(referring.kind)?, referring)))
+        .map(|referring| (ContentKind::of_kernel(referring.kind), referring))
         .collect();
     let tests: Vec<&str> = referring
         .iter()
@@ -137,6 +137,7 @@ pub(crate) async fn list(
             through: referring
                 .through
                 .into_iter()
+                .flatten()
                 .map(|set| HoldingSet {
                     id: set.id,
                     title: set.title,

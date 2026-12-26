@@ -1146,9 +1146,9 @@ impl Progress {
     fn of(rescored: &Rescored, ended: Option<i32>) -> Option<Self> {
         if let Some(progress) = &rescored.progress {
             return Some(Self {
-                attempts_rescored: progress.attempts_rescored,
-                attempts_skipped: progress.attempts_skipped,
-                attempts_remaining: progress.attempts_remaining,
+                attempts_rescored: progress.attempts_rescored.into(),
+                attempts_skipped: progress.attempts_skipped.into(),
+                attempts_remaining: progress.attempts_remaining.into(),
             });
         }
         let ended = usize::try_from(ended.unwrap_or(0)).unwrap_or(0);

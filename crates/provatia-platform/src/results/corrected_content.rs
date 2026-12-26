@@ -138,15 +138,12 @@ provatia_api::named_values! {
     }
 }
 
-impl CorrectedScoring {
-    /// The part as the kernel's client names it, or `None` for one this
-    /// version of the assessment platform has no name for.
-    const fn from_kernel(part: kernel_client::CorrectedScoring) -> Option<Self> {
+impl From<kernel_client::CorrectedScoring> for CorrectedScoring {
+    fn from(part: kernel_client::CorrectedScoring) -> Self {
         match part {
-            kernel_client::CorrectedScoring::ConversionTable => Some(Self::ConversionTable),
-            kernel_client::CorrectedScoring::PassMark => Some(Self::PassMark),
-            kernel_client::CorrectedScoring::Weight => Some(Self::Weight),
-            _ => None,
+            kernel_client::CorrectedScoring::ConversionTable => Self::ConversionTable,
+            kernel_client::CorrectedScoring::PassMark => Self::PassMark,
+            kernel_client::CorrectedScoring::Weight => Self::Weight,
         }
     }
 }
@@ -165,7 +162,7 @@ impl From<kernel_client::ContentDifferenceKind> for ContentDifferenceKind {
             Kind::Marks => Self::Marks,
             Kind::Passage => Self::Passage,
             Kind::Points => Self::Points,
-            _ => Self::Content,
+            Kind::Content => Self::Content,
         }
     }
 }
@@ -237,7 +234,7 @@ pub(crate) async fn list(
                 .cloned()
                 .flatten(),
             id: content.id.to_string(),
-            kind: if content.kind == kernel_client::ContentKind::Test {
+            kind: if content.kind == kernel_client::CorrectedKind::Test {
                 CorrectedKind::Test
             } else {
                 CorrectedKind::Item
@@ -245,10 +242,8 @@ pub(crate) async fn list(
             title: content.title,
             version: content.version,
             corrected_at: content.created_at,
-            scoring: content.scoring.map(|parts| {
-                let named = parts.into_iter().filter_map(CorrectedScoring::from_kernel);
-                named.collect()
-            }),
+            scoring: (content.scoring)
+                .map(|parts| parts.into_iter().map(CorrectedScoring::from).collect()),
             items: content.items.map(|items| items.len()),
             marks_out_of_range: content
                 .differences
@@ -285,7 +280,7 @@ async fn count_out_of_range(
         .zip(corrected)
         .filter(|(_, content)| content.differences.is_empty())
         .flat_map(|(place, content)| {
-            let itself = (content.kind == kernel_client::ContentKind::Item)
+            let itself = (content.kind == kernel_client::CorrectedKind::Item)
                 .then(|| (ItemId::from(content.id.to_string()), content.version));
             let held = content.items.iter().flatten();
             itself
@@ -303,7 +298,7 @@ async fn count_out_of_range(
     let failed = |error| kernel::failure(&error);
     let (test, test_version) = examination.settings.tested();
     let held = client.get_content_as_of(&test, test_version);
-    let held = held.await.map_err(failed)?.items;
+    let held = held.await.map_err(failed)?.items.unwrap_or_default();
     let of_versions = versions.iter().map(|(_, version)| version.clone());
     let described = (state.descriptions).of_items(client, organization, of_versions);
     let described = described.await.map_err(failed)?;

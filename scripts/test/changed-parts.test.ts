@@ -338,15 +338,23 @@ test.each([
   expect(changedParts([description]).packages).toContain(client);
 });
 
-test("a change of an API's description alters the types alone of its client", () => {
+test("a change of an API's description alters the types alone of its npm client", () => {
   const { packages, installation, start } = changedParts([
-    "docs/kernel-api/openapi.json",
+    "docs/platform-api/openapi.json",
   ]);
-  expect(packages).not.toContain("packages/player-components");
+  expect(packages).not.toContain("packages/candidate-interface");
   expect({ installation, start }).toEqual({
     installation: false,
     start: false,
   });
+});
+
+test("a change of the kernel's description alters what holds its Rust client", () => {
+  const { crates, installation } = changedParts([
+    "docs/kernel-api/openapi.json",
+  ]);
+  expect(crates).toContain(PLATFORM);
+  expect(installation).toBe(true);
 });
 
 test("a crate whose tests read a text of the pages is tested for that text alone", () => {

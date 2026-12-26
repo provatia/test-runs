@@ -91,7 +91,7 @@ struct CreateDelivery {
     safe_exam_browser: Option<SafeExamBrowser>,
     /// When each test part of the test opens and closes, in the test's
     /// order; no schedule when omitted.
-    #[schema(nullable = false, max_items = 100)]
+    #[schema(nullable = false, min_items = 1, max_items = 100)]
     part_schedule: Option<Vec<ScheduledPart>>,
     /// The credentials of each CAT engine the test's adaptive sections
     /// reference, at most 16, one for each engine; required for a test

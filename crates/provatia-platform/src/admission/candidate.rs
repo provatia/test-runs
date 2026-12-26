@@ -27,7 +27,7 @@ use super::bearer::{
 };
 use super::endpoints::admission_closed;
 use super::entry_tokens::{self, EntryToken, Standing};
-use super::{Candidacy, EntryError, Followed, FollowedEntry, Taking, start_codes};
+use super::{Candidacy, EntryError, Followed, FollowedEntry, Offer, Taking, start_codes};
 use crate::api::change::{Access, Changed, change};
 use crate::api::kernel;
 use crate::api::problem::{ApiError, Code, KernelProblems};
@@ -36,7 +36,7 @@ use crate::examinations::entries::{self, EntryState, StartedAttempt};
 use crate::examinations::{self, ExaminationState};
 use crate::id::{self, EntryId, OrganizationId};
 use crate::invigilation::interventions::{self, Cause, Intervention};
-use crate::kernel::Tenant;
+use crate::kernel::{Tenant, unless_empty};
 use crate::notifications::Subject;
 use crate::records::event_type::EventType;
 use crate::records::{Actor, Event};
@@ -407,38 +407,12 @@ pub(crate) async fn start(
     let entry = token.entry;
     let code = request.start_code.as_deref();
     let (starting, tenant) = hold(&state, transaction, (organization, token), code).await?;
-    let Candidacy {
-        offer,
-        candidate,
-        pnp_document,
-        additional_seconds,
-        room,
-    } = match starting {
+    let (offer, asked) = match starting {
         Starting::Open(open) => return take(&state, &tenant, &secret, open).await,
-        Starting::Held(candidacy) => *candidacy,
-    };
-    let pnp_document = match &offer.offered_supports {
-        Some(offered) => Some(offered.added_to(pnp_document.as_deref())),
-        None => pnp_document,
+        Starting::Held(candidacy) => asked_of_kernel(*candidacy),
     };
     let client = tenant.client().await?;
-    let started = client
-        .start_attempt(
-            &offer.delivery,
-            &StartAttempt {
-                environment_identifier: room.as_deref(),
-                context_values: offer.context_values.by_variable(),
-                pnp_document: pnp_document.as_deref(),
-                // `specs/platform/entries` "Additional time of an entry".
-                additional_seconds: additional_seconds
-                    .iter()
-                    .map(|(unit, seconds)| (unit.as_str(), *seconds))
-                    .collect(),
-                ..StartAttempt::of(&candidate)
-            },
-        )
-        .await;
-    let started = match started {
+    let started = match client.start_attempt(&offer.delivery, &asked).await {
         Ok(started) => started,
         Err(error) => {
             let_go(&state, organization, entry, &error).await;
@@ -466,7 +440,7 @@ pub(crate) async fn start(
                 StartedAttempt {
                     id: &attempt,
                     started_at: started.attempt.created_at,
-                    grants_breaks: pnp_document.as_deref().is_some_and(grants_breaks),
+                    grants_breaks: asked.pnp_document.as_deref().is_some_and(grants_breaks),
                 },
             )
             .await?
@@ -497,8 +471,37 @@ pub(crate) async fn start(
     Ok(Json(AttemptAccess {
         kernel_url: state.kernel.url().as_url().to_string(),
         attempt,
-        candidate_session_token: started.candidate_session_token.token,
+        candidate_session_token: started.candidate_session_token.token.0,
     }))
+}
+
+/// What the attempt of `candidacy` is started with, beside what the
+/// examination offers it.
+fn asked_of_kernel(candidacy: Candidacy) -> (Offer, StartAttempt) {
+    let Candidacy {
+        offer,
+        candidate,
+        pnp_document,
+        additional_seconds,
+        room,
+    } = candidacy;
+    let context_values = offer.context_values.by_variable().into_iter();
+    let asked = StartAttempt {
+        environment_identifier: room,
+        context_values: unless_empty(
+            context_values.map(|(variable, value)| (variable.to_owned().into(), value.clone())),
+        ),
+        pnp_document: match &offer.offered_supports {
+            Some(offered) => Some(offered.added_to(pnp_document.as_deref())),
+            None => pnp_document,
+        },
+        // `specs/platform/entries` "Additional time of an entry".
+        additional_seconds: unless_empty(
+            (additional_seconds.into_iter()).map(|(unit, seconds)| (unit.into(), seconds)),
+        ),
+        ..StartAttempt::of(&candidate)
+    };
+    (offer, asked)
 }
 
 /// What a start goes on with.
@@ -772,7 +775,7 @@ async fn issue_token(
         .issue_candidate_session_token(attempt, EarlierTokens::Revoked)
         .await?;
     if client.get_attempt(attempt).await?.state != AttemptState::Completed {
-        return Ok(Some(issued.token));
+        return Ok(Some(issued.token.0));
     }
     // An attempt completed before the token was issued has had its tokens
     // revoked already, by the follower of the kernel's events; this one is

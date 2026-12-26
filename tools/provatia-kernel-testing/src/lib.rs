@@ -1,8 +1,9 @@
 //! Helpers for the Rust tests against a running kernel: its base URL is
 //! read from `PROVATIA_URL`, an API credential from `PROVATIA_CREDENTIAL`,
 //! and the program that runs its commands from `PROVATIA_KERNEL_COMMAND`, as
-//! `docs/testing.md` describes.
+//! `docs/testing.md` describes. [`answer`] serves those against a stand-in.
 
+mod answers;
 pub mod documented;
 pub mod recording;
 
@@ -12,6 +13,8 @@ use std::time::Duration;
 use provatia_service_testing::{http_client, output};
 use reqwest::{Method, RequestBuilder, StatusCode, Url};
 use serde_json::{Value, json};
+
+pub use answers::answer;
 
 /// The QTI identifier of the planets package's test.
 const PLANETS_TEST: &str = "planets";

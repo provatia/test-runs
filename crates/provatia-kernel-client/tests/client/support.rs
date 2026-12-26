@@ -1,20 +1,19 @@
 //! Clients of a stand-in kernel, and the delivery it answers with.
 
 use provatia_kernel_client::{ApiCredential, Client, DeliveryId, HttpClient, KernelUrl};
+use provatia_kernel_testing::answer;
 use provatia_service_testing::StandIn;
 use reqwest::Url;
+use serde_json::json;
 
-/// A delivery as the kernel answers it.
-pub(crate) const DELIVERY: &str = r#"{ "id": "dlv_01m92q79rwft48nwwxbdjt2j29", "title": "Planets",
-    "test": "tst_01m92px12yf8qvgv88322cfnjs", "test_version": 1, "state": "open",
-    "review_policy": "responses", "end_waits_for_answers": false, "answers_final_when_chosen": false,
-    "time_warning_minutes": 5,
-    "replacements": [], "accepted_rescorings": [],
-    "created_at": "2026-12-05T09:05:37.052418Z" }"#;
-
-/// The identifier of [`DELIVERY`].
+/// The identifier of a delivery.
 pub(crate) fn delivery() -> DeliveryId {
     DeliveryId::from("dlv_01m92q79rwft48nwwxbdjt2j29".to_owned())
+}
+
+/// [`delivery`] as the kernel answers it.
+pub(crate) fn served_delivery() -> String {
+    answer("Delivery", json!({ "id": delivery() })).to_string()
 }
 
 /// A client of the kernel at `url`.

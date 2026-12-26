@@ -4,7 +4,7 @@ use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use provatia_api::{Members, member};
-use provatia_kernel_client::{Client, ResourceId};
+use provatia_kernel_client::{Client, ContentId};
 use provatia_qti::Identifier;
 use serde::Serialize;
 use serde_json::json;
@@ -204,7 +204,7 @@ async fn held(
     }
     let client = kernel::client_in(state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    let content = ResourceId::from(section.to_string());
+    let content = ContentId::from(section.to_string());
     Err(match client.get_content(&content).await {
         Ok(_) => ApiError::new(
             Code::NotAQuestionSet,
