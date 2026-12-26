@@ -267,15 +267,14 @@ async fn a_small_tenants_requests_read_no_row_of_a_large_tenant() {
     let (_, delivery) = large.deliver_planets().await;
     let attempt = take(&large, &delivery).await;
     enlarge(&tenant.database(), &attempt).await;
-    let operator = tenant.operator().await;
     let month = kernel_month(&tenant.database()).await;
-    let usage = format!("/v1/tenants/{}/usage?month={month}", tenant.client.tenant());
+    let id = tenant.client.tenant();
+    let usage = ["tenant", "usage", "--tenant", id, "--month", &month];
     let ((), statements) = tenant
         .statements_of(async {
             for _ in 0..TIMES {
                 Box::pin(work(&tenant.client)).await;
-                let read = operator.get(&usage).await;
-                assert_eq!(read.status, StatusCode::OK, "{}", read.text());
+                tenant.installation().run(&usage);
             }
         })
         .await;

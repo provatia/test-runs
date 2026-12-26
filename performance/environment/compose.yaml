@@ -13,7 +13,6 @@ x-kernel: &kernel
   environment: &kernel-environment
     PROVATIA_DATABASE_URL: postgres://provatia:provatia@postgres/provatia?sslmode=disable
     PROVATIA_OBJECT_STORE_URL: file:///var/lib/provatia
-    PROVATIA_OPERATOR_CREDENTIAL: performance-performance-performance-performance
   volumes:
     - objects:/var/lib/provatia
 

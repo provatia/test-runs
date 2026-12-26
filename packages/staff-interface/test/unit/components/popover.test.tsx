@@ -1,10 +1,15 @@
 import "@provatia/tokens/tokens.css";
 import "../../../src/components/components.css";
 import { pressEnterAt } from "@provatia/browser-testing/keys";
+import { useState } from "react";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { Button, Popover } from "../../../src/components/index.ts";
+import {
+  Button,
+  CheckboxGroup,
+  Popover,
+} from "../../../src/components/index.ts";
 import { drawn, showScreen } from "../../support.tsx";
 
 /** What gives a candidate more time, with the minutes entered last. */
@@ -38,6 +43,20 @@ test("a popover gives the focus to the first thing in it", async () => {
   await expect
     .poll(() => document.activeElement?.textContent)
     .toBe("Give 5 minutes");
+});
+
+/** platform/staff-interface/accessibility#Hour that is chosen already */
+test("a choice gives the focus to what is chosen in it", async () => {
+  showScreen(
+    <Popover label="08:00">
+      <button type="button">07:00</button>
+      <button type="button" aria-current="true">
+        08:00
+      </button>
+    </Popover>,
+  );
+  await userEvent.keyboard("{Tab}{Enter}");
+  await expect.poll(() => document.activeElement?.ariaCurrent).toBe("true");
 });
 
 /** platform/staff-interface/accessibility#Minutes typed as the choices open */
@@ -119,6 +138,62 @@ test.for([
     expect(seen.right).toBeLessThanOrEqual(width);
   },
 );
+
+/** The choice of `count` classes, whose button names those chosen. */
+function Classes({ count }: { readonly count: number }) {
+  const [chosen, setChosen] = useState<readonly string[]>([]);
+  return (
+    <Popover label={chosen.length === 0 ? "whom" : chosen.join(", ")}>
+      <CheckboxGroup
+        label="Classes"
+        options={Array.from({ length: count }, (_, index) => {
+          const name = `X-${String(index + 1)}`;
+          return { value: name, label: name };
+        })}
+        value={chosen}
+        onChange={setChosen}
+      />
+    </Popover>
+  );
+}
+
+/** platform/staff-interface/accessibility#Classes ticked one after another */
+test("a menu stands still while its choices change what its button says, which it says once the menu is closed", async () => {
+  await page.viewport(1024, 600);
+  const { host } = showScreen(
+    <div style={{ paddingBlockStart: 300 }}>
+      <Classes count={9} />
+    </div>,
+  );
+  const button = host.querySelector("button");
+  button?.click();
+  await drawn();
+  const last = page.getByRole("checkbox", { name: "X-9" }).element();
+  const { left, top } = last.getBoundingClientRect();
+  for (const name of ["X-1", "X-2", "X-3"]) {
+    await userEvent.click(page.getByRole("checkbox", { name }));
+    await drawn();
+    expect(last.getBoundingClientRect()).toMatchObject({ left, top });
+  }
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => button?.textContent).toBe("X-1, X-2, X-3");
+});
+
+/** platform/staff-interface/accessibility#Class ticked at the end of a long list */
+test("a menu taller than the window stays where it is scrolled to while something is chosen in it", async () => {
+  await page.viewport(1024, 600);
+  const { host } = showScreen(<Classes count={24} />);
+  host.querySelector("button")?.click();
+  await drawn();
+  const last = page.getByRole("checkbox", { name: "X-24" });
+  const box = last.element();
+  box.scrollIntoView();
+  const { top } = box.getBoundingClientRect();
+  await userEvent.click(last);
+  await drawn();
+  expect(host.querySelector("input:checked")).toBe(box);
+  expect(box.getBoundingClientRect().top).toBe(top);
+});
 
 /** platform/staff-interface/actions#Menu gone through by keys pressed at once */
 test.for([

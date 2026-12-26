@@ -7,7 +7,6 @@ flowchart LR
   candidate["Candidate's browser"] -- "candidate session token" --> kernel["Kernel"]
   frame["Portable custom interaction, in a sandboxed frame"] -- "messages" --> candidate
   client["Client of a tenant"] -- "API credential" --> kernel
-  operator["Control plane"] -- "operator credential" --> kernel
   candidate -- "access code, then entry token" --> platform
   staff["Staff member's browser"] -- "staff session and device cookies" --> platform["Assessment platform, a client of a tenant"]
   proctor["Client of an organisation, such as a proctoring service"] -- "platform credential" --> platform
@@ -91,8 +90,8 @@ One tenant reads, changes, or learns of another tenant's data, or a credential a
 | A revoked API credential keeps authenticating | `specs/kernel/access` "Revoked and expired API credentials" |
 | An API credential keeps authenticating after its expiry time | `specs/kernel/access` "Revoked and expired API credentials" |
 | An API credential copied from the database, as from a backup, authenticates | `specs/kernel/access` "Secrets the kernel compares" |
-| An API credential creates tenants or issues credentials through the operator endpoints | `specs/kernel/access` "Operator credential" |
-| The use of a tenant tells whoever holds the operator credential more than two numbers, the attempts that started in a month and the bytes stored, such as who its candidates are | `specs/kernel/access` "Use of a tenant" |
+| A client creates a tenant, or issues itself another API credential | `specs/kernel/operations` "Operator command line" |
+| The use of a tenant tells whoever bills it more than two numbers, the attempts that started in a month and the bytes stored, such as who its candidates are | `specs/kernel/access` "Use of a tenant" |
 | A suspended tenant keeps acting through its API credentials | `specs/kernel/access` "Tenant suspension" |
 | A suspended tenant's candidates keep acting through their candidate session tokens | `specs/kernel/access` "Tenant suspension" |
 | A suspension that failed half-way is shown as done while the tenant's requests are accepted | `specs/kernel/access` "Suspension that fails half-way" |
@@ -473,6 +472,8 @@ No service counts the requests one address holds open: an address that opens ten
 Nothing tells the assessment platform who types an access code: a person who enters a candidate's code before the candidate does waits as that candidate, so an invigilator compares the person with the entry before admitting it, and one who admits every waiting entry vouches for the room. An examination that admits automatically gives up that check (`specs/platform/admission` "Admission by an invigilator or automatic"): whoever enters the code starts the attempt, or takes over the one open, at once, and the candidate's browser only says that the attempt continues in another. The risk is accepted for simulations, whose candidates hold their codes alone; an examination that needs the check keeps admission by an invigilator. Where candidates may cancel a result, whoever enters the code before the candidate chooses reads the result's outcomes and may keep or cancel it, for good (`specs/platform/results-release` "Access code while the choice is open"); the choice is the candidate's for as long as the code is theirs alone. Guessing is bounded by the code's 60 bits and not by a count of failures, since the candidates of a room share one network address.
 
 An examination's configuration is not encrypted, and holds nothing of a candidate: whoever is given its address for 10 minutes, or downloads it as staff, computes its Config Key, which is why an examination also lists Browser Exam Keys, which the browser computes from its own code. Safe Exam Browser hashes each key with an address, so the hashes of one address are the same for every request to it: a person who records the requests of the browser, with a proxy on the candidate's computer, sends them again from another browser, and passes the check of each address they recorded. The browser keeps a candidate from other sites and programs while it runs; it does not keep a second device, or a person beside the candidate, from helping, which the invigilator in the room watches for.
+
+Safe Exam Browser for Windows empties the computer's clipboard as it starts and as it ends, and leaves it to the pages in between, or no answer could be edited with it (`specs/platform/safe-exam-browser` "Clipboard in Safe Exam Browser"): what a program in the background, or another device that shares the clipboard, puts there meanwhile can be pasted, but into an answer whose item [keeps the clipboard to itself](player.md#how-interactions-behave). In an examination that asks for a file, the browser's window names the files of every drive of the computer, a candidate's stick among them, and any of them can be handed in; the invigilator sees who inserts one.
 
 The quit password of Safe Exam Browser is one for the whole examination and cannot change once it is published, so a candidate who sees it typed, or is told it by staff of another room, quits the browser as they like for the rest of the examination; the audit trail names who read it, and the invigilator types it unseen. That the browser asks for it is [checked by hand](testing.md#safe-exam-browser). The assessment platform is told of no one who quits, or switches the computer off: the attempt's time goes on, and staff see the return alone, as an access code entered again, which waits for an invigilator.
 

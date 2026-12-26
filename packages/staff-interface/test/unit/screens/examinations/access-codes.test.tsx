@@ -188,6 +188,34 @@ const ADMITTING: Partial<Me> = {
   scopes: ["admission:write", "entries:write"],
 };
 
+/** platform/staff-interface/accessibility#Candidates numbered from 1 */
+test("the slips stand by the candidates' numbers, by their value", async () => {
+  answerRequests((path) =>
+    path.includes("/access-codes")
+      ? {
+          data: ["10", "100", "9"].map((reference) => ({
+            ...BUDI,
+            entry: `ent_${reference}`,
+            reference,
+          })),
+        }
+      : { ...DRAFT, state: "published" },
+  );
+  const me = { assignments: [], roles: [], scopes: [] };
+  const { host } = showScreen(
+    <Toasts>
+      <AccessCodeScreen id={DRAFT.id} me={me as unknown as Me} />
+    </Toasts>,
+  );
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll(".staff-slips strong + span")].map(
+        ({ textContent }) => textContent,
+      ),
+    )
+    .toEqual(["9", "10", "100"]);
+});
+
 /** The addresses of the photos the page has asked for, each as often. */
 function photosAsked(): readonly string[] {
   return performance

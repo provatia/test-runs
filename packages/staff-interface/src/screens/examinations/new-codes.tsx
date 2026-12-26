@@ -74,6 +74,7 @@ export function NewCodes({
     added.flatMap((entry) =>
       codeOf(entry, byRecord.get(entry.candidate_record)),
     ),
+    language,
   );
   const [first] = codes;
   const without = added

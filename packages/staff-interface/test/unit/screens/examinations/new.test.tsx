@@ -1,11 +1,14 @@
 /** The creation of an examination, by the sentence that makes it. */
+import "@provatia/tokens/tokens.css";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import type { DeviceCheck, Test } from "@provatia/platform-client";
 
+import "../../../../src/components/components.css";
 import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import "../../../../src/screens/examinations/examinations.css";
 import { NewExamination } from "../../../../src/screens/examinations/new.tsx";
 import { Toasts } from "../../../../src/toast.tsx";
 import {
@@ -41,6 +44,11 @@ function titled(
   };
 }
 
+/** The blank `number` of the sentence in `host`, counted from 0. */
+function blankOf(host: HTMLElement, number: number): HTMLElement {
+  return host.querySelectorAll<HTMLElement>(".provatia-blank")[number] ?? host;
+}
+
 /** platform/staff-interface/examinations#Examination of this morning */
 test("the creation says until when candidates can start, and that nobody could once that has passed", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -56,8 +64,7 @@ test("the creation says until when candidates can start, and that nobody could o
     />,
   );
   const chooseDay = async (daysAhead: number) => {
-    const day = host.querySelectorAll<HTMLElement>(".provatia-blank")[2];
-    press(day ?? host);
+    press(blankOf(host, 2));
     await drawn();
     const days = host.querySelectorAll<HTMLElement>(
       ":popover-open .staff-options button",
@@ -212,12 +219,16 @@ const CREATOR = {
 };
 
 /**
- * The creation of an examination of the test `title`, open, whose groups are
- * Class A, Class B, and Class C. It is created as `exm_2`, to which each group
- * but those `lost` is added, by `CREATOR`, of whom `given` holds each reading
- * that the screen passes on.
+ * The creation of an examination of the test `title`, open, in an organisation
+ * with `groups`. It is created as `exm_2`, to which each group but those
+ * `lost` is added, by `CREATOR`, of whom `given` holds each reading that the
+ * screen passes on.
  */
-async function forGroups(title: string, lost: readonly string[] = []) {
+async function forGroups(
+  title: string,
+  lost: readonly string[] = [],
+  groups: readonly string[] = ["Class A", "Class B", "Class C"],
+) {
   const sent: [path: string, body: unknown][] = [];
   const given: unknown[] = [];
   answerRequests((path, body) => {
@@ -236,10 +247,7 @@ async function forGroups(title: string, lost: readonly string[] = []) {
         ? titled(DRAFT.test, title)
         : {
             data: path.startsWith("/v1/groups")
-              ? ["Class A", "Class B", "Class C"].map((name) => ({
-                  id: name,
-                  name,
-                }))
+              ? groups.map((name) => ({ id: name, name }))
               : [],
           };
   });
@@ -257,19 +265,26 @@ async function forGroups(title: string, lost: readonly string[] = []) {
     </Toasts>,
   );
   press(await shownButton(host, WORDS.whom));
-  /** Ticks each of `groups`, or takes the tick from one that has it. */
+  /**
+   * Ticks each of `groups` in the choice, which is open, or takes the tick from
+   * one that has it, and closes the choice.
+   */
   const tick = async (...groups: readonly string[]) => {
     for (const name of groups) {
       await userEvent.click(page.getByRole("checkbox", { name }));
     }
+    await userEvent.keyboard("{Escape}");
+    await drawn();
   };
+  /** Whom the sentence names. */
+  const chosen = () => blankOf(host, 1).textContent;
   const create = async () => {
     press(buttonOf(host, WORDS.submitCreate));
     await expect
       .poll(() => window.location.pathname)
       .toBe("/examinations/exm_2");
   };
-  return { host, sent, given, tick, create };
+  return { host, sent, given, tick, chosen, create };
 }
 
 /** The entry of a group in the examination that was created. */
@@ -298,7 +313,7 @@ test.each([
   async (_, place, entered, rule, chosen) => {
     const { host, sent, tick, create } = await forGroups("Mars");
     await tick("Class A");
-    const blank = host.querySelectorAll(".provatia-blank")[place] ?? host;
+    const blank = blankOf(host, place);
     const open = () => host.querySelector(":popover-open");
     const parts = () =>
       [...(open()?.querySelectorAll("fieldset input") ?? [])].map(
@@ -335,10 +350,10 @@ test.each([
 
 /** platform/staff-interface/examinations#Try-out for two classes */
 test("an examination is created for two groups, which its title names, and each is entered", async () => {
-  const { host, sent, tick, create } = await forGroups("Mars");
+  const { sent, tick, chosen, create } = await forGroups("Mars");
   // The third is taken back before it is created.
   await tick("Class C", "Class B", "Class A", "Class C");
-  expect(host.textContent).toContain("Class A and Class B");
+  expect(chosen()).toBe("Class A and Class B");
   await create();
   const [created, ...entered] = sent;
   expect(created).toEqual([
@@ -346,6 +361,120 @@ test("an examination is created for two groups, which its title names, and each 
     expect.objectContaining({ title: "Mars, Class A, Class B" }),
   ]);
   expect(entered).toEqual([entryOf("Class A"), entryOf("Class B")]);
+});
+
+/** platform/staff-interface/accessibility#Ten classes */
+test("groups are offered, named, and entered by their names, a number in one by its value", async () => {
+  const { host, sent, tick, chosen, create } = await forGroups(
+    "Mars",
+    [],
+    ["X-1", "X-10", "X-2", "X-3"],
+  );
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll(":popover-open [type=checkbox]")].map(
+        (box) => (box as HTMLInputElement).labels?.[0]?.textContent,
+      ),
+    )
+    .toEqual(["X-1", "X-2", "X-3", "X-10"]);
+  await tick("X-10", "X-2");
+  expect(chosen()).toBe("X-2 and X-10");
+  await create();
+  expect(sent.slice(1)).toEqual([entryOf("X-2"), entryOf("X-10")]);
+});
+
+/** The groups of the years X to XII, each with the classes 1 to `classes`. */
+const years = (classes: number) =>
+  ["X", "XI", "XII"].flatMap((year) =>
+    Array.from(
+      { length: classes },
+      (_, index) => `${year}-${String(index + 1)}`,
+    ),
+  );
+
+/** platform/staff-interface/examinations#Ten classes at once */
+test("all groups are chosen by one press, counted in the sentence, and left out of the title", async () => {
+  const groups = years(10).slice(0, 10);
+  const { host, sent, chosen, create } = await forGroups("Mars", [], groups);
+  press(await shownButton(host, WORDS.allGroups(10)));
+  await expect.poll(chosen).toBe(WORDS.groupCount(10));
+  await create();
+  expect(sent[0]?.[1]).toMatchObject({ title: "Mars" });
+  expect(sent.slice(1)).toEqual(groups.map(entryOf));
+});
+
+/** platform/staff-interface/examinations#Classes of one year */
+test("the groups found by a part of their names are chosen together, beside those chosen before", async () => {
+  const { host, sent, tick, chosen, create } = await forGroups(
+    "Mars",
+    [],
+    years(4),
+  );
+  const find = async (name: string) => {
+    press(blankOf(host, 1));
+    await userEvent.fill(
+      page.getByRole("searchbox", { name: WORDS.findGroup }),
+      name,
+    );
+  };
+  await tick("X-2");
+  await find("xi-");
+  press(await shownButton(host, WORDS.allGroups(4)));
+  await expect.poll(chosen).toBe("X-2, XI-1, XI-2, XI-3, and XI-4");
+
+  await find("xi-3");
+  await tick("XI-3");
+  expect(chosen()).toBe("X-2, XI-1, XI-2, and XI-4");
+  await find("Mars");
+  await expect.poll(() => host.textContent).toContain(WORDS.noSuchGroup);
+  await create();
+  expect(sent[0]?.[1]).toMatchObject({ title: "Mars, X-2, XI-1, XI-2, XI-4" });
+});
+
+test("the choice of whom, opened for the first time, gives the focus to the first group", async () => {
+  answerRequests((path) => ({
+    data: path === "/v1/groups" ? [{ id: "grp_1", name: "X-1" }] : [],
+  }));
+  const { host } = showScreen(
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
+  );
+  const blank = await shownButton(host, WORDS.whom);
+  await drawn();
+  blank.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .poll(() => (document.activeElement as HTMLInputElement).value)
+    .toBe("grp_1");
+});
+
+/** platform/staff-interface/accessibility#Tests beyond the foot of a list */
+test("a list of more tests than it shows ends in the middle of one", async () => {
+  answerRequests((path) => ({
+    data: path.startsWith("/v1/tests")
+      ? Array.from({ length: 10 }, (_, index) =>
+          titled(`tst_${String(index)}`, "Mars"),
+        )
+      : [],
+  }));
+  const { host } = showScreen(
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write", "content:read"]}
+    />,
+  );
+  press(await shownButton(host, WORDS.whichTest));
+  await expect
+    .poll(() => host.querySelectorAll(".staff-options li").length)
+    .toBe(10);
+  const list = host.querySelector(".staff-options") ?? host;
+  const { bottom } = list.getBoundingClientRect();
+  const last = [...list.children]
+    .map((row) => row.getBoundingClientRect())
+    .find((row) => row.top < bottom && row.bottom >= bottom);
+  expect(((last?.top ?? 0) + (last?.bottom ?? 0)) / 2).toBeCloseTo(bottom, 0);
 });
 
 /** platform/staff-interface/examinations#Second of three groups not entered */
@@ -425,9 +554,7 @@ async function checkAfter(
   await shownButton(host, WORDS.whom);
   /** Opens the blank `number`, and presses what its choice calls `name`. */
   const choose = async (number: number, name: string) => {
-    press(
-      host.querySelectorAll<HTMLElement>(".provatia-blank")[number] ?? host,
-    );
+    press(blankOf(host, number));
     const offered = () =>
       [...host.querySelectorAll<HTMLElement>(":popover-open button")].find(
         ({ textContent }) => textContent === name,

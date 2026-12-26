@@ -14,6 +14,7 @@
       "browser": "./src/management-in-browser.ts",
       "default": "./src/management.ts"
     },
+    "./operator": "./src/operator.ts",
     "./package-archive": "./src/package-archive.ts",
     "./planets-package": "./src/planets-package.ts",
     "./pnp-document": "./src/pnp-document.ts",

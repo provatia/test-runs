@@ -152,6 +152,30 @@ test("the rooms stand in the order they open, each with its candidates, its hour
   expect(host.querySelector("h2")?.textContent).toBe("2 rooms, 338 candidates");
 });
 
+/** platform/staff-interface/accessibility#Staff to choose from */
+test("whoever may watch over a room is offered, and named beside it, by their names", async () => {
+  answerFor(
+    MARS,
+    ["Joko", "Citra", "Ani"].map((name) =>
+      member(name, "invigilator", "Bandung 1"),
+    ),
+  );
+  const { host, show } = showScreen(
+    <RoomsScreen id="exm_1" me={ADMINISTRATOR} />,
+  );
+  await expect
+    .poll(() => host.textContent)
+    .toContain("watched over by Ani, Citra, and Joko");
+  show(<RoomScreen id="exm_1" name="Bandung 1" me={ADMINISTRATOR} />);
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll("[type=checkbox]")].map(
+        (box) => (box as HTMLInputElement).labels?.[0]?.textContent,
+      ),
+    )
+    .toEqual(["Ani", "Citra", "Joko"]);
+});
+
 /** platform/staff-interface/examinations#Rooms of who created the examination */
 test("whoever is assigned to every room is named once, and leaves a room without an invigilator of its own", async () => {
   answerFor(MARS, [
@@ -258,6 +282,7 @@ test("whoever is ticked on a room's page is assigned to it, and keeps every othe
 
   await expect.poll(() => changes).toHaveLength(2);
   expect(changes).toEqual([
+    ["/v1/staff-members/stf_Ani", { assignments: [] }],
     [
       "/v1/staff-members/stf_Joko",
       {
@@ -267,7 +292,6 @@ test("whoever is ticked on a room's page is assigned to it, and keeps every othe
         ],
       },
     ],
-    ["/v1/staff-members/stf_Ani", { assignments: [] }],
   ]);
   await drawn();
   expect(host.textContent).not.toContain(WORDS.printedBefore("08:00"));

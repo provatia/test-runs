@@ -35,7 +35,7 @@ No self-hostable service stores QTI 3 content without loss, runs all of it, and 
 | An engine for adaptive tests | It needs calibrated items and a psychometrician. The CAT standard joins the engines that have both |
 | 1EdTech certification, and anything that needs membership | It is an agreement renewed each year |
 | Sign-in through an institution's identity provider, and passkeys | A password and a one-time password serve every organisation |
-| Sign-up, billing, plans, quotas, and limits on an organisation's requests | The kernel states what each tenant used, from which a control plane bills, and the proxy of an installation bounds what one address asks for |
+| Sign-up, billing, plans, quotas, and limits on an organisation's requests | Whatever signs customers up and bills them runs the kernel's commands, which create a tenant and state what it used. The proxy of an installation bounds what one address asks for |
 | Approval of a question by a second person, and the states of a review | It would stop an organisation of one. The audit trail names who wrote each version, and whoever publishes an examination can preview its test |
 | The difficulty of a question | Nothing in delivery reads a guessed one, and a measured one belongs to scoring over a cohort |
 | Several topics on a question, or a tree of them | Scores by topic would count a question twice. No simulated programme asks for it |

@@ -23,8 +23,10 @@ import {
 import { useRead } from "../../api/reads.tsx";
 import { copyText } from "../../clipboard.ts";
 import { Button, Modal } from "../../components/index.ts";
+import { byName } from "../../language/by-name.ts";
 import { grouped } from "../../language/grouped.ts";
 import { importedOnce } from "../../locales/imported-once.ts";
+import type { Language } from "../../locales/locale.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 import { useStableCallback } from "../../stable-callback.ts";
@@ -51,15 +53,12 @@ export function holderOf(
  */
 export function handedOut(
   codes: readonly DisclosedAccessCode[],
+  language: Language,
 ): readonly DisclosedAccessCode[] {
-  return codes.toSorted((one, other) =>
-    one.reference === undefined || other.reference === undefined
-      ? (one.entry_number ?? 0) - (other.entry_number ?? 0)
-      : one.reference < other.reference
-        ? -1
-        : one.reference > other.reference
-          ? 1
-          : 0,
+  return byName(
+    codes,
+    (code) => code.reference ?? String(code.entry_number ?? 0),
+    language,
   );
 }
 

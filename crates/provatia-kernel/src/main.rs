@@ -334,10 +334,9 @@ async fn manage_credential(
             let database = credentials::tenant_database(&directory, tenant)
                 .await
                 .map_err(credential_failure)?;
-            let (_, secret) = credentials::issue(
+            let secret = credentials::issue(
                 &database,
                 tenant,
-                CredentialId::generate(),
                 &scopes,
                 expires_at,
                 even_if_another_starts_attempts,

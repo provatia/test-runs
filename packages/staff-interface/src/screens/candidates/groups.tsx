@@ -3,15 +3,16 @@
  * that creates one.
  */
 import type { Group } from "@provatia/platform-client";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 
-import { usePages } from "../../api/lists.ts";
+import { type Pages, useEvery, usePagedRows } from "../../api/lists.ts";
 import { useOperation } from "../../api/operation.ts";
 import { errorAt } from "../../api/refusal.tsx";
 import { Button, Row, TextField } from "../../components/index.ts";
 import { Form } from "../../forms/form.tsx";
+import { byName } from "../../language/by-name.ts";
 import { Listing } from "../../lists/listing.tsx";
-import { useStrings } from "../../locales/localization.tsx";
+import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { candidatesStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { Link, useNavigate } from "../../navigation/routing.tsx";
@@ -53,6 +54,17 @@ function CreateForm(): ReactNode {
   );
 }
 
+/** The groups by their names, a page at a time, once every one is read. */
+function useGroups(): Pages<Group> {
+  const language = useLanguage();
+  const { entries, isRead, ...reading } = useEvery<Group>("/v1/groups");
+  const groups = useMemo(
+    () => (isRead ? byName(entries, ({ name }) => name, language) : undefined),
+    [entries, isRead, language],
+  );
+  return usePagedRows("groups", groups, reading);
+}
+
 /** The screen of the groups; `isWriter` offers to create one. */
 export function Groups({
   isWriter,
@@ -61,7 +73,7 @@ export function Groups({
 }): ReactNode {
   const strings = useStrings();
   const words = candidatesStrings.useStrings();
-  const groups = usePages<Group>("/v1/groups");
+  const groups = useGroups();
   return (
     <Page
       title={words.groups}

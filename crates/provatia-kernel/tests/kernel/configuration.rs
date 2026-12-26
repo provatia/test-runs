@@ -76,6 +76,7 @@ async fn a_command_exits_with_2_when_it_refuses_and_with_1_when_the_database_doe
         &["tenant", "suspend", "--tenant", unknown][..],
         &["tenant", "reinstate", "--tenant", unknown],
         &["tenant", "delete", "--tenant", unknown],
+        &["tenant", "usage", "--tenant", unknown, "--month", "2026-11"],
         &["tenant", "create", "--name", "Example", "--database", "eu9"],
         &["credential", "list", "--tenant", unknown],
         &[

@@ -13,6 +13,21 @@ use uuid::Uuid;
 
 use crate::support::{CandidateAttempt, Installation, SCOPES, Tenant, eu2, lock_table, poll};
 
+/// Records the idempotency key `key` of `tenant`, first used `age` ago, in
+/// `database`, since only time ages a key and a test waits for no fixed time.
+async fn record_key(database: &PgPool, tenant: TenantId, key: &str, age: &str) {
+    sqlx::query(
+        "INSERT INTO idempotency_keys (tenant_id, key, request_hash, resource_id, created_at)
+         VALUES ($1, $2, '\\x00', $1, now() - $3::interval)",
+    )
+    .bind(tenant.uuid())
+    .bind(key)
+    .bind(age)
+    .execute(database)
+    .await
+    .expect("the key is recorded");
+}
+
 /// kernel/operations#Expired records deleted
 #[tokio::test]
 async fn expired_idempotency_keys_and_candidate_session_tokens_are_deleted_and_others_kept() {
@@ -26,31 +41,12 @@ async fn expired_idempotency_keys_and_candidate_session_tokens_are_deleted_and_o
         .tenant()
         .parse()
         .expect("a tenant identifier");
-    // Only time ages a key or a token, and a test waits for no fixed time.
     for (key, age) in [
         ("key-expired", "25 hours"),
         ("key-held", "25 hours"),
         ("key-honoured", "23 hours"),
     ] {
-        sqlx::query(
-            "INSERT INTO idempotency_keys (tenant_id, key, request_hash, resource_id, created_at)
-             VALUES ($1, $2, '\\x00', $1, now() - $3::interval)",
-        )
-        .bind(tenant.uuid())
-        .bind(key)
-        .bind(age)
-        .execute(&database)
-        .await
-        .expect("the key is stored");
-        sqlx::query(
-            "INSERT INTO operator_idempotency_keys (key, request_hash, resource_id, created_at)
-             VALUES ($1, '\\x00', gen_random_uuid(), now() - $2::interval)",
-        )
-        .bind(key)
-        .bind(age)
-        .execute(&database)
-        .await
-        .expect("the operator's key is stored");
+        record_key(&database, tenant, key, age).await;
     }
     sqlx::query("UPDATE candidate_session_tokens SET expires_at = now() - interval '1 second'")
         .execute(&database)
@@ -60,38 +56,27 @@ async fn expired_idempotency_keys_and_candidate_session_tokens_are_deleted_and_o
 
     // As a request that states the key again holds it.
     let mut request = database.begin().await.expect("the transaction opens");
-    for held in [
-        "SELECT FROM idempotency_keys WHERE key = 'key-held' FOR UPDATE",
-        "SELECT FROM operator_idempotency_keys WHERE key = 'key-held' FOR UPDATE",
-    ] {
-        sqlx::query(held)
-            .execute(&mut *request)
-            .await
-            .expect("the key is locked");
-    }
+    sqlx::query("SELECT FROM idempotency_keys WHERE key = 'key-held' FOR UPDATE")
+        .execute(&mut *request)
+        .await
+        .expect("the key is locked");
 
     let databases = installation.databases().await;
     let expired = expiry::expire(&databases).await;
     assert_eq!(
         expired,
         Expired {
-            idempotency_keys: 2,
+            idempotency_keys: 1,
             candidate_session_tokens: 1,
             events: 0
         }
     );
-    let keys: Vec<String> = sqlx::query_scalar(
-        "SELECT key FROM idempotency_keys WHERE key LIKE 'key-%'
-         UNION ALL SELECT key FROM operator_idempotency_keys
-         ORDER BY key",
-    )
-    .fetch_all(&database)
-    .await
-    .expect("the keys are read");
-    assert_eq!(
-        keys,
-        ["key-held", "key-held", "key-honoured", "key-honoured"]
-    );
+    let keys: Vec<String> =
+        sqlx::query_scalar("SELECT key FROM idempotency_keys WHERE key LIKE 'key-%' ORDER BY key")
+            .fetch_all(&database)
+            .await
+            .expect("the keys are read");
+    assert_eq!(keys, ["key-held", "key-honoured"]);
     let refused = attempt.item().await;
     assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
     other.view().await;
@@ -109,18 +94,13 @@ fn expired_records_are_deleted_twice_an_hour() {
 async fn an_instance_that_serves_deletes_what_has_expired() {
     let installation = Installation::new().await;
     let database = installation.pool(&DatabaseName::main());
-    // Only 25 hours age a key, and a test waits for no fixed time.
-    sqlx::query(
-        "INSERT INTO operator_idempotency_keys (key, request_hash, resource_id, created_at)
-         VALUES ('key-expired', '\\x00', gen_random_uuid(), now() - interval '25 hours')",
-    )
-    .execute(&database)
-    .await
-    .expect("the key is stored");
+    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = tenant.parse().expect("a tenant identifier");
+    record_key(&database, tenant, "key-expired", "25 hours").await;
     let _server = installation.serve().await;
     let left = poll(
         async || {
-            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM operator_idempotency_keys")
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM idempotency_keys")
                 .fetch_one(&database)
                 .await
                 .expect("the keys are counted")
@@ -142,15 +122,8 @@ async fn the_expired_records_of_a_database_are_deleted_while_another_fails() {
             .create_tenant(&database)
             .parse()
             .expect("a tenant identifier");
-        // Only 25 hours age a key, and a test waits for no fixed time.
-        sqlx::query(
-            "INSERT INTO idempotency_keys (tenant_id, key, request_hash, resource_id, created_at)
-             VALUES ($1, 'key-expired', '\\x00', $1, now() - interval '25 hours')",
-        )
-        .bind(tenant.uuid())
-        .execute(&installation.pool(&database))
-        .await
-        .expect("the key is stored");
+        let pool = installation.pool(&database);
+        record_key(&pool, tenant, "key-expired", "25 hours").await;
         tenants.push(database);
     }
     // The deletion on main waits for the lock until its timeout, and fails.
@@ -180,31 +153,6 @@ async fn an_instance_ahead_of_its_database_deletes_nothing_early() {
     let expired = expiry::expire(&databases).await;
     assert_eq!(expired, Expired::default());
     attempt.view().await;
-}
-
-/// The operator's keys are on main, whose failure keeps no tenant's rows.
-#[tokio::test]
-async fn expired_records_are_deleted_while_the_operator_s_keys_cannot_be() {
-    let installation = Installation::new().await;
-    let tenant: TenantId = installation
-        .create_tenant(&DatabaseName::main())
-        .parse()
-        .expect("a tenant identifier");
-    let database = installation.pool(&DatabaseName::main());
-    // Only 25 hours age a key, and a test waits for no fixed time.
-    sqlx::query(
-        "INSERT INTO idempotency_keys (tenant_id, key, request_hash, resource_id, created_at)
-         VALUES ($1, 'key-expired', '\\x00', $1, now() - interval '25 hours')",
-    )
-    .bind(tenant.uuid())
-    .execute(&database)
-    .await
-    .expect("the key is stored");
-    let held = lock_table(&database, "operator_idempotency_keys").await;
-    let databases = installation.databases().await;
-    let expired = expiry::expire(&databases).await;
-    held.rollback().await.expect("the keys are released");
-    assert_eq!(expired.idempotency_keys, 1);
 }
 
 /// Records `count` events of `tenant`, each `age` old, in `database`, since
