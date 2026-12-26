@@ -5,7 +5,6 @@
 mod adaptive;
 mod attempts;
 mod content;
-mod corpus;
 mod determinism;
 mod navigation;
 mod numbers;

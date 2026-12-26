@@ -10,7 +10,7 @@ How everything held of one candidate, or of a whole organisation, is taken out. 
 
 ## One candidate
 
-`GET /v1/candidate-records/{record}/export` returns a ZIP archive of what is held about a candidate, for the person who asks for a copy. It needs the scope of each part: `candidates:read`, `audit:read`, `examinations:read`, `invigilation:read`, `results:read`, `content:read`, and `marks:read`. The audit trail holds each such export as `candidate.export`:
+`GET /v1/candidate-records/{record}/export` returns a ZIP archive of what is held about a candidate, for the person who asks for a copy. In Indonesia an organisation owes it within 3 × 24 hours of the request, with the trail of what was done to their data ([Law 27 of 2022](https://jdih.komdigi.go.id/produk_hukum/view/id/832/t/undang-undang-nomor-27-tahun-2022), articles 7 and 32). It needs the scope of each part: `candidates:read`, `audit:read`, `examinations:read`, `invigilation:read`, `results:read`, `content:read`, and `marks:read`. The audit trail holds each such export as `candidate.export`:
 
 ```sh
 ani=$(staff "$PROVATIA_PLATFORM_URL/v1/candidate-records?starts_with=2027-0041" | jq --raw-output '.data[0].id')
@@ -164,7 +164,7 @@ The marks each staff member recorded in the last 30 days, such as for their pay.
 
 ```sh
 every /v1/staff-members > /tmp/provatia-staff.jsonl
-every /v1/audit-records "action=mark.record&from=$(jq --null-input --raw-output 'now - 2592000 | floor | todate')" |
+every /v1/audit-records "action=mark.record&from=$(at -2592000)" |
   jq --slurp --slurpfile staff /tmp/provatia-staff.jsonl '($staff | INDEX(.id)) as $staff
     | map(select(.actor | startswith("stf_"))) | group_by(.actor) | map({marker: ($staff[.[0].actor].display_name // .[0].actor), marks: length})'
 ```

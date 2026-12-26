@@ -147,7 +147,7 @@ async fn each_operation_is_refused_a_credential_with_every_scope_but_its_own() {
     }
 }
 
-/// What a closed examination asks for in place of `examinations:write`, as
+/// What a closed examination asks for in place of the scope before, as
 /// `records:delete` for its deletion, no other scope stands for.
 #[tokio::test]
 async fn each_operation_by_state_is_refused_on_a_closed_examination_without_its_scope() {
