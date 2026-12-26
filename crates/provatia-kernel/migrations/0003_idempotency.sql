@@ -1,7 +1,7 @@
 -- Idempotency keys: the key of each of a tenant's requests that create or
--- act on a resource, and of each such request of the operator, with the
--- request's hash and the resource, as `src/api/idempotency.rs` claims them,
--- and the version of a content object that the request stored.
+-- act on a resource, with the request's hash and the resource, as
+-- `src/api/idempotency.rs` claims them, and the version of a content object
+-- that the request stored.
 
 CREATE TABLE idempotency_keys (
     tenant_id    uuid        NOT NULL REFERENCES tenants (tenant_id),
@@ -29,17 +29,3 @@ CREATE POLICY tenant_isolation ON idempotency_keys
 -- only once the key is claimed.
 GRANT SELECT, INSERT, UPDATE (request_hash, resource_id, version, created_at), DELETE
     ON idempotency_keys TO provatia_tenant;
-
--- The operator's keys, apart from every tenant's. Only the database named
--- main uses it.
-CREATE TABLE operator_idempotency_keys (
-    key          text        PRIMARY KEY,
-    request_hash bytea       NOT NULL,
-    resource_id  uuid        NOT NULL,
-    created_at   timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE INDEX operator_idempotency_keys_created_at ON operator_idempotency_keys (created_at);
-
-GRANT SELECT, INSERT, UPDATE (request_hash, resource_id, created_at), DELETE
-    ON operator_idempotency_keys TO provatia_directory;

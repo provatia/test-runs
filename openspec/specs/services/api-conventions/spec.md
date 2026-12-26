@@ -263,7 +263,7 @@ The entity tag of a resource SHALL change when a member that a conditional reque
 - **THEN** its answer's `ETag` is the one a `GET` of the examination then answers with, and a second `PATCH` with it as `If-Match` is carried out
 
 ### Requirement: Idempotency keys
-Every `POST` of the kernel's management and operator endpoints but the export, and of the assessment platform's staff endpoints but those of "Requests that take no key" in `specs/platform/api-conventions`, SHALL accept an `Idempotency-Key` header of 1 to 255 visible ASCII characters and refuse any other with 422. Keys SHALL be kept apart for each tenant, each organisation, and the operator. A `PUT`, a `PATCH`, and a `DELETE` take none, since each names the state it leaves.
+Every `POST` of the kernel's management endpoints but the export, and of the assessment platform's staff endpoints but those of "Requests that take no key" in `specs/platform/api-conventions`, SHALL accept an `Idempotency-Key` header of 1 to 255 visible ASCII characters and refuse any other with 422. Keys SHALL be kept apart for each tenant and each organisation. A `PUT`, a `PATCH`, and a `DELETE` take none, since each names the state it leaves.
 
 #### Scenario: Idempotency key with a space
 - **WHEN** a client creates an item with the idempotency key `create red planet`
@@ -281,8 +281,8 @@ A repeat of a creation with the same key and body SHALL create nothing and retur
 - **THEN** the kernel returns the delivery created by the first request and creates no second delivery
 
 #### Scenario: Repeated issue of a secret
-- **WHEN** an operator repeats a request that issues an API credential, or an administrator the creation of a staff member, with the same idempotency key and body
-- **THEN** the same credential is returned without its secret, or the same staff member without an invitation link, and no second one exists
+- **WHEN** an administrator repeats the creation of a staff member with the same idempotency key and body
+- **THEN** the same staff member is returned without an invitation link, and no second one exists
 
 #### Scenario: Repeated attempt start
 - **WHEN** a client repeats an attempt-starting request with the same idempotency key and body

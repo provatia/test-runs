@@ -7,11 +7,11 @@ Defines what the kernel's HTTP API states beside the rules of both APIs (`specs/
 ## Requirements
 
 ### Requirement: Kinds of endpoint
-Every endpoint of the HTTP API SHALL be of one of three kinds, each accepting only its own credential: a management endpoint, an API credential; a candidate endpoint, a candidate session token; an operator endpoint, the operator credential. The exceptions are the asset route, authorised by the signed grant in its path, and the published API description and the health endpoints, `/health/live` and `/health/ready` of `specs/services/operations` "Health reporting", which need none.
+Every endpoint of the HTTP API SHALL be of one of two kinds, each accepting only its own credential: a management endpoint, an API credential; a candidate endpoint, a candidate session token. The exceptions are the asset route, authorised by the signed grant in its path, and the published API description and the health endpoints, `/health/live` and `/health/ready` of `specs/services/operations` "Health reporting", which need none.
 
 #### Scenario: Credential of each endpoint in the description
 - **WHEN** the security requirement of every operation in the published API description is read
-- **THEN** each operation other than the asset route and the description itself names exactly one of the API credential, the candidate session token, and the operator credential, and neither `/health/live` nor `/health/ready` is described
+- **THEN** each operation other than the asset route and the description itself names either the API credential or the candidate session token, and neither `/health/live` nor `/health/ready` is described
 
 ### Requirement: Length of a text
 The kernel SHALL refuse with 422 and the code `invalid_request`, naming the member, a text of a request that names or identifies something, such as a title, a candidate identifier, an environment identifier, a save identifier, or a scorer identifier, when it is empty or longer than 255 characters.

@@ -24,7 +24,7 @@ use crate::api::problem::{ApiError, Problem};
 use crate::attempts::candidate::authentication::CANDIDATE_SESSION_TOKEN_SCHEME;
 use crate::id::FileId;
 use crate::instance::Instance;
-use crate::tenancy::authentication::{API_CREDENTIAL_SCHEME, OPERATOR_CREDENTIAL_SCHEME};
+use crate::tenancy::authentication::API_CREDENTIAL_SCHEME;
 use crate::{asset_urls, attempts, content, deliveries, events, tenancy};
 
 /// The OpenAPI description of the HTTP API, as pretty-printed JSON.
@@ -75,25 +75,20 @@ fn router_and_description() -> (Router<Instance>, Description) {
         (name = "results", description = "The results of completed attempts"),
         (name = "events", description = "The ordered log of what changed"),
         (name = "candidate", description = "A candidate's requests in an attempt, authenticated by a candidate session token"),
-        (name = "operator", description = "Tenants and their API credentials, managed with the operator credential"),
         (name = "credential", description = "The API credential of a request, as its client reads it"),
         (name = "description", description = "This description of the API")
     )
 )]
 struct Api;
 
-/// Adds the security schemes of API credentials, of candidate session
-/// tokens, and of the operator credential.
+/// Adds the security schemes of API credentials and of candidate session
+/// tokens.
 struct SecuritySchemes;
 
 impl Modify for SecuritySchemes {
     fn modify(&self, description: &mut Description) {
         let components = description.components.get_or_insert_default();
-        for scheme in [
-            API_CREDENTIAL_SCHEME,
-            CANDIDATE_SESSION_TOKEN_SCHEME,
-            OPERATOR_CREDENTIAL_SCHEME,
-        ] {
+        for scheme in [API_CREDENTIAL_SCHEME, CANDIDATE_SESSION_TOKEN_SCHEME] {
             let bearer = Http::new(HttpAuthScheme::Bearer);
             components.add_security_scheme(scheme, SecurityScheme::Http(bearer));
         }
@@ -136,14 +131,6 @@ fn endpoints() -> OpenApiRouter<Instance> {
         .routes(routes!(attempts::management::corrected_content::list))
         .routes(routes!(attempts::management::annulment::get))
         .routes(routes!(attempts::management::erasure::erase))
-        .routes(routes!(
-            tenancy::tenants::list_tenants,
-            tenancy::tenants::create_tenant
-        ))
-        .routes(routes!(
-            tenancy::credentials::list_credentials,
-            tenancy::credentials::issue_credential
-        ))
         .routes(routes!(deliveries::close))
         .routes(routes!(attempts::management::observation::get))
         .routes(routes!(attempts::management::interventions::suspend))
@@ -164,13 +151,7 @@ fn endpoints() -> OpenApiRouter<Instance> {
         .routes(routes!(attempts::management::result::answers::get))
         .routes(routes!(attempts::management::files::download))
         .routes(routes!(events::list))
-        .routes(routes!(tenancy::tenants::get_tenant))
-        .routes(routes!(tenancy::tenants::suspend_tenant))
-        .routes(routes!(tenancy::tenants::reinstate_tenant))
-        .routes(routes!(tenancy::usage::get_tenant_usage))
-        .routes(routes!(tenancy::credentials::get_credential))
         .routes(routes!(tenancy::credentials::get_request_credential))
-        .routes(routes!(tenancy::credentials::revoke_credential))
         .routes(routes!(openapi_document))
         .route_layer(middleware::from_fn(end_silence))
         .route_layer(middleware::from_fn(refuse_invalid_query::<ApiError>))

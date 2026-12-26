@@ -4,6 +4,7 @@
  */
 import type { ExaminationInFull, StaffMember } from "@provatia/platform-client";
 
+import { byName } from "../../../language/by-name.ts";
 import type { Language } from "../../../locales/locale.ts";
 import { shownClock, shownDay, shownWindow } from "../../../time/shown.ts";
 
@@ -89,6 +90,7 @@ export function assignedToWhole(
 export function roomsOf(
   examination: ExaminationInFull,
   members: readonly StaffMember[],
+  language: Language,
 ): readonly Room[] {
   const { id, rooms, room_hours: hours = [] } = examination;
   const watching = members.filter(watches);
@@ -102,7 +104,7 @@ export function roomsOf(
     ...hours.map(({ room }) => room),
     ...assigned,
   ]);
-  return [...names]
+  return byName([...names], (name) => name, language)
     .map((name) => {
       const { opens_at, closes_at } = hoursOf(examination, name);
       return {
@@ -114,9 +116,7 @@ export function roomsOf(
       };
     })
     .toSorted(
-      (one, other) =>
-        Date.parse(one.opens_at) - Date.parse(other.opens_at) ||
-        one.name.localeCompare(other.name, undefined, { numeric: true }),
+      (one, other) => Date.parse(one.opens_at) - Date.parse(other.opens_at),
     );
 }
 
@@ -129,7 +129,7 @@ export function roomChoices(
   language: Language,
 ): readonly { readonly name: string; readonly label: string }[] {
   const haveHours = (examination.room_hours ?? []).length > 0;
-  return roomsOf(examination, []).map((room) => ({
+  return roomsOf(examination, [], language).map((room) => ({
     name: room.name,
     label: haveHours
       ? `${room.name}: ${shownHours(room, examination, language)}`

@@ -133,6 +133,23 @@ test("the item bank shows the kinds and the topic of each question, and narrows 
   ]);
 });
 
+test("the topics to choose from stand by their names, a number in one by its value", async () => {
+  answerRequests((path) =>
+    path === "/v1/topics"
+      ? {
+          data: ["Chapter 10", "Chapter 2", "algebra"].map((topic) => ({
+            topic,
+          })),
+        }
+      : listed(path),
+  );
+  const { host } = showScreen(<ItemBank />);
+  const field = await fieldOf(host, words.topic);
+  expect(
+    [...field.querySelectorAll("option")].map(({ textContent }) => textContent),
+  ).toEqual([words.everyTopic, "algebra", "Chapter 2", "Chapter 10"]);
+});
+
 test("a topic is not offered while no question has one", async () => {
   answerRequests((path) =>
     path === "/v1/topics" ? { data: [] } : listed(path),

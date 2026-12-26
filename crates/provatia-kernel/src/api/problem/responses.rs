@@ -17,10 +17,6 @@ const TEMPORARILY_UNAVAILABLE: &str = "The kernel did not record within 15 minut
     request stored, the database or the object store did not answer in time, or the instance was \
     at work on other content for 10 seconds; the request may be repeated: \
     `temporarily_unavailable`";
-/// The description of the 503 response of every endpoint that takes the
-/// operator credential.
-const DATABASE_UNAVAILABLE: &str =
-    "The database did not answer in time; the request may be repeated: `temporarily_unavailable`";
 /// The problem responses of every endpoint that takes an API credential:
 /// 401, 403, 500, and 503.
 #[derive(Debug)]
@@ -84,21 +80,6 @@ impl IntoResponses for BreakProblems {
              `candidate_session_token`",
         )]);
         responses
-    }
-}
-
-/// The problem responses of every endpoint that takes the operator
-/// credential: 401, 500, and 503.
-#[derive(Debug)]
-pub(crate) struct OperatorCredentialProblems;
-
-impl IntoResponses for OperatorCredentialProblems {
-    fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
-        BTreeMap::from([
-            unauthenticated("Not the operator credential: `unauthenticated`"),
-            described(StatusCode::INTERNAL_SERVER_ERROR, INTERNAL_ERROR),
-            unavailable(DATABASE_UNAVAILABLE),
-        ])
     }
 }
 

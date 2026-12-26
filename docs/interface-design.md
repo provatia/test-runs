@@ -106,6 +106,7 @@ flowchart LR
 | What is there did not load | Say that, and never that it is not there, and give the button that loads it again where it would stand: "Photo not loaded", "Try again" |
 | What is to be printed did not load | Say before the print how many pages lack what, and let whoever prints it load it again or print anyway |
 | A list is long | Show the rows that need someone, and a search for the rest |
+| Things are looked for by name | Read their list whole and order it with `byName`, which counts the numbers in names by their value: "X-2" stands before "X-10". Lists that grow without end, as those of candidates and questions, are read a page at a time in the order in which things were made, and have a search |
 | Nothing is there | Say so, and give the button that changes it |
 | Something is refused | Keep what was entered, and say what to change, beside the field, whose `aria-describedby` names it. A screen reader says it as it comes, also where the focus is in the field already |
 | A key would be faster | Give one, and show it on the button |
