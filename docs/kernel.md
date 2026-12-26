@@ -136,7 +136,7 @@ No request of a candidate reads more as its delivery, its tenant, or the install
 | Content list, topics | The page, through an index of the order, the kind, the topic, and the identifiers named; with `title`, `interactions`, or `interactions_except`, those of the kind and the topic in order until the page is full, 1,900 pages for a title that only one of 100,000 holds | The page |
 | What refers to a content object | The test versions that pin it, those before the latest included, and the items and sections that refer to it | The page |
 | Deliveries of an item | The test versions that pin it, and the deliveries of each | The page |
-| Description of a test | `n`, their documents 256 KiB at a time | What is described of each item, its section documents, and one item |
+| Description of a test | `n`, their documents 8 MiB at a time, as they are once read | What is described of each item, its section documents, and those 8 MiB |
 | Deletion of content that is referenced, which is refused | Those of the deliveries and test versions that reference it, which `detail` counts | The same |
 | Import, export | The rows of the package's files; for an export, also the manifest of each import they came from, 8 MiB at a time | The archive, and the files read or stored at once; for an export, also one of those manifests |
 | What was corrected since a delivery | `n`, and the latest version of each item and of the test | The documents of the test, and of the items on the page |
@@ -144,6 +144,7 @@ No request of a candidate reads more as its delivery, its tenant, or the install
 | Rescoring, its request | The completed attempts of the delivery, counted in one index | The content of the test |
 | Rescoring, erasure, and deletion of a delivery, in the background | Those of the attempts, 10 at a time | Constant, or the content of the test |
 | The count of attempts in progress, every 5 seconds | Those not completed, through an index of them alone | Constant |
+| Events of some types | Those after the position until the page is full, at most 10,000: an index of the types would spare them, and each event recorded would pay for it | The page |
 | Event lag, every 5 seconds | The positions the credentials of each tenant read, and one event of each tenant: the one work of an idle installation that grows with its tenants, since the gauge says which of them is not read | The tenants whose log is read |
 | Use of a tenant, which its operator asks for | The starts of the month in an index of them alone, and the tenant's assets, documents, and candidate files, none of which the answer holds: a count kept at each start would have all who start at once wait for one row | Constant |
 | Deletion of expired records, every 30 minutes | Those that expired, and one event when none did | Constant |

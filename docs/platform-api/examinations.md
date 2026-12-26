@@ -16,7 +16,7 @@ stateDiagram-v2
 
 ## Creating an examination
 
-`POST /v1/examinations`, with `examinations:write`, creates an examination as a `draft`. A member that is refused is named in the answer, 422 with `invalid_request`:
+`POST /v1/examinations`, with `examinations:write`, creates an examination as a `draft`. An invigilator or a coordinator who creates one, and is no administrator, is [assigned](staff.md#assignments) to the whole of it. A member that is refused is named in the answer, 422 with `invalid_request`:
 
 | Member | Values | When omitted | Also refused |
 |---|---|---|---|
@@ -92,7 +92,7 @@ resit=$(jq --raw-output '.id' <<<"$resit")
 | Member | Holds |
 |---|---|
 | `entries` | How many of its entries are not withdrawn, in the rooms of the reader's [assignments](staff.md#assignments) |
-| `entries_absent` | How many of those are of candidates who never entered their access code |
+| `entries_absent` | How many of those are `absent`: their candidates have not entered their access code, or made no attempt before their admission ended |
 | `test_title` | The title of the version of its test; absent when the kernel does not give it within 1 second |
 | `first_released_at` | When its first result was released: from then on what its candidates read, its cohort scores, and its rank do not change |
 

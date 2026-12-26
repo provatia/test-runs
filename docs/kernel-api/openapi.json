@@ -6385,7 +6385,7 @@
           "content"
         ],
         "summary": "Describe a version of a content object",
-        "description": "What the version declares and uses, read without executing it: its outcome variables with their declared ranges, the interactions of an item or of the items a test pins or a section document refers to, the adaptive sections with the CAT engine each references, those of the section documents a test pins included, the features of the QTI 3 Conformance Certification Guide it uses, and its uses of elements whose behaviour QTI leaves to a vendor.",
+        "description": "What the version declares and uses, read without executing it: its outcome variables with their declared ranges, the interactions of an item or of the items a test pins or a section document refers to, the adaptive sections with the CAT engine each references, those of the section documents a test pins included, the features of the QTI 3 Conformance Certification Guide it uses, and its uses of elements whose behaviour QTI leaves to a vendor, with the first of each document that a test pins or a section document refers to.",
         "operationId": "describe_content_version",
         "parameters": [
           {
@@ -8997,7 +8997,7 @@
           "events"
         ],
         "summary": "Read the event log",
-        "description": "The tenant's events after a position, in the order they were recorded, none omitted. An event is kept for 90 days. With `wait`, a read that finds no later event stays open until one is recorded or the wait elapses.",
+        "description": "The tenant's events after a position, in the order they were recorded, none omitted. An event is kept for 90 days. With `types`, a read examines at most 10,000 events, and may return none while events of those types follow further on: only the position given, answered again, says that the log ends there. With `wait`, a read that finds no later event goes on to the log's end, and stays open until one is recorded or the wait elapses.",
         "operationId": "list_events",
         "parameters": [
           {
@@ -12115,7 +12115,7 @@
             "items": {
               "$ref": "#/components/schemas/RemainingTime"
             },
-            "description": "The time left in each active timed unit, in the order and with the\ntitles the candidate is told them, a section whose `visible` is false\nincluded, since time is granted to any unit."
+            "description": "The time left in each active timed unit, in the order the candidate is\ntold them, with the title of an item and a section whose `visible` is\nfalse, of which the candidate is not told, since time is granted to any\nunit."
           },
           "state": {
             "$ref": "#/components/schemas/AttemptState"
@@ -12693,7 +12693,7 @@
             "items": {
               "$ref": "#/components/schemas/VendorExtensionDescription"
             },
-            "description": "Each use in its document of an element whose behaviour QTI leaves to\na vendor, in document order."
+            "description": "Each use in its document of an element whose behaviour QTI leaves to\na vendor, in document order, and then the first in each item and\nsection document that a test version pins, or that a section\ndocument's references name, in the order of their paths. No test that\nleads to one is delivered."
           }
         }
       },
@@ -13576,7 +13576,7 @@
           },
           "position": {
             "type": "string",
-            "description": "The position to read after next, that of the last event the read\nexamined: the last returned when the read returns its `limit`, and\notherwise the last visible event, whether or not its type was asked\nfor."
+            "description": "The position to read after next, that of the last event the read\nexamined: the last returned when the read returns its `limit`, and\notherwise the last visible event, or, with `types`, the 10,000th after\n`after` when more follow, whether or not its type was asked for. It is\n`after` itself when no visible event follows that."
           }
         }
       },
@@ -15101,7 +15101,7 @@
           },
           "markup": {
             "type": "string",
-            "description": "The stimulus as QTI XML, without its catalogs, each asset reference\nreplaced by a path-absolute asset URL, which the player resolves\nagainst the kernel's origin."
+            "description": "The stimulus as QTI XML, its title, which may tell the answer, left\nempty, without its catalogs, and each asset reference replaced by a\npath-absolute asset URL, which the player resolves against the\nkernel's origin."
           }
         }
       },
@@ -15394,7 +15394,7 @@
           },
           "title": {
             "type": "string",
-            "description": "The unit's title: the test's, the test part's where it declares one,\nthe section's, and for an item reference that of the item it\nreferences."
+            "description": "The unit's title: the test's, the test part's where it declares one,\nthe section's, and for an item reference that of the item it\nreferences, which the candidate is not told, since it may tell the\nanswer."
           },
           "unit": {
             "$ref": "#/components/schemas/TimedUnitKind",
@@ -16722,6 +16722,8 @@
         "description": "A use of an element whose behaviour QTI leaves to a vendor.",
         "required": [
           "kind",
+          "path",
+          "title",
           "line",
           "column"
         ],
@@ -16737,8 +16739,16 @@
           },
           "line": {
             "type": "integer",
-            "description": "The line it is at, counted from 1.",
+            "description": "The line it is at in that document, counted from 1.",
             "minimum": 0
+          },
+          "path": {
+            "type": "string",
+            "description": "The path within the root of the document that holds it."
+          },
+          "title": {
+            "type": "string",
+            "description": "The title of that document."
           }
         }
       },
