@@ -117,6 +117,14 @@ export function absentEntry(name: string, of: Partial<Entry> = {}): Entry {
   };
 }
 
+/** The access code `code` of an entry just added, with its link. */
+export function issued(code: string): Pick<Entry, "access_code" | "entry_url"> {
+  return {
+    access_code: code,
+    entry_url: `https://platform.example/candidate/#${code}`,
+  };
+}
+
 /** A refusal of the status `status`, for the fields of `errors`. */
 export function refusal(
   status: number,
