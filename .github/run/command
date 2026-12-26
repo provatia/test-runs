@@ -1,0 +1,1 @@
+cargo test --locked --no-fail-fast -p provatia-platform --test against_kernel -- a_released_cohort_score_stays_when a_mark_stands_once_a_candidate_has a_change_of_the_comment_alone an_adjudicator_reads_the_two
