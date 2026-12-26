@@ -720,7 +720,7 @@ fn re_evaluation_keeps_what_the_session_was_set_up_with_and_the_version_declares
 }
 
 #[test]
-fn re_evaluation_keeps_the_outcome_of_an_engine_only_when_the_version_declares_it_alike() {
+fn re_evaluation_keeps_the_outcome_of_an_engine_only_when_the_version_takes_it() {
     let content = support::test("adaptive-section/item-outcomes");
     let weight = Identifier::from_static("WEIGHT");
     let q1 = support::key("Q1");
@@ -751,6 +751,10 @@ fn re_evaluation_keeps_the_outcome_of_an_engine_only_when_the_version_declares_i
     assert!(authored.contains(declared), "{authored}");
     for (now, kept) in [
         (declared, Some(engine)),
+        (
+            r#"base-type="float" external-scored="externalMachine" normal-maximum="2""#,
+            None,
+        ),
         (r#"base-type="float""#, None),
         (
             r#"base-type="integer" external-scored="externalMachine""#,

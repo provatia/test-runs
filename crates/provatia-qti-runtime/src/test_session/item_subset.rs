@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 use std::cell::Cell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::expression::ItemSubset;
 use provatia_qti::{
@@ -13,7 +13,7 @@ use provatia_qti::{
 };
 
 use super::{Place, TestContent, TestSession};
-use crate::expression::{Count, ItemSubsetExpression, Number};
+use crate::expression::{Count, ItemSubsetExpression, Number, finite};
 use crate::item_session::ItemSession;
 
 /// The value of `expression` over the items of `session`, a session of
@@ -65,15 +65,24 @@ pub(super) fn weight_of(place: &Place, weight: &Identifier) -> f64 {
 }
 
 /// `value` multiplied by `weight` when it is a single integer or float, the
-/// product a float; any other value is left as it is (section 7.47.2).
+/// product a float, NULL when it is not finite (interpretation INT-033); any
+/// other value is left as it is (section 7.47.2).
 pub(super) fn weighted(value: VariableValue, weight: f64) -> VariableValue {
     match Number::of(&value) {
-        Some(number) => VariableValue::Single(Single::Float(decimal::product(&[
-            number.as_float(),
-            weight,
-        ]))),
+        Some(number) => finite(decimal::product(&[number.as_float(), weight])),
         None => value,
     }
+}
+
+/// The singles `values`, or `None` when one is NULL, which would be missing
+/// from the container unseen (interpretation INT-033).
+fn singles(values: impl Iterator<Item = VariableValue>) -> Option<Vec<Single>> {
+    values
+        .map(|value| match value {
+            VariableValue::Single(single) => Some(single),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The variable of the item of `place` that a test names `variable`, as
@@ -130,32 +139,38 @@ fn categories(categories: Option<&Identifiers>) -> Option<BTreeSet<&Identifier>>
 /// which is `annulled` for the candidate, so that any answer is right.
 fn counts(count: Count, item: &ItemSession, place: &Place, annulled: bool) -> bool {
     let attempted = item.num_attempts() > 0;
+    let submission = item.submission().filter(|_| attempted);
+    let correct = || submission.and_then(|responses| correctness(item, place, responses));
     match count {
         Count::Selected => true,
         Count::Presented => attempted,
-        Count::Responded => attempted && item.responded(&place.item),
-        Count::Correct => annulled || correctness(item, place) == Some(true),
-        Count::Incorrect => attempted && !annulled && correctness(item, place) == Some(false),
+        Count::Responded => {
+            submission.is_some_and(|responses| item.responds(&place.item, responses))
+        }
+        Count::Correct => annulled || correct() == Some(true),
+        Count::Incorrect => !annulled && correct() == Some(false),
     }
 }
 
-/// Whether every response variable of the item of `place`, whose session
-/// is `item`, matches its correct response, or `None` when one has no
+/// Whether each of `responses`, submitted in the session `item` of the item
+/// of `place`, matches its correct response, or `None` when one has no
 /// correct response or the item declares none, which leaves the item out
 /// of a count of correct and incorrect items (sections 2.11.2.1 and
 /// 2.11.2.2, and interpretation INT-080).
-fn correctness(item: &ItemSession, place: &Place) -> Option<bool> {
-    place.item.response_identifiers().next()?;
-    let mut correct = true;
-    for response in place.item.response_identifiers() {
+fn correctness(
+    item: &ItemSession,
+    place: &Place,
+    responses: &BTreeMap<Identifier, VariableValue>,
+) -> Option<bool> {
+    let mut correct = None;
+    for (response, given) in responses {
         let expected = item.correct_response(&place.item, response);
         if expected.is_null() {
             return None;
         }
-        let given = item.submitted(response);
-        correct &= given.matches(&expected) == Some(true);
+        correct = Some(correct != Some(false) && given.matches(&expected) == Some(true));
     }
-    Some(correct)
+    correct
 }
 
 /// `qti-outcome-maximum` or, unless `maximum`, `qti-outcome-minimum`: the
@@ -188,13 +203,16 @@ fn bounds(
         match bound {
             Some(bound) => {
                 let factor = weight.map_or(1.0, |weight| weight_of(place, weight));
-                bounds.push(Single::Float(decimal::product(&[*bound.value(), factor])));
+                let bound = VariableValue::Single(Single::Float(*bound.value()));
+                bounds.push(weighted(bound, factor));
             }
             None if maximum => return VariableValue::Null,
             None => {}
         }
     }
-    VariableValue::Multiple(bounds).normalized()
+    singles(bounds.into_iter()).map_or(VariableValue::Null, |bounds| {
+        VariableValue::Multiple(bounds).normalized()
+    })
 }
 
 /// `qti-test-variables`: the single, non-NULL values of `variable` in the
@@ -212,34 +230,27 @@ fn values(
     base_type: Option<BaseType>,
     reads_unsettled: &Cell<bool>,
 ) -> VariableValue {
-    let mut values: Vec<Single> = selected(session, content, items)
-        .filter_map(|(_, item, place)| {
-            let variable = mapped(place, variable);
-            if item.unsettled_outcomes(&place.item).contains(variable) {
-                reads_unsettled.set(true);
-            }
-            let VariableValue::Single(single) = item.submitted(variable) else {
-                return None;
-            };
-            let wanted = match base_type {
-                Some(wanted) => single.base_type() == wanted,
-                None => Number::of_single(&single).is_some(),
-            };
-            if !wanted {
-                return None;
-            }
-            Some(match weight {
-                Some(weight) => match weighted(
-                    VariableValue::Single(single.clone()),
-                    weight_of(place, weight),
-                ) {
-                    VariableValue::Single(weighted) => weighted,
-                    _ => single,
-                },
-                None => single,
-            })
+    let values = selected(session, content, items).filter_map(|(_, item, place)| {
+        let variable = mapped(place, variable);
+        if item.unsettled_outcomes(&place.item).contains(variable) {
+            reads_unsettled.set(true);
+        }
+        let value = item.submitted(variable);
+        let VariableValue::Single(single) = &value else {
+            return None;
+        };
+        let wanted = match base_type {
+            Some(wanted) => single.base_type() == wanted,
+            None => Number::of_single(single).is_some(),
+        };
+        wanted.then(|| match weight {
+            Some(weight) => weighted(value, weight_of(place, weight)),
+            None => value,
         })
-        .collect();
+    });
+    let Some(mut values) = singles(values) else {
+        return VariableValue::Null;
+    };
     if values.iter().any(|value| matches!(value, Single::Float(_))) {
         for value in &mut values {
             if let Some(number @ Number::Integer(_)) = Number::of_single(value) {

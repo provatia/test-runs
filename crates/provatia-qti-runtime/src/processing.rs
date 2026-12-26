@@ -234,6 +234,14 @@ pub(crate) fn set_outcome(
     }
 }
 
+/// Whether `value`, which a CAT engine reports for the outcome of
+/// `declaration`, is a score of it: neither NULL nor a value that no external
+/// scorer can give ([`OutcomeDeclaration::out_of_range`]). An outcome that
+/// nothing declares takes any (interpretation INT-155).
+pub(crate) fn is_score(declaration: Option<&OutcomeDeclaration>, value: &VariableValue) -> bool {
+    declaration.is_none_or(|it| !value.is_null() && it.out_of_range(value).is_none())
+}
+
 #[cfg(test)]
 mod tests {
     use provatia_qti::AssessmentItem;

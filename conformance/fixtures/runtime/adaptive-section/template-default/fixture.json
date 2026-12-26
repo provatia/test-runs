@@ -1,0 +1,63 @@
+{
+  "title": "The template default of the first item of a stage reads what outcome processing computes of the outcomes that come with the stage, and that of the second reads the outcome that came for the item, which holds it still once the candidate is there",
+  "sources": [
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.3.2 CAT Engine Result Reports",
+      "quote": "Subsequent processing in the delivery engine, such as response processing, outcome processing, template processing, template default processing, printed variable and parameter substitution, precondition and branch rule evaluation, and feedback show/hide processing may refer to the outcome variables reported by the CAT engine."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.152 TemplateDefault Class Description",
+      "quote": "The default value of a template variable in an item can be overridden based on the test context in which the template is instantiated."
+    }
+  ],
+  "scenarios": [
+    "qti/test-processing#Template default of an item of a stage",
+    "qti/test-processing#Outcome of an item with a template default"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "stage",
+        "section": "A",
+        "items": ["Q1", "Q2"],
+        "outcomes": { "THETA": { "base": { "float": 1.5 } } },
+        "itemOutcomes": { "Q2": { "EXPOSURE": { "base": { "float": 0.2 } } } }
+      },
+      "expect": {
+        "test": {
+          "variables": { "SCALED": { "base": { "float": 11.5 } } },
+          "items": {
+            "Q1": { "variables": { "START": { "base": { "float": 11.5 } } } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "navigate", "target": "next" },
+      "expect": {
+        "test": {
+          "position": { "testPart": "P1", "item": "Q2" },
+          "items": {
+            "Q2": {
+              "variables": {
+                "START": { "base": { "float": 0.2 } },
+                "EXPOSURE": { "base": { "float": 0.2 } }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

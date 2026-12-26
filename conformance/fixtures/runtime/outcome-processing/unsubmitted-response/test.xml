@@ -3,6 +3,10 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="outcome-processing-unsubmitted-response" title="Test">
   <qti-outcome-declaration identifier="CORRECT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="INCORRECT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="RESPONDED" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="PRESENTED" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="ATTEMPTS" cardinality="single" base-type="integer"/>
   <qti-outcome-declaration identifier="FIRST" cardinality="single" base-type="identifier">
     <qti-default-value>
       <qti-value>unset</qti-value>
@@ -21,6 +25,18 @@
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="CORRECT">
       <qti-number-correct/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INCORRECT">
+      <qti-number-incorrect/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RESPONDED">
+      <qti-number-responded/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PRESENTED">
+      <qti-number-presented/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ATTEMPTS">
+      <qti-variable identifier="I1.numAttempts"/>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="FIRST">
       <qti-variable identifier="I1.RESPONSE"/>

@@ -189,12 +189,11 @@ async fn the_item_instances_are_stored_with_the_plan_and_not_in_the_record() {
             "context",
             "given",
             "outcomes",
+            "phase",
             "planLength",
             "position",
             "processed",
             "random",
-            "state",
-            "suspended",
             "testDurationMilliseconds",
             "testGrantedMilliseconds",
             "testPart"

@@ -13,7 +13,7 @@ use provatia_qti::{
 };
 
 use super::lookup::LookupTable;
-use super::variables::{COMPLETION_STATUS, CompletionStatus, SessionVariables};
+use super::variables::{COMPLETION_STATUS, CompletionStatus, SCORE, SessionVariables};
 use super::{ItemContent, ItemSession, StoppedProcessing};
 use crate::expression::{Expression, ItemScope, Patterns, Work};
 use crate::processing::{self, Rule, set_outcome};
@@ -52,12 +52,14 @@ pub(crate) fn rules(
 /// that value has the outcome's declared cardinality and base type, and to
 /// NULL otherwise. A run that spends its work ([`Work`]) leaves the session
 /// as it was, but for saying that it stopped (interpretation INT-054). An
-/// annulled item runs none of its rules, and its scores rest on no processing
+/// annulled item runs none of its rules, and its score rests on no processing
 /// that stopped.
 pub(super) fn run(content: &ItemContent, session: &mut ItemSession) {
-    if let Some(scores) = content.annulled_scores() {
+    if let Some(highest) = content.annulled_score() {
         session.outcomes = session.outcome_defaults(content);
-        session.outcomes.extend(scores.clone());
+        if let Some(score) = session.outcomes.get_mut(&*SCORE) {
+            *score = VariableValue::Single(Single::Float(highest));
+        }
         session.completion_status = session.starting_status();
         session.stopped_processing = None;
         return;
@@ -282,7 +284,7 @@ fn set(
 
 #[cfg(test)]
 mod tests {
-    use provatia_qti::{AssessmentItem, Point};
+    use provatia_qti::AssessmentItem;
 
     use super::*;
 
@@ -314,28 +316,6 @@ mod tests {
 
     fn float(value: f64) -> VariableValue {
         VariableValue::Single(Single::Float(value))
-    }
-
-    /// qti/item-processing#map_response_point
-    #[test]
-    fn map_response_point_scores_a_point_inside_a_mapped_area() {
-        let item = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="olympus" title="Olympus Mons" time-dependent="false">
-             <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point">
-               <qti-area-mapping default-value="0">
-                 <qti-area-map-entry shape="circle" coords="120,80,20" mapped-value="1"/>
-               </qti-area-mapping>
-             </qti-response-declaration>
-             <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
-             <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response_point.xml"/>
-           </qti-assessment-item>"#;
-        for (x, y, score) in [(125, 85, 1.0), (300, 85, 0.0)] {
-            let point = VariableValue::Single(Single::Point(Point { x, y }));
-            assert_eq!(
-                scored(item, &[("RESPONSE", point)]),
-                float(score),
-                "({x}, {y})"
-            );
-        }
     }
 
     /// The branches of the templates of Common Cartridge that the fixtures

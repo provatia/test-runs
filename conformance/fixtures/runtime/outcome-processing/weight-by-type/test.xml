@@ -6,11 +6,15 @@
   <qti-outcome-declaration identifier="DOUBLED" cardinality="single" base-type="float"/>
   <qti-outcome-declaration identifier="UNWEIGHTED" cardinality="single" base-type="float"/>
   <qti-outcome-declaration identifier="ANSWER" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="TOO_LARGE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="ONE_TOO_LARGE" cardinality="multiple" base-type="float"/>
+  <qti-outcome-declaration identifier="MAXIMUM_TOO_LARGE" cardinality="multiple" base-type="float"/>
   <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="individual">
     <qti-assessment-section identifier="S1" title="S1" visible="true">
       <qti-assessment-item-ref identifier="I1" href="item.xml">
         <qti-weight identifier="W" value="0.5"/>
         <qti-weight identifier="TWICE" value="2"/>
+        <qti-weight identifier="VAST" value="1e308"/>
       </qti-assessment-item-ref>
     </qti-assessment-section>
   </qti-test-part>
@@ -26,6 +30,15 @@
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="ANSWER">
       <qti-variable identifier="I1.RESPONSE" weight-identifier="W"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="TOO_LARGE">
+      <qti-variable identifier="I1.MARKS" weight-identifier="VAST"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ONE_TOO_LARGE">
+      <qti-test-variables variable-identifier="MARKS" weight-identifier="VAST"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MAXIMUM_TOO_LARGE">
+      <qti-outcome-maximum outcome-identifier="MARKS" weight-identifier="VAST"/>
     </qti-set-outcome-value>
   </qti-outcome-processing>
 </qti-assessment-test>

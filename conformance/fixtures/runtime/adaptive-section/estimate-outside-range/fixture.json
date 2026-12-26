@@ -1,0 +1,110 @@
+{
+  "title": "An outcome of the test and one of an item that a CAT engine reports with a value outside the declared range hold their initial value, though the engine reported another before, the stage is presented, and a later value within the range counts",
+  "sources": [
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.3.2 CAT Engine Result Reports",
+      "quote": "Declaration of CAT engine outcome variables has the advantage of improved documentation of the \"contract\" between items or tests and the external CAT engine."
+    }
+  ],
+  "interpretations": ["INT-155"],
+  "scenarios": ["qti/test-processing#Estimate beyond the scale"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "stage",
+        "section": "A",
+        "items": ["Q1"],
+        "outcomes": { "THETA": { "base": { "float": 0.4 } } },
+        "itemOutcomes": { "Q1": { "EXPOSURE": { "base": { "float": 0.2 } } } }
+      },
+      "expect": {
+        "test": {
+          "variables": { "THETA": { "base": { "float": 0.4 } } },
+          "items": {
+            "Q1": { "variables": { "EXPOSURE": { "base": { "float": 0.2 } } } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "begin" }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": { "type": "navigate", "target": "next" },
+      "expect": { "test": { "state": "awaitingStage" } }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "stage",
+        "section": "A",
+        "items": ["Q2"],
+        "outcomes": { "THETA": { "base": { "float": 99 } } },
+        "itemOutcomes": { "Q1": { "EXPOSURE": { "base": { "float": -0.5 } } } }
+      },
+      "expect": {
+        "test": {
+          "position": { "testPart": "P1", "item": "Q2" },
+          "variables": { "THETA": { "base": { "float": 0 } } },
+          "items": {
+            "Q1": {
+              "variables": { "EXPOSURE": { "base": { "float": 0 } } },
+              "awaitingExternalScore": [
+                { "outcome": "EXPOSURE", "kind": "externalMachine" }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": { "type": "begin" }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": { "type": "submit" }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": { "type": "navigate", "target": "next" }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "stage",
+        "section": "A",
+        "items": [],
+        "outcomes": { "THETA": { "base": { "float": -4 } } },
+        "itemOutcomes": { "Q1": { "EXPOSURE": { "base": { "float": 1 } } } }
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": { "THETA": { "base": { "float": -4 } } },
+          "items": {
+            "Q1": {
+              "variables": { "EXPOSURE": { "base": { "float": 1 } } },
+              "awaitingExternalScore": []
+            }
+          }
+        }
+      }
+    }
+  ]
+}

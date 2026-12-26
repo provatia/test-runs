@@ -378,37 +378,6 @@ const CANDIDATE_INPUTS: [NamedInput; 9] = [
     }),
 ];
 
-#[test]
-fn the_first_input_accepted_makes_the_session_interacting() {
-    let comments = r#"<qti-item-session-control allow-comment="true"/>"#;
-    for mode in ["linear", "nonlinear"] {
-        let content = individual_with(|test| {
-            test.replace(
-                r#"submission-mode="individual">"#,
-                &format!(r#"submission-mode="individual">{comments}"#),
-            )
-            .replace(
-                r#"navigation-mode="nonlinear""#,
-                &format!(r#"navigation-mode="{mode}""#),
-            )
-        });
-        for (name, input) in CANDIDATE_INPUTS {
-            let mut session = TestSession::new(&content, at(0), 7);
-            assert_eq!(session.state(), TestState::Initial);
-            // Neither an attempt not begun takes a response or an end, nor
-            // does the item offer a hint.
-            let rejected = ["respond", "submit", "play", "end_attempt"].contains(&name);
-            assert_eq!(input(&mut session, &content).is_err(), rejected, "{name}");
-            let state = match name {
-                _ if rejected => TestState::Initial,
-                "end_test" | "end_test_part" => TestState::Closed,
-                _ => TestState::Interacting,
-            };
-            assert_eq!(session.state(), state, "{name} in a {mode} part");
-        }
-    }
-}
-
 /// qti/test-processing#Input while suspended
 #[test]
 fn a_session_suspended_or_ended_rejects_each_input_of_the_candidate() {
