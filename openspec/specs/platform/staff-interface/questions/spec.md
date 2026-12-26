@@ -709,6 +709,21 @@ The page of pasted questions SHALL ask, before the questions are saved, for the 
 - **WHEN** an author opens the page from a section whose template gives 4 points and takes 1 away for a wrong answer, and pastes one question
 - **THEN** the page shows 4 points and a cost of 1, and a candidate who answers the saved question wrong scores -1
 
+### Requirement: Pasted questions that score otherwise than their section
+Opened from a section of a template, the page of pasted questions SHALL say beside each question whose answers would give other than the section asks for (`specs/platform/test-templates` "Points of an answer") what they must give, before it is saved. Where the options give points of their own there, it SHALL say from how many to how many, and how a pasted text states them.
+
+#### Scenario: Section whose options give points of their own
+- **WHEN** an author opens the page from TKP of the template of SKD CPNS
+- **THEN** the page says that each option gives points of its own here, from 1 to 5, with a line that states them
+
+#### Scenario: One right option where each gives points
+- **WHEN** an author opens the page from TKP of the template of SKD CPNS, and pastes a question that ends with "Answer: B" and one that ends with "Answer: A1 B5"
+- **THEN** the page says beside the first that each option must give points of its own, from 1 to 5, and nothing of the kind beside the second
+
+#### Scenario: Several right options in a section with a cost
+- **WHEN** an author opens the page from a section whose template gives 4 points and takes 1 away for a wrong answer, and pastes a question whose answer names two letters
+- **THEN** the page says beside it what a right and a wrong answer must give in the section, and saves it when asked
+
 ### Requirement: Points of each option pasted
 The page of pasted questions SHALL read points for each option from the line, or the last cell of a spreadsheet's row, that otherwise states the right letter, as each option's letter followed by its points, with or without a space or an equals sign between them. A question that leaves out an option there SHALL be shown as unfinished, naming the letter, and SHALL not be saved until its points are entered.
 
