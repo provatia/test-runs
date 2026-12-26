@@ -34,9 +34,10 @@ test("a move whose answer is lost is sent again from the same item, and moves th
     await pass(1000);
     await moving;
     expect(controller.snapshot.item?.item).toBe(SECOND_ITEM);
-    // From the item on screen by then, the second would pass over one.
-    expect(kernel.movedFrom).toEqual([FIRST_ITEM, FIRST_ITEM]);
-    // By its identifier the kernel knows the second for the first.
+    // From the item on screen by then, the last would pass over one. A third
+    // is sent where another request is answered before the pause is over.
+    expect(kernel.movedFrom.slice(-2)).toEqual([FIRST_ITEM, FIRST_ITEM]);
+    // By its identifier the kernel knows the last for the first.
     expect(new Set(kernel.movedAs).size).toBe(1);
   } finally {
     controller.close();

@@ -281,6 +281,13 @@ Where the answer to a failed request carries a `Retry-After` the page may read, 
 - **WHEN** the kernel answers a save with 503 `temporarily_unavailable` and `Retry-After: 10`
 - **THEN** the attempt controller exposes that the kernel cannot take it for now, sends the save again more than 10.5 seconds later, and at most 11, and exposes it no more once the save is saved
 
+### Requirement: Pauses before the time ends
+While a time limit or the delivery's end is ahead, the attempt controller SHALL draw each pause, with the time of a `Retry-After`, from a ceiling of at most half the time left until the first of them, or 1 second, so that an answer still held as the connection returns is sent before the time ends.
+
+#### Scenario: Connection back shortly before the time ends
+- **WHEN** a candidate answers without a connection, which returns 12 seconds before the item's time ends, and the device says nothing of it
+- **THEN** the attempt controller sends the answer before the time ends
+
 ### Requirement: Tenant suspended during an attempt
 While the operator suspends the tenant, for which the kernel refuses every request with `tenant_suspended`, the attempt controller SHALL hold the responses given, SHALL send each request again as "Pauses between retries" states, and SHALL expose that the tenant is suspended, and no refusal.
 
@@ -289,11 +296,31 @@ While the operator suspends the tenant, for which the kernel refuses every reque
 - **THEN** the attempt controller reports the response as held and the tenant as suspended, and the response as saved within a minute of the reinstatement
 
 ### Requirement: Pauses end when the connection returns
-Once the connection was lost and one request is answered, or the host says that the device is online, the attempt controller SHALL end the pauses of the others.
+Once the connection was lost and one request is answered, or the host says that the device is online, the attempt controller SHALL end the pauses of the others, and SHALL give up and send again those on their way, which may hang on a connection that is gone, but for the transfer of a file. After a request for the state that failed or was given up, it SHALL send one that the kernel answers at once, as that alone tells that the connection is back.
 
 #### Scenario: Connection back
 - **WHEN** a save waits 4 seconds to be sent again and the waiting request is answered first
 - **THEN** the attempt controller sends the save at once
+
+#### Scenario: Connection back while nothing is sent
+- **WHEN** the waiting request gets no answer, the connection returns, and nothing happens in the attempt
+- **THEN** the attempt controller exposes the connection as the next request is answered, and not only at the end of its wait
+
+#### Scenario: Item whose time ended without a connection
+- **WHEN** an item's time ends while the connection is lost and an answer to it is held, and the first request answered once it returns reports the next item
+- **THEN** the attempt controller sends the answer at once, and shows the next item
+
+#### Scenario: Save that hangs as the connection returns
+- **WHEN** a save is on its way as the connection is lost, gets no answer, and another request is answered
+- **THEN** the attempt controller sends the save again at once, under its save identifier
+
+#### Scenario: Waiting request from before the connection was lost
+- **WHEN** a save gets no answer, is sent again, and is saved, while a waiting request from before is on its way
+- **THEN** the attempt controller gives the waiting request up, and asks at once where the attempt stands
+
+#### Scenario: File on its way as the page is shown again
+- **WHEN** a file is on its way as the page is shown again
+- **THEN** the attempt controller goes on sending it, and does not begin it anew
 
 ### Requirement: Refused responses are reported
 When the kernel refuses a held response, the attempt controller SHALL remove it from the device and SHALL expose the refusal and its reason, unless the candidate has given the response again since.
