@@ -34,6 +34,7 @@ import {
   showScreen,
   typeAtOnce,
 } from "../../support.tsx";
+import { roomWith } from "./examinations/support.ts";
 
 /** What refuses a code. */
 const REFUSED: ResponseInit = {
@@ -199,7 +200,7 @@ test("the room of an assignment is asked for once the rooms of its examination a
   await rooms.give({
     id: "exm_1",
     title: "Mars",
-    rooms: [{ name: "Lab 2", entries: 20 }],
+    rooms: [roomWith("Lab 2", 20)],
   });
   await expect.poll(labels).toContain(words.room);
   expect((await fieldOf(host, words.room)).tagName).toBe("SELECT");

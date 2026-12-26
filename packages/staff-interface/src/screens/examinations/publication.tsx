@@ -33,6 +33,7 @@ import { examinationsStrings } from "../../locales/part-strings.ts";
 import { calledOf } from "./needs.tsx";
 import { offeredPath } from "./offered.ts";
 import { FixedByPublication } from "./settings/fixed.tsx";
+import { KEYS } from "./settings/rules.ts";
 import { SharedItems } from "./shared-items.tsx";
 
 /**
@@ -71,9 +72,6 @@ function Lacking({
   );
 }
 
-/** The pointer of the Browser Exam Keys, which the settings take. */
-const KEYS = "/browser_exam_keys";
-
 /** What publishes `examination`. */
 export function Publication({
   examination,
@@ -92,12 +90,18 @@ export function Publication({
   const { refusal } = publishing;
   const rules = {
     ...engineRules(engines, strings),
-    [KEYS]: words.browserExamKeyNeeded,
+    // The settings take the keys.
+    [KEYS]:
+      (examination.browser_exam_keys ?? []).length === 0
+        ? words.browserExamKeyNeeded
+        : words.browserExamKeysOutdated,
   };
-  const { errorMessage: keyNeeded } = errorAt(refusal, rules, KEYS);
-  // The test says whether candidates see the solutions they are to see.
+  const { errorMessage: keysRefused } = errorAt(refusal, rules, KEYS);
+  // The test says whether candidates see the solutions they are to see, and
+  // whether a time ends it for whoever leaves a question open.
   const isTestRead =
-    examination.candidates_read === "score_responses_and_solutions";
+    examination.candidates_read === "score_responses_and_solutions" ||
+    examination.end_waits_for_answers;
   const { value: test, refusal: unread } = useLoaded<Test>(
     isTestRead
       ? offeredPath(examination.test, examination.test_version)
@@ -147,8 +151,8 @@ export function Publication({
             onChange={setEngines}
           />
         ) : null}
-        {keyNeeded === undefined ? null : (
-          <RefusedGroup>{keyNeeded}</RefusedGroup>
+        {keysRefused === undefined ? null : (
+          <RefusedGroup>{keysRefused}</RefusedGroup>
         )}
         <Button variant={isForNobody ? "secondary" : "primary"} type="submit">
           {words.publish(examination.entries)}

@@ -246,6 +246,10 @@ The staff interface SHALL give the reason of a refusal in its own language. Wher
 - **WHEN** an invigilator who reads the interface in Indonesian publishes an examination that is taken in Safe Exam Browser and lists no Browser Exam Key
 - **THEN** the interface says in Indonesian that the examination needs one, and that it is entered in the settings
 
+#### Scenario: Browser Exam Keys of an earlier configuration
+- **WHEN** an invigilator who reads the interface in Indonesian publishes an examination whose device check was changed after its Browser Exam Keys were listed
+- **THEN** the interface says in Indonesian that they were computed from another configuration, and to save the configuration again and enter the keys that the browser computes from it
+
 #### Scenario: Candidate deleted since the list was read
 - **WHEN** an invigilator who reads the interface in Indonesian adds to a group a candidate whose record an administrator has deleted since the invigilator's list was read
 - **THEN** the interface says in Indonesian that a candidate chosen has been deleted, and to load the page and choose again
@@ -281,6 +285,10 @@ Before it terminates an attempt, closes an examination, releases results, erases
 #### Scenario: Releasing results
 - **WHEN** an administrator chooses to release the results of an examination with 29 final results and 1 awaiting marking
 - **THEN** the interface states that 29 results will be released, that 1 will not, and that they cannot be taken back, and releases only when the administrator confirms
+
+#### Scenario: Closing while candidates write
+- **WHEN** an administrator chooses to close an examination in which 38 candidates write, 1 is on a break, and 1 is paused, and then one in which nobody has the test open, 4 are still to come, and 2 may take it again
+- **THEN** the interface says of the first that 40 are taking it, and that it ends for them at once with their saved answers, and of the second that nobody is taking it, and that 6 may still start it, who cannot once it is closed
 
 #### Scenario: Deleting an examination with score reports
 - **WHEN** an administrator chooses to delete a closed examination of whose results 28 are issued as score reports

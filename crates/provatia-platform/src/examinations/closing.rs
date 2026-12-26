@@ -24,7 +24,7 @@ use provatia_kernel_client::{
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
-use super::endpoints::{ExaminationView, current, found, not_published, unknown};
+use super::endpoints::{ExaminationView, current, current_in, not_published, unknown, viewed};
 use super::entries::{self, Entry};
 use super::kernel_requests::{self, Asked, KernelRequest};
 use super::storage::update_closed;
@@ -389,7 +389,9 @@ pub(crate) async fn close(
         .await?
         .ok_or_else(|| unknown(examination))?;
     let delivery = match (published.state, &published.delivery) {
-        (ExaminationState::Closed, _) => return Ok(Json(published.into())),
+        (ExaminationState::Closed, _) => {
+            return Ok(Json(viewed(&mut transaction, published).await?));
+        }
         (ExaminationState::Published, Some(delivery)) => delivery.clone(),
         _ => return Err(not_published(examination)),
     };
@@ -415,17 +417,17 @@ pub(crate) async fn close(
         examination.to_string(),
         async |transaction| {
             let Some(closed) = record(transaction, examination).await? else {
-                let closed = found(transaction, examination).await?;
-                return Ok(Changed::unchanged(Json(closed.into())));
+                let closed = current_in(transaction, examination).await?;
+                return Ok(Changed::unchanged(Json(closed)));
             };
             Ok(Changed::new(
-                Json(closed.examination.into()),
+                Json(viewed(transaction, closed.examination).await?),
                 AuditRecord::new("examination.close", &examination),
                 closed.events,
             )
             .notifying(closed.entries.into_iter().map(Subject::Entry)))
         },
-        async |transaction| Ok(Json(found(transaction, examination).await?.into())),
+        async |transaction| Ok(Json(current_in(transaction, examination).await?)),
     )
     .await
 }

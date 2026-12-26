@@ -5,6 +5,8 @@
  */
 import type { ExaminationInFull, Me } from "@provatia/platform-client";
 
+import { filled } from "./rooms/rooms.ts";
+
 /** What a staff member may do, and where. */
 export type Reach = Pick<Me, "assignments" | "roles" | "scopes">;
 
@@ -15,13 +17,15 @@ export type Reach = Pick<Me, "assignments" | "roles" | "scopes">;
  */
 export function coversWhole(
   { assignments, roles }: Reach,
-  { id, rooms }: Pick<ExaminationInFull, "id" | "rooms">,
+  examination: Pick<ExaminationInFull, "id" | "rooms">,
 ): boolean {
-  const assigned = assignments.filter(({ examination }) => examination === id);
+  const assigned = assignments.filter(
+    (each) => each.examination === examination.id,
+  );
   return (
     roles.includes("administrator") ||
     assigned.some(({ room }) => room === null) ||
-    (rooms.length === 0 && assigned.length === 0)
+    (assigned.length === 0 && filled(examination).length === 0)
   );
 }
 

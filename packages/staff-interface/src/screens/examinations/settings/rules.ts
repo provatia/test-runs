@@ -1,10 +1,19 @@
 /** What is asked of the fields of the settings. */
 
-import type { RoomHours } from "@provatia/platform-client";
+import type { ExaminationRoom } from "@provatia/platform-client";
 
 import type { FieldRules } from "../../../api/refusal.tsx";
 import type { ExaminationsStrings } from "../../../locales/part-strings.ts";
-import type { Settings } from "./settings.ts";
+import { keysOf, type Settings } from "./settings.ts";
+
+/** The pointer of the Browser Exam Keys. */
+export const KEYS = "/browser_exam_keys";
+
+/** The pointer of each Browser Exam Key an examination can list. */
+export const EACH_KEY = Array.from(
+  { length: 20 },
+  (_, place) => `${KEYS}/${String(place)}`,
+);
 
 /**
  * The rule of each field of `settings`, by the pointer the API names it, and
@@ -13,11 +22,27 @@ import type { Settings } from "./settings.ts";
 export function settingsRules(
   settings: Settings,
   areaStrings: ExaminationsStrings,
-  rooms: readonly RoomHours[] = [],
+  rooms: readonly ExaminationRoom[] = [],
 ): FieldRules {
-  const { rankRules, roomOutside, scheduleRules } = areaStrings.examinations;
+  const {
+    rankRules,
+    roomOutside,
+    rules,
+    scheduleRules,
+    browserExamKeyOutdated,
+  } = areaStrings.examinations;
+  const keys = keysOf(settings.browserExamKeys);
   return {
-    ...areaStrings.examinations.rules,
+    ...rules,
+    // One that is a key is refused for the configuration it is of.
+    ...Object.fromEntries(
+      EACH_KEY.map((pointer, place) => [
+        pointer,
+        /^[0-9a-f]{64}$/iu.test(keys[place] ?? "")
+          ? browserExamKeyOutdated(place + 1)
+          : rules[KEYS],
+      ]),
+    ),
     ...Object.fromEntries(
       settings.rankedBy.map((_, index) => [
         `/rank/outcomes/${String(index)}`,
@@ -36,10 +61,10 @@ export function settingsRules(
       ]),
     ),
     ...Object.fromEntries(
-      rooms.flatMap(({ room }, index) =>
+      rooms.flatMap(({ name }, index) =>
         ["opens_at", "closes_at"].map((time) => [
-          `/room_hours/${String(index)}/${time}`,
-          roomOutside(room),
+          `/rooms/${String(index)}/${time}`,
+          roomOutside(name),
         ]),
       ),
     ),

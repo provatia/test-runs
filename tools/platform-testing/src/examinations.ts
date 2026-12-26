@@ -30,6 +30,19 @@ export interface Published {
 }
 
 /**
+ * Lists `keys` as the Browser Exam Keys of the draft `examination`, as staff do
+ * once the browser has computed them from the configuration they download.
+ */
+export async function listBrowserExamKeys(
+  examination: string,
+  keys: readonly string[],
+): Promise<void> {
+  const path = `/v1/examinations/${examination}`;
+  await asStaff("GET", `${path}/safe-exam-browser-configuration`);
+  await asStaff("PATCH", path, { browser_exam_keys: keys });
+}
+
+/**
  * The result of `task` for each of `items`, in order, 100 at a time: more
  * than an instance's pool has connections, so that it holds them all after.
  */

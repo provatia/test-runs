@@ -1,8 +1,8 @@
 /**
  * The codes an authenticator app shows for a two-step verification key, as
- * the assessment platform accepts them (`docs/platform-api/staff.md`,
- * "Sign-in link"): the time-based one-time passwords of RFC 6238, of 6 digits, a
- * time step of 30 seconds, and HMAC-SHA-1, the dynamic truncation of
+ * the assessment platform accepts them (`specs/platform/sign-in` "Two-step
+ * verification"): the time-based one-time passwords of RFC 6238, of 6 digits,
+ * a time step of 30 seconds, and HMAC-SHA-1, the dynamic truncation of
  * RFC 4226 giving each code from its step.
  */
 import { createHmac } from "node:crypto";

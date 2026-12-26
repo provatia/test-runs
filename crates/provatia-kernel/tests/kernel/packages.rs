@@ -753,6 +753,9 @@ async fn an_import_that_waits_ten_seconds_for_its_turn_is_refused_until_later() 
     })
     .await;
     let installation = Installation::on_backend(Backend::S3).await;
+    // Stores the object named after the installation, which that store would
+    // not answer.
+    drop(installation.serve().await);
     let server = installation
         .serve_with(&[("PROVATIA_S3_ENDPOINT", store.url().as_str())])
         .await;

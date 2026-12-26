@@ -93,8 +93,8 @@ pub(crate) struct Entered {
     /// The entry token, which the candidate's browser sends as a bearer
     /// token; it expires 12 hours after it is issued.
     entry_token: String,
-    /// The entry: waiting in a published examination, and as it was in a
-    /// closed one or, with no open attempt, after its `closes_at`.
+    /// The entry as the access code leaves it: waiting or admitted, or as it
+    /// was.
     candidate_entry: Followed,
 }
 
@@ -115,15 +115,18 @@ impl fmt::Debug for Entered {
     description = "In a published examination, makes the entry of the access code wait for admission, when its \
                    attempt is open or, from `opens_at` to `closes_at`, it has attempts left; the entry token it \
                    waited with before ends. In an examination that admits automatically, the entry is admitted at \
-                   once instead, and the entry token it was admitted with before ends. In a closed examination, or \
-                   with no open attempt after its `closes_at`, leaves the entry as it is. Returns an entry token \
-                   with which the candidate's browser follows the entry, starts or takes its attempt once \
-                   admitted, and reads its results once they are released.",
+                   once instead, and the entry token it was admitted with before ends. In a closed examination, \
+                   leaves the entry as it is, and in a published one too where no attempt of it is open: after \
+                   its `closes_at`; while the result of its last attempt is its candidate's to keep or cancel; \
+                   and, where results are released at completion, once it has no attempt left, or staff \
+                   terminated the last, and its candidate has a result to read. Returns an entry token with \
+                   which the candidate's browser follows the entry, starts or takes its attempt once admitted, \
+                   and reads its results once they are released.",
     request_body(content = EnterWithCode, content_type = "application/json"),
     responses(
-        (status = 201, description = "The entry, waiting or as it was, and its entry token", body = Entered),
-        (status = 403, description = "the examination is taken in Safe Exam Browser, whose configuration is at the `configuration` of the problem, and the code was entered in another browser: `safe_exam_browser_required`"),
-        (status = 409, description = "The examination opens later, at the `opens_at` of the problem: `examination_not_open`; or the entry has made as many attempts as the examination allows: `attempt_limit_reached`; or staff terminated its last attempt: `attempt_terminated`; or the entry is withdrawn: `entry_withdrawn`; or it was moved to another examination, whose `examination_title` and `opens_at` the problem gives: `entry_moved`"),
+        (status = 201, description = "The entry as the access code leaves it, and its entry token", body = Entered),
+        (status = 403, description = "the examination is taken in Safe Exam Browser, whose configuration is at the `configuration` of the problem, and the code, which would admit the entry or make it wait, was entered in another browser, or, where the problem has no `configuration`, in Safe Exam Browser open with it, of a version whose Browser Exam Key the examination does not list; no attempt is suspended: `safe_exam_browser_required`"),
+        (status = 409, description = "The examination opens later, at the `opens_at` of the problem: `examination_not_open`; or the entry has made as many attempts as the examination allows, and has no result to read or to choose: `attempt_limit_reached`; or staff terminated its last attempt, and it has no such result: `attempt_terminated`; or the entry is withdrawn: `entry_withdrawn`; or it was moved to another examination, whose `examination_title` and `opens_at` the problem gives: `entry_moved`"),
         (status = 422, description = "The access code is missing or not a string: `invalid_request`; or no entry of a published or closed examination has it: `unknown_access_code`"),
     ),
 )]
@@ -155,14 +158,22 @@ pub(crate) async fn enter(
                 && examination.settings.safe_exam_browser
                 && !hashes.verified(&examination)
             {
-                return Err(ApiError::safe_exam_browser_required(
-                    "the examination is taken in Safe Exam Browser, and the access code was \
-                     entered in another browser",
-                    Some(safe_exam_browser::endpoints::address(
-                        &state,
-                        (organization, &examination),
-                    )),
-                ));
+                return Err(if hashes.is_configured(&examination) {
+                    ApiError::safe_exam_browser_required(
+                        "the access code was entered in a version of Safe Exam Browser whose \
+                         Browser Exam Key the examination does not list",
+                        None,
+                    )
+                } else {
+                    ApiError::safe_exam_browser_required(
+                        "the examination is taken in Safe Exam Browser, and the access code was \
+                         entered in a browser that is not open with its configuration",
+                        Some(safe_exam_browser::endpoints::address(
+                            &state,
+                            (organization, &examination),
+                        )),
+                    )
+                });
             }
             let examination_id = examination.id;
             let entered = entries::load(transaction, entry)

@@ -35,6 +35,10 @@ export const ENGLISH = {
     openSafeExamBrowser: "Open Safe Exam Browser",
     withoutSafeExamBrowser:
       "If nothing opens, Safe Exam Browser is not installed on this computer: tell whoever gave you the code.",
+    otherConfiguration:
+      "This Safe Exam Browser was not opened for this examination. Tell your invigilator.",
+    otherVersion:
+      "This examination does not accept this version of Safe Exam Browser. Tell your invigilator.",
   },
   unanswered: {
     title: "This page could not be loaded",

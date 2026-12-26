@@ -33,7 +33,9 @@ export const INDONESIAN: typeof ENGLISH = {
     noCandidate: "Ujian memerlukan peserta. Tambahkan sekarang.",
     isDraft: "Belum terbit.",
     openUntil: (time) => `Dibuka sampai ${time}.`,
-    startsNobody: "Tidak ada lagi yang bisa mulai.",
+    neverOpened: "Tidak sempat dibuka.",
+    startsNobody:
+      "Tidak ada lagi yang bisa mulai. Ujian tertutup setelah tidak ada yang mengerjakan lagi.",
     waiting: (count) => `${shown(count)} orang menunggu`,
     toMark: (count) => `${shown(count)} jawaban belum dinilai`,
     toRelease: (count) => `${shown(count)} hasil belum dirilis`,
@@ -62,6 +64,8 @@ export const INDONESIAN: typeof ENGLISH = {
     nobodyWaits: "Tidak ada yang menunggu.",
     enterAlone:
       "Peserta masuk cukup dengan kodenya. Tidak perlu ada yang menerima.",
+    stillTaking: (count, isEndless) =>
+      `${shown(count)} peserta masih mengerjakan${isEndless ? ", tanpa batas waktu" : ""}.`,
     peopleWait: (count) => `${shown(count)} orang menunggu`,
     lookAndRelease: "Lihat dan rilis",
     everything: "Semua tentang ujian ini",
@@ -102,8 +106,12 @@ export const INDONESIAN: typeof ENGLISH = {
     until: (time) => `sampai ${time}`,
     lastDay: "Sampai akhir tanggal",
     lastDayRule: "Isi tanggal yang memang ada, dan tidak sebelum pembukaan.",
-    consequence: (time) =>
-      `Peserta bisa mulai sampai ${time}. Yang sudah mulai mengerjakan sampai waktunya sendiri habis.`,
+    startsUntil: (time) => `Peserta bisa mulai sampai ${time}.`,
+    goesOn: "Yang sudah mulai mengerjakan sampai waktunya sendiri habis.",
+    everyoneStops: (end) => `Semua berhenti ${end}, selesai atau belum.`,
+    endless:
+      "Tes ini tanpa batas waktu: tanpa waktu berhenti bersama, ujian tetap terbuka sampai peserta terakhir selesai.",
+    stopEveryone: (end) => `Hentikan semua ${end}`,
     hoursPassed:
       "Waktu ini sudah lewat, jadi tidak ada yang bisa mulai. Pilih waktu lain.",
     moreSettings: "Pengaturan lain",
@@ -123,7 +131,7 @@ export const INDONESIAN: typeof ENGLISH = {
     opensAt: "Dibuka",
     closesAt: "Tidak ada yang mulai setelah",
     closesAtDescription:
-      "Yang sudah mulai mengerjakan sampai waktunya sendiri habis.",
+      "Yang sudah mulai mengerjakan sampai waktunya sendiri habis, atau sampai semua berhenti.",
     endsAt: "Semua berhenti",
     endsAtDescription:
       "Berapa pun sisa waktunya. Kosongkan bila tidak ada batas bersama.",
@@ -136,14 +144,13 @@ export const INDONESIAN: typeof ENGLISH = {
         ? "Tidak ada yang boleh beristirahat."
         : `Tes berjalan lagi sendiri setelah ${minutes} menit istirahat seluruhnya, sudah kembali atau belum pesertanya.`,
     breaksUnfit: (count, end) =>
-      `${shown(count)} peserta yang boleh beristirahat mungkin belum selesai saat semua berhenti pukul ${end}.`,
-    breaksFitBy: (end) => `Dengan akhir pukul ${end}, waktunya cukup.`,
+      `${shown(count)} peserta yang boleh beristirahat mungkin belum selesai saat semua berhenti ${end}.`,
+    breaksFitBy: (end) => `Bila semua berhenti ${end}, waktunya cukup.`,
     breaksWithoutEnd:
       "Istirahatnya tidak dibatasi, jadi tidak ada akhir yang pasti cukup.",
     breaksUnchecked:
       "Belum bisa diperiksa apakah semua istirahat cukup sebelum ujian berakhir. Buka lagi halaman ini sebelum menerbitkan.",
     endLater: (end) => `Ubah akhir menjadi ${end}`,
-    endsLater: (end) => `Semua berhenti pukul ${end}.`,
     isScoredOutOf100: "Tes ini punya versi baru, dengan skor dari 100.",
     admissionGroup: "Penerimaan peserta",
     admission: "Siapa yang menerima peserta",
@@ -166,10 +173,12 @@ export const INDONESIAN: typeof ENGLISH = {
     },
     questionScreen: "Layar soal",
     endWaits: "Ujian baru bisa diakhiri setelah semua soal dijawab",
-    endWaitsDescription:
-      "Sampai saat itu, ujian berakhir ketika waktu habis. Halaman petunjuk tidak perlu dijawab.",
-    endWaitsFixed:
-      "Ujian baru bisa diakhiri setelah semua soal dijawab, atau berakhir ketika waktu habis.",
+    endWaitsDescription: (isEndless) =>
+      `${isEndless ? "Tes ini tanpa batas waktu, jadi ujian tidak berakhir sendiri bagi yang menyisakan soal." : "Sampai saat itu, ujian berakhir ketika waktu habis."} Halaman petunjuk tidak perlu dijawab.`,
+    endWaitsFixed: (isEndless) =>
+      isEndless
+        ? "Ujian baru bisa diakhiri setelah semua soal dijawab. Tidak ada batas waktu yang mengakhirinya sebelum itu."
+        : "Ujian baru bisa diakhiri setelah semua soal dijawab, atau berakhir ketika waktu habis.",
     endFreeFixed:
       "Peserta boleh mengakhiri ujian dengan soal yang belum dijawab.",
     finalWhenChosen:
@@ -264,7 +273,11 @@ export const INDONESIAN: typeof ENGLISH = {
     safeExamBrowserOff: "Dikerjakan di browser apa saja.",
     browserExamKeys: "Browser Exam Key",
     browserExamKeysDescription:
-      "Satu per baris, untuk tiap versi Safe Exam Browser yang dipakai peserta. Simpan konfigurasinya, buka di versi itu pada komputer acuan, lalu isi kunci yang dihitung browser untuknya: kunci hanya berlaku untuk ujian ini.",
+      "Satu per baris, untuk tiap versi Safe Exam Browser yang dipakai peserta. Simpan konfigurasinya, buka di versi itu pada komputer acuan, lalu isi kunci yang dihitung browser untuknya. Kunci hanya berlaku untuk ujian ini, dan dihitung ulang setelah tes atau uji perangkatnya diubah.",
+    browserExamKeysLater:
+      "Ujian ini memerlukan Browser Exam Key sebelum diterbitkan. Setelah ini disimpan, pengaturannya menyediakan konfigurasi yang dipakai browser untuk menghitungnya.",
+    browserExamKeyOutdated: (place) =>
+      `Kunci ke-${shown(place)} dihitung dari konfigurasi sebelumnya. Isi kunci yang dihitung browser untuk konfigurasi yang terakhir disimpan.`,
     configKey: "Config Key",
     saveConfiguration: "Simpan konfigurasi",
     configurationRule:
@@ -325,7 +338,6 @@ export const INDONESIAN: typeof ENGLISH = {
       "Peserta membacanya di samping peringkatnya, dengan keterangan bahwa batas ini menerapkan aturan itu dan bukan keputusan pemilik program ujian.",
     cutEligible: "Hanya hasil yang skor ini benar",
     anyResult: "Hasil apa pun",
-    passed: "Lulus",
     candidatesRead: "Yang dilihat peserta setelah dirilis",
     reads: {
       nothing: "tidak ada",
@@ -479,6 +491,8 @@ export const INDONESIAN: typeof ENGLISH = {
     publicationPurpose: "Setelah terbit, tiap peserta mendapat kode.",
     browserExamKeyNeeded:
       "Ujian yang dikerjakan di Safe Exam Browser memerlukan Browser Exam Key sebelum diterbitkan. Isi di pengaturannya.",
+    browserExamKeysOutdated:
+      "Browser Exam Key yang diisi dihitung dari konfigurasi lain, bukan yang dimiliki ujian ini sekarang. Simpan lagi konfigurasinya di pengaturan, buka di Safe Exam Browser, lalu isi kunci yang dihitungnya.",
     publicationBeforeCandidates:
       "Ujian ini juga bisa diterbitkan dulu. Peserta bisa ditambahkan sampai ujian ditutup, dan masing-masing langsung mendapat kode.",
     fixedByPublication: "Setelah terbit, ini tidak bisa diubah lagi:",
@@ -532,8 +546,16 @@ export const INDONESIAN: typeof ENGLISH = {
     testNamed: (title) => `Tes: ${title}`,
     close: "Tutup ujian",
     closeTitle: (title) => `Tutup ${title}?`,
+    closeEnds: (count) =>
+      count === undefined
+        ? "Ujian semua yang masih mengerjakan langsung berakhir, dengan jawaban yang sudah tersimpan."
+        : count === 0
+          ? "Saat ini tidak ada yang sedang mengerjakan."
+          : `${shown(count)} peserta masih mengerjakan. Ujian mereka langsung berakhir, dengan jawaban yang sudah tersimpan.`,
+    closeKeepsOut: (count) =>
+      `${shown(count)} peserta masih bisa mulai, dan tidak bisa lagi setelah ujian ditutup.`,
     closeConsequences:
-      "Ujian ini tertutup sendiri saat waktunya habis. Bila ditutup sekarang, semua yang masih mengerjakan langsung berakhir, dan ujian ini tidak bisa dibuka lagi.",
+      "Ujian ini tertutup sendiri setelah tidak ada lagi yang bisa mulai dan yang mengerjakan. Bila ditutup sekarang, ujian ini tidak bisa dibuka lagi.",
     isClosed: (title) => `${title} sudah ditutup.`,
     delete: "Hapus ujian",
     deleteTitle: (title) => `Hapus ${title}?`,
@@ -562,7 +584,11 @@ export const INDONESIAN: typeof ENGLISH = {
     title: "Ruang",
     sameTest: "Semua ruang mendapat tes yang sama.",
     add: "Tambah ruang",
-    none: "Belum ada peserta yang punya ruang. Ruang yang ditambahkan di sini bisa punya jam dan pengawas sendiri.",
+    added: (room) => `${room} sudah ditambahkan.`,
+    remove: "Hapus",
+    removeRoom: (room) => `Hapus ${room}`,
+    removed: (room) => `${room} sudah dihapus.`,
+    none: "Belum ada ruang. Tambahkan semuanya, lalu bagi pesertanya.",
     count: (rooms, candidates) =>
       `${shown(rooms)} ruang, ${shown(candidates)} peserta`,
     mayStart: "Bisa mulai",
@@ -570,32 +596,48 @@ export const INDONESIAN: typeof ENGLISH = {
     watchedBy: (names) => `diawasi ${names}`,
     unwatched: "belum punya pengawas sendiri",
     withoutRoom: (count) => `${shown(count)} peserta belum punya ruang`,
+    divide: (count) => `Bagi ${shown(count)} peserta`,
     name: "Nama ruang",
     nameRule:
       "Ketik nama 1 sampai 100 karakter yang tidak diawali tanda dan belum dipakai ruang lain.",
-    nameAloneRule:
-      "Ruang tidak tersimpan dari namanya saja. Beri jam atau pengawas sendiri, atau ketik namanya saat menambahkan peserta pertamanya.",
     opens: "Dibuka",
     closes: "Tidak ada yang mulai setelah",
     hoursRule: (window) =>
       `Pilih waktu di dalam waktu ujiannya, ${window}, yang kedua setelah yang pertama.`,
     finishes: (length, end) =>
-      `Tesnya ${length}, jadi yang terakhir selesai pukul ${end}.`,
+      `Tesnya ${length}, jadi yang terakhir selesai ${end}.`,
+    takes: (length) => `Tesnya ${length}.`,
+    takesLonger: (end) => `Ada yang boleh lebih lama, sampai ${end}.`,
+    takesAnyTime: "Ada yang waktunya tidak dibatasi.",
     asExamination: "Kosongkan keduanya bila jamnya sama dengan ujiannya.",
     staff: "Pengawas",
     watchEverywhere: (names) => `${names}: ditugaskan ke seluruh ujian.`,
-    printedBefore: (time) => `Kartu yang sudah dicetak masih menulis ${time}.`,
-    printedElsewhere: (room) =>
-      `Kartu yang datang dari ${room} masih menulis ruang itu.`,
+    printedBefore: (said) => `Kartu yang sudah dicetak masih menulis ${said}.`,
+    printedNoRoom: "Kartu yang sudah dicetak belum menulis ruangnya.",
     printAgain: (count) => `Cetak lagi ${shown(count)} kartu`,
+    isGone: "Ujian ini tidak punya ruang dengan nama ini.",
     unused: "Ruang ini batal dipakai?",
-    moveTo: "Pindahkan pesertanya ke",
-    move: (count) => `Pindahkan ${shown(count)} peserta`,
-    moveTitle: (count, room) => `Pindahkan ${shown(count)} peserta ke ${room}?`,
-    moveConsequences: (room, count) =>
-      `${room} sekarang berisi ${shown(count)} peserta. Kode akses mereka tetap berlaku, dan yang sudah mulai tetap di sini. Untuk memisahkan mereka lagi, peserta dipindah satu per satu.`,
-    moved: (count, left, room) =>
-      `${count === 0 ? "Tidak ada lagi yang perlu dipindahkan." : `${shown(count)} peserta dipindahkan.`}${left === 0 ? "" : ` ${shown(left)} tetap di ${room} karena sudah mulai.`}`,
+    divideElsewhere: (count) =>
+      `Bagi ${shown(count)} pesertanya ke ruang yang lain`,
+    division: "Bagi peserta",
+    divisionOf: (room) => `Bagi peserta ${room}`,
+    inOrder: (count) =>
+      `${shown(count)} peserta, menurut urutan di daftarnya: yang teratas masuk ke ruang pertama.`,
+    begun: (count, room) =>
+      `${shown(count)} sudah mulai, jadi tetap ${room === undefined ? "tanpa ruang" : `di ${room}`}.`,
+    there: (count) =>
+      count === 0 ? "belum ada peserta" : `sudah ${shown(count)} peserta`,
+    shareOf: (room) => `Peserta untuk ${room}`,
+    shareRule: (count) =>
+      `Isi bilangan bulat yang jumlahnya paling banyak ${shown(count)}.`,
+    everyonePlaced: "Semua mendapat ruang.",
+    stay: (count, room) =>
+      `${shown(count)} peserta tetap ${room === undefined ? "tanpa ruang" : `di ${room}`}.`,
+    tooMany: (count) => `Kelebihan ${shown(count)}.`,
+    divided: (count, left, room) =>
+      `${shown(count)} peserta sudah dibagi.${left === 0 ? "" : ` ${shown(left)} masih ${room === undefined ? "tanpa ruang" : `di ${room}`}.`}`,
+    nobodyLeft: "Tidak ada lagi yang perlu dibagi.",
+    noRoomLeft: "Tidak ada ruang lain tempat mereka masih bisa mulai.",
     startWindow: (window) => `Peserta di sini bisa mulai: ${window}`,
   },
   marking: {
@@ -862,16 +904,23 @@ export const INDONESIAN: typeof ENGLISH = {
       releaseRule:
         "Token bisa dirilis sejak 30 menit sebelum ujian dibuka sampai ujian ditutup, setelah ujian diterbitkan.",
       changesAt: (time) => `Umumkan token ini. Token berganti pukul ${time}.`,
+      awaitedBy: (count) => [`${shown(count)} orang`, "menunggu token"],
+      notReleased: "Koordinator belum merilis token",
     },
     needYou: (count) => [`${shown(count)} orang`, "menunggu Anda"],
     lookAtEach: "Periksa satu per satu",
     waitingToStart: "Menunggu mulai",
+    stillToCome: (count) => `${shown(count)} orang belum datang`,
+    notStarted: (count) => `${shown(count)} orang belum mulai`,
     allIsWell: "Semua berjalan baik",
     nobodyYours: "Belum ada peserta untuk Anda di sini",
     askForRoom:
       "Anda melihat peserta di ruang yang ditugaskan kepada Anda. Minta administrator menugaskan Anda ke ruangnya.",
     allFinished: "Semua sudah selesai",
+    allHereFinished: "Semua di sini sudah selesai",
     mayClose: "Ujian sudah bisa ditutup.",
+    mayStartAgain: (count, end) =>
+      `${shown(count)} peserta masih bisa mengerjakannya lagi, paling lambat sampai ${end}.`,
     roomIsOver:
       "Tidak ada lagi yang mulai di ruang ini. Berita acaranya bisa ditandatangani.",
     allPaused: (count) => `Semua ${shown(count)} orang dijeda`,
@@ -886,7 +935,7 @@ export const INDONESIAN: typeof ENGLISH = {
       `${shown(count)} dari ${shown(all)} mengerjakan.`,
     longest: (time) => `Yang terakhir punya sisa ${time}.`,
     commonEnd: (end) =>
-      `Semua berhenti pukul ${end}, juga yang dijeda atau diberi tambahan waktu.`,
+      `Semua berhenti ${end}, juga yang dijeda atau diberi tambahan waktu.`,
     changeEnd: "Ubah waktu berhentinya",
     notOpen: {
       draft: "Belum terbit, jadi belum ada yang bisa datang.",
@@ -1240,9 +1289,8 @@ export const INDONESIAN: typeof ENGLISH = {
       computing: "Sedang dihitung.",
       notYet:
         "Belum dihitung. Skor dihitung setelah ujian ditutup dan semua jawaban dinilai.",
-      written: (time) => `Ditulis ke setiap hasil pada ${time}.`,
-      refusedAt: (time, reason) =>
-        `Pada ${time} tidak ada yang ditulis: ${reason}`,
+      written: (time) => `Ditulis ke setiap hasil ${time}.`,
+      refusedAt: (time, reason) => `${time} tidak ada yang ditulis: ${reason}`,
       refusals: {
         no_completed_attempts: "tidak ada yang menyelesaikan percobaan.",
         item_parameters_missing:

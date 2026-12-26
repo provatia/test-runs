@@ -128,7 +128,7 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
             | "/v1/examinations/{examination}/results/reports",
         ) => Some(json!({ "language": "en", "time_zone": "Asia/Jakarta" })),
         ("POST", "/v1/examinations/{examination}/room-change") => {
-            Some(json!({ "from": "Lab 2", "to": "Lab 3" }))
+            Some(json!({ "from": "Lab 2", "to": [{ "room": "Lab 3", "entries": 1 }] }))
         }
         ("POST", "/v1/examinations/{examination}/entries/{entry}/move") => Some(json!({
             "examination": "exm_01m9tjss3kekb9a7qh5bhk1t0n",

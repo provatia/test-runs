@@ -41,12 +41,17 @@ pub struct ScoredOption {
 provatia_api::named_values! {
     /// What the points of a question are given for.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum PointsFor("what the points are given for", "What the points of a question are given for. `each_right`, which takes nothing away for a wrong one, is of `several_answers`, `words`, and `places` alone, and needs the number of right ones as the `greatest` of `choose`.") {
+    pub enum PointsFor(
+        "what the points are given for",
+        "What the points of a question are given for."
+    ) {
         /// All right answers together, and nothing for a part of them.
         All = "all",
         /// Each right answer.
         Each = "each",
-        /// Each right answer, and nothing taken away for a wrong one.
+        /// Each right answer, and nothing taken away for a wrong one. It is of
+        /// `several_answers`, `words`, and `places` alone, and needs the number
+        /// of right ones as the `greatest` of `choose`.
         EachRight = "each_right",
     }
 }

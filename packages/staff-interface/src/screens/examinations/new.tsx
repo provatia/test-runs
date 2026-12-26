@@ -17,7 +17,7 @@ import { request } from "../../api/api.ts";
 import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
-import { Button, Highlight } from "../../components/index.ts";
+import { Button, Checkbox, Highlight } from "../../components/index.ts";
 import { needRules } from "../../forms/access-needs/needs.ts";
 import { Restorable, useSavedDraft } from "../../forms/drafts.tsx";
 import { Details } from "../../forms/form.tsx";
@@ -28,7 +28,7 @@ import {
 } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { useNavigate, useQuery } from "../../navigation/routing.tsx";
-import { shownEnd } from "../../time/shown.ts";
+import { shownAt, shownEnd } from "../../time/shown.ts";
 import { HOUR_MILLISECONDS } from "../../time/units.ts";
 import { useToast } from "../../toast.tsx";
 import { isGroupOfOtherRooms } from "./entering.ts";
@@ -45,6 +45,7 @@ import { settingsRules } from "./settings/rules.ts";
 import {
   changeOf,
   creationOf,
+  isEndless,
   likenessOf,
   NEW_SETTINGS,
   type Settings,
@@ -156,6 +157,55 @@ interface Creator {
    * have assigned them to it.
    */
   readonly onMeChanged: (me: Me) => void;
+}
+
+/**
+ * Until when candidates can start the examination of `settings`, and what ends
+ * its `test` for them: where nothing does, that everyone stops at the last
+ * start is offered.
+ */
+function Ending({
+  settings,
+  test,
+  onChange,
+}: {
+  readonly settings: Settings;
+  readonly test: Test | undefined;
+  readonly onChange: (settings: Settings) => void;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  const language = useLanguage();
+  const { closesAt, endsAt } = settings;
+  const isToCome = Date.parse(closesAt) > Date.now();
+  const stopsThen = endsAt === closesAt;
+  return (
+    <>
+      <p role="status">
+        {isToCome ? (
+          [
+            words.startsUntil(shownEnd(closesAt, language)),
+            isEndless(settings, test)
+              ? words.endless
+              : Number.isNaN(Date.parse(endsAt))
+                ? words.goesOn
+                : words.everyoneStops(shownAt(endsAt, language)),
+          ].join(" ")
+        ) : (
+          <Highlight>{words.hoursPassed}</Highlight>
+        )}
+      </p>
+      {isToCome &&
+      isEndless(stopsThen ? { ...settings, endsAt: "" } : settings, test) ? (
+        <Checkbox
+          label={words.stopEveryone(shownAt(closesAt, language))}
+          isSelected={stopsThen}
+          onChange={(isSelected) => {
+            onChange({ ...settings, endsAt: isSelected ? closesAt : "" });
+          }}
+        />
+      ) : null}
+    </>
+  );
 }
 
 /** The sentence and what waits under it. */
@@ -303,18 +353,27 @@ function NewExaminationForm({
           change({ takers: chosen });
           creating.refuse();
         }}
-        onChange={(given) => fields.onChange({ ...settings, ...given })}
+        onChange={(given) => {
+          const { closesAt = settings.closesAt } = given;
+          fields.onChange({
+            ...settings,
+            ...given,
+            // An end for everyone at the last start stays at it.
+            endsAt:
+              settings.endsAt === settings.closesAt
+                ? closesAt
+                : settings.endsAt,
+          });
+        }}
       />
       <LostWithTest before={usual.settings} test={settings.test} />
       <EachNeeds needs={outlined.test?.candidate_needs} />
       <NoSolutions settings={settings} offered={outlined.test} isDraft />
-      <p role="status">
-        {Date.parse(settings.closesAt) > Date.now() ? (
-          words.consequence(shownEnd(settings.closesAt, language))
-        ) : (
-          <Highlight>{words.hoursPassed}</Highlight>
-        )}
-      </p>
+      <Ending
+        settings={settings}
+        test={outlined.test}
+        onChange={fields.onChange}
+      />
       <Details
         label={words.moreSettings}
         refusal={creating.refusal}

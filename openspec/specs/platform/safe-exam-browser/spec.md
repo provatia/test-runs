@@ -10,7 +10,7 @@ Defines an examination taken in Safe Exam Browser: the configuration the assessm
 An examination SHALL state as `safe_exam_browser` whether its attempts are taken in Safe Exam Browser, `false` unless the request states otherwise, changed only while the examination is a draft. Publication SHALL give its delivery the Config Key of "Config Key of an examination" and the examination's Browser Exam Keys (`specs/kernel/safe-exam-browser` "Keys of a delivery").
 
 #### Scenario: Examination taken in Safe Exam Browser
-- **WHEN** an invigilator creates an examination with `safe_exam_browser` true and two Browser Exam Keys, and publishes it
+- **WHEN** an invigilator creates an examination with `safe_exam_browser` true, lists two Browser Exam Keys, and publishes it
 - **THEN** the kernel returns its delivery with the examination's Config Key and the two keys
 
 #### Scenario: Requirement changed after the publication
@@ -28,7 +28,7 @@ The assessment platform SHALL refuse with 422, naming `safe_exam_browser`, an ex
 An examination that requires Safe Exam Browser SHALL list as `browser_exam_keys` from 1 to 20 Browser Exam Keys of 64 hexadecimal digits, one for each version of the browser its candidates run, which a request with `examinations:write` SHALL change until the close, and its delivery's with them. A publication that lists none, a change that would leave a published examination none, and a list of an examination that does not require the browser SHALL be refused with 422, naming `browser_exam_keys`.
 
 #### Scenario: Draft without a key
-- **WHEN** an invigilator creates an examination with `safe_exam_browser` true and no Browser Exam Key
+- **WHEN** an invigilator creates an examination with `safe_exam_browser` true
 - **THEN** the examination is a draft, and lists no key
 
 #### Scenario: Key of a new version added during the window
@@ -40,12 +40,31 @@ An examination that requires Safe Exam Browser SHALL list as `browser_exam_keys`
 - **THEN** the examination lists the keys of its delivery once the assessment platform has read it, and the audit trail names the invigilator
 
 #### Scenario: Key that is not a hash
-- **WHEN** a request lists a Browser Exam Key of 63 hexadecimal digits
+- **WHEN** a change lists a Browser Exam Key of 63 hexadecimal digits
 - **THEN** the assessment platform refuses with 422, naming `/browser_exam_keys/0`
 
 #### Scenario: No Browser Exam Key
 - **WHEN** an administrator publishes an examination with `safe_exam_browser` true and no Browser Exam Key, or removes the last key of a published one
 - **THEN** the assessment platform refuses with 422, naming `browser_exam_keys`, and the examination is as before
+
+### Requirement: Configuration of the keys
+The Browser Exam Keys that a draft lists SHALL count as computed from its configuration that staff downloaded last before they listed them. The assessment platform SHALL refuse with 422, naming `browser_exam_keys`, a publication whose configuration has another Config Key than that one, a change that keeps one of the keys beside others once another has been downloaded, and a key in the request that creates an examination, whose configuration no browser has read.
+
+#### Scenario: Device check turned on after the key
+- **WHEN** an invigilator downloads the configuration of a draft, lists the Browser Exam Key computed from it, sets `device_check` to `sound_and_microphone`, and publishes the examination
+- **THEN** the assessment platform refuses with 422, naming `/browser_exam_keys`, and publishes it once `device_check` is as it was
+
+#### Scenario: Device check turned on before the key was listed
+- **WHEN** an invigilator downloads the configuration of a draft, sets `device_check` to `sound_and_microphone`, lists the Browser Exam Key computed from the file, and publishes the examination
+- **THEN** the assessment platform refuses with 422, naming `/browser_exam_keys`
+
+#### Scenario: Old key beside a new one
+- **WHEN** a draft lists two Browser Exam Keys, and an invigilator sets `device_check` to `sound_and_microphone`, downloads the configuration, and lists a new key and the second of the two
+- **THEN** the assessment platform refuses with 422, naming `/browser_exam_keys/1`, and the examination is as before
+
+#### Scenario: Key in the request that creates the examination
+- **WHEN** an invigilator creates an examination with `safe_exam_browser` true and a Browser Exam Key
+- **THEN** the assessment platform refuses with 422, naming `/browser_exam_keys`, and creates none
 
 ### Requirement: Configuration of an examination
 For an examination that requires Safe Exam Browser, the assessment platform SHALL write a configuration of plain data, gzip compressed with the prefix `plnd` ("File Format"), whose start address is the entry page of the candidate interface, whose quit address is that of "Quit link", which sends the Browser Exam Key and the Config Key, whose filter of addresses allows only the origins of the candidate interface and of the organisation's kernel, and whose `examKeySalt` is the examination's own.
@@ -144,7 +163,7 @@ In an examination that requires Safe Exam Browser, from `opens_at` until the ent
 - **THEN** the candidate reads the result
 
 ### Requirement: Entry outside Safe Exam Browser
-When an access code is refused with `safe_exam_browser_required`, the entry page SHALL say that the examination is taken in Safe Exam Browser, SHALL offer a link that opens the browser with the examination's configuration, by the address of "Configuration served to the examination's candidates" under the scheme `sebs`, and SHALL say what to do where the browser is not installed.
+When an access code is refused with `safe_exam_browser_required` in another browser, the entry page SHALL say that the examination is taken in Safe Exam Browser, SHALL offer a link that opens the browser with the examination's configuration, by the address of "Configuration served to the examination's candidates" under the scheme `sebs`, and SHALL say what to do where the browser is not installed.
 
 #### Scenario: Code entered in an ordinary browser
 - **WHEN** a candidate enters the access code of an examination that requires Safe Exam Browser in an ordinary browser at 08:01
@@ -153,6 +172,17 @@ When an access code is refused with `safe_exam_browser_required`, the entry page
 #### Scenario: Before the opening
 - **WHEN** a candidate does so at 07:40 in an examination that opens at 08:00
 - **THEN** the page says that the examination opens at 08:00 and offers no link
+
+### Requirement: Entry in a Safe Exam Browser that is refused
+In Safe Exam Browser, the entry page SHALL say of an access code refused with `safe_exam_browser_required` whether the browser was not opened for this examination, or the examination does not accept its version, SHALL send the candidate to the invigilator, and SHALL offer no link, which the browser would block. The refusal SHALL give no address of the configuration where the request carries the hash of the examination's Config Key: the browser is open with it.
+
+#### Scenario: Browser open for another examination
+- **WHEN** a candidate enters the access code in a Safe Exam Browser that is open with the configuration of the examination before
+- **THEN** the page says that this Safe Exam Browser was not opened for this examination, sends the candidate to the invigilator, and offers no link
+
+#### Scenario: Version whose key is not listed
+- **WHEN** a candidate enters it in a Safe Exam Browser that is open with the examination's configuration, and computes a Browser Exam Key that the examination does not list
+- **THEN** the refusal gives no address, and the page says that the examination does not accept this version, sends the candidate to the invigilator, offers no link, and enters by the same code once the key is listed
 
 ### Requirement: Attempt suspended outside Safe Exam Browser
 A request with the entry token or a candidate session token of an open attempt that the assessment platform or the kernel refuses for `safe_exam_browser_required` SHALL leave the attempt suspended with the responses saved before it, until an invigilator resumes it (`specs/platform/invigilation` "Suspending and resuming an attempt"); an access code refused so SHALL suspend nothing. The invigilation screen SHALL show the attempt suspended, saying that a request came from outside Safe Exam Browser.

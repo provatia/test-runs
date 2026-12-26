@@ -33,9 +33,10 @@
 -- for no limit, which its delivery is created with; part_schedule holds
 -- when each test part of its test opens and closes, as the API writes it,
 -- an empty array for none, which its delivery is created with and changed
--- to until an attempt starts; room_hours holds the hours of its rooms, as
--- the API writes them, and has_rooms whether one of its entries has a room, as
--- the triggers on entries keep it. Its candidates start only
+-- to until an attempt starts; rooms holds the rooms it names, each with
+-- hours of its own or none, as a request gives them, and has_rooms whether one
+-- of its entries has a room, named here or not, as the triggers on entries
+-- keep it. Its candidates start only
 -- with its start code (`start_codes`) where it states start_code_minutes,
 -- the minutes after which the code changes. offered_supports is the PNP document of
 -- the supports it offers every candidate as options, which each attempt
@@ -52,7 +53,10 @@
 -- taken in Safe Exam Browser lists, by its publication, the Browser Exam
 -- Keys of the versions of the browser its candidates run, in lower-case
 -- hexadecimal; its publication writes its configuration and the
--- configuration's Config Key, which its delivery holds.
+-- configuration's Config Key, which its delivery holds. A browser computes
+-- its key from the configuration, so keys_config_key is the Config Key of the
+-- one that staff had downloaded last as they listed the keys, and
+-- downloaded_config_key that of the one they have downloaded last since.
 -- scored_test_version is the later version of its test whose scoring gives
 -- its results, once a rescoring with it has ended. closed_at is when it was
 -- closed.
@@ -81,7 +85,7 @@ CREATE TABLE examinations (
     break_minutes   integer     CHECK (break_minutes BETWEEN 0 AND 1440),
     start_code_minutes integer CHECK (start_code_minutes BETWEEN 5 AND 120),
     part_schedule   jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(part_schedule) = 'array'),
-    room_hours      jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(room_hours) = 'array'),
+    rooms           jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(rooms) = 'array'),
     time_warning_minutes integer NOT NULL DEFAULT 5
                          CHECK (time_warning_minutes BETWEEN 1 AND 60),
     offered_supports text  CHECK (octet_length(offered_supports) <= 8192),
@@ -110,6 +114,8 @@ CREATE TABLE examinations (
                                ~ '^([0-9a-f]{64}( [0-9a-f]{64})*)?$'),
     safe_exam_browser_configuration bytea CHECK (octet_length(safe_exam_browser_configuration) <= 16384),
     safe_exam_browser_config_key text CHECK (safe_exam_browser_config_key ~ '^[0-9a-f]{64}$'),
+    downloaded_config_key text  CHECK (downloaded_config_key ~ '^[0-9a-f]{64}$'),
+    keys_config_key text        CHECK (keys_config_key ~ '^[0-9a-f]{64}$'),
     closed_at       timestamptz,
     created_at      timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (organization_id, examination_id),
@@ -178,9 +184,9 @@ GRANT SELECT, INSERT, DELETE,
               candidates_may_cancel, state, delivery_id, end_changes, rescorings_ended,
               scored_test_version, suspended, has_rooms, context_values, cohort_scores, rank,
               score_board, score_reports, marker_comments_shown, answers_final_when_chosen,
-              break_minutes, part_schedule, room_hours, device_check, safe_exam_browser,
+              break_minutes, part_schedule, rooms, device_check, safe_exam_browser,
               browser_exam_keys, safe_exam_browser_configuration, safe_exam_browser_config_key,
-              start_code_minutes, closed_at)
+              downloaded_config_key, keys_config_key, start_code_minutes, closed_at)
     ON examinations TO provatia_platform_organization;
 
 -- The QTI identifier of each item the test version of a published or a

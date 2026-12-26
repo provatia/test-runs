@@ -49,12 +49,6 @@
   flex-basis: 100%;
 }
 
-/* A field as wide as the number it takes. */
-.staff-question-number,
-.staff-question-worth .provatia-field-control {
-  width: calc(2 * var(--provatia-semantic-size-target));
-}
-
 /* The points beside the topic, which takes the rest of the line. */
 .staff-question-points,
 .staff-question-numbers {

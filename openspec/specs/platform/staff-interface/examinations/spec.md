@@ -26,15 +26,37 @@ The examinations SHALL be listed by when they need someone: those that are open 
 - **THEN** the essay says that 4 await another marker, and no button offers one to mark
 
 ### Requirement: Open examinations that need nobody
-Under "Now", the list of examinations SHALL show those open whose candidates enter without an invigilator, and of whom none waits, after those that need someone. In the list and on its own screen, each SHALL lead to its access codes until one of them was accepted, for a staff member who may share them, and to its results otherwise.
+Under "Now", the list of examinations SHALL show those open whose candidates enter without an invigilator, and of whom none waits, after those that need someone. In the list and on its own screen, each SHALL lead to its results.
 
 #### Scenario: Practice test open for months in the list
 - **WHEN** a staff member opens the list while a practice test that admits automatically, and that candidates have entered, and an examination in a room are open, and nobody waits in either
 - **THEN** the examination in a room stands first and leads to its invigilation, and the practice test stands after it and leads to its results
 
+### Requirement: Codes that nobody has entered
+In the list of examinations and on its own screen, an open examination SHALL lead a staff member who may share its access codes to these before anything else, until one of them was accepted.
+
 #### Scenario: Practice test published while it is open
 - **WHEN** a coordinator publishes a practice test that is open already for 30 candidates, whom their codes let in, and one of them enters a week later
 - **THEN** its one filled button leads to its access codes, beside the words that 30 can enter and nobody has, and from then on to its results
+
+#### Scenario: Examination published for now
+- **WHEN** an administrator publishes an examination of 300 candidates that opens at once, whom an invigilator admits, and the first enters 5 minutes later
+- **THEN** its one filled button leads to its access codes, beside the words that 300 can enter and nobody has, and from then on to its invigilation
+
+### Requirement: Examination that nobody can start any more
+Until its close, the page of an examination SHALL say when everyone stops, where that is stated. Once its last start has passed, the page SHALL say that it closes once nobody is taking it any more, and how many still are. Where no time ends the test for those who write, it SHALL say so, and SHALL offer the close to whoever may close the examination. Otherwise it SHALL lead to the invigilation.
+
+#### Scenario: Practice test without a time limit
+- **WHEN** the last start of an examination has passed, whose test has no time limit and which states no end for everyone, and 2 candidates are still taking it
+- **THEN** its page says that 2 are, without a time limit, and its filled button closes the examination once that is confirmed
+
+#### Scenario: Last candidates of a timed test
+- **WHEN** the last start of an examination of a test of one hour has passed, and 2 candidates are still taking it, or 1 who is paused
+- **THEN** its page says how many are, and its filled button leads to its invigilation
+
+#### Scenario: End for everyone on the page
+- **WHEN** a staff member opens the page of an examination that is open until 11:00, and whose `ends_at` is 12:00
+- **THEN** it says that it is open until 11:00, and that everyone stops at 12:00, finished or not
 
 ### Requirement: Only what an examination has
 The page of an examination SHALL lead to its marking while a response awaits a mark, and to its cohort scores where it states one, and SHALL name neither otherwise.
@@ -42,6 +64,17 @@ The page of an examination SHALL lead to its marking while a response awaits a m
 #### Scenario: Examination of multiple choice alone
 - **WHEN** an administrator opens a published examination whose questions are all scored by the platform and which states no cohort score, and later one with 4 responses to mark that states one
 - **THEN** the page of the first names neither, and that of the second leads to its marking, with the number 4, and to its cohort scores
+
+### Requirement: When a closed examination was open
+The list of examinations and the page of a closed one SHALL say from when to when it was open: until its close, where that came before the time stated. Of one that was closed before it opened they SHALL say that it never opened.
+
+#### Scenario: Closed before its time
+- **WHEN** an invigilator closes at 10:12 an examination that was to be open from 08:00 to 12:00
+- **THEN** its page and the list say that it was open from 08:00 to 10:12
+
+#### Scenario: Published by mistake
+- **WHEN** an administrator publishes an examination that opens tomorrow, and closes it at once
+- **THEN** its page and the list say that it never opened
 
 ### Requirement: Absent after the close
 Once an examination is closed, its page SHALL call those of its candidates who never entered their access code absent, SHALL say how many they are, and SHALL name them, the first ten where they are more, to a staff member whose roles let them read candidates.
@@ -103,11 +136,30 @@ The screen that creates an examination SHALL ask in one sentence for the test, w
 - **THEN** both choices are offered while the code alone lets candidates in, and are then given back as usual, by staff and at the close, with who may change them
 
 ### Requirement: Hours of a new examination
-The screen that creates an examination SHALL say, before it is created, until when candidates can start, or, where that time has passed, that nobody could.
+The screen that creates an examination SHALL say, before it is created, until when candidates can start, or, where that time has passed, that nobody could. For today it SHALL offer the present time and the usual hours still to come, and SHALL take the present time as today is chosen and the time that was chosen has passed.
+
+#### Scenario: Examination at once
+- **WHEN** at 14:05 a coordinator chooses today for an examination that would open at 08:00 for 3 hours
+- **THEN** it opens at 14:05, the screen says that candidates can start until 17:05, and offers now, 15:00, and 16:00 as other times
 
 #### Scenario: Examination of this morning
-- **WHEN** at 14:00 a coordinator chooses today, 08:00, for 3 hours
+- **WHEN** at 14:05 a coordinator enters 08:00 for an examination of today that is open for 3 hours
 - **THEN** the screen says that the time has passed and that nobody could start, and says until when they can once tomorrow is chosen
+
+### Requirement: End of a new examination
+The screen that creates an examination SHALL say what ends the test for whoever has started: the one time at which everyone stops, finished or not, or their own. Where neither does, since the test has no time limit and its parts follow no clock, it SHALL say that the examination stays open until the last candidate has finished, and SHALL offer that everyone stops at the last start, with which that end then moves. The settings SHALL say the same at the end for everyone.
+
+#### Scenario: Homework without a time limit
+- **WHEN** a teacher chooses a test without a time limit for an examination open from 08:00 to 11:00, lets everyone stop at 11:00, and then has it open for 2 hours in place of 3
+- **THEN** the screen says that the examination stays open until the last candidate has finished, then that everyone stops at 11:00, and then at 10:00, which the examination states as its end
+
+#### Scenario: Everyone stops at the last start of a timed test
+- **WHEN** a coordinator states that everyone stops at 11:00, until when candidates can start a test of one hour
+- **THEN** the screen says that everyone stops at 11:00, finished or not, and not that whoever has started goes on until their own time is over
+
+#### Scenario: No end for everyone in the settings
+- **WHEN** a coordinator opens the settings of an examination of a test without a time limit, which states no end for everyone, and enters one
+- **THEN** the field for it says at first that the examination stays open until the last candidate has finished, and no longer once the end is entered
 
 ### Requirement: Groups of a new examination
 The screen that creates an examination SHALL let one group, several, or all of them be chosen to take it, or nobody yet, and SHALL find groups by a part of their names. It SHALL propose a title that names the test and, where they are at most five and fit, the groups, and SHALL enter the candidates of each group once the examination is created. Of a group that is not entered it SHALL say so by its name, and SHALL enter the others.
@@ -144,11 +196,15 @@ The screen that creates an examination SHALL propose the device check that fits 
 - **THEN** the examination is created without a check
 
 ### Requirement: Another like an examination
-The page of an examination SHALL offer to make another like it, which opens the creation with its settings, cohort scores included, and asks for its time and who takes it anew. It SHALL copy no entry, no access code, and no time, and SHALL leave as usual what the staff member's roles do not let them state. Given another test, it SHALL state no cohort scores and no `context_values`, since those it had name the outcomes and the variables of the first.
+The page of an examination SHALL offer to make another like it, which opens the creation with its settings, cohort scores included, and asks for its time and who takes it anew. It SHALL copy no entry, no access code, no Browser Exam Key, and no time, and SHALL leave as usual what the staff member's roles do not let them state. Given another test, it SHALL state no cohort scores and no `context_values`, since those it had name the outcomes and the variables of the first.
 
 #### Scenario: Make-up examination after a wrong setting
 - **WHEN** a coordinator closes an examination published with a wrong attempt limit, presses Make another like this, corrects the limit, chooses the group, and creates it
 - **THEN** the draft has every other setting of the first, and none of its entries, codes, or times
+
+#### Scenario: Another examination in Safe Exam Browser
+- **WHEN** a coordinator makes another like an examination taken in Safe Exam Browser that lists two Browser Exam Keys
+- **THEN** the draft is taken in Safe Exam Browser and lists none, and its settings offer the configuration to compute its own from
 
 #### Scenario: Another examination of another test
 - **WHEN** an author who may create examinations makes another like an examination that states a cohort score and a context value, and chooses another test
@@ -273,16 +329,24 @@ Beside the limit of breaks, the form of an examination SHALL say, while none is 
 - **WHEN** staff enter a limit of 10 minutes
 - **THEN** the text says instead that the test goes on by itself after 10 minutes of breaks in all
 
-### Requirement: Scores of a rank by their labels
-The settings of an examination SHALL name each score a rank compares, and the outcome its cut asks for, by the label the test gives it, or, where it has none, by the title of the test part or section whose identifier it has; with its identifier where two have the same name, and by its identifier alone where it has neither, but a boolean `PASS` as whether the candidate passed.
+### Requirement: Scores of a rank by their names
+The settings of an examination SHALL offer each score of its test that a rank can compare once, and SHALL call it, and the outcome its cut asks for, by the label the test gives it, or else by the title of the test part or section it is the score of; `SCORE` is then the total, and a boolean `PASS` whether the candidate passed. Where two have the same name, each SHALL say which sections it is the score of, or, where it is of none, its identifier.
 
 #### Scenario: Outcomes of a rank by their labels
 - **WHEN** a test declares `TOTAL` labelled "Total score", `MATH_1` and `MATH_2` both labelled "Mathematics", and `SCORE` and the boolean `PASS` without a label
-- **THEN** the settings offer "Total score", "Mathematics (MATH_1)", "Mathematics (MATH_2)", "SCORE", and "Passed"
+- **THEN** the settings offer "Total score", "Mathematics (MATH_1)", "Mathematics (MATH_2)", "Total", and "Passed"
 
 #### Scenario: Scores that candidates do not read
 - **WHEN** an author assembles a test of the sections "Reading" and "Listening" without scores for candidates, and it is offered
-- **THEN** the settings offer "Reading" and "Listening" to rank by, and no identifier such as `S1`
+- **THEN** the settings offer "Total", "Reading", and "Listening" to rank by, and no identifier such as `S1`
+
+#### Scenario: Sections of one title
+- **WHEN** a test has two test parts of two sections each, the first of which is titled "Grammar" in both
+- **THEN** the settings offer "Grammar (section 1)" and "Grammar (section 3)" to rank by
+
+#### Scenario: Scores that are one
+- **WHEN** a teacher makes the test "Ulangan Matematika 7" of 20 pasted questions, whose one test part and one section have that title too, and offers it
+- **THEN** the settings offer the total to rank by, and no other score
 
 ### Requirement: Rank that is full
 Where the rank of an examination compares as many scores as it may, or every score of the test, its settings SHALL say so beside the button that adds one, and a screen reader SHALL say it as the last is added. The button SHALL keep the focus and SHALL add nothing more.
@@ -312,6 +376,10 @@ Before Publish, the page of a draft SHALL name with its value each setting that 
 #### Scenario: Wrong admission seen before the publication
 - **WHEN** a coordinator opens the page of a draft that nobody has to let candidates into, and that they meant to be invigilated
 - **THEN** the list above Publish says that a code alone lets candidates in, and a link beside it opens the settings
+
+#### Scenario: Waiting end of a test without a time limit
+- **WHEN** a coordinator opens the page of a draft whose end waits for every answer, whose test has no time limit, and which states no end for everyone
+- **THEN** the list above Publish says that no time limit ends the test before every question is answered
 
 ### Requirement: Shared items before the publication
 The page of a draft examination, and the confirmation of its publication, SHALL name each examination that the assessment platform returns as sharing items with it (`specs/platform/examinations` "Items shared with another examination"): one that offers the same version of the same test as such, and any other with the number of those items and, to a staff member who reads the item bank, the titles of the first of them. Where they are 20, it SHALL say that these are the ones that open last.
@@ -514,11 +582,38 @@ The time of their own on the screen of a candidate SHALL be taken for the test a
 - **THEN** "Moons: 7:30" is shown, and there is no field for it
 
 ### Requirement: Rooms of an examination
-Until the close, the page of an examination SHALL lead whoever may change it to its rooms: those of its entries, those with hours of their own, and those staff are assigned to, in the order they open, each with the number of its candidates and its hours. How many candidates have no room SHALL stand out where others have one.
+Until the close, the page of an examination SHALL lead whoever may change it to its rooms, in the order they open, each with the number of its candidates and its hours. It SHALL add a room there by its name alone, and SHALL then await the next. How many candidates have no room SHALL stand out, there and, once the examination has a room, on its page and above the list of its candidates, each with the way to divide them among the rooms.
 
 #### Scenario: Rooms of two sessions
 - **WHEN** an administrator opens the rooms of an examination of 340 candidates, where "Bandung 2" has 158 of them, the hours 13:00 to 13:30, and nobody assigned, and "Bandung 1" 180, the hours 08:00 to 08:30, and "Ani"
 - **THEN** "Bandung 1" stands first with 180, 08:00 – 08:30, and "Ani", and "Bandung 2" after it with 158, 13:00 – 13:30, and that it has no invigilator of its own yet, and 2 candidates are said to have no room yet
+
+#### Scenario: Rooms made before anybody is in one
+- **WHEN** an administrator types "Lab 1", "Lab 2", and "Lab 3" one after another, each with Enter, on the page of the rooms of an examination of 60 candidates
+- **THEN** the page lists the three with nobody in them, its field is empty and has the focus, and it offers to divide 60 candidates among them
+
+#### Scenario: Room whose name is taken
+- **WHEN** an administrator adds a room by the name "Bandung 1", which the examination has
+- **THEN** the page refuses it beside the name, and "Bandung 1" keeps its hours and its invigilators
+
+#### Scenario: Candidates who come later
+- **WHEN** 12 candidates are added without a room to an examination of 60 who have one
+- **THEN** the page of the examination and the list of its candidates say that 12 have no room yet, and lead to dividing them
+
+### Requirement: Dividing candidates among rooms
+The division of the candidates without a room, or of those of one room, SHALL show each other room that is not over with how many are in it, and a number that is filled in evenly, in the order of the list of candidates, until it is typed. As a number changes, those not typed SHALL share the rest, and the page SHALL say how many stay behind or are too many. Its button SHALL name how many are given a room, and SHALL give it to all of them at once or to none.
+
+#### Scenario: Sixty candidates in three rooms
+- **WHEN** an administrator divides 60 candidates among "Lab 1", "Lab 2", and "Lab 3", and presses the button that names 60
+- **THEN** the first 20 of the list are in "Lab 1", the next 20 in "Lab 2", and the last 20 in "Lab 3"
+
+#### Scenario: Room with fewer seats
+- **WHEN** the administrator types 15 for "Lab 3" of the three rooms, and then 20 for "Lab 1" and for "Lab 2"
+- **THEN** "Lab 1" and "Lab 2" first come to 23 and 22, and the page then says that 5 candidates stay without a room, and its button names 55
+
+#### Scenario: Divided by a colleague meanwhile
+- **WHEN** a colleague has divided 48 of the 60 candidates since the page was opened, and the administrator presses the button that names 60
+- **THEN** nobody is given a room by the press, and the page says so and shows the numbers for the 12 who are left
 
 ### Requirement: Staff of the rooms of an examination
 To an administrator, each room of an examination SHALL show who is assigned to the room itself, and a room with candidates that nobody is assigned to itself SHALL stand out. Whoever is assigned to the whole examination SHALL be named once, above the rooms.
@@ -528,7 +623,7 @@ To an administrator, each room of an examination SHALL show who is assigned to t
 - **THEN** "Citra" is named once, as assigned to the whole examination, and "Bandung 2" still stands out as without an invigilator of its own
 
 ### Requirement: Page of a room
-The page of a room SHALL change its hours, saying when the last of its candidates finishes by the time of the test, and, for an administrator, who is assigned to it, leaving their other assignments as they are. Once it has changed the hours of a room with candidates in a published examination, it SHALL say what the slips printed before say, and lead to printing that room's again.
+The page of a room SHALL change its name and its hours, saying when the last of its candidates finishes by the time of the test, and, for an administrator, who is assigned to it, leaving their other assignments as they are. Once a room of a published examination has another name or other hours, or candidates of it have another room, the staff interface SHALL say what the slips printed before say, and lead to printing the room's again.
 
 #### Scenario: Session moved to the afternoon
 - **WHEN** the hours of "Bandung 1", a room of 180 candidates, are changed from 08:00 and 08:30 to 14:00 and 14:30, in a published examination whose test takes 100 minutes
@@ -538,21 +633,36 @@ The page of a room SHALL change its hours, saying when the last of its candidate
 - **WHEN** an administrator ticks "Joko", who is assigned to a room of another examination, on the page of "Bandung 1", and saves it
 - **THEN** "Joko" is assigned to "Bandung 1" and to the other room
 
-#### Scenario: Assignment refused after the hours are changed
-- **WHEN** an administrator changes the hours of "Bandung 1" from 08:00 to 14:00 and ticks "Joko", and the assessment platform takes the hours and refuses the assignment
-- **THEN** the page says why it was refused and that the slips printed before say 08:00, and saving again sends the assignment alone
+#### Scenario: Assignment refused
+- **WHEN** an administrator changes the hours of "Bandung 1" from 08:00 to 14:00 and ticks "Joko", and the assessment platform refuses the assignment
+- **THEN** the page says why it was refused, "Bandung 1" still opens at 08:00, and saving again sends both
 
 #### Scenario: Room with one time alone
 - **WHEN** an administrator gives a room the time it opens, not the one after which nobody starts, and saves it
 - **THEN** the page refuses it beside the time that is missing, and changes nothing
 
-#### Scenario: Room whose name is taken
-- **WHEN** an administrator adds a room by the name "Bandung 1", which the examination has
-- **THEN** the page refuses it beside the name, and "Bandung 1" keeps its hours and its invigilators
+#### Scenario: Room renamed on its page
+- **WHEN** an administrator changes the name "Lab Komuter 1" of a room of 20 candidates to "Lab Komputer 1", and saves it
+- **THEN** the page is that of "Lab Komputer 1", with the 20 candidates and their invigilators, and says that slips printed before still say "Lab Komuter 1"
 
-#### Scenario: Room of a name alone
-- **WHEN** a coordinator adds a room by the name "Bandung 3", with no hours and nobody to watch over it
-- **THEN** the page refuses it beside the name, and says that such a room begins with its first candidate, and not that it is saved
+#### Scenario: Room renamed as another
+- **WHEN** an administrator changes the name of the room "Bandung 2" to "Bandung 1", which the examination has
+- **THEN** the page refuses it beside the name, and both rooms keep their candidates
+
+### Requirement: Longer time in a room on the screens
+Where a candidate of a room may take longer than the test gives everyone (`specs/platform/attempt-settings` "Longer time in a room"), the list of the rooms and the page of the room SHALL say until when one who starts last may, or that nothing limits them, and SHALL name neither candidate nor need. Where everyone stops before, both SHALL say so, and it SHALL stand out. Neither SHALL count a time where the test parts have a schedule, which ends them.
+
+#### Scenario: Session of a candidate with twice the time
+- **WHEN** staff open the rooms of an examination of a test of one hour, and the page of "Siang", from 13:00 to 15:00, one of whose candidates has twice the time
+- **THEN** both say that somebody may take longer, until 17:00, and the list says it of no other room
+
+#### Scenario: End for everyone before the longer time is over
+- **WHEN** everyone stops at 16:30 in that examination, and staff then enter 14:30 as the time after which nobody starts in "Siang"
+- **THEN** the page first says, standing out, that everyone stops at 16:30, finished or not, and then says only that somebody may take longer, until 16:30
+
+#### Scenario: Room of parts on the clock
+- **WHEN** staff open the page of a room of an examination whose test parts have a schedule
+- **THEN** it says of no candidate when they finish
 
 ### Requirement: Rooms that move with their examination
 Where the settings of an examination move its opening and its closing by the same time, the hours of its rooms SHALL move by as much. Where they leave out a time of a room otherwise, the field SHALL name that room, and nothing SHALL be saved.
@@ -566,15 +676,19 @@ Where the settings of an examination move its opening and its closing by the sam
 - **THEN** the field of that time says that the room "Bandung 2" has times outside it, and the examination ends at 17:00
 
 ### Requirement: Room that is not used
-The page of a room with candidates SHALL offer to give all of them another room of the examination that is not over, saying once more how many go where before it does, and then how many went and how many stay, since they have begun.
+The page of a room with candidates who have not begun SHALL lead to dividing them among the other rooms, where one is not over. The list of the rooms SHALL remove a room that nobody is in at once, and SHALL offer to take that back.
 
 #### Scenario: Session cancelled on its page
-- **WHEN** an administrator moves the 176 candidates of "Bandung 2" to "Bandung 1", which has 180, and 2 of them have begun
-- **THEN** the page asks once more, naming 176, "Bandung 1", and its 180, and then says that 174 were moved and 2 stay in "Bandung 2"
+- **WHEN** an administrator divides the 176 candidates of "Bandung 2", 2 of whom have begun, among "Bandung 1" and "Bandung 3"
+- **THEN** the page shows 87 for each, says that 2 stay in "Bandung 2" since they have begun, and gives the 174 their rooms once its button is pressed
 
 #### Scenario: Session cancelled once the other is over
 - **WHEN** an administrator opens the page of "Bandung 2" at 10:00, and nobody starts in "Bandung 1", the only other room, after 08:30
-- **THEN** the page does not offer to move the candidates of "Bandung 2"
+- **THEN** the page does not offer to give the candidates of "Bandung 2" another room
+
+#### Scenario: Room that nobody needs
+- **WHEN** an administrator removes "Lab 4", from 13:00 to 13:30, which nobody is in, and then takes that back
+- **THEN** it leaves the list at the first press, and stands there with its hours and its invigilators after the second
 
 ### Requirement: Report of a room on the screens
 The invigilation screen SHALL lead to the report of a room once everyone in it has finished, and the page of an examination SHALL lead a staff member who covers rooms alone to the report of each. That report SHALL begin with its date, the time zone of its times, and, by name, who did not come and who was refused, SHALL open the whole attendance list on request and as it is printed, and SHALL say that a signature is for that room alone.

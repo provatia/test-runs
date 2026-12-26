@@ -20,26 +20,25 @@ use crate::id::{ExaminationId, OrganizationId, TestId};
 use crate::queue::{self, Kind};
 use crate::safe_exam_browser::configuration::Configuration;
 
-/// The columns of an [`Examination`]. A list reads the hours of its rooms and
-/// its context values as empty: the context values of one examination may hold
-/// 64 KiB of JSON, of which 100 took 643 MB to read, and it may have 1,000
-/// rooms.
+/// The columns of an [`Examination`]. A list reads its rooms and its context
+/// values as empty: the context values of one examination may hold 64 KiB of
+/// JSON, of which 100 took 643 MB to read, and it may name 1,000 rooms.
 macro_rules! examination_columns {
     () => {
-        examination_columns!("room_hours", "context_values")
+        examination_columns!("rooms", "context_values")
     };
     (listed) => {
         examination_columns!("'[]'::jsonb", "'{}'")
     };
-    ($room_hours:literal, $context_values:literal) => {
+    ($rooms:literal, $context_values:literal) => {
         concat!(
             "examination_id, state, delivery_id, end_changes, rescorings_ended,
-             scored_test_version, suspended, safe_exam_browser_config_key, created_at,
-             now() AS read_at, ",
+             scored_test_version, suspended, safe_exam_browser_config_key,
+             downloaded_config_key, keys_config_key, created_at, closed_at, now() AS read_at, ",
             bounded_setting_columns!(),
             ", ",
-            $room_hours,
-            " AS room_hours, ",
+            $rooms,
+            " AS rooms, ",
             $context_values,
             " AS context_values"
         )
@@ -49,7 +48,7 @@ macro_rules! examination_columns {
 /// The columns of an [`ExaminationSettings`].
 macro_rules! setting_columns {
     () => {
-        concat!(bounded_setting_columns!(), ", room_hours, context_values")
+        concat!(bounded_setting_columns!(), ", rooms, context_values")
     };
 }
 
@@ -298,14 +297,14 @@ pub(super) async fn load_closes_after(
          FROM (SELECT closes_at AS ends_at FROM examinations
                WHERE state = 'published' AND closes_at > $1
                UNION ALL
-               SELECT (hours->>'closes_at')::timestamptz
-               FROM examinations AS examination, jsonb_array_elements(room_hours) AS hours
-               WHERE examination.state = 'published'
-                 AND ((hours->>'closes_at')::timestamptz > $1
+               SELECT (named->>'closes_at')::timestamptz
+               FROM examinations AS examination, jsonb_array_elements(rooms) AS named
+               WHERE examination.state = 'published' AND named ? 'closes_at'
+                 AND ((named->>'closes_at')::timestamptz > $1
                       OR EXISTS (
                           SELECT FROM entries AS entry
                           WHERE entry.examination_id = examination.examination_id
-                            AND entry.room = hours->>'room'
+                            AND entry.room = named->>'name'
                             AND entry.state IN ('waiting', 'admitted')
                             AND (SELECT count(*) = 0 FROM entry_attempts AS attempt
                                  WHERE attempt.entry_id = entry.entry_id
@@ -340,8 +339,8 @@ pub(super) async fn list_ending_by(
         "SELECT examination_id FROM examinations
          WHERE state = 'published'
            AND (closes_at <= $1
-                OR EXISTS (SELECT FROM jsonb_array_elements(room_hours) AS hours
-                           WHERE (hours->>'closes_at')::timestamptz <= $1))",
+                OR EXISTS (SELECT FROM jsonb_array_elements(rooms) AS named
+                           WHERE (named->>'closes_at')::timestamptz <= $1))",
     )
     .bind(time)
     .fetch_all(transaction)
@@ -533,7 +532,8 @@ pub(crate) async fn load_any_keeping_results(
 }
 
 /// Gives the examination `examination` the settings `given`, and returns it;
-/// `None` when it holds them already.
+/// `None` when it holds them already. Other Browser Exam Keys than it lists
+/// are those of the configuration downloaded last.
 pub(crate) async fn update(
     transaction: &mut PgConnection,
     examination: ExaminationId,
@@ -544,9 +544,12 @@ pub(crate) async fn update(
     let changed: Option<Examination> = sqlx::query_as(concat!(
         "UPDATE examinations SET (",
         setting_columns!(),
-        ") = (SELECT ",
+        ", keys_config_key) = (SELECT ",
         setting_columns!(),
-        " FROM jsonb_populate_record(NULL::examinations, $2))
+        ", CASE WHEN browser_exam_keys = examinations.browser_exam_keys
+                THEN examinations.keys_config_key
+                ELSE examinations.downloaded_config_key END
+         FROM jsonb_populate_record(NULL::examinations, $2))
          WHERE examination_id = $1
            AND examinations IS DISTINCT FROM jsonb_populate_record(examinations, $2)
          RETURNING ",
@@ -652,6 +655,25 @@ pub async fn update_delivery(
     Ok(published)
 }
 
+/// Records that staff downloaded the configuration of Safe Exam Browser of
+/// the draft `examination` whose Config Key is `config_key`.
+pub(crate) async fn update_downloaded_config_key(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    config_key: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE examinations SET downloaded_config_key = $2
+         WHERE examination_id = $1 AND state = 'draft'
+           AND downloaded_config_key IS DISTINCT FROM $2",
+    )
+    .bind(examination)
+    .bind(config_key)
+    .execute(transaction)
+    .await?;
+    Ok(())
+}
+
 /// The configuration file of Safe Exam Browser of the published examination
 /// `examination`, of the organisation `transaction` acts for, if it has
 /// one.
@@ -705,8 +727,8 @@ async fn queue_end_of_admission(
     published: &Examination,
 ) -> Result<(), sqlx::Error> {
     let settings = &published.settings;
-    let ends_at = (settings.room_hours.iter())
-        .map(|hours| hours.closes_at)
+    let ends_at = (settings.rooms.iter())
+        .filter_map(|room| room.closes_at)
         .fold(settings.window.closes_at(), OffsetDateTime::min);
     queue::insert(transaction, Kind::Closes, ends_at + ADMISSION_AT_WORK).await
 }

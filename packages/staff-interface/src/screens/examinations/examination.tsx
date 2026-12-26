@@ -19,29 +19,39 @@ import { examinationsStrings } from "../../locales/part-strings.ts";
 import { ChangesLink, seesChanges } from "../../navigation/changes-link.tsx";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../navigation/routing.tsx";
-import { shownDate, shownWindow } from "../../time/shown.ts";
+import { shownAt, shownDate } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
+import { CloseButton, type Closing, StillTaking } from "./closing.tsx";
 import { nameOf } from "./invigilation/observation.ts";
 import { Publication } from "./publication.tsx";
 import { changesWhole, coversWhole, type Reach } from "./reach.ts";
-import { hoursOf, reportOf, roomsOf } from "./rooms/rooms.ts";
+import { filled, hoursOf, isDivisible, reportOf } from "./rooms/rooms.ts";
+import { WithoutRoom } from "./rooms/without-room.tsx";
 import { SharedNotice } from "./shared-items.tsx";
 import {
-  awaitsCodes,
   FOLLOWED_AFTER_MILLISECONDS,
   needsNobody,
   shownOpening,
+  shownOpenTimes,
   stageOf,
 } from "./stage.ts";
 import { UnequalPapersNotice } from "./unequal-papers.tsx";
 import { UnfitBreaksNotice } from "./unfit-breaks.tsx";
+
+/** Whether `me` may close or delete `examination`. */
+function endsExamination(examination: ExaminationInFull, me: Reach): boolean {
+  return examination.state === "closed"
+    ? me.scopes.includes("records:delete")
+    : changesWhole(me, examination);
+}
 
 /** What the examination needs next, in words, and the way to do it. */
 function NextStep({
   examination,
   me,
   onPublished,
-}: {
+  ...closing
+}: Closing & {
   readonly examination: ExaminationInFull;
   readonly me: Reach;
   readonly onPublished: () => void;
@@ -90,7 +100,16 @@ function NextStep({
         ? step(words.codesReady(entries), "/access-codes", words.shareCodes)
         : null;
     case "running":
-      if (enters && awaitsCodes(examination)) {
+      if (Date.parse(examination.closes_at) <= Date.now()) {
+        return scopes.includes("invigilation:read") ? (
+          <StillTaking
+            examination={examination}
+            mayClose={endsExamination(examination, me)}
+            {...closing}
+          />
+        ) : null;
+      }
+      if (enters && !examination.codes_used) {
         return step(
           words.codesUnused(entries),
           "/access-codes",
@@ -185,13 +204,6 @@ interface Place {
   readonly value?: string | number;
 }
 
-/** Whether `me` may close or delete `examination`. */
-function endsExamination(examination: ExaminationInFull, me: Reach): boolean {
-  return examination.state === "closed"
-    ? me.scopes.includes("records:delete")
-    : changesWhole(me, examination);
-}
-
 /**
  * What is seldom done with the examination: another made like it, its close
  * once it is published, its deletion otherwise, and the look at who changed
@@ -213,12 +225,6 @@ function More({
   const say = useToast();
   const { id, state, title, score_reports_issued: reports = 0 } = examination;
   const { scopes } = me;
-  const close = async () => {
-    const closed = await ending.send("POST", `/v1/examinations/${id}/close`);
-    if (closed !== undefined) {
-      onClosed();
-    }
-  };
   const remove = async () => {
     const removed = await ending.send("DELETE", `/v1/examinations/${id}`);
     if (removed !== undefined) {
@@ -235,14 +241,11 @@ function More({
           </ActionLink>
         ) : null}
         {!endsExamination(examination, me) ? null : state === "published" ? (
-          <ConfirmedButton
-            label={words.close}
+          <CloseButton
+            examination={examination}
             variant="text"
-            confirmation={{
-              title: words.closeTitle(title),
-              consequences: words.closeConsequences,
-            }}
-            onConfirm={close}
+            closing={ending}
+            onClosed={onClosed}
           />
         ) : (
           <ConfirmedButton
@@ -285,7 +288,8 @@ export function ExaminationScreen({
     `/v1/examinations/${id}`,
     { followedAfter: FOLLOWED_AFTER_MILLISECONDS },
   );
-  // Why a change of the draft was refused stays once its notice has gone.
+  // Why a change of the draft, or the close, was refused stays once the notice
+  // or the step it came from has gone.
   const changing = useOperation();
   const parent = { to: "/examinations", title: strings.areas.examinations };
   if (value === undefined) {
@@ -296,8 +300,8 @@ export function ExaminationScreen({
   const {
     title,
     state,
-    opens_at: opens,
     closes_at: closes,
+    ends_at: end,
     deletes_at: deletesAt,
     entries,
     entries_absent: absent,
@@ -305,7 +309,7 @@ export function ExaminationScreen({
     cohort_scores: scores = [],
   } = value;
   const stage = stageOf(value);
-  const rooms = roomsOf(value, [], language);
+  const rooms = value.rooms.length;
   const path = `/examinations/${id}`;
   const { scopes } = me;
   const changes = changesWhole(me, value);
@@ -319,7 +323,7 @@ export function ExaminationScreen({
           {
             to: "/rooms",
             title: areaStrings.rooms.title,
-            ...(rooms.length === 0 ? {} : { value: rooms.length }),
+            ...(rooms === 0 ? {} : { value: rooms }),
           },
         ]
       : []),
@@ -332,7 +336,7 @@ export function ExaminationScreen({
     ...(!scopes.includes("invigilation:read") || !isHeld
       ? []
       : !coversWhole(me, value)
-        ? byName(value.rooms, ({ name }) => name, language)
+        ? byName(filled(value), ({ name }) => name, language)
             .filter(
               ({ name }) =>
                 state === "closed" ||
@@ -363,6 +367,7 @@ export function ExaminationScreen({
     // The control pressed goes with the stage before.
     focusHeading();
   };
+  const onClosed = () => finish(words.isClosed(title));
   return (
     <Page
       title={title}
@@ -374,8 +379,13 @@ export function ExaminationScreen({
             {stage === "running"
               ? shownOpening(closes, areaStrings, language)
               : words.stages[stage]}{" "}
-            {stage === "running" ? null : shownWindow(opens, closes, language)}
+            {stage === "running"
+              ? null
+              : shownOpenTimes(value, areaStrings, language)}
           </p>
+          {end === undefined || state === "closed" ? null : (
+            <p>{words.everyoneStops(shownAt(end, language))}</p>
+          )}
           {deletesAt === undefined ? null : (
             <p>{words.isDeletedOn(shownDate(deletesAt, language))}</p>
           )}
@@ -385,11 +395,7 @@ export function ExaminationScreen({
         scopes.includes("examinations:write") ||
         endsExamination(value, me) ||
         seesChanges(scopes) ? (
-          <More
-            examination={value}
-            me={me}
-            onClosed={() => finish(words.isClosed(title))}
-          />
+          <More examination={value} me={me} onClosed={onClosed} />
         ) : undefined
       }
     >
@@ -403,7 +409,7 @@ export function ExaminationScreen({
             read={{ tag, renew }}
             moving={changing}
             changes={changes}
-            onLater={(end) => finish(words.endsLater(end))}
+            onLater={(later) => finish(words.everyoneStops(later))}
           />
           <UnequalPapersNotice
             examination={value}
@@ -418,6 +424,8 @@ export function ExaminationScreen({
         <NextStep
           examination={value}
           me={me}
+          closing={changing}
+          onClosed={onClosed}
           onPublished={() => {
             finish(
               entries === 0 ? words.isPublishedForNobody : words.isPublished,
@@ -425,6 +433,9 @@ export function ExaminationScreen({
           }}
         />
       </div>
+      {changes && isDivisible(value) ? (
+        <WithoutRoom examination={value} variant="secondary" />
+      ) : null}
       {state === "closed" && absent > 0 ? (
         <Absent examination={value} me={me} />
       ) : null}

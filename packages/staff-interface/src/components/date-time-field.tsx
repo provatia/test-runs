@@ -179,6 +179,8 @@ function PartsField({
               value={entered[index]}
               required={isRequired}
               aria-invalid={errorMessage === undefined ? undefined : true}
+              // Typed over once it is pressed, as once the Tab key reaches it.
+              onClick={(event) => event.currentTarget.select()}
               onChange={(event) => {
                 const changed = entered.with(index, event.target.value);
                 setEntered(changed);

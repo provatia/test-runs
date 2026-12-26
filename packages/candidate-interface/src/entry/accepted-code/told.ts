@@ -69,7 +69,11 @@ export function aboutTime(
   const words = ATTEMPT_STRINGS[language];
   const { ends_at: end, ranked_attempt: ranked } = entry;
   return [
-    entry.part_schedule.length > 0 ? words.byTheClock : words.fromStart,
+    entry.part_schedule.length > 0
+      ? words.byTheClock
+      : entry.maximum_seconds === undefined
+        ? words.begins
+        : words.fromStart,
     ...(end === undefined
       ? []
       : [words.everyoneStops(shownSoon(end, language))]),

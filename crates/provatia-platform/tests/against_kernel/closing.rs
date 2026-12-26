@@ -12,11 +12,12 @@ use provatia_platform::id::EntryId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
 
 use crate::instance::{PlatformDatabase, Served};
 use crate::support::{
-    EXECUTABLE, Published, end, from_now, open_window, pass, run_queue, the_attempt, timed_package,
-    within,
+    EXECUTABLE, Published, end, from_now, pass, run_queue, the_attempt, timed_package, within,
 };
 
 /// How soon after it is due an examination is closed, and its waiting
@@ -172,34 +173,14 @@ async fn an_entry_that_waits_at_the_end_of_admission_is_refused() {
     assert_eq!(closes_audited(pool).await, [] as [&str; 0]);
 }
 
-/// A published examination with an entry in each of `rooms`, in which
-/// "Lab 2" takes its candidates for an hour, and "Lab 3" for two.
-async fn in_rooms(rooms: &[&str]) -> Published {
-    let files = timed_package(1..=1, 3_000);
-    let published = Published::by_administrator((&files, rooms.len()), &open_window()).await;
-    for ((entry, _), room) in published.codes.iter().zip(rooms) {
-        sqlx::query("UPDATE entries SET room = $2 WHERE entry_id = $1")
-            .bind(entry.uuid())
-            .bind(room)
-            .execute(&published.instance.database.pool)
-            .await
-            .expect("the room");
-    }
-    let opens_at = published.read().await["opens_at"].clone();
-    let [one, two] = [1, 2].map(|hours| from_now(time::Duration::hours(hours)));
-    let hours = json!([
-        { "room": "Lab 2", "opens_at": opens_at, "closes_at": one },
-        { "room": "Lab 3", "opens_at": opens_at, "closes_at": two },
-    ]);
-    let given = published.change(&json!({ "room_hours": hours })).await;
-    assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
-    published
-}
+/// The hours of two rooms, the first of which closes before the second.
+const HOURS: [(&str, i64, i64); 2] = [("Lab 2", 0, 1), ("Lab 3", 0, 2)];
 
 /// platform/admission#End of a room's hours
 #[tokio::test]
 async fn the_end_of_a_rooms_hours_ends_its_admission_alone() {
-    let published = in_rooms(&["Lab 2", "Lab 2", "Lab 2", "Lab 3", "Lab 3"]).await;
+    let rooms = ["Lab 2", "Lab 2", "Lab 2", "Lab 3", "Lab 3"];
+    let published = Published::in_rooms(&rooms, &HOURS).await;
     let pool = &published.instance.database.pool;
     let [waiting, admitted, taking, elsewhere, let_in] =
         [0, 1, 2, 3, 4].map(|place| published.codes[place].0);
@@ -261,7 +242,7 @@ async fn the_end_of_a_rooms_hours_ends_its_admission_alone() {
 /// platform/invigilation#Room signed while another writes
 #[tokio::test]
 async fn a_room_is_signed_once_whoever_began_there_has_finished() {
-    let published = in_rooms(&["Lab 2", "Lab 3"]).await;
+    let published = Published::in_rooms(&["Lab 2", "Lab 3"], &HOURS).await;
     let taking = published.entry();
     published.started(taking).await;
     pass(&published.instance, time::Duration::hours(1)).await;
@@ -345,6 +326,7 @@ async fn an_entry_admitted_and_not_started_at_the_end_of_admission_is_absent() {
 }
 
 /// platform/examinations#Closed on request
+/// platform/examinations#Closed before its time
 /// platform/admission#Close before the end of the attempt is learnt
 #[tokio::test]
 async fn a_close_on_request_ends_the_attempts_and_lets_in_no_one_who_waits_or_has_not_started() {
@@ -357,6 +339,11 @@ async fn a_close_on_request_ends_the_attempts_and_lets_in_no_one_who_waits_or_ha
     let unstarted = published.enter(entries[3]).await;
     assert_eq!(published.admit(entries[3]).await.status(), StatusCode::OK);
     let follow = published.as_candidate(Method::GET, "/v1/entry?seen=admitted&wait=55", &ended);
+    let get = async |path: &str| -> Value {
+        let answer = published.instance.get(path, &published.session).await;
+        answer.json()
+    };
+    let open = get(&format!("/v1/examinations/{}", published.examination)).await;
 
     let (followed, closed) = tokio::join!(follow, published.close());
 
@@ -364,6 +351,14 @@ async fn a_close_on_request_ends_the_attempts_and_lets_in_no_one_who_waits_or_ha
     let followed: Value = followed.json();
     assert_eq!(followed["state"], "completed", "{followed}");
     assert_eq!(followed["attempt_end"], "delivery_ended");
+    let closed: Value = closed.json();
+    assert_eq!(open.get("closed_at"), None);
+    assert_eq!(closed["closes_at"], open["closes_at"]);
+    let time = |at: &Value| OffsetDateTime::parse(at.as_str().expect("a time"), &Rfc3339);
+    let closed_at = time(&closed["closed_at"]).expect("a time");
+    assert!(closed_at < time(&closed["closes_at"]).expect("a time"));
+    let listed = get("/v1/examinations?state=closed").await;
+    assert_eq!(listed["data"][0]["closed_at"], closed["closed_at"]);
 
     assert_eq!(examination_state(pool).await, "closed");
     let delivery = published.kernel.get_delivery(&published.delivery).await;

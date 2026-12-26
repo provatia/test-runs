@@ -7,7 +7,9 @@ use provatia_platform::id::EntryId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::support::{Published, from_now, open_window, sectioned, taken_attempt, timed_package};
+use crate::support::{
+    Published, end, from_now, open_window, pass, sectioned, taken_attempt, timed_package,
+};
 
 /// Answers the choice of the item `I1` of `attempt` as its candidate, who
 /// holds `token`.
@@ -105,8 +107,9 @@ async fn an_observation_of_those_suspended_lists_them_alone_and_counts_each_stan
     assert_eq!(
         counts,
         json!({
-            "waiting": 1, "suspended": 1, "on_break": 0, "writing": 28, "not_started": 0, "absent": 0, "refused": 0,
-            "completed": 0, "withdrawn": 0, "examination_suspended": false,
+            "waiting": 1, "suspended": 1, "on_break": 0, "writing": 28, "not_started": 0, "absent": 0,
+            "still_to_come": 0, "refused": 0, "completed": 0, "may_start_again": 0, "withdrawn": 0,
+            "examination_suspended": false,
             "longest_remaining_seconds": counts["longest_remaining_seconds"],
             "timed_units": ["timed"],
         })
@@ -189,10 +192,70 @@ async fn an_entry_admitted_and_not_started_is_not_counted_as_writing() {
         counts,
         json!({
             "waiting": 1, "suspended": 0, "on_break": 0, "writing": 0, "not_started": 1,
-            "absent": 0, "refused": 0, "completed": 0, "withdrawn": 0,
-            "examination_suspended": false, "timed_units": [],
+            "absent": 0, "still_to_come": 0, "refused": 0, "completed": 0,
+            "may_start_again": 0, "withdrawn": 0, "examination_suspended": false,
+            "timed_units": [],
         })
     );
+}
+
+/// platform/invigilation#Rooms one after the other
+#[tokio::test]
+async fn whoever_is_absent_is_still_to_come_while_the_hours_of_their_room_run() {
+    let rooms = ["Lab 2", "Lab 3", "Lab 3", "Lab 4"];
+    let hours = [("Lab 2", 0, 1), ("Lab 3", 1, 2)];
+    let published = Published::in_rooms(&rooms, &hours).await;
+    let path = format!(
+        "/v1/examinations/{}/observation/counts",
+        published.examination
+    );
+    let of_absent = async |query: &str| {
+        let path = format!("{path}{query}");
+        let counts = published.instance.read(&path, &published.session).await;
+        [counts["absent"].clone(), counts["still_to_come"].clone()]
+    };
+
+    assert_eq!(of_absent("").await, [4, 2]);
+    assert_eq!(of_absent("?room=Lab%203").await, [2, 0]);
+    pass(&published.instance, time::Duration::hours(1)).await;
+    assert_eq!(of_absent("").await, [4, 3]);
+    assert_eq!(of_absent("?room=Lab%202").await, [1, 0]);
+}
+
+/// platform/invigilation#Second attempt left
+#[tokio::test]
+async fn whoever_has_an_attempt_left_may_start_again_while_their_code_is_accepted() {
+    let mut members = open_window();
+    members["attempt_limit"] = json!(2);
+    let files = provatia_service_testing::content::files();
+    let published = Published::of_members((&files, 3), &members).await;
+    let [once, twice, terminated] = [0, 1, 2].map(|place: usize| published.codes[place].0);
+    published.started(terminated).await;
+    let answer = published
+        .act(&format!("entries/{terminated}/termination"))
+        .await;
+    assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+    for (entry, completed) in [(once, 2), (twice, 3), (twice, 3)] {
+        let entered = published.started(entry).await;
+        let (token, attempt) = taken_attempt(&published, &entered).await;
+        end(&token, &attempt).await;
+        published.completed(completed).await;
+    }
+    let path = format!(
+        "/v1/examinations/{}/observation/counts",
+        published.examination
+    );
+    let completed = async || {
+        let counts = published.instance.read(&path, &published.session).await;
+        [
+            counts["completed"].clone(),
+            counts["may_start_again"].clone(),
+        ]
+    };
+
+    assert_eq!(completed().await, [3, 1]);
+    pass(&published.instance, time::Duration::hours(4)).await;
+    assert_eq!(completed().await, [3, 0]);
 }
 
 /// An invigilator who intervenes sees what it did at once, though the

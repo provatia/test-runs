@@ -64,6 +64,8 @@ import {
 } from "./needs.tsx";
 import { ownRoom, type Reach } from "./reach.ts";
 import { RoomField, roomIn } from "./rooms/room-field.tsx";
+import { isDivisible } from "./rooms/rooms.ts";
+import { WithoutRoom } from "./rooms/without-room.tsx";
 import { GroupChoice } from "./sentence.tsx";
 
 /** What an entry is found by: its candidate, and its room. */
@@ -353,6 +355,9 @@ function Entered({
       (isOpen && isSought && found.length === 0) ? null : (
         <SteadySection>
           <h2>{words.enteredCount(found.length)}</h2>
+          {isOpen && isDivisible(examination) ? (
+            <WithoutRoom examination={examination} variant="text" />
+          ) : null}
           {lacked.map(({ score, count }) => (
             <p key={score.identifier}>
               <Highlight>{words.without(count, calledOf(score))}</Highlight>{" "}
