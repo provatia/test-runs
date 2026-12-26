@@ -1,0 +1,1 @@
+scripts/test-with-kernel.sh scripts/test-kernel-api-guide.ts scripts/test-platform-api-guide.ts packages/kernel-client packages/attempt-controller packages/player crates/provatia-kernel-client crates/provatia-lti-tool crates/provatia-platform
