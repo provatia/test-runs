@@ -1,6 +1,6 @@
 # @provatia/candidate-interface
 
-The candidate interface of the assessment platform: the pages on which a candidate enters an access code, waits for admission, starts and takes the examination in the complete player of [`@provatia/player`](../player/README.md), and reads a released result with its score report (`specs/platform/candidate-interface`, `specs/platform/score-reports`), the page of an examination's score board, which anyone with its address reads (`specs/platform/score-board`), and the lookup page of score reports, which anyone with a report's number reads. Its pages are Lit components on native form elements, and load Lit, the strings of the candidate's language, the player once an access code is accepted, and lean-qr as a score report opens, and nothing else.
+The candidate interface of the assessment platform: the pages on which a candidate enters an access code, waits for admission, starts and takes the examination in the complete player of [`@provatia/player`](../player/README.md), and reads a released result with its score report (`specs/platform/candidate-interface`, `specs/platform/score-reports`), the page of an examination's score board, which anyone with its address reads (`specs/platform/score-board`), and the lookup page of score reports, which anyone with a report's number reads. Its pages are Lit components on native form elements, and load Lit, the strings of the candidate's language, and the player once an access code is accepted, and nothing else.
 
 ## Use
 
@@ -19,12 +19,12 @@ The package exports no module: its build is the bundle of `index.html`, and then
 | Path | Holds |
 |---|---|
 | `src/entry/` | The pages of a candidate's entry, from the access code to the result: `app.ts`, `<provatia-candidate>`, which shows the page the flow leads to, in the candidate's language, with the player for an attempt and its review; `flow.ts`, the flow up to an accepted access code: the entry token in the tab's session storage, the requests that follow it, `api.ts`, and the page each answer leads to, one of `views.ts`, without an element or a text; and `pages.ts`, the entry and message pages, each a template of native elements that wear the [parts of `@provatia/tokens`](../tokens/README.md#parts) |
-| `src/entry/accepted-code/` | What loads once an access code is accepted: `flow.ts`, the flow from the waiting page to the result; the pages, `before-start.ts`, `player-pages.ts`, `end-page.ts`, and `results.ts`, each with its styles; `told.ts`, what the pages before and after an attempt tell of it, as text; and `drawing.ts`, which draws them and loads what each needs: the player, a score report, and the device check |
+| `src/entry/accepted-code/` | What loads once an access code is accepted: `flow.ts`, the flow from the waiting page to the result; the pages, `before-start.ts`, `player-pages.ts`, `end-page.ts`, and `results.ts`, each with its styles; `told.ts`, what the pages before and after an attempt tell of it, as text; and `drawing.ts`, which draws them, loads what each needs, the player and the device check, and downloads a score report |
 | `src/entry/device-check/` | `<provatia-device-check>`, the check of the candidate's sound, and microphone, before Start |
 | `src/score-board.ts` | `<provatia-score-board>`, the score board, read every 10 seconds while it is shown |
-| `src/score-reports/` | `report-page.ts`, the score report a candidate opens from a result: its page, which prints on one A4 sheet with its QR code, and the request of its PDF document, loaded as a report is opened; `lookup.ts`, `<provatia-report-lookup>`, the lookup page: a number typed or taken from the address, and what its report shows; and the values of a report, which both show |
+| `src/score-reports/` | `lookup.ts`, `<provatia-report-lookup>`, the lookup page: a number typed or taken from the address, and what its report shows; and `report-values.ts`, those values |
 | `src/page/` | What the pages of all three share: their column, the choice of their language, where the tab keeps it beside the entry token, the symbols of a code that is typed, why a control was refused, and the value of an outcome |
-| `src/locales/` | The strings in English and Indonesian: in `first/` those of the first load, and beside it those of every page of a candidate, of which `load.ts` loads one language. The rest hold both languages, and come with what shows them: a score, the comments of a marker, the score board, a score report |
+| `src/locales/` | The strings in English and Indonesian: in `first/` those of the first load, and beside it those of every page of a candidate, of which `load.ts` loads one language. The rest hold both languages, and come with what shows them: a score, the comments of a marker, the score board, the lookup page |
 | `unopened.html` | What each page says, in both languages, where its script has not run within 5 seconds, as in a browser too old for it. The build puts it into the page's element, whose shadow root then covers it |
 
 ## How it works
@@ -44,7 +44,7 @@ flowchart LR
   waiting -- "code replaced, or entered elsewhere" --> elsewhere["You are no longer waiting here"]
   entry -- "closed, released" --> result["Result page<br/>GET /v1/entry/results"]
   result <-- "POST /v1/entry/attempts/{attempt}/candidate-session-tokens" --> review["Review in the player"]
-  result <-- "GET /v1/entry/reports/{report_number}" --> report["Score report<br/>printed, or saved as a PDF document<br/>POST /v1/entry/reports/{report_number}/document"]
+  result -- "POST /v1/entry/reports/{report_number}/document" --> report["PDF document of a score report"]
   waiting -- "no answer" --> unanswered["This page could not be loaded<br/>Try again"]
   unanswered --> waiting
 ```
@@ -91,13 +91,12 @@ The first load holds the entry page, and the one that says that a page could not
 | The flow and the pages after an accepted code, with the strings of every page in the candidate's language | A typed code is checked, or a reload reads the entry |
 | The device check, with the player's control of the volume and its strings | The waiting or start page of an examination that states one is shown |
 | The player | The candidate waits, or an attempt or a review opens |
-| A score report, with the request of its PDF document | It is opened |
 
-Where one does not load, Try again loads the page again, since the files a page names are gone once a later release is served. A review or a report that does not load leaves the results shown, with a notice.
+Where one does not load, Try again loads the page again, since the files a page names are gone once a later release is served. A review that does not load leaves the results shown, with a notice, as does a score report that is not downloaded.
 
 The kernel names to the player how an attempt ended, and does not tell a termination by an invigilator from one by the close of the examination: the page of a terminated attempt says which it was once the entry does. A page that slept as the attempt ended has it from the entry alone (`attempt_end`, [How an entry token ended](../../docs/platform-api/admission.md#entry-tokens)).
 
-A score report prints on one A4 sheet without its controls, with the QR code that lean-qr draws of what the report gives it to hold, at the error correction level M. Its PDF document is written by the assessment platform ([Score reports](../../docs/platform-api/results.md#score-reports)), which draws every script a report holds. The lookup page takes the number from its address, `/reports/7K3M9QX2T4HW8RNC`, or from its field, and sends it alone: what follows `#`, the signed statement a QR code holds, stays in the browser.
+The PDF document of a score report is written by the assessment platform ([Score reports](../../docs/platform-api/results.md#score-reports)), which the result page asks for in its own language and the browser's time zone. In Safe Exam Browser that page offers none, but names the candidate's own browser and offers the link that leaves: the address filter of the configuration keeps Safe Exam Browser for macOS and iOS from a file that a page made, and the one for Windows saves it on the computer of the room. The lookup page takes the number from its address, `/reports/7K3M9QX2T4HW8RNC`, or from its field, and sends it alone: what follows `#`, the signed statement a QR code holds, stays in the browser.
 
 What the candidate does next, such as going back from a review that is being opened, aborts the requests of what came before, as `<provatia-candidate>` does when it leaves the document.
 

@@ -56,14 +56,15 @@ test("an access code entered before the opening is told the time, with no link",
 /**
  * kernel/safe-exam-browser#Browser on macOS without headers
  * platform/safe-exam-browser#Browser left at the end
+ * platform/safe-exam-browser#Browser left from the result
  * platform/safe-exam-browser#Pages of an attempt read for links
  */
-test("a candidate in Safe Exam Browser for macOS enters, waits, answers, ends, and is offered to leave the browser, through pages whose links stay in the candidate interface", async ({
+test("a candidate in Safe Exam Browser for macOS enters, waits, answers, ends, reviews, and is offered to leave the browser, through pages whose links stay in the candidate interface", async ({
   page,
   baseURL,
   waysOut,
 }) => {
-  const examination = await publishedExamination("score", {
+  const examination = await publishedExamination("score_and_responses", {
     results_released: "at_completion",
     score_board: true,
     safe_exam_browser: true,
@@ -105,6 +106,11 @@ test("a candidate in Safe Exam Browser for macOS enters, waits, answers, ends, a
     name: ENGLISH.end.quitSafeExamBrowser,
   });
   await expect(leave).toHaveAttribute("href", "quit.html");
+  await page.getByRole("button", { name: ENGLISH.result.review }).click();
+  await expectPage(page, ENGLISH.review.title);
+  await page.getByRole("button", { name: ENGLISH.review.toResult }).click();
+  await expectPage(page, examination.title);
+  await expect(leave).toBeVisible();
   // Every link each page offered, recorded as the page rendered it: the
   // board's, on the start page and beside the result, and the quit link.
   const board = new URL(`board.html#${examination.id}`, loaded).href;

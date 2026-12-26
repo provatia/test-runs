@@ -534,18 +534,41 @@ The library SHALL determine which test feedback of the test and of each test par
 - **THEN** the feedback reported after that outcome processing reads 6 where `SCORE` is printed
 
 ### Requirement: Test feedback that rests on an awaited score
-The library SHALL NOT report test feedback that an outcome shows or hides, or that prints one, while that outcome rests on an external score still awaited ("Outcomes that rest on an awaited score").
+The library SHALL NOT report test feedback that an outcome shows or hides, or that prints one outside the feedback inside it, while that outcome rests on an external score still awaited ("Outcomes that rest on an awaited score"). The same SHALL hold of each feedback inside test feedback or a rubric block, by itself.
 
 #### Scenario: Feedback that rests on an awaited score
 - **WHEN** a test ends with an essay still to be scored, whose score decides `PASS`, and declares `atEnd` feedback shown when `PASS` is true and other `atEnd` feedback hidden when it is
 - **THEN** neither is reported, and once the essay is scored the one that `PASS` then shows is
 
+#### Scenario: Verdict that rests on an awaited score
+- **WHEN** a test ends with an essay still to be scored, whose score decides `GRADE`, and its `atEnd` feedback, which another outcome shows, holds two verdicts, one shown and one hidden when `GRADE` is `passed`
+- **THEN** the feedback as reported holds neither, and once the essay is scored the one that `GRADE` then shows
+
+### Requirement: Feedback inside test feedback and rubric blocks
+Of the `qti-feedback-inline` and `qti-feedback-block` elements inside test feedback, or inside a rubric block of a test, a test part, or a section, the library SHALL give those that the test's outcome values show when the content is shown, and nothing of the others, nor a catalog that only they refer to.
+
+#### Scenario: Two verdicts in one feedback
+- **WHEN** the `atEnd` feedback of a test holds "You have passed." in a `qti-feedback-inline` shown when the outcome `GRADE` is `passed`, and "You have failed." in one hidden when it is, and the test ends with `GRADE` `passed`
+- **THEN** the feedback as reported holds "You have passed." and nothing of the other
+
+#### Scenario: Verdict in a rubric block
+- **WHEN** the rubric block of section `S2` holds those two elements, and a candidate comes to `S2` before `GRADE` is `passed`
+- **THEN** the rubric block holds "You have failed." and nothing of the other
+
+#### Scenario: Card of a verdict that is not shown
+- **WHEN** each of the two refers to a catalog of the feedback whose card holds it to be spoken
+- **THEN** the feedback as reported holds the catalog of the one shown alone
+
 ### Requirement: Outcome printed in a rubric block of a test
-The library SHALL print, after the content of a rubric block of a test, a test part, or a section, the test outcome that the block's `qti-printed-variable` names, as it is when the block is shown, and SHALL print nothing while the outcome rests on an external score still awaited ("Outcomes that rest on an awaited score").
+The library SHALL print the test outcome that each `qti-printed-variable` of a rubric block of a test, a test part, or a section names, in the block's content or after it, as the outcome is when the block is shown, and SHALL print nothing in the place of one that rests on an external score still awaited ("Outcomes that rest on an awaited score").
 
 #### Scenario: Points so far
 - **WHEN** the rubric block of section `S2` holds "Points so far:" and `<qti-printed-variable identifier="SCORE"/>`, and a candidate comes to `S2` with a `SCORE` of 1
 - **THEN** the rubric block reads "Points so far: 1"
+
+#### Scenario: Points inside a sentence
+- **WHEN** the rubric block holds the two in a paragraph, followed by "of 10."
+- **THEN** the paragraph reads "Points so far: 1 of 10."
 
 #### Scenario: Points of an essay still to be scored
 - **WHEN** a rubric block prints an outcome to which an essay already submitted counts
@@ -609,7 +632,7 @@ Each instance of an annulled item that the candidate was given, opened or not, S
 - **THEN** each is refused, the first two naming `SCORE`
 
 ### Requirement: Outcomes of a re-evaluated item
-Outcome processing SHALL read of a re-evaluated item what the version it was re-evaluated against declares: its correct responses, default values, and normal bounds. The library SHALL reject a version that lacks an outcome variable of the item delivered, or declares one with another cardinality or base type, and one that the test cannot run with, as where a rule of the test reads a template variable the version does not declare.
+Outcome processing SHALL read of a re-evaluated item what the version it was re-evaluated against declares: its correct responses, default values, and normal bounds. The library SHALL reject a version that lacks an outcome variable of the item delivered, or a template variable to which the test gives a default (INT-082), or declares one with another cardinality or base type, and one that the test cannot run with, as where a rule of the test reads a template variable the version does not declare.
 
 #### Scenario: Correct answers counted after the key is corrected
 - **WHEN** a candidate answers `A` to an item whose correct response is `B`, in a test that sets `CORRECT` by `qti-number-correct`, and the item is re-evaluated against a version whose correct response is `A`
@@ -622,6 +645,10 @@ Outcome processing SHALL read of a re-evaluated item what the version it was re-
 #### Scenario: Version that renames the score
 - **WHEN** a test sums the `SCORE` of its items through `qti-test-variables`, and re-evaluation is requested against a version of one that declares `POINTS` in place of `SCORE`
 - **THEN** the library rejects the version, naming the item reference and `SCORE`, and the session is unchanged
+
+#### Scenario: Version that retypes a variable with a template default
+- **WHEN** a test gives the integer template variable `POINTS` of `I1` the default 5, and re-evaluation is requested against a version of `I1` that declares `POINTS` as a float
+- **THEN** the library rejects the version, naming the item reference and `POINTS`, and the session is unchanged
 
 ### Requirement: Re-evaluation of each instance of an item
 The library SHALL re-evaluate the instances of an item that a session presents more than once one after another, each from the item delivered, against any version that it takes for the first.
@@ -724,7 +751,7 @@ An item's instance part, which holds the item's seed and which no input changes,
 - **THEN** their test-level parts differ only in the number of items of the plan and in the end of the run given, one fewer for the shorter test, whose session has one item fewer
 
 ### Requirement: Restoring some of the items
-The library SHALL restore a saved test session with the parts of only the items an input needs, and SHALL reject an input that needs another item, leaving the session as it was. A submission, or a move submitting the item left, needs every item of a test with test feedback with access `during`, a pre-condition, a branch rule, a template default, an adaptive section, a time limit allowing late submission, or a rule of outcome processing that draws a random number or may pass the work of a run.
+The library SHALL restore a saved test session with the parts of only the items an input needs, and SHALL reject one that needs another, leaving the session as it was. A submission, or a move submitting the item left, needs every item of a test with `during` feedback, a rubric block that reads an outcome, a pre-condition, a branch rule, a template default, an adaptive section, a time limit allowing late submission, or an outcome rule that draws a random number or may pass the work of a run.
 
 #### Scenario: Input needing an item not restored
 - **WHEN** a session of a three-item test is restored with only its second item, and the candidate begins the first item
@@ -767,16 +794,12 @@ The library SHALL restore a saved test session only with the content of its test
 - **WHEN** a session saved without a value of the test outcome `SCORE` is restored with the content of a test that declares `SCORE`
 - **THEN** the library rejects the restore, naming `SCORE`, and no session exists
 
-### Requirement: Restoring values given before a correction
-The library SHALL restore the context values supplied for a session, and the template defaults its test gave, as the test and the items delivered declare them, whatever a version that corrects an item declares.
+### Requirement: Restoring supplied context values
+The library SHALL restore the context values supplied for a session as its test and the items delivered declare them, whatever a version that corrects an item declares.
 
 #### Scenario: Context value that a corrected item declares otherwise
 - **WHEN** a session whose caller supplied a string for a context variable that one item alone declares is saved after that item was re-evaluated against a version that declares it as an integer, or not at all
 - **THEN** the session is restored with the content that carries the version
-
-#### Scenario: Template default of a variable that a corrected item declares otherwise
-- **WHEN** a session whose test gave the integer template variable `POINTS` of `I1` the default 5 is saved after `I1` was re-evaluated against a version that declares `POINTS` as a float
-- **THEN** the session is restored with the content that carries the version, and an instance of `I1` that begins with the version takes the default the version declares
 
 ### Requirement: Items restored in the test's order
 Where the content fixes the order of the items, because no section of it selects, shuffles, or is adaptive, the library SHALL reject a saved session that places an item reference at another position than the content, and, when every item is restored, one that lacks an item of the content.

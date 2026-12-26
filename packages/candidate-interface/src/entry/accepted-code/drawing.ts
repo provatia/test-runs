@@ -1,10 +1,10 @@
 /**
  * What shows the pages of a candidate whose access code is accepted, from
- * waiting to the result: it loads the player, the device check, and the
- * score report as a page needs them, and draws each page. It loads once a
- * code is entered, so that the entry page loads without it.
+ * waiting to the result: it loads the player and the device check as a page
+ * needs them, and draws each page. It loads once a code is entered, so that
+ * the entry page loads without it.
  */
-import type { AttemptAccess } from "@provatia/platform-client";
+import type { AttemptAccess, ProblemCode } from "@provatia/platform-client";
 import { forgetVolume } from "@provatia/player-components/last-volume";
 import { loadLocale } from "@provatia/player-components/load-locale";
 import {
@@ -17,7 +17,7 @@ import {
 import type { Language, Locale, Strings } from "../../locales/locale.ts";
 import { retry, type Way } from "../flow.ts";
 import { messagePage } from "../pages.ts";
-import type { EnteredView, ReportView } from "../views.ts";
+import type { EnteredView } from "../views.ts";
 import { BEFORE_START_STYLES, startPage, waitingPage } from "./before-start.ts";
 import { END_STYLES, endPage } from "./end-page.ts";
 import * as steps from "./flow.ts";
@@ -29,10 +29,19 @@ import {
   playerOf,
   reviewPage,
 } from "./player-pages.ts";
-import { RESULT_STYLES, type ResultActions, resultPage } from "./results.ts";
+import {
+  type Download,
+  RESULT_STYLES,
+  type ResultActions,
+  resultPage,
+} from "./results.ts";
 
-/** The page and the document of a score report. */
-type ReportDocument = typeof import("../../score-reports/report-page.ts");
+/** What is said of a refused download beyond that it failed, by its code. */
+const REFUSED: Partial<Record<ProblemCode, Download>> = {
+  not_found: "withdrawn",
+  organization_suspended: "suspended",
+  report_not_printable: "unprintable",
+};
 
 /** The styles of these pages, which the interface adopts as they load. */
 const STYLES = [
@@ -43,10 +52,7 @@ const STYLES = [
 ];
 
 /** The title of the page `view` in `strings`. */
-function titleOf(
-  strings: Strings,
-  view: Exclude<EnteredView, ReportView>,
-): string {
+function titleOf(strings: Strings, view: EnteredView): string {
   switch (view.page) {
     case "end":
       return view.end === undefined
@@ -57,6 +63,17 @@ function titleOf(
     default:
       return strings[view.page].title;
   }
+}
+
+/** Saves `content` as the file `name`, which the browser downloads. */
+function save(content: Blob, name: string): void {
+  const address = URL.createObjectURL(content);
+  const link = document.createElement("a");
+  link.href = address;
+  link.download = name;
+  link.click();
+  // The browser has taken the file once the click is handled.
+  setTimeout(() => URL.revokeObjectURL(address));
 }
 
 /** What the pages are given by the element that holds them. */
@@ -88,8 +105,8 @@ export class EnteredPages {
   /** The strings the player is given, in the language of the pages. */
   #playerLocale: PlayerLocale | undefined;
 
-  /** The page and the document of a score report, once loaded. */
-  #report: ReportDocument | undefined;
+  /** Where the download stands of each score report not there, by its number. */
+  readonly #downloads = new Map<string, Download>();
 
   constructor(holder: Holder) {
     this.#holder = holder;
@@ -110,12 +127,6 @@ export class EnteredPages {
       import("@provatia/player"),
       this.#loadPlayerLocale(language),
     ]);
-  }
-
-  /** Loads the page and the document of a score report, with their styles. */
-  async loadReport(): Promise<void> {
-    this.#report = await import("../../score-reports/report-page.ts");
-    this.#holder.adopt([...STYLES, this.#report.STYLES]);
   }
 
   /**
@@ -145,10 +156,8 @@ export class EnteredPages {
   }
 
   /** The title of the page `view`. */
-  title(view: EnteredView, { language, strings }: Locale): string {
-    return view.page === "report"
-      ? (this.#report?.reportTitle(language) ?? "")
-      : titleOf(strings, view);
+  title(view: EnteredView, { strings }: Locale): string {
+    return titleOf(strings, view);
   }
 
   /** The page `view`, in `locale`. */
@@ -163,8 +172,9 @@ export class EnteredPages {
         void steps.review(way, attempt);
       },
       onReport: (number) => {
-        void steps.openReport(way, number);
+        void this.#download(number, locale);
       },
+      downloads: this.#downloads,
     };
     const mayEnterAgain = (title: string, explanation: string) =>
       html`<main>
@@ -239,7 +249,7 @@ export class EnteredPages {
         </main>`;
       case "result":
         return html`<main>
-          ${resultPage(locale, view, actions, this.#organization)}
+          ${resultPage(locale, view, actions, way.entry)}
         </main>`;
       case "review":
         return reviewPage(
@@ -251,21 +261,39 @@ export class EnteredPages {
             void steps.showResults(way);
           },
         );
-      case "report":
-        return html`<main class="report">
-          ${this.#report?.reportPage(locale, view, strings.review.toResult, {
-            onDownload: (printed) => steps.downloadReport(way, printed),
-            onBack: () => {
-              void steps.showResults(way);
-            },
-          })}
-        </main>`;
     }
   }
 
   /** The name of the organisation that holds the candidate's examination. */
   get #organization(): string | undefined {
     return this.#holder.way.entry?.organization_name;
+  }
+
+  /**
+   * Downloads the score report numbered `number`, printed in the language of
+   * the pages, with its dates in the time zone of the browser.
+   */
+  async #download(
+    number: string,
+    { language, strings }: Locale,
+  ): Promise<void> {
+    if (this.#downloads.get(number) === "awaited") {
+      return;
+    }
+    const { way, redraw } = this.#holder;
+    this.#downloads.set(number, "awaited");
+    redraw();
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+    const printed = { language, time_zone: timeZone };
+    const answer = await steps.downloadReport(way, number, printed);
+    this.#downloads.delete(number);
+    if (answer?.ok === true) {
+      save(answer.value, `${strings.result.reportFile(number)}.pdf`);
+    } else if (answer !== undefined) {
+      const code = answer.problem?.code;
+      this.#downloads.set(number, (code && REFUSED[code]) ?? "failed");
+    }
+    redraw();
   }
 
   /**

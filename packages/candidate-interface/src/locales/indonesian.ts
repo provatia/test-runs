@@ -164,11 +164,18 @@ export const INDONESIAN: Strings = {
       `Masih bisa Anda kerjakan ${String(left)} kali lagi, dengan kode yang sama.`,
     unavailable:
       "Jawaban Anda tidak bisa dibuka. Coba lagi sebentar lagi. Jika tetap begitu, periksa jaringan Anda.",
-    report: "Buka laporan skor",
+    report: "Unduh laporan skor",
+    reportFile: (number) => `Laporan skor ${number}`,
     reportPending: "Laporan skor diterbitkan setelah hasil ini final.",
     noReport: "Tidak ada laporan skor untuk hasil ini: ujian Anda dihentikan.",
-    reportUnavailable:
-      "Laporan skor tidak bisa dibuka. Coba lagi sebentar lagi. Jika tetap begitu, periksa jaringan Anda.",
+    reportUnprintable:
+      "Laporan skor memuat huruf yang tidak bisa dicetak. Minta pemberi kode Anda agar huruf itu ditulis dengan huruf Latin.",
+    reportWithdrawn:
+      "Laporan skor ini sudah ditarik. Masukkan kode yang sama lagi untuk melihat hasil Anda yang sekarang.",
+    reportFailed:
+      "Laporan skor tidak bisa diunduh. Coba lagi sebentar lagi. Jika tetap begitu, periksa jaringan Anda.",
+    reportElsewhere:
+      "Unduh laporan skor di peramban Anda sendiri, dengan kode yang sama.",
   },
   review: {
     title: "Jawaban Anda",

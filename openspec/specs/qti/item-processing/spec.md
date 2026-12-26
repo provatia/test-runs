@@ -397,6 +397,13 @@ Response processing SHALL NOT set an outcome variable declared with `external-sc
 - **WHEN** external values of 3 and 1 are supplied for two outcomes that response processing adds to the 1 point of a choice answered right, and the session is then re-evaluated against a version that corrects the item's text
 - **THEN** the item's `SCORE` is 1 before them, 5 after them, and 5 after the re-evaluation
 
+### Requirement: Range of an externally scored outcome
+The range of an externally scored outcome SHALL run from its `normal-minimum` to its `normal-maximum`, without a bound where it declares none, and from 0 where one declared `human` has a `normal-maximum` alone, as entry INT-044 of the interpretation record reads.
+
+#### Scenario: Maximum alone
+- **WHEN** an outcome declared `external-scored="human"` and one declared `external-scored="externalMachine"`, which may be an ability, each have the `normal-maximum` 5 and no `normal-minimum`
+- **THEN** -1 lies outside the range of the first, as 6 does, and within that of the second
+
 ### Requirement: Outcomes of an item that rest on an awaited score
 Once an attempt is processed, whether or not the item allows a further one, the library SHALL name the outcomes of the item session whose value rests on an external score not yet given: each scored externally, each that a rule reads from such an outcome, named in an operand or an attribute, by itself or through another, and each that a rule sets where one decides whether the rule runs. Of an adaptive item, whose rules do not run again with a score, it SHALL name the first alone.
 
@@ -409,7 +416,7 @@ Once an attempt is processed, whether or not the item allows a further one, the 
 - **THEN** `A` rests on an awaited score, and does not where the `tolerance` is a number
 
 ### Requirement: Re-evaluation against another version
-The library SHALL re-evaluate the recorded responses of a closed item session against another version of the item whose response variables have the same identifiers, cardinalities, and base types, producing the outcomes that version's response processing yields and keeping the values of externally scored outcomes, which the rules of a version that is not adaptive read, and SHALL reject a version whose response variables differ.
+The library SHALL re-evaluate the recorded responses of a closed item session against another version of the item whose response variables have the same identifiers, cardinalities, and base types, producing the outcomes that version's response processing yields, and SHALL reject a version whose response variables differ.
 
 #### Scenario: Corrected answer key
 - **WHEN** a session whose response was `B` is re-evaluated against a version whose correct response is `B` instead of `A`
@@ -423,9 +430,16 @@ The library SHALL re-evaluate the recorded responses of a closed item session ag
 - **WHEN** re-evaluation is requested against a version that declares a response variable of a different base type
 - **THEN** the library rejects the request
 
+### Requirement: External scores of a re-evaluated session
+Re-evaluation SHALL keep the value of an externally scored outcome that lies in its range in the other version ("Range of an externally scored outcome"), and the rules of a version that is not adaptive SHALL read it. It SHALL NOT keep a value outside that range: the outcome awaits another.
+
 #### Scenario: Externally scored outcome
 - **WHEN** a session holding an external score of 4 is re-evaluated against another version
 - **THEN** the externally scored outcome is still 4
+
+#### Scenario: External score outside the range of the version
+- **WHEN** a session holding an external score of 4 is re-evaluated against a version whose outcome has the `normal-maximum` 3
+- **THEN** the outcome awaits a score, and the rules read its initial value
 
 ### Requirement: What the rules of another version read of the attempt
 The rules of a version SHALL read the `duration` and draw the random numbers that the last attempt was scored with, so that the version that scored a session changes none of its outcomes.

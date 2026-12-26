@@ -47,6 +47,13 @@ The `candidate` view SHALL omit correct responses, mappings, response processing
 - **WHEN** the `candidate` view is produced of an item whose catalog card holds inline feedback
 - **THEN** it holds the card without the feedback
 
+### Requirement: Titles the candidate view omits
+The `candidate` view SHALL give the item an empty title, since the XSD requires one, and its stimulus references none: authors give titles for themselves, and one may tell the answer.
+
+#### Scenario: Title that tells the answer
+- **WHEN** the `candidate` view is produced of an item titled "Answer: Phobos" that refers to a stimulus with the title "Text on Phobos"
+- **THEN** it holds neither title
+
 ### Requirement: Catalogs of omitted content
 A view SHALL hold, of an item's catalogs, wherever they stand, only those that content it holds, or a card of another catalog it holds, refers to: the cards of another would give content it omits in another form.
 
@@ -227,6 +234,47 @@ The library SHALL tell of an item that no response to it scores where a standard
 - **WHEN** an item of the options `A` and `B` scores its response by `map_response`, with a mapping of `A` to 1 and of `E`, which is no option, to 1
 - **THEN** the library reports `E`, and does not say that no response scores
 
+### Requirement: Scores of one answer
+For any item, the library SHALL report what one answer gives its `SCORE`, such as an option chosen or a gap filled, as the range from the worst answer to the best. Where the responses of the item are scored otherwise, it SHALL report each range once, leaving out one that gives nothing. It SHALL read them of the standard response processing templates, of the mappings, of the rules, and, for a score from outside, of its normal minimum and maximum.
+
+#### Scenario: Answer that a person scores
+- **WHEN** a person gives `SCORE`, which declares a normal maximum of 9 and no minimum below 0
+- **THEN** the library reports the range from 0 to 9
+
+### Requirement: Scores of an answer by a mapping
+A mapping SHALL give an answer what it gives the values that a candidate can choose or enter, and its default, unless one option is chosen of those that are all mapped.
+
+#### Scenario: Points of each option
+- **WHEN** a mapping gives the options `A`, `B`, and `C` of a choice interaction, of which one is chosen, 1, 5, and 3 points
+- **THEN** the library reports the range from 1 to 5
+
+#### Scenario: Several options, each of them right
+- **WHEN** a mapping gives each option of a choice interaction, of which any number is chosen, 1 point, and any other value -1
+- **THEN** the library reports the range from -1 to 1
+
+#### Scenario: Wrong options that cost points
+- **WHEN** a mapping gives the option `B` of `A`, `B`, and `C` 4 points, and any other value -1
+- **THEN** the library reports the range from -1 to 4
+
+### Requirement: Scores of an answer by rules
+Rules show what an answer gives where each sets the score, or adds to it, a number or what a mapping gives, for responses of its own, under one test of them at most, beside a branch for a response that is NULL. For an item with any other rules that score, the library SHALL report no range, since they do not show what every answer gives.
+
+#### Scenario: Cost that rules set
+- **WHEN** the rules add 4 points for each of two responses that is right, and take 1 point away where the first is wrong
+- **THEN** the library reports the ranges from -1 to 4 and from 0 to 4
+
+#### Scenario: Rules that multiply
+- **WHEN** the rules set `SCORE` to a product
+- **THEN** the library reports no range
+
+#### Scenario: Branch for each option
+- **WHEN** a condition has a branch for each option of a choice, which gives it 1 or 5 points, and one for the rest, which gives 0
+- **THEN** the library reports no range
+
+#### Scenario: Branch for every answer
+- **WHEN** the only branch of a condition asks whether a response is not NULL
+- **THEN** the library reports no range
+
 ### Requirement: Structure of a test
 The description of a test SHALL give its own time limits, and its test parts in order, each with its identifier, its title where it has one, its navigation and submission modes, and its time limits, and the sections of each part in order, nested as they are, each with its identifier, title, time limits, the identifiers of the item references it holds, and the number its selection presents.
 
@@ -237,3 +285,14 @@ The description of a test SHALL give its own time limits, and its test parts in 
 #### Scenario: Section that selects
 - **WHEN** a section holding 40 item references selects 20 of them, with a `max-time` of 2550 seconds, is described
 - **THEN** the description gives the section with 40 item references, 20 presented, and a maximum of 2,550 seconds
+
+### Requirement: Solutions that a test shows
+The description of a test SHALL say whether a review can show the solution of any of its questions: whether the item session control in force for an item reference of it, or of a section document it refers to, has both `allow-review` and `show-solution` true, as `specs/qti/test-processing` "Item session control" inherits them.
+
+#### Scenario: Solutions of one section
+- **WHEN** a test is described that declares `show-solution="true"` at one section alone, and one that declares it at its part and `show-solution="false"` at the one section of that part
+- **THEN** the first shows solutions, and the second none
+
+#### Scenario: Solutions that no review shows
+- **WHEN** a test is described whose part declares `show-solution="true"` and `allow-review="false"`
+- **THEN** it shows no solutions

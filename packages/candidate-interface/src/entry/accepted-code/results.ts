@@ -18,7 +18,7 @@ import type { Language, Locale, Strings } from "../../locales/locale.ts";
 import { outcomeLabel, shownValue } from "../../page/outcome-value.ts";
 import { refusalNotice } from "../../page/refusal-notice.ts";
 import { VALUE_LIST_STYLES, valueList } from "../../page/value-list.ts";
-import { shownTime } from "../pages.ts";
+import { loading, shownTime } from "../pages.ts";
 import type { BoardPlace, ViewOf } from "../views.ts";
 
 /** The styles of a result. */
@@ -289,37 +289,66 @@ export function rankOf(
   </div>`;
 }
 
+/** Where the download of a score report stands that is not there. */
+export type Download =
+  "awaited" | "failed" | "suspended" | "unprintable" | "withdrawn";
+
 /** What the controls beside a result do as the candidate presses them. */
 export interface ResultActions {
   /** Opens the review of an attempt. */
   readonly onReview: (attempt: string) => void;
-  /** Opens the score report of a number. */
+  /** Downloads the score report of a number. */
   readonly onReport: (number: string) => void;
+  /** Where each of those downloads stands that is not there, by its number. */
+  readonly downloads: ReadonlyMap<string, Download>;
+}
+
+/** Whether the page is read in Safe Exam Browser, which gives it an API. */
+function isInSafeExamBrowser(): boolean {
+  return "SafeExamBrowser" in globalThis;
+}
+
+/** The link that leaves Safe Exam Browser. */
+export function quitLink({ end }: Strings): TemplateResult {
+  return html`<a class="provatia-button" href="quit.html">
+    ${end.quitSafeExamBrowser}
+  </a>`;
 }
 
 /**
- * The score report of `result`, or why it has none, where the examination
- * issues reports (`specs/platform/score-reports` "Report downloaded by its
- * candidate").
+ * The download of the score report of `result`, or why there is none, where
+ * the examination issues reports (`specs/platform/score-reports` "Report
+ * downloaded by its candidate").
  */
 function reportOf(
   { report_number: number, report_absence: absence }: CandidateResult,
-  strings: Strings["result"],
-  onReport: (number: string) => void,
+  strings: Strings,
+  { onReport, downloads }: ResultActions,
 ): TemplateResult | typeof nothing {
-  if (number !== undefined) {
-    return html`<button
-      class="provatia-button"
-      @click=${() => onReport(number)}
-    >
-      ${strings.report}
-    </button>`;
+  const words = strings.result;
+  if (number === undefined) {
+    return absence === undefined
+      ? nothing
+      : html`<p class="beside">
+          ${absence === "pending" ? words.reportPending : words.noReport}
+        </p>`;
   }
-  return absence === undefined
-    ? nothing
-    : html`<p class="beside">
-        ${absence === "pending" ? strings.reportPending : strings.noReport}
-      </p>`;
+  if (isInSafeExamBrowser()) {
+    return html`<p class="beside">${words.reportElsewhere}</p>`;
+  }
+  const download = downloads.get(number);
+  const why = {
+    awaited: undefined,
+    failed: words.reportFailed,
+    suspended: strings.serviceSuspended.explanation,
+    unprintable: words.reportUnprintable,
+    withdrawn: words.reportWithdrawn,
+  };
+  return html`${refusalNotice(download && why[download])}
+    ${download === "awaited" ? loading(strings) : nothing}
+    <button class="provatia-button" @click=${() => onReport(number)}>
+      ${words.report}
+    </button>`;
 }
 
 /**
@@ -331,7 +360,7 @@ function reportOf(
 export function resultsOf(
   view: ViewOf<"result">,
   { language, strings }: Locale,
-  { onReview, onReport }: ResultActions,
+  actions: ResultActions,
   isBefore = false,
 ): TemplateResult {
   const { read, unopened, isSuspended } = view;
@@ -363,26 +392,26 @@ export function resultsOf(
           ? isSuspended === true
             ? strings.serviceSuspended.explanation
             : words.unavailable
-          : unopened !== undefined && unopened === result.report_number
-            ? words.reportUnavailable
-            : undefined,
+          : undefined,
       )}
-      ${reviewButton(read, words, () => onReview(attempt), isAlone)}
-      ${reportOf(result, words, onReport)}
+      ${reviewButton(read, words, () => actions.onReview(attempt), isAlone)}
+      ${reportOf(result, strings, actions)}
     </section>`;
   })}`;
 }
 
 /**
- * The result page of an examination `organization` holds, whose `actions`
- * open the review of an attempt, where the examination allows one, and the
- * score report of each result that has one.
+ * The result page of `entry`, whose `actions` open the review of an attempt,
+ * where the examination allows one, and download the score report of each
+ * result that has one; in the Safe Exam Browser that the examination requires,
+ * with the link that leaves it, since nothing is left to be saved. A school's
+ * own opens the link's address as a page like any other.
  */
 export function resultPage(
   locale: Locale,
   view: ViewOf<"result">,
   actions: ResultActions,
-  organization: string | undefined,
+  entry: ViewOf<"end">["entry"],
 ): TemplateResult {
   const words = locale.strings.result;
   const title = view.read.results[0]?.examination_title;
@@ -395,12 +424,17 @@ export function resultPage(
         ${title ?? words.title}
       </h1>
       <p class="beside">
-        <span lang="">${organization}</span><br />
+        <span lang="">${entry?.organization_name}</span><br />
         <span lang="">${view.name}</span>
       </p>
     </header>
     <div id="result">
       ${resultsOf(view, locale, actions)} ${attemptsLeft(view.read, words)}
       ${boardRow(view.board, locale.language)}
+      ${
+        entry?.safe_exam_browser === true && isInSafeExamBrowser()
+          ? quitLink(locale.strings)
+          : nothing
+      }
     </div>`;
 }
