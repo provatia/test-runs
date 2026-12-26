@@ -139,38 +139,19 @@ pub(crate) fn unscheduled(
 
 #[cfg(test)]
 mod tests {
+    use provatia_kernel_testing::answer;
     use serde_json::json;
 
     use super::*;
 
     /// The description of a test of the parts `math` and `english`.
     fn subtests() -> ContentDescription {
-        let part = |identifier: &str| {
-            json!({
-                "identifier": identifier,
-                "navigation_mode": "linear",
-                "submission_mode": "individual",
-                "time_limits": {},
-                "sections": [],
-            })
-        };
-        serde_json::from_value(json!({
-            "title": "SIMAK UI",
-            "qti_identifier": "simak",
-            "root": "rot_01m92px12qfcma3avvey6jgs5a",
-            "path": "test.xml",
-            "outcomes": [],
-            "interactions": [],
-            "context_variables": [],
-            "adaptive_sections": [],
-            "features": [],
-            "items": [], "vendor_extensions": [], "plays_sound": false,
-            "structure": {
-                "time_limits": {}, "shows_solutions": false,
-                "parts": [part("math"), part("english")],
-            },
-        }))
-        .expect("a description")
+        let parts = json!([{ "identifier": "math" }, { "identifier": "english" }]);
+        let described = answer(
+            "ContentDescription",
+            json!({ "structure": { "parts": parts } }),
+        );
+        serde_json::from_value(described).expect("a description")
     }
 
     /// The fields at fault of a schedule of the parts `parts`.

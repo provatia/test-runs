@@ -11825,7 +11825,8 @@
               "$ref": "#/components/schemas/ScheduledPart"
             },
             "description": "When each test part of the test opens and closes: each once, in the\ntest's order, none opening before the one before it closes. No attempt\nstarts once the last has closed. No schedule when omitted.",
-            "maxItems": 100
+            "maxItems": 100,
+            "minItems": 1
           },
           "review_policy": {
             "$ref": "#/components/schemas/ReviewPolicy",
@@ -15224,7 +15225,8 @@
               "$ref": "#/components/schemas/ScheduledPart"
             },
             "description": "The new schedule of its test parts, which changes until an attempt\nof the delivery starts.",
-            "maxItems": 100
+            "maxItems": 100,
+            "minItems": 1
           },
           "review_policy": {
             "$ref": "#/components/schemas/ReviewPolicy",

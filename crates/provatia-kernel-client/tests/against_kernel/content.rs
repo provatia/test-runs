@@ -238,7 +238,14 @@ async fn a_root_holds_a_section_of_another_in_the_version_it_had() {
         }
         let held = client.get_content_as_of(&test.id, version).await;
         let held = held.expect("the version of the test");
-        assert_eq!((held.version, &held.sections), (version, &root.sections));
+        assert_eq!(held.version, version);
+        let sections = held.sections.into_iter().flatten();
+        let sections: Vec<_> = sections.map(|held| (held.section, held.path)).collect();
+        let placed = root.sections.iter();
+        let placed: Vec<_> = placed
+            .map(|placed| (placed.section.clone(), placed.path.clone()))
+            .collect();
+        assert_eq!(sections, placed);
         assert_eq!((&held.root, held.path.as_str()), (&root.id, "test.xml"));
         let described = client
             .describe_content_version(&test.id, version)
@@ -287,7 +294,8 @@ async fn an_item_is_given_a_topic_and_found_by_it_and_by_its_kind() {
     let [found] = found.data.as_slice() else {
         panic!("one item has the topic: {found:?}");
     };
-    assert_eq!(found.interactions, ["qti-extended-text-interaction"]);
+    let interactions = ["qti-extended-text-interaction".to_owned()];
+    assert_eq!(found.interactions.as_deref(), Some(&interactions[..]));
     assert_eq!(found.topic.as_deref(), Some(topic.as_str()));
 
     let removed = client.change_topic(essay, None, &given.tag).await;

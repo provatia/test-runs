@@ -11,6 +11,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use provatia_kernel_testing::answer;
 use provatia_lti_tool_testing::served_delivery;
 use provatia_service_testing::LocalServer;
 use reqwest::Url;
@@ -168,15 +169,13 @@ pub(crate) async fn kernel_answering(
         Json(json!({ "data": [], "position": position })).into_response()
     };
     let attempts = async || {
-        let attempt = json!({
-            "id": COMPLETED_ATTEMPT,
-            "candidate": "candidate-7f3a",
-            "state": "completed",
-            "created_at": "2026-12-07T09:00:00Z",
-            "items_presented": 1,
-            "items_responded": 1,
-            "remaining_times": [],
-        });
+        let attempt = answer(
+            "Attempt",
+            json!({
+                "id": COMPLETED_ATTEMPT, "candidate": "candidate-7f3a", "state": "completed",
+                "created_at": "2026-12-07T09:00:00Z",
+            }),
+        );
         Json(json!({ "data": [attempt] }))
     };
     let app = Router::new()
@@ -199,37 +198,30 @@ pub(crate) async fn kernel_answering(
 /// The result of `attempt` in the status `status`, whose score is `given`, as
 /// the kernel serves it that came to the attempt's end 20 minutes late.
 pub(crate) fn served_result(attempt: &str, status: &str, given: f64) -> Value {
-    json!({
-        "attempt": attempt,
-        "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29",
-        "candidate": "candidate-7f3a",
-        "scored_test_version": 1,
-        "status": status,
-        "revision": 1,
-        "reason": "completion",
-        "revised_at": "2026-12-07T10:00:00Z",
-        "completed_at": "2026-12-07T09:40:00Z",
-        "test_outcomes": { "SCORE": { "base": { "float": given } } },
-        "items": [],
-    })
+    answer(
+        "AttemptResult",
+        json!({
+            "attempt": attempt,
+            "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29",
+            "status": status,
+            "revised_at": "2026-12-07T10:00:00Z",
+            "completed_at": "2026-12-07T09:40:00Z",
+            "test_outcomes": { "SCORE": { "base": { "float": given } } },
+            "items": [],
+        }),
+    )
 }
 
 /// The description of a test that declares the maximum `maximum` for
 /// `SCORE`, as the kernel serves it.
 pub(crate) fn served_description(maximum: f64) -> Value {
-    json!({
-        "kind": "test",
-        "qti_identifier": "planets",
-        "title": "Planets",
-        "root": "rot_01m92px12qfcma3avvey6jgs5a",
-        "path": "test.xml",
-        "interactions": ["qti-choice-interaction"],
-        "context_variables": [],
-        "features": [],
-        "items": [], "vendor_extensions": [], "plays_sound": false,
-        "outcomes": [{ "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": maximum }],
-        "adaptive_sections": [],
-    })
+    let score = json!({
+        "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": maximum,
+    });
+    answer(
+        "ContentDescription",
+        json!({ "kind": "test", "title": "Planets", "outcomes": [score] }),
+    )
 }
 
 /// A problem details document of `status`.

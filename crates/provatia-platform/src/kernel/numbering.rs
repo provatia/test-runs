@@ -194,7 +194,11 @@ impl Numberings {
             )?;
             let document = document.unwrap_or_default();
             let document = String::from_utf8_lossy(&document);
-            Ok(Numbering::of(&document, &described.questions))
+            let questions = described.questions.as_ref();
+            Ok(Numbering::of(
+                &document,
+                questions.unwrap_or(&BTreeMap::new()),
+            ))
         };
         self.0
             .get_or_read(organization, (test, version), read.boxed())

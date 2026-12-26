@@ -5,7 +5,7 @@ use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use provatia_api::{InvalidField, Members, RequestError};
 use provatia_authoring::questions::passage::{Passage, PassageReference};
-use provatia_kernel_client::{Client, ProblemCode, ResourceId, RootId as KernelRootId};
+use provatia_kernel_client::{Client, ContentId, ProblemCode, RootId as KernelRootId};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -220,7 +220,7 @@ pub(crate) async fn place(
     let Some(passage) = asked.passage else {
         return Ok((root, None));
     };
-    let passage = ResourceId::from(passage.to_string());
+    let passage = ContentId::from(passage.to_string());
     let held = client.get_content(&passage).await.map_err(|error| {
         if error.is_refused_with(&ProblemCode::NotFound) {
             refused("passage", "is no passage of the item bank")

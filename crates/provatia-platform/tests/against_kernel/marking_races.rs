@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use provatia_kernel_client::{RecordedItem, ResultStatus};
+use provatia_kernel_client::{ItemResult, ResultStatus};
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use reqwest::StatusCode;
@@ -561,7 +561,7 @@ async fn a_score_that_a_kernel_restored_alone_lacks_is_sent_again() {
 }
 
 /// The essay as the kernel holds it scored.
-async fn essay(published: &Published) -> RecordedItem {
+async fn essay(published: &Published) -> ItemResult {
     let attempt = the_attempt(published).await;
     let result = published.kernel.get_result(&attempt).await;
     let mut items = result.expect("the result").items.into_iter();

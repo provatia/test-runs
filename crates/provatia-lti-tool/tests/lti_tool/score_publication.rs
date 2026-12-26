@@ -13,6 +13,7 @@ use axum::response::{IntoResponse, Redirect};
 use axum::routing::get;
 use axum::{Json, Router};
 use provatia_kernel_client::{AttemptId, EventPosition, HttpClient};
+use provatia_kernel_testing::answer;
 use provatia_lti_tool::id::RegistrationId;
 use provatia_lti_tool::score_publication;
 use provatia_lti_tool::score_publication::Unrecorded;
@@ -1253,12 +1254,7 @@ fn kernel_past(results: &'static [(&str, &str)], open: &'static str) -> Router {
         if attempt != open {
             return problem(StatusCode::NOT_FOUND);
         }
-        Json(json!({
-            "id": attempt, "candidate": "candidate-7f3a", "state": "in_progress",
-            "created_at": "2026-12-07T10:00:00Z", "items_presented": 1, "items_responded": 0,
-            "remaining_times": [],
-        }))
-        .into_response()
+        Json(answer("Attempt", json!({ "id": attempt }))).into_response()
     };
     Router::new()
         .route("/v1/events", get(events))
@@ -1400,11 +1396,10 @@ async fn a_result_of_a_learner_elsewhere_leaves_their_launch_under_way() {
         Json(json!({ "data": [finalized], "position": "1" }))
     };
     let attempt = || async {
-        Json(json!({
-            "id": ELSEWHERE, "candidate": "candidate-1", "state": "completed",
-            "created_at": "2026-12-07T10:00:00Z", "items_presented": 1, "items_responded": 0,
-            "remaining_times": [],
-        }))
+        Json(answer(
+            "Attempt",
+            json!({ "id": ELSEWHERE, "state": "completed" }),
+        ))
     };
     let kernel = Router::new()
         .route("/v1/events", get(events))

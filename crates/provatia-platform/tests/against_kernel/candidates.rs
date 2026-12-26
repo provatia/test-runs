@@ -297,7 +297,7 @@ async fn the_kernel_starts_no_attempt_with_a_document_the_platform_holds_back() 
         (long(65_537), false),
     ] {
         let start = StartAttempt {
-            pnp_document: Some(&document),
+            pnp_document: Some(document.clone()),
             ..StartAttempt::of(&candidate)
         };
 

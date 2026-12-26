@@ -19,6 +19,9 @@ thiserror.workspace = true
 time = { workspace = true, features = ["formatting", "parsing", "serde"] }
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
 
+[build-dependencies]
+serde_json.workspace = true
+
 [dev-dependencies]
 axum.workspace = true
 provatia-kernel-testing.workspace = true
