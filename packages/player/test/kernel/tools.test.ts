@@ -196,7 +196,7 @@ test("a digital material whose grant is renewed stays announced, and the host is
   expect(tool.name).toBe("digital-material");
   expect(tool.materials).toEqual([
     expect.stringMatching(
-      /\/v1\/assets\/[^/]+-2\/rot_[0-9a-z]+\/materials\/periods\.txt/,
+      /\/v1\/assets\/[^/]+-2\/ast_[0-9a-z]+<\/qti-file-href>/,
     ),
   ]);
   expect(announced).toEqual(ORBIT_TOOLS);

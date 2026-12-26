@@ -2,66 +2,85 @@
 //! the asset route: a delivery's assets, loaded without credentials from any
 //! origin under a grant that expires.
 
-use provatia_kernel::asset_urls::grant::Grant;
-use provatia_kernel::id::{DeliveryId, TenantId};
-use reqwest::{Method, StatusCode, Url};
-use serde_json::json;
-use time::{Duration, OffsetDateTime};
+use std::collections::BTreeSet;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
-use crate::support::documents::{ITEM_TYPE, TEST_TYPE, item, item_ref, package, test};
+use provatia_test_cat_engine::TestCatEngine;
+use reqwest::{Method, StatusCode, Url};
+use serde_json::{Value, json};
+use time::OffsetDateTime;
+
+use crate::support::adaptive::{
+    CAT_ENGINE_VARIABLES, adaptive_package, adaptive_section, engine_credentials, presented,
+};
+use crate::support::documents::{
+    ITEM_TYPE, TEST_TYPE, item_of, item_package, item_ref, package, processed_item_of, test,
+};
 use crate::support::{
-    BACKENDS, Backend, CANDIDATE, CandidateAttempt, SCOPES, Tenant, image_source,
+    BACKENDS, CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, TenantClient,
+    hold_after_insertion, image_source, rows_passed_over, server_process, waiting_for,
 };
 
-/// A delivery of the planets test, with the root of its package and the
-/// tenant's asset key.
-struct Delivery {
-    tenant: Tenant,
-    id: DeliveryId,
-    root: String,
-    key: Vec<u8>,
+/// The markup of `view`, that of an item.
+fn markup(view: &Value) -> &str {
+    view["markup"].as_str().expect("the view has markup")
 }
 
-impl Delivery {
-    /// A new delivery of the planets test, by a tenant of its own.
-    async fn new() -> Self {
-        Self::on_backend(Backend::Filesystem).await
-    }
+/// The URL of the stylesheet that `markup` declares.
+fn stylesheet_source(markup: &str) -> &str {
+    markup
+        .split("<qti-stylesheet href=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("the item has a stylesheet")
+}
 
-    /// [`Self::new`], with the assets stored on `backend`.
-    async fn on_backend(backend: Backend) -> Self {
-        let tenant = Tenant::on_backend(backend, &SCOPES).await;
-        let (import, delivery) = tenant.client.deliver_planets().await;
-        let key = sqlx::query_scalar("SELECT asset_key FROM tenants")
-            .fetch_one(&tenant.database())
-            .await
-            .expect("the tenant has an asset key");
-        Self {
-            id: delivery.parse().expect("the delivery has an identifier"),
-            root: import["root"]
-                .as_str()
-                .expect("the import names its root")
-                .to_owned(),
-            tenant,
-            key,
+/// What a browser is sent that resolves `reference` against `url`, an asset
+/// URL of a view of `attempt`, whose asset holds it.
+async fn load_from(attempt: &CandidateAttempt, url: &str, reference: &str) -> Checked {
+    const KERNEL: &str = "https://kernel.example";
+    let resolved = Url::parse(KERNEL)
+        .and_then(|base| base.join(url))
+        .and_then(|asset| asset.join(reference))
+        .expect("the reference resolves");
+    let path = resolved
+        .as_str()
+        .strip_prefix(KERNEL)
+        .expect("the reference names a file of the kernel");
+    attempt.tenant.client.api.load(path).await
+}
+
+/// The package of a test of one item, which has the XML `declarations` and
+/// `body`, with `files`, each a path and its bytes.
+fn item_with_files(
+    declarations: &str,
+    body: &str,
+    files: &[(&str, &[u8])],
+) -> Vec<(String, Vec<u8>)> {
+    let documents = [
+        (
+            TEST_TYPE,
+            "test.xml".to_owned(),
+            test("planets", &item_ref("I1", "items/item.xml")),
+        ),
+        (
+            ITEM_TYPE,
+            "items/item.xml".to_owned(),
+            item_of("item", declarations, body),
+        ),
+    ];
+    let declared = files
+        .iter()
+        .map(|(path, _)| ("webcontent", (*path).to_owned(), String::new()));
+    let mut packaged = package(&documents.into_iter().chain(declared).collect::<Vec<_>>());
+    for (path, bytes) in &mut packaged {
+        if let Some((_, file)) = files.iter().find(|(name, _)| name == path) {
+            *bytes = file.to_vec();
         }
     }
-
-    /// The identifier of the delivery's tenant.
-    fn tenant_id(&self) -> TenantId {
-        self.tenant
-            .client
-            .tenant()
-            .parse()
-            .expect("the tenant is an identifier")
-    }
-
-    /// The URL of the asset at `path` of `root` under a grant issued at
-    /// `at`.
-    fn url(&self, root: &str, path: &str, at: OffsetDateTime) -> String {
-        let grant = Grant::current(self.tenant_id(), self.id, at).sign(&self.key);
-        format!("/v1/assets/{grant}/{root}/{path}")
-    }
+    packaged
 }
 
 /// An image of a planet, as an SVG document.
@@ -232,6 +251,84 @@ async fn an_asset_at_a_path_in_use_or_without_a_media_type_is_refused() {
     assert_eq!(kept.body(), IMAGE.as_bytes());
 }
 
+/// kernel/content-repository#Two assets sent to one path at once
+#[tokio::test]
+async fn one_of_two_uploads_to_a_path_at_once_is_refused() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let mut held = hold_after_insertion(&tenant.database(), "assets").await;
+    let holder = server_process(&mut held).await;
+    let upload = |bytes: &'static [u8]| {
+        client.upload(&root, "images/mars.svg", "image/svg+xml", bytes, None)
+    };
+    let ended = AtomicBool::new(false);
+    let release = async {
+        let first = waiting_for(&tenant.database(), holder, &ended).await;
+        let first = first.expect("the first upload waits once its asset is inserted");
+        waiting_for(&tenant.database(), first, &ended)
+            .await
+            .expect("the second upload waits for the first");
+        held.rollback().await.expect("the first upload goes on");
+    };
+    let (red, white, ()) = tokio::join!(upload(b"<svg/>"), upload(b"<svg></svg>"), release);
+    let (stored, refused) = if red.status == StatusCode::CREATED {
+        (&b"<svg/>"[..], white)
+    } else {
+        assert_eq!(white.status, StatusCode::CREATED, "{}", white.text());
+        (&b"<svg></svg>"[..], red)
+    };
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::CONFLICT, json!("path_in_use"))
+    );
+    let kept = client.root_file(&root, "images/mars.svg").await;
+    assert_eq!(kept.body(), stored);
+}
+
+/// kernel/content-repository#Oversized stylesheet
+/// kernel/content-repository#Stylesheet naming more than 1,000 files
+#[tokio::test]
+async fn a_stylesheet_over_2_mib_or_naming_over_1_000_files_is_refused() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let naming = |count: usize| {
+        let rules = (0..count).map(|file| format!("p {{ background: url({file}.png) }}"));
+        rules.collect::<Vec<_>>().join("\n")
+    };
+    let mib = 1024 * 1024;
+    for (path, stylesheet, refusal) in [
+        ("largest.css", " ".repeat(2 * mib), None),
+        ("thousand.css", naming(1_000), None),
+        (
+            "larger.css",
+            " ".repeat(2 * mib + 1),
+            Some((StatusCode::PAYLOAD_TOO_LARGE, json!("body_too_large"))),
+        ),
+        (
+            "more.css",
+            naming(1_001),
+            Some((StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content"))),
+        ),
+    ] {
+        let answer = client
+            .upload(&root, path, "text/css", stylesheet.as_bytes(), None)
+            .await;
+        let stored = client.root_file(&root, path).await;
+        match refusal {
+            None => {
+                assert_eq!(answer.status, StatusCode::CREATED, "{}", answer.text());
+                assert_eq!(stored.text(), stylesheet, "{path}");
+            }
+            Some(refusal) => {
+                assert_eq!((answer.status, answer.code()), refusal, "{path}");
+                assert_eq!(stored.status, StatusCode::NOT_FOUND, "{path}");
+            }
+        }
+    }
+}
+
 #[tokio::test]
 async fn an_upload_repeated_or_refused_stores_nothing_beside_the_assets() {
     for backend in BACKENDS {
@@ -377,13 +474,10 @@ async fn an_asset_of_100_mb_is_stored_and_one_of_101_mb_refused_on_each_backend(
 /// kernel/candidate-session#Asset read by script from another origin
 #[tokio::test]
 async fn an_asset_loads_without_credentials_for_any_origin() {
-    let delivery = Delivery::new().await;
-    let image = delivery
-        .tenant
-        .client
-        .api
-        .load(&delivery.url(&delivery.root, "images/mars.png", OffsetDateTime::now_utc()))
-        .await;
+    let attempt = CandidateAttempt::start().await;
+    let view = attempt.view().await;
+    let url = image_source(markup(&view));
+    let image = attempt.tenant.client.api.load(url).await;
     assert_eq!(image.status, StatusCode::OK);
     assert_eq!(image.content_type(), "image/png");
     assert_eq!(image.header("access-control-allow-origin"), "*");
@@ -427,28 +521,18 @@ async fn a_shared_cache_may_give_an_image_to_every_candidate_of_the_delivery() {
 #[tokio::test]
 async fn a_byte_range_of_an_asset_is_served_alone() {
     for backend in BACKENDS {
-        let delivery = Delivery::on_backend(backend).await;
-        let uploaded = delivery
-            .tenant
-            .client
-            .upload(
-                &delivery.root,
-                "videos/sign.webm",
-                "video/webm",
-                VIDEO,
-                None,
-            )
-            .await;
-        assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
-        let url = delivery.url(
-            &delivery.root,
-            "videos/sign.webm",
-            OffsetDateTime::now_utc(),
+        let files = item_with_files(
+            "",
+            r#"<video src="../videos/sign.webm" controls="controls"/>"#,
+            &[("videos/sign.webm", VIDEO)],
         );
+        let tenant = Tenant::on_backend(backend, &SCOPES).await;
+        let attempt = CandidateAttempt::start_of(tenant, &files).await;
+        let view = attempt.view().await;
+        let url = image_source(markup(&view));
         let size = VIDEO.len();
-        let api = &delivery.tenant.client.api;
-        let ranged =
-            |range: String| api.send(api.request(Method::GET, &url).header("range", range));
+        let api = &attempt.tenant.client.api;
+        let ranged = |range: String| api.send(api.request(Method::GET, url).header("range", range));
         let part = ranged("bytes=100-199".to_owned()).await;
         assert_eq!(part.status, StatusCode::PARTIAL_CONTENT);
         assert_eq!(
@@ -474,25 +558,21 @@ async fn a_byte_range_of_an_asset_is_served_alone() {
 /// not act as a page of that origin.
 #[tokio::test]
 async fn an_asset_is_neither_sniffed_nor_run_as_a_page_of_the_kernel() {
-    let delivery = Delivery::new().await;
-    let now = OffsetDateTime::now_utc();
-    for path in ["images/mars.png", "styles/planets.css"] {
-        let asset = delivery
-            .tenant
-            .client
-            .api
-            .load(&delivery.url(&delivery.root, path, now))
-            .await;
-        assert_eq!(asset.status, StatusCode::OK, "{path}");
-        assert_eq!(asset.header("x-content-type-options"), "nosniff", "{path}");
-        assert_eq!(asset.header("content-security-policy"), "sandbox", "{path}");
-        assert_eq!(asset.header("referrer-policy"), "same-origin", "{path}");
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let (import, delivery) = client.deliver_planets().await;
+    let attempt = CandidateAttempt::start_through(client, &delivery, CANDIDATE).await;
+    let view = attempt.view().await;
+    let markup = markup(&view);
+    for url in [image_source(markup), stylesheet_source(markup)] {
+        let asset = client.api.load(url).await;
+        assert_eq!(asset.status, StatusCode::OK, "{url}");
+        assert_eq!(asset.header("x-content-type-options"), "nosniff", "{url}");
+        assert_eq!(asset.header("content-security-policy"), "sandbox", "{url}");
+        assert_eq!(asset.header("referrer-policy"), "same-origin", "{url}");
     }
-    let file = delivery
-        .tenant
-        .client
-        .root_file(&delivery.root, "images/mars.png")
-        .await;
+    let root = import["root"].as_str().expect("the import names its root");
+    let file = client.root_file(root, "images/mars.png").await;
     assert_eq!(file.status, StatusCode::OK);
     assert_eq!(file.header("x-content-type-options"), "nosniff");
     assert_eq!(file.header("content-security-policy"), "sandbox");
@@ -501,29 +581,26 @@ async fn an_asset_is_neither_sniffed_nor_run_as_a_page_of_the_kernel() {
 #[tokio::test]
 async fn an_asset_url_that_holds_a_null_character_names_nothing() {
     let attempt = CandidateAttempt::start().await;
-    let markup = attempt.view().await["markup"].clone();
-    let image = image_source(markup.as_str().expect("the markup is text"));
-    let refused = attempt.tenant.client.api.load(&format!("{image}%00")).await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::NOT_FOUND, json!("not_found"))
-    );
+    let view = attempt.view().await;
+    let markup = markup(&view);
+    for url in [image_source(markup), stylesheet_source(markup)] {
+        let refused = attempt.tenant.client.api.load(&format!("{url}%00")).await;
+        assert_eq!(
+            (refused.status, refused.code()),
+            (StatusCode::NOT_FOUND, json!("not_found")),
+            "{url}"
+        );
+    }
 }
 
 /// kernel/candidate-session#Stylesheet referring to an image
 /// services/api-conventions#File of content with a query
 #[tokio::test]
 async fn a_stylesheets_relative_image_reference_resolves() {
-    let delivery = Delivery::new().await;
-    let base = Url::parse("https://kernel.example").expect("the base is a URL");
-    let stylesheet_url = base
-        .join(&delivery.url(
-            &delivery.root,
-            "styles/planets.css",
-            OffsetDateTime::now_utc(),
-        ))
-        .expect("the stylesheet's URL is relative to the base");
-    let stylesheet = delivery.tenant.client.api.load(stylesheet_url.path()).await;
+    let attempt = CandidateAttempt::start().await;
+    let view = attempt.view().await;
+    let url = stylesheet_source(markup(&view));
+    let stylesheet = attempt.tenant.client.api.load(url).await;
     assert_eq!(
         (stylesheet.status, stylesheet.content_type()),
         (StatusCode::OK, "text/css")
@@ -533,16 +610,13 @@ async fn a_stylesheets_relative_image_reference_resolves() {
             .text()
             .contains(r#"url("../images/starfield.png")"#)
     );
-    let image_url = stylesheet_url
-        .join("../images/starfield.png")
-        .expect("the image's URL is relative to the stylesheet's");
     for query in ["", "?v=4.7"] {
-        let path = format!("{}{query}", image_url.path());
-        let image = delivery.tenant.client.api.load(&path).await;
+        let reference = format!("../images/starfield.png{query}");
+        let image = load_from(&attempt, url, &reference).await;
         assert_eq!(
             (image.status, image.content_type()),
             (StatusCode::OK, "image/png"),
-            "{path}"
+            "{reference}"
         );
     }
 }
@@ -596,59 +670,56 @@ async fn a_file_whose_name_a_url_would_read_otherwise_loads_by_each_url_of_the_v
 /// kernel/candidate-session#Part of a recording
 #[tokio::test]
 async fn the_url_of_an_asset_keeps_the_fragment_of_its_reference() {
-    let playing = item("talk", "Talk", None).replace(
-        "<qti-item-body>",
-        r#"<qti-item-body><audio src="../sounds/talk.mp3#t=10,20" controls="controls"/>"#,
-    );
-    let test = test("talks", &item_ref("I1", "items/talk.xml"));
-    let files = package(&[
-        (TEST_TYPE, "test.xml".to_owned(), test),
-        (ITEM_TYPE, "items/talk.xml".to_owned(), playing),
-        (
-            "webcontent",
-            "sounds/talk.mp3".to_owned(),
-            "talk".to_owned(),
-        ),
-    ]);
-    let attempt = CandidateAttempt::start_of_package(&files).await;
+    let playing = r#"<audio src="../media/briefing.mp3#t=10,20" controls="controls"/>"#;
+    let attempt = CandidateAttempt::start_of_package(&item_package("", playing)).await;
     let view = attempt.view().await;
-    let markup = view["markup"].as_str().expect("the view has markup");
-    assert!(markup.contains(r#"/sounds/talk.mp3#t=10,20""#), "{markup}");
+    let url = image_source(markup(&view));
+    let recording = url
+        .strip_suffix("#t=10,20")
+        .unwrap_or_else(|| panic!("{url}"));
+    let loaded = attempt.tenant.client.api.load(recording).await;
+    assert_eq!(
+        (loaded.status, loaded.content_type()),
+        (StatusCode::OK, "audio/mpeg")
+    );
 }
 
 /// kernel/candidate-session#Reference that spells an accent as a character of its own
 #[tokio::test]
 async fn an_asset_is_found_by_either_encoding_of_its_accents() {
-    let delivery = Delivery::new().await;
-    let client = &delivery.tenant.client;
     let (stored, spelled) = (
         "images/\u{111}\u{1ed9}.svg",
         "images/\u{111}o\u{323}\u{302}.svg",
     );
-    let uploaded = client
-        .upload(
-            &delivery.root,
-            stored,
-            "image/svg+xml",
-            IMAGE.as_bytes(),
-            None,
-        )
-        .await;
-    assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+    let files = item_with_files(
+        r#"<qti-stylesheet href="../styles/planets.css" type="text/css"/>"#,
+        "<p>Mars</p>",
+        &[
+            (stored, IMAGE.as_bytes()),
+            (
+                "styles/planets.css",
+                format!("p {{ background: url(../{spelled}) }}").as_bytes(),
+            ),
+        ],
+    );
+    let tenant = Tenant::new(&SCOPES).await;
+    let (import, delivery) = tenant.client.deliver(&files).await;
+    let root = import["root"].as_str().expect("the import names its root");
     for path in [stored, spelled] {
-        let url = delivery.url(&delivery.root, path, OffsetDateTime::now_utc());
-        let url = Url::parse("https://kernel.example")
-            .and_then(|base| base.join(&url))
-            .expect("the asset's URL is relative to the base");
-        let loaded = client.api.load(url.path()).await;
+        let file = tenant.client.root_file(root, path).await;
         assert_eq!(
-            (loaded.status, loaded.text()),
+            (file.status, file.text()),
             (StatusCode::OK, IMAGE),
             "{path:?}"
         );
-        let file = client.root_file(&delivery.root, path).await;
+    }
+    let attempt = CandidateAttempt::start_through(Arc::new(tenant), &delivery, CANDIDATE).await;
+    let view = attempt.view().await;
+    let stylesheet = stylesheet_source(markup(&view));
+    for path in [stored, spelled] {
+        let loaded = load_from(&attempt, stylesheet, &format!("../{path}")).await;
         assert_eq!(
-            (file.status, file.text()),
+            (loaded.status, loaded.text()),
             (StatusCode::OK, IMAGE),
             "{path:?}"
         );
@@ -659,13 +730,11 @@ async fn an_asset_is_found_by_either_encoding_of_its_accents() {
 /// kernel/candidate-session#Expired asset URL
 #[tokio::test]
 async fn an_expired_asset_url_is_refused_and_the_item_retrieved_again_has_another() {
-    let delivery = Delivery::new().await;
-    let client = &delivery.tenant.client;
-    let issued = OffsetDateTime::now_utc() - Duration::hours(3);
-    let refused = client
-        .api
-        .load(&delivery.url(&delivery.root, "images/mars.png", issued))
-        .await;
+    let tenant = Tenant::with_clock_off(&SCOPES, "-3 h").await;
+    let attempt = CandidateAttempt::start_with(tenant).await;
+    let api = &attempt.tenant.client.api;
+    let view = attempt.view().await;
+    let refused = api.load(image_source(markup(&view))).await;
     assert_eq!(
         (refused.status, refused.code()),
         (StatusCode::FORBIDDEN, json!("grant_expired"))
@@ -676,129 +745,80 @@ async fn an_expired_asset_url_is_refused_and_the_item_retrieved_again_has_anothe
         "a script may read the refusal"
     );
 
-    let attempt =
-        CandidateAttempt::start_through(client, &delivery.id.to_string(), CANDIDATE).await;
-    let item = attempt.view().await;
-    let image = client
-        .api
-        .load(image_source(item["markup"].as_str().expect("markup")))
-        .await;
+    attempt.pass(Duration::from_hours(3)).await;
+    let view = attempt.view().await;
+    let image = api.load(image_source(markup(&view))).await;
     assert_eq!(image.status, StatusCode::OK);
 }
 
 /// kernel/candidate-session#Asset of another delivery
 #[tokio::test]
-async fn a_grant_reaches_only_its_deliverys_assets_under_its_own_signature() {
-    let delivery = Delivery::new().await;
-    let now = OffsetDateTime::now_utc();
-    let url = delivery.url(&delivery.root, "images/mars.png", now);
-    let of_root = format!("/{}/", delivery.root);
-    let (granted, asset) = url
-        .split_once(&of_root)
-        .expect("the root follows the grant");
-    let (prefix, signature) =
-        granted.split_at(granted.rfind('.').expect("a grant ends with its signature") + 1);
-    let forged = format!(
-        "{prefix}{}{}{of_root}{asset}",
-        if signature.starts_with('0') { '1' } else { '0' },
-        &signature[1..]
-    );
-    let refused = delivery.tenant.client.api.load(&forged).await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::NOT_FOUND, json!("not_found"))
-    );
+async fn a_grant_opens_no_asset_of_another_delivery_and_none_under_another_signature() {
+    let attempt = CandidateAttempt::start().await;
+    let client = &attempt.tenant.client;
+    let view = attempt.view().await;
+    let (granted, asset) = image_source(markup(&view))
+        .rsplit_once('/')
+        .expect("the asset follows its grant");
 
-    // The root of another package, which only a second delivery uses.
-    let other: Vec<(String, Vec<u8>)> = provatia_service_testing::content::files()
-        .into_iter()
-        .map(|(name, bytes)| {
-            let renamed = match String::from_utf8(bytes) {
-                // Each document names itself at the start of a line.
-                Ok(text) => text
-                    .replace("\n    identifier=\"", "\n    identifier=\"other-")
-                    .into_bytes(),
-                Err(binary) => binary.into_bytes(),
-            };
-            (name, renamed)
-        })
-        .collect();
-    let import = delivery.tenant.client.import(&other).await;
-    assert_eq!(import.status, StatusCode::CREATED);
-    let import = import.json();
-    let other_root = import["root"]
-        .as_str()
-        .expect("the import names its root")
-        .to_owned();
-    let body = json!({ "test": import["tests"][0]["id"], "test_version": 1 });
-    let other_delivery = delivery
-        .tenant
-        .client
-        .post_json("/v1/deliveries", &body, None)
-        .await;
-    assert_eq!(other_delivery.status, StatusCode::CREATED);
-    let outside = delivery
-        .tenant
-        .client
-        .api
-        .load(&delivery.url(&other_root, "images/mars.png", now))
-        .await;
-    assert_eq!(
-        (outside.status, outside.code()),
-        (StatusCode::NOT_FOUND, json!("not_found"))
-    );
-    let missing = delivery
-        .tenant
-        .client
-        .api
-        .load(&delivery.url(&delivery.root, "images/pluto.png", now))
-        .await;
-    assert_eq!(
-        (missing.status, missing.code()),
-        (StatusCode::NOT_FOUND, json!("not_found"))
-    );
+    let showing = r#"<p><img src="../images/mars.png" alt="Mars"/></p>"#;
+    let (_, other) = client.deliver(&item_package("", showing)).await;
+    let other = CandidateAttempt::start_through(client, &other, CANDIDATE).await;
+    let other_view = other.view().await;
+    let (other_granted, other_asset) = image_source(markup(&other_view))
+        .rsplit_once('/')
+        .expect("the asset follows its grant");
+
+    let (unsigned, signature) = granted.split_at(granted.rfind('.').expect("a signature") + 1);
+    let changed = if signature.starts_with('0') { '1' } else { '0' };
+    let forged = format!("{unsigned}{changed}{}", &signature[1..]);
+    for (grant, asset, opens) in [
+        (granted, asset, true),
+        (other_granted, other_asset, true),
+        (granted, other_asset, false),
+        (other_granted, asset, false),
+        (&forged, asset, false),
+    ] {
+        let answer = client.api.load(&format!("{grant}/{asset}")).await;
+        if opens {
+            assert_eq!(answer.status, StatusCode::OK);
+        } else {
+            assert_eq!(
+                (answer.status, answer.code()),
+                (StatusCode::NOT_FOUND, json!("not_found")),
+                "{grant}/{asset}"
+            );
+        }
+    }
 }
 
 /// kernel/candidate-session#Asset of a replacement item in another root
 #[tokio::test]
-async fn a_grant_reaches_the_assets_of_a_replacement_item_in_another_root() {
-    let delivery = Delivery::new().await;
-    let client = &delivery.tenant.client;
-    let item = client
-        .get("/v1/content?kind=item&qti_identifier=red-planet")
-        .await
-        .json()["data"][0]["id"]
-        .as_str()
-        .expect("the tenant holds the first item of the planets test")
-        .to_owned();
-    let other_root = client.create_root().await;
-    let image = provatia_service_testing::content::file("images/mars.png");
+async fn the_assets_of_a_replacement_item_in_another_root_load() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let (import, delivery) = client.deliver_planets().await;
+    let item = &import["items"][0]["id"];
+    let item = item.as_str().expect("the import names its first item");
+    let root = client.create_root().await;
     let styles = provatia_service_testing::content::file("styles/planets.css");
     for (path, media_type, bytes) in [
-        ("images/mars.png", "image/png", &image),
+        ("images/mars.png", "image/png", &b"mars"[..]),
+        ("images/starfield.png", "image/png", b"starfield"),
         ("styles/planets.css", "text/css", &styles),
     ] {
-        let uploaded = client
-            .upload(&other_root, path, media_type, bytes, None)
-            .await;
+        let uploaded = client.upload(&root, path, media_type, bytes, None).await;
         assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
     }
     let document = String::from_utf8(provatia_service_testing::content::file("items/item-1.xml"))
         .expect("the item is UTF-8");
     let version = client
-        .create_version(&item, &other_root, "items/item-1.xml", &document, None)
+        .create_version(item, &root, "items/item-1.xml", &document, None)
         .await;
     assert_eq!(version.status, StatusCode::CREATED, "{}", version.text());
-    let now = OffsetDateTime::now_utc();
-    let before = client
-        .api
-        .load(&delivery.url(&other_root, "images/mars.png", now))
-        .await;
-    assert_eq!(before.status, StatusCode::NOT_FOUND);
-
     let rescoring = client
         .post_json(
-            &format!("/v1/deliveries/{}/rescoring", delivery.id),
+            &format!("/v1/deliveries/{delivery}/rescoring"),
             &json!({ "item": item, "version": version.json()["version"] }),
             None,
         )
@@ -809,10 +829,479 @@ async fn a_grant_reaches_the_assets_of_a_replacement_item_in_another_root() {
         "{}",
         rescoring.text()
     );
-    let served = client
-        .api
-        .load(&delivery.url(&other_root, "images/mars.png", now))
-        .await;
-    assert_eq!(served.status, StatusCode::OK);
-    assert_eq!(served.body(), image);
+
+    let attempt = CandidateAttempt::start_through(Arc::new(tenant), &delivery, CANDIDATE).await;
+    let view = attempt.view().await;
+    let markup = markup(&view);
+    let image = attempt.tenant.client.api.load(image_source(markup)).await;
+    assert_eq!((image.status, image.text()), (StatusCode::OK, "mars"));
+    let backdrop = load_from(
+        &attempt,
+        stylesheet_source(markup),
+        "../images/starfield.png",
+    )
+    .await;
+    assert_eq!(
+        (backdrop.status, backdrop.text()),
+        (StatusCode::OK, "starfield")
+    );
+}
+
+/// The declaration of the response of a portable custom interaction.
+const INTEGER_RESPONSE: &str =
+    r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>"#;
+
+/// A portable custom interaction whose module is `modules/<module>.js`.
+fn interaction(module: &str) -> String {
+    format!(
+        r#"<qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:fdc:example.org:pci:{module}" module="{module}"><qti-interaction-modules><qti-interaction-module id="{module}" primary-path="modules/{module}.js"/></qti-interaction-modules><qti-interaction-markup><div/></qti-interaction-markup></qti-portable-custom-interaction>"#
+    )
+}
+
+/// The files of [`exam`] that hold no text of their own, but their path.
+const EXAM_FILES: [&str; 14] = [
+    "files/map.pdf",
+    "files/periods.pdf",
+    "fonts/planets.woff2",
+    "images/answer-is-mars.png",
+    "images/feedback.png",
+    "images/ground-1.png",
+    "images/ground-3.png",
+    "images/model-answer.png",
+    "images/question-2.png",
+    "images/question-3.png",
+    "modules/graph.js",
+    "modules/graph/marker.png",
+    "modules/orbit.js",
+    "notes.txt",
+];
+
+/// The package of a test of three questions. The first shows an image, which
+/// its stylesheet names too, and has a companion file, a rubric block for
+/// scorers with an image, and feedback with an image, shown once it is
+/// submitted. The second shows an image and a portable custom interaction,
+/// whose module has a file of its own. The third shows an image and another
+/// such interaction, and has a stylesheet and a companion file. No document
+/// names `notes.txt`.
+fn exam() -> Vec<(String, Vec<u8>)> {
+    let response = INTEGER_RESPONSE;
+    let presenting = |image: &str, material: &str, stylesheet: &str| {
+        (
+            format!(
+                r#"<qti-companion-materials-info><qti-digital-material><qti-file-href>../files/{material}</qti-file-href></qti-digital-material></qti-companion-materials-info><qti-stylesheet href="../styles/{stylesheet}" type="text/css"/>"#
+            ),
+            format!(r#"<p><img src="../images/{image}" alt="A planet"/></p>"#),
+        )
+    };
+    let (shown, body) = presenting("answer-is-mars.png", "map.pdf", "one.css");
+    let first = processed_item_of(
+        "one",
+        &format!(
+            r#"{response}<qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>{shown}"#
+        ),
+        &format!(
+            r#"{body}<qti-rubric-block use="scoring" view="scorer"><qti-content-body><p><img src="../images/model-answer.png" alt="Mars"/></p></qti-content-body></qti-rubric-block><qti-feedback-block outcome-identifier="FEEDBACK" identifier="given" show-hide="show"><qti-content-body><p><img src="../images/feedback.png" alt="Mars"/></p></qti-content-body></qti-feedback-block>"#
+        ),
+        r#"<qti-set-outcome-value identifier="FEEDBACK"><qti-base-value base-type="identifier">given</qti-base-value></qti-set-outcome-value>"#,
+    );
+    let second = item_of(
+        "two",
+        response,
+        &format!(
+            r#"<p><img src="../images/question-2.png" alt="A planet"/></p>{}"#,
+            interaction("graph")
+        ),
+    );
+    let (shown, body) = presenting("question-3.png", "periods.pdf", "three.css");
+    let third = item_of(
+        "three",
+        &format!("{response}{shown}"),
+        &format!("{body}{}", interaction("orbit")),
+    );
+    let references = [
+        r#"<qti-assessment-item-ref identifier="I1" href="items/one.xml"><qti-item-session-control show-feedback="true"/></qti-assessment-item-ref>"#.to_owned(),
+        item_ref("I2", "items/two.xml"),
+        item_ref("I3", "items/three.xml"),
+    ];
+    let mut resources = vec![
+        (ITEM_TYPE, "items/one.xml".to_owned(), first),
+        (ITEM_TYPE, "items/two.xml".to_owned(), second),
+        (ITEM_TYPE, "items/three.xml".to_owned(), third),
+        (
+            TEST_TYPE,
+            "test.xml".to_owned(),
+            test("exam", &references.concat()),
+        ),
+    ];
+    let stylesheets = [
+        (
+            "styles/one.css",
+            r#"@import "shared.css"; p { background: url("../images/ground-1.png"), url(../images/answer-is-mars.png) }"#,
+        ),
+        // Browsers follow stylesheets that import each other.
+        (
+            "styles/shared.css",
+            r#"@import "one.css"; @font-face { font-family: Planets; src: url(../fonts/planets.woff2) }"#,
+        ),
+        (
+            "styles/three.css",
+            "p { background: url(../images/ground-3.png) }",
+        ),
+    ];
+    let files = EXAM_FILES.map(|path| (path, path));
+    resources.extend(
+        (stylesheets.into_iter().chain(files))
+            .map(|(path, text)| ("webcontent", path.to_owned(), text.to_owned())),
+    );
+    package(&resources)
+}
+
+/// Stores each file of `files`, those of [`exam`], by a request of its own,
+/// and returns the identifier of the test.
+async fn send_one_by_one(client: &TenantClient, files: &[(String, Vec<u8>)]) -> String {
+    let root = client.create_root().await;
+    let (mut documents, assets): (Vec<_>, Vec<_>) = files
+        .iter()
+        .filter(|(path, _)| path != "imsmanifest.xml")
+        .partition(|(path, _)| matches!(path.rsplit_once('.'), Some((_, "xml"))));
+    for (path, bytes) in assets {
+        let media_type = match path.rsplit_once('.') {
+            Some((_, "css")) => "Text/CSS",
+            Some((_, "js")) => "text/javascript",
+            _ => "image/png",
+        };
+        let uploaded = client.upload(&root, path, media_type, bytes, None).await;
+        assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+    }
+    // A test is stored after the items it refers to.
+    documents.sort_by_key(|(path, _)| path == "test.xml");
+    let documents = documents
+        .into_iter()
+        .map(|(path, bytes)| (path.as_str(), String::from_utf8_lossy(bytes).into_owned()));
+    let created = client.create_each(&root, documents).await;
+    created.last().expect("the test is stored last").clone()
+}
+
+/// An attempt of [`exam`] imported as a package, and one of it sent file by
+/// file.
+async fn exam_attempts() -> [CandidateAttempt; 2] {
+    let files = exam();
+    let sent =
+        CandidateAttempt::start_of_test(Tenant::new(&SCOPES).await, async |tenant: &Tenant| {
+            send_one_by_one(&tenant.client, &files).await
+        });
+    [CandidateAttempt::start_of_package(&files).await, sent.await]
+}
+
+/// The asset URLs that `view` holds, each as its grant and what follows it,
+/// without a fragment.
+fn asset_urls(view: &Value) -> BTreeSet<(String, String)> {
+    view.to_string()
+        .split(['"', '\\', ' ', '<', '>', '#'])
+        .filter_map(|part| part.strip_prefix("/v1/assets/")?.split_once('/'))
+        .map(|(grant, asset)| (grant.to_owned(), asset.to_owned()))
+        .collect()
+}
+
+/// The files of [`exam`] that the asset URLs of `view` open: as they are, and
+/// with what follows the grant, or its first segment, changed to name another
+/// file, as the URLs of the views `elsewhere` do or by its path; and the same
+/// of each URL that one of them leads to.
+async fn opened(
+    attempt: &CandidateAttempt,
+    view: &Value,
+    elsewhere: &[&Value],
+) -> BTreeSet<String> {
+    let files = exam();
+    let others: BTreeSet<_> = elsewhere.iter().flat_map(|view| asset_urls(view)).collect();
+    let (mut opened, mut tried) = (BTreeSet::new(), BTreeSet::new());
+    let mut held = Vec::from_iter(asset_urls(view));
+    while let Some(url) = held.pop() {
+        if !tried.insert(url.clone()) {
+            continue;
+        }
+        let (grant, asset) = url;
+        let id = asset.split('/').next().unwrap_or_default();
+        let by_path = files.iter().map(|(path, _)| format!("{id}/{path}"));
+        let by_url = others.iter().map(|(_, other)| other.clone());
+        for named in by_path.chain(by_url).chain([asset.clone()]) {
+            let url = format!("/v1/assets/{grant}/{named}");
+            let answer = attempt.tenant.client.api.load(&url).await;
+            if answer.status == StatusCode::OK {
+                let file = files.iter().find(|(_, bytes)| answer.body() == bytes);
+                opened.insert(file.expect("a file of the exam is sent").0.clone());
+            } else if answer.status == StatusCode::TEMPORARY_REDIRECT {
+                held.extend(asset_urls(&json!(answer.header("location"))));
+            } else {
+                assert_eq!(
+                    (answer.status, answer.code()),
+                    (StatusCode::NOT_FOUND, json!("not_found")),
+                    "{url}"
+                );
+            }
+        }
+    }
+    opened
+}
+
+/// The view of each question of [`exam`], in order, as another candidate than
+/// that of `attempt` is given it.
+async fn views_of_another(attempt: &CandidateAttempt) -> [Value; 3] {
+    let another = attempt.start_for("candidate-ahead").await;
+    let first = another.view().await;
+    assert_eq!(another.move_from("I1", "next").await.status, StatusCode::OK);
+    let second = another.view().await;
+    assert_eq!(another.move_from("I2", "next").await.status, StatusCode::OK);
+    [first, second, another.view().await]
+}
+
+/// `paths` as a set.
+fn files(paths: &[&str]) -> BTreeSet<String> {
+    paths.iter().map(|path| (*path).to_owned()).collect()
+}
+
+/// kernel/candidate-session#Asset URL changed to name another file
+#[tokio::test]
+async fn the_urls_of_a_question_open_what_it_shows_and_what_its_stylesheets_name() {
+    let shown = [
+        "files/map.pdf",
+        "fonts/planets.woff2",
+        "images/answer-is-mars.png",
+        "images/ground-1.png",
+        "styles/one.css",
+        "styles/shared.css",
+    ];
+    for attempt in exam_attempts().await {
+        let [_, second, third] = views_of_another(&attempt).await;
+        let view = attempt.view().await;
+        assert_eq!(
+            opened(&attempt, &view, &[&second, &third]).await,
+            files(&shown)
+        );
+
+        let submitted = attempt.submit("I1", 0).await;
+        assert_eq!(submitted.status, StatusCode::OK, "{}", submitted.text());
+        let view = attempt.view().await;
+        assert_eq!(
+            opened(&attempt, &view, &[&second, &third]).await,
+            &files(&shown) | &files(&["images/feedback.png"]),
+            "its feedback is shown once it is submitted"
+        );
+    }
+}
+
+/// The second imports the first, whose URL in the view is the one it has there
+/// too.
+///
+/// kernel/candidate-session#Stylesheet that imports another
+#[tokio::test]
+async fn a_stylesheet_that_another_imports_loads_files_from_its_own_url() {
+    let attempt = CandidateAttempt::start_of_package(&exam()).await;
+    let view = attempt.view().await;
+    let first = stylesheet_source(markup(&view));
+    let imported = load_from(&attempt, first, "shared.css").await;
+    assert_eq!(imported.status, StatusCode::TEMPORARY_REDIRECT);
+    assert!(
+        imported.header("cache-control").starts_with("public, "),
+        "{}",
+        imported.header("cache-control")
+    );
+    let second = imported.header("location");
+    for (reference, media_type) in [
+        ("shared.css", "text/css"),
+        ("../fonts/planets.woff2", "font/woff2"),
+    ] {
+        let loaded = load_from(&attempt, second, reference).await;
+        assert_eq!(
+            (loaded.status, loaded.content_type()),
+            (StatusCode::OK, media_type),
+            "{reference}"
+        );
+    }
+    let back = load_from(&attempt, second, "one.css").await;
+    assert_eq!(back.header("location"), first);
+}
+
+/// kernel/candidate-session#Files of a module
+#[tokio::test]
+async fn the_urls_of_a_question_with_a_module_open_no_file_that_another_document_names() {
+    for attempt in exam_attempts().await {
+        let [first, second, third] = views_of_another(&attempt).await;
+        assert_eq!(
+            opened(&attempt, &second, &[&first, &third]).await,
+            files(&[
+                "fonts/planets.woff2",
+                "images/ground-1.png",
+                "images/ground-3.png",
+                "images/question-2.png",
+                "modules/graph.js",
+                "modules/graph/marker.png",
+                "modules/orbit.js",
+                "notes.txt",
+                "styles/shared.css",
+            ])
+        );
+    }
+}
+
+/// A request for an asset, a refused one too, reads the rows of that asset and
+/// of the file it loads, though the root holds 3,000 others and stylesheets
+/// that import each other.
+#[tokio::test]
+async fn a_request_for_an_asset_passes_over_no_other_file_of_its_root() {
+    let tenant = Tenant::logging_plans(&SCOPES).await;
+    let (_, delivery) = tenant.client.deliver(&exam()).await;
+    for statement in [
+        "INSERT INTO assets SELECT copy.* FROM assets AS copied
+         CROSS JOIN generate_series(1, 3000) AS number CROSS JOIN LATERAL jsonb_populate_record(copied,
+             jsonb_build_object('asset_id', gen_random_uuid(), 'path', 'copies/' || number)) AS copy
+         WHERE copied.path = 'notes.txt'",
+        "ANALYZE assets",
+    ] {
+        sqlx::query(statement)
+            .execute(&tenant.database())
+            .await
+            .unwrap_or_else(|error| panic!("{statement}: {error}"));
+    }
+    let attempt = CandidateAttempt::start_through(Arc::new(tenant), &delivery, CANDIDATE).await;
+    let [first, second, _] = views_of_another(&attempt).await;
+    let image = image_source(markup(&first));
+    let stylesheet = stylesheet_source(markup(&first));
+    let module = second["portable_custom_interactions"][0]["modules"]["graph"]["primary"]["url"]
+        .as_str()
+        .expect("the module has a primary URL");
+    for (url, reference, status) in [
+        (image, "", StatusCode::OK),
+        (stylesheet, "../images/ground-1.png", StatusCode::OK),
+        (stylesheet, "shared.css", StatusCode::TEMPORARY_REDIRECT),
+        (stylesheet, "../notes.txt", StatusCode::NOT_FOUND),
+        (module, "graph/marker.png", StatusCode::OK),
+    ] {
+        let loading = load_from(&attempt, url, reference);
+        let (answer, statements) = attempt.tenant.statements_of(loading).await;
+        assert_eq!(answer.status, status, "{reference}");
+        let passed = rows_passed_over(&statements, 1);
+        assert!(passed.is_empty(), "{reference}: {}", passed.join("\n\n"));
+    }
+}
+
+/// kernel/candidate-session#Name of an image
+#[tokio::test]
+async fn the_name_an_author_gave_an_image_is_not_in_the_view() {
+    let attempt = CandidateAttempt::start_of_package(&exam()).await;
+    let view = attempt.view().await.to_string();
+    for name in ["answer-is-mars", "map.pdf"] {
+        assert!(!view.contains(name), "{view}");
+    }
+}
+
+/// kernel/candidate-session#Image for scorers
+#[tokio::test]
+async fn a_scorers_view_opens_the_image_of_a_rubric_block_for_scorers() {
+    for attempt in exam_attempts().await {
+        assert_eq!(attempt.item().await.status, StatusCode::OK);
+        assert_eq!(attempt.end().await.status, StatusCode::OK);
+        let path = format!("/v1/attempts/{}/result/items/I1?view=scorer", attempt.id);
+        let viewed = attempt.tenant.client.get(&path).await;
+        assert_eq!(viewed.status, StatusCode::OK, "{}", viewed.text());
+        let opened = opened(&attempt, &viewed.json(), &[]).await;
+        assert!(opened.contains("images/model-answer.png"), "{opened:?}");
+    }
+}
+
+/// kernel/candidate-session#Web page among the companion materials
+#[tokio::test]
+async fn a_web_page_loads_its_own_files_and_none_that_a_document_names() {
+    let files = item_with_files(
+        "<qti-companion-materials-info><qti-digital-material><qti-file-href>../atlas/index.html</qti-file-href></qti-digital-material></qti-companion-materials-info>",
+        r#"<p><img src="../images/mars.png" alt="Mars"/></p>"#,
+        &[
+            ("atlas/index.html", br#"<img src="map.png" alt="A map">"#),
+            ("atlas/map.png", b"a map"),
+            ("images/mars.png", b"mars"),
+        ],
+    );
+    let attempt = CandidateAttempt::start_of_package(&files).await;
+    let view = attempt.view().await;
+    let page = markup(&view)
+        .split(['>', '<'])
+        .find(|text| text.starts_with("/v1/assets/"))
+        .expect("the item has a companion material");
+    let map = load_from(&attempt, page, "map.png").await;
+    assert_eq!((map.status, map.text()), (StatusCode::OK, "a map"));
+    let shown = load_from(&attempt, page, "../images/mars.png").await;
+    assert_eq!(
+        (shown.status, shown.code()),
+        (StatusCode::NOT_FOUND, json!("not_found"))
+    );
+}
+
+/// No browser applies the file.
+#[tokio::test]
+async fn a_text_file_that_an_item_names_as_a_stylesheet_opens_no_other_file() {
+    let files = item_with_files(
+        r#"<qti-stylesheet href="../styles/planets.txt" type="text/css"/>"#,
+        "<p>Which planet is red?</p>",
+        &[
+            ("styles/planets.txt", b"p { background: url(ground.png) }"),
+            ("styles/ground.png", b"ground"),
+        ],
+    );
+    let attempt = CandidateAttempt::start_of_package(&files).await;
+    let view = attempt.view().await;
+    let stylesheet = stylesheet_source(markup(&view));
+    for (reference, status) in [
+        ("planets.txt", StatusCode::OK),
+        ("ground.png", StatusCode::NOT_FOUND),
+    ] {
+        let answer = load_from(&attempt, stylesheet, reference).await;
+        assert_eq!(answer.status, status, "{reference}");
+    }
+}
+
+/// kernel/candidate-session#Settings of an adaptive section
+#[tokio::test]
+async fn a_module_loads_no_file_that_an_adaptive_section_names() {
+    let engine = TestCatEngine::start().await;
+    let section = adaptive_section("S1", engine.url().as_str(), &["Q1", "Q2"]);
+    let module = "modules/graph.js";
+    let mut files = adaptive_package(&[section]);
+    for (path, bytes) in &mut files {
+        if path == "items/Q1.xml" {
+            *bytes = item_of("Q1", INTEGER_RESPONSE, &interaction("graph")).into_bytes();
+        } else if path == "imsmanifest.xml" {
+            let declared = format!(
+                r#"<resource identifier="graph" type="webcontent" href="{module}"><file href="{module}"/></resource></resources>"#
+            );
+            *bytes = String::from_utf8_lossy(bytes)
+                .replace("</resources>", &declared)
+                .into_bytes();
+        }
+    }
+    files.push((module.to_owned(), b"define([]);".to_vec()));
+    let credentials = json!({
+        "cat_engine_credentials": [engine_credentials(engine.url().as_str(), &engine)]
+    });
+    let tenant = Tenant::with_variables(&SCOPES, &CAT_ENGINE_VARIABLES).await;
+    let client = &tenant.client;
+    let sent = send_one_by_one(client, &files).await;
+    for delivery in [
+        client.deliver_test_with(&sent, &credentials).await,
+        client.deliver_with(&files, &credentials).await.1,
+    ] {
+        let attempt = CandidateAttempt::start_through(client, &delivery, CANDIDATE).await;
+        presented(&attempt, None).await;
+        let view = attempt.view().await;
+        let module = view["portable_custom_interactions"][0]["modules"]["graph"]["primary"]["url"]
+            .as_str()
+            .expect("the module has a primary URL");
+        assert_eq!(client.api.load(module).await.status, StatusCode::OK);
+        let settings = module.replace("modules/graph.js", "cat/S1.json");
+        assert_ne!(settings, module);
+        let refused = client.api.load(&settings).await;
+        assert_eq!(
+            (refused.status, refused.code()),
+            (StatusCode::NOT_FOUND, json!("not_found"))
+        );
+    }
 }

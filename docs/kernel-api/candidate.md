@@ -130,7 +130,7 @@ Retrieving the current item presents it: the first time, its item session begins
 Each portable custom interaction is given as the player constructs it, as section 3.7.12.7.1 of the QTI 3 Best Practices and Implementation Guide lists what `getInstance` receives:
 
 ```json
-{ "response_identifier": "RESPONSE", "properties": { "maxPoints": "3" }, "template_variables": { "range": { "base": { "integer": 4 } } }, "context_variables": { "REGION": { "base": { "string": "EU" } } }, "modules": { "graph": { "primary": { "url": "/v1/assets/<grant>/rot_01m92pq3sxe6tb3ng8fkd2ymwa/modules/graph.js", "wait_seconds": 7 } } }, "state": "{\"points\":3}" }
+{ "response_identifier": "RESPONSE", "properties": { "maxPoints": "3" }, "template_variables": { "range": { "base": { "integer": 4 } } }, "context_variables": { "REGION": { "base": { "string": "EU" } } }, "modules": { "graph": { "primary": { "url": "/v1/assets/<grant>/ast_1w730tx2qbhartbgds05exd6wt/modules/graph.js", "wait_seconds": 7 } } }, "state": "{\"points\":3}" }
 ```
 
 | Member | Holds |
@@ -138,10 +138,10 @@ Each portable custom interaction is given as the player constructs it, as sectio
 | `response_identifier` | The identifier of the response the interaction is bound to, which identifies it among the item's interactions |
 | `properties` | Its `data-` attributes, each named as HTML names the members of `dataset`: without `data-`, and with each `-` before a lower-case letter removed and the letter upper-cased, so `data-max-points` is `maxPoints`; an attribute with an upper-case letter in its name is left out, as `dataset` leaves it out |
 | `template_variables`, `context_variables` | The values for this attempt of the template and context variables its `qti-template-variable` and `qti-context-variable` bind, by identifier, in the JSON binding of QTI values; never the template processing that computed them |
-| `modules` | Each module it names, by identifier, with the location it is loaded from first, `primary`, and when that fails, `fallback`, at least one of the two: each the path-absolute asset URL of a file, `url`, which names the file with its `.js` that a location in a module resolution file leaves out (Appendix D of the guide), and `wait_seconds`, how long the player waits for it before giving it up, 0 for no limit, which is the `waitSeconds` of the resolution file that gives it, or 7 where that file states none or the item declares the location itself (section 3.7.12.2 of the guide, as interpretation INT-073 reads it) |
+| `modules` | Each module it names, by identifier, with the location it is loaded from first, `primary`, and when that fails, `fallback`, at least one of the two: each the path-absolute asset URL of a file, `url`, which ends in the file's path with the `.js` that a location in a module resolution file leaves out (Appendix D of the guide), and `wait_seconds`, how long the player waits for it before giving it up, 0 for no limit, which is the `waitSeconds` of the resolution file that gives it, or 7 where that file states none or the item declares the location itself (section 3.7.12.2 of the guide, as interpretation INT-073 reads it) |
 | `state` | The state the interaction last reported, as reported, once it reports one |
 
-The modules' files were resolved when the item version was stored, as [Content](content.md#portable-custom-interaction-modules) describes. The markup keeps the interaction's `qti-interaction-modules`, whose module locations, named from the root of the item's root, are replaced by asset URLs as every other asset reference is.
+The modules' files were resolved when the item version was stored, as [Content](content.md#portable-custom-interaction-modules) describes. The markup keeps the interaction's `qti-interaction-modules`, whose locations, named from the root of the item's root, are replaced by asset URLs as every other asset reference is, a module's without the `.js` that it leaves out.
 
 ## Saving responses
 

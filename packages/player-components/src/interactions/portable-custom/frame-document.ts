@@ -1,70 +1,64 @@
 /**
  * The document of the frame a portable custom interaction runs in, and the
- * content security policy that limits what it loads to the delivery's
- * assets.
+ * content security policy that limits what it loads to the kernel's asset
+ * route.
  */
 import { LANGUAGE_FONTS } from "../../content/language-fonts.js";
 import { InteractionConstructionError } from "../../errors.js";
 import { FRAME_SCRIPT, FRAME_SCRIPT_HASH } from "./built-frame-scripts.js";
 
-/** Where an asset URL places its asset. */
-interface AssetLocation {
+/** Where the kernel serves a module. */
+interface ModuleLocation {
+  /** The kernel's asset route, `<origin>/v1/assets/`. */
+  readonly route: string;
   /**
-   * The delivery's asset prefix, `<origin>/v1/assets/<grant>/`, below which
-   * every asset of the delivery lies.
+   * What the URL holds before the module's path in its package,
+   * `<route><grant>/<asset>/`: the path of each file that the module loads
+   * follows it too.
    */
-  readonly prefix: string;
-  /** The root of the asset, `<prefix><root>/`, which holds its package. */
   readonly root: string;
 }
 
 /**
- * A segment of an asset URL that names a grant or a root, which the kernel
- * writes in characters a URL leaves unreserved (RFC 3986, section 2.3), so
- * that it reads the same in the content security policy.
+ * The path of a module's URL, `/v1/assets/<grant>/<asset>/<path>`
+ * (`docs/kernel-api/assets.md`), up to the module's own.
  */
-const UNRESERVED_SEGMENT = /^[0-9A-Za-z._~-]+$/;
+const MODULE_ROOT = /^\/v1\/assets\/[^/]+\/[^/]+\//;
 
 /**
- * Where the asset URL `url` places its asset, read from the form
- * `/v1/assets/<grant>/<root>/<path>` that `docs/kernel-api/assets.md` gives
- * every asset URL. Throws an `InteractionConstructionError` for a URL of
- * another form.
+ * Where the kernel serves the module at `url`. Throws an
+ * `InteractionConstructionError` for a URL of another form than a module's.
  */
-export function assetLocation(url: URL): AssetLocation {
-  const segments = url.pathname.split("/");
-  const [empty, version, assets, grant = "", root = ""] = segments;
-  if (
-    segments.length < 6 ||
-    empty !== "" ||
-    version !== "v1" ||
-    assets !== "assets" ||
-    !UNRESERVED_SEGMENT.test(grant) ||
-    !UNRESERVED_SEGMENT.test(root)
-  ) {
-    throw new InteractionConstructionError(`${url.href} is not an asset URL`);
+export function moduleLocation(url: URL): ModuleLocation {
+  const root = MODULE_ROOT.exec(url.pathname)?.[0];
+  if (root === undefined) {
+    throw new InteractionConstructionError(
+      `${url.href} is not the URL of a module`,
+    );
   }
-  const prefix = `${url.origin}/v1/assets/${grant}/`;
-  return { prefix, root: `${prefix}${root}/` };
+  return {
+    route: `${url.origin}/v1/assets/`,
+    root: `${url.origin}${root}`,
+  };
 }
 
 /**
  * The content security policy of a frame: its inline script, by its hash,
- * and scripts, styles, media, fonts, and data requests from the delivery's
- * asset prefix `prefix` alone, so that a module requests nothing
- * from another origin, nor anything of the kernel's but the delivery's
- * assets; and nothing else is loaded. A style, an image, media, or a font
- * may also be inline, which requests nothing.
+ * and scripts, styles, media, fonts, and data requests from the kernel's asset
+ * route `route` alone, so that a module requests nothing from another origin,
+ * nor anything of the kernel's but assets; and nothing else is loaded. A
+ * style, an image, media, or a font may also be inline, which requests
+ * nothing.
  */
-function contentSecurityPolicy(prefix: string): string {
+function contentSecurityPolicy(route: string): string {
   return [
     "default-src 'none'",
-    `script-src ${FRAME_SCRIPT_HASH} ${prefix}`,
-    `style-src 'unsafe-inline' ${prefix}`,
-    `img-src ${prefix} data: blob:`,
-    `media-src ${prefix} data: blob:`,
-    `font-src ${prefix} data:`,
-    `connect-src ${prefix}`,
+    `script-src ${FRAME_SCRIPT_HASH} ${route}`,
+    `style-src 'unsafe-inline' ${route}`,
+    `img-src ${route} data: blob:`,
+    `media-src ${route} data: blob:`,
+    `font-src ${route} data:`,
+    `connect-src ${route}`,
   ].join("; ");
 }
 
@@ -86,14 +80,14 @@ function attributeValue(text: string): string {
 
 /**
  * The document of the frame of a portable custom interaction whose modules
- * and assets lie below the delivery's asset prefix `prefix`, written as
- * `writing` states, given as the frame's `srcdoc`: its content security
- * policy; the kernel's base URL `base`, against which a path-absolute
- * asset URL of the content resolves, as it does in the page; and
- * RequireJS and the bootstrap inline, which their hash lets run.
+ * and assets the kernel's asset route `route` serves, written as `writing`
+ * states, given as the frame's `srcdoc`: its content security policy; the
+ * kernel's base URL `base`, against which a path-absolute asset URL of the
+ * content resolves, as it does in the page; and RequireJS and the bootstrap
+ * inline, which their hash lets run.
  */
 export function frameDocument(
-  prefix: string,
+  route: string,
   base: URL,
   writing: Writing,
 ): string {
@@ -105,7 +99,7 @@ export function frameDocument(
     "<!doctype html>",
     `<html${language} dir="${writing.direction}">`,
     '<meta charset="utf-8">',
-    `<meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy(prefix)}">`,
+    `<meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy(route)}">`,
     `<base href="${attributeValue(base.href)}">`,
     // The frame takes the height of its content, so that it shows no
     // vertical scroll bar of its own, and the content starts at its edge;

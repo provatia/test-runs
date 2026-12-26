@@ -27,7 +27,7 @@ use crate::manifest::{
     LOM_NAMESPACE, MANIFEST, Manifest, QTI_METADATA_NAMESPACE, QtiMetadata, Resource,
     ResourceIdentifier, ResourceType,
 };
-use crate::path::{self, PackagePath};
+use crate::path::{self, Base, PackagePath};
 use crate::rejection::{PackageError, PackageFailure, Rejections};
 
 /// The namespace of the root of an LTI resource link's file,
@@ -132,7 +132,7 @@ impl Package {
             rejections: Rejections::new(),
         };
         reading.check_declarations(&in_package);
-        reading.check_stylesheets();
+        let stylesheets = reading.stylesheets();
         reading.check_playlists();
         let templates = reading.templates();
         let outcome_declarations = reading.outcome_declarations();
@@ -157,6 +157,7 @@ impl Package {
             outcome_declarations,
             external_metadata,
             lti_links,
+            stylesheets,
             fragments,
             places,
         })
@@ -306,11 +307,14 @@ impl<'p> Reading<'p> {
         }
     }
 
-    /// Rejects each URL by which a stylesheet of the package, a file named
-    /// `.css` in any case, may load from another host, whether a document or
-    /// a module applies it.
-    fn check_stylesheets(&mut self) {
-        for (path, file) in self.files {
+    /// The files of the package that each of its stylesheets names, a
+    /// stylesheet being a file named `.css` in any case, whether a document or
+    /// a module applies it, rejecting each URL by which one may load from
+    /// another host.
+    fn stylesheets(&mut self) -> BTreeMap<PackagePath, BTreeSet<PackagePath>> {
+        let files = self.files;
+        let mut stylesheets = BTreeMap::new();
+        for (path, file) in files {
             if !has_extension(path, "css") {
                 continue;
             }
@@ -323,8 +327,21 @@ impl<'p> Reading<'p> {
                 );
                 continue;
             }
-            stylesheet::check_urls(&bytes, |failure| self.reject(path.as_str(), failure));
+            let base = Base::of(path);
+            let mut named = BTreeSet::new();
+            stylesheet::read_urls(&bytes, |url| match url {
+                Ok(url) => named.extend(
+                    base.resolve(url)
+                        .and_then(|named| files.get_key_value(&named))
+                        .map(|(named, _)| named),
+                ),
+                Err(failure) => self.reject(path.as_str(), failure),
+            });
+            if self.hold(path, named.iter().map(|named| named.as_str())) {
+                stylesheets.insert(path.clone(), named.into_iter().cloned().collect());
+            }
         }
+        stylesheets
     }
 
     /// Rejects each playlist. Chromium plays a file that begins as one,

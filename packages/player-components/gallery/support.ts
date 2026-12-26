@@ -8,12 +8,12 @@ import { LocalizedElement } from "../src/localized-element.ts";
 
 /**
  * The path under which the gallery serves its modules of portable custom
- * interactions, `modules/`, as the kernel serves the assets of a package:
- * `/v1/assets/<grant>/<root>/`, the grant naming a tenant, a delivery, an
+ * interactions, `modules/`, as the kernel serves a module and what it loads:
+ * `/v1/assets/<grant>/<asset>/`, the grant naming a tenant, a delivery, an
  * hour, and a signature.
  */
 export const GALLERY_ASSETS =
-  "/v1/assets/ten_01m92pkxq2ebc9va3d6mefk9v4.dlv_01m92q79rwft48nwwxbdjt2j29.493910.4f9d1c0b7a6e3d2f8b5c4a1e0d9f8c7b6a5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c/rot_01m92px12qfcma3avvey6jgs5a/";
+  "/v1/assets/ten_01m92pkxq2ebc9va3d6mefk9v4.dlv_01m92q79rwft48nwwxbdjt2j29.493910.4f9d1c0b7a6e3d2f8b5c4a1e0d9f8c7b6a5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c/ast_7wjy0e1sq28vz9m4t6b3c5d8fh/";
 
 /**
  * Why an interaction whose response no constraint governs has no story of

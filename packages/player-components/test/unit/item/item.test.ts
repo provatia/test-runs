@@ -1100,20 +1100,20 @@ test("an item of another key is rendered again, though its markup is the same", 
 
 /** player/rendering#Asset URLs renewed while the candidate types */
 test("an item given again with renewed asset URLs keeps the focus and what the candidate is typing, and media to play and files to download take the new URLs", async () => {
-  const markup = (grant: string) =>
+  const markup = (hour: string) =>
     itemMarkup(
-      `<p data-catalog-idref="map"><img src="/v1/assets/${grant}/rot_1/mars.png" alt="Mars"/><audio src="/v1/assets/${grant}/rot_1/mars.mp3"/></p><qti-extended-text-interaction response-identifier="RESPONSE"/>`,
+      `<p data-catalog-idref="map"><img src="/v1/assets/${hour}.1a/ast_1" alt="Mars"/><audio src="/v1/assets/${hour}.2b/ast_2"/></p><qti-extended-text-interaction response-identifier="RESPONSE"/>`,
       '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>',
     );
-  const cards = (grant: string) => [
+  const cards = (hour: string) => [
     {
       document: { kind: "item" as const },
       catalog: "map",
-      card: `<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="braille"><qti-file-href mime-type="application/x-brf">/v1/assets/${grant}/rot_1/mars.brf</qti-file-href></qti-card>`,
+      card: `<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="braille"><qti-file-href mime-type="application/x-brf">/v1/assets/${hour}.3c/ast_3/mars.brf</qti-file-href></qti-card>`,
     },
   ];
-  const item = placeItem(markup("grant-1"));
-  item.catalogCards = cards("grant-1");
+  const item = placeItem(markup("hour-1"));
+  item.catalogCards = cards("hour-1");
   item.supports = turnedOn(["braille"]);
   await item.updateComplete;
   const field = bodyRoot(item)
@@ -1121,8 +1121,8 @@ test("an item given again with renewed asset URLs keeps the focus and what the c
     ?.shadowRoot?.querySelector("textarea");
   await userEvent.click(field ?? item);
   await userEvent.keyboard("Phobos");
-  item.markup = markup("grant-2");
-  item.catalogCards = cards("grant-2");
+  item.markup = markup("hour-2");
+  item.catalogCards = cards("hour-2");
   await item.updateComplete;
   await userEvent.keyboard(" and Deimos");
   expect(
@@ -1138,8 +1138,8 @@ test("an item given again with renewed asset URLs keeps the focus and what the c
         ?.getAttribute("data-download"),
     ])
     .toEqual([
-      "https://kernel.example/v1/assets/grant-2/rot_1/mars.mp3",
-      "https://kernel.example/v1/assets/grant-2/rot_1/mars.brf",
+      "https://kernel.example/v1/assets/hour-2.2b/ast_2",
+      "https://kernel.example/v1/assets/hour-2.3c/ast_3/mars.brf",
     ]);
 });
 
@@ -1170,14 +1170,14 @@ test("a recording that started by itself and that the candidate paused stays pau
   expect(audio.currentTime).toBeCloseTo(reached, 4);
 });
 
-test("an image of a picture that has not loaded takes the new grant with its sources", async () => {
-  const markup = (grant: string) =>
+test("an image of a picture that has not loaded takes its new URL, and its sources take theirs", async () => {
+  const markup = (hour: string) =>
     itemMarkup(
-      `<picture><source srcset="/v1/assets/${grant}/rot_1/mars.webp" type="image/webp"/><img src="/v1/assets/${grant}/rot_1/mars.png" alt="Mars"/></picture>`,
+      `<picture><source srcset="/v1/assets/${hour}.1a/ast_1 1x, /v1/assets/${hour}.2b/ast_2 2x"/><img src="/v1/assets/${hour}.3c/ast_3" alt="Mars"/></picture>`,
     );
-  const item = placeItem(markup("grant-1"));
+  const item = placeItem(markup("hour-1"));
   await item.updateComplete;
-  item.markup = markup("grant-2");
+  item.markup = markup("hour-2");
   await item.updateComplete;
   const urls = () => [
     bodyRoot(item).querySelector("source")?.getAttribute("srcset"),
@@ -1186,8 +1186,8 @@ test("an image of a picture that has not loaded takes the new grant with its sou
   await expect
     .poll(urls)
     .toEqual([
-      "https://kernel.example/v1/assets/grant-2/rot_1/mars.webp",
-      "https://kernel.example/v1/assets/grant-2/rot_1/mars.png",
+      "https://kernel.example/v1/assets/hour-2.1a/ast_1 1x, https://kernel.example/v1/assets/hour-2.2b/ast_2 2x",
+      "https://kernel.example/v1/assets/hour-2.3c/ast_3",
     ]);
 });
 
@@ -1237,17 +1237,18 @@ test("an interaction that loads after the asset URLs were renewed shows its imag
         : import("../../../src/interactions/choice-interaction.ts"),
     ),
   );
-  const markup = (grant: string) =>
+  const markup = (hour: string) =>
     itemMarkup(
-      CHOICE_INTERACTION.replace(
-        "<qti-simple-choice",
-        `<qti-prompt><img src="/v1/assets/${grant}/rot_1/mars.png" alt="Mars"/></qti-prompt><qti-simple-choice`,
-      ),
+      `<audio src="/v1/assets/${hour}.1a/ast_1"/>` +
+        CHOICE_INTERACTION.replace(
+          "<qti-simple-choice",
+          `<qti-prompt><img src="/v1/assets/${hour}.2b/ast_2" alt="Mars"/></qti-prompt><qti-simple-choice`,
+        ),
       RESPONSE_DECLARATION,
     );
-  const item = placeItem(markup("grant-1"), registry);
+  const item = placeItem(markup("hour-1"), registry);
   await item.updateComplete.catch(() => undefined);
-  item.markup = markup("grant-2");
+  item.markup = markup("hour-2");
   await item.updateComplete.catch(() => undefined);
   isOffline = false;
   item.loadAgain();
@@ -1255,7 +1256,40 @@ test("an interaction that loads after the asset URLs were renewed shows its imag
     .poll(() =>
       allThroughShadowRoots(bodyRoot(item), "img")[0]?.getAttribute("src"),
     )
-    .toBe("https://kernel.example/v1/assets/grant-2/rot_1/mars.png");
+    .toBe("https://kernel.example/v1/assets/hour-2.2b/ast_2");
+});
+
+test("the file that a card of a passage gives to download takes its new URL at the next question that shows the passage", async () => {
+  const item = placeItem(itemMarkup("<p>Question 1</p>"));
+  const show = async (hour: string) => {
+    item.stimuli = [
+      {
+        identifier: "mars",
+        markup: stimulusMarkup('<p data-catalog-idref="map">Mars</p>'),
+      },
+    ];
+    item.catalogCards = [
+      {
+        document: { kind: "stimulus", index: 0 },
+        catalog: "map",
+        card: `<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="braille"><qti-file-href mime-type="application/x-brf">/v1/assets/${hour}.1a/ast_1/mars.brf</qti-file-href></qti-card>`,
+      },
+    ];
+    await item.updateComplete;
+  };
+  item.supports = turnedOn(["braille"]);
+  await show("hour-1");
+  item.itemKey = "ITEM-2" as ItemKey;
+  item.markup = itemMarkup("<p>Question 2</p>");
+  await show("hour-2");
+  await expect
+    .poll(() =>
+      item.shadowRoot
+        ?.querySelector('[part="stimulus"]')
+        ?.shadowRoot?.querySelector("[data-download]")
+        ?.getAttribute("data-download"),
+    )
+    .toBe("https://kernel.example/v1/assets/hour-2.1a/ast_1/mars.brf");
 });
 
 /** player/rendering#Files asked for again */

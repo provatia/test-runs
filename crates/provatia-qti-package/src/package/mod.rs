@@ -13,8 +13,9 @@ mod stylesheet;
 pub use builder::PackageBuilder;
 pub use inclusion::{included_files, resolve_inclusions};
 pub use memory::reading_bytes;
-pub use modules::{ModuleLocation, ModuleLocations, ModuleResolution};
+pub use modules::{ModuleLocation, ModuleLocations, ModuleResolution, module_file};
 pub use moving::{name_moved_documents, names_other_files};
+pub use stylesheet::stylesheet_files;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
@@ -55,6 +56,7 @@ pub struct Package {
     outcome_declarations: Vec<PackagedOutcomeDeclaration>,
     external_metadata: Vec<PackagedMetadata>,
     lti_links: BTreeMap<PackagePath, PackagedLtiLink>,
+    stylesheets: BTreeMap<PackagePath, BTreeSet<PackagePath>>,
     /// The files that resources of type `imsqti_fragment_xmlv3p0` declare.
     fragments: BTreeSet<PackagePath>,
     /// The place in the manifest of the resource of each item and stimulus,
@@ -191,6 +193,14 @@ impl Package {
     #[must_use]
     pub fn lti_links(&self) -> &BTreeMap<PackagePath, PackagedLtiLink> {
         &self.lti_links
+    }
+
+    /// The stylesheets of the package, its files named `.css` in any case, by
+    /// package path, each with the files of the package it names, which a
+    /// browser that applies it loads.
+    #[must_use]
+    pub fn stylesheets(&self) -> &BTreeMap<PackagePath, BTreeSet<PackagePath>> {
+        &self.stylesheets
     }
 
     /// The bytes of a file of the package.
