@@ -82,27 +82,29 @@ function isAnswered({ item, responses, saves }: Snapshot): boolean {
 
 /**
  * Where the answers of `snapshot` stand, for the save indicator, which tells
- * that they are saved only once the kernel has every one: `isDelayed` is
- * whether an interaction has one that it has not reported.
+ * that they are saved only once the kernel has every one that the candidate
+ * can still give: `isDelayed` is whether an interaction has one that it has not
+ * reported, and `hasUnsaved` whether one shows an answer that it did not give.
  */
 export function saveState(
   snapshot: Snapshot,
-  isDelayed: boolean,
+  { isDelayed, hasUnsaved }: { isDelayed: boolean; hasUnsaved: boolean },
 ): SaveIndicatorState | undefined {
   if (isDelayed) {
     return "saving";
   }
   if (
+    hasUnsaved ||
     snapshot.unsentItems.length > 0 ||
-    snapshot.hasUnstored ||
-    snapshot.hasRefused
+    snapshot.refusedItems.length > 0 ||
+    snapshot.hasUnstored
   ) {
     return "unsaved";
   }
   if (snapshot.isHolding) {
     return snapshot.isConnected ? "saving" : "kept";
   }
-  return Object.keys(snapshot.saves).length > 0 || isAnswered(snapshot)
+  return Object.values(snapshot.saves).includes("saved") || isAnswered(snapshot)
     ? "saved"
     : undefined;
 }

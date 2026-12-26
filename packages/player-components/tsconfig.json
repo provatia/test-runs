@@ -5,7 +5,8 @@
   // tsconfig.build.json emits the sources.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["es2024", "dom"],
+    // Of ES2025 the durations of Intl alone, which every browser served has.
+    "lib": ["es2024", "es2025.intl", "dom"],
     "types": ["node", "vite/client"],
     "noEmit": true,
     "allowImportingTsExtensions": true,

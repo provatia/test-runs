@@ -1,10 +1,14 @@
 import type { QtiValue } from "@provatia/kernel-client";
 
+import { localeOf } from "../accessibility/languages.js";
 import type { ResponseDeclaration } from "../content/response-declaration.js";
 import { responseOf } from "../content/response-values.js";
 
 /** The lexical form of an `xs:double`, QTI's float, trimmed. */
 const DOUBLE = /^([+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?|-?INF|NaN)$/;
+
+/** A decimal whose point stands where one that marks thousands would. */
+const ONE_POINT_OF_THOUSANDS = /^[+-]?[1-9]\d{0,2}\.\d{3}$/;
 
 /** The digits of the number bases from 2 to 36, in order of value. */
 const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
@@ -59,6 +63,38 @@ function valueOf(
     default:
       return text;
   }
+}
+
+/** Whether text in `language` may mark thousands with a point: "1.500". */
+function marksThousandsByPoint(language: string): boolean {
+  const locale = localeOf(language);
+  return (
+    locale !== undefined &&
+    new Intl.NumberFormat(locale).format(1_000_000).includes(".")
+  );
+}
+
+/**
+ * The two numbers that `text` may stand for where one of `languages` marks
+ * thousands with a point, the whole one and the decimal, each written so that
+ * it stands for no other: 1500 and 1.5 for "1.500", 3142 and 3.1420 for
+ * "3.142". `undefined` for a text that stands for one number, or for none.
+ */
+export function twoNumbers(
+  text: string,
+  languages: readonly string[],
+): readonly [whole: string, decimal: string] | undefined {
+  if (
+    !ONE_POINT_OF_THOUSANDS.test(text) ||
+    !languages.some(marksThousandsByPoint)
+  ) {
+    return undefined;
+  }
+  const decimal = String(Number(text));
+  return [
+    text.replace(".", ""),
+    ONE_POINT_OF_THOUSANDS.test(decimal) ? `${decimal}0` : decimal,
+  ];
 }
 
 /**

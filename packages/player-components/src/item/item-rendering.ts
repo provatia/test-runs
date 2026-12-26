@@ -68,6 +68,10 @@ export interface ItemRendering {
   };
   /** The components of the item's interactions. */
   readonly interactions: readonly InteractionComponent[];
+  /** Those of its choice interactions. */
+  readonly choices: readonly InteractionComponent[];
+  /** Those of its portable custom interactions. */
+  readonly portable: readonly PortableCustomInteractionComponent[];
   /** Why the markup cannot be shown, where it cannot. */
   readonly refusal?: Error;
 }
@@ -88,6 +92,8 @@ export const NOTHING_SHOWN: ItemRendering = {
     shown: () => NO_PARTS,
   },
   interactions: [],
+  choices: [],
+  portable: [],
 };
 
 /**
@@ -213,6 +219,15 @@ export function renderItem(
     taken.add(part);
     return part;
   };
+  const interactions = [
+    ...(shown?.root.querySelectorAll<InteractionComponent>(
+      "[data-response-identifier]",
+    ) ?? []),
+  ];
+  // Told as the components are made: between the arrival of its code and its
+  // first update, one of Lit's has no properties.
+  const ofKind = (name: string) =>
+    interactions.filter(({ interaction }) => interaction.localName === name);
   return {
     body: shown,
     language:
@@ -237,11 +252,11 @@ export function renderItem(
       },
       shown: () => feedbackShown,
     },
-    interactions: [
-      ...(shown?.root.querySelectorAll<InteractionComponent>(
-        "[data-response-identifier]",
-      ) ?? []),
-    ],
+    interactions,
+    choices: ofKind("qti-choice-interaction"),
+    portable: ofKind(
+      "qti-portable-custom-interaction",
+    ) as PortableCustomInteractionComponent[],
   };
 }
 
@@ -302,27 +317,23 @@ export async function contentLoaded(rendering: ItemRendering): Promise<void> {
 }
 
 /**
- * The components of the portable custom interactions `rendering` shows,
- * which the contract of {@link PortableCustomInteractionComponent} gives
- * more than any interaction's.
+ * Those of the portable custom interactions of `rendering` whose code has
+ * loaded: another has no answer yet, and none of the methods that ask for one.
  */
-export function portableComponents(
-  rendering: ItemRendering,
-): PortableCustomInteractionComponent[] {
-  return rendering.interactions.filter(
-    (component): component is PortableCustomInteractionComponent =>
-      component.interaction.localName === "qti-portable-custom-interaction",
-  );
+export function loadedPortable({
+  portable,
+}: ItemRendering): PortableCustomInteractionComponent[] {
+  return portable.filter((component) => component.matches(":defined"));
 }
 
 /**
- * Those of the {@link portableComponents} of `rendering` that run in a frame,
+ * Those of the portable custom interactions of `rendering` that run in a frame,
  * as the player's own recording interaction does not.
  */
-export function framedComponents(
-  rendering: ItemRendering,
-): PortableCustomInteractionComponent[] {
-  return portableComponents(rendering).filter(
+export function framedComponents({
+  portable,
+}: ItemRendering): readonly InteractionComponent[] {
+  return portable.filter(
     ({ localName }) => localName === "provatia-portable-custom-interaction",
   );
 }

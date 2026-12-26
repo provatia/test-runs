@@ -1,12 +1,12 @@
 import { FRAME } from "@provatia/tokens/parts/frame";
 import { css, html, nothing } from "lit";
-import { ref } from "lit/directives/ref.js";
 
 import { responseOf, valuesOf } from "../content/response-values.js";
 import { exposeAria } from "./aria.js";
 import { booleanAttribute } from "./boolean-attribute.js";
 import { FIELD_STATES, FieldInteraction } from "./field-interaction.js";
 import { INTERACTION_STYLES } from "./interaction-element.js";
+import { onRender } from "./on-render.js";
 
 /** The keys that move a range, which commit the value it shows. */
 const RANGE_KEYS = new Set([
@@ -366,10 +366,8 @@ class ProvatiaSliderInteraction extends FieldInteraction {
                   ? "prompt"
                   : "answer-label"
             }
-            ${ref((range) => {
-              if (range !== undefined) {
-                exposeAria(this.interaction, range, this, FIELD_STATES);
-              }
+            ${onRender((range) => {
+              exposeAria(this.interaction, range, this, FIELD_STATES);
             })}
             aria-readonly=${this.readOnly ? "true" : nothing}
             aria-valuetext=${value === undefined ? answer.none : nothing}

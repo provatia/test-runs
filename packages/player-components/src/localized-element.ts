@@ -19,6 +19,18 @@ export abstract class LocalizedElement extends LitElement {
   /** The locale of the component's words, which its host gives it. */
   declare locale: Locale;
 
+  /** Whether the element stood in the page before its code had loaded. */
+  readonly #isLate = this.isConnected;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.#isLate && !this.hasUpdated) {
+      // Lit gives back what the element was given before its code had loaded at
+      // the first update, over anything given in between.
+      this.performUpdate();
+    }
+  }
+
   /** Renders once the host has given the component a locale. */
   protected override shouldUpdate(changed: PropertyValues<this>): boolean {
     // Undefined until the host gives one, which the type leaves out so that
