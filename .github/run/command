@@ -1,0 +1,1 @@
+scripts/test-with-kernel.sh pnpm --filter @provatia/staff-interface exec playwright test --project=chromium --shard=$SHARD/$SHARDS
