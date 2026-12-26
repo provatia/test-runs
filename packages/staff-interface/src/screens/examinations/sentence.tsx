@@ -9,7 +9,6 @@ import {
   Fragment,
   type ReactNode,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -99,12 +98,15 @@ interface Option<Value> {
 /** The choice of one of `options`, in a popover. */
 export function Options<Value>({
   options,
+  isRow = false,
   isAwaitingOthers = false,
   staysOpen = isAwaitingOthers,
   isChosen,
   onChoose,
 }: {
   readonly options: readonly Option<Value>[];
+  /** Whether they stand beside each other, as many as fit. */
+  readonly isRow?: boolean;
   /** Whether other options are awaited, and none of these is chosen. */
   readonly isAwaitingOthers?: boolean;
   /** Whether a choice leaves the popover open, which has more to say. */
@@ -116,7 +118,7 @@ export function Options<Value>({
   return (
     <ul
       ref={list}
-      className="staff-options"
+      className={isRow ? "staff-options staff-options-row" : "staff-options"}
       onClickCapture={leaveOut}
       aria-busy={isAwaitingOthers}
       data-stays-open={staysOpen || undefined}
@@ -377,15 +379,17 @@ export function Sentence({
   const clock = wallClockOf(opensAt, zone);
   const minutes =
     (Date.parse(closesAt) - Date.parse(opensAt)) / MINUTE_MILLISECONDS;
-  const days = useMemo(() => {
-    const { year, month, day } = wallClockOf(new Date().toISOString(), zone);
-    // By the calendar, since a day on which a clock changes has 23 hours or 25.
-    return Array.from({ length: DAYS }, (_, index) =>
-      new Date(Date.UTC(year, month - 1, day + index))
-        .toISOString()
-        .slice(0, 10),
-    );
-  }, [zone]);
+  const present = () => wallClockOf(new Date().toISOString(), zone);
+  const now = present();
+  // By the calendar, since a day on which a clock changes has 23 hours or 25.
+  const days = Array.from({ length: DAYS }, (_, index) =>
+    new Date(Date.UTC(now.year, now.month - 1, now.day + index))
+      .toISOString()
+      .slice(0, 10),
+  );
+  const [today] = days;
+  const isToday = dateOf(clock) === today;
+  const hours = isToday ? HOURS.filter((hour) => hour > now.hour) : HOURS;
   const isUntil = minutes > LONGEST_MINUTES;
   const last = (length: number, from = opensAt) => {
     onChange({
@@ -405,6 +409,12 @@ export function Sentence({
     } else {
       last(isUntil ? LONGEST_MINUTES : minutes, opens);
     }
+  };
+  /** Opens it on `day`, at once where that is today and its time has passed. */
+  const openOn = (day: string) => {
+    const opens = instantOf({ ...clock, ...dayOf(day) }, zone);
+    const hasPassed = opens !== undefined && Date.parse(opens) < Date.now();
+    open(day === today && hasPassed ? present() : dayOf(day));
   };
   // How often something offered was chosen in each blank with a field, which
   // then holds that, in the place of what was entered in it and refused.
@@ -454,7 +464,7 @@ export function Sentence({
           isChosen={(day) => day === dateOf(clock)}
           onChoose={(day) => {
             chosenIn("day");
-            open(dayOf(day));
+            openOn(day);
           }}
         />
         <Another
@@ -462,21 +472,25 @@ export function Sentence({
           alone="date"
           label={words.anotherDay}
           value={dateOf(clock)}
-          onCommit={(entered) => open(dayOf(entered))}
+          onCommit={openOn}
         />
       </Popover>
     ),
     time: (
       <Popover look="blank" label={shownClock(opensAt, language)}>
-        <Options
-          options={HOURS.map((hour) => ({
-            value: hour,
-            label: shownClock(at({ hour, minute: 0 }), language),
-          }))}
+        <Options<number | "now">
+          isRow
+          options={[
+            ...(isToday ? [{ value: "now" as const, label: words.now }] : []),
+            ...hours.map((hour) => ({
+              value: hour,
+              label: shownClock(at({ hour, minute: 0 }), language),
+            })),
+          ]}
           isChosen={(hour) => hour === clock.hour && clock.minute === 0}
           onChoose={(hour) => {
             chosenIn("time");
-            open({ hour, minute: 0 });
+            open(hour === "now" ? present() : { hour, minute: 0 });
           }}
         />
         <Another

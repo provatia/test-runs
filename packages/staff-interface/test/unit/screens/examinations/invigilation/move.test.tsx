@@ -187,7 +187,10 @@ async function showMoveToMakeUp(
   return { host, bodies };
 }
 
-/** platform/staff-interface/examinations#One who ended the test before the press */
+/**
+ * platform/staff-interface/examinations#One who ended the test before the press
+ * platform/staff-interface/examinations#One whose test is open
+ */
 test("a candidate who has ended the test since the page was read is moved only at a press after it says so", async () => {
   const attempt = "att_1";
   const { host, bodies } = await showMoveToMakeUp([
@@ -195,6 +198,7 @@ test("a candidate who has ended the test since the page was read is moved only a
     { state: "completed", attempt, attempt_count: 1, attempt_open: false },
   ]);
   expect(host.textContent).toContain(WORDS.standing.open);
+  expect(host.textContent).not.toContain(WORDS.takeBack);
 
   press(await shownButton(host, WORDS.move("Ani")));
   await expect.poll(() => host.textContent).toContain(WORDS.standing.ended);
@@ -202,6 +206,7 @@ test("a candidate who has ended the test since the page was read is moved only a
     ENGLISH.problems.attempt_changed,
   );
   expect(host.textContent).not.toContain(WORDS.standing.open);
+  expect(host.textContent).toContain(WORDS.takeBack);
   expect(host.querySelector("textarea")?.value).toBe("Taken ill");
 
   press(buttonOf(host, WORDS.move("Ani")));

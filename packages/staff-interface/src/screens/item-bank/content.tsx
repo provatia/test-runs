@@ -14,7 +14,7 @@ import type {
   StoredQuestion,
   Test,
 } from "@provatia/platform-client";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 
 import { type Changing, useChanging, useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
@@ -37,6 +37,7 @@ import { contentsOf, useListed } from "./listed.ts";
 import { QuestionSetShown } from "./question-set-shown.tsx";
 import { NotChangedHere } from "./question/not-changed.tsx";
 import { References } from "./references.tsx";
+import { partTitle } from "./sections.ts";
 import { Structure } from "./structure.tsx";
 import { TopicForm } from "./topic.tsx";
 import { WhereUsed } from "./used.tsx";
@@ -51,8 +52,17 @@ const PassageShown = part(
   async () => (await import("./question/shown.tsx")).PassageShown,
 );
 
-/** The QTI document of the version at `path`, read once it is opened. */
-function QtiDocument({ path }: { readonly path: string }): ReactNode {
+/**
+ * The QTI document of the version at `path`, read once it is opened, with the
+ * identifier `identifier` it has.
+ */
+function QtiDocument({
+  path,
+  identifier,
+}: {
+  readonly path: string;
+  readonly identifier: string;
+}): ReactNode {
   const { itemBank: words } = itemBankStrings.useStrings();
   const [document, setDocument] = useState<string>();
   const reading = useOperation();
@@ -74,6 +84,12 @@ function QtiDocument({ path }: { readonly path: string }): ReactNode {
       }}
     >
       <summary>{words.documentHeading}</summary>
+      <dl className="staff-facts">
+        <dt>{words.qtiIdentifier}</dt>
+        <dd>
+          <code>{identifier}</code>
+        </dd>
+      </dl>
       <RefusalNotice refusal={reading.refusal} />
       {document === undefined ? null : (
         <pre className="staff-document">{document}</pre>
@@ -90,33 +106,39 @@ interface OutlinedSection {
   readonly items: readonly Pick<ListedContent, "id" | "title">[];
 }
 
-/**
- * The items of `parts`, the test parts of a test, under its sections, and
- * those under its test parts where it has several.
- */
+/** The items of `parts`, the test parts of the test `title`, by its sections. */
 function Outline({
+  title,
   parts,
 }: {
+  readonly title: string;
   readonly parts: readonly {
-    readonly title: string;
+    readonly title?: string | undefined;
     readonly sections: readonly OutlinedSection[];
   }[];
 }): ReactNode {
-  const Heading = parts.length === 1 ? "h2" : "h3";
-  const sections = (part: (typeof parts)[number]) =>
-    part.sections.map(({ title, questionSet, items }, index) => (
-      <section key={index} className="staff-section">
+  const { itemBank: words } = itemBankStrings.useStrings();
+  const isOne = parts.length === 1 && parts[0]?.sections.length === 1;
+  return parts.map((part, index) => {
+    const ofPart = partTitle(part, parts);
+    const Heading = ofPart === undefined ? "h2" : "h3";
+    const sections = part.sections.map((section, place) => (
+      <section key={place} className="staff-section">
         <Heading>
-          {questionSet === undefined ? (
-            title
+          {section.questionSet !== undefined ? (
+            <Link to={`/item-bank/${section.questionSet}`}>
+              {section.title}
+            </Link>
+          ) : isOne && section.title === title ? (
+            words.items
           ) : (
-            <Link to={`/item-bank/${questionSet}`}>{title}</Link>
+            section.title
           )}
         </Heading>
-        {items.length === 0 ? null : (
+        {section.items.length === 0 ? null : (
           <ol className="staff-outline">
-            {items.map((item, place) => (
-              <li key={place}>
+            {section.items.map((item, number) => (
+              <li key={number}>
                 <Link to={`/item-bank/${item.id}`}>{item.title}</Link>
               </li>
             ))}
@@ -124,14 +146,15 @@ function Outline({
         )}
       </section>
     ));
-  return parts.length === 1 && parts[0] !== undefined
-    ? sections(parts[0])
-    : parts.map((part, index) => (
-        <section key={index} className="staff-section">
-          <h2>{part.title}</h2>
-          {sections(part)}
-        </section>
-      ));
+    return ofPart === undefined ? (
+      <Fragment key={index}>{sections}</Fragment>
+    ) : (
+      <section key={index} className="staff-section">
+        <h2>{ofPart}</h2>
+        {sections}
+      </section>
+    );
+  });
 }
 
 /** The items of the test `test`, which the assessment platform assembled. */
@@ -147,6 +170,7 @@ function AssemblyOutline({
   const titled = (id: string) => ({ id, title: contents.get(id)?.title ?? id });
   return (
     <Outline
+      title={test.assembly.title}
       parts={test.assembly.parts.map((part) => ({
         title: part.title,
         sections: part.sections.map((section) =>
@@ -436,8 +460,9 @@ function VersionScreen({
       ) : null}
       {held.value === undefined ? null : (
         <Outline
-          parts={held.value.parts.map(({ identifier, title, sections }) => ({
-            title: title ?? identifier,
+          title={description.value.title}
+          parts={held.value.parts.map(({ title, sections }) => ({
+            title,
             sections: sections.map((section) => ({
               title: section.title,
               items: section.questions.map((question) => ({
@@ -485,13 +510,7 @@ function VersionScreen({
           </details>
         )}
         <Scores outcomes={description.value.outcomes} />
-        <QtiDocument path={path} />
-        <dl className="staff-facts">
-          <dt>{words.qtiIdentifier}</dt>
-          <dd>
-            <code>{content.qti_identifier}</code>
-          </dd>
-        </dl>
+        <QtiDocument path={path} identifier={content.qti_identifier} />
       </div>
     </Page>
   );

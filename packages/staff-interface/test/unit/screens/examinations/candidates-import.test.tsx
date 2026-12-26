@@ -5,23 +5,22 @@ import type {
   Me,
   TakenList,
 } from "@provatia/platform-client";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { ENGLISH as CANDIDATES } from "../../../../src/locales/candidates/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { ENGLISH as LISTS } from "../../../../src/locales/list-entry/english.ts";
 import { ExaminationCandidates } from "../../../../src/screens/examinations/candidates.tsx";
-import {
-  readWorkbook,
-  writeWorkbook,
-} from "../../../../src/spreadsheets/workbook.ts";
+import { writeWorkbook } from "../../../../src/spreadsheets/workbook.ts";
 import { Toasts } from "../../../../src/toast.tsx";
 import {
   answerRequests,
   buttonOf,
+  cellsOf,
   giveList,
   press,
+  savedFiles,
   settle,
   shownButton,
   showScreen,
@@ -141,33 +140,6 @@ function showCandidates(
     </Toasts>,
   );
   return { host, sent };
-}
-
-/** The files that the page saves from here on, none of which leaves it. */
-function savedFiles(): readonly Blob[] {
-  const saved: Blob[] = [];
-  const address = vi
-    .spyOn(URL, "createObjectURL")
-    .mockImplementation((content) => {
-      if (content instanceof Blob) {
-        saved.push(content);
-      }
-      return "blob:saved";
-    });
-  const click = vi
-    .spyOn(HTMLAnchorElement.prototype, "click")
-    .mockImplementation(() => undefined);
-  onTestFinished(() => {
-    address.mockRestore();
-    click.mockRestore();
-  });
-  return saved;
-}
-
-/** The cells of the rows of `workbook`. */
-async function cellsOf(workbook: Blob | undefined): Promise<unknown> {
-  const rows = await readWorkbook(workbook ?? new Blob());
-  return rows.map(({ cells }) => cells);
 }
 
 /** The texts of the cells of the table that `host` shows, by row. */
