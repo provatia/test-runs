@@ -277,6 +277,9 @@ CREATE INDEX entries_room ON entries (organization_id, examination_id, room, can
 -- The entries of an examination that await an admission or a release.
 CREATE INDEX entries_awaiting ON entries (organization_id, examination_id)
     WHERE state = 'waiting' OR state = 'completed' AND released_at IS NULL;
+-- The first release of an examination, which fixes some of its settings.
+CREATE INDEX entries_released ON entries (organization_id, examination_id, released_at)
+    WHERE released_at IS NOT NULL;
 
 -- The queue looks for the entries whose scores from elsewhere the kernel is
 -- to be sent.

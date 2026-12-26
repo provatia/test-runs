@@ -170,6 +170,8 @@ export const ENGLISH = {
       "The service that holds the tests and the answers did not respond. Try again.",
     last_administrator:
       "This is the last administrator. Make someone else one first.",
+    mark_stands:
+      "This mark can no longer be changed. An administrator can correct the score.",
     missing_scope:
       "Your roles do not let you do this. They may have changed: reload the page.",
     no_open_attempt: "They are not writing any more.",
@@ -196,12 +198,12 @@ export const ENGLISH = {
     not_a_question_set:
       "This section was imported. It is changed where its package was made.",
     not_assigned:
-      "You are not assigned to this. An administrator assigns staff to examinations and rooms.",
+      "You are not assigned to this. An administrator decides who works on which examination, and in which room.",
     reference_in_use: "Another candidate has this number.",
     response_not_reserved:
       "This response is no longer with you, so your mark was not recorded.",
     response_not_settled:
-      "This response is not marked yet, or its score is still being stored, so its score cannot be corrected.",
+      "This response is not marked yet, or its score is still being stored, so its score cannot be changed yet.",
     result_not_final:
       "One of those chosen is not final any more, so none was released. Look at the list again.",
     results_released:
@@ -227,6 +229,8 @@ export const ENGLISH = {
     "/candidate_records/*":
       "A candidate chosen has been deleted. Reload the page, and choose again.",
     "/group": "This group has been deleted. Choose another.",
+    "/markers/*":
+      "Somebody ticked can no longer mark. Reload the page to see who.",
   },
   /** What to do with what the API says in English alone, which follows. */
   technicalDetails:

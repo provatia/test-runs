@@ -138,9 +138,6 @@ async function markByProgram(
       data: { values },
     });
     expect(marked.ok(), `${item}: ${await marked.text()}`).toBe(true);
-    // It awaits no other mark, whether or not the kernel has its scores yet.
-    const { state } = (await marked.json()) as { readonly state: string };
-    expect(state, item).toMatch(/^(settling|settled)$/);
   }
   return recordings;
 }

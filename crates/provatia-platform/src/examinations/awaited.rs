@@ -18,6 +18,7 @@ use crate::cohort_scoring;
 use crate::cohort_scoring::computation::Refusal;
 use crate::id::ExaminationId;
 use crate::marking;
+use crate::records::StaffActor;
 
 /// What an examination awaits of the staff, as far as the scopes of the
 /// request read it.
@@ -31,7 +32,9 @@ pub(crate) struct Awaited {
     #[schema(minimum = 0)]
     entries_waiting: i64,
     /// The responses that await a mark or an adjudication, for a request
-    /// with `marks:write`.
+    /// with `marks:write`: every one where it has `marks:read` too, and
+    /// otherwise those that its marker may give one, who would learn from the
+    /// others how somebody else marked.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     responses_to_mark: Option<i64>,
@@ -47,11 +50,17 @@ pub(crate) struct Awaited {
     cohort_scores_refused: Option<Refusal>,
 }
 
+/// The marker whose marks alone `actor`, whose scopes are `held`, is told are
+/// awaited: themself, unless they read the marks of others.
+fn told_of(actor: StaffActor, held: &[Scope]) -> Option<StaffActor> {
+    (!held.contains(&Scope::MarksRead)).then_some(actor)
+}
+
 /// What each of `examinations`, of the organisation `transaction` acts for,
-/// awaits, as the scopes `held` read it.
+/// awaits, as `actor`, whose scopes are `held`, reads it.
 pub(crate) async fn count(
     transaction: &mut PgConnection,
-    held: &[Scope],
+    (actor, held): (StaffActor, &[Scope]),
     examinations: &[ExaminationId],
 ) -> Result<impl Fn(ExaminationId) -> Awaited + use<>, sqlx::Error> {
     let used = entries::list_used(transaction, examinations).await?;
@@ -61,7 +70,7 @@ pub(crate) async fn count(
         held.contains(&Scope::ResultsRead),
     );
     let responses = if marks {
-        marking::count_awaiting(transaction, examinations).await?
+        marking::count_awaiting(transaction, told_of(actor, held), examinations).await?
     } else {
         HashMap::new()
     };
@@ -96,6 +105,8 @@ pub(crate) struct Awaiting {
     pub(crate) something: bool,
     /// Whether a response to mark counts.
     pub(crate) marks: bool,
+    /// The marker who may mark it, if only such a one counts.
+    pub(crate) marker: Option<StaffActor>,
     /// Whether a release and refused cohort scores count.
     pub(crate) results: bool,
 }
@@ -133,13 +144,37 @@ const TO_MARK: &str = concat!(
     ")"
 );
 
+/// The condition that one awaits a mark or an adjudication that the marker
+/// whose identifier stands at each `?` may give.
+const TO_MARK_BY: &str = concat!(
+    "EXISTS (SELECT FROM responses AS response
+             WHERE response.examination_id = examination.examination_id AND ",
+    marking::awaits_mark!(),
+    " AND NOT ",
+    marking::awaits_another!("?"),
+    ") AND ",
+    marking::markers::may_mark!("examination.examination_id", "?")
+);
+
+/// Adds `text` to `statement`, with the identifier of `marker` bound at each
+/// `?` of it.
+fn push(statement: &mut QueryBuilder<Postgres>, text: &'static str, marker: Option<StaffActor>) {
+    for (index, part) in text.split('?').enumerate() {
+        if index > 0 {
+            statement.push_bind(marker.map(StaffActor::uuid));
+        }
+        statement.push(part);
+    }
+}
+
 impl Awaiting {
-    /// Those that await something the scopes `held` read, or those that
-    /// await nothing of it.
-    pub(crate) fn of(held: &[Scope], something: bool) -> Self {
+    /// Those that await something that `actor`, whose scopes are `held`, is
+    /// told of, or those that await nothing of it.
+    pub(crate) fn of((actor, held): (StaffActor, &[Scope]), something: bool) -> Self {
         Self {
             something,
             marks: held.contains(&Scope::MarksWrite),
+            marker: told_of(actor, held),
             results: held.contains(&Scope::ResultsRead),
         }
     }
@@ -158,15 +193,24 @@ impl Awaiting {
         (follows, direction): (&'static str, &'static str),
         limit: Option<i64>,
     ) {
+        let (to_mark, marked) = match self.marker {
+            None => (
+                TO_MARK,
+                concat!("responses AS response WHERE ", marking::awaits_mark!()),
+            ),
+            Some(_) => (TO_MARK_BY, marking::examinations_to_mark!("?")),
+        };
         if !self.something {
             for (counts, condition) in [
                 (true, WAITING),
                 (self.results, awaits_release!()),
                 (self.results, REFUSED),
-                (self.marks, TO_MARK),
+                (self.marks, to_mark),
             ] {
                 if counts {
-                    statement.push(" AND NOT (").push(condition).push(")");
+                    statement.push(" AND NOT (");
+                    push(statement, condition, self.marker);
+                    statement.push(")");
                 }
             }
             return;
@@ -179,11 +223,7 @@ impl Awaiting {
                 "awaiting",
                 "entries AS awaiting WHERE awaiting.state = 'waiting'",
             ),
-            (
-                self.marks,
-                "response",
-                concat!("responses AS response WHERE ", marking::awaits_mark!()),
-            ),
+            (self.marks, "response", marked),
             (
                 self.results,
                 "awaiting",
@@ -203,8 +243,8 @@ impl Awaiting {
             statement
                 .push("(SELECT DISTINCT ")
                 .push(*alias)
-                .push(".examination_id FROM ")
-                .push(*source);
+                .push(".examination_id FROM ");
+            push(statement, source, self.marker);
             if let Some(state) = state {
                 statement
                     .push(

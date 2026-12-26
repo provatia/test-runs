@@ -7,7 +7,7 @@ import type {
   TakenResponse,
 } from "@provatia/platform-client";
 import { ESSAY } from "@provatia/platform-testing/candidates";
-import { shownStrings } from "@provatia/platform-testing/screen-check";
+import { reach, shownStrings } from "@provatia/platform-testing/screen-check";
 import {
   asCredential,
   asStaff,
@@ -15,11 +15,15 @@ import {
 
 import { ENGLISH as EXAMINATIONS } from "../../src/locales/examinations/english.ts";
 import {
+  administratorTest,
   enrolledMember,
   handsOn,
   importMarkedPackage,
   LANGUAGES,
+  markedDraft,
+  published,
   publishedExamination,
+  registerMarked,
   signInAs,
   sitExamination,
   test,
@@ -242,6 +246,161 @@ for (const { browserLocale, strings } of LANGUAGES) {
       });
       await expect(rowOf("ESSAY")).toContainText(words.marked(1));
     });
+
+    /**
+     * platform/staff-interface/results#Wrong key seen on the next answer
+     * platform/staff-interface/results#Three answers back
+     * platform/staff-interface/results#Wrong key on the last answer
+     */
+    test("a marker changes the mark they see they gave last, looks three marks back, and changes that of the last answer, with the keyboard alone", async ({
+      page,
+      baseURL,
+    }) => {
+      const words = strings.marking;
+      const publicUrl = baseURL ?? "";
+      const { id, title, codes } = await publishedExamination(
+        await importMarkedPackage(),
+        4,
+      );
+      for (const code of codes) {
+        await sitExamination(publicUrl, id, code, ESSAY);
+      }
+      await signInAs(page, publicUrl, await enrolledMember("marker"));
+      const hands = handsOn(page, strings, [
+        /^Why is Mars red\?$/,
+        /^Give 5 for .*$/,
+        ESSAY.ESSAY.base.string,
+      ]);
+      const { heading, check, expectSaid, follow } = hands;
+      const question = words.question(NUMBERS.ESSAY);
+      const button = (label: string) =>
+        page.getByRole("button", { name: label, exact: true });
+      /** Gives the mark `key` to a response, of which `left` are left. */
+      const mark = async (key: string, left: number) => {
+        await expect(button(words.record)).toBeVisible();
+        await expect(page.getByText(words.left(left))).toBeVisible();
+        await page.keyboard.press(key);
+        await expect(button(words.recordMark(key))).toBeVisible();
+        await page.keyboard.press("Enter");
+        await expectSaid(words.recorded(key));
+      };
+
+      await page.goto(`/examinations/${id}/marking`);
+      await hands.press(words.ofItem(words.takes.mark, question));
+      await mark("5", 4);
+      await mark("2", 3);
+      await mark("3", 2);
+
+      // The next response is there, and says what was given last.
+      await expect(page.getByText(words.lastMark("3"))).toBeVisible();
+      const held = shownResponse(page);
+      await follow(words.change);
+      await expect(page.getByText(words.markBefore("2"))).toBeVisible();
+      await expect(heading).toBeFocused();
+      const wrong = shownResponse(page);
+      expect(wrong).not.toBe(held);
+      await expect(button(words.keepMark("3"))).toBeVisible();
+      await check();
+      await page.keyboard.press("4");
+      await expect(button(words.changeMark("3", "4"))).toBeVisible();
+      await check();
+      await page.keyboard.press("Enter");
+      await expectSaid(words.recorded("4"));
+      await expect(page.getByText(words.lastMark("4"))).toBeVisible();
+      expect(shownResponse(page)).toBe(held);
+      const changed = await asStaff("GET", `/v1/responses/${wrong}/marks`);
+      expect(changed).toMatchObject({
+        state: "settled",
+        marks: [{ values: { SCORE: 3 } }, { values: { SCORE: 4 } }],
+      });
+
+      for (const before of ["2", "5"]) {
+        await follow(words.change);
+        await expect(page.getByText(words.markBefore(before))).toBeVisible();
+      }
+      await follow(words.change);
+      await expect(button(words.keepMark("5"))).toBeVisible();
+      await expect(page.getByRole("link", { name: words.change })).toHaveCount(
+        0,
+      );
+      await hands.press(words.keepMark("5"));
+      await expect(page.getByText(words.lastMark("4"))).toBeVisible();
+      expect(shownResponse(page)).toBe(held);
+
+      await mark("3", 1);
+      await expect(heading).toHaveText(title);
+      await expect(page.getByText(words.lastMark("3", question))).toBeVisible();
+      await check();
+      await follow(words.change);
+      await expect(button(words.keepMark("3"))).toBeVisible();
+      expect(shownResponse(page)).toBe(held);
+      await page.keyboard.press("4");
+      await expect(button(words.changeMark("3", "4"))).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(heading).toHaveText(title);
+      await expect(page.getByText(words.lastMark("4", question))).toBeVisible();
+    });
+
+    /**
+     * platform/staff-interface/results#Marker chosen before the examination
+     * platform/staff-interface/results#Chosen marker who can no longer mark
+     */
+    administratorTest(
+      "an administrator chooses who marks a draft with the keyboard alone, reads that nobody chosen can mark any more, and nobody else is given its answers",
+      async ({ page, baseURL }) => {
+        const words = strings.markers;
+        const publicUrl = baseURL ?? "";
+        const mark = await importMarkedPackage();
+        const [dewi, rudi] = [`Dewi ${mark}`, `Rudi ${mark}`];
+        const draft = await markedDraft(mark);
+        const chosen = await enrolledMember("marker", dewi);
+        const other = await enrolledMember("marker", rudi);
+        const hands = handsOn(page, strings, [
+          draft.title,
+          // The run in the other language has had two of its own.
+          /^(Dewi|Rudi) [0-9a-f]{8}$/,
+        ]);
+        const { heading, check, expectSaid, follow } = hands;
+
+        await page.goto(`/examinations/${draft.id}/settings`);
+        await expect(page.getByText(words.everyMarker)).toBeVisible();
+        await follow(words.choose);
+        await expect(heading).toHaveText(words.title);
+        await check();
+        const box = page.getByRole("checkbox", { name: dewi });
+        await reach(page, box);
+        await page.keyboard.press(" ");
+        await hands.press(strings.save);
+        await expectSaid(strings.saved);
+        await page.goBack();
+        await expect(page.getByText(words.markedBy(dewi))).toBeVisible();
+
+        const { id, title, codes } = await published(
+          draft,
+          await registerMarked(mark, 1),
+        );
+        await sitExamination(publicUrl, id, codes[0], ESSAY);
+        await asStaff("POST", `/v1/staff-members/${chosen.id}/deactivation`);
+        await page.goto(`/examinations/${id}/marking`);
+        await expect(page.getByText(strings.marking.left(1))).toBeVisible();
+        await follow(words.choose);
+        await expect(page.getByText(words.nobodyCan)).toBeVisible();
+        await expect(box).toBeChecked();
+        await expect(box).toHaveAccessibleDescription(
+          `${words.cannot} ${words.marksStay}`,
+        );
+        await check();
+
+        await signInAs(page, publicUrl, other);
+        const listed = page.waitForResponse(/\/v1\/examinations-to-mark/);
+        await page.goto("/examinations");
+        expect(await (await listed).text()).not.toContain(title);
+        await page.goto(`/examinations/${id}/marking`);
+        await expect(
+          page.getByText(strings.problems.not_assigned),
+        ).toBeVisible();
+      },
+    );
   });
 }
 

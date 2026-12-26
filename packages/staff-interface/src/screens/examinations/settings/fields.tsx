@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
+import { WhoMarks } from "../marking/markers.tsx";
 import type { Offered } from "../offered.ts";
 import { StandardisedNote } from "../standardised-note.tsx";
 import { AdmissionFields, SafeExamBrowserField } from "./admission.tsx";
@@ -35,6 +36,8 @@ type SettingsFieldsProps = FieldsProps & {
   readonly offered: Offered;
   /** The scopes of the staff member. */
   readonly scopes: readonly Scope[];
+  /** Whether the staff member chooses who marks it. */
+  readonly choosesMarkers?: boolean;
 };
 
 /** What candidates see of their results, their rank, and their reports. */
@@ -126,7 +129,14 @@ function CohortScoresGroup({
 
 /** The settings that the state of `examination` lets change. */
 export function SettingsFields(props: SettingsFieldsProps): ReactNode {
-  const { examination, offered, scopes, ...fields } = props;
+  const {
+    examination,
+    offered,
+    scopes,
+    choosesMarkers = false,
+    ...fields
+  } = props;
+  const words = examinationsStrings.useStrings().examinations;
   const state = examination?.state ?? "draft";
   const isDraft = state === "draft";
   const isInBrowser = examination?.safe_exam_browser === true;
@@ -163,9 +173,16 @@ export function SettingsFields(props: SettingsFieldsProps): ReactNode {
             }
             parts={offered.test?.parts ?? []}
           />
-          {isDraft ? <MarkingFields {...fields} /> : null}
         </>
       )}
+      {isDraft || choosesMarkers ? (
+        <SettingsGroup title={words.marking}>
+          {isDraft ? <MarkingFields {...fields} /> : null}
+          {examination !== undefined && choosesMarkers ? (
+            <WhoMarks id={examination.id} />
+          ) : null}
+        </SettingsGroup>
+      ) : null}
       <ResultsFields {...props} />
       {examination !== undefined && readsContent ? (
         <CohortScoresGroup examination={examination} />

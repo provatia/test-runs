@@ -144,13 +144,6 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
         ("POST", "/v1/examinations/{examination}/entries/{entry}/incidents") => {
             Some(json!({ "text": "Nosebleed" }))
         }
-        ("POST", "/v1/responses/{response}/corrections") => Some(json!({
-            "outcome": "SCORE", "value": 4, "reason": "Appeal 2027-014 upheld",
-        })),
-        ("POST", "/v1/responses/{response}/marks") => Some(json!({ "values": { "SCORE": 3 } })),
-        ("POST", "/v1/examinations/{examination}/rescoring") => {
-            Some(json!({ "item": "itm_01m92pkxq2ebc9va3d6mefk9v4", "version": 2 }))
-        }
         ("PATCH", "/v1/me") => Some(json!({ "locale": "id" })),
         ("PATCH", "/v1/organization") => Some(json!({ "photo_retention_days": 365 })),
         ("PATCH", "/v1/candidate-records/{record}") => Some(json!({ "pnp_document": null })),
@@ -198,8 +191,26 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
             "name": "Proctoring",
             "scopes": ["examinations:read"],
         })),
-        _ => content_body(method, template),
+        _ => marking_body(method, template).or_else(|| content_body(method, template)),
     }
+}
+
+/// As [`body`], of an operation on marks and scores.
+fn marking_body(method: &Method, template: &str) -> Option<Value> {
+    Some(match (method.as_str(), template) {
+        ("PUT", "/v1/examinations/{examination}/markers") => {
+            json!({ "markers": [identifier_of_none("staff_member")] })
+        }
+        ("POST", "/v1/responses/{response}/corrections") => json!({
+            "outcome": "SCORE", "value": 4, "reason": "Appeal 2027-014 upheld",
+        }),
+        ("POST", "/v1/responses/{response}/marks")
+        | ("PUT", "/v1/responses/{response}/own-mark") => json!({ "values": { "SCORE": 3 } }),
+        ("POST", "/v1/examinations/{examination}/rescoring") => {
+            json!({ "item": "itm_01m92pkxq2ebc9va3d6mefk9v4", "version": 2 })
+        }
+        _ => return None,
+    })
 }
 
 /// As [`body`], of an operation of the item bank.

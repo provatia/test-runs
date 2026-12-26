@@ -224,6 +224,31 @@ test("a mark and its correction are not said twice", async () => {
   expect(rows).toHaveLength(2);
 });
 
+/** platform/staff-interface/results#Mark its marker changed */
+test("a mark that its marker changed says so, and the one in its place does not", async () => {
+  const [first, second] = [3, 4].map((score) => ({
+    id: `mrk_${String(score)}`,
+    marked_by: "stf_ani",
+    marked_at: `2027-01-17T02:0${String(score)}:00Z`,
+    values: { SCORE: score },
+  }));
+  const marks = {
+    marks: [{ ...first, replaced_at: "2027-01-17T02:04:00Z" }, second],
+    corrections: [],
+  };
+  const essay = { key: "ESSAY", number: 1, outcomes: {}, marks };
+
+  const [, counted, replaced] = await historyOf(
+    [COMPLETION],
+    [essay as unknown as ResultOfOneAttempt["items"][number]],
+  );
+
+  expect(counted).toContain("marked 4");
+  expect(counted).not.toContain(WORDS.doesNotCount);
+  expect(replaced).toContain("marked 3");
+  expect(replaced).toContain(WORDS.changedByMarker);
+});
+
 test("a mark and a correction that a rescoring has put outside the range say so, and those that count do not", async () => {
   const marks: MarksOfResponse = {
     response: "rsp_1",

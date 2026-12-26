@@ -28,42 +28,6 @@
   }
 }
 
-/* What a section has of what it asks for, and the way back. */
-.staff-sum {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--provatia-semantic-space-gap-medium);
-  padding-block: var(--provatia-semantic-space-gap-small);
-  border-block-end: var(--provatia-semantic-size-border-default) solid
-    var(--provatia-semantic-color-border-subtle);
-  background: var(--provatia-semantic-color-surface-default);
-}
-
-.staff-sum > [role="status"] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--provatia-semantic-space-gap-small);
-  min-width: 0;
-}
-
-/* The way back stays one word. */
-.staff-sum > :last-child {
-  flex: none;
-}
-
-/*
- * In view of who is far down in what a search found, where there is room, and
- * over the refusal of a row, which `staff.css` places under it.
- */
-@media (height >= 24rem) {
-  .staff-sum {
-    position: sticky;
-    z-index: 2;
-    inset-block-start: 0;
-  }
-}
-
 /* What was chosen last may have a title of several lines. */
 .staff-sum ~ .staff-details > summary {
   box-sizing: border-box;

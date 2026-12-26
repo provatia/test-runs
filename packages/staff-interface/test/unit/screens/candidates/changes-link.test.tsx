@@ -76,6 +76,7 @@ test("an administrator saves everything about a candidate as a file named by the
     "results:read",
     "content:read",
     "marks:read",
+    "admission:write",
   ]);
   press(buttonOf(host, CANDIDATES.copy));
 

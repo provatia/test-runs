@@ -13,7 +13,9 @@
 -- returned_by have returned it, by identifier, and are given it again only
 -- when no other response of the item awaits them. One that is settling has
 -- its scores, by its marks and corrections, and the kernel does not hold them
--- yet: from scores_due_at on, the queue sends them.
+-- yet: from scores_due_at on, the queue sends them. In scored it says whether
+-- the kernel holds scores of it, which stand no more once a changed mark has
+-- it await adjudication again.
 CREATE TABLE responses (
     organization_id uuid        NOT NULL,
     response_id     uuid        NOT NULL,
@@ -33,6 +35,7 @@ CREATE TABLE responses (
     comment_shown   boolean     NOT NULL DEFAULT false,
     returned_by     uuid[]      NOT NULL DEFAULT '{}',
     scores_due_at   timestamptz,
+    scored          boolean     NOT NULL DEFAULT false,
     PRIMARY KEY (organization_id, response_id),
     UNIQUE (organization_id, attempt_id, item_key),
     FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE,
@@ -50,6 +53,9 @@ CREATE INDEX responses_item ON responses (organization_id, examination_id, item_
 CREATE INDEX responses_unsettled ON responses (organization_id, examination_id)
     WHERE state <> 'settled';
 CREATE INDEX responses_entry ON responses (organization_id, entry_id);
+-- The attempts whose result is not what the kernel holds, which are few.
+CREATE INDEX responses_reopened ON responses (organization_id, attempt_id)
+    WHERE scored AND state <> 'settled' AND state <> 'settling';
 -- The queue looks for those whose scores the kernel is to be sent.
 CREATE INDEX responses_scores_due ON responses (organization_id, scores_due_at)
     WHERE scores_due_at IS NOT NULL;
@@ -58,30 +64,38 @@ CALL provatia_isolate('responses');
 
 GRANT SELECT, INSERT,
       UPDATE (state, reserved_by, reserved_by_id, reserved_at, comment_shown, returned_by,
-              scores_due_at)
+              scores_due_at, scored)
     ON responses TO provatia_platform_organization;
 
 -- A mark: a marker's value for each outcome of a response, by identifier,
 -- each in the JSON binding of QTI values, with an optional comment, and in
 -- comment_shown whether its marker was told that the candidate may read it. A
 -- marker, a staff member or a platform credential, is named by its kind
--- and its identifier, as an audit record names its actor, and marks a
--- response once. One whose scores the kernel refused holds why in refusal,
--- and counts as none. In refused_version it holds the version of the item
--- whose range they lie outside, since another may allow them, until the
--- response is given another mark.
+-- and its identifier, as an audit record names its actor, and has one mark
+-- of a response that counts. One that its marker changed stays, with the
+-- time another took its place in replaced_at. One whose scores the kernel
+-- refused holds why in refusal, and in refused_version the version of the
+-- item whose range they lie outside, since another may allow them, until the
+-- response is given another mark. Neither counts. One that a third marker was
+-- shown, to decide between it and another, is adjudicated, and is changed no
+-- more. The examination is that of the response, for the index.
 CREATE TABLE marks (
     organization_id uuid        NOT NULL,
     mark_id         uuid        NOT NULL,
     response_id     uuid        NOT NULL,
+    examination_id  uuid        NOT NULL,
     marked_by       text        NOT NULL CHECK (marked_by IN ('staff_member', 'platform_credential')),
     marked_by_id    uuid        NOT NULL,
     outcome_values  jsonb       NOT NULL,
     comment         text        CHECK (char_length(comment) BETWEEN 1 AND 2000),
     comment_shown   boolean     NOT NULL DEFAULT false,
     marked_at       timestamptz NOT NULL,
+    replaced_at     timestamptz,
+    adjudicated     boolean     NOT NULL DEFAULT false,
     refusal         text,
     refused_version integer     CHECK (refused_version > 0),
+    counts          boolean     NOT NULL GENERATED ALWAYS AS
+                                    (replaced_at IS NULL AND refusal IS NULL) STORED,
     CHECK (refusal IS NOT NULL OR refused_version IS NULL),
     PRIMARY KEY (organization_id, mark_id),
     FOREIGN KEY (organization_id, response_id) REFERENCES responses ON DELETE CASCADE
@@ -89,11 +103,15 @@ CREATE TABLE marks (
 
 CREATE INDEX marks_response ON marks (organization_id, response_id);
 CREATE UNIQUE INDEX marks_marker ON marks (organization_id, response_id, marked_by, marked_by_id)
-    WHERE refusal IS NULL;
+    WHERE counts;
+-- A marker reads the last marks they gave in an examination.
+CREATE INDEX marks_last ON marks (organization_id, examination_id, marked_by, marked_by_id, mark_id)
+    WHERE counts;
 
 CALL provatia_isolate('marks');
 
-GRANT SELECT, INSERT, UPDATE (refusal, refused_version) ON marks TO provatia_platform_organization;
+GRANT SELECT, INSERT, UPDATE (replaced_at, adjudicated, refusal, refused_version) ON marks
+    TO provatia_platform_organization;
 
 -- A correction: a score that replaces the one that the marks of a settled
 -- response, or an earlier correction, gave an outcome, in the JSON binding of
@@ -123,3 +141,25 @@ CALL provatia_isolate('corrections');
 
 GRANT SELECT, INSERT, UPDATE (refusal, refused_version) ON corrections
     TO provatia_platform_organization;
+
+-- A marker whom an administrator chose for an examination, a staff member or
+-- a platform credential, named as a mark names one: while an examination has
+-- some, its responses are given to them and to administrators alone. One who
+-- can mark no more stays, so that the examination is not opened to every
+-- marker unseen.
+CREATE TABLE examination_markers (
+    organization_id uuid NOT NULL,
+    examination_id  uuid NOT NULL,
+    marker          text NOT NULL CHECK (marker IN ('staff_member', 'platform_credential')),
+    marker_id       uuid NOT NULL,
+    PRIMARY KEY (organization_id, examination_id, marker_id),
+    FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE
+);
+
+-- The examinations a marker was chosen for, which each of their lists asks.
+CREATE INDEX examination_markers_marker
+    ON examination_markers (organization_id, marker_id, examination_id);
+
+CALL provatia_isolate('examination_markers');
+
+GRANT SELECT, INSERT, DELETE ON examination_markers TO provatia_platform_organization;

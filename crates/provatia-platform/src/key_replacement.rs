@@ -1,8 +1,10 @@
 //! Sealing each stored secret again under the first of two keys, while
-//! instances that read both serve.
+//! instances that read both serve, and going on under a key without one that
+//! is lost.
 
 use provatia_service::key_replacement::{self, BATCH, Pass, Replaced};
 use provatia_service::sealing::{SealingKey, SealingKeys};
+use provatia_service::secret_key;
 use sqlx::{AssertSqlSafe, PgPool};
 use uuid::Uuid;
 
@@ -115,6 +117,27 @@ pub async fn replace(
         Ok(pass)
     })
     .await
+}
+
+/// Records the first of `keys` in the place of one that is lost, erases the
+/// photos that none of `keys` opens, so that their candidate records say that
+/// they hold none, and returns how many. Every other secret sealed under the
+/// lost key stays unreadable until it is replaced.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn replace_lost(pool: &PgPool, keys: &SealingKeys) -> Result<u64, sqlx::Error> {
+    let mut deleted = 0;
+    for organization in organizations::list(pool).await? {
+        let mut transaction = organization_transaction(pool, organization.id).await?;
+        deleted += photos::delete_unreadable(&mut transaction, keys).await?;
+        transaction.commit().await?;
+    }
+    // The last step: no instance serves under a key until it is recorded, so
+    // that a command that failed before is run again.
+    secret_key::record(&mut *pool.acquire().await?, keys.first()).await?;
+    Ok(deleted)
 }
 
 impl Secrets {

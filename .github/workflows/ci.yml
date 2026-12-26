@@ -287,12 +287,14 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      # Firefox and WebKit run the unit tests of the player's components too.
+      # Firefox and WebKit run the unit tests of the player's components too,
+      # and make the staff interface's small copies of photos.
       - name: Install the browsers of the packages
         timeout-minutes: 5
         run: >-
           pnpm exec playwright install --with-deps chromium
-          ${{ contains(needs.changes.outputs.packages, 'player-components') && 'firefox webkit' || '' }}
+          ${{ (contains(needs.changes.outputs.packages, 'player-components')
+          || contains(needs.changes.outputs.packages, 'staff-interface')) && 'firefox webkit' || '' }}
       - if: contains(needs.changes.outputs.packages, 'player-components')
         uses: ./.github/actions/sound-device
       - run: pnpm build

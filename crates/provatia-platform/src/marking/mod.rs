@@ -4,10 +4,12 @@
 //! minutes, and returns it, or records a mark, which gives it its scores or
 //! leaves it to another marker or to adjudication. The module owns the table
 //! `responses`, and its submodules `marks` and `corrections` the tables of
-//! their names; an examination's row holds its marking settings.
+//! their names, and `markers` that of who marks an examination, whose row holds
+//! its marking settings.
 
 pub(crate) mod corrected_ranges;
 pub mod corrections;
+pub(crate) mod markers;
 pub mod marks;
 pub mod outcome_values;
 pub(crate) mod progress;
@@ -28,6 +30,7 @@ use sqlx::postgres::PgRow;
 use sqlx::{FromRow, PgConnection, Row};
 use time::OffsetDateTime;
 
+use self::markers::may_mark;
 use crate::examinations::entries::given_scores::LEFT_TO_THE_REQUEST;
 use crate::id::{EntryId, ExaminationId, OrganizationId, ResponseToMarkId};
 use crate::queue::{self, Kind};
@@ -126,6 +129,8 @@ pub struct HeldResponse {
     /// From when on the queue sends the kernel its scores, while it is
     /// settling, which is another each time it is.
     pub(crate) scores_due_at: Option<OffsetDateTime>,
+    /// Whether the kernel holds scores of it.
+    pub(crate) scored: bool,
 }
 
 /// The number of an item, or none, as an `integer` holds it.
@@ -158,12 +163,23 @@ impl From<Reservation> for Option<(StaffActor, OffsetDateTime)> {
     }
 }
 
+/// The condition that the result which the response named `response` adds to is
+/// given up: its candidate cancelled it, or its entry is withdrawn.
+macro_rules! given_up {
+    () => {
+        "((SELECT attempt.chosen = 'cancelled' OR entry.state = 'withdrawn'
+           FROM entry_attempts AS attempt JOIN entries AS entry USING (organization_id, entry_id)
+           WHERE attempt.attempt_id = response.attempt_id) IS TRUE)"
+    };
+}
+pub(crate) use given_up;
+
 /// The columns of a [`HeldResponse`].
 macro_rules! response_columns {
     () => {
         "response_id, examination_id, entry_id, attempt_id, item_key, item_title,
          item_number, outcomes, state, reserved_by AS actor,
-         reserved_by_id AS actor_id, reserved_at, comment_shown, scores_due_at"
+         reserved_by_id AS actor_id, reserved_at, comment_shown, scores_due_at, scored"
     };
 }
 
@@ -196,11 +212,11 @@ impl HeldResponse {
 /// taken for `taken_for`: the one reserved to `marker` already, so that a
 /// marker who takes again after a failure receives it, for what is left of
 /// [`RESERVATION`] or, once that is over, for all of it again; or else one
-/// chosen at random among those that await it, that are reserved to no one
-/// or were taken more than [`RESERVATION`] ago, and that `marker` has not
-/// marked, one that `marker` has returned only when there is no other; `None`
-/// when no response awaits `marker`. Two markers who take at once receive two
-/// responses.
+/// chosen at random among those that await it, that are reserved to no one,
+/// were taken more than [`RESERVATION`] ago, or were taken by who marks the
+/// examination no more, and that `marker` has not marked, one that `marker`
+/// has returned only when there is no other; `None` when no response awaits
+/// `marker`. Two markers who take at once receive two responses.
 ///
 /// Whether the candidate may read the marker's comment is what the
 /// examination states as the response passes to `marker`, who is told nothing
@@ -231,14 +247,18 @@ pub async fn update_reservation(
          WHERE response_id = (
              SELECT response.response_id FROM responses AS response
              WHERE response.examination_id = $1 AND response.item_key = $2
-               AND response.state = ANY($6)
-               AND (response.reserved_at IS NULL
+               AND response.state = ANY($6) AND NOT ",
+        given_up!(),
+        " AND (response.reserved_at IS NULL
                     OR (response.reserved_by = $3 AND response.reserved_by_id = $4)
-                    OR response.reserved_at <= now() - make_interval(secs => $5))
+                    OR response.reserved_at <= now() - make_interval(secs => $5)
+                    OR NOT ",
+        may_mark!("$1", "response.reserved_by_id"),
+        ")
                AND NOT EXISTS (SELECT FROM marks AS mark
                                WHERE mark.response_id = response.response_id
                                  AND mark.marked_by = $3 AND mark.marked_by_id = $4
-                                 AND mark.refusal IS NULL)
+                                 AND mark.counts)
              ORDER BY (response.reserved_by = $3 AND response.reserved_by_id = $4)
                         IS TRUE DESC,
                       $4 = ANY(response.returned_by),
@@ -343,23 +363,20 @@ pub(crate) async fn list_unsettled(
 }
 
 /// The attempts of the examination `examination`, of the organisation
-/// `transaction` acts for, of which a response to mark is not settled, whose
-/// result their candidate has not cancelled, and whose entry is not
-/// withdrawn, in order of identifier, `limit` of them at most when given.
+/// `transaction` acts for, of which a response to mark is not settled and whose
+/// result is not given up, in order of identifier, `limit` of them at most when
+/// given.
 pub(crate) async fn list_attempts_awaiting_marks(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     limit: Option<i64>,
 ) -> Result<Vec<AttemptId>, sqlx::Error> {
-    let attempts: Vec<String> = sqlx::query_scalar(
-        "SELECT DISTINCT attempt_id FROM responses
-         WHERE examination_id = $1 AND state <> 'settled'
-           AND NOT EXISTS (SELECT FROM entry_attempts AS attempt
-                                       JOIN entries AS entry USING (organization_id, entry_id)
-                           WHERE attempt.attempt_id = responses.attempt_id
-                             AND (attempt.chosen = 'cancelled' OR entry.state = 'withdrawn'))
-         ORDER BY attempt_id LIMIT $2",
-    )
+    let attempts: Vec<String> = sqlx::query_scalar(concat!(
+        "SELECT DISTINCT response.attempt_id FROM responses AS response
+         WHERE response.examination_id = $1 AND response.state <> 'settled' AND NOT ",
+        given_up!(),
+        " ORDER BY response.attempt_id LIMIT $2"
+    ))
     .bind(examination)
     .bind(limit)
     .fetch_all(transaction)
@@ -494,30 +511,77 @@ pub(crate) struct CountedResponses {
     pub(crate) count: i64,
 }
 
-/// The condition that a response named `response` awaits a mark or an
+/// The condition that a response named `response` lacks a mark or an
 /// adjudication, put so that the index of those not settled serves it.
-macro_rules! awaits_mark {
+macro_rules! lacks_mark {
     () => {
         "(response.state <> 'settled' AND response.state <> 'settling')"
     };
 }
-pub(crate) use awaits_mark;
+pub(crate) use lacks_mark;
 
-/// The condition that a response named `response` awaits a mark and that the
-/// marker `$1` `$2` has marked it, so that it awaits another's. An `EXISTS`
-/// could be planned as a reading of every mark of the organisation, which a
-/// subquery of one row cannot.
-macro_rules! awaits_another {
+/// The condition that a response named `response` awaits a mark or an
+/// adjudication: it lacks one, and its result is not given up.
+macro_rules! awaits_mark {
     () => {
         concat!(
             "(",
-            awaits_mark!(),
-            " AND (SELECT true FROM marks AS mark
-                   WHERE mark.response_id = response.response_id AND mark.refusal IS NULL
-                     AND mark.marked_by = $1 AND mark.marked_by_id = $2) IS NOT NULL)"
+            crate::marking::lacks_mark!(),
+            " AND NOT ",
+            crate::marking::given_up!(),
+            ")"
         )
     };
 }
+pub(crate) use awaits_mark;
+
+/// The condition that a response named `response` is reopened: it lacks a mark
+/// though the kernel holds scores of it, those that its marks gave before one
+/// of them was changed (design decision "A response may await adjudication
+/// again after it was settled").
+macro_rules! reopened {
+    () => {
+        concat!("(response.scored AND ", crate::marking::lacks_mark!(), ")")
+    };
+}
+pub(crate) use reopened;
+
+/// The condition that a response named `response` lacks a mark and that the
+/// marker whose identifier is `$marker` has marked it, so that it awaits
+/// another's. An `EXISTS` could be planned as a reading of every mark of the
+/// organisation, which a subquery of one row cannot.
+macro_rules! awaits_another {
+    ($marker:literal) => {
+        concat!(
+            "(",
+            crate::marking::lacks_mark!(),
+            " AND (SELECT true FROM marks AS mark
+                   WHERE mark.response_id = response.response_id AND mark.counts
+                     AND mark.marked_by_id = ",
+            $marker,
+            ") IS NOT NULL)"
+        )
+    };
+}
+pub(crate) use awaits_another;
+
+/// The examinations, each once as a row of `response`, of which a response
+/// awaits a mark or an adjudication that the marker whose identifier is
+/// `$marker` may give, with the condition that ends the statement's `FROM`:
+/// whether they mark an examination is asked once for each.
+macro_rules! examinations_to_mark {
+    ($marker:literal) => {
+        concat!(
+            "(SELECT DISTINCT response.examination_id FROM responses AS response WHERE ",
+            crate::marking::awaits_mark!(),
+            " AND NOT ",
+            crate::marking::awaits_another!($marker),
+            ") AS response WHERE ",
+            crate::marking::markers::may_mark!("response.examination_id", $marker)
+        )
+    };
+}
+pub(crate) use examinations_to_mark;
 
 /// The examinations of the organisation `transaction` acts for of which a
 /// response awaits a mark or an adjudication that `marker` may give, in order
@@ -528,14 +592,11 @@ pub(crate) async fn list_examinations_to_mark(
     page: PageRequest,
 ) -> Result<Vec<ExaminationId>, sqlx::Error> {
     sqlx::query_scalar(concat!(
-        "SELECT DISTINCT examination_id FROM responses AS response WHERE ",
-        awaits_mark!(),
-        " AND NOT ",
-        awaits_another!(),
-        " AND ($3::uuid IS NULL OR examination_id > $3)
-         ORDER BY examination_id LIMIT $4",
+        "SELECT response.examination_id FROM ",
+        examinations_to_mark!("$1"),
+        " AND ($2::uuid IS NULL OR response.examination_id > $2)
+         ORDER BY response.examination_id LIMIT $3",
     ))
-    .bind(marker.kind())
     .bind(marker.uuid())
     .bind(page.after())
     .bind(page.rows_to_fetch())
@@ -544,27 +605,36 @@ pub(crate) async fn list_examinations_to_mark(
 }
 
 /// How many responses of each of `examinations`, of the organisation
-/// `transaction` acts for, await a mark or an adjudication; an examination of
-/// none is left out.
+/// `transaction` acts for, await a mark or an adjudication, of `marker` where
+/// one is given; an examination of none is left out.
 pub(crate) async fn count_awaiting(
     transaction: &mut PgConnection,
+    marker: Option<StaffActor>,
     examinations: &[ExaminationId],
 ) -> Result<HashMap<ExaminationId, i64>, sqlx::Error> {
     let rows: Vec<(ExaminationId, i64)> = sqlx::query_as(concat!(
-        "SELECT examination_id, count(*) FROM responses AS response
-         WHERE examination_id = ANY($1) AND ",
+        "SELECT response.examination_id, count(*)
+         FROM unnest($1::uuid[]) AS listed (examination_id)
+         JOIN responses AS response USING (examination_id)
+         WHERE ",
         awaits_mark!(),
-        " GROUP BY examination_id",
+        " AND ($2::uuid IS NULL OR ",
+        may_mark!("listed.examination_id", "$2"),
+        ") AND ($2::uuid IS NULL OR NOT ",
+        awaits_another!("$2"),
+        ") GROUP BY response.examination_id",
     ))
     .bind(examinations)
+    .bind(marker.map(StaffActor::uuid))
     .fetch_all(transaction)
     .await?;
     Ok(rows.into_iter().collect())
 }
 
 /// The responses to mark of each of `examinations`, of the organisation
-/// `transaction` acts for, counted by examination, item, state, and whether
-/// they await another marker than `marker`.
+/// `transaction` acts for, but those that lack a mark and whose result is given
+/// up, counted by examination, item, state, and whether they await another
+/// marker than `marker`.
 pub(crate) async fn list_counts(
     transaction: &mut PgConnection,
     marker: StaffActor,
@@ -575,12 +645,14 @@ pub(crate) async fn list_counts(
                 min(item_number) AS item_number, state, awaits_another, count(*)
          FROM responses AS response
          CROSS JOIN LATERAL (SELECT ",
-        awaits_another!(),
+        awaits_another!("$1"),
         ") AS of_marker (awaits_another)
-         WHERE examination_id = ANY($3)
-         GROUP BY examination_id, item_key, state, awaits_another",
+         WHERE examination_id = ANY($2) AND NOT (",
+        lacks_mark!(),
+        " AND ",
+        given_up!(),
+        ") GROUP BY examination_id, item_key, state, awaits_another",
     ))
-    .bind(marker.kind())
     .bind(marker.uuid())
     .bind(examinations)
     .fetch_all(transaction)
@@ -609,8 +681,9 @@ pub(crate) async fn delete_reservation(
 }
 
 /// Gives the response `response` the state `state`, which ends its
-/// reservation. The queue sends the kernel the scores of one that is settling
-/// once the request that made it so has had time to.
+/// reservation. The kernel holds scores of one from when it is settled on
+/// ([`update_let_go`]). The queue sends the kernel the scores of one that is
+/// settling once the request that made it so has had time to.
 ///
 /// # Errors
 ///
@@ -624,6 +697,7 @@ pub async fn update_state(
     sqlx::query(
         "UPDATE responses
          SET state = $2, scores_due_at = clock_timestamp() + make_interval(secs => $3),
+             scored = scored OR $2 = 'settled',
              reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL
          WHERE response_id = $1",
     )
@@ -635,6 +709,18 @@ pub async fn update_state(
     if let Some(left) = left {
         queue::insert_after(transaction, Kind::Marks, left).await?;
     }
+    Ok(())
+}
+
+/// Has the kernel hold no scores of `response`, since a rescoring let them go.
+async fn update_let_go(
+    transaction: &mut PgConnection,
+    response: ResponseToMarkId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE responses SET scored = false WHERE response_id = $1")
+        .bind(response)
+        .execute(transaction)
+        .await?;
     Ok(())
 }
 

@@ -26,9 +26,7 @@ use provatia_platform::score_reports::keys::{self, ReportKeyError};
 use provatia_platform::staff::{self, DisplayName, EmailAddress, NewStaffMember, links};
 use provatia_platform::state::ApiState;
 use provatia_platform::{endpoints, key_replacement};
-use provatia_service::{
-    Process, RefusalError, log, read_secret_line, refused_if, run_command, secret_key,
-};
+use provatia_service::{Process, RefusalError, log, read_secret_line, refused_if, run_command};
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -59,7 +57,8 @@ enum Command {
     /// `PROVATIA_PLATFORM_SECOND_SECRET_KEY`, while the platform serves.
     ReplaceKey,
     /// Record the key of `PROVATIA_PLATFORM_SECRET_KEY` in the place of one
-    /// that is lost, under which no stored secret opens any more.
+    /// that is lost, with every instance stopped, and delete the photos only
+    /// the lost one opens.
     ReplaceLostKey,
     /// Print the OpenAPI description of the HTTP API.
     Openapi,
@@ -267,14 +266,8 @@ async fn replace_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Erro
 
 async fn replace_lost_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Error>> {
     let pool = DATABASE.open(&configuration.database_url).await?;
-    // The secrets sealed under the lost key no longer open: each is stored
-    // again once the operator, an administrator, or an invigilator replaces
-    // it.
-    secret_key::record(
-        &mut *pool.acquire().await?,
-        configuration.secret_keys.first(),
-    )
-    .await?;
+    let deleted = key_replacement::replace_lost(&pool, &configuration.secret_keys).await?;
+    println!("recorded\nphotos deleted: {deleted}");
     Ok(())
 }
 

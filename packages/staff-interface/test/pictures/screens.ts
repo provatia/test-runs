@@ -32,6 +32,7 @@ import {
   ITEM_DESCRIPTION,
   KEYS_TO_CHECK,
   MARKER,
+  MARKERS,
   MEMBERS,
   NOT_EXCHANGEABLE,
   OPEN,
@@ -197,6 +198,89 @@ function refusedAt(...pointers: readonly string[]): object {
     errors: pointers.map((pointer) => ({ field: pointer, detail: "refused" })),
   });
 }
+
+/** The answers where {@link MARKERS} mark, those at `indexes` by choice. */
+function chosen(...indexes: readonly number[]): Answers {
+  return {
+    "GET /v1/staff-members": pageOf([...MEMBERS, ...MARKERS.staff]),
+    "GET /v1/platform-credentials": pageOf([MARKERS.program]),
+    [`GET /v1${AT.closed}/markers`]: {
+      markers: indexes.map((index) => MARKERS.staff[index]?.id),
+    },
+  };
+}
+
+/**
+ * The answers where those of {@link RECORDS} at `lacking` have no photo to an
+ * examination to come, the first holds one, and each is found by reference.
+ */
+function photosHeld(...lacking: readonly number[]): Answers {
+  const records = RECORDS.map((record, index) => ({
+    ...record,
+    has_photo: index === 0,
+  }));
+  return {
+    "GET /v1/candidate-records": ({ searchParams }) =>
+      pageOf(
+        records.filter(({ reference }, index) =>
+          searchParams.has("reference")
+            ? reference === searchParams.get("reference")
+            : lacking.includes(index),
+        ),
+      ),
+    ...Object.fromEntries(
+      records.map((record) => [
+        `PUT /v1/candidate-records/${record.id}/photo`,
+        record,
+      ]),
+    ),
+  };
+}
+
+/** The photo of somebody before the colour `colour`, drawn in `page`. */
+async function photoBefore(page: Page, colour: string): Promise<Buffer> {
+  const url = await page.evaluate((background) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 300;
+    canvas.height = 400;
+    const context = canvas.getContext("2d");
+    if (context !== null) {
+      context.fillStyle = background;
+      context.fillRect(0, 0, 300, 400);
+      context.setTransform(10, 0, 0, 10, 0, 100);
+      context.fillStyle = "#5f5d63";
+      context.arc(15, 9, 6, 0, 2 * Math.PI);
+      context.fill();
+      context.fill(new Path2D("M3 30c0-8 5-12.5 12-12.5S27 22 27 30z"));
+    }
+    return canvas.toDataURL("image/jpeg");
+  }, colour);
+  return Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
+}
+
+/** Chooses the photos of four candidates, and four files that are left out. */
+const choosePhotos: Step = async (page) => {
+  const photos = await Promise.all(
+    ["#cfe0ee", "#dbe7d7", "#efdfcf", "#e0d8ea"].map((colour) =>
+      photoBefore(page, colour),
+    ),
+  );
+  const files = [
+    ...photos.map((photo, index) => [
+      `2027-004${String(index + 1)}.jpg`,
+      photo,
+    ]),
+    ["2027-0045.jpg", Buffer.from("no photo")],
+    ["2027-0074.jpg", photos[0]],
+    ["2027-0042.png", photos[1]],
+    ["IMG_2214.jpg", photos[2]],
+  ] as [string, Buffer][];
+  await page
+    .locator("input[type=file]")
+    .setInputFiles(
+      files.map(([name, buffer]) => ({ name, mimeType: "image/jpeg", buffer })),
+    );
+};
 
 const EMPTY = pageOf([]);
 
@@ -588,8 +672,11 @@ export function screens(
       report: { at: `${AT.closed}/report` },
       "report of a room": { at: `${AT.closed}/report?room=Lab+3` },
     },
+    "/examinations/:examination/markers": {
+      markers: { at: `${AT.closed}/markers`, answers: chosen(0, 2) },
+    },
     "/examinations/:examination/marking": {
-      marking: { at: `${AT.closed}/marking` },
+      marking: { at: `${AT.closed}/marking`, answers: chosen(0, 1) },
     },
     "/examinations/:examination/marking/:item/:taken": {
       "response to mark": { at: AT.taken },
@@ -607,6 +694,34 @@ export function screens(
               comment: "It names scattering, and not its cause.",
             },
           },
+        },
+      },
+      "response marked, its mark changed": {
+        at: `${AT.taken}?held=sky%2F${TAKEN.id}`,
+        answers: {
+          [`GET /v1/responses/${TAKEN.id}`]: {
+            ...TAKEN,
+            reservation_ends_at: null,
+            marks: [
+              { values: { SCORE: 2 }, comment: "It names scattering alone." },
+              { values: { SCORE: 5 } },
+            ],
+            own_mark: {
+              id: "mrk_06hzp1s9q4d4m8qz7v3d5r8001",
+              marked_by: MEMBERS[0]?.id,
+              values: { SCORE: 3 },
+              marked_at: "2027-01-11T02:18:00Z",
+            },
+            last_mark: {
+              ...TAKEN.last_mark,
+              item: "drawing",
+              number: 14,
+              values: { SCORE: 5 },
+            },
+          },
+        },
+        then: async (page) => {
+          await page.getByRole("button", { name: "4", exact: true }).click();
         },
       },
     },
@@ -1474,6 +1589,47 @@ export function screens(
             "2027-0043;Fajar Nugroho;Year 12",
           ),
           see(candidates.import(3)),
+        ),
+      },
+    },
+    "/candidates/photos": {
+      "photos of candidates": {
+        at: "/candidates/photos",
+        answers: photosHeld(1, 2, 3, 4),
+      },
+      "photos of candidates, everyone has one": {
+        at: "/candidates/photos",
+        answers: photosHeld(),
+      },
+      "photos to store": {
+        at: "/candidates/photos",
+        answers: photosHeld(1, 2, 3, 4),
+        then: each(choosePhotos, see(candidates.photos.store(4))),
+      },
+      "photos to store, half of them stored": {
+        at: "/candidates/photos",
+        answers: {
+          ...photosHeld(1, 2, 3, 4),
+          ...Object.fromEntries(
+            RECORDS.slice(2).map(({ id }) => [
+              `PUT /v1/candidate-records/${id}/photo`,
+              refusal(503, "temporarily_unavailable"),
+            ]),
+          ),
+        },
+        then: each(
+          choosePhotos,
+          press(candidates.photos.store(4)),
+          see(candidates.photos.store(2)),
+        ),
+      },
+      "photos stored": {
+        at: "/candidates/photos",
+        answers: photosHeld(4),
+        then: each(
+          choosePhotos,
+          press(candidates.photos.store(4)),
+          see(candidates.photos.stored(4)),
         ),
       },
     },

@@ -52,7 +52,7 @@ pub(crate) async fn give(
     let tag = instance.tag_of(entry, session).await;
     let path = format!("{entry}/outcomes/{outcome}");
     instance
-        .replace_score((Method::PUT, &path), session, tag.as_deref(), &given)
+        .replace((Method::PUT, &path), session, tag.as_deref(), &given)
         .await
 }
 
@@ -192,7 +192,7 @@ async fn a_score_given_on_an_entry_read_before_another_gave_it_one_is_refused() 
     let send = async |session: &str, tag: Option<&str>, value: u16| {
         let request = (Method::PUT, path.as_str());
         let answer = instance
-            .replace_score(request, session, tag, &json!({ "value": value }))
+            .replace(request, session, tag, &json!({ "value": value }))
             .await;
         let problem = answer.json::<Value>()["code"].clone();
         let held = instance.read(&entry, session).await["outcomes"]["SKD"].clone();

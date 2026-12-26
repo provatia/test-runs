@@ -42,7 +42,7 @@ use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::database::organization_transaction;
 use crate::examinations::Examination;
-use crate::examinations::entries::{self, AdmittedAttempt};
+use crate::examinations::entries::{self, AdmittedAttempt, is_final};
 use crate::examinations::offered_test::described_scoring;
 use crate::id::{AttemptId, EntryId, ExaminationId, ItemId, OrganizationId, RescoringId};
 use crate::state::ApiState;
@@ -111,12 +111,14 @@ pub(super) async fn begin(
     delete_held(transaction, examination).await?;
     // A result that awaits a mark holds no score that a rescoring could
     // change; one whose processing stopped may get one.
-    sqlx::query(
+    sqlx::query(concat!(
         "INSERT INTO results_before_rescoring (organization_id, examination_id, attempt_id,
                                                entry_id, numeric_outcomes, rank)
          SELECT attempt.organization_id, entry.examination_id, attempt.attempt_id,
                 attempt.entry_id,
-                CASE WHEN attempt.finalized_at IS NOT NULL THEN attempt.numeric_outcomes END,
+                CASE WHEN ",
+        is_final!("attempt"),
+        " THEN attempt.numeric_outcomes END,
                 ranked.rank
          FROM entries AS entry
          JOIN entry_attempts AS attempt USING (organization_id, entry_id)
@@ -126,8 +128,10 @@ pub(super) async fn begin(
                AND ranked.attempt_id = attempt.attempt_id
          WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn'
            AND attempt.chosen IS DISTINCT FROM 'cancelled'
-           AND (attempt.finalized_at IS NOT NULL OR attempt.processing_stopped)",
-    )
+           AND (",
+        is_final!("attempt"),
+        " OR attempt.processing_stopped)"
+    ))
     .bind(examination)
     .execute(transaction)
     .await?;
@@ -239,14 +243,16 @@ async fn compare(
     // `decimals::settled` has it. The difference with a missing rank or score
     // is NULL, which stands first in a descending order. Of an entry ranked by
     // another attempt since, no rank is said to have gone.
-    let (scores, ranks): (i64, i64) = sqlx::query_as(
+    let (scores, ranks): (i64, i64) = sqlx::query_as(concat!(
         "WITH compared AS (
              SELECT held.attempt_id, held.entry_id,
                     (SELECT jsonb_object_agg(key, round(value::numeric, 8))
                      FROM jsonb_each(held.numeric_outcomes) WHERE key = ANY($2)) AS scores_before,
                     (SELECT jsonb_object_agg(key, round(value::numeric, 8))
                      FROM jsonb_each(attempt.numeric_outcomes)
-                     WHERE key = ANY($2) AND attempt.finalized_at IS NOT NULL) AS scores_after,
+                     WHERE key = ANY($2) AND ",
+        is_final!("attempt"),
+        ") AS scores_after,
                     CASE WHEN coalesce(ranked.attempt_id, held.attempt_id) = held.attempt_id
                          THEN held.rank END AS rank_before,
                     CASE WHEN ranked.attempt_id = held.attempt_id THEN ranked.rank END AS rank_after
@@ -269,8 +275,8 @@ async fn compare(
              WHERE (scores_before, rank_before) IS DISTINCT FROM (scores_after, rank_after)
              RETURNING scores_before IS DISTINCT FROM scores_after AS score,
                        rank_before IS DISTINCT FROM rank_after AS rank)
-         SELECT count(*) FILTER (WHERE score), count(*) FILTER (WHERE rank) FROM changed",
-    )
+         SELECT count(*) FILTER (WHERE score), count(*) FILTER (WHERE rank) FROM changed"
+    ))
     .bind(examination)
     .bind(outcomes)
     .fetch_one(&mut *transaction)

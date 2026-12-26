@@ -1,7 +1,7 @@
 /**
  * What stays in place as a page scrolls: the areas at the foot of a phone, the
- * sum of a new test, and what a list refuses. How high each is depends on the
- * rows that its words take in the reader's size of text.
+ * sum of what is done on a long page, and what a list refuses. How high each is
+ * depends on the rows that its words take in the reader's size of text.
  */
 import type { RefCallback } from "react";
 

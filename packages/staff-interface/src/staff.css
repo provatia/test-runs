@@ -286,6 +286,20 @@ body,
   color: var(--provatia-semantic-color-text-muted);
 }
 
+/* Pressed above and below its words as well, which moves nothing. */
+.staff-lead a {
+  position: relative;
+}
+
+.staff-lead a::after {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: 0;
+  block-size: var(--provatia-semantic-size-target);
+  translate: 0 -50%;
+  content: "";
+}
+
 /* What matters most of a lead stands out from the rest of it. */
 .staff-lead strong {
   color: var(--provatia-semantic-color-text-default);
@@ -553,7 +567,7 @@ body,
   );
 }
 
-/* Neither it nor the sum of a new test covers what takes the focus. */
+/* Neither it nor the sum covers what takes the focus. */
 :root:has(.staff-refusal-of-rows, .staff-sum) {
   scroll-padding-block-start: calc(
     var(--staff-sum, 0%) + min(var(--staff-refusal, 0%), 33%) + 2 *

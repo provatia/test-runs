@@ -49,6 +49,7 @@ export const candidatesStrings = partStrings(
   () => import("./candidates/english.ts"),
   () => import("./candidates/indonesian.ts"),
 );
+export type CandidatesStrings = StringsOf<typeof candidatesStrings>;
 
 export const examinationsStrings = partStrings(
   () => import("./examinations/english.ts"),

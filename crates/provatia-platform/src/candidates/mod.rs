@@ -489,9 +489,14 @@ pub(crate) struct CandidateQuery<'a> {
     pub(crate) records: Option<&'a [CandidateRecordId]>,
     /// Only the members of this group, if given.
     pub(crate) group: Option<GroupId>,
+    /// Only the candidate record with this reference, if given.
+    pub(crate) reference: Option<&'a str>,
     /// Only the candidate records whose name or reference starts with this
     /// text, compared without regard to case, if given.
     pub(crate) starting: Option<&'a str>,
+    /// With `true`, only the candidate records that lack a photo, as
+    /// [`photos::push_lacking`] says; with `false`, only the others.
+    pub(crate) lacks_photo: Option<bool>,
     /// Only the candidate records this staff member reads within their
     /// assignments, if given (`specs/platform/assignments` "Lists within the
     /// assignments").
@@ -533,10 +538,10 @@ pub(crate) async fn list(
                  WHERE member.group_id = ",
             )
             .push_bind(group);
-        push_conditions(&mut statement, query, "record");
+        push_conditions(&mut statement, query, OF_RECORD);
     } else {
         statement.push("candidate_records AS record WHERE true");
-        push_conditions(&mut statement, query, "record");
+        push_conditions(&mut statement, query, OF_RECORD);
     }
     statement.push(" ORDER BY candidate_record_id");
     push_limit(&mut statement, query);
@@ -559,7 +564,7 @@ fn push_within_assignments(
         candidate_record_columns!(),
         " FROM candidate_records AS record WHERE NOT record.bound"
     ));
-    push_conditions(statement, query, "record");
+    push_conditions(statement, query, OF_RECORD);
     statement.push(" ORDER BY record.candidate_record_id");
     push_limit(statement, query);
     statement.push(")");
@@ -592,7 +597,7 @@ fn push_within_assignments(
                        AND entry.examination_id <= assignment.examination_id AND ",
             )
             .push(entries);
-        push_conditions(statement, query, "entry");
+        push_conditions(statement, query, "entry.candidate_record_id");
         statement.push(order);
         push_limit(statement, query);
         // The limit keeps each record looked up by its key.
@@ -611,52 +616,61 @@ fn push_within_assignments(
     }
 }
 
-/// The conditions of `query` on the candidate records of the table named
-/// `record`, and on its column `candidate_record_id`, each after `AND`:
-/// the records named, the members of the group, those whose name or
-/// reference starts with the text, and those after the page's cursor.
+/// The column of the candidate record itself, whose table is named
+/// `record`.
+const OF_RECORD: &str = "record.candidate_record_id";
+
+/// The conditions of `query`, but for its page's length, on the candidate
+/// record that `column` names, each after `AND`.
 fn push_conditions(
     statement: &mut QueryBuilder<Postgres>,
     query: &CandidateQuery<'_>,
-    of: &'static str,
+    column: &'static str,
 ) {
     if let Some(records) = query.records {
         statement
             .push(" AND ")
-            .push(of)
-            .push(".candidate_record_id = ANY(")
+            .push(column)
+            .push(" = ANY(")
             .push_bind(records)
             .push(")");
     }
     if let (Some(group), Some(_)) = (query.group, query.within_assignments_of) {
         statement
             .push(" AND ")
-            .push(of)
+            .push(column)
             .push(
-                ".candidate_record_id IN (SELECT candidate_record_id FROM group_members
+                " IN (SELECT candidate_record_id FROM group_members
                  WHERE group_id = ",
             )
             .push_bind(group)
             .push(")");
     }
+    if let Some(reference) = query.reference {
+        push_of_reference(statement, column, reference);
+    }
     if let Some(starting) = query.starting {
-        if of != "record" {
-            statement.push(
-                " AND EXISTS (SELECT FROM candidate_records AS record
-                 WHERE record.candidate_record_id = ",
-            );
-            statement.push(of).push(".candidate_record_id");
+        if column != OF_RECORD {
+            statement
+                .push(
+                    " AND EXISTS (SELECT FROM candidate_records AS record
+                     WHERE record.candidate_record_id = ",
+                )
+                .push(column);
         }
         push_starting(statement, starting);
-        if of != "record" {
+        if column != OF_RECORD {
             statement.push(")");
         }
+    }
+    if let Some(lacking) = query.lacks_photo {
+        photos::push_lacking(statement, column, lacking);
     }
     if let Some(after) = query.page.and_then(PageRequest::after) {
         statement
             .push(" AND ")
-            .push(of)
-            .push(".candidate_record_id > ")
+            .push(column)
+            .push(" > ")
             .push_bind(after);
     }
 }

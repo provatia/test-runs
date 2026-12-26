@@ -657,8 +657,16 @@ export const ENGLISH = {
         : `${shown(count)} await another marker.`,
     marked: (count: number) => `${shown(count)} marked.`,
     allMarked: (count: number) => `All ${shown(count)} are marked.`,
+    lastMark: (mark: string, question?: string) =>
+      `Your last mark was ${mark}${question === undefined ? "" : `, for ${question}`}.`,
+    markBefore: (mark: string, question?: string) =>
+      `Before that you gave ${mark}${question === undefined ? "" : `, for ${question}`}.`,
+    change: "Change",
+    ownMark: (mark: string, time: string) =>
+      `You gave ${mark} (${time}). You can change it until results are released.`,
+    standsAtOnce: "You cannot change this mark once it is recorded.",
     notReserved:
-      "This response is no longer with you: it is marked or returned, or another marker has taken it.",
+      "This response is no longer with you: its mark can no longer be changed, you returned it, or another marker has taken it.",
     reservedUntil: (time: string) => `Yours until ${time}.`,
     return: "Leave it to another marker",
     returnPurpose: "If you can tell whose it is, as by the handwriting.",
@@ -700,10 +708,30 @@ export const ENGLISH = {
     commentRule: "Enter 2,000 characters at most.",
     record: "Record the mark",
     recordMark: (mark: string) => `Record ${mark}`,
+    changeMark: (before: string, mark: string) => `Change ${before} to ${mark}`,
+    keepMark: (mark: string) => `Keep ${mark}`,
+    saveComment: "Save the comment",
     recorded: (mark: string) => `${mark} is recorded.`,
     keysOn: "Type the mark, then Enter.",
     turnKeysOff: "Turn the keys off",
     turnKeysOn: "Turn the keys on",
+  },
+  markers: {
+    title: "Markers",
+    /** Who marks the examination, beside the link that leads to the choice. */
+    everyMarker: "Every marker marks this examination.",
+    markedBy: (names: string) => `Markers: ${names}.`,
+    choose: "Choose who marks it",
+    explanation:
+      "Besides administrators, only those ticked are given the answers of this examination. While nobody is ticked, every marker is.",
+    who: "Who marks this examination",
+    marksStay: "The marks of someone you untick still count.",
+    program: (name: string) => `${name} (a program)`,
+    cannot: "Can no longer mark.",
+    nobodyCan:
+      "Nobody ticked can mark any more. The answers wait for an administrator.",
+    none: "Nobody has the role Marker yet.",
+    toStaff: "Open the staff",
   },
   absences: {
     title: "Enter the absent in another examination",
@@ -1236,6 +1264,7 @@ export const ENGLISH = {
     doesNotCount: "Does not count",
     outsideRange:
       "The score was outside the points the question allowed after its rescoring",
+    changedByMarker: "Its marker changed it",
     corrections: "Corrections",
     correctionsOf: (question: string) => `Corrections of ${question}`,
     correctedBy: "Who",
