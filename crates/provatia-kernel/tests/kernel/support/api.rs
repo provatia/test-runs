@@ -6,9 +6,10 @@ use std::net::TcpStream;
 use std::time::Duration;
 
 use provatia_service_testing::{
-    CONNECT_TIMEOUT, Description, Exchange, TOTAL_TIMEOUT, http_client,
+    CONNECT_TIMEOUT, Description, Exchange, TOTAL_TIMEOUT, http_client_builder,
 };
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
+use reqwest::redirect::Policy;
 use reqwest::{Body, Method, RequestBuilder, StatusCode, Url};
 use serde_json::{Value, json};
 
@@ -27,9 +28,12 @@ pub(crate) struct Api {
 
 impl Api {
     /// A client of the kernel at `base`, which reads the description the
-    /// kernel serves.
+    /// kernel serves, and follows no redirect, so that each is checked too.
     pub(crate) async fn new(base: &Url) -> Self {
-        let http = http_client();
+        let http = http_client_builder()
+            .redirect(Policy::none())
+            .build()
+            .expect("the HTTP client builds");
         let description = http
             .get(base.join(DESCRIPTION_PATH).expect("a path"))
             .send()

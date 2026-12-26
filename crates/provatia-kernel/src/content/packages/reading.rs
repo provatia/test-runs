@@ -474,6 +474,8 @@ pub(super) struct PackagedAsset {
     pub(super) digest: Vec<u8>,
     /// The image its bytes hold, if any.
     pub(super) image: Option<ImageFile>,
+    /// Whether a document of the package names it.
+    pub(super) named: bool,
 }
 
 /// The files of a package beside its documents.
@@ -482,12 +484,13 @@ struct PackageFiles {
     assets: Vec<PackagedAsset>,
 }
 
-/// Refuses a package of which a document names as an asset a file that
-/// `is_asset` says is none, giving each such name once.
-fn refuse_misnamed(
+/// The assets of `package` that its documents name, refusing a package of
+/// which one names as an asset a file that `is_asset` says is none, giving each
+/// such name once.
+fn named_assets(
     package: &Package,
     is_asset: impl Fn(&PackagePath) -> bool,
-) -> Result<(), ApiError> {
+) -> Result<BTreeSet<&PackagePath>, ApiError> {
     let tests = package.tests().iter().map(|it| (&it.source, &it.assets));
     let sections = package.sections().values();
     let sections = sections.map(|it| (&it.source, &it.assets));
@@ -495,13 +498,19 @@ fn refuse_misnamed(
     let stimuli = package.stimuli().values();
     let stimuli = stimuli.map(|it| (&it.source, &it.assets));
     let documents = tests.chain(sections).chain(items).chain(stimuli);
-    let misnamed: BTreeSet<(&PackagePath, &str)> = documents
-        .flat_map(|(source, assets)| assets.iter().map(|asset| (&source.path, asset)))
-        .filter(|(_, asset)| !is_asset(&asset.path))
-        .map(|(document, asset)| (document, asset.href.as_str()))
-        .collect();
+    let mut named = BTreeSet::new();
+    let mut misnamed: BTreeSet<(&PackagePath, &str)> = BTreeSet::new();
+    for (source, assets) in documents {
+        for asset in assets {
+            if is_asset(&asset.path) {
+                named.insert(&asset.path);
+            } else {
+                misnamed.insert((&source.path, &asset.href));
+            }
+        }
+    }
     if misnamed.is_empty() {
-        return Ok(());
+        return Ok(named);
     }
     let errors = misnamed.into_iter().map(|(document, name)| {
         let detail = format!(
@@ -585,7 +594,7 @@ fn package_files(
     let is_asset = |path: &PackagePath| {
         !documents_at.contains(path) && !parts.contains(path) && path.as_str() != MANIFEST
     };
-    refuse_misnamed(package, is_asset)?;
+    let named = named_assets(package, is_asset)?;
     let declared: BTreeSet<&PackagePath> = resources
         .iter()
         .flat_map(|resource| resource.files.iter().map(|file| &file.path))
@@ -614,6 +623,7 @@ fn package_files(
                 digest,
                 image,
                 file,
+                named: named.contains(path),
             })
         })
         .collect::<Result<_, ApiError>>()?;
