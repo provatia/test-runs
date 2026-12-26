@@ -201,9 +201,15 @@ test("the words of a bank are chosen and put in order by what they show", async 
   expect(buttonOf(host, COMMON.order.moveDown("The sun"))).toBeDefined();
 });
 
+/** Two options in Arabic, "sun" and "moon". */
+const ARABIC = [
+  { id: "A", text: "\u0634\u0645\u0633" },
+  { id: "B", text: "\u0642\u0645\u0631" },
+] as const;
+
 /** platform/staff-interface/questions#Rows of an Arabic question */
 test("what an Arabic question says is Arabic where it names a row of the interface, and the rest of the row is not", async () => {
-  const [sun, moon] = ["\u0634\u0645\u0633", "\u0642\u0645\u0631"];
+  const [{ text: sun }, { text: moon }] = ARABIC;
   const inArabic = (row: Element | null | undefined) =>
     [...(row?.querySelectorAll("[lang=ar][dir=rtl]") ?? [])].map(
       ({ textContent }) => textContent,
@@ -214,10 +220,7 @@ test("what an Arabic question says is Arabic where it names a row of the interfa
     text: `<p><span id="g1"></span> <span data-catalog-idref="h1">${moon}</span></p>`,
     help: [{ id: "h1", explanation: moon }],
     filled: "from_bank",
-    bank: [
-      { id: "A", text: sun },
-      { id: "B", text: moon },
-    ],
+    bank: ARABIC,
     gaps: [{ id: "g1", right: "A" }],
     points: 1,
   });
@@ -232,6 +235,41 @@ test("what an Arabic question says is Arabic where it names a row of the interfa
   );
   expect(inArabic(order)).toEqual([sun, moon, sun, moon]);
 });
+
+/** platform/staff-interface/questions#Menu of Arabic words */
+test.for([
+  [
+    "in the menu of a gap, but the choice of none",
+    "option",
+    {
+      kind: "gaps",
+      text: '<p><span id="g1"></span></p>',
+      filled: "from_bank",
+      bank: ARABIC,
+      gaps: [{ id: "g1", right: "A" }],
+    },
+  ],
+  [
+    "beside the buttons of a statement",
+    "[role=radiogroup] span",
+    {
+      kind: "statements",
+      text: "<p>1</p>",
+      columns: ARABIC,
+      statements: [{ id: "S1", text: "2", right: ["A"] }],
+    },
+  ],
+] as const)(
+  "the words of an Arabic question state its language %s",
+  async ([, choice, asked]) => {
+    const host = await openChangeOf({ language: "ar", points: 1, ...asked });
+    const stated = () =>
+      [...host.querySelectorAll(`${choice}[lang=ar][dir=rtl]`)].map(
+        ({ textContent }) => textContent,
+      );
+    await expect.poll(stated).toEqual(ARABIC.map(({ text }) => text));
+  },
+);
 
 test("a word that an Arabic question marks names its check box in Arabic", async () => {
   const word = "\u0642\u0645\u0631";

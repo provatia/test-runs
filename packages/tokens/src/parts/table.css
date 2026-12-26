@@ -39,4 +39,5 @@
 /* The ring is drawn inside, where what holds the region cannot cut it off. */
 .provatia-table-region:focus-visible {
   outline-offset: calc(-1 * var(--provatia-semantic-size-focus-width));
+  box-shadow: none;
 }

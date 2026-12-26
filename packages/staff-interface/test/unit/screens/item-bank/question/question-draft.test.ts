@@ -1684,6 +1684,14 @@ test("right answers that differ in an apostrophe alone are shown as one", () => 
   expect(draft?.gaps.asked).toMatchObject({ g1: { accepted: shown } });
 });
 
+/** platform/staff-interface/questions#Right answers with two dashes */
+test("a hyphen for a dash is shown as one with it, and two dashes apart", () => {
+  const written = ["1945\u20131949", "1945\u20141949"];
+  const accepted = [...written, "1945-1949"];
+  const typed = { ...COMMON, kind: "typed", answer: "text", accepted } as const;
+  expect(draftOf(stored(typed), "", EMPTY)?.accepted).toEqual(written);
+});
+
 /** platform/staff-interface/questions#Right answer written twice */
 test("right answers that count as one are saved as one", () => {
   const saved = (answer: "number" | "text", accepted: readonly string[]) =>

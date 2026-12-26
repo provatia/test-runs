@@ -51,6 +51,21 @@
         }
       }
     },
+    "item": {
+      "$type": "dimension",
+      "covered-top": {
+        "$description": "How much a host covers of the top of what scrolls the question, below which the headings of a table of statements stay in sight: none, which the player replaces with the height of its bar.",
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "zoom": {
+        "$description": "Its magnification, by which a length of the page is divided inside it: 1, which the item renderer replaces with the zoom amount the candidate's PNP document gives all content while magnification is on.",
+        "$type": "number",
+        "$value": 1
+      }
+    },
     "non-text": {
       "$description": "The non-text content a component draws in a shadow root of its own, as the canvas of a drawing interaction.",
       "zoom": {

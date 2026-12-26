@@ -1,0 +1,29 @@
+/*
+ * The ring of the part `focus` in the staff interface, where the control that
+ * the keyboard is on cannot wear it: around the positioned element of a
+ * `provatia-cover`, whose link a press anywhere in that element follows, and
+ * around the `provatia-text-frame` of a text and the buttons that change it,
+ * which wear a ring of their own.
+ */
+/* A gap past the element on each side, where the ring touches no text. */
+.provatia-cover > a::after {
+  position: absolute;
+  inset: 0 calc(-1 * var(--provatia-semantic-space-gap-small));
+  border-radius: var(--provatia-semantic-radius-control);
+  content: "";
+}
+
+.provatia-cover > a:focus-visible::after,
+.provatia-text-frame:has([role="textbox"]:focus-visible) {
+  outline: var(--provatia-semantic-size-focus-width) solid
+    var(--provatia-semantic-color-focus);
+  outline-offset: var(--provatia-semantic-size-focus-offset);
+  box-shadow: 0 0 0 var(--provatia-semantic-size-halo-default)
+    var(--provatia-semantic-color-surface-default);
+}
+
+.provatia-cover > a:focus-visible,
+.provatia-text-frame [role="textbox"]:focus-visible {
+  outline: none;
+  box-shadow: none;
+}

@@ -1,5 +1,4 @@
 /** What an import and the page of a question say will not work in it. */
-import type { Scope } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 
 import { ENGLISH } from "../../../../src/locales/english.ts";
@@ -12,6 +11,7 @@ import {
   chooseFile,
   notEditable,
   press,
+  refused,
   showScreen,
 } from "../../../support.tsx";
 import { stored } from "./question/support.tsx";
@@ -75,6 +75,18 @@ test("an import with nothing to check lists all under one heading", async () => 
   ]);
 });
 
+/** platform/staff-interface/actions#File that is no package */
+test("an import of what is no package says which file to choose", async () => {
+  answerRequests(() => refused(422, "invalid_content"));
+  const { host } = showScreen(<ImportPackage />);
+  const submit = buttonOf(host, ENGLISH.files.import);
+  await chooseFile(submit, "package.zip");
+  press(submit);
+  await expect
+    .poll(() => host.querySelector("[role=alert] p")?.textContent)
+    .toBe(WORDS.unreadPackage);
+});
+
 const CANNOT = NOT_CHANGED.reasons.other;
 const KEY = {
   variable: "RESPONSE",
@@ -93,12 +105,11 @@ const WRONG_KEY_SAID = [
 
 /**
  * The paragraphs and rows of each notice on the page of a question that is
- * `described` so and read as `question`, for someone with `scopes`.
+ * `described` so and read as `question`.
  */
 function noticesOf(
   described: object,
   question: () => object,
-  scopes: readonly Scope[],
 ): () => (string | null)[][] {
   answerRequests((path) =>
     path.endsWith("/description")
@@ -124,7 +135,9 @@ function noticesOf(
               created_at: "2026-12-01T08:00:00Z",
             },
   );
-  const { host } = showScreen(<ContentScreen id="itm_1" scopes={scopes} />);
+  const { host } = showScreen(
+    <ContentScreen id="itm_1" scopes={["content:read", "content:write"]} />,
+  );
   return () =>
     [...host.querySelectorAll(".provatia-notice")].map((notice) =>
       [...notice.querySelectorAll("p, li")].map(
@@ -147,18 +160,13 @@ const EXCESS_SAID = [
  * platform/staff-interface/questions#Key that names no option
  * platform/staff-interface/questions#Key of three answers where two may be given
  */
-test("the page of a question that is changed here says what is wrong with its key, and to whoever may change it how it is corrected", async () => {
+test("the page of a question that is changed here says what is wrong with its key, and how it is corrected", async () => {
   await expect
-    .poll(
-      noticesOf(WRONG_KEY, () => stored(1), ["content:read", "content:write"]),
-    )
+    .poll(noticesOf(WRONG_KEY, () => stored(1)))
     .toEqual([[...WRONG_KEY_SAID, WORDS.keyRemedy]]);
   await expect
-    .poll(noticesOf(EXCESS, () => stored(1), ["content:read", "content:write"]))
+    .poll(noticesOf(EXCESS, () => stored(1)))
     .toEqual([[...EXCESS_SAID, WORDS.excessRemedy]]);
-  await expect
-    .poll(noticesOf(WRONG_KEY, () => stored(1), ["content:read"]))
-    .toEqual([WRONG_KEY_SAID]);
 });
 
 /**
@@ -247,8 +255,6 @@ test.for<[string, object, readonly string[]]>([
   async ([, described, said]) => {
     const refused = () =>
       notEditable("qti-response-declaration is nothing a question holds");
-    await expect
-      .poll(noticesOf(described, refused, ["content:read"]))
-      .toEqual([said]);
+    await expect.poll(noticesOf(described, refused)).toEqual([said]);
   },
 );

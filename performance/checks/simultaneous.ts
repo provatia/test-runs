@@ -46,8 +46,10 @@ async function ended(
   const [[attempts, open, last] = []] = await query(
     `SELECT count(*),
             count(*) FILTER (WHERE attempts.state <> 'completed' OR results.result_id IS NULL),
-            extract(epoch FROM max(results.created_at))
+            extract(epoch FROM max(completions.occurred_at))
      FROM attempts LEFT JOIN results USING (tenant_id, attempt_id)
+          LEFT JOIN events AS completions
+              ON completions.resource_id = attempts.attempt_id AND completions.type = 'attempt.completed'
      WHERE attempts.candidate LIKE 'start-%'`,
   );
   const seconds = Number(last) - due;
