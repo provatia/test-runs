@@ -127,6 +127,9 @@ pub(super) struct LocatedVersion {
     /// Where it is.
     #[sqlx(flatten)]
     pub(super) location: Location,
+    /// The memory that the document takes once read, in bytes.
+    #[sqlx(try_from = "i64")]
+    pub(super) memory: u64,
     /// The document as submitted.
     pub(super) document: String,
 }
@@ -452,7 +455,7 @@ pub(super) async fn list_exported(
     let rows: Vec<ExportedRow> = sqlx::query_as(concat!(
         "SELECT v.content_id AS id, o.kind, o.qti_identifier, ",
         topic_of_object!(),
-        ", v.imported, v.version, v.root_id, v.path, v.document
+        ", v.imported, v.version, v.root_id, v.path, v.memory, v.document
          FROM content_versions v
          JOIN unnest($1::uuid[], $2::integer[]) AS listed (content_id, version) USING (content_id, version)
          JOIN content_objects o ON o.tenant_id = v.tenant_id AND o.content_id = v.content_id",
@@ -472,7 +475,7 @@ pub(super) async fn load_located(
     version: i32,
 ) -> Result<Option<LocatedVersion>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT version, root_id, path, document FROM content_versions
+        "SELECT version, root_id, path, memory, document FROM content_versions
          WHERE content_id = $1 AND version = $2",
     )
     .bind(id)
@@ -633,7 +636,7 @@ pub(super) async fn load(
         .filter(|number| *number > 0)
         .ok_or_else(missing)?;
     let stored: Option<LocatedVersion> = sqlx::query_as(
-        "SELECT v.version, v.root_id, v.path, v.document
+        "SELECT v.version, v.root_id, v.path, v.memory, v.document
          FROM content_objects o JOIN content_versions v USING (tenant_id, content_id)
          WHERE o.content_id = $1 AND o.kind = $2 AND v.version = $3",
     )

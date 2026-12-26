@@ -112,56 +112,6 @@ impl InstallationLease {
         Ok(self.begin(main, Duration::ZERO).await?.is_none())
     }
 
-    /// Waits until this instance holds the lease for the next run of its
-    /// work, which begins once `interval` has passed since the last one
-    /// ended, in whichever instance. A failure to take the lease is logged,
-    /// and it is sought again after [`RETRY_INTERVAL`].
-    async fn next_run(&self, main: &Database, interval: Duration) {
-        loop {
-            let wait = match unless_server_gone(self.begin(main, interval)).await {
-                Ok(None) => return,
-                Ok(Some(wait)) => wait,
-                Err(error) => {
-                    self.log_failure("the lease on work was not taken", &error);
-                    RETRY_INTERVAL.min(interval)
-                }
-            };
-            tokio::time::sleep(wait).await;
-        }
-    }
-
-    /// Extends the lease, which this instance holds on `main`, every
-    /// [`EXTENSION_INTERVAL`], and returns once another instance holds it. A failure to
-    /// extend it is logged.
-    async fn lost(&self, main: &Database) {
-        loop {
-            tokio::time::sleep(EXTENSION_INTERVAL).await;
-            match unless_server_gone(self.hold(main)).await {
-                Ok(true) => {}
-                Ok(false) => return,
-                Err(error) => self.log_failure("the lease on work was not extended", &error),
-            }
-        }
-    }
-
-    /// Ends the run [`InstallationLease::next_run`] began, as
-    /// [`InstallationLease::end`] does, and logs a failure to.
-    async fn end_run(&self, main: &Database) {
-        if let Err(error) = unless_server_gone(self.end(main)).await {
-            self.log_failure("the end of a run of leased work was not recorded", &error);
-        }
-    }
-
-    fn log_failure(&self, message: &str, error: &sqlx::Error) {
-        log::error(
-            message,
-            [
-                ("work", json!(self.work.name())),
-                ("error", json!(log::chain(error))),
-            ],
-        );
-    }
-
     /// Takes the lease for a run of its work, on `main`, unless a run ended
     /// less than `interval` ago or another holder's lease has not ended;
     /// `None` when it took the lease, and otherwise how long until the
@@ -224,5 +174,55 @@ impl InstallationLease {
         .await?;
         transaction.commit().await?;
         Ok(())
+    }
+
+    /// Waits until this instance holds the lease for the next run of its
+    /// work, which begins once `interval` has passed since the last one
+    /// ended, in whichever instance. A failure to take the lease is logged,
+    /// and it is sought again after [`RETRY_INTERVAL`].
+    async fn next_run(&self, main: &Database, interval: Duration) {
+        loop {
+            let wait = match unless_server_gone(self.begin(main, interval)).await {
+                Ok(None) => return,
+                Ok(Some(wait)) => wait,
+                Err(error) => {
+                    self.log_failure("the lease on work was not taken", &error);
+                    RETRY_INTERVAL.min(interval)
+                }
+            };
+            tokio::time::sleep(wait).await;
+        }
+    }
+
+    /// Extends the lease, which this instance holds on `main`, every
+    /// [`EXTENSION_INTERVAL`], and returns once another instance holds it. A failure to
+    /// extend it is logged.
+    async fn lost(&self, main: &Database) {
+        loop {
+            tokio::time::sleep(EXTENSION_INTERVAL).await;
+            match unless_server_gone(self.hold(main)).await {
+                Ok(true) => {}
+                Ok(false) => return,
+                Err(error) => self.log_failure("the lease on work was not extended", &error),
+            }
+        }
+    }
+
+    /// Ends the run [`InstallationLease::next_run`] began, as
+    /// [`InstallationLease::end`] does, and logs a failure to.
+    async fn end_run(&self, main: &Database) {
+        if let Err(error) = unless_server_gone(self.end(main)).await {
+            self.log_failure("the end of a run of leased work was not recorded", &error);
+        }
+    }
+
+    fn log_failure(&self, message: &str, error: &sqlx::Error) {
+        log::error(
+            message,
+            [
+                ("work", json!(self.work.name())),
+                ("error", json!(log::chain(error))),
+            ],
+        );
     }
 }

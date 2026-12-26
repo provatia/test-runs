@@ -9,7 +9,6 @@ use crate::database::{Database, Transaction, tenant_transaction};
 use crate::id::{AttemptId, TenantId};
 use crate::queue::{Lease, QueueTable};
 
-/// The queue of the jobs.
 pub(crate) const QUEUE: QueueTable = QueueTable {
     name: "bulk_jobs",
     id: "job_id",
@@ -18,10 +17,10 @@ pub(crate) const QUEUE: QueueTable = QueueTable {
 /// What a bulk job does.
 #[derive(Debug)]
 pub(crate) enum Job<A> {
-    /// Removes the attempts of an erasure, whose `removal` names the job,
+    /// Removes the attempts of an erasure, whose `removal_job` names the job,
     /// all previews or not as `preview` says.
     Erasure { attempts: A, preview: bool },
-    /// Removes the delivery whose `removal` names the job, with its
+    /// Removes the delivery whose `removal_job` names the job, with its
     /// attempts.
     DeliveryDeletion,
     /// Re-evaluates the completed attempts of the delivery whose

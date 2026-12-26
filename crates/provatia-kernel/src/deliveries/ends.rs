@@ -190,7 +190,7 @@ async fn apply(
     sqlx::query(
         "INSERT INTO attempt_deadlines (tenant_id, attempt_id, due_at)
          SELECT tenant_id, attempt_id, $2 FROM attempts
-         WHERE delivery_id = $1 AND state <> 'completed' AND removal IS NULL
+         WHERE delivery_id = $1 AND state <> 'completed' AND removal_job IS NULL
          ON CONFLICT (tenant_id, attempt_id)
          DO UPDATE SET due_at = excluded.due_at, claimed_until = NULL",
     )
