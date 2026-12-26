@@ -72,7 +72,7 @@ test("a read refused until later is sent again then, and is said to load meanwhi
 
   isBusy = false;
   await pass(1);
-  expect(host.textContent).toBe("read");
+  await expect.poll(() => host.textContent).toBe("read");
   expect(asked()).toHaveLength(2);
 });
 
@@ -85,7 +85,9 @@ test("a read refused for 30 seconds is said to have failed, with the button that
   expect(host.textContent).toBe(ENGLISH.fetching);
 
   await pass(1);
-  expect(host.textContent).toContain(ENGLISH.problems.temporarily_unavailable);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(ENGLISH.problems.temporarily_unavailable);
   expect(host.textContent).toContain(ENGLISH.retry);
   expect(asked()).toHaveLength(2);
 });

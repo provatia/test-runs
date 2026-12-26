@@ -97,10 +97,11 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await check();
       await press(words.whichTest);
       await hands.type(words.findTest, mark);
-      // The screen is checked with what was found, not with every test.
-      await expect(
-        main.getByRole("listitem").filter({ hasNotText: mark }),
-      ).toHaveCount(0);
+      // The screen is checked with what was found, not with every test, nor
+      // before any is there.
+      const tests = main.getByRole("listitem");
+      await expect(tests.filter({ hasText: mark }).first()).toBeVisible();
+      await expect(tests.filter({ hasNotText: mark })).toHaveCount(0);
       await check();
       await press(`${mark} Mars examination`);
       await press(words.whom);
