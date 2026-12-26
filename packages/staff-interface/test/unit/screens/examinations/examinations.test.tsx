@@ -75,14 +75,27 @@ test("whoever may only read examinations is led to none that somebody else finis
 /**
  * platform/staff-interface/examinations#Practice test open for months in the list
  * platform/staff-interface/examinations#Practice test published while it is open
+ * platform/staff-interface/examinations#Examination published for now
  */
 test.for([
-  { entered: true, may: "share them", leads: WORDS.results },
-  { entered: false, may: "share them", leads: WORDS.shareCodes },
-  { entered: false, may: "read the results", leads: WORDS.results },
+  {
+    entered: true,
+    may: "share codes",
+    leads: [WORDS.openInvigilation, WORDS.results],
+  },
+  {
+    entered: false,
+    may: "share codes",
+    leads: [WORDS.shareCodes, WORDS.shareCodes],
+  },
+  {
+    entered: false,
+    may: "read results",
+    leads: [WORDS.openInvigilation, WORDS.results],
+  },
 ] as const)(
-  "an open examination whose candidates enter alone stands after those that need someone, and leads whoever may $may to $leads where one has entered: $entered",
-  async ({ entered, may, leads }) => {
+  "an open examination whose candidates enter alone stands after one with an invigilator, and whoever may $may is led to $leads where someone has entered: $entered",
+  async ({ entered, may, leads: [ofInvigilated, ofAlone] }) => {
     answerRequests((path) => ({
       data: path.includes("state=published")
         ? [
@@ -91,7 +104,10 @@ test.for([
               admitted_by: "automatic",
               codes_used: entered,
             },
-            running("in a room", "2026-01-02T08:00:00Z", 0),
+            {
+              ...running("in a room", "2026-01-02T08:00:00Z", 0),
+              codes_used: entered,
+            },
           ]
         : [],
     }));
@@ -100,7 +116,7 @@ test.for([
         scopes={[
           "invigilation:read",
           "results:read",
-          ...(may === "share them" ? (["entries:write"] as const) : []),
+          ...(may === "share codes" ? (["entries:write"] as const) : []),
         ]}
       />,
     );
@@ -111,8 +127,8 @@ test.for([
     await expect
       .poll(() => [...new Set(links())])
       .toEqual([
-        WORDS.ofExamination(WORDS.openInvigilation, "in a room"),
-        WORDS.ofExamination(leads, "practice"),
+        WORDS.ofExamination(ofInvigilated, "in a room"),
+        WORDS.ofExamination(ofAlone, "practice"),
       ]);
   },
 );
