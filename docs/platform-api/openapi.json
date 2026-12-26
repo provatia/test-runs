@@ -25501,8 +25501,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The languages of the interface, as BCP 47 tags, the first the player\nhas being the one it shows.",
-            "maxItems": 20
+            "description": "The languages of the interface, as BCP 47 tags, the first the player\nhas being the one it shows. A change states at most 20, and a PNP\ndocument may name more."
           },
           "more_time": {
             "$ref": "#/components/schemas/MoreTime",
@@ -36680,8 +36679,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The languages of the interface, as BCP 47 tags, the first the player\nhas being the one it shows.",
-            "maxItems": 20
+            "description": "The languages of the interface, as BCP 47 tags, the first the player\nhas being the one it shows. A change states at most 20, and a PNP\ndocument may name more."
           },
           "more_time": {
             "oneOf": [

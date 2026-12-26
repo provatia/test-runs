@@ -353,25 +353,21 @@ pub(crate) async fn held_scopes(
 }
 
 /// The refusal of `actor`, of the organisation `organization`, for lacking
-/// `scope`, once its audit record, `access.refused` naming the scope, is
-/// written in a transaction of its own, since the request changes nothing;
-/// the database's error when it cannot be.
+/// `scope`, once the trail holds its audit record, `access.refused` naming the
+/// scope, written in a transaction of its own, since the request changes
+/// nothing; the database's error when it cannot be.
 async fn missing_scope(
     pool: &PgPool,
     organization: OrganizationId,
     actor: Actor,
     scope: Scope,
 ) -> ApiError {
+    let record = AuditRecord::new("access.refused", &scope);
     let recorded = async {
         let mut transaction = organization_transaction(pool, organization).await?;
-        records::write(
-            &mut transaction,
-            organization,
-            actor,
-            &[AuditRecord::new("access.refused", &scope)],
-            &[],
-        )
-        .await?;
+        if !records::is_recorded_already(&mut transaction, actor, &record).await? {
+            records::write(&mut transaction, organization, actor, &[record], &[]).await?;
+        }
         transaction.commit().await
     }
     .await;

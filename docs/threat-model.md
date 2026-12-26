@@ -420,7 +420,8 @@ Who did what is hidden or lost, or a record discloses what it is of.
 | An intervention the kernel carried out leaves no record when its answer is lost | `specs/platform/audit` "Change and record together" |
 | Content enters the item bank, and no record says who brought it, when the answer to its import is lost | `specs/platform/audit` "Imports, assemblies, and outcomes recorded first" |
 | Access codes are read, or everything held about a candidate is taken out, and no record says by whom | `specs/platform/audit` "Disclosures recorded" |
-| Requests beyond a client's scopes go unnoticed | `specs/platform/audit` "Sign-ins and refusals recorded" |
+| Requests beyond a client's scopes go unnoticed | `specs/platform/audit` "Refusals for a missing scope recorded" |
+| A client that repeats a request beyond its scopes buries the audit trail under its refusals | `specs/platform/audit` "Refusals for a missing scope recorded" |
 | The audit trail names a candidate, or holds an access code, a mark, or content | `specs/platform/audit` "Audit records hold no secret and no name" |
 | An event names a candidate, or holds an access code, a token, a mark, or a text someone wrote | `specs/platform/events` "Events hold no secret and no name" |
 | The log holds an access code, a token, or a candidate's name or reference | `specs/platform/operations` "Log contents" |

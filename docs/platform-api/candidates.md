@@ -72,7 +72,7 @@ change "$PROVATIA_PLATFORM_URL/v1/candidate-records/$(jq --raw-output '.id' <<<"
 |---|---|
 | `more_time` | `multiplier`, `minutes`, or `unlimited` as its `kind`, for every maximum time of a test; absent for none |
 | `breaks` | Whether the candidate may take breaks, for as long as the examination's `break_minutes` allow |
-| `interface_languages` | The languages of the interface, of which the player shows the first it has |
+| `interface_languages` | The languages of the interface, of which the player shows the first it has; at most 20 in a change, though a document may name more |
 | `active`, `offered` | The supports that are on from the start, and those the candidate may turn on, each in one of the two. `text-appearance` takes a `font_size` in points, `magnification` a `zoom`, and `keyword-translation` and `sign-language` a `language` |
 
 `glossary-on-screen`, `keyword-translation`, `captions`, `transcript`, and `sign-language` show only where a question holds content for them.

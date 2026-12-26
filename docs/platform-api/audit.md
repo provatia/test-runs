@@ -1,6 +1,6 @@
 # Audit trail
 
-How a client reads the audit trail, which `specs/platform/audit` requires: a record of each change to the organisation's data, made with a staff session, a platform credential, or the operator's command, in the transaction of the change, and of each sign-in and each request refused for a missing scope. [What is recorded](#what-is-recorded) lists them.
+How a client reads the audit trail, which `specs/platform/audit` requires: a record of each change to the organisation's data, made with a staff session, a platform credential, or the operator's command, in the transaction of the change, of each sign-in, and of requests refused for a missing scope. [What is recorded](#what-is-recorded) lists them.
 
 ## Reading the trail
 
@@ -53,7 +53,7 @@ Every change to an organisation's data writes its audit record and its events in
 | Staff member, by an administrator or a command | `staff.create`, `staff.update`, `staff.change_email_address`, `staff.reset`, `staff.deactivate`, `staff.activate`, `staff.remove_name` | |
 | Staff member, by themselves | `staff.sign_in`, `staff.sign_out`, `staff.set_password`, `staff.change_password`, `staff.start_enrollment`, `staff.enroll`, `staff.set_locale`, `staff.confirm`, and `staff.end_session`, whose resource is the staff session, for each one ended from another | |
 | Sign-in, change of one's own password, or [confirmation](staff.md#confirming-who-one-is), with a wrong password or code; the first refused in each period of refused [sign-ins](staff.md#sign-in) | `staff.sign_in_failed`; `staff.sign_in_refused` | |
-| Request without its scope, which is the resource | `access.refused` | |
+| Request without its scope, which is the resource | `access.refused`, which stands an hour for that scope and that actor | |
 | Platform credential | `platform_credential.issue`, `platform_credential.revoke` | |
 | Package imported | `content.import` | `content.versioned` for each content object |
 | Test assembled, revised, or made from a template | `content.assemble` | `content.versioned` |

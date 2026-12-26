@@ -149,9 +149,10 @@ pub(crate) struct AccessNeeds {
     /// Whether the candidate may take breaks.
     pub(crate) breaks: bool,
     /// The languages of the interface, as BCP 47 tags, the first the player
-    /// has being the one it shows.
+    /// has being the one it shows. A change states at most 20, and a PNP
+    /// document may name more.
     #[serde(serialize_with = "tags")]
-    #[schema(value_type = Vec<String>, max_items = 20)]
+    #[schema(value_type = Vec<String>)]
     pub(crate) interface_languages: Vec<Language>,
     /// The supports that are on from the start, none of them among those
     /// offered.

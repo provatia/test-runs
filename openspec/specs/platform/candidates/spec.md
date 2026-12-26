@@ -87,6 +87,10 @@ A change of the access needs ("Changes by merge patch" of `specs/services/api-co
 - **WHEN** a candidate record holds a PNP document that prohibits `captions`, gives `text-appearance` a `font-color` and a `font-size` of 18, and names medical equipment, and an invigilator changes the size to 24
 - **THEN** the document gives 24 points, still prohibits `captions`, and keeps the colour and the equipment
 
+#### Scenario: More languages than a change states
+- **WHEN** a candidate record's PNP document names 22 languages of the interface, of which a change states at most 20, and an invigilator gives the candidate breaks
+- **THEN** the candidate record has the breaks and the 22 languages
+
 #### Scenario: Needs unchanged
 - **WHEN** an invigilator states the access needs a candidate record already has
 - **THEN** its PNP document stays as it was written, character by character, and no change is recorded
