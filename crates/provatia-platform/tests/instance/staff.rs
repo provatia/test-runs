@@ -291,6 +291,33 @@ impl Instance {
             .await
     }
 
+    /// The answer to a request of `method`, which replaces a score, to `path`
+    /// with the staff session `session` and the JSON `body`, with
+    /// `If-Match: tag` when `tag` is given.
+    pub(crate) async fn replace_score(
+        &self,
+        (method, path): (Method, &str),
+        session: &str,
+        tag: Option<&str>,
+        body: &Value,
+    ) -> Answer {
+        let mut request = self.with_session(method, path, session).json(body);
+        if let Some(tag) = tag {
+            request = request.header(IF_MATCH, tag);
+        }
+        request.send_checked().await
+    }
+
+    /// The answer to the correction `body` of a score of `response` with the
+    /// staff session `session`, made on its marks as they are read now.
+    pub(crate) async fn correct(&self, response: &str, session: &str, body: &Value) -> Answer {
+        let response = format!("/v1/responses/{response}");
+        let tag = self.tag_of(&format!("{response}/marks"), session).await;
+        let corrections = format!("{response}/corrections");
+        self.replace_score((Method::POST, &corrections), session, tag.as_deref(), body)
+            .await
+    }
+
     /// The answer to the signature of the report of `examination`, or of its
     /// room `room`, with the staff session `session`, as a `GET` of it with
     /// the session reads it now.

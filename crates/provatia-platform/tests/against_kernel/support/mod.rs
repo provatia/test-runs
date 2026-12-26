@@ -36,11 +36,12 @@ use uuid::Uuid;
 use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked, kernel_at};
 
 pub(crate) use packages::{
-    SUBJECTS_TAKEN, adaptive_package, chosen_subjects, essay_package, examination_package,
-    numbered_package, package_of, second_stage_package, section_scores, sectioned, timed_package,
-    with_document, with_test, with_test_parts,
+    SUBJECTS_TAKEN, adaptive_package, chosen_subjects, essay_package, essay_worth,
+    examination_package, numbered_package, package_of, planets_with_solutions,
+    second_stage_package, section_scores, sectioned, timed_package, with_document, with_test,
+    with_test_parts,
 };
-pub(crate) use preview_attempt::{PreviewAttempt, respond, respond_to_each, title};
+pub(crate) use preview_attempt::{PreviewAttempt, item_identifier, respond, respond_to_each};
 pub(crate) use published::Published;
 
 /// The assessment platform's executable.
@@ -201,6 +202,18 @@ pub(crate) async fn work_due(instance: &Instance, kind: &str) {
     .execute(&instance.database.pool)
     .await
     .expect("the work is due");
+}
+
+/// Runs the statements by which `docs/operating.md`, "One database alone", has
+/// the platform send a kernel that was restored alone the scores it lacks.
+pub(crate) async fn send_lacking_scores(instance: &Instance) {
+    let guide = include_str!("../../../../../docs/operating.md");
+    let (_, statements) = guide.split_once("```sql\n").expect("the statements");
+    let (statements, _) = statements.split_once("```").expect("their end");
+    sqlx::raw_sql(statements)
+        .execute(&instance.database.pool)
+        .await
+        .expect("the scores are due");
 }
 
 /// Has the queue do the work `kind` of every organisation, and returns once

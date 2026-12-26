@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use provatia_authoring::templates::TEMPLATES;
+use provatia_authoring::templates::{AnswerPoints, TEMPLATES};
 use provatia_kernel_testing::{IssuedCredential, move_to_item};
 use provatia_platform::access::Role;
 use provatia_qti::{AssessmentTest, SectionMember, TestPartSection};
@@ -18,13 +18,20 @@ use crate::exchanged_questions::exchange;
 use crate::instance::{Answer, Instance, SendChecked};
 use crate::kinds_of_question::stored;
 use crate::pass_marks::{scored_package, values};
-use crate::questions::{created, recorded};
+use crate::questions::{create, created, recorded};
 use crate::release_at_completion::started;
 use crate::support::questions_of_each_kind::question;
 use crate::support::{
     PreviewAttempt, Published, SCOPES, end, examination_members, examination_of, import_package,
     open_window, organization_of, publish, respond, respond_to_each, signed_in, within,
 };
+
+/// The template of a section whose options give 1 to 5 points, TKP, beside two
+/// of one right option.
+const CIVIL: &str = "civil-service-basic-competence";
+
+/// The template of sections whose wrong answers take a point away.
+const COSTING: &str = "graduate-entry-academic-potential-and-english";
 
 /// The template whose scores are standardised over the cohort, one for each
 /// of its seven subtests.
@@ -37,6 +44,12 @@ pub(crate) const WITH_PAGES: &str = "scholarship-scholastic-aptitude";
 /// questions `item`, which gives a point, fills as often as the section asks
 /// for points, or has places.
 pub(crate) fn filled(template: &str, item: &str) -> Value {
+    filled_by(template, |_| (item, 1.0))
+}
+
+/// The same with the question that `fitting` names for what an answer in a
+/// section gives, and the points of that question.
+fn filled_by<'a>(template: &str, fitting: impl Fn(AnswerPoints) -> (&'a str, f64)) -> Value {
     let template = TEMPLATES
         .iter()
         .find(|held| held.summary.id.as_str() == template);
@@ -44,10 +57,14 @@ pub(crate) fn filled(template: &str, item: &str) -> Value {
     let sections = parts.iter().flat_map(|part| &part.sections);
     let sections = sections.filter(|section| section.question_count > 0);
     let sections = sections.map(|section| {
-        // The templates filled here ask for whole points.
-        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let (item, points) = fitting(section.answer_points);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the templates filled here ask for whole points"
+        )]
         let count = match section.places.len() {
-            0 => section.points as usize,
+            0 => (section.points / points) as usize,
             places => places,
         };
         json!({
@@ -56,6 +73,43 @@ pub(crate) fn filled(template: &str, item: &str) -> Value {
         })
     });
     json!({ "title": "Tryout", "sections": sections.collect::<Vec<_>>() })
+}
+
+/// A question of the item bank whose five options give 1 to 5 points, as
+/// those about an attitude do.
+async fn attitude(instance: &Instance, session: &str) -> String {
+    let options = ["A", "B", "C", "D", "E"].iter().zip(1..);
+    let options = options.map(|(id, points)| json!({ "id": id, "text": id, "points": points }));
+    let stated = json!({ "options": options.collect::<Vec<_>>(), "right": "E" });
+    stored_question(instance, session, "attitude", &stated).await
+}
+
+/// A question of the item bank whose right option gives 4 points, and whose
+/// wrong ones take one away.
+async fn costing(instance: &Instance, session: &str) -> String {
+    let options = ["A", "B"].map(|id| json!({ "id": id, "text": id }));
+    let stated = json!({ "options": options, "right": "A", "points": 4, "wrong_costs": 1 });
+    stored_question(instance, session, "costing", &stated).await
+}
+
+/// Has the rules of the item at `path` of `package` multiply the point that a
+/// right answer gives, so that they do not show what an answer gives.
+pub(crate) fn multiply(package: &mut [(String, Vec<u8>)], path: &str) {
+    let item = package.iter_mut().find(|(of, _)| of == path);
+    let (_, item) = item.expect("the item");
+    let document = String::from_utf8(item.clone()).expect("a document");
+    let one = r#"<qti-base-value base-type="float">1</qti-base-value>"#;
+    assert!(document.contains(one), "{document}");
+    let product = format!("<qti-product>{one}</qti-product>");
+    *item = document.replace(one, &product).into_bytes();
+}
+
+/// The question of one answer that states `answers`, in the item bank under
+/// the idempotency key `key`.
+async fn stored_question(instance: &Instance, session: &str, key: &str, answers: &Value) -> String {
+    let answer = create(instance, session, &question("one_answer", answers), key).await;
+    let stored = answer.json_with(StatusCode::CREATED);
+    stored["id"].as_str().expect("an identifier").to_owned()
 }
 
 /// The questions of the section `section` of `stated`, as [`filled`] states
@@ -390,30 +444,81 @@ async fn each_organization_has_a_page_of_instructions_of_its_own_which_comes_bac
     assert_ne!(&pages_after, pages_before);
 }
 
+/// Fails unless `answer` refuses `stated`, a test made from a template, for
+/// `place` of the questions of the section that `told` names, or of TWK, with
+/// a detail that holds `told`.
+fn assert_refused_at(answer: &Answer, stated: &Value, place: &str, told: &str) {
+    assert_eq!(
+        answer.status(),
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        answer.text()
+    );
+    let problem: Value = answer.json();
+    let errors = problem["errors"].as_array().expect("the invalid fields");
+    let [error] = errors.as_slice() else {
+        panic!("one field is refused: {problem}");
+    };
+    let refused = ["TKP", "VERBAL", "LISTENING1"].into_iter();
+    let refused = refused.fold("TWK", |named, section| {
+        if told.contains(section) {
+            section
+        } else {
+            named
+        }
+    });
+    let sections = stated["sections"].as_array().expect("the sections");
+    let section = sections
+        .iter()
+        .position(|section| section["qti_identifier"] == refused)
+        .expect("the section");
+    let field = format!("/sections/{section}/questions{place}");
+    assert_eq!(error["field"], field, "{problem}");
+    let detail = error["detail"].as_str().expect("a detail");
+    assert!(detail.contains(told), "{detail}");
+}
+
 /// platform/test-templates#Question missing
 /// platform/test-templates#Question of other points
+/// platform/test-templates#Attitude asked with one right option
+/// platform/test-templates#Wrong answer that costs nothing
+/// platform/test-templates#Cost in a section without one
 #[tokio::test]
 async fn what_does_not_give_the_points_asked_for_is_refused_by_its_place() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
-    let package = scored_package(&[(1, "A"), (2, "A"), (5, "A")]);
+    let package = scored_package(&[(1, "A"), (2, "A"), (5, "A"), (4, "A")]);
     let items = imported_items(&instance, &session, &package).await;
     let planets = provatia_service_testing::content::files();
     let planets = imported_items(&instance, &session, &planets).await;
-    let set = json!({ "title": "Ratios", "items": [{ "item": items[0] }, { "item": planets[0] }] });
-    let set = instance.post("/v1/question-sets", &session, &set).await;
-    let set = set.json_with(StatusCode::CREATED);
+    let attitude = attitude(&instance, &session).await;
+    let costing = costing(&instance, &session).await;
+    let set_with = async |second: &str| {
+        let set = json!({ "title": "Ratios", "items": [{ "item": items[0] }, { "item": second }] });
+        let set = instance.post("/v1/question-sets", &session, &set).await;
+        set.json_with(StatusCode::CREATED)
+    };
+    let set = set_with(&planets[0]).await;
+    let set_that_costs = set_with(&costing).await;
     let tests = async || instance.read("/v1/content?kind=test", &session).await["data"].clone();
     let before = tests().await;
-    let civil = "civil-service-basic-competence";
     let staged = "academic-english-in-stages";
+    let fitting = |asks: AnswerPoints| match asks.least {
+        1.0.. => (attitude.as_str(), 5.0),
+        ..0.0 => (costing.as_str(), 4.0),
+        _ => (items[0].as_str(), 1.0),
+    };
     // `stated` for the first section, TWK.
     let with_first = |stated: Vec<Value>| {
-        let mut request = filled(civil, &items[0]);
+        let mut request = filled_by(CIVIL, fitting);
         *questions(&mut request, "TWK") = Value::Array(stated);
-        (civil, request)
+        (CIVIL, request)
     };
-    let mut third = filled(staged, &items[0]);
-    questions(&mut third, "LISTENING1")[2] = json!({ "item": items[1] });
+    // `item` as the second or the third question of a section.
+    let with = |template, section: &str, place: usize, item: &str| {
+        let mut request = filled_by(template, fitting);
+        questions(&mut request, section)[place] = json!({ "item": item });
+        (template, request)
+    };
 
     for ((template, stated), place, told) in [
         (
@@ -440,39 +545,68 @@ async fn what_does_not_give_the_points_asked_for_is_refused_by_its_place() {
             "",
         ),
         (
-            (staged, third),
+            with(staged, "LISTENING1", 2, &items[1]),
             "/2",
             "1 points, as place 3 of LISTENING1 asks, and gives 2",
         ),
+        (
+            with(CIVIL, "TKP", 1, &items[2]),
+            "/1",
+            "1 to 5 points for one answer, as TKP asks, and gives 0 to 5 points",
+        ),
+        (
+            with(COSTING, "VERBAL", 1, &items[3]),
+            "/1",
+            "-1 to 4 points for one answer, as VERBAL asks, and gives 0 to 4 points",
+        ),
+        (
+            with_first(vec![json!({ "question_set": set_that_costs["id"] })]),
+            "/0",
+            "as TWK asks, and its /items/1 gives -1 to 4 points",
+        ),
     ] {
         let answer = ask(&instance, &session, template, &stated).await;
-        assert_eq!(
-            answer.status(),
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "{}",
-            answer.text()
-        );
-        let problem: Value = answer.json();
-        let errors = problem["errors"].as_array().expect("the invalid fields");
-        let [error] = errors.as_slice() else {
-            panic!("one field is refused: {problem}");
-        };
-        let refused = if template == civil {
-            "TWK"
-        } else {
-            "LISTENING1"
-        };
-        let sections = stated["sections"].as_array().expect("the sections");
-        let section = sections
-            .iter()
-            .position(|section| section["qti_identifier"] == refused)
-            .expect("the section");
-        let field = format!("/sections/{section}/questions{place}");
-        assert_eq!(error["field"], field, "{problem}");
-        let detail = error["detail"].as_str().expect("a detail");
-        assert!(detail.contains(told), "{detail}");
+        assert_refused_at(&answer, &stated, place, told);
     }
     assert_eq!(tests().await, before);
+}
+
+/// platform/test-templates#Question whose scoring is not shown
+/// platform/item-bank#Options of 1 to 5 points
+#[tokio::test]
+async fn questions_that_score_as_the_sections_do_fill_them_and_one_that_shows_nothing_does() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let mut package = scored_package(&[(1, "A"), (1, "A")]);
+    multiply(&mut package, "items/q1.xml");
+    let items = imported_items(&instance, &session, &package).await;
+    let attitude = attitude(&instance, &session).await;
+    let costing = costing(&instance, &session).await;
+    let fitting = |asks: AnswerPoints| match asks.least {
+        1.0.. => (attitude.as_str(), 5.0),
+        ..0.0 => (costing.as_str(), 4.0),
+        _ => (items[1].as_str(), 1.0),
+    };
+
+    for template in [CIVIL, COSTING] {
+        made(&instance, &session, template, &filled_by(template, fitting)).await;
+    }
+
+    let set = json!({ "title": "Work", "items": [{ "item": attitude }, { "item": costing }] });
+    let set = instance.post("/v1/question-sets", &session, &set).await;
+    let set = set.json_with(StatusCode::CREATED);
+    let answer_points = async |id: &str| {
+        let listed = instance
+            .read(&format!("/v1/content?ids={id}"), &session)
+            .await;
+        listed["data"][0]["answer_points"].clone()
+    };
+    let options = json!({ "least": 1.0, "most": 5.0 });
+    assert_eq!(answer_points(&attitude).await, json!([options]));
+    assert_eq!(answer_points(&items[1]).await, Value::Null);
+    assert_eq!(
+        answer_points(set["id"].as_str().expect("a set")).await,
+        json!([options, { "least": -1.0, "most": 4.0 }])
+    );
 }
 
 /// platform/test-templates#Later version of a question
@@ -566,14 +700,14 @@ async fn a_coordinators_examination_holds_the_cohort_scores_of_its_tests_templat
         .staff_session(organization, "dewi@example.org", &[Role::Coordinator])
         .await;
     let items = imported_items(&instance, &author, &scored_package(&[(1, "A")])).await;
-    let tests = [
-        SEVEN,
-        "indonesian-proficiency",
-        "civil-service-basic-competence",
-    ];
+    let attitude = attitude(&instance, &author).await;
+    let fitting = |asks: AnswerPoints| match asks.least {
+        0.0 => (items[0].as_str(), 1.0),
+        _ => (attitude.as_str(), 5.0),
+    };
     let mut made_of = Vec::new();
-    for template in tests {
-        let mut stated = filled(template, &items[0]);
+    for template in [SEVEN, "indonesian-proficiency", CIVIL] {
+        let mut stated = filled_by(template, fitting);
         stated["title"] = json!(template);
         made_of.push(made(&instance, &author, template, &stated).await);
     }

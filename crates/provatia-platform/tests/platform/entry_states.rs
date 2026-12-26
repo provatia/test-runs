@@ -14,7 +14,9 @@ use reqwest::header::AUTHORIZATION;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
 
+use crate::instance::waiting::told_of;
 use crate::instance::{Answer, Instance, SendChecked, wait_for_locks};
 use crate::support::{KERNEL, published_entries, rank_by_scores};
 
@@ -154,28 +156,19 @@ fn told_refused() -> Value {
     })
 }
 
-/// The code of the conflict `answer` refuses with.
-pub(crate) fn conflict(answer: &Answer) -> String {
-    assert_eq!(answer.status(), StatusCode::CONFLICT, "{}", answer.text());
-    answer.json::<Value>()["code"]
-        .as_str()
-        .expect("a code")
-        .to_owned()
-}
-
 /// platform/admission#Identity not confirmed
 /// platform/admission#Refused before any attempt
 #[tokio::test]
 async fn a_refused_entry_is_reported_to_the_request_that_waits_and_enters_again() {
     let room = Room::new().await;
     let token = room.waits().await;
-    let waiting = room.follow(&token, "?seen=waiting&wait=30");
-    let refusing = async {
-        tokio::time::sleep(Duration::from_millis(500)).await;
-        room.act("refusal").await
-    };
 
-    let (reported, refused) = tokio::join!(waiting, refusing);
+    let (reported, refused) = told_of(
+        &room.instance.database.pool,
+        room.follow(&token, "?seen=waiting&wait=30"),
+        room.act("refusal"),
+    )
+    .await;
 
     assert_eq!(refused.status(), StatusCode::OK);
     assert_eq!(refused.json::<Value>()["state"], "refused");
@@ -277,7 +270,7 @@ async fn an_entry_that_is_not_waiting_is_neither_admitted_nor_refused() {
             .bearer_auth(secret)
             .send_checked()
             .await;
-        assert_eq!(conflict(&refused), "entry_not_waiting", "{action}");
+        assert_eq!(refused.conflict(), "entry_not_waiting", "{action}");
     }
     assert_eq!(
         room.recorded("entry.refuse", "entry.refused").await,
@@ -382,7 +375,7 @@ async fn a_withdrawn_entry_is_listed_so_and_its_access_code_is_refused_as_withdr
     let listed = read("entries?state=withdrawn").await;
     assert_eq!(listed["data"][0]["id"], room.entry.to_string());
     assert_eq!(read("access-codes").await, json!({ "data": [] }));
-    assert_eq!(conflict(&room.enter().await), "entry_withdrawn");
+    assert_eq!(room.enter().await.conflict(), "entry_withdrawn");
     assert_eq!(
         room.recorded("entry.withdraw", "entry.withdrawn").await,
         (1, vec!["withdrawn".to_owned()])
@@ -444,7 +437,12 @@ async fn an_entry_stays_where_the_test_it_would_move_to_cannot_be_read() {
         .post(
             &room.path("move"),
             &room.session,
-            &json!({ "examination": other, "reason": "Taken ill, 09:20" }),
+            &json!({
+                "examination": other,
+                "reason": "Taken ill, 09:20",
+                "attempt": null,
+                "attempt_open": false,
+            }),
         )
         .await;
 
@@ -482,6 +480,8 @@ async fn a_move_ends_the_entry_token_that_reads_the_entry() {
             &json!({
                 "examination": make_up,
                 "reason": "Taken ill, 09:20",
+                "attempt": "att_01m92pkxv0e2gsdxbq5m1vj0hw",
+                "attempt_open": false,
             }),
         )
         .await;
@@ -506,7 +506,7 @@ async fn a_reinstated_entry_is_absent_and_its_access_code_is_accepted_again() {
         let reinstated = room.act("reinstatement").await;
         let repeated = room.act("reinstatement").await;
 
-        assert_eq!(conflict(&while_withdrawn), "entry_withdrawn");
+        assert_eq!(while_withdrawn.conflict(), "entry_withdrawn");
         assert_eq!(reinstated.status(), StatusCode::OK);
         assert_eq!(reinstated.json::<Value>()["state"], "absent");
         assert_eq!(repeated.json::<Value>()["state"], "absent");
@@ -548,7 +548,7 @@ async fn an_entry_of_a_published_examination_is_not_deleted() {
         )
         .await;
 
-    assert_eq!(conflict(&refused), "examination_published");
+    assert_eq!(refused.conflict(), "examination_published");
     assert_eq!(room.enter().await.status(), StatusCode::CREATED);
 }
 
@@ -562,7 +562,7 @@ async fn a_waiting_entry_is_withdrawn_only_once_it_is_refused() {
     room.act("refusal").await;
     let refused = room.act("withdrawal").await;
 
-    assert_eq!(conflict(&waiting), "entry_waiting");
+    assert_eq!(waiting.conflict(), "entry_waiting");
     assert_eq!(refused.status(), StatusCode::OK);
 }
 
@@ -576,8 +576,8 @@ async fn an_entry_whose_attempt_is_open_is_not_withdrawn() {
     room.waits().await;
     let waiting = room.act("withdrawal").await;
 
-    assert_eq!(conflict(&admitted), "attempt_open");
-    assert_eq!(conflict(&waiting), "attempt_open");
+    assert_eq!(admitted.conflict(), "attempt_open");
+    assert_eq!(waiting.conflict(), "attempt_open");
     assert_eq!(
         room.recorded("entry.withdraw", "entry.withdrawn").await,
         (0, Vec::new())
@@ -617,7 +617,7 @@ async fn an_entry_whose_candidate_starts_as_it_is_withdrawn_is_not_withdrawn() {
 
     let refused = while_starting(&room, room.act("withdrawal")).await;
 
-    assert_eq!(conflict(&refused), "attempt_open");
+    assert_eq!(refused.conflict(), "attempt_open");
 }
 
 /// platform/admission#Waiting for admission
@@ -626,18 +626,16 @@ async fn a_withdrawal_answers_the_request_that_follows_the_entry() {
     let room = Room::new().await;
     let token = room.waits().await;
     assert_eq!(room.act("admission").await.status(), StatusCode::OK);
-    let started = Instant::now();
-    let withdrawing = async {
-        // Nothing the test reads says that the request waits.
-        tokio::time::sleep(Duration::from_millis(500)).await;
-        room.act("withdrawal").await
-    };
 
-    let (followed, _) = tokio::join!(room.follow(&token, "?seen=admitted&wait=30"), withdrawing);
+    let (followed, _) = told_of(
+        &room.instance.database.pool,
+        room.follow(&token, "?seen=admitted&wait=30"),
+        room.act("withdrawal"),
+    )
+    .await;
 
     assert_eq!(followed.status(), StatusCode::OK, "{}", followed.text());
     assert_eq!(followed.json::<Value>(), told_refused());
-    assert!(started.elapsed() < Duration::from_secs(15));
 }
 
 /// platform/admission#Close during the wait
@@ -751,7 +749,7 @@ async fn an_entry_without_an_open_attempt_is_not_intervened_in() {
 
     for action in ["suspension", "resumption", "termination"] {
         let refused = room.act(action).await;
-        assert_eq!(conflict(&refused), "no_open_attempt", "{action}");
+        assert_eq!(refused.conflict(), "no_open_attempt", "{action}");
     }
     let (audited, _) = room.recorded("attempt.suspend", "attempt.suspended").await;
     assert_eq!(audited, 0);
@@ -777,7 +775,7 @@ async fn an_admitted_entry_whose_candidate_has_not_started_is_withdrawn_and_star
     assert_eq!(start.status(), StatusCode::UNAUTHORIZED);
     let told: Value = room.follow(&token, "").await.json();
     assert_eq!(told, told_refused());
-    assert_eq!(conflict(&room.enter().await), "entry_withdrawn");
+    assert_eq!(room.enter().await.conflict(), "entry_withdrawn");
 }
 
 /// The entries are numbered from the highest score down: the first is
@@ -918,4 +916,73 @@ async fn an_intervention_in_an_entry_erased_meanwhile_is_refused_as_in_no_entry(
 
     let refused = suspended.json_with(StatusCode::NOT_FOUND);
     assert_eq!(refused["code"], "not_found");
+}
+
+/// A request that waited for another about the same entry stands after it in
+/// the entry's record, as it came to pass.
+///
+/// platform/invigilation#Reconstructing a disputed attempt
+#[tokio::test]
+async fn what_waited_for_another_request_is_recorded_when_it_was_done() {
+    let room = Room::new().await;
+    let pool = &room.instance.database.pool;
+    let other: ExaminationId = sqlx::query_scalar(
+        "INSERT INTO examinations
+             (organization_id, examination_id, title, test_id, test_version, opens_at, closes_at,
+              attempt_limit, markers, candidates_read, state, context_values)
+         SELECT organization_id, gen_random_uuid(), 'Planets, make-up', test_id, test_version,
+                opens_at, closes_at, attempt_limit, markers, candidates_read, 'draft', '{}'
+         FROM examinations RETURNING examination_id",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("a make-up examination");
+    room.waits().await;
+    let session = room
+        .instance
+        .staff_session(room.organization, "dewi@example.org", &[Role::Coordinator])
+        .await;
+    let because = json!({ "reason": "Power cut in Lab 2" });
+    let moved = json!({
+        "reason": "Power cut in Lab 2",
+        "examination": other,
+        "attempt": null,
+        "attempt_open": false,
+    });
+
+    let mut done = Vec::new();
+    for (action, body, kind) in [
+        ("refusal", None, "entry.refused"),
+        ("withdrawal", Some(&because), "entry.withdrawn"),
+        ("reinstatement", Some(&because), "entry.reinstated"),
+        ("move", Some(&moved), "entry.moved"),
+    ] {
+        let mut earlier = pool.begin().await.expect("a transaction");
+        sqlx::query("SELECT FROM entries FOR UPDATE")
+            .execute(&mut *earlier)
+            .await
+            .expect("another request holds the entry");
+        let path = room.path(action);
+        let (answer, ended) = tokio::join!(room.instance.post(&path, &session, body), async {
+            wait_for_locks(pool, 1).await;
+            let ended = database_now(pool).await;
+            earlier.commit().await.expect("the other request ends");
+            ended
+        });
+        assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+        done.push((kind, ended));
+    }
+
+    let record = room.instance.read(&room.path("record"), &session).await;
+    let happenings = record["happenings"].as_array().expect("happenings");
+    for (kind, ended) in done {
+        let happening = happenings
+            .iter()
+            .find(|happening| happening["type"] == kind);
+        let time = happening.expect(kind)["occurred_at"]
+            .as_str()
+            .expect("a time");
+        let time = OffsetDateTime::parse(time, &Rfc3339).expect("an RFC 3339 time");
+        assert!(time >= ended, "{kind} at {time}, before {ended}");
+    }
 }

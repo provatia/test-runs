@@ -278,7 +278,8 @@ async fn a_deletion_the_kernel_made_is_completed_though_the_retention_is_taken_a
     let administrator = administrator(&published).await;
     retain(&published, &administrator, Some(90)).await;
     pass(&published, time::Duration::days(91)).await;
-    instance.database.fail_commits_writing("entries").await;
+    let deletions = "examination_deletions";
+    instance.database.fail_commits_writing(deletions).await;
     within(Duration::from_secs(60), || async {
         work_due(instance, "deletions").await;
         !is_delivery_held(&published).await
@@ -287,7 +288,7 @@ async fn a_deletion_the_kernel_made_is_completed_though_the_retention_is_taken_a
 
     retain(&published, &administrator, None).await;
     assert_eq!(recorded(&published).await, (0, 0));
-    instance.database.allow_commits_writing("entries").await;
+    instance.database.allow_commits_writing(deletions).await;
     work_done(instance, "deletions").await;
 
     assert_eq!(examination(&published).await, StatusCode::NOT_FOUND);

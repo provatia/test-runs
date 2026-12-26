@@ -1,8 +1,9 @@
-//! The PDF documents of score reports, which their candidates download in
-//! the strings of their pages.
+//! The PDF documents of score reports, which their candidates and staff
+//! download in the strings of their pages.
 
 use std::time::Duration;
 
+use provatia_platform::access::Role;
 use reqwest::header::{AUTHORIZATION, CONTENT_DISPOSITION, CONTENT_TYPE};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -55,10 +56,9 @@ async fn document(published: &Published, entry_token: &str, number: &str, body: 
         .await
 }
 
-/// platform/score-reports#Report downloaded
-/// platform/score-reports#Report of another entry
-#[tokio::test]
-async fn a_candidate_downloads_the_document_of_their_report_and_another_entry_does_not() {
+/// An examination whose first entry's attempt is completed, with its entry
+/// token and the number of its report.
+async fn reported() -> (Published, String, String) {
     let mut members = open_window();
     members["results_released"] = json!("at_completion");
     members["candidates_read"] = json!("score");
@@ -71,6 +71,14 @@ async fn a_candidate_downloads_the_document_of_their_report_and_another_entry_do
     let (token, attempt) = taken_attempt(&published, &entry_token).await;
     end(&token, &attempt).await;
     let number = issued(&published, &entry_token).await;
+    (published, entry_token, number)
+}
+
+/// platform/score-reports#Report downloaded
+/// platform/score-reports#Report of another entry
+#[tokio::test]
+async fn a_candidate_downloads_the_document_of_their_report_and_another_entry_does_not() {
+    let (published, entry_token, number) = reported().await;
     let other_token = published.enter(published.codes[1].0).await;
     let body = serde_json::to_vec(&english()).expect("JSON");
 
@@ -91,6 +99,54 @@ async fn a_candidate_downloads_the_document_of_their_report_and_another_entry_do
         let refused = document(&published, token, number, body.clone()).await;
         assert_eq!(refused.status(), StatusCode::NOT_FOUND, "{number}");
         assert_eq!(refused.json::<Value>()["code"], "not_found");
+    }
+}
+
+/// platform/score-reports#Report printed for its candidate
+/// platform/score-reports#Report no longer issued
+#[tokio::test]
+async fn staff_download_the_document_that_the_candidate_does_while_it_is_issued() {
+    let (published, entry_token, number) = reported().await;
+    let instance = &published.instance;
+    let elsewhere = instance.database.store_organization("Southfield").await;
+    let elsewhere = instance
+        .staff_session(elsewhere, "wayan@example.org", &[Role::Administrator])
+        .await;
+    let body = json!({ "language": "id", "time_zone": "Asia/Jakarta" });
+    let of_the_candidate = serde_json::to_vec(&body).expect("JSON");
+    let of_the_candidate = document(&published, &entry_token, &number, of_the_candidate).await;
+    let of_staff = async |session: &str, number: &str| {
+        let path = format!("/v1/reports/{number}/document");
+        instance.post(&path, session, &body).await
+    };
+
+    let downloaded = of_staff(&published.session, &number).await;
+
+    assert_eq!(downloaded.status(), StatusCode::OK);
+    assert_eq!(
+        downloaded.headers()[CONTENT_DISPOSITION],
+        of_the_candidate.headers()[CONTENT_DISPOSITION]
+    );
+    assert!(downloaded.body() == of_the_candidate.body());
+
+    let mut refused = vec![
+        of_staff(&elsewhere, &number).await,
+        of_staff(&published.session, "AAAAAAAAAAAAAAAA").await,
+    ];
+    sqlx::query(
+        "UPDATE score_reports SET held = NULL, statement = NULL, report_key_id = NULL,
+                                  withdrawn_at = now()",
+    )
+    .execute(&instance.database.pool)
+    .await
+    .expect("the report is withdrawn");
+    refused.push(of_staff(&published.session, &number).await);
+    for refused in refused {
+        assert_eq!(refused.status(), StatusCode::NOT_FOUND);
+        assert_eq!(
+            refused.json::<Value>()["detail"],
+            "no report has this number"
+        );
     }
 }
 

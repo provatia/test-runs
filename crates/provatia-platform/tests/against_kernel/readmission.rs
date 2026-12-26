@@ -2,13 +2,12 @@
 //! and those admitted again to start a further attempt, with the one browser
 //! in which an attempt goes on.
 
-use std::time::Duration;
-
 use provatia_kernel_client::AttemptState;
 use provatia_platform::id::EntryId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use crate::instance::waiting::told_of;
 use crate::support::{Published, end, taken_attempt, timed_package};
 
 /// How long a request waits for a change of the entry.
@@ -127,12 +126,10 @@ async fn an_attempt_is_not_interrupted_by_another_person_who_is_refused() {
         .await;
     assert_eq!(untaken.status(), StatusCode::CONFLICT);
     let waiting = published.as_candidate(Method::GET, FOLLOW, &other);
-    let refusing = async {
-        tokio::time::sleep(Duration::from_millis(500)).await;
-        published.act(&format!("entries/{entry}/refusal")).await
-    };
+    let refusal = format!("entries/{entry}/refusal");
 
-    let (reported, refused) = tokio::join!(waiting, refusing);
+    let pool = &published.instance.database.pool;
+    let (reported, refused) = told_of(pool, waiting, published.act(&refusal)).await;
 
     assert_eq!(refused.json::<Value>()["state"], "admitted");
     assert_eq!(reported.json::<Value>()["ended"], "refused");

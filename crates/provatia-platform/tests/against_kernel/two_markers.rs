@@ -3,6 +3,7 @@
 
 use provatia_kernel_client::{QtiIdentifier, ResultStatus};
 use provatia_platform::access::Role;
+use provatia_platform::id::ResponseToMarkId;
 use provatia_platform::marking::settlements;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -135,13 +136,17 @@ pub(crate) async fn recorded(published: &Published) -> (Vec<String>, i64, i64) {
 /// Sends the kernel the scores that it was not sent, as the queue does once
 /// the request that gave them has had its time, which no test may wait for.
 pub(crate) async fn send_due(published: &Published) {
-    sqlx::query("UPDATE responses SET scores_due_at = now() WHERE scores_due_at IS NOT NULL")
-        .execute(&published.instance.database.pool)
-        .await
-        .expect("the scores are due");
-    settlements::send_due(&published.tenant().await)
-        .await
-        .expect("the scores are sent");
+    let settling: Vec<ResponseToMarkId> =
+        sqlx::query_scalar("SELECT response_id FROM responses WHERE state = 'settling'")
+            .fetch_all(&published.instance.database.pool)
+            .await
+            .expect("the responses");
+    let tenant = published.tenant().await;
+    for response in &settling {
+        settlements::send(&tenant, response)
+            .await
+            .expect("the scores are sent");
+    }
 }
 
 /// The marks the database holds: those that count, and those whose scores
@@ -165,7 +170,7 @@ async fn two_equal_marks_settle_the_response_and_the_first_alone_supplies_nothin
     let one = take_and_mark(&published, &first, &json!(4)).await;
 
     assert_eq!(one.status(), StatusCode::CREATED);
-    assert_eq!(one.json::<Value>()["settled"], false);
+    assert_eq!(one.json::<Value>()["state"], "awaiting_second");
     assert_eq!(state(&published).await, "awaiting_second");
     assert_eq!(
         result(&published).await,
@@ -197,7 +202,7 @@ async fn two_equal_marks_settle_the_response_and_the_first_alone_supplies_nothin
     );
     let other = take_and_mark(&published, &second, &json!(4)).await;
 
-    assert_eq!(other.json::<Value>()["settled"], true);
+    assert_eq!(other.json::<Value>()["state"], "settled");
     assert_eq!(state(&published).await, "settled");
     assert_eq!(
         result(&published).await,
@@ -244,7 +249,7 @@ async fn two_marks_beyond_the_tolerance_await_adjudication_and_supply_nothing() 
 
     let other = take_and_mark(&published, &second, &json!(5)).await;
 
-    assert_eq!(other.json::<Value>()["settled"], false);
+    assert_eq!(other.json::<Value>()["state"], "awaiting_adjudication");
     assert_eq!(state(&published).await, "awaiting_adjudication");
     assert_eq!(
         result(&published).await,
@@ -281,7 +286,7 @@ async fn two_marks_whose_score_lies_outside_the_lowered_range_await_adjudication
     let other = take_and_mark(&published, &second, &json!(4)).await;
 
     assert_eq!(other.status(), StatusCode::CREATED, "{}", other.text());
-    assert_eq!(other.json::<Value>()["settled"], false);
+    assert_eq!(other.json::<Value>()["state"], "awaiting_adjudication");
     assert_eq!(state(&published).await, "awaiting_adjudication");
     let taken: Value = take_adjudication(&published, &third).await.json();
     assert_eq!(taken["outcomes"][0]["maximum"], 4.0);
@@ -289,7 +294,7 @@ async fn two_marks_whose_score_lies_outside_the_lowered_range_await_adjudication
     let decided = published
         .mark(&third, response, &json!({ "SCORE": 3 }))
         .await;
-    assert_eq!(decided.json::<Value>()["settled"], true);
+    assert_eq!(decided.json::<Value>()["state"], "settled");
     let (status, _, score) = result(&published).await;
     assert_eq!((status, score), (ResultStatus::Final, Some(3.0)));
 }
@@ -360,7 +365,7 @@ async fn a_marker_who_gave_neither_mark_adjudicates_shown_both_without_their_mar
         .mark(&third, &response, &json!({ "SCORE": 4 }))
         .await;
 
-    assert_eq!(decided.json::<Value>()["settled"], true);
+    assert_eq!(decided.json::<Value>()["state"], "settled");
     assert_eq!(state(&published).await, "settled");
     assert_eq!(
         result(&published).await,
