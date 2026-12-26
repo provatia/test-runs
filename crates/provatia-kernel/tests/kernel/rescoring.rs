@@ -860,10 +860,12 @@ async fn a_rescored_item_is_shown_as_delivered_with_the_outcomes_of_its_replacem
             markup.contains("Which planet is known as the red planet?"),
             "{markup}"
         );
-        let image = crate::support::image_source(markup);
-        assert!(image.ends_with("/images/mars.png"), "{image}");
-        let fetched = client.send(client.api.request(Method::GET, image)).await;
-        assert_eq!(fetched.status, StatusCode::OK, "{image}");
+        let image = client.api.load(crate::support::image_source(markup)).await;
+        assert_eq!(image.status, StatusCode::OK, "{markup}");
+        assert_eq!(
+            image.body(),
+            provatia_service_testing::content::file("images/mars.png")
+        );
     }
 }
 

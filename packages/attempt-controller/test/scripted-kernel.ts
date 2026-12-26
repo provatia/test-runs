@@ -887,7 +887,7 @@ export class ScriptedKernel {
       item: this.#position,
       number: this.#position === FIRST_ITEM ? 1 : 2,
       test_part_last_number: 2,
-      markup: `<qti-assessment-item><qti-item-body><img src="/v1/assets/grant-${this.retrievedAt.length}/rot_06hzp1s9q4d4m8qz7v3d5r8tvx/image.png" alt=""/></qti-item-body></qti-assessment-item>`,
+      markup: `<qti-assessment-item><qti-item-body><img src="/v1/assets/grant-${this.retrievedAt.length}/ast_06hzp1s9q4d4m8qz7v3d5r8tvx" alt=""/></qti-item-body></qti-assessment-item>`,
       stimuli: [],
       rubric_blocks: [],
       revision: this.#revision,

@@ -202,12 +202,7 @@ async fn the_current_item_is_json_with_markup_revision_responses_moves_and_asset
             "the candidate view holds no {hidden}"
         );
     }
-    let image = image_source(markup);
-    assert!(
-        image.starts_with("/v1/assets/") && image.ends_with("/images/mars.png"),
-        "{image}"
-    );
-    let loaded = attempt.tenant.client.api.load(image).await;
+    let loaded = attempt.tenant.client.api.load(image_source(markup)).await;
     assert_eq!(
         (loaded.status, loaded.content_type()),
         (StatusCode::OK, "image/png"),
@@ -463,10 +458,9 @@ async fn a_page_on_another_origin_may_call_a_candidate_endpoint_and_read_when_to
 #[tokio::test]
 async fn an_item_presenting_a_stimulus_in_a_section_with_a_rubric_carries_both() {
     let tenant = Tenant::new(&SCOPES).await;
-    let mut root = String::new();
     let attempt = CandidateAttempt::start_of_test(tenant, async |tenant: &Tenant| {
         let client = &tenant.client;
-        root = client.create_root().await;
+        let root = client.create_root().await;
         let uploaded = client
             .upload(&root, "images/mars.png", "image/png", b"mars", None)
             .await;
@@ -517,11 +511,8 @@ async fn an_item_presenting_a_stimulus_in_a_section_with_a_rubric_carries_both()
         markup.contains("Mars has two moons, Phobos and Deimos."),
         "{markup}"
     );
-    let image = image_source(markup);
-    assert!(
-        image.starts_with("/v1/assets/") && image.ends_with(&format!("/{root}/images/mars.png")),
-        "{image}"
-    );
+    let image = attempt.tenant.client.api.load(image_source(markup)).await;
+    assert_eq!((image.status, image.text()), (StatusCode::OK, "mars"));
     let rubric_blocks = view["rubric_blocks"]
         .as_array()
         .expect("the view lists the rubric blocks");
@@ -601,10 +592,9 @@ async fn no_answer_to_a_candidate_holds_the_title_of_a_question_or_of_its_passag
 #[tokio::test]
 async fn an_item_of_a_section_document_carries_the_rubric_blocks_of_the_test_and_the_document() {
     let tenant = Tenant::new(&SCOPES).await;
-    let mut root = String::new();
     let attempt = CandidateAttempt::start_of_test(tenant, async |tenant: &Tenant| {
         let client = &tenant.client;
-        root = client.create_root().await;
+        let root = client.create_root().await;
         let uploaded = client
             .upload(&root, "images/mars.png", "image/png", b"mars", None)
             .await;
@@ -654,11 +644,13 @@ async fn an_item_of_a_section_document_carries_the_rubric_blocks_of_the_test_and
         rubric_blocks[0].contains("Answer every question."),
         "{view}"
     );
-    let image = image_source(rubric_blocks[1]);
-    assert!(
-        image.starts_with("/v1/assets/") && image.ends_with(&format!("/{root}/images/mars.png")),
-        "{image}"
-    );
+    let image = attempt
+        .tenant
+        .client
+        .api
+        .load(image_source(rubric_blocks[1]))
+        .await;
+    assert_eq!((image.status, image.text()), (StatusCode::OK, "mars"));
 }
 
 /// kernel/candidate-session#Available moves in a linear part

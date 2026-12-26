@@ -501,7 +501,7 @@ sequenceDiagram
   participant K as kernel's asset route
   I->>F: srcdoc: the policy, RequireJS, and the bootstrap
   I->>F: construct: the modules, the markup, the configuration, the state
-  F->>K: the modules, below the delivery's asset prefix
+  F->>K: the modules, and what they load by relative paths
   F-->>I: ready, changed, done, size
   I->>F: render, validate, read, complete
   F-->>I: the answer to each

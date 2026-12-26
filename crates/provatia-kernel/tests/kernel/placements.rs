@@ -1001,9 +1001,8 @@ async fn an_export_holds_the_modules_of_a_placed_item_where_its_locations_name_t
     );
 }
 
-/// The roots of a test's items are read once, so a request for an asset of
-/// an assembled test looks at none of its items, however many there are,
-/// each from a root of its own.
+/// A request for an asset of an assembled test looks at none of its items,
+/// however many there are, each from a root of its own.
 #[tokio::test]
 async fn an_asset_of_an_assembled_test_is_found_without_its_items() {
     let mut loads = Vec::new();

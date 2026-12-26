@@ -35,7 +35,9 @@ A candidate learns a correct response, a scoring rule, or another delivery's con
 | A candidate still answering learns the solutions from one who has finished | `specs/platform/results-release` "Solutions after the close" |
 | A candidate still answering reads the solutions given to one who has finished | `specs/platform/results-release` "Solutions at completion" |
 | A candidate who has read the solutions raises their rank or their row of the score board by another attempt | `specs/platform/ranks` "Rank by the first attempt" and `specs/platform/score-board` "Row by the first attempt" |
-| An asset URL of one delivery loads the assets of another | `specs/kernel/candidate-session` "Asset access for candidates" |
+| An asset URL, changed to name another file, opens a picture of a question not yet reached, the model answer that a rubric block shows to scorers, the feedback of an answer, or an asset of another delivery | `specs/kernel/candidate-session` "Asset access for candidates" |
+| A module of a portable custom interaction loads the pictures of the questions to come | `specs/kernel/candidate-session` "Files that an asset loads" |
+| The name of a picture, such as `answer-is-two.svg`, tells the answer to a candidate who reads the source of the page | `specs/kernel/candidate-session` "Asset access for candidates" |
 
 ## Client manipulation
 
@@ -463,6 +465,8 @@ A new question or passage that an author has begun, and questions being pasted, 
 A mark that a marker has begun, with its comment, stays in the browser's local storage until it is recorded or thrown away, the marker signs out, or another staff member signs in there (`specs/platform/staff-interface/actions` "Long entries outlive the browser"). It names its response by identifier, and no candidate unless the comment does, so a marker at a shared computer signs out.
 
 Nothing tells the kernel where a candidate on a break is, whom they speak to, or whether they think of a question they have read: the limit of breaks bounds the time, and the trail tells at which item each break started. A delivery that states no `break_seconds` bounds neither (design decision "A break is hidden, bounded, and recorded, and known to those who hold the examination").
+
+An asset URL needs no credential, so whoever is given one opens its file for the hour or two that it [is valid](kernel-api/assets.md#validity-and-caching), as they would read a question that a candidate copied. That of a module, or of a web page among the companion materials, also opens each module of its package and each file that no document names, since the kernel cannot tell what a module loads: one that the author left there unused, and one that only the stylesheet of another question names. A package whose questions hold a module is therefore made without files that candidates may not see.
 
 A portable custom interaction can open a WebRTC connection to any host ([player guide](player.md#limits)), which can carry the item content the candidate sees and the candidate's response to the interaction, though never the candidate session token or another item, so content whose interactions are untrusted is reviewed before it is delivered. Chromium 159, Firefox 159, and WebKit 27.2 each let the frame reach a STUN server under a policy of `default-src 'none'`, and under `webrtc 'block'` of Content Security Policy Level 3 too. Taking `RTCPeerConnection` from the frame's global object does not close the way: the code finds another in a `srcdoc` frame that it adds and loads its own module in. A page that embeds the player with neither `frame-src 'none'` nor `default-src 'none'` leaves the interaction a second way, to send its frame to another site.
 
