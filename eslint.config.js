@@ -167,6 +167,12 @@ export default defineConfig(
             "JSXAttribute[name.name='type'] Literal[value=/^(date|datetime-local|month|time|week)$/]",
           message: "Ask for a date or a time by DateTimeField.",
         },
+        {
+          selector:
+            "CallExpression[callee.name='useEffect'] CallExpression[callee.property.name='focus']",
+          message:
+            "Move the focus in useLayoutEffect: what is typed between the drawing and an effect is lost.",
+        },
       ],
     },
   },

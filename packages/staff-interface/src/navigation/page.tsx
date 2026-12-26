@@ -5,7 +5,7 @@
  * a page that loads.
  */
 import { moveFocus } from "@provatia/tokens/presses";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { type Refusal, RefusalNotice } from "../api/refusal.tsx";
 import { hasMoved } from "../heading.ts";
@@ -44,7 +44,7 @@ export function Page({
   // Two tabs may show the rooms of two examinations.
   usePageTitle(parent === undefined ? title : `${title} – ${parent.title}`);
   const shown = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     // The link that was followed from the screen may have the focus again.
     if (hasMoved() && !document.activeElement?.matches("main *")) {
       // An address may lead to a part of the screen, as `leaveFrom` has it.
