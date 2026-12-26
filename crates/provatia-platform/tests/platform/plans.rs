@@ -135,13 +135,28 @@ fn numbered(number: u128) -> Uuid {
     Uuid::from_u128(number)
 }
 
-/// Each list of [`each_filter_of_a_list_reads_through_its_index`], with
-/// the table its statements name and the indexes they read through.
-fn filtered_lists() -> Vec<(String, &'static str, &'static [&'static str])> {
+/// The indexes through which the candidate records are found whose name or
+/// reference begins with a text.
+const BY_NAME_OR_REFERENCE: [&str; 2] = [
+    "candidate_records_name",
+    "candidate_records_reference_searched",
+];
+
+/// The indexes through which the entry of one reference is found.
+const ENTRY_OF_REFERENCE: [&str; 2] = [
+    "candidate_records_reference_searched",
+    "entries_organization_id_examination_id_candidate_record_id_key",
+];
+
+/// A list, with the table its statements name and the indexes they read
+/// through.
+type FilteredList = (String, &'static str, &'static [&'static str]);
+
+/// The lists of an organisation, for
+/// [`each_filter_of_a_list_reads_through_its_index`].
+fn lists_of_an_organization() -> Vec<FilteredList> {
     let actor = StaffMemberId::from(numbered(7));
     let group = GroupId::from(numbered(7));
-    let examination = ExaminationId::from(numbered(100));
-    let closed = ExaminationId::from(numbered(1));
     vec![
         (
             format!("/v1/audit-records?actor={actor}"),
@@ -166,10 +181,7 @@ fn filtered_lists() -> Vec<(String, &'static str, &'static [&'static str])> {
         (
             "/v1/candidate-records?starts_with=candidate%204711".to_owned(),
             "candidate_records",
-            &[
-                "candidate_records_name",
-                "candidate_records_reference_searched",
-            ],
+            &BY_NAME_OR_REFERENCE,
         ),
         (
             "/v1/staff-members?starts_with=marker%204711".to_owned(),
@@ -197,14 +209,22 @@ fn filtered_lists() -> Vec<(String, &'static str, &'static [&'static str])> {
             &["examinations_test"],
         ),
         (
-            format!("/v1/examinations/{examination}/incidents?limit=10"),
-            "FROM incidents",
-            &["incidents_of_examination"],
-        ),
-        (
             "/v1/examinations-to-mark".to_owned(),
             "responses",
             &["responses_unsettled", "responses_item"],
+        ),
+    ]
+}
+
+/// The lists of one examination, as [`lists_of_an_organization`].
+fn lists_of_an_examination() -> Vec<FilteredList> {
+    let examination = ExaminationId::from(numbered(100));
+    let closed = ExaminationId::from(numbered(1));
+    vec![
+        (
+            format!("/v1/examinations/{examination}/incidents?limit=10"),
+            "FROM incidents",
+            &["incidents_of_examination"],
         ),
         (
             format!("/v1/examinations/{examination}/marking-progress"),
@@ -217,6 +237,16 @@ fn filtered_lists() -> Vec<(String, &'static str, &'static [&'static str])> {
             &["entries_examination"],
         ),
         (
+            format!("/v1/examinations/{examination}/access-codes?reference=2027-4711"),
+            "reference_searched",
+            &ENTRY_OF_REFERENCE,
+        ),
+        (
+            format!("/v1/examinations/{examination}/entries?reference=2027-4711"),
+            "reference_searched",
+            &ENTRY_OF_REFERENCE,
+        ),
+        (
             format!("/v1/examinations/{examination}/observation?standing=absent&limit=10"),
             "entries AS entry",
             &["entries_state"],
@@ -224,10 +254,7 @@ fn filtered_lists() -> Vec<(String, &'static str, &'static [&'static str])> {
         (
             format!("/v1/examinations/{examination}/observation?starts_with=candidate%204711"),
             "entries AS entry",
-            &[
-                "candidate_records_name",
-                "candidate_records_reference_searched",
-            ],
+            &BY_NAME_OR_REFERENCE,
         ),
         (
             format!("/v1/examinations/{closed}/observation/counts"),
@@ -266,7 +293,8 @@ async fn each_filter_of_a_list_reads_through_its_index() {
         )
         .await;
     fill(&instance.database).await;
-    for (path, table, indexes) in filtered_lists() {
+    let lists = [lists_of_an_organization(), lists_of_an_examination()].concat();
+    for (path, table, indexes) in lists {
         let (answer, plans) = instance
             .database
             .plans_of(organization, table, instance.get(&path, &session))

@@ -482,6 +482,8 @@ export const ENGLISH = {
         `${shown(count)} of them ${count === 1 ? "is" : "are"} registered too.`,
       same: (count: number) =>
         `${counted(count, "line")} ${count === 1 ? "says" : "say"} what is there already.`,
+      stayWithdrawn: (count: number) =>
+        `${counted(count, "person", "people")} in it ${count === 1 ? "was" : "were"} withdrawn and ${count === 1 ? "stays" : "stay"} so.`,
       newRooms: (count: number, rooms: string) =>
         `${counted(count, "new room")}: ${rooms}.`,
       usualRoom: (room: string) =>

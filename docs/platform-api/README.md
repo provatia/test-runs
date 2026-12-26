@@ -16,6 +16,7 @@ The assessment platform's HTTP API, for clients: the staff interface, the candid
 | [Marking](marking.md) | The examinations to mark and their progress, taking, reading, and returning a response, recording a mark, adjudicating two marks, reading the marks of a response, and correcting a score |
 | [Platform credentials](platform-credentials.md) | Issuing, listing, retrieving, and revoking the credentials a client of the organisation sends to the staff endpoints, and acting with one |
 | [Results](results.md) | The results of an examination, of a candidate record, and of an attempt, their export, rescoring an examination, the release, the score board, score reports and their keys, and what a candidate reads and reviews |
+| [Selling a tryout](selling.md) | Entering each buyer from a shop's own system, handing them their link, and taking a sale back |
 | [Taking data out](data-export.md) | Everything held of one candidate, or of a whole organisation before it is removed, and how many responses each marker marked |
 
 The OpenAPI description, [`openapi.json`](openapi.json), lists every endpoint, parameter, and response.

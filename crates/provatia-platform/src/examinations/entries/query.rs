@@ -37,6 +37,9 @@ pub(crate) struct EntryQuery<'a> {
     /// Only entries, not withdrawn, that hold no score from elsewhere for the
     /// test outcome of this identifier, if given.
     pub(crate) without_outcome: Option<&'a str>,
+    /// Only entries whose candidate has this reference, compared without
+    /// regard to case, if given.
+    pub(crate) reference: Option<&'a str>,
     /// Only entries whose candidate's name or reference starts with this
     /// text, compared without regard to case, if given.
     pub(crate) starting: Option<&'a str>,
@@ -122,6 +125,11 @@ pub(crate) async fn list(
         statement
             .push(" AND entry.state <> 'withdrawn' AND NOT entry.outcomes ? ")
             .push_bind(outcome);
+    }
+    if let Some(reference) = query.reference {
+        statement.push(" AND entry.candidate_record_id IN (");
+        candidates::push_named(&mut statement, reference);
+        statement.push(")");
     }
     if let Some(starting) = query.starting {
         statement.push(
