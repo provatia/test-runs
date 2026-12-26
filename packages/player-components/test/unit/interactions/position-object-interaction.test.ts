@@ -1,3 +1,4 @@
+import { chromiumProtocol } from "@provatia/browser-testing/chromium-protocol";
 import {
   drag,
   MODALITIES,
@@ -5,9 +6,10 @@ import {
   tapAt,
 } from "@provatia/player-testing/modalities";
 import { expect, test } from "vitest";
-import { cdp, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
+import { toWholePixel } from "../../mouse.ts";
 import {
   bodyRoot,
   placeInteraction,
@@ -52,6 +54,7 @@ async function placeStage(markup: string, shown?: Placement) {
     }
     return found;
   };
+  toWholePixel(placed.component, part(".overlay"));
   /**
    * Drags the object, grabbed at `grab` of its image in CSS pixels, to
    * `target` of the overlay.
@@ -67,11 +70,12 @@ async function placeStage(markup: string, shown?: Placement) {
     const tray = part(".object");
     const box = image.getBoundingClientRect();
     const padding = tray.getBoundingClientRect();
-    // Playwright places the pointer from the corner of the padding box.
+    // Playwright places the pointer from the corner of the padding box, and
+    // WebKit tells of it in whole pixels.
     await userEvent.dragAndDrop(tray, part(".overlay"), {
       sourcePosition: {
-        x: box.left - padding.left - tray.clientLeft + grab.x,
-        y: box.top - padding.top - tray.clientTop + grab.y,
+        x: Math.round(box.left + grab.x) - padding.left - tray.clientLeft,
+        y: Math.round(box.top + grab.y) - padding.top - tray.clientTop,
       },
       targetPosition: target,
     });
@@ -136,7 +140,7 @@ test("an object dragged as its item leaves the page, as at a break, is on the st
     type: "mousePressed" | "mouseMoved" | "mouseReleased",
     box: DOMRect,
   ) =>
-    cdp().send("Input.dispatchMouseEvent", {
+    chromiumProtocol().send("Input.dispatchMouseEvent", {
       type,
       x: box.x + 20,
       y: box.y + 20,

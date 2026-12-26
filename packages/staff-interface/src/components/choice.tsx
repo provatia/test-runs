@@ -4,7 +4,7 @@
  */
 import { type ReactNode, useId } from "react";
 
-import type { DescribedOption } from "./field-option.ts";
+import { type DescribedOption, spokenIn } from "./field-option.ts";
 import { describedBy, FieldNotes, useFieldIds } from "./field-parts.tsx";
 
 /** The properties of a choice. */
@@ -130,7 +130,9 @@ export function ChoiceGroup<Value extends string>({
             <div key={option.value}>
               <Choice
                 type={type}
-                label={option.label}
+                label={
+                  <span {...spokenIn(option.language)}>{option.label}</span>
+                }
                 isSelected={isSelected(option.value)}
                 isInvalid={type === "checkbox" && isInvalid}
                 isDisabled={isDisabled}

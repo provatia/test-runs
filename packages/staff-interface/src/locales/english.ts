@@ -121,6 +121,8 @@ export const ENGLISH = {
       "Only an administrator does this. Your roles may have changed: reload the page.",
     admission_closed:
       "Its time has passed, so nobody could start. Choose a later time first.",
+    attempt_changed:
+      "The candidate has begun or ended the test since this page was read. See where they stand now, and press again if they are still to go.",
     attempt_not_suspended: "They are not paused.",
     attempt_open: "They are writing, or were on another computer.",
     attempt_started: "Someone has started already, so this stays as it is.",
