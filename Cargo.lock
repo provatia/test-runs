@@ -2492,6 +2492,7 @@ name = "provatia-lti-tool-testing"
 version = "0.0.0"
 dependencies = [
  "provatia-kernel-client",
+ "provatia-kernel-testing",
  "provatia-lti",
  "provatia-lti-tool",
  "provatia-service",

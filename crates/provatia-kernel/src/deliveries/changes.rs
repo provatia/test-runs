@@ -50,7 +50,7 @@ pub(super) struct UpdateDelivery {
     ends_at: Option<EndChange>,
     /// The new schedule of its test parts, which changes until an attempt
     /// of the delivery starts.
-    #[schema(nullable = false, max_items = 100)]
+    #[schema(nullable = false, min_items = 1, max_items = 100)]
     part_schedule: Option<Vec<schedules::ScheduledPart>>,
     /// The keys of Safe Exam Browser that change, of an open delivery.
     #[schema(nullable = false)]
