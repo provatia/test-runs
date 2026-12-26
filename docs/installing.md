@@ -26,8 +26,9 @@ flowchart LR
 
 | Needs | Because |
 |---|---|
-| Linux with Docker and Compose, pnpm, curl, OpenSSL, and a checkout of the release | The images are built from it |
+| Linux with Docker and Compose, curl, OpenSSL, and a checkout of the release | The images are built from it |
 | 2,022 MiB of memory for the kernel, twice that during an [upgrade](operating.md#an-installation-by-compose), and 1 GiB for the assessment platform, beside PostgreSQL and the LTI tool | Each may have 10,000 candidates waiting ([Capacity](kernel.md#capacity), [Memory](platform.md#memory)) |
+| 5 GB of memory and 6 GB of disk beside these while the images are built, half an hour on 4 processors | The installation compiles the services on the machine, and so does each upgrade, beside those that serve |
 | Disk for the databases, for the object store, for 3 GB of PostgreSQL's log, and for the last 2 GB of each service's | A full disk stops PostgreSQL, and with it every save |
 | The names `kernel` and `exams` of a domain, with the LTI tool also `lti`, that lead to the machine | Browsers reach it by them, over HTTPS alone |
 | Ports 80 and 443 open to the Internet, or a [certificate of your own](#the-certificate) | Let's Encrypt issues a certificate for a name that it can ask |
@@ -42,7 +43,7 @@ One machine is away until it is back, or its [backup](operating.md#backup) is re
 installation/installation.sh install example.org
 ```
 
-The argument is the domain. The command obtains a [certificate](#the-certificate), builds the images, which takes some minutes, prepares the databases, and starts PostgreSQL, the kernel, the assessment platform, and the [proxy](#in-front-of-the-services) that publishes the two. It has ended well once `https://exams.example.org` answers. When a step before that fails, it says why, and leaves nothing behind but the certificate.
+The argument is the domain. The command obtains a [certificate](#the-certificate), builds the images, which takes 4 processors half an hour, prepares the databases, and starts PostgreSQL, the kernel, the assessment platform, and the [proxy](#in-front-of-the-services) that publishes the two. It has ended well once `https://exams.example.org` answers. When a step before that fails, it says why, and leaves nothing behind but the certificate.
 
 | In `/etc/provatia` | Is |
 |---|---|
@@ -303,7 +304,7 @@ docker build --target lti-tool --tag provatia-lti-tool .
 docker build --target platform --tag provatia-platform .
 ```
 
-Each holds one statically linked executable, and in `/etc/ssl/certs/ca-certificates.crt` the public certificate authorities, with which it checks the servers it connects to. Where one of these has a certificate of your institution's own authority, mount a list that holds it too over that file. An image runs as the user and group 10001, and reads its configuration from its environment. It runs `serve` by default, and any other command given to it. The kernel's holds the directory `/var/lib/provatia` for a filesystem object store. Give `docker run` the option `--stop-timeout 30` ([Stopping](operating.md#stopping)).
+Each holds one statically linked executable, and in `/etc/ssl/certs/ca-certificates.crt` the public certificate authorities, with which it checks the servers it connects to. Where one of these has a certificate of your institution's own authority, mount a list that holds it too over that file. An image runs as the user and group 10001, and reads its configuration from its environment. It runs `serve` by default, and any other command given to it. The kernel's holds the directory `/var/lib/provatia` for a filesystem object store. In `/usr/share/doc/provatia-<service>/` each holds the licences and notices of what it is built from, and `provatia-<service>.cdx.json`, its software bill of materials, for a scanner that looks for known flaws. Give `docker run` the option `--stop-timeout 30` ([Stopping](operating.md#stopping)).
 
 ### How much is lost with the primary
 

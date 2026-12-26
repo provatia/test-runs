@@ -76,8 +76,15 @@ mkdir "$work/backups"
 export CURL_HOME=$work
 printf "connect-to = \"%s.$domain:443:127.0.0.1:$PROVATIA_HTTPS_PORT\"\n" kernel lti exams >"$work/.curlrc"
 
+# A machine that serves has none of these, and each fails here.
+#
+# services/operations#Host without the tools that build
+mkdir "$work/absent"
+for tool in pnpm npm node cargo; do
+  ln -s "$(type -P false)" "$work/absent/$tool"
+done
 operate() {
-  "$root/installation/installation.sh" "$@"
+  PATH=$work/absent:$PATH "$root/installation/installation.sh" "$@"
 }
 installation() {
   operate compose "$@"
@@ -282,7 +289,9 @@ install_services() {
   fails_to_install "lookup kernel.elsewhere.test" elsewhere.test
   grep --quiet "lookup exams.elsewhere.test" "$work/failure" || fail "one of two names that lead elsewhere is not named"
   mkdir "$work/unbuilt"
-  ln -s "$(type -P false)" "$work/unbuilt/pnpm"
+  # shellcheck disable=SC2016 # The shell of the script printed expands them.
+  printf '#!/bin/sh\n[ "$2" != build ] || exit 1\nexec "%s" "$@"\n' "$(command -v docker)" >"$work/unbuilt/docker"
+  chmod +x "$work/unbuilt/docker"
   PATH=$work/unbuilt:$PATH fails_to_install "The images were not built" "$domain" "$work/live"
   cmp "$proxied/certificates/fullchain.pem" "$work/live.pem"
   cmp "$proxied/certificates/privkey.pem" "$work/live-key.pem"
@@ -331,6 +340,24 @@ add_lti_tool() {
   refuses "has the LTI tool already" add-lti-tool </dev/null
 }
 
+# Each image names what it is built from, for a lawyer and for a scanner.
+#
+# services/operations#What an image is built from
+read_notices() {
+  local service held=$work/notices part
+  mkdir "$held"
+  for service in kernel lti-tool platform; do
+    installation cp "$service:/usr/share/doc/provatia-$service" "$held" </dev/null
+    jq --raw-output '.components[] | "\(.name) v\(.version)"' "$held/provatia-$service/provatia-$service.cdx.json" \
+      >"$held/named"
+    for part in axum musl ca-certificates-bundle; do
+      grep "^$part v[0-9]" "$held/named" >"$held/part" || fail "the bill of the $service's image does not name $part"
+      grep --quiet --line-regexp --file="$held/part" <(sed 's/ (.*//' "$held/provatia-$service/third-party-notices.txt") ||
+        fail "the image of the $service has no notice of $part"
+    done
+  done
+}
+
 # The proxy serves another certificate while candidates answer, and nobody
 # gives a command: one that an operator put in the place of the last, once the key
 # beside it is its own, and one that was due, which the installation renews by itself,
@@ -350,6 +377,7 @@ renew_certificate() {
   brought=$(served_certificate)
   [ "$brought" = "$(openssl x509 -in "$work/live.pem" -noout -fingerprint)" ] ||
     fail "the proxy serves another certificate than the one that the operator put there"
+  fails "ends within 10 days" check
 
   # A setting of certbot, by which it is due at any time.
   sed -i '1i renew_before_expiry = 99 days' "$proxied/certificates/renewal/provatia.conf"
@@ -557,12 +585,8 @@ restore_backup() {
   fails "This machine does not trust the certificate" restore "$backup"
   echo "$issuer" >>"$SSL_CERT_FILE"
   mkfifo "$work/confirmation"
-  mkdir "$work/elsewhere" "$work/reading"
-  # What the operator types is the script's: a build that reads finds nothing.
-  # shellcheck disable=SC2016 # The shell of the script printed expands them.
-  printf '#!/bin/sh\ncat >/dev/null\nexec "%s" "$@"\n' "$(command -v pnpm)" >"$work/reading/pnpm"
-  chmod +x "$work/reading/pnpm"
-  (trap '' INT; CURL_HOME=$work/elsewhere PATH=$work/reading:$PATH bounded 3600 operate restore "$backup") \
+  mkdir "$work/elsewhere"
+  (trap '' INT; CURL_HOME=$work/elsewhere bounded 3600 operate restore "$backup") \
     <"$work/confirmation" >"$work/restoration" &
   restoring=$!
   exec 7>"$work/confirmation"
@@ -730,8 +754,6 @@ fails_to_upgrade() {
 # services/operations#Termination while it starts
 upgrade_during_examination() {
   local service earlier_platform held pid serving stopped log
-  mkdir "$work/bin"
-  ln -s "$(type -P true)" "$work/bin/pnpm"
   {
     echo "services:"
     for service in kernel lti-tool platform; do
@@ -740,7 +762,6 @@ upgrade_during_examination() {
   } >"$work/images.yaml"
   # shellcheck disable=SC2016 # The settings are read by a shell.
   echo 'COMPOSE_FILE=$COMPOSE_FILE:'"$work/images.yaml" >>"$proxied/installation.env"
-  local PATH=$work/bin:$PATH
 
   refuses "An upgrade writes a backup beside the last one" upgrade </dev/null
   rm -rf "$work/backups"/*
@@ -816,6 +837,52 @@ has_dump_of_platform() {
 # again from its copy.
 platform_database() {
   ask_database postgres "SELECT oid FROM pg_database WHERE datname = 'provatia_platform'"
+}
+
+# One command finds nothing wrong with the installation, and then each of the
+# faults that it is given. The programs that tell of the machine, and of a log
+# longer than this test, are stand-ins.
+#
+# services/operations#Installation that is well
+# services/operations#Installation with faults
+find_faults() {
+  local fault found nobody=00000000-0000-0000-0000-000000000000
+  mkdir "$work/well" "$work/unwell"
+  stand_in "$work/well/timedatectl" yes
+  stand_in "$work/well/df" " 90% /srv"
+  found=$(PATH=$work/well:$PATH bounded "$BLOCK_TIMEOUT_SECONDS" operate check </dev/null 2>&1) && [ -z "$found" ] ||
+    fail "the script finds a fault in an installation that is well: $found"
+
+  stand_in "$work/unwell/timedatectl" no
+  stand_in "$work/unwell/df" " 91% /srv"
+  # shellcheck disable=SC2016 # The shell of the script printed expands them.
+  printf '#!/bin/sh\n[ "$2" != logs ] || exec echo %s\nexec "%s" "$@"\n' \
+    "'{\"level\":\"warning\",\"message\":\"following the kernel failed\"}'" "$(command -v docker)" >"$work/unwell/docker"
+  chmod +x "$work/unwell/docker"
+  touch --date='27 hours ago' "$work/backups"/*
+  # Of nobody's attempt, and claimed, so that no service takes them up.
+  ask_database provatia "SET session_replication_role = replica; INSERT INTO attempt_deadlines
+    VALUES ('$nobody', '$nobody', now() - interval '4 minutes', now() + interval '1 hour')" >/dev/null
+  ask_database provatia_lti "SET session_replication_role = replica; INSERT INTO pending_scores
+    (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at, claimed_until)
+    VALUES (0, '', '', '', '$nobody', now() - interval '2 hours', now() + interval '1 hour')" >/dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation stop platform </dev/null
+  PATH=$work/unwell:$PATH fails "exams.$domain does not answer" check
+  for fault in "no backup from the last 26 hours" "/srv is full to 91%" "No time server" \
+    "not applied: 1" "for their learning platform: 1" "for 12 minutes: following the kernel failed"; do
+    grep --quiet --fixed-strings "$fault" "$work/failure" ||
+      fail "the script does not find that \"$fault\": $(<"$work/failure")"
+  done
+  ask_database provatia "DELETE FROM attempt_deadlines WHERE attempt_id = '$nobody'" >/dev/null
+  ask_database provatia_lti "DELETE FROM pending_scores WHERE attempt_id = '$nobody'" >/dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation start platform </dev/null
+  wait_behind_proxy exams
+}
+# Makes a program of the first argument that prints the second, whatever it is
+# asked.
+stand_in() {
+  printf '#!/bin/sh\necho "%s"\n' "$2" >"$1"
+  chmod +x "$1"
 }
 
 # While PostgreSQL does not answer, the proxy passes on the kernel's refusal.
@@ -924,6 +991,7 @@ stop_services() {
 install_services
 deliver_test
 add_lti_tool
+read_notices
 renew_certificate
 create_organisation
 share_network
@@ -935,6 +1003,7 @@ stop_during_import
 publish_services
 exceed_bounds
 upgrade_during_examination
+find_faults
 pause_database
 lose_database_servers
 stop_services
