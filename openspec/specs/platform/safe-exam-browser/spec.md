@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines an examination taken in Safe Exam Browser: the configuration the assessment platform writes and serves for it, the keys by which each request of its attempts is checked, what a request from another browser meets, and how the browser is left at the end. The documents of Safe Exam Browser cited are its developer pages "Integration", "Config Key", and "File Format", "Browser Exam Key, Request Hash For Validating Safe Exam Browser", and its "macOS User Manual", read on 2026-12-19; and its developers' source: the keys `browserMediaCaptureMicrophone` and `browserMediaCaptureCamera`, false by default, which `Classes/BrowserComponents/SEBAbstractModernWebView.swift` of `SafeExamBrowser/seb-mac` 3.7.2 reads, and `SafeExamBrowser.Browser/BrowserApplication.cs` of `SafeExamBrowser/seb-win-refactoring` v3.10.3, whose browser engine grants every request for a microphone or a camera and reads no key of either; and the keys `allowQuit`, `hashedQuitPassword`, and `quitURLConfirm`, which `Classes/SEBController.m` of the first and `SafeExamBrowser.Client/Responsibilities/ShellResponsibility.cs`, `IntegrityResponsibility.cs`, and `SafeExamBrowser.Browser/BrowserWindow.cs` of the second read: without a quit password both let whoever confirms it quit, and with one both also lock a session opened again after it was broken off.
+Defines an examination taken in Safe Exam Browser: the configuration the assessment platform writes and serves for it, the keys by which each request of its attempts is checked, what a request from another browser meets, and how the browser is left at the end. The documents of Safe Exam Browser cited are its developer pages "Integration", "Config Key", and "File Format", "Browser Exam Key, Request Hash For Validating Safe Exam Browser", and its "macOS User Manual", read on 2026-12-19; and its developers' source: the keys `browserMediaCaptureMicrophone` and `browserMediaCaptureCamera`, false by default, which `Classes/BrowserComponents/SEBAbstractModernWebView.swift` of `SafeExamBrowser/seb-mac` 3.7.2 reads, and `SafeExamBrowser.Browser/BrowserApplication.cs` of `SafeExamBrowser/seb-win-refactoring` v3.10.3, whose browser engine grants every request for a microphone or a camera and reads no key of either; the keys `clipboardPolicy`, `allowUploads`, and `allowCustomDownUploadLocation`, which `SafeExamBrowser.Browser/Content/Clipboard.js` and `BrowserWindow.cs` of the second read or follow, and `Classes/BrowserComponents/SEBBrowserWindow.m` of the first, which reads `allowUploads` alone; and the keys `allowQuit`, `hashedQuitPassword`, and `quitURLConfirm`, which `Classes/SEBController.m` of the first and `SafeExamBrowser.Client/Responsibilities/ShellResponsibility.cs`, `IntegrityResponsibility.cs`, and `SafeExamBrowser.Browser/BrowserWindow.cs` of the second read: without a quit password both let whoever confirms it quit, and with one both also lock a session opened again after it was broken off.
 
 ## Requirements
 
@@ -76,6 +76,24 @@ The configuration of an examination whose `device_check` is `sound_and_microphon
 #### Scenario: Examination without spoken answers
 - **WHEN** the assessment platform writes the configuration of an examination whose `device_check` is `none` and whose test holds no recording interaction
 - **THEN** the configuration sets `browserMediaCaptureMicrophone` and `browserMediaCaptureCamera` false
+
+### Requirement: Clipboard in Safe Exam Browser
+Every configuration SHALL set `clipboardPolicy` 0, by which the browser for Windows leaves cutting, copying, and pasting to the page. By its default it takes them from the page, and changes no field that stands in a shadow root, as the player's do.
+
+#### Scenario: Sentence of an essay moved
+- **WHEN** the assessment platform writes the configuration of an examination, and a candidate in Safe Exam Browser for Windows cuts a sentence of their answer with Ctrl+X and pastes it elsewhere in the answer with Ctrl+V
+- **THEN** the configuration sets `clipboardPolicy` 0, and the sentence stands where it was pasted
+
+### Requirement: Files in Safe Exam Browser
+The configuration of an examination whose test holds an upload interaction SHALL set `allowUploads` and `allowCustomDownUploadLocation` true, by which the browser lets a candidate choose a file from any folder and drive of the computer, and that of any other examination both false.
+
+#### Scenario: Examination with a file to hand in
+- **WHEN** the assessment platform writes the configuration of an examination whose test holds an upload interaction
+- **THEN** the configuration sets `allowUploads` and `allowCustomDownUploadLocation` true
+
+#### Scenario: Examination without a file to hand in
+- **WHEN** the assessment platform writes the configuration of an examination whose test holds no upload interaction
+- **THEN** the configuration sets `allowUploads` and `allowCustomDownUploadLocation` false
 
 ### Requirement: Config Key of an examination
 The assessment platform SHALL compute the Config Key of an examination's configuration as "Config Key" states, and SHALL return it with the examination to a request with `examinations:read`.
