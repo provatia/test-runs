@@ -100,7 +100,7 @@ flowchart LR
 |---|---|
 | `attempt.completed` | Its entry is completed, and each item that awaits a score becomes a response to mark, with [what else follows a completion](#a-completed-attempt) |
 | `result.finalized` | An event of the organisation's own, naming the entry; the result's numeric test outcomes are kept, and the ranks of its examination are due again |
-| `result.revised` | The result's numeric test outcomes are kept, with whether a rescoring [left a score](platform-api/results.md#a-score-a-rescoring-left) in it, and the ranks of its examination are due again; in an examination whose results are released at completion, a result has its abilities written once no response of it awaits a mark, and again when its scores change; an entry that holds another [score from elsewhere](platform-api/results.md#scores-from-elsewhere) than its result gives the kernel its own again |
+| `result.revised` | The result's numeric test outcomes are kept, with whether a rescoring [left a score](platform-api/results.md#a-score-a-rescoring-left) in it, and the ranks of its examination are due again; the kernel is sent the scores again of a response whose mark a rescoring [let go or allows again](platform-api/marking.md#reading-the-marks-of-a-response); in an examination whose results are released at completion, a result has its abilities written once no response of it awaits a mark, and again when its scores change; an entry that holds another [score from elsewhere](platform-api/results.md#scores-from-elsewhere) than its result gives the kernel its own again |
 | `delivery.closed`, `delivery.deleted` | The examination is closed, unless a close of it is at work; one whose candidates read solutions and that released a result at completion has its delivery show them from then on |
 | `delivery.rescored` | The version of the test that now scores the examination is kept, `examination.rescored` is recorded, the ranks are computed, [what the rescoring changed](platform-api/results.md#rescoring-an-examination) is compared with the scores and ranks copied when it was asked for, once the cohort scores, which are due again, are computed, the count of right answers is due again, and, where that version is another, each score report is checked again |
 | `candidate.removed` | The erasure it names completes |
@@ -150,7 +150,7 @@ flowchart LR
 | `given_scores` | Gives the kernel the [scores from elsewhere](platform-api/results.md#scores-from-elsewhere) that the results of completed attempts do not hold yet, 100 entries a time | 30 seconds after a change, whose request gives them itself, and at once when a result is read that holds another | 15 seconds |
 | `marks` | Gives the kernel the scores that the [marks and the corrections](platform-api/marking.md#recording-a-mark) of a response give, which its result does not hold yet | 30 seconds after the mark or the correction, whose request gives them itself | 15 seconds |
 | `releases` | Releases the results of an examination that releases them at completion where no completion does: those kept without a [choice](platform-api/results.md#cancelling-a-result) by its close, and those of a reinstated entry, once the kernel has given its delivery the review policy of a first release | At the close, a completion after it, or a reinstatement | 15 seconds |
-| `deletions` | Deletes the closed examinations whose [retention](platform-api/examinations.md#retention-of-closed-examinations) has passed, the first 10 closed, and settles the deletions [asked of the kernel](#requests-to-the-kernel) | When the first retention passes, as each close and each change of the retention finds it; 2 minutes after a request | 15 seconds |
+| `deletions` | Deletes the closed examinations whose [retention](platform-api/examinations.md#retention-of-closed-examinations) has passed, the first 10 closed, settles the deletions [asked of the kernel](#requests-to-the-kernel), and removes the rows left of each [examination deleted](platform-api/examinations.md#deleting-an-examination), 1,000 entries a transaction, for 5 seconds at a time | When the first retention passes, as each close and each change of the retention finds it; 2 minutes after a request; at once while rows are left | 15 seconds |
 | `ends`, `interventions`, `rescorings`, `content_deletions` | Settles what was [asked of the kernel](#requests-to-the-kernel) | 2 minutes after it was asked | 15 seconds; 1 minute for content |
 
 The worker of an instance processes up to three rows at once: two of any kind, and a third of `closes`, `ends`, `interventions`, or `ranks` alone. Of one organisation it processes at most one row of these four kinds and one of the others, so work that runs long delays no close and no rank beyond the 15 seconds the worker waits between looks; only closes that run long themselves, in every place, make another wait.
@@ -167,14 +167,14 @@ Two transactions that change the same rows wait for each other, and the database
 | 2 | The entry | A move, a withdrawal, the [follower](#following-the-kernel) for each result its events name, an erasure |
 | 3 | The candidate record | A change of a name, a list of candidates, a move, an erasure |
 | 4 | The attempt of the entry | Its completion, a candidate's choice |
-| 5 | The response to mark | A mark, a correction |
+| 5 | The response to mark | A mark, a correction, the [follower](#following-the-kernel) for each mark a rescoring let go |
 | 6 | The report keys | A revocation, and the queue as it issues reports |
 | 7 | The score reports | The same |
 | 8 | The queued checks of reports | Each change of a result or a name |
 | 9 | The ranks of the examination | Each change of what they depend on, beside other such changes, and their computation, alone |
 | 10 | The organisation | A close, beside other closes, and a change of a retention, alone |
 
-Two requests leave this order. A list of candidates that gives an examination its first room, and an erasure that takes away its last, lock the candidate records of its other entries after their own. One that the database ends for it is answered with `503`, and its repeat finds nothing done.
+Two requests leave this order. A list of candidates that gives an examination its first room, and an erasure that takes away its last, lock the candidate records of its other entries after their own. One that the database ends for it is answered with `503`, and its repeat finds nothing done. The removal of a deleted examination's rows locks the candidate records before the entries, which only the erasure of a record still reaches, in that order.
 
 The transaction that checks the scope of a reading takes no lock. It only reads, and each of its statements sees the database as the first one did, so that what they read is of one moment. What a reading asks the kernel, and what it reads after that, is of a later one.
 
@@ -187,11 +187,11 @@ Every row of an organisation's data carries its identifier, and every transactio
 | `provatia_platform_organization` | The rows of the organisation the setting `provatia_platform.organization` names, which row-level security compares; without it, none |
 | `provatia_platform_directory` | What a request looks up before its organisation is known: the organisation directory, the organisation of an email address, of an access code's digest, of a score board, and of a score report's number; and the due rows of the queue |
 
-A third, `provatia_platform_metrics`, owns the function that counts the entries waiting over every organisation; no transaction takes it. Roles belong to the PostgreSQL cluster, so the platform's databases on one cluster share them.
+Roles belong to the PostgreSQL cluster, so the platform's databases on one cluster share them.
 
 ## Growth
 
-"Constant" is as many for one element as for a hundred. The test modules `growth` count each row, and `plans` shows that each query reads what it returns through an index. A candidate's request checks its entry token in the transaction that does its work, and a request that asks the kernel reads the organisation's API credential in a transaction it reads in, that of its authorisation where it reads nothing else; one that needs only a test's description the instance keeps does not read it.
+"Constant" is as many for one element as for a hundred. The test modules `growth` count each row, and `plans` shows that each query reads what it returns through an index. A page of the audit trail filtered by two members at once reads the records of the rarer one until it is full, 100,000 in 0.2 seconds: an index for each pair would be written with every act. A candidate's request checks its entry token in the transaction that does its work, and a request that asks the kernel reads the organisation's API credential in a transaction it reads in, that of its authorisation where it reads nothing else; one that needs only a test's description the instance keeps does not read it.
 
 | Request | Statements | Requests to the kernel |
 |---|---|---|
@@ -218,14 +218,18 @@ A third, `provatia_platform_metrics`, owns the function that counts the entries 
 | An export of results | Constant | The results of the examination, 100 attempts a request |
 | The QTI document of a result | Constant | 1 for the result, and, the first time an instance reads them, 1 for the description of the test and of each item version, and 1 for the document of each item whose response is a list |
 | An export of results as QTI documents | Constant | As many for each attempt |
+| The export of what is held about a candidate | As many more for each entry, whose record it holds as that record is read alone: few candidates ask, and seldom | 1 for each attempt it holds |
+| The erasure of a candidate record | Constant | 1 |
 | A candidate's results | Constant | 1 for each 100 of the entry's completed attempts |
 | A release | Constant | 1 for each attempt, the first time |
 | A page of a score board | Constant, once in 5 seconds for all its pages, whoever asks, and they read every released entry | 1 for the 100 completed attempts the page shows, once in 5 seconds, and, the first time, 1 for the test's description |
-| A lookup of a score report, a download of one or of its document, or a key set | Constant | None |
+| A lookup of a score report, a download of its document, or a key set | Constant | None |
+| The document of an examination's score reports | Constant, and 1 for each 100 of its entries | None |
 | The items of an assembly, or of a question set | Constant | 1 for each item and each question set, once |
 | A page of the item bank, by kind and topic too, or of the topics | Constant | 1 |
 | The tests and examinations that hold a content object, or the examinations that hold a question | Constant, however many they are | 1 |
-| What was corrected since an examination, or whom annulling a question reaches | Constant | 1 |
+| What was corrected since an examination | Constant, one of which reads the marks of its settled responses | 1; and once it has a settled response, 1 for what its test holds, and 1 for each version corrected, the first time an instance reads it, whose description it keeps |
+| Whom annulling a question reaches | Constant | 1 |
 | A rescoring | Constant, one of which copies the score and the rank of each completed attempt | 1 |
 | A page of what a rescoring changed | Constant | 1 for the test version's description, as above |
 | A question or a passage read | Constant | 1 for its document, 1 for its version, and, of a question about a passage, 1 for the passage |
@@ -239,7 +243,7 @@ A third, `provatia_platform_metrics`, owns the function that counts the entries 
 
 | Work | Statements | Requests to the kernel |
 |---|---|---|
-| An instance with nothing to do | Constant, however many organisations: their list every 10 seconds, the queue every 15, and the entries waiting every 5 when telemetry is exported; 34 a minute without telemetry, counted with 1 organisation and with 20 | 1 waiting read of up to 55 seconds for each organisation, since each tenant has a log of its own |
+| An instance with nothing to do | Constant, however many organisations: their list every 10 seconds, and the queue every 15; 34 a minute, counted with 1 organisation and with 20 | 1 waiting read of up to 55 seconds for each organisation, since each tenant has a log of its own |
 | A read of up to 100 events | Constant for each examination it concerns | 2 for each attempt completed, 1 more for each completed before the first release of an examination that releases at completion, 1 for each page of the activity trail of an attempt completed whose candidate is granted breaks, and 1 for each result finalized or revised whose attempt the read does not complete |
 | A queued row | As many for each thing due | As many for each thing due |
 | A check of the score reports of up to 100 queued entries | Constant for each examination they enter | 1 for the test's description and 1 for each 100 completed attempts, for each examination |
@@ -267,7 +271,7 @@ The memory of an instance adds up from its bounds:
 | Cohort scores being computed | 20 MiB for each of the two computations that run at once, measured with results of 160 items with 4 outcomes each, for 100 attempts and for 1,000 |
 | **An instance with 2 CPUs, 10,000 waiting, that board, an import, a picture, the most of results, and two computations** | **990 MiB** |
 
-A list of results, an export, and a completion pass over the responses as they arrive, and hold none; an export of the table reads and writes 100 entries at a time, and holds of the others an identifier, the release, and whether each is withdrawn, and where the examination ranks, the rank and which attempts are terminated or cancelled. Give its container 1 GiB, as `installation/compose.yaml` does: the result of one attempt, shown with its responses, is held twice besides, as values and as the answer. Exported packages, and the files of candidates, are [passed on](#limits) and add nothing.
+A list of results, an export, and a completion pass over the responses as they arrive, and hold none; an export of the table reads and writes 100 entries at a time, and holds of the others an identifier, the release, and whether each is withdrawn, and where the examination ranks, the rank and which attempts are terminated or cancelled. The document of an examination's score reports holds a page, and where each part of those before it stands: under 1 MiB for 300 reports. Give its container 1 GiB, as `installation/compose.yaml` does: the result of one attempt, shown with its responses, is held twice besides, as values and as the answer. Exported packages, and the files of candidates, are [passed on](#limits) and add nothing.
 
 The process of the release image took at most, in a container of 1 GiB with 2 CPUs, one step after the other:
 
@@ -288,7 +292,7 @@ A question may ask for a file, such as a document or a drawing, which the [kerne
 | Whoever | Meets |
 |---|---|
 | The candidate's and the staff's browsers | No risk of running it: it is only ever a download, and a recording is played, not run |
-| A marker or a reviewer who saves the file and opens it with another program, such as a word processor | What the file holds, as with an attachment of a stranger's email |
+| A marker or a reviewer who saves the file and opens it | What the file holds, or does where its extension is that of a program, such as `.exe`, as with an attachment of a stranger's email. The button that saves it names the extension |
 
 An operator who needs the files scanned does it in one of two places:
 
@@ -311,14 +315,14 @@ The bounds that no spec states.
 | The answer to an import, and a description of content | 151 MB and 300 MB, more than the kernel writes for the 65,535 files of a package and a document of 100 MB |
 | Answers of the kernel of more than 1 MiB that an instance holds while it reads them | 64 MiB together; another waits for room within the 30 seconds of its request |
 | Descriptions of content, and the numbers of the items of tests, that an instance keeps | 16 MiB, and 4 MiB |
-| A connection, a lock, a statement | 10, 10, and 30 seconds; then the request fails and may be repeated |
+| A connection, a lock, a statement | 10, 10, and 30 seconds; then the request fails and may be repeated. The statement that removes an organisation has no limit: it takes 9 seconds at 100,000 entries, and 59 at 400,000 |
 | A request that holds a transaction and hears nothing, its database server gone without closing the connection | 50 seconds, more than a lock and a statement may take; then it is answered with 503 and `temporarily_unavailable`, its transaction rolled back. The server ends a transaction whose client is gone after as long |
 | A JSON body | 2 MiB, and 30,000 values, as for the [kernel](kernel-api/conventions.md#representation); 16 KiB for signing in, a sign-in link, and the candidate endpoints, an access code and the document of a score report among them, which take one from anybody |
 | A connection that lay idle | 500 milliseconds to answer, before another is opened in its place |
 | Packages an instance holds while they are imported, and files of questions and photos while they are stored | 128 MiB together, by the length each request declares; one beyond them waits 30 seconds for room, and is then refused with 503, `temporarily_unavailable`, and `Retry-After: 30` |
 | Exported packages and candidates' files an instance holds | None: each is sent on as the kernel sends it, for as long as no more than 30 seconds pass between two parts |
 | Passwords hashed at once by an instance | One for each CPU; a request waits 10 seconds for its turn, and is then refused with 503, `temporarily_unavailable`, and `Retry-After: 10` |
-| Documents of score reports written at once by an instance | One for each CPU, likewise |
-| Lists of results, and exports of them, that an instance answers at once | 4, and 2 of one organisation, each until its last byte is taken, likewise ([Readings at once](platform-api/results.md#readings-at-once)) |
+| Pages of score reports drawn at once by an instance | One for each CPU, likewise; a document of many asks for each page anew, so that a candidate's own waits for one page of it at most |
+| Lists of results, exports of them, and documents of an examination's score reports, that an instance answers at once | 4, and 2 of one organisation, each until its last byte is taken, likewise ([Readings at once](platform-api/results.md#readings-at-once)) |
 | The time zone of a request for a document of a score report | 64 characters, twice the longest name of the time zone database |
 | Pictures of questions, and photos of candidates, made at once by an instance | One, since it takes the most memory of all requests; another waits 10 seconds for its turn, as for passwords, and counts meanwhile with the files being stored |

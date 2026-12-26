@@ -143,6 +143,7 @@ The kernel decides every one of them, and the player follows with a request that
 | A return asked for without a connection says that the time may be running, and one whose limit has passed that it runs | The kernel may have the return already, and ends a break at its limit without the device |
 | A break asked for without a connection starts once there is one, which stands beside the control, and until then the control cancels it | The kernel alone stops the time |
 | Where the kernel says that the end waits for every answer, the page before the end lists the questions not answered, says that the end comes once each is, or with the time, and offers no control that ends | The kernel would refuse the end, and a control that never works is a trap |
+| While an adaptive section of a part with a list may present another stage, the page before the end says that more questions may follow, and leads to them in place of an end that waits for every answer | The last question listed is not the last of the part, and who took it for that would end without the others |
 | A refusal, and the time of a question, name the question by its number, in the words of the locale, or as an earlier question where the page, loaded since, was never told its number | A title is the author's, and may tell the answer; the kernel's `detail` is for developers |
 | A test part not yet open shows its title, or "The next part", the time of day it opens as the device's time zone and the locale write it, and the time until then, counted from the kernel's | The candidate knows their own clock, and that of a device may be wrong |
 | The time until a part opens is not announced; that it opened is, and its first question takes the focus | A count read out each second would drown everything else |
@@ -214,7 +215,7 @@ Each region is a slot, whose content an element of yours replaces, and a part of
 | `timers` | The time left |
 | `toolbar` | "Highlight", "Display" for size and colours, a toggle for each other support, "Take a break" for a candidate who is granted breaks, and your controls of the slot `tools`, while each can act: the page before the end has nothing to highlight. An element in `toolbar` replaces them all |
 | `tool-<name>`, a slot alone | An announced tool, under the bar |
-| `item` | The question, its test feedback, and its comment; a break, or the test part not yet open, in its place; the review at the end |
+| `item` | The question, its test feedback, and its comment; in its place a break, the test part not yet open, or that the question is handed in and may not be reviewed; the review at the end |
 | `check` | The page before the end, in place of the question. The page that asks before a question of a linear part is passed over is the player's own |
 | `notices` | What the candidate has to know besides |
 | `navigation` | The moves, and between them the list of questions and the flag |
@@ -273,6 +274,8 @@ The player is made of these and no others. `packages/player/test/kernel/host-she
 Inside the item renderer, each interaction has a component: `<provatia-associate-interaction>`, `<provatia-choice-interaction>`, `<provatia-drawing-interaction>`, `<provatia-end-attempt-interaction>`, `<provatia-extended-text-interaction>`, `<provatia-gap-match-interaction>`, `<provatia-graphic-associate-interaction>`, `<provatia-graphic-gap-match-interaction>`, `<provatia-graphic-order-interaction>`, `<provatia-hotspot-interaction>`, `<provatia-hottext-interaction>`, `<provatia-inline-choice-interaction>`, `<provatia-match-interaction>`, `<provatia-media-interaction>`, `<provatia-order-interaction>`, `<provatia-portable-custom-interaction>`, `<provatia-position-object-interaction>`, `<provatia-recording-interaction>`, `<provatia-select-point-interaction>`, `<provatia-slider-interaction>`, `<provatia-text-entry-interaction>`, and `<provatia-upload-interaction>`.
 
 A page that uses `<provatia-item>` alone gives it the snapshot's `highlights`, calls its `highlight()` from a control of its own, and awaits its `readResponses()` before it leaves an item, so that text just typed is reported, and calls its `loadAgain()` once the connection is back, for files and code that did not load, as it calls that of `<provatia-modal-feedback>`, `<provatia-test-feedback>`, and `<provatia-review>`.
+
+Where such a page keeps a bar of its own in sight above the question, it states the bar's height as `--provatia-component-item-covered-top` on `<provatia-item>` or around it, by which the headings of a [table of statements](#how-interactions-behave) stay in sight below the bar. `<provatia-player>` states that of its own bar, beside the `scroll-padding-top` of the page.
 
 The kernel gives a file of a response by its identifier. A page that shows an answer in `<provatia-item>` or `<provatia-review>` without `<provatia-player>` answers `provatia-retrieve-file` with the file, or a drawing says that it cannot be shown:
 
@@ -398,6 +401,7 @@ Choices the specs leave open:
 | A highlight is a `mark` with the highlighter and an underline, whose words are a control that opens its note below the question, with a sign where it has a note | `mark` is exposed as highlighted (HTML-AAM, `mark`), and the underline stays in forced colours; words in a sentence are a target of any size (WCAG 2.2, 2.5.8), where a button would break the line; below the question, the note scrolls into sight above the moves on any screen |
 | Text already highlighted is left out of a new highlight | Two highlights of one word would hold two notes |
 | Text in a control, as a choice or a field, is not highlighted | A mark would change what the control shows |
+| Text hidden from a screen reader, as by `data-qti-suppress-tts`, and the annotation of a `ruby`, is not highlighted | The words of a highlight are a control, which would take the focus there without a name (WCAG 2.2, 4.1.2) |
 | A highlight is shown again only where its region holds the same text at the same place | A highlight of another version of the text would mark other words |
 | Two pages of one attempt each show what they make, and the other's once opened again | Each holds what it makes, and neither overwrites the other's |
 | A note is kept as it is typed, and the place where it is written says that it stays on this device | A candidate who moves to another computer finds no note there |
@@ -422,7 +426,9 @@ Where QTI leaves the presentation open:
 | Choice | Describes a checkbox by its place, "1 of 4" | WAI-ARIA 1.2 gives a checkbox no `aria-posinset` |
 | Choice of one option, where the item view's `answer_final_once_chosen` is true | Says at the question that the first answer confirmed is final, gives an option chosen only once the candidate confirms it with the control below the options that names it, and then shows it chosen, every other option unavailable, and says that the answer is final where the focus moves from the control, while a recording beside the options still plays; it offers the confirmation only while the attempt takes answers, and the confirmation loads with the first such item | WCAG 2.2, 3.3.4 Error Prevention (Legal, Financial, Data): a response that cannot be changed is confirmed first, where EPS-TOPIK locks it at the touch |
 | Order | Has no answer until a choice is first moved | The order shown first is the author's, as QTI 3.0.1, 2.4.1.2, notes |
-| Match | Is a row for each choice of the first set: radio buttons where it takes one match, and a control for each match where it takes several | A table would scroll sideways on a narrow screen |
+| Order of the class `qti-orientation-horizontal`, or of that `orientation` without a class of one | Has its choices side by side while all have room on one line, with "Left" and "Right" in the place of "Up" and "Down", and one under another elsewhere | On a second line, the place after the last of the first would be to neither side (INT-154) |
+| Match | Is a row for each choice of the first set: radio buttons where it takes one match, and a control for each match where it takes several | A candidate answers each as a question of its own |
+| Match of the class `qti-match-tabular` | Is a table while the longest words of its headings and a readable part of its statements have room, and rows elsewhere. Headings of up to three lines stay in sight as the rows go by. To a screen reader each statement is the same group in both, and each cell a radio button or a checkbox named by its heading | A table would scroll sideways on a narrow screen, and screen readers differ in how they reach the controls in the cells of an HTML table (shared vocabulary, 1.2.8.2; INT-153) |
 | Match whose rows compete, as where a choice of the second set takes one match | Refuses a choice that another row holds, and names that row; a second press on a match takes it back, and the arrow keys move the focus alone | Taken from a row that may be out of sight, an answer would be lost unseen; an arrow key that matched would be refused each choice in use on its way |
 | Gap match and graphic gap match | Give back the choice placed last where a gap that holds several is pressed, and tell a screen reader which | The gap itself says only what it holds then |
 | Inline choice | Has a first option that stands for no choice | A list always shows an option, and the candidate may take theirs back |
@@ -469,20 +475,18 @@ An author's stylesheet, id, or ARIA reference therefore works across an item's c
 | A stylesheet's `title` | Nothing | HTML would make the sheet one of a set of alternatives |
 | Text whose `xml:lang` is `ja`, `ko`, or `ar` | In the font family the tokens name for that language, from the fonts the system installs; its `lang` and `dir` kept on the element | Kanji take their Japanese forms; a screen reader reads the text in a voice of its language; and right-to-left text is isolated from the text around it, so that the words before it keep their order |
 | A body without a `dir`, and an element that states its `xml:lang` alone | In the direction of its language, from left to right where the browser knows no script of it | `auto`, the default of `dir`, is in HTML the direction of the first letter that has one, by which an Arabic question that begins with "DNA" would run from left to right (INT-139) |
-| `ruby` | Its annotations over its base, and, to assistive technology alone, their text in brackets after the base | A candidate with a screen reader is given the reading a sighted one reads (WCAG 2.2, 1.3.1 Info and Relationships), once: Chromium exposes an annotation as a description, which VoiceOver does not read with the text. An item that tests the reading of a kanji gives it no furigana |
+| `ruby` | Its annotations over its base, and, to assistive technology alone, their text in brackets after the base; so too for everyone where text alone can stand, as in the list of an inline choice | A candidate with a screen reader is given the reading a sighted one reads (WCAG 2.2, 1.3.1 Info and Relationships), once: Chromium exposes an annotation as a description, which VoiceOver does not read with the text. An item that tests the reading of a kanji gives it no furigana |
 | A shared stimulus that the next item references too | Stays as it is, its recording playing, and comes back as it was left where a later item references it again | A recording of IELTS Listening plays across the questions that follow it; the stimulus is shown anew where the language or the PNP document changed |
 
 ### Shared vocabulary
 
-The player applies the QTI 3 Standardized Shared Vocabulary and CSS Classes. [`shared-css.ts`](../packages/player-components/src/content/shared-css.ts) holds the classes of its section 2 and says where it departs from them, and INT-062 and INT-064 record the readings of the rest. These present nothing:
+The player applies the QTI 3 Standardized Shared Vocabulary and CSS Classes. [`later-shared-css.ts`](../packages/player-components/src/content/later-shared-css.ts) holds the classes of its section 2, but for the four in [`shared-css.ts`](../packages/player-components/src/content/shared-css.ts) that hide a text or mark a word, and says where it departs from them, and INT-062, INT-064, INT-153, and INT-154 record the readings of the rest. These present nothing:
 
 | Class or attribute | Because |
 |---|---|
 | `qti-keyword-emphasis` | It is for the support `keyword-emphasis`, which no component applies |
 | `data-qti-aria-*`, `data-qti-a11y-content-role` | The HTML subset carries no `data-` attribute but those of catalogs and of suppressed speech |
 | `qti-input-control-hidden` on a hottext | A hottext has no control to hide |
-| `qti-match-tabular`, `qti-header-hidden`, `data-first-column-header`, `qti-choices-<side>` on a match | The rows of controls are no table |
-| `qti-orientation-<direction>` on an order | Rows side by side do not fit a narrow screen |
 | `qti-gap-placement` | The document names it and defines it nowhere |
 | `qti-selections-light`, `qti-selections-dark` | A hotspot's outline already stands out from a light image and a dark one |
 
@@ -572,6 +576,16 @@ stateDiagram-v2
 ## The example page
 
 `packages/player/example/index.html` embeds the player in a school's green and in Indonesian, with a calculator of its own as the tool `calculator`. The [local start](../README.md#run-the-whole-system-locally), `pnpm serve-local`, serves it with the sample test, and prints its address.
+
+## Growth
+
+A question is loaded as the candidate comes to it, and takes the place of the one before. An answer, a play, and a move send as many requests in a test of a hundred questions as in one of ten. What does grow:
+
+| Grows | With |
+|---|---|
+| What the kernel answers to the opening and to each move, and the list of questions once it is open | The questions the candidate may go to, each named by its key, with whether it is answered and the label of the option chosen |
+| The review, which one request brings whole | The questions it shows, each with its text and its answer |
+| What the device holds | The answers the kernel has not acknowledged, and the candidate's highlights, 500 at most, which take about 2 MB when each has a full note |
 
 ## Sources
 
