@@ -22,8 +22,9 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use crate::log;
 
 /// The connections the operating system queues for a [`Listener`] until it
-/// accepts them, which Linux caps at `net.core.somaxconn`, 4096 unless the
-/// host sets another (Linux, `Documentation/networking/ip-sysctl.rst`).
+/// accepts them, which Linux caps at `net.core.somaxconn`, 4096 in each
+/// container and on each host that sets no other (Linux,
+/// `Documentation/networking/ip-sysctl.rst`).
 /// mio's default, 128, which `TcpListener::bind` uses, overflowed when
 /// 10,000 waiting requests connected at once: up to 1,471 of them failed in
 /// 6 of 8 runs, since the system dropped the connections it could not queue,
