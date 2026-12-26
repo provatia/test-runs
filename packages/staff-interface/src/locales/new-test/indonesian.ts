@@ -45,6 +45,8 @@ export const INDONESIAN: typeof ENGLISH = {
     partsHeading: (first, last) =>
       `Bagian ${shown(first)} ${last === first + 1 ? "dan" : "sampai"} ${shown(last)}`,
     costs: (points) => `jawaban salah mengurangi ${shown(points)} poin`,
+    eachGives: (least, most) =>
+      `tiap pilihan bernilai ${shown(least)} sampai ${shown(most)} poin`,
     points: (given, asked) => `${shown(given)} dari ${shown(asked)} poin`,
     choose: "Pilih soal",
     chooseFor: (section) => `Pilih soal ${section}`,
@@ -62,6 +64,8 @@ export const INDONESIAN: typeof ENGLISH = {
     created: "Tes sudah dibuat.",
     createdBefore:
       "Tes ini dibuat sebelum perubahan terakhir Anda, yang masih tersimpan di templatnya. Tukar soalnya di sini, atau hapus lalu buat lagi.",
+    otherScoring: "Ada soal yang penilaiannya lain",
+    unknownScoring: "Ada soal yang nilai jawaban salahnya tidak diketahui",
     asks: (points) => `Harus tepat ${shown(points)} poin.`,
     refused: (question) =>
       `${question} tidak bisa dipakai lagi di sini: soalnya sudah diubah atau dihapus. Pilih yang lain.`,
@@ -74,6 +78,7 @@ export const INDONESIAN: typeof ENGLISH = {
       points: (count) => `kurang ${shown(count)} poin`,
       tooManyPoints: (count) => `kelebihan ${shown(count)} poin`,
       questions: (count) => `kurang ${shown(count)} soal`,
+      otherScoring: (count) => `${shown(count)} soal penilaiannya lain`,
     },
   },
   section: {
@@ -93,6 +98,8 @@ export const INDONESIAN: typeof ENGLISH = {
     usedIn: (section) => `dipakai di ${section}`,
     noPoints: "poinnya tidak tercatat, jadi tidak bisa dihitung di sini",
     otherPoints: (points) => `di sini tiap soal harus ${shown(points)} poin`,
+    scoresOtherwise: (must) =>
+      `Penilaiannya lain: ${must}. Buka di Soal dan ubah poinnya, atau hapus dari sini.`,
     otherKind: (kinds) => `bentuknya lain dari aslinya: ${kinds}`,
     allTaken: (places) =>
       places === 1
@@ -112,6 +119,8 @@ export const INDONESIAN: typeof ENGLISH = {
       `${set} punya soal yang poinnya tidak tercatat, jadi tidak bisa dihitung di sini.`,
     setOfOtherPoints: (set, points) =>
       `Poin soal di ${set} berbeda. Di sini tiap soal harus ${shown(points)} poin.`,
+    setScoredOtherwise: (set, must) =>
+      `Di ${set} ada soal yang penilaiannya lain: ${must}. Buka di Soal dan ubah poinnya, atau pilih yang lain.`,
     tooLongSet: (set, held, free) =>
       `${set} berisi ${shown(held)} soal, dan tinggal ${shown(free)} tempat.`,
   },

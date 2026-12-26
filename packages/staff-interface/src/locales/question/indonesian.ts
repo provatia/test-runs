@@ -1,4 +1,5 @@
 /** The strings in Indonesian of the screens on which a question is written. */
+import { shown } from "../indonesian.ts";
 import { SIGN_LANGUAGES } from "../sign-languages/indonesian.ts";
 import type { ENGLISH } from "./english.ts";
 
@@ -472,6 +473,10 @@ export const INDONESIAN: typeof ENGLISH = {
       "Pembahasan boleh tidak ada, boleh sebelum jawaban, dan boleh beberapa baris. Pembahasan berakhir di nomor berikutnya, atau di baris kosong jika soalnya tidak bernomor.",
     exampleOfKeys:
       'Kuncinya boleh juga ditulis bersama setelah semua soal, masing-masing dengan nomor soalnya, misalnya "Kunci: 1. B 2. A".',
+    ownPoints: (least, most) =>
+      `Di subbagian ini tiap pilihan punya poinnya sendiri, dari ${shown(least)} sampai ${shown(most)}.`,
+    scoresOtherwise: (must) =>
+      `Penilaiannya lain dari subbagiannya: ${must}. Ubah di sini, atau setelah disimpan`,
     exampleOfPoints:
       'Jika setiap pilihan punya poinnya sendiri, akhiri dengan baris seperti "Jawaban: A5 B4 C3".',
     exampleOfEssay:

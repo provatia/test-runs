@@ -36,6 +36,7 @@ import {
 } from "../../../../locales/part-strings.ts";
 import { Page, type Parent, UnreadPage } from "../../../../navigation/page.tsx";
 import { ActionLink, Link, useQuery } from "../../../../navigation/routing.tsx";
+import { areAlike, useMustGive } from "../../answer-points.ts";
 import type { Chosen } from "../../new-test/filled.ts";
 import { useNamedSection } from "../../new-test/named-section.ts";
 import { fileUnder, isTooLong, TopicField } from "../../topic.tsx";
@@ -49,6 +50,8 @@ import { FilesOf, useStoring } from "../files.tsx";
 import { useNamedPassage } from "../named-passage.ts";
 import { pastedFrom } from "./clipboard.ts";
 import {
+  answersOf,
+  costOf,
   type Entered,
   type Found,
   FoundNote,
@@ -334,6 +337,13 @@ function PasteForm({
   const { itemBank } = itemBankStrings.useStrings();
   const first = useFirstLanguage();
   const query = useQuery();
+  // What one answer gives in the section that opened the page, if one did.
+  const [least, most] = [query.get("least"), query.get("most")];
+  const asked =
+    least === null || most === null
+      ? undefined
+      : { least: Number(least), most: Number(most) };
+  const mustGive = useMustGive();
   const [pasted, setPasted] = useDraft<Pasted>(
     draftKey,
     useMemo(
@@ -343,13 +353,13 @@ function PasteForm({
         text: "",
         topic: "",
         points: query.get("points") ?? "1",
-        wrongCosts: query.get("wrong_costs") ?? undefined,
+        wrongCosts: least?.startsWith("-") ? least.slice(1) : undefined,
         pictures: {},
         ownPoints: {},
         rights: {},
         saved: {},
       }),
-      [first, query],
+      [first, query, least],
     ),
   );
   const saving = useOperation();
@@ -412,16 +422,11 @@ function PasteForm({
     const items = new Map<string, string>();
     for (const { words: named, name, block, content, ...each } of others) {
       const { [named]: earlier } = pasted.saved;
+      const cost = costOf(each, wrongCosts);
       const question = {
         ...questionOf(each.question, pictures, language),
-        ...(each.points !== undefined && {
-          points: pointsOf(each.points),
-          // The API takes a cost of no other kind that is pasted.
-          ...(wrongCosts !== undefined &&
-            each.question.right.length === 1 && {
-              wrong_costs: pointsOf(wrongCosts.trim() || "0"),
-            }),
-        }),
+        ...(each.points !== undefined && { points: pointsOf(each.points) }),
+        ...(cost !== undefined && { wrong_costs: pointsOf(cost) }),
         // One about a passage lies where the passage does.
         ...(earlier !== undefined
           ? { version: earlier.version }
@@ -497,6 +502,11 @@ function PasteForm({
             }}
           />
         </FilesOf>
+        {asked === undefined || asked.least <= 0 ? null : (
+          <Notice>
+            {words.ownPoints(asked.least, asked.most)} {words.exampleOfPoints}
+          </Notice>
+        )}
         <div className="staff-question-points">
           <div className="staff-question-worth">
             <TextField
@@ -570,6 +580,12 @@ function PasteForm({
                 isFirst={index === 0}
                 language={language}
                 entered={pasted}
+                mustGive={
+                  asked === undefined ||
+                  areAlike(answersOf(each, wrongCosts), [asked])
+                    ? undefined
+                    : mustGive([asked])
+                }
                 fault={fault}
                 onChange={change}
               />
