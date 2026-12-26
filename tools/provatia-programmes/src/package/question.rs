@@ -12,12 +12,13 @@ use super::element::{Element, element, empty, line};
 use super::media::{Media, OPTION_FIGURES};
 use super::scoring_rules::{map_response, sum_of};
 use super::texts::{
-    FIRST_SPEAKER, INCOMPLETE_WORDS, NOTES, REPLY, REPLY_WORDS, WRONG_PARTS, figure_shown,
-    material, sentence,
+    FIRST_SPEAKER, INCOMPLETE_WORDS, NOTES, QUESTIONS, REPLY, REPLY_WORDS, WRONG_PARTS,
+    figure_shown, material, sentence,
 };
 use crate::Result;
 use crate::format_sheet::{
-    Clipboard, Counter, Interaction, OptionForm, Options, QuestionKind, Scoring, Sentence, Shared,
+    Clipboard, Counter, Interaction, Material, OptionForm, Options, QuestionKind, Scoring,
+    Sentence, Shared,
 };
 use crate::layout::Item;
 
@@ -142,7 +143,8 @@ fn choice_response(item: &Item<'_>, place: usize) -> String {
 }
 
 /// The responses to `item` that choose `letters`, for each of its questions
-/// in turn the label of an option, or none for one left unanswered.
+/// in turn the label of an option or of a part of its sentence, or none for
+/// one left unanswered.
 pub(crate) fn chosen(
     item: &Item<'_>,
     letters: impl Iterator<Item = Option<char>>,
@@ -151,9 +153,12 @@ pub(crate) fn chosen(
     for (place, letter) in letters.enumerate() {
         let Some(letter) = letter else { continue };
         let question = format!("question {}", item.first + place + 1);
-        if item.kind.interaction != Interaction::Choice
-            || !choice_labels(&question, item.kind)?.contains(&letter)
-        {
+        let labels = match item.kind.interaction {
+            Interaction::Choice => choice_labels(&question, item.kind)?,
+            Interaction::WrongPart => &LABELS[..WRONG_PARTS.len()],
+            _ => &[],
+        };
+        if !labels.contains(&letter) {
             return Err(format!("{question} has no option {letter}").into());
         }
         responses.insert(
@@ -254,7 +259,7 @@ fn choice_prompt(item: &Item<'_>, place: usize) -> String {
         None if matches!(kind.options, Some(Options::Form(OptionForm::Heard))) => {
             "Dengarkan, lalu pilih satu jawaban."
         }
-        None if kind.figure && !kind.recording => "Pilih bentuk yang melanjutkan deret.",
+        None if kind.figure && kind.recording().is_none() => "Pilih bentuk yang melanjutkan deret.",
         None => "Pilih satu jawaban.",
     };
     match item.questions {
@@ -558,26 +563,30 @@ pub(super) fn english(text: impl Display) -> Element {
     line(r#"p xml:lang="en""#, text)
 }
 
-/// Notes with a numbered gap for each question of `item`, each filled with
-/// words or a number within the kind's limit.
+/// Notes, or questions, with a numbered gap for each question of `item`, each
+/// filled with words or a number within the kind's limit.
 pub(super) fn complete_text(
     identifier: &str,
     item: &Item<'_>,
     scoring: &Scoring,
 ) -> Result<Question> {
-    let notes = NOTES
-        .get(..item.questions)
-        .ok_or_else(|| format!("{identifier}: the writer's notes have {} gaps", NOTES.len()))?;
+    let written = match item.kind.material {
+        Some(Material::Question) => &QUESTIONS[..],
+        _ => &NOTES[..],
+    };
+    let lines_of = written.get(..item.questions);
+    let gapped = lines_of
+        .ok_or_else(|| format!("{identifier}: the writer's text has {} gaps", written.len()))?;
     let limit = item
         .kind
         .word_limit
         .ok_or_else(|| format!("{identifier}: no limit of words"))?;
     let mut lines = Vec::new();
     let mut responses = Vec::new();
-    for ((before, answer, after), number) in notes.iter().zip(1..) {
+    for ((before, answer, after), number) in gapped.iter().zip(1..) {
         let attributes = format!(r#" aria-label="Rumpang {number}""#);
         let (gap, response) = typed_gap(format!("G{number}"), answer, 15, &attributes, scoring);
-        let space = if *after == "." { "" } else { " " };
+        let space = if ["", "."].contains(after) { "" } else { " " };
         lines.push(line(
             "li",
             format!("{before} <strong>({number})</strong> {gap}{space}{after}"),
@@ -585,12 +594,14 @@ pub(super) fn complete_text(
         responses.push(response);
     }
     let prompt = format!(
-        "Lengkapi catatan. Setiap jawaban paling banyak {limit} kata dan/atau satu bilangan."
+        "Isi setiap rumpang. Setiap jawaban paling banyak {limit} kata dan/atau satu bilangan."
     );
+    let figure = item.kind.figure.then(figure_shown);
+    let text = [line("p", prompt), element(r#"ul xml:lang="en""#, lines)];
     Ok(Question {
         processing: Some(sum_of(&responses, 1.0)),
         responses,
-        body: vec![line("p", prompt), element(r#"ul xml:lang="en""#, lines)],
+        body: figure.into_iter().chain(text).collect(),
     })
 }
 
@@ -637,28 +648,35 @@ pub(super) fn gap_match(
     interaction(tag.to_owned(), prompt, words.chain(text))
 }
 
-/// A list of headings, more than the questions of `item`, each of which
-/// asks for the heading of one paragraph of the passage.
-pub(super) fn headings(identifier: &str, item: &Item<'_>, scoring: &Scoring) -> Result<Question> {
+/// A list of more entries than `item` has questions, one of which is moved
+/// into the gap of each.
+pub(super) fn matching_gaps(
+    identifier: &str,
+    item: &Item<'_>,
+    scoring: &Scoring,
+) -> Result<Question> {
     let list = labels(identifier, item.kind.choices(), LABELS.len())?;
     if list.len() <= item.questions {
-        return Err(format!("{identifier}: no more headings than paragraphs").into());
+        return Err(format!("{identifier}: no more entries to move than gaps").into());
     }
-    let words = list
+    let entries = list
         .iter()
-        .map(|label| (label.to_string(), format!("Judul {label}")));
-    let paragraphs = LABELS[..item.questions].iter().zip(1..);
-    let paragraphs = paragraphs.map(|(letter, place)| {
+        .map(|label| (label.to_string(), format!("Jawaban {label}")));
+    let gaps = (1..=item.questions).map(|place| {
         line(
             "p",
-            format!(r#"Paragraf {letter} <qti-gap identifier="P{place}"/>"#),
+            format!(r#"Butir {place} <qti-gap identifier="P{place}"/>"#),
         )
     });
-    let prompt = "Pindahkan judul yang tepat ke setiap paragraf. Beberapa judul tidak terpakai.";
+    let prompt = "Pindahkan jawaban yang tepat ke setiap butir. Tidak semua jawaban terpakai.";
+    let figure = item.kind.figure.then(figure_shown);
     let right = matched(item, list.len(), |place, entry| format!("{entry} P{place}"));
     Ok(Question {
         responses: vec![Response::new("multiple", "directedPair", right).each(RESPONSE, scoring)],
-        body: vec![gap_match(prompt, words, paragraphs)],
+        body: figure
+            .into_iter()
+            .chain([gap_match(prompt, entries, gaps)])
+            .collect(),
         processing: Some(map_response()),
     })
 }
@@ -882,9 +900,13 @@ mod tests {
                 ],
             ),
             (
-                json!({ "interaction": "headings", "together": 5, "choices": 7 }),
+                json!({ "interaction": "matchingGaps", "together": 5, "choices": 7, "figure": true }),
                 "01",
-                vec![r#"Paragraf E <qti-gap identifier="P5"/>"#],
+                vec![
+                    r#"src="../images/figure.svg""#,
+                    r#"<qti-gap-text identifier="G" match-max="1">Jawaban G<"#,
+                    r#"Butir 5 <qti-gap identifier="P5"/>"#,
+                ],
             ),
             (
                 json!({ "interaction": "completeWords", "together": 10 }),
@@ -900,6 +922,14 @@ mod tests {
                 vec![
                     "Setiap jawaban paling banyak 2 kata dan/atau satu bilangan.",
                     r#"<strong>(2)</strong> <qti-text-entry-interaction response-identifier="G2" expected-length="15" aria-label="Rumpang 2"/>."#,
+                ],
+            ),
+            (
+                json!({ "interaction": "completeText", "material": "question", "together": 2, "wordLimit": 2, "figure": true }),
+                "01",
+                vec![
+                    r#"src="../images/figure.svg""#,
+                    r#"mended? <strong>(2)</strong> <qti-text-entry-interaction response-identifier="G2" expected-length="15" aria-label="Rumpang 2"/></li>"#,
                 ],
             ),
             (
@@ -941,13 +971,13 @@ mod tests {
             (
                 json!({
                     "interaction": "spokenAnswer", "material": "question", "recording": true, "plays": 2,
-                    "preparationSeconds": 3, "responseSeconds": 30,
+                    "preparationSeconds": 3, "responseSeconds": 25,
                 }),
                 "01",
                 vec![
                     r#"max-plays="2""#,
                     "Which do you prefer?",
-                    r#"data-preparation-seconds="3" data-response-seconds="30""#,
+                    r#"data-preparation-seconds="3" data-response-seconds="25""#,
                 ],
             ),
         ] {

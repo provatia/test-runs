@@ -22,43 +22,103 @@
     <qti-time-limits max-time="1800"/>
     <qti-assessment-section identifier="PU-INDUKTIF" title="Penalaran Induktif" visible="true">
       <qti-time-limits max-time="600"/>
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
     </qti-assessment-section>
     <qti-assessment-section identifier="PU-DEDUKTIF" title="Penalaran Deduktif" visible="true">
       <qti-time-limits max-time="600"/>
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
     </qti-assessment-section>
     <qti-assessment-section identifier="PU-KUANTITATIF" title="Penalaran Kuantitatif" visible="true">
       <qti-time-limits max-time="600"/>
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
     </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="pengetahuan-pemahaman-umum" title="Pengetahuan dan Pemahaman Umum" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="900"/>
-    <qti-assessment-section identifier="PPU" title="Pengetahuan dan Pemahaman Umum" visible="true"/>
+    <qti-assessment-section identifier="PPU" title="Pengetahuan dan Pemahaman Umum" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="pemahaman-bacaan-menulis" title="Pemahaman Bacaan dan Menulis" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1500"/>
-    <qti-assessment-section identifier="PBM" title="Pemahaman Bacaan dan Menulis" visible="true"/>
+    <qti-assessment-section identifier="PBM" title="Pemahaman Bacaan dan Menulis" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="pengetahuan-kuantitatif" title="Pengetahuan Kuantitatif" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1200"/>
-    <qti-assessment-section identifier="PK" title="Pengetahuan Kuantitatif" visible="true"/>
+    <qti-assessment-section identifier="PK" title="Pengetahuan Kuantitatif" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="literasi-ilmu-pengetahuan" title="Literasi Ilmu Pengetahuan" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="2550"/>
-    <qti-assessment-section identifier="LIP" title="Literasi Ilmu Pengetahuan" visible="true"/>
+    <qti-assessment-section identifier="LIP" title="Literasi Ilmu Pengetahuan" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="literasi-bahasa-inggris" title="Literasi Bahasa Inggris" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1200"/>
-    <qti-assessment-section identifier="LBING" title="Literasi Bahasa Inggris" visible="true"/>
+    <qti-assessment-section identifier="LBING" title="Literasi Bahasa Inggris" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="penalaran-matematika" title="Penalaran Matematika" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="2550"/>
-    <qti-assessment-section identifier="PM" title="Penalaran Matematika" visible="true"/>
+    <qti-assessment-section identifier="PM" title="Penalaran Matematika" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="PPU">

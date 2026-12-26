@@ -8,7 +8,10 @@ use provatia_qti::decimal;
 use super::cohort_scores::scale_refusal;
 use super::scores::{outcomes, thresholds};
 use crate::Result;
-use crate::format_sheet::{ComponentScore, FormatSheet, Positive, Routing, Scale, TotalRule};
+use crate::cited::Cited;
+use crate::format_sheet::{
+    ComponentScore, FormatSheet, Positive, Recording, Routing, Scale, Seconds, TotalRule,
+};
 use crate::templates::total_of_choices;
 
 /// Refuses what the writer cannot write: a score of several sections that
@@ -45,18 +48,20 @@ pub(super) fn refusal(sheet: &FormatSheet) -> Result<()> {
     }
     for score in sheet.component_scores() {
         conversion_refusal(&score)?;
+        unanswered_refusal(sheet, &score)?;
     }
     total_refusal(sheet)?;
     least_score_refusal(sheet)?;
     time_refusal(sheet)?;
+    recording_refusal(sheet)?;
     stages_refusal(sheet)?;
     scale_refusal(sheet)?;
     routing_refusal(sheet)
 }
 
 /// Refuses the conversion of `score` where it has no scale, where the line
-/// that it draws over the scale does not rise from place to place, and where
-/// its steps miss the top of the scale.
+/// that it draws over the scale falls or gives a number of points two scores,
+/// and where its steps miss the top of the scale.
 fn conversion_refusal(score: &ComponentScore<'_>) -> Result<()> {
     let Some(conversion) = score.conversion else {
         return Ok(());
@@ -65,18 +70,39 @@ fn conversion_refusal(score: &ComponentScore<'_>) -> Result<()> {
     let Some((scale, line)) = score.scale.zip(score.line()) else {
         return Err(format!("{identifier}: a conversion only with a scale").into());
     };
-    let Scale { minimum, maximum } = **scale;
+    let Scale {
+        minimum, maximum, ..
+    } = **scale;
     let step = conversion.round_to.get();
     let steps = decimal::quotient(decimal::difference(maximum, minimum), step);
-    let rises = |two: &[(f64, f64)]| two[0].0 < two[1].0 && two[0].1 < two[1].1;
-    if line.windows(2).all(rises) && steps.fract() == 0.0 {
+    let goes_on = |two: &[(f64, f64)]| two[0].0 < two[1].0 && two[0].1 <= two[1].1;
+    if line.windows(2).all(goes_on) && steps.fract() == 0.0 {
         return Ok(());
     }
     Err(format!(
-        "{identifier}: its conversion rises from {minimum}, at 0 points, to {maximum}, at {}, in steps of {step}",
+        "{identifier}: its conversion goes from {minimum}, at 0 points, to {maximum}, at {}, never down, in steps of {step}",
         score.maximum
     )
     .into())
+}
+
+/// Refuses the score for no answer of `score` where a question of it plays a
+/// recording of its own, since `qti-number-responded` counts its plays as an
+/// answer.
+fn unanswered_refusal(sheet: &FormatSheet, score: &ComponentScore<'_>) -> Result<()> {
+    let sections = sheet.sections();
+    let sections = sections.filter(|of| score.sections.contains(&of.identifier));
+    let mut kinds = sections.flat_map(|section| &section.question_kinds);
+    if score.scale.is_some_and(|of| of.unanswered.is_some())
+        && kinds.any(|kind| kind.recording().is_some())
+    {
+        return Err(format!(
+            "{}: a score for no answer only where no question plays a recording of its own",
+            score.identifier
+        )
+        .into());
+    }
+    Ok(())
 }
 
 /// Refuses a mean of no scores named, a total of a score the test does not
@@ -137,14 +163,15 @@ fn least_score_refusal(sheet: &FormatSheet) -> Result<()> {
         if let Some(unknown) = of.find(|of| !numbers.contains_key(of.as_str())) {
             return Err(format!("levels: {unknown} is no score the test declares").into());
         }
-        if levels.table.windows(2).any(|rows| rows[0].0 <= rows[1].0) {
+        let rows = levels.least_scores();
+        if rows.windows(2).any(|two| two[0] <= two[1]) {
             return Err(format!(
                 "levels of {}: their least scores fall from row to row",
                 levels.of.join(", ")
             )
             .into());
         }
-        least_scores.extend(levels.of.iter().map(|of| (of.clone(), levels.table[0].0)));
+        least_scores.extend(levels.of.iter().map(|of| (of.clone(), rows[0])));
     }
     for (score, least) in least_scores {
         let most = numbers[score.as_str()];
@@ -157,24 +184,47 @@ fn least_score_refusal(sheet: &FormatSheet) -> Result<()> {
     Ok(())
 }
 
-/// Refuses a least time that ends after the limit beside it.
+/// Refuses a least time of a test part that ends after the limit beside it.
 fn time_refusal(sheet: &FormatSheet) -> Result<()> {
-    let parts = sheet.parts.iter();
-    let parts = parts.map(|of| (&of.identifier, &of.minimum_time, &of.time_limit));
-    let questions = sheet.sections().map(|of| {
-        let (least, limit) = (&of.question_minimum_time, &of.question_time_limit);
-        (&of.identifier, least, limit)
-    });
-    for (identifier, least, limit) in parts.chain(questions) {
-        if let (Some(least), Some(limit)) = (least, limit)
+    for part in &sheet.parts {
+        let times = part.minimum_time.as_ref().zip(part.time_limit.as_ref());
+        if let Some((least, limit)) = times
             && least.seconds > limit.seconds
         {
             return Err(format!(
-                "{identifier}: a least time of {} seconds, where {} is the limit",
-                least.seconds, limit.seconds
+                "{}: a least time of {} seconds, where {} is the limit",
+                part.identifier, least.seconds, limit.seconds
             )
             .into());
         }
+    }
+    Ok(())
+}
+
+/// Refuses a question, a section, or a test part whose recordings and spoken
+/// answers take longer than its limit.
+fn recording_refusal(sheet: &FormatSheet) -> Result<()> {
+    let within = |identifier: &str, taken: u32, limit: Option<u32>| match limit {
+        Some(limit) if taken > limit => Err(format!(
+            "{identifier}: its recordings and spoken answers take {taken} seconds, where {limit} is the limit"
+        )),
+        _ => Ok(()),
+    };
+    let of = |limit: Option<&Cited<Seconds>>| limit.map(|limit| limit.seconds.get());
+    for part in &sheet.parts {
+        let mut in_part = part.recording().map_or(0, Recording::seconds);
+        for section in &part.sections {
+            let mut in_section = 0;
+            for item in section.items()? {
+                let taken = item.recording_seconds() + item.kind.speech_seconds();
+                within(&section.identifier, taken, section.limit_of(&item))?;
+                in_section += taken;
+            }
+            let limit = of(section.time_limit.as_ref());
+            within(&section.identifier, in_section, limit)?;
+            in_part += in_section;
+        }
+        within(&part.identifier, in_part, of(part.time_limit.as_ref()))?;
     }
     Ok(())
 }
@@ -198,8 +248,9 @@ fn stages_refusal(sheet: &FormatSheet) -> Result<()> {
     Ok(())
 }
 
-/// Refuses a router whose sections have no score, that routes from more
-/// points than they give, or that routes to a part that does not follow it.
+/// Refuses a router of which a section that counts has no score, that routes
+/// from more points than they give, or that routes to a part that does not
+/// follow it.
 fn routing_refusal(sheet: &FormatSheet) -> Result<()> {
     // The most points with which a candidate leaves each router so far.
     let mut left: Vec<(&Routing, f64)> = Vec::new();
@@ -208,7 +259,8 @@ fn routing_refusal(sheet: &FormatSheet) -> Result<()> {
             continue;
         };
         let refused = |what: String| Err(format!("part {}: {what}", router.identifier).into());
-        if router.sections.iter().any(|of| of.maximum.is_none()) {
+        let mut counted = router.sections.iter().filter(|of| of.counted());
+        if counted.any(|of| of.maximum.is_none()) {
             return refused(
                 "routes by the scores of its sections, and one has no maximum".to_owned(),
             );
@@ -318,6 +370,17 @@ mod tests {
                 "reported: TOTAL is no test outcome",
             ),
             (
+                json!({
+                    KINDS: cited(json!([{ "interaction": "choice", "choices": 4, "recording": true }])),
+                    "/parts/0/sections/0/scale": cited(json!({ "minimum": 1, "maximum": 9, "unanswered": 0 })),
+                }),
+                "listening1: a score for no answer only where no question plays a recording of its own",
+            ),
+            (
+                json!({ "/needsAnswers": cited(json!({ "parts": [["listening"], ["writing"]] })) }),
+                "needsAnswers: no part writing",
+            ),
+            (
                 json!({ ROUTING: leads("writing", 12) }),
                 "part listening: routes to writing, which does not follow it",
             ),
@@ -389,6 +452,42 @@ mod tests {
         ]);
     }
 
+    #[test]
+    fn recordings_and_spoken_answers_that_a_limit_does_not_hold_are_refused() {
+        // programmes/coverage#Recordings longer than their part
+        let limit = |seconds: u32| cited(json!({ "seconds": seconds }));
+        // Of 30 seconds, heard twice, and once where the candidate starts it.
+        let heard = json!({ "interaction": "choice", "choices": 4, "recording": true, "silentSeconds": 5, "recordingSeconds": 25, "plays": 2 });
+        let mut started = heard.clone();
+        started["startedBy"] = json!("candidate");
+        let spoken = json!({ "interaction": "spokenAnswer", "preparationSeconds": 15, "responseSeconds": 45 });
+        refused([
+            (
+                json!({ "/parts/0/recording": limit(2551) }),
+                "listening: its recordings and spoken answers take 2551 seconds, where 2550 is the limit",
+            ),
+            (
+                json!({ KINDS: cited(json!([heard])) }),
+                "listening: its recordings and spoken answers take 3000 seconds, where 2550 is the limit",
+            ),
+            (
+                json!({ KINDS: cited(json!([started])), "/parts/0/sections/0/questionTimeLimit": limit(29) }),
+                "listening1: its recordings and spoken answers take 30 seconds, where 29 is the limit",
+            ),
+            (
+                json!({
+                    "/parts/0/sections/0/sharing": cited(json!([{ "questions": [20, 30], "shares": "recording", "recordingSeconds": 600 }])),
+                    "/parts/0/sections/0/timeLimit": limit(1199),
+                }),
+                "listening1: its recordings and spoken answers take 1200 seconds, where 1199 is the limit",
+            ),
+            (
+                json!({ KINDS: cited(json!([spoken])), SCORING: cited(json!({ "markedOutOf": 1 })), "/parts/0/timeLimit": limit(2999) }),
+                "listening: its recordings and spoken answers take 3000 seconds, where 2999 is the limit",
+            ),
+        ]);
+    }
+
     /// Asserts that a section of `kinds`, scored by `scoring`, is refused with
     /// `refused`, naming its first item.
     fn assert_kinds_refused(kinds: &Value, scoring: Value, refused: &str) {
@@ -418,9 +517,9 @@ mod tests {
                 "a marker scores a written text or a spoken answer, and nothing else",
             ),
             (
-                json!([{ "interaction": "headings", "together": 5, "choices": 5 }]),
+                json!([{ "interaction": "matchingGaps", "together": 5, "choices": 5 }]),
                 points(0),
-                "no more headings than paragraphs",
+                "no more entries to move than gaps",
             ),
             (
                 json!([{ "interaction": "wrongPart", "together": 2 }]),
@@ -450,12 +549,12 @@ mod tests {
             (
                 json!([{ "interaction": "wordBank", "choices": 7, "answers": 5 }]),
                 points(0),
-                "the writer's text has 5 right answers and 8 choices",
+                "5 right answers have 8 choices",
             ),
             (
                 json!([{ "interaction": "dictation" }]),
                 points(0),
-                "the writer's text has 8 right answers",
+                "the writer's text has from 8 to 8 right answers",
             ),
             (
                 json!([{ "interaction": "instructions" }]),
@@ -538,7 +637,7 @@ mod tests {
     }
 
     #[test]
-    fn a_conversion_without_a_scale_or_with_a_line_that_does_not_rise_over_it_is_refused() {
+    fn a_conversion_without_a_scale_or_with_a_line_that_falls_or_misses_its_top_is_refused() {
         // programmes/coverage#Steps that miss the top of the scale
         let scale = "/parts/0/sections/0/scale";
         let conversion = "/parts/0/sections/0/conversion";
@@ -554,8 +653,6 @@ mod tests {
             (1, json!([[10, 50], [20, 40]])),
             (1, json!([[0, 40]])),
             (1, json!([[50, 60]])),
-            (1, json!([[10, 31]])),
-            (1, json!([[40, 68]])),
         ] {
             let changes = json!({
                 scale: cited(json!({ "minimum": 31, "maximum": 68 })),
@@ -564,7 +661,7 @@ mod tests {
             assert_eq!(
                 files_error(&changed(changes)),
                 format!(
-                    "listening1: its conversion rises from 31, at 0 points, to 68, at 50, in steps of {step}"
+                    "listening1: its conversion goes from 31, at 0 points, to 68, at 50, never down, in steps of {step}"
                 ),
                 "{through}"
             );

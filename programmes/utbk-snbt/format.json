@@ -82,7 +82,9 @@
   "total": {
     "rule": "sum",
     "maximum": 160,
-    "placeholder": "Panitia SNPMB reports a score for each subtest and none for the whole test; the reference simulation sums the subtests' points into SCORE, which staff read."
+    "placeholder": {
+      "reason": "Panitia SNPMB reports a score for each subtest and none for the whole test; the reference simulation sums the subtests' points into SCORE, which staff read."
+    }
   },
   "reported": [
     {
@@ -151,7 +153,9 @@
   "cohortScore": {
     "method": {
       "method": "standardised",
-      "placeholder": "Panitia SNPMB does not state how a subtest's score is formed; the reference simulation standardises the subtest's points over the examination's candidates to the scale's mean and standard deviation."
+      "placeholder": {
+        "reason": "Panitia SNPMB does not state how a subtest's score is formed; the reference simulation standardises the subtest's points over the examination's candidates to the scale's mean and standard deviation."
+      }
     },
     "placement": {
       "mean": 500,
@@ -214,7 +218,9 @@
           "title": "Latihan",
           "questions": {
             "count": 3,
-            "placeholder": "WP26 gives five minutes of practice before the test, and no document says what the practice holds; the reference simulation asks one question of each kind."
+            "placeholder": {
+              "reason": "WP26 gives five minutes of practice before the test, and no document says what the practice holds; the reference simulation asks one question of each kind."
+            }
           },
           "questionKinds": [
             {
@@ -314,7 +320,9 @@
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "Panitia SNPMB does not publish how a response is scored; the reference simulation gives a right answer 1 point and any other answer 0."
+            "placeholder": {
+              "reason": "Panitia SNPMB does not publish how a response is scored; the reference simulation gives a right answer 1 point and any other answer 0."
+            }
           }
         },
         {
@@ -442,7 +450,9 @@
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": {
             "points": 20,
-            "placeholder": "The sum of the subtest's 20 questions at the placeholder scoring.",
+            "placeholder": {
+              "reason": "The sum of the subtest's 20 questions at the placeholder scoring."
+            },
             "demands": ["part-score"]
           }
         }
@@ -482,7 +492,9 @@
               "questions": [5, 5, 5, 5],
               "shares": "passage",
               "length": 300,
-              "placeholder": "The framework bases the subtest on reading and states neither the number of questions of a text nor its length; the reference simulation gives each text five."
+              "placeholder": {
+                "reason": "The framework bases the subtest on reading and states neither the number of questions of a text nor its length; the reference simulation gives each text five."
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
@@ -577,7 +589,9 @@
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": {
             "points": 30,
-            "placeholder": "The sum of the subtest's 30 questions at the placeholder scoring.",
+            "placeholder": {
+              "reason": "The sum of the subtest's 30 questions at the placeholder scoring."
+            },
             "demands": ["part-score"]
           }
         }

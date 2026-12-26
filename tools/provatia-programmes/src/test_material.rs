@@ -5,7 +5,7 @@ use std::fs;
 
 use provatia_qti::{Cardinality, binding};
 use provatia_runtime_adapter::{OpenSession, apply, open};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::Result;
 use crate::cited::read;
@@ -42,6 +42,12 @@ pub(crate) fn sheet(format: &Value) -> FormatSheet {
 /// A citation of the document `document`, as a value's `cites`.
 pub(crate) fn citation(document: &str) -> Value {
     json!([{ "document": document, "at": "p. 1" }])
+}
+
+/// `value` as a placeholder.
+pub(crate) fn estimated(mut value: Value) -> Value {
+    value["placeholder"] = json!({ "reason": "Not published.", "sought": ["HB"] });
+    value
 }
 
 /// `value` with a citation, or each of a list.
@@ -105,6 +111,19 @@ pub(crate) fn changed(changes: Value) -> Value {
 /// statement and a verdict on each demand they name, that every check
 /// passes.
 pub(crate) fn programme() -> Sheets {
+    let day = [
+        "lateness",
+        "identity",
+        "calculator",
+        "paper",
+        "notes",
+        "marks",
+        "devices",
+        "breaks",
+        "leaving",
+    ];
+    let unsaid = |asked: &str| (asked.to_owned(), json!({ "unsaid": ["HB"] }));
+    let day: Map<String, Value> = day.map(unsaid).into_iter().collect();
     Sheets {
         name: "toefl-itp".to_owned(),
         format: json!({
@@ -137,6 +156,7 @@ pub(crate) fn programme() -> Sheets {
             }],
         }),
         journey: json!({
+            "day": day,
             "screens": [{
                 "screen": "Listening",
                 "statements": [{

@@ -400,12 +400,11 @@ mod tests {
     fn a_placeholder_is_listed_under_its_programme_and_its_reason_written_once() {
         // programmes/coverage#Placeholder of a scaled score table
         let mut programme = programme();
-        programme.format["total"] = json!({
-            "rule": "sum",
-            "maximum": 677,
-            "placeholder": "ETS does not publish its table of scaled scores",
+        let reason = json!({
+            "reason": "ETS does not publish its table of scaled scores",
+            "sought": ["HB"],
         });
-        let reason = json!("ETS does not publish its table of scaled scores");
+        programme.format["total"] = json!({ "rule": "sum", "maximum": 677, "placeholder": reason });
         for part in 0..2 {
             let maximum = &mut programme.format["parts"][part]["sections"][0]["maximum"];
             maximum["placeholder"] = reason.clone();

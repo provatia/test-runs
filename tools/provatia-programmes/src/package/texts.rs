@@ -244,6 +244,13 @@ pub(super) const NOTES: [(&str, &str, &str); 10] = [
     ("Every visitor signs the", "guest book", "."),
 ];
 
+/// Questions with a gap for the answer, as [`NOTES`].
+pub(super) const QUESTIONS: [(&str, &str, &str); 3] = [
+    ("At what time does the library open?", "8", ""),
+    ("On which day are damaged books mended?", "Saturday", ""),
+    ("What does every visitor sign?", "guest book", ""),
+];
+
 /// The sentence of a first speaker; the reply to it, a gap at each `None`;
 /// and the words to move into its gaps, those of the gaps in order and then
 /// one that belongs nowhere.

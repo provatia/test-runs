@@ -90,7 +90,9 @@
   },
   "total": {
     "rule": "sum",
-    "placeholder": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the subjects a candidate takes into SCORE, which staff read. It has no maximum, since each choice of subjects has another."
+    "placeholder": {
+      "reason": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the subjects a candidate takes into SCORE, which staff read. It has no maximum, since each choice of subjects has another."
+    }
   },
   "reported": [
     {
@@ -376,7 +378,9 @@
     "placement": {
       "mean": 500,
       "standardDeviation": 100,
-      "placeholder": "The ministry publishes neither the parameters of its items nor how an ability is placed on the scale. The reference simulation gives each item the discrimination 1 and a difficulty from -2 to 2, and places an ability at a mean of 500 and a standard deviation of 100, which put 200 and 800 three deviations away."
+      "placeholder": {
+        "reason": "The ministry publishes neither the parameters of its items nor how an ability is placed on the scale. The reference simulation gives each item the discrimination 1 and a difficulty from -2 to 2, and places an ability at a mean of 500 and a standard deviation of 100, which put 200 and 800 three deviations away."
+      }
     },
     "scale": {
       "minimum": 200,
@@ -417,7 +421,9 @@
           "title": "Latihan",
           "questions": {
             "count": 3,
-            "placeholder": "No document of the ministry says what the practice holds; the reference simulation asks one question of each kind."
+            "placeholder": {
+              "reason": "No document of the ministry says what the practice holds; the reference simulation asks one question of each kind."
+            }
           },
           "questionKinds": [
             {
@@ -532,11 +538,15 @@
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates."
+            "placeholder": {
+              "reason": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates."
+            }
           },
           "maximum": {
             "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
+            "placeholder": {
+              "reason": "The subject's 30 questions at the placeholder scoring."
+            },
             "demands": ["part-score"]
           }
         }
@@ -563,13 +573,17 @@
           "title": "Survei Karakter",
           "questions": {
             "count": 5,
-            "placeholder": "The ministry does not publish the number of questions of its surveys; the reference simulation asks five."
+            "placeholder": {
+              "reason": "The ministry does not publish the number of questions of its surveys; the reference simulation asks five."
+            }
           },
           "questionKinds": [
             {
               "interaction": "choice",
               "choices": 4,
-              "placeholder": "The ministry does not publish the questions of its surveys; the reference simulation asks for one of four options."
+              "placeholder": {
+                "reason": "The ministry does not publish the questions of its surveys; the reference simulation asks for one of four options."
+              }
             }
           ],
           "scoring": {
@@ -704,7 +718,9 @@
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": {
             "points": 25,
-            "placeholder": "The subject's 25 questions at the placeholder scoring.",
+            "placeholder": {
+              "reason": "The subject's 25 questions at the placeholder scoring."
+            },
             "demands": ["part-score"]
           }
         }

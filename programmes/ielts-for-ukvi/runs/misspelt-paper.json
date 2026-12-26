@@ -2,7 +2,7 @@
   "title": "Where the name of one paper of the form is misspelt, the test goes on without it, and there is no overall band",
   "scenarios": ["programmes/coverage#No form chosen whole"],
   "session": {
-    "at": "2027-03-13T09:00:00+07:00",
+    "at": "2027-04-10T09:00:00+07:00",
     "seed": 1,
     "context": {
       "variables": {
@@ -16,14 +16,13 @@
   },
   "steps": [
     {
-      "at": "2027-03-13T09:10:00+07:00",
+      "at": "2027-04-10T09:10:00+07:00",
       "answers": {
-        "LISTENING2": "ABCA......",
-        "LISTENING3": "ABCAB....."
+        "LISTENING2": "ABC......."
       }
     },
     {
-      "at": "2027-03-13T09:20:00+07:00",
+      "at": "2027-04-10T09:20:00+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -37,7 +36,7 @@
       }
     },
     {
-      "at": "2027-03-13T09:21:00+07:00",
+      "at": "2027-04-10T09:21:00+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -47,7 +46,7 @@
           "variables": {
             "LISTENING_SCALED": {
               "base": {
-                "float": 3
+                "float": 2
               }
             },
             "SCORE": {

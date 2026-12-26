@@ -66,7 +66,9 @@
   "total": {
     "rule": "sum",
     "maximum": 490,
-    "placeholder": "Universitas Indonesia gives the scoring of each subtest, and how they make the result only behind the account of each applicant at enrollment.ui.ac.id."
+    "placeholder": {
+      "reason": "Universitas Indonesia gives the scoring of each subtest, and how they make the result only behind the account of each applicant at enrollment.ui.ac.id."
+    }
   },
   "reported": [
     {
@@ -131,7 +133,9 @@
             {
               "interaction": "choice",
               "choices": 5,
-              "placeholder": "Universitas Indonesia does not publish the number of options of a question.",
+              "placeholder": {
+                "reason": "Universitas Indonesia does not publish the number of options of a question."
+              },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -338,14 +342,18 @@
           "sharing": [
             {
               "questions": [10],
-              "placeholder": "Universitas Indonesia names Vocabulary and Reading Comprehension and publishes no question of it; the reference simulation asks ten questions without a text."
+              "placeholder": {
+                "reason": "Universitas Indonesia names Vocabulary and Reading Comprehension and publishes no question of it; the reference simulation asks ten questions without a text."
+              }
             },
             {
               "questions": [5, 5, 5, 5, 5, 5, 5, 5],
               "shares": "passage",
               "length": 300,
               "text": "en",
-              "placeholder": "Universitas Indonesia publishes neither the number of texts nor the questions of each; the reference simulation gives each text five."
+              "placeholder": {
+                "reason": "Universitas Indonesia publishes neither the number of texts nor the questions of each; the reference simulation gives each text five."
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/3/sections/0/scoring" },

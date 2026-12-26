@@ -141,7 +141,14 @@
   <qti-test-part identifier="dengar-sintas" title="Mendengarkan, testlet sintas" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="450"/>
-    <qti-assessment-section identifier="DENGAR_SINTAS" title="Mendengarkan, testlet sintas" visible="true"/>
+    <qti-assessment-section identifier="DENGAR_SINTAS" title="Mendengarkan, testlet sintas" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="dengar-sosial" title="Mendengarkan, testlet sosial" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
@@ -154,7 +161,14 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="450"/>
-    <qti-assessment-section identifier="DENGAR_SOSIAL" title="Mendengarkan, testlet sosial" visible="true"/>
+    <qti-assessment-section identifier="DENGAR_SOSIAL" title="Mendengarkan, testlet sosial" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="dengar-vokasional" title="Mendengarkan, testlet vokasional" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
@@ -168,7 +182,14 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="450"/>
-    <qti-assessment-section identifier="DENGAR_VOKASIONAL" title="Mendengarkan, testlet vokasional" visible="true"/>
+    <qti-assessment-section identifier="DENGAR_VOKASIONAL" title="Mendengarkan, testlet vokasional" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="dengar-akademik" title="Mendengarkan, testlet akademik" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
@@ -183,12 +204,26 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="450"/>
-    <qti-assessment-section identifier="DENGAR_AKADEMIK" title="Mendengarkan, testlet akademik" visible="true"/>
+    <qti-assessment-section identifier="DENGAR_AKADEMIK" title="Mendengarkan, testlet akademik" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="kaidah-sintas" title="Merespons Kaidah, testlet sintas" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="300"/>
-    <qti-assessment-section identifier="KAIDAH_SINTAS" title="Merespons Kaidah, testlet sintas" visible="true"/>
+    <qti-assessment-section identifier="KAIDAH_SINTAS" title="Merespons Kaidah, testlet sintas" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="kaidah-sosial" title="Merespons Kaidah, testlet sosial" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
@@ -201,7 +236,14 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="300"/>
-    <qti-assessment-section identifier="KAIDAH_SOSIAL" title="Merespons Kaidah, testlet sosial" visible="true"/>
+    <qti-assessment-section identifier="KAIDAH_SOSIAL" title="Merespons Kaidah, testlet sosial" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="kaidah-vokasional" title="Merespons Kaidah, testlet vokasional" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
@@ -215,7 +257,14 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="300"/>
-    <qti-assessment-section identifier="KAIDAH_VOKASIONAL" title="Merespons Kaidah, testlet vokasional" visible="true"/>
+    <qti-assessment-section identifier="KAIDAH_VOKASIONAL" title="Merespons Kaidah, testlet vokasional" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="kaidah-akademik" title="Merespons Kaidah, testlet akademik" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
@@ -230,12 +279,26 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="300"/>
-    <qti-assessment-section identifier="KAIDAH_AKADEMIK" title="Merespons Kaidah, testlet akademik" visible="true"/>
+    <qti-assessment-section identifier="KAIDAH_AKADEMIK" title="Merespons Kaidah, testlet akademik" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="membaca-sintas" title="Membaca, testlet sintas" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="675"/>
-    <qti-assessment-section identifier="MEMBACA_SINTAS" title="Membaca, testlet sintas" visible="true"/>
+    <qti-assessment-section identifier="MEMBACA_SINTAS" title="Membaca, testlet sintas" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="membaca-sosial" title="Membaca, testlet sosial" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
@@ -248,7 +311,14 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="675"/>
-    <qti-assessment-section identifier="MEMBACA_SOSIAL" title="Membaca, testlet sosial" visible="true"/>
+    <qti-assessment-section identifier="MEMBACA_SOSIAL" title="Membaca, testlet sosial" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="membaca-vokasional" title="Membaca, testlet vokasional" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
@@ -262,7 +332,14 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="675"/>
-    <qti-assessment-section identifier="MEMBACA_VOKASIONAL" title="Membaca, testlet vokasional" visible="true"/>
+    <qti-assessment-section identifier="MEMBACA_VOKASIONAL" title="Membaca, testlet vokasional" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini, bagian yang menyusul.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part, which part follows.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="membaca-akademik" title="Membaca, testlet akademik" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-pre-condition>
@@ -277,7 +354,14 @@
     </qti-pre-condition>
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="675"/>
-    <qti-assessment-section identifier="MEMBACA_AKADEMIK" title="Membaca, testlet akademik" visible="true"/>
+    <qti-assessment-section identifier="MEMBACA_AKADEMIK" title="Membaca, testlet akademik" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="DENGAR_SINTAS">

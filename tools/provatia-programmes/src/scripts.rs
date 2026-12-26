@@ -75,7 +75,8 @@ fn written_out(mut script: Value, sheet: &FormatSheet) -> Result<Value> {
 }
 
 /// A step that answers sections, by their identifiers: for each question in
-/// turn the letter of the option chosen, or [`UNANSWERED`].
+/// turn the letter of the option chosen, or of the part of a sentence, or
+/// [`UNANSWERED`].
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Answers {
@@ -159,15 +160,19 @@ mod tests {
 
     /// The steps that each of `answers` in turn stands for in the made-up
     /// testing programme, whose sections `listening1` and `reading1` each have
-    /// 6 questions, the first two of `reading1` in one item, and whose second
-    /// part is linear.
+    /// 6 questions, the last of `listening1` a sentence with a wrong part and
+    /// the first two of `reading1` in one item, and whose second part is linear.
     fn steps(answers: &[Value]) -> Result<Vec<Value>> {
         let mut format = programme().format;
         for part in format["parts"].as_array_mut().expect("the parts") {
             part["sections"][0]["questions"]["count"] = 6.into();
         }
-        let sections = format["parts"][0]["sections"].as_array_mut();
-        sections.expect("the sections").push(json!({
+        let listening = &mut format["parts"][0]["sections"];
+        listening[0]["questionKinds"] = cited(
+            json!([{ "interaction": "choice", "choices": 4, "count": 5 }, { "interaction": "wrongPart", "count": 1 }]),
+        );
+        let sections = listening.as_array_mut().expect("the sections");
+        sections.push(json!({
             "identifier": "listening2",
             "title": "Listening in versions",
             "questions": cited(json!({ "count": 1 })),

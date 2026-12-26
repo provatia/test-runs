@@ -36,25 +36,28 @@ export async function detailsRun(
 }
 
 /**
- * The run "device check": a candidate without a Start hears a sound, and
- * themself through the browser's fake microphone, which the configuration
- * grants, and may then start.
+ * Has a candidate without a Start hear a sound, and themself through the
+ * browser's fake microphone, which the configuration grants, after which they
+ * may start.
  */
-export async function deviceCheckRun(runs: Runs, page: Page): Promise<void> {
-  await runs.run("device check", async () => {
-    const button = (name: string) =>
-      page.getByRole("button", { name, exact: true });
-    await expect(page.getByRole("button", { name: "Start" })).toHaveCount(0);
-    await button("Play the sound").click();
-    await expect(page.getByText("The sound has ended.")).toBeVisible();
-    await button("Yes, I heard it").click();
-    await button("Record").click();
-    // The 5 seconds recorded, then as long played back.
-    await expect(page.getByText("Your recording has ended.")).toBeVisible({
-      timeout: 15_000,
-    });
-    await button("Yes, I heard it").click();
+export async function checkDevices(page: Page): Promise<void> {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await expect(page.getByRole("button", { name: "Start" })).toHaveCount(0);
+  await button("Play the sound").click();
+  await expect(page.getByText("The sound has ended.")).toBeVisible();
+  await button("Yes, I heard it").click();
+  await button("Record").click();
+  // The 5 seconds recorded, then as long played back.
+  await expect(page.getByText("Your recording has ended.")).toBeVisible({
+    timeout: 15_000,
   });
+  await button("Yes, I heard it").click();
+}
+
+/** The run "device check": the check of the devices, passed. */
+export async function deviceCheckRun(runs: Runs, page: Page): Promise<void> {
+  await runs.run("device check", () => checkDevices(page));
 }
 
 /** The run "time left": the time is shown, and runs. */
@@ -63,6 +66,16 @@ export async function timeLeftRun(runs: Runs, page: Page): Promise<void> {
     const time = page.getByRole("button", { name: /^Time left: / });
     const first = await time.getAttribute("aria-label");
     await expect(time).not.toHaveAttribute("aria-label", first ?? "");
+  });
+}
+
+/** The run "time hidden and shown", from the time that is shown. */
+export async function hiddenTimeRun(runs: Runs, page: Page): Promise<void> {
+  await runs.run("time hidden and shown", async () => {
+    const time = page.getByRole("button", { name: /^Time left: / });
+    await time.click();
+    await page.getByRole("button", { name: "Show the time" }).click();
+    await expect(time).toBeVisible();
   });
 }
 
@@ -107,6 +120,17 @@ export async function answerStatements(
   }
 }
 
+/** Lets the recording of the question shown go on from just before its end. */
+export async function skipToTheEnd(page: Page): Promise<void> {
+  const recording = page.locator("provatia-item audio");
+  await expect
+    .poll(() => recording.evaluate((audio: HTMLAudioElement) => audio.duration))
+    .toBeGreaterThan(0);
+  await recording.evaluate((audio: HTMLAudioElement) => {
+    audio.currentTime = audio.duration - 1;
+  });
+}
+
 /**
  * The run "recording plays once": the recording of the question shown, which
  * starts by itself, may be paused, and offers no second play once it has ended.
@@ -115,11 +139,32 @@ export async function playsOnceRun(runs: Runs, page: Page): Promise<void> {
   await runs.run("recording plays once", async () => {
     await expect(page.getByText(/Plays\s*1\s*\/\s*1/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+    await skipToTheEnd(page);
     await expect(page.getByRole("button", { name: "Play" })).toHaveAttribute(
       "aria-disabled",
       "true",
-      { timeout: 20_000 },
     );
+  });
+}
+
+/**
+ * The run "silence to read in": the recording of the question shown is silent
+ * for `seconds` before it sounds.
+ */
+export async function silenceRun(
+  runs: Runs,
+  page: Page,
+  seconds: number,
+): Promise<void> {
+  await runs.run("silence to read in", async () => {
+    const source = await page
+      .locator("provatia-item audio")
+      .evaluate((audio: HTMLAudioElement) => audio.currentSrc);
+    const file = await (await page.request.get(source)).body();
+    // The writer's recordings: a header of 44 bytes, then 8,000 samples a
+    // second of one byte each, 128 where nothing sounds.
+    const silent = file.subarray(44).findIndex((sample) => sample !== 128);
+    expect(silent / 8_000).toBe(seconds);
   });
 }
 

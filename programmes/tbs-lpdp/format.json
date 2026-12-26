@@ -37,7 +37,9 @@
   "total": {
     "rule": "sum",
     "maximum": 60,
-    "placeholder": "The result that LPDP shows lists a score for each subtest and none for the whole test; the reference simulation sums the subtests' points into SCORE, which staff read."
+    "placeholder": {
+      "reason": "The result that LPDP shows lists a score for each subtest and none for the whole test; the reference simulation sums the subtests' points into SCORE, which staff read."
+    }
   },
   "reported": [
     {
@@ -105,7 +107,9 @@
       },
       "minimumTime": {
         "seconds": 60,
-        "placeholder": "LPDP says that each subtest has a least time, and not how long those of its three are. In the pictures of its guide the try-out has 5 minutes, p. 16, and a test of 40 questions has more than 18 left, p. 19; the reference simulation takes one, so that a run of it stays short.",
+        "placeholder": {
+          "reason": "LPDP says that each subtest has a least time, and not how long those of its three are. In the pictures of its guide the try-out has 5 minutes, p. 16, and a test of 40 questions has more than 18 left, p. 19; the reference simulation takes one, so that a run of it stays short."
+        },
         "demands": ["minimum-time-of-a-part"]
       },
       "sections": [
@@ -126,7 +130,9 @@
             {
               "interaction": "choice",
               "choices": 4,
-              "placeholder": "LPDP does not publish the number of options of a question. The one of its own test that its guide pictures, pp. 18 and 19, has four; the one with five, p. 17, is of a training.",
+              "placeholder": {
+                "reason": "LPDP does not publish the number of options of a question. The one of its own test that its guide pictures, pp. 18 and 19, has four; the one with five, p. 17, is of a training."
+              },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -134,11 +140,15 @@
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "LPDP publishes neither the points of an answer nor whether a wrong one costs any."
+            "placeholder": {
+              "reason": "LPDP publishes neither the points of an answer nor whether a wrong one costs any."
+            }
           },
           "maximum": {
             "points": 23,
-            "placeholder": "The 23 questions of the subtest at 1 point each, since LPDP does not publish the greatest score.",
+            "placeholder": {
+              "reason": "The 23 questions of the subtest at 1 point each, since LPDP does not publish the greatest score."
+            },
             "demands": ["part-score"]
           }
         }
@@ -253,7 +263,9 @@
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 25,
-            "placeholder": "The 25 questions of the subtest at 1 point each, since LPDP does not publish the greatest score.",
+            "placeholder": {
+              "reason": "The 25 questions of the subtest at 1 point each, since LPDP does not publish the greatest score."
+            },
             "demands": ["part-score"]
           }
         }
@@ -307,7 +319,9 @@
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 12,
-            "placeholder": "The 12 questions of the subtest at 1 point each, since LPDP does not publish the greatest score.",
+            "placeholder": {
+              "reason": "The 12 questions of the subtest at 1 point each, since LPDP does not publish the greatest score."
+            },
             "demands": ["part-score"]
           }
         }

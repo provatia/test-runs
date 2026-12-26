@@ -76,6 +76,16 @@
       "title": "What to expect on test day",
       "address": "https://www.pearsonpte.com/on-test-day/",
       "read": "2026-12-25"
+    },
+    "CC": {
+      "title": "Chan and Jones, Establishing score concordance between the enhanced PTE Academic and IELTS Academic. Background: Construct Comparison, July 2025",
+      "address": "https://www.pearsonpte.com/content/dam/ELL/pte/pearsonpte/general/Concordance-study--Background----PTE-Academic---July-2025--web-.pdf",
+      "read": "2026-12-26"
+    },
+    "OS": {
+      "title": "How is my PTE overall score calculated?",
+      "address": "https://www.pearsonpte.com/articles/how-is-my-pte-overall-score-calculated/",
+      "read": "2026-12-26"
     }
   },
   "edition": {
@@ -92,7 +102,7 @@
         "quote": "You will complete between 65–75 questions in any given test and a range of 22 different question types."
       }
     ],
-    "note": "SG calls the test \"a maximum of 2 hours 15 minutes long\" (p. 14), IG says 2 hours 18 minutes (p. 17), and HB \"approximately 2 hours\" (p. 12). The reference simulation has the 65 questions of the fewest of each kind, and the unscored Personal Introduction before them."
+    "note": "SG calls the test \"a maximum of 2 hours 15 minutes long\" (p. 14), IG says 2 hours 18 minutes (p. 17), and HB \"approximately 2 hours\" (p. 12). The reference simulation has the 65 scored questions of CC (p. 8), the fewest of each kind in SG, and the unscored Personal Introduction before them. The real test holds other unscored questions among them, of at most 20 minutes, of which Pearson names neither the number nor the kinds; the directions tell candidates of them."
   },
   "total": {
     "rule": "sum",
@@ -134,14 +144,20 @@
         "WRONG_WORDS",
         "DICTATION"
       ],
-      "maximum": 569,
+      "maximum": 276,
       "cites": [
         {
           "document": "SG",
           "at": "p. 6",
           "quote": "The overall score is based on your performance across the entire test."
+        },
+        {
+          "document": "CC",
+          "at": "p. 83",
+          "quote": "All fixed answers award 1 point per answer."
         }
       ],
+      "note": "The shares that CC gives each kind of question, of the test and of each skill, are those of whole marks: 276 in all, 120 for Listening, 80 for Reading, 128 for Speaking, and 65 for Writing. A question of two skills has the same marks in both.",
       "scale": {
         "minimum": 10,
         "maximum": 90,
@@ -161,7 +177,10 @@
       },
       "conversion": {
         "roundTo": 1,
-        "placeholder": "Pearson publishes neither the weight of a question nor a conversion of points to the scale; the reference simulation counts every point alike and draws a straight line, from 10 for none to 90 for all, each rounded to the nearest whole number, the half up.",
+        "placeholder": {
+          "reason": "Pearson publishes the marks of each kind of question, and neither the adjustments that it makes to some of them (CC, p. 12), nor how the traits of an answer share its marks, nor how marks become a score. The reference simulation shares them by the points of each trait, and draws a straight line, from 10 for none to 90 for all, each rounded to the nearest whole number, the half up.",
+          "sought": ["CC", "SG", "IG", "SC", "OS"]
+        },
         "demands": ["scaled-score-from-a-table"]
       }
     },
@@ -181,7 +200,7 @@
         "WRONG_WORDS",
         "DICTATION"
       ],
-      "maximum": 264,
+      "maximum": 120,
       "cites": [
         {
           "document": "SG",
@@ -191,10 +210,15 @@
         {
           "document": "SG",
           "at": "pp. 16 to 28 and 41 to 44"
+        },
+        {
+          "document": "CC",
+          "at": "p. 69",
+          "quote": "Approximately 20.0% of Listening"
         }
       ],
+      "note": "120 marks: 24 of them are the 20.0% of Summarize Group Discussion.",
       "demands": ["part-score", "question-counts-for-two-skills"],
-      "note": "SG gives the skills of each kind of question, and does not say whether its traits count alike for both; here they do.",
       "scale": {
         "minimum": 10,
         "maximum": 90,
@@ -221,7 +245,7 @@
         "CORRECT_SUMMARY",
         "WRONG_WORDS"
       ],
-      "maximum": 89,
+      "maximum": 80,
       "cites": [
         {
           "document": "SG",
@@ -231,8 +255,14 @@
         {
           "document": "SG",
           "at": "pp. 32, 33, 40, and 44"
+        },
+        {
+          "document": "CC",
+          "at": "p. 58",
+          "quote": "Approximately 27.5% of Reading"
         }
       ],
+      "note": "80 marks: 22 of them are the 27.5% of Fill in the Blanks (Dropdown).",
       "demands": ["part-score", "question-counts-for-two-skills"],
       "scale": { "$ref": "#/scores/1/scale" },
       "conversion": { "$ref": "#/scores/0/conversion" }
@@ -247,7 +277,7 @@
         "GROUP_DISCUSSION",
         "SITUATION"
       ],
-      "maximum": 396,
+      "maximum": 128,
       "cites": [
         {
           "document": "SG",
@@ -257,8 +287,14 @@
         {
           "document": "SG",
           "at": "pp. 15 to 31"
+        },
+        {
+          "document": "CC",
+          "at": "p. 60",
+          "quote": "Approximately 31.3% of speaking"
         }
       ],
+      "note": "128 marks: 40 of them are the 31.3% of Describe Image.",
       "demands": ["part-score", "question-counts-for-two-skills"],
       "scale": { "$ref": "#/scores/1/scale" },
       "conversion": { "$ref": "#/scores/0/conversion" }
@@ -266,7 +302,7 @@
     {
       "identifier": "WRITING",
       "sections": ["SUMMARIZE_TEXT", "ESSAY", "SUMMARIZE_SPOKEN", "DICTATION"],
-      "maximum": 80,
+      "maximum": 65,
       "cites": [
         {
           "document": "SG",
@@ -276,10 +312,14 @@
         {
           "document": "SG",
           "at": "pp. 32 to 39 and 41 to 44"
+        },
+        {
+          "document": "CC",
+          "at": "p. 9"
         }
       ],
       "demands": ["part-score", "question-counts-for-two-skills"],
-      "note": "FR says that \"Reading and Writing: Fill in the blanks\" also assesses writing, and FL that the blanks typed in affect the scores of Listening and Writing. SG pp. 40 and 44 counts the first for Reading alone and the second for Listening alone, as here.",
+      "note": "65 marks: 20 of them are the 30.8% of Write Essay (CC, p. 53). FR says that \"Reading and Writing: Fill in the blanks\" also assesses writing, and FL that the blanks typed in affect the scores of Listening and Writing. SG, pp. 40 and 44, and CC, p. 9, count the first for Reading alone and the second for Listening alone, as here.",
       "scale": { "$ref": "#/scores/1/scale" },
       "conversion": { "$ref": "#/scores/0/conversion" }
     }
@@ -454,6 +494,35 @@
         {
           "identifier": "READ_ALOUD",
           "title": "Read Aloud",
+          "told": [
+            {
+              "id": "Tes yang sebenarnya juga berisi soal yang tidak dinilai, dan Anda tidak dapat mengenalinya. Di sini, semua soal setelah perkenalan dinilai.",
+              "en": "The real test also holds questions that do not count, and you cannot tell which. Here, every question after the introduction counts.",
+              "cites": [
+                {
+                  "document": "CC",
+                  "at": "p. 8",
+                  "quote": "test takers will also see unscored pretesting tasks in their test, but these questions will not exceed 20 minutes of allocated testing time, and test takers will not be aware that they are completing an unscored question"
+                }
+              ]
+            },
+            {
+              "id": "Pada tes yang sebenarnya, rekaman berhenti setelah Anda diam selama tiga detik, dan jawaban Anda tidak dapat dilanjutkan. Di sini, rekaman berjalan sampai waktunya habis.",
+              "en": "In the real test the recording stops once you are silent for three seconds, and you cannot go on with your answer. Here, it runs until its time is over.",
+              "cites": [
+                {
+                  "document": "FS",
+                  "at": "Answer Short Question",
+                  "quote": "If you stop for three seconds whilst speaking, the recording status will change to ‘completed’ even if you haven’t finished"
+                },
+                {
+                  "document": "FS",
+                  "at": "Answer Short Question",
+                  "quote": "This also applies to speaking item types Read aloud, Repeat Sentence, Describe Image and Re-tell Lecture"
+                }
+              ]
+            }
+          ],
           "questions": {
             "count": 6,
             "cites": [
@@ -506,7 +575,10 @@
                 "maximum": 5
               }
             ],
-            "placeholder": "Pearson gives Pronunciation and Oral Fluency 0 to 5 (SG pp. 15 and 16), and says of Content only that its maximum \"depends on the length of the question prompt\" (SG p. 15); the reference simulation gives it 5 too.",
+            "placeholder": {
+              "reason": "Pearson gives Pronunciation and Oral Fluency 0 to 5 (SG, pp. 15 and 16), and says of Content only that its maximum \"depends on the length of the question prompt\" (SG, p. 15); the reference simulation gives it 5 too.",
+              "sought": ["SG", "IG", "CC", "ST"]
+            },
             "demands": [
               "marker-scored-response",
               "response-marked-by-a-program",
@@ -514,17 +586,28 @@
               "decisive-traits"
             ]
           },
+          "questionMarks": {
+            "marks": [2],
+            "cites": [
+              {
+                "document": "CC",
+                "at": "p. 24",
+                "quote": "Approximately 4.3% of total; Approximately 9.4% of Speaking"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "2 marks each: 12 for the 6 questions."
+          },
           "maximum": {
-            "points": 90,
-            "placeholder": {
-              "$ref": "#/parts/1/sections/0/scoring/placeholder"
-            },
-            "note": "6 questions of 5, 5, and 5 points."
+            "points": 12,
+            "cites": { "$ref": "#/parts/1/sections/0/questionMarks/cites" },
+            "note": { "$ref": "#/parts/1/sections/0/questionMarks/note" }
           }
         },
         {
           "identifier": "REPEAT_SENTENCE",
           "title": "Repeat Sentence",
+          "told": [{ "$ref": "#/parts/1/sections/0/told/1" }],
           "questions": {
             "count": 10,
             "cites": [
@@ -539,6 +622,7 @@
             {
               "interaction": "spokenAnswer",
               "recording": true,
+              "recordingSeconds": 5,
               "preparationSeconds": 0,
               "responseSeconds": 15,
               "cites": [
@@ -551,6 +635,11 @@
                   "document": "FS",
                   "at": "Repeat Sentence, time to answer",
                   "quote": "15 seconds"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 50",
+                  "quote": "5.3 seconds on average"
                 }
               ],
               "demands": [
@@ -558,7 +647,8 @@
                 "spoken-response-recorded",
                 "microphone-tone-and-silence",
                 "recording-plays-once-by-itself"
-              ]
+              ],
+              "note": "The recording lasts 5 seconds, as Pearson's samples do."
             }
           ],
           "scoring": {
@@ -595,20 +685,28 @@
               "decisive-traits"
             ]
           },
-          "maximum": {
-            "points": 130,
+          "questionMarks": {
+            "marks": [2],
             "cites": [
               {
-                "document": "SG",
-                "at": "pp. 16 and 17"
+                "document": "CC",
+                "at": "p. 50",
+                "quote": "Approximately 7.2% of total; Approximately 16.7% of Listening; Approximately 15.6% of Speaking"
               }
             ],
-            "note": "10 questions of 3, 5, and 5 points."
+            "demands": ["part-score"],
+            "note": "2 marks each: 20 for the 10 questions."
+          },
+          "maximum": {
+            "points": 20,
+            "cites": { "$ref": "#/parts/1/sections/1/questionMarks/cites" },
+            "note": { "$ref": "#/parts/1/sections/1/questionMarks/note" }
           }
         },
         {
           "identifier": "DESCRIBE_IMAGE",
           "title": "Describe Image",
+          "told": [{ "$ref": "#/parts/1/sections/0/told/1" }],
           "questions": {
             "count": 5,
             "cites": [
@@ -673,20 +771,28 @@
               "decisive-traits"
             ]
           },
-          "maximum": {
-            "points": 80,
+          "questionMarks": {
+            "marks": [8],
             "cites": [
               {
-                "document": "SG",
-                "at": "pp. 18 to 20"
+                "document": "CC",
+                "at": "p. 60",
+                "quote": "Approximately 14.5% of total; Approximately 31.3% of speaking"
               }
             ],
-            "note": "5 questions of 6, 5, and 5 points."
+            "demands": ["part-score"],
+            "note": "8 marks each: 40 for the 5 questions."
+          },
+          "maximum": {
+            "points": 40,
+            "cites": { "$ref": "#/parts/1/sections/2/questionMarks/cites" },
+            "note": { "$ref": "#/parts/1/sections/2/questionMarks/note" }
           }
         },
         {
           "identifier": "RETELL_LECTURE",
           "title": "Retell Lecture",
+          "told": [{ "$ref": "#/parts/1/sections/0/told/1" }],
           "questions": {
             "count": 2,
             "cites": [
@@ -701,6 +807,7 @@
             {
               "interaction": "spokenAnswer",
               "recording": true,
+              "recordingSeconds": 78,
               "silentSeconds": 3,
               "preparationSeconds": 10,
               "responseSeconds": 40,
@@ -719,6 +826,11 @@
                   "document": "ST",
                   "at": "p. 25",
                   "quote": "You will have 40 seconds to give the response."
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 63",
+                  "quote": "mean of approximately 78 seconds"
                 }
               ],
               "demands": [
@@ -750,20 +862,28 @@
               "decisive-traits"
             ]
           },
-          "maximum": {
-            "points": 32,
+          "questionMarks": {
+            "marks": [8],
             "cites": [
               {
-                "document": "SG",
-                "at": "pp. 21 to 24"
+                "document": "CC",
+                "at": "p. 63",
+                "quote": "Approximately 5.8% of total; Approximately 13.3% of Listening; Approximately 12.5% of Speaking"
               }
             ],
-            "note": "2 questions of 6, 5, and 5 points."
+            "demands": ["part-score"],
+            "note": "8 marks each: 16 for the 2 questions."
+          },
+          "maximum": {
+            "points": 16,
+            "cites": { "$ref": "#/parts/1/sections/3/questionMarks/cites" },
+            "note": { "$ref": "#/parts/1/sections/3/questionMarks/note" }
           }
         },
         {
           "identifier": "SHORT_QUESTION",
           "title": "Answer Short Question",
+          "told": [{ "$ref": "#/parts/1/sections/0/told/1" }],
           "questions": {
             "count": 5,
             "cites": [
@@ -778,6 +898,7 @@
             {
               "interaction": "spokenAnswer",
               "recording": true,
+              "recordingSeconds": 5,
               "preparationSeconds": 0,
               "responseSeconds": 10,
               "cites": [
@@ -790,6 +911,16 @@
                   "document": "FS",
                   "at": "Answer Short Question",
                   "quote": "If you wait for more than three seconds, the recording will stop"
+                },
+                {
+                  "document": "FS",
+                  "at": "Answer Short Question, time to answer",
+                  "quote": "10 seconds"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 66",
+                  "quote": "Approximately 5 seconds (mean of 12 sample recordings)"
                 }
               ],
               "demands": [
@@ -797,8 +928,7 @@
                 "spoken-response-recorded",
                 "microphone-tone-and-silence",
                 "recording-plays-once-by-itself"
-              ],
-              "note": "The recording ends after 10 seconds, the time to answer that FS states, and at no silence."
+              ]
             }
           ],
           "scoring": {
@@ -838,6 +968,7 @@
             {
               "interaction": "spokenAnswer",
               "recording": true,
+              "recordingSeconds": 150,
               "preparationSeconds": 10,
               "responseSeconds": 120,
               "cites": [
@@ -850,6 +981,11 @@
                   "document": "NQ",
                   "at": "p. 3",
                   "quote": "You will have 10 seconds to prepare and 2 minutes to give"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 69",
+                  "quote": "Each discussion is approximately 2 to 3 minutes"
                 }
               ],
               "demands": [
@@ -857,7 +993,8 @@
                 "spoken-response-recorded",
                 "microphone-tone-and-silence",
                 "recording-plays-once-by-itself"
-              ]
+              ],
+              "note": "The recording lasts 150 seconds, midway."
             }
           ],
           "scoring": {
@@ -880,15 +1017,22 @@
               "decisive-traits"
             ]
           },
-          "maximum": {
-            "points": 32,
+          "questionMarks": {
+            "marks": [12],
             "cites": [
               {
-                "document": "SG",
-                "at": "pp. 25 to 28"
+                "document": "CC",
+                "at": "p. 69",
+                "quote": "Approximately 8.7% of total; Approximately 20.0% of Listening; Approximately 18.8% of Speaking"
               }
             ],
-            "note": { "$ref": "#/parts/1/sections/3/maximum/note" }
+            "demands": ["part-score"],
+            "note": "12 marks each: 24 for the 2 questions."
+          },
+          "maximum": {
+            "points": 24,
+            "cites": { "$ref": "#/parts/1/sections/5/questionMarks/cites" },
+            "note": { "$ref": "#/parts/1/sections/5/questionMarks/note" }
           }
         },
         {
@@ -909,6 +1053,7 @@
               "interaction": "spokenAnswer",
               "material": "situationToAnswer",
               "recording": true,
+              "recordingSeconds": 14,
               "preparationSeconds": 10,
               "responseSeconds": 40,
               "cites": [
@@ -926,6 +1071,11 @@
                   "document": "UP",
                   "at": "Respond to a Situation, time to answer",
                   "quote": "40 seconds"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 73",
+                  "quote": "Listening approximately 14 seconds"
                 }
               ],
               "demands": [
@@ -956,15 +1106,22 @@
               "decisive-traits"
             ]
           },
-          "maximum": {
-            "points": 32,
+          "questionMarks": {
+            "marks": [8],
             "cites": [
               {
-                "document": "SG",
-                "at": "pp. 29 to 31"
+                "document": "CC",
+                "at": "p. 73",
+                "quote": "Approximately 5.8% of total; Approximately 12.5% of Speaking"
               }
             ],
-            "note": { "$ref": "#/parts/1/sections/3/maximum/note" }
+            "demands": ["part-score"],
+            "note": "8 marks each: 16 for the 2 questions."
+          },
+          "maximum": {
+            "points": 16,
+            "cites": { "$ref": "#/parts/1/sections/6/questionMarks/cites" },
+            "note": { "$ref": "#/parts/1/sections/6/questionMarks/note" }
           }
         },
         {
@@ -1178,15 +1335,22 @@
               "decisive-traits"
             ]
           },
-          "maximum": {
-            "points": 26,
+          "questionMarks": {
+            "marks": [20],
             "cites": [
               {
-                "document": "SG",
-                "at": "pp. 34 to 39"
+                "document": "CC",
+                "at": "p. 53",
+                "quote": "Approximately 7.2% of total; Approximately 30.8% of"
               }
             ],
-            "note": "1 question of 6, 2, 6, 2, 6, 2, and 2 points."
+            "demands": ["part-score"],
+            "note": "20 marks."
+          },
+          "maximum": {
+            "points": 20,
+            "cites": { "$ref": "#/parts/1/sections/8/questionMarks/cites" },
+            "note": { "$ref": "#/parts/1/sections/8/questionMarks/note" }
           }
         }
       ]
@@ -1229,8 +1393,9 @@
           "questionKinds": [
             {
               "interaction": "dropDowns",
+              "count": 3,
               "choices": 4,
-              "answers": 5,
+              "answers": 4,
               "cites": [
                 {
                   "document": "FR",
@@ -1240,10 +1405,29 @@
                 {
                   "document": "RT",
                   "at": "p. 4"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 58",
+                  "quote": "with several 4-5 blanks"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 58",
+                  "quote": "Approximately 8.0% of total; Approximately 27.5% of Reading"
                 }
               ],
               "demands": ["kinds-of-question"],
-              "note": "RT p. 4 pictures a list of 4 words. The number of blanks is not published; the reference simulation's text has 5."
+              "note": "22 marks, one for each blank: 3 texts of 4 blanks, and 2 of 5. RT, p. 4, pictures a list of 4 words."
+            },
+            {
+              "interaction": "dropDowns",
+              "count": 2,
+              "choices": 4,
+              "answers": 5,
+              "cites": { "$ref": "#/parts/2/sections/0/questionKinds/0/cites" },
+              "demands": ["kinds-of-question"],
+              "note": { "$ref": "#/parts/2/sections/0/questionKinds/0/note" }
             }
           ],
           "scoring": {
@@ -1287,10 +1471,15 @@
                 {
                   "document": "RT",
                   "at": "p. 6"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 15",
+                  "quote": "Approximately 1.4% of total; Approximately 5.0% of Reading"
                 }
               ],
               "demands": ["kinds-of-question"],
-              "note": "RT p. 6 pictures 5 options. How many are right is not published; 2 are here."
+              "note": "RT, p. 6, pictures 5 options. 4 marks for the 2 questions: 2 right options each."
             }
           ],
           "sharing": [
@@ -1338,6 +1527,7 @@
           "questionKinds": [
             {
               "interaction": "order",
+              "count": 1,
               "choices": 5,
               "answers": 4,
               "cites": [
@@ -1349,10 +1539,29 @@
                 {
                   "document": "RT",
                   "at": "p. 9"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 17",
+                  "quote": "reorder 4-5 randomly scrambled sentences"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 17",
+                  "quote": "Approximately 2.5% of total; Approximately 8.8% of Reading"
                 }
               ],
               "demands": ["kinds-of-question"],
-              "note": "RT p. 9 pictures 5 text boxes, which hold 4 pairs of neighbours."
+              "note": "7 marks, one for each pair of neighbours: 4 in one text of 5 boxes, and 3 in one of 4."
+            },
+            {
+              "interaction": "order",
+              "count": 1,
+              "choices": 4,
+              "answers": 3,
+              "cites": { "$ref": "#/parts/2/sections/2/questionKinds/0/cites" },
+              "demands": ["kinds-of-question"],
+              "note": { "$ref": "#/parts/2/sections/2/questionKinds/0/note" }
             }
           ],
           "scoring": {
@@ -1385,8 +1594,9 @@
           "questionKinds": [
             {
               "interaction": "wordBank",
-              "choices": 8,
-              "answers": 5,
+              "count": 3,
+              "choices": 7,
+              "answers": 4,
               "cites": [
                 {
                   "document": "FR",
@@ -1396,10 +1606,29 @@
                 {
                   "document": "RT",
                   "at": "p. 12"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 19",
+                  "quote": "with 3-5 blanks"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 19",
+                  "quote": "Approximately 5.4% of total; Approximately 18.8% of Reading"
                 }
               ],
               "demands": ["kinds-of-question"],
-              "note": "RT p. 12 pictures 8 words. The number of blanks is not published; the reference simulation's text has 5."
+              "note": "15 marks, one for each blank: 3 texts of 4 blanks and 7 words, and one of 3 blanks and 6 words. RT, p. 12, pictures 8 words."
+            },
+            {
+              "interaction": "wordBank",
+              "count": 1,
+              "choices": 6,
+              "answers": 3,
+              "cites": { "$ref": "#/parts/2/sections/3/questionKinds/0/cites" },
+              "demands": ["kinds-of-question"],
+              "note": { "$ref": "#/parts/2/sections/3/questionKinds/0/note" }
             }
           ],
           "scoring": { "$ref": "#/parts/2/sections/0/scoring" }
@@ -1517,6 +1746,7 @@
               "counter": "words",
               "clipboard": "interaction",
               "recording": true,
+              "recordingSeconds": 78,
               "cites": [
                 {
                   "document": "FL",
@@ -1527,6 +1757,11 @@
                   "document": "FL",
                   "at": "Summarize Spoken Text",
                   "quote": "The Word Count at the bottom of the screen counts the number of words you write."
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 46",
+                  "quote": "60-90 seconds; approximate word count: 203"
                 }
               ],
               "demands": [
@@ -1534,7 +1769,8 @@
                 "recording-plays-once-by-itself",
                 "word-count-shown",
                 "writing-box-keeps-text-in"
-              ]
+              ],
+              "note": "The 203 words of Pearson's samples last 78 seconds at their 156 a minute."
             }
           ],
           "scoring": {
@@ -1610,6 +1846,7 @@
               "choices": 5,
               "answers": 2,
               "recording": true,
+              "recordingSeconds": 90,
               "silentSeconds": 7,
               "cites": [
                 {
@@ -1620,6 +1857,16 @@
                 {
                   "document": "LT",
                   "at": "p. 11"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 34",
+                  "quote": "Listening input is approximately 90 seconds"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 34",
+                  "quote": "Approximately 1.4 of total; Approximately 3.3% of Listening"
                 }
               ],
               "demands": [
@@ -1627,7 +1874,7 @@
                 "recording-plays-once-by-itself",
                 "reading-time-before-recording"
               ],
-              "note": "LT p. 11 pictures 5 options. How many are right is not published; 2 are here."
+              "note": "LT, p. 11, pictures 5 options. 4 marks for the 2 questions: 2 right options each."
             }
           ],
           "scoring": {
@@ -1660,8 +1907,10 @@
           "questionKinds": [
             {
               "interaction": "typedWords",
-              "answers": 5,
+              "count": 1,
+              "answers": 4,
               "recording": true,
+              "recordingSeconds": 45,
               "silentSeconds": 7,
               "cites": [
                 {
@@ -1673,6 +1922,21 @@
                   "document": "LT",
                   "at": "p. 14",
                   "quote": "In the 7 seconds before the recording begins, you only have time to skim the text."
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 40",
+                  "quote": "by typing 4-6 missing words"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 40",
+                  "quote": "Approximately 3.3% of total; Approximately 7.5% of Listening"
+                },
+                {
+                  "document": "FL",
+                  "at": "Fill in the Blanks (Type In), prompt length",
+                  "quote": "30–60 seconds"
                 }
               ],
               "demands": [
@@ -1680,7 +1944,22 @@
                 "recording-plays-once-by-itself",
                 "reading-time-before-recording"
               ],
-              "note": "LT p. 14 pictures a text of 4 blanks, and p. 15 one of 7; the reference simulation's has 5."
+              "note": "9 marks, one for each blank: a text of 4 blanks, and one of 5. FL gives the recording 30 to 60 seconds; it lasts 45 here."
+            },
+            {
+              "interaction": "typedWords",
+              "count": 1,
+              "answers": 5,
+              "recording": true,
+              "recordingSeconds": 45,
+              "silentSeconds": 7,
+              "cites": { "$ref": "#/parts/3/sections/2/questionKinds/0/cites" },
+              "demands": [
+                "kinds-of-question",
+                "recording-plays-once-by-itself",
+                "reading-time-before-recording"
+              ],
+              "note": { "$ref": "#/parts/3/sections/2/questionKinds/0/note" }
             }
           ],
           "scoring": {
@@ -1715,6 +1994,7 @@
               "interaction": "choice",
               "choices": 4,
               "recording": true,
+              "recordingSeconds": 75,
               "cites": [
                 {
                   "document": "FL",
@@ -1724,13 +2004,18 @@
                 {
                   "document": "LT",
                   "at": "p. 17"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 21",
+                  "quote": "sample mean: 74.65 seconds"
                 }
               ],
               "demands": [
                 "kinds-of-question",
                 "recording-plays-once-by-itself"
               ],
-              "note": "LT p. 17 pictures 4 paragraphs."
+              "note": "LT p. 17 pictures 4 paragraphs. The recording lasts 75 seconds, as Pearson's samples do."
             }
           ],
           "scoring": {
@@ -1763,6 +2048,7 @@
               "interaction": "choice",
               "choices": 4,
               "recording": true,
+              "recordingSeconds": 38,
               "silentSeconds": 5,
               "cites": [
                 {
@@ -1773,6 +2059,11 @@
                 {
                   "document": "LT",
                   "at": "p. 20"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 32",
+                  "quote": "approximately 38 seconds given samples"
                 }
               ],
               "demands": [
@@ -1803,6 +2094,7 @@
               "interaction": "choice",
               "choices": 5,
               "recording": true,
+              "recordingSeconds": 32,
               "cites": [
                 {
                   "document": "FL",
@@ -1813,13 +2105,18 @@
                   "document": "FL",
                   "at": "Select Missing Word",
                   "quote": "the last word or group of words in the recording has been replaced by a beep sound"
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 36",
+                  "quote": "average 32.21"
                 }
               ],
               "demands": [
                 "kinds-of-question",
                 "recording-plays-once-by-itself"
               ],
-              "note": "LT p. 22 pictures 5 options."
+              "note": "LT p. 22 pictures 5 options. The recording lasts 32 seconds, as Pearson's samples do."
             }
           ],
           "scoring": { "$ref": "#/parts/3/sections/3/scoring" }
@@ -1842,6 +2139,7 @@
               "interaction": "wrongWords",
               "answers": 5,
               "recording": true,
+              "recordingSeconds": 33,
               "silentSeconds": 10,
               "cites": [
                 {
@@ -1858,13 +2156,19 @@
                   "document": "LT",
                   "at": "p. 26",
                   "quote": "Highlight 5-6 incorrect words only."
+                },
+                {
+                  "document": "FL",
+                  "at": "Highlight Incorrect Words, prompt length",
+                  "quote": "15–50 seconds"
                 }
               ],
               "demands": [
                 "kinds-of-question",
                 "recording-plays-once-by-itself",
                 "reading-time-before-recording"
-              ]
+              ],
+              "note": "The recording lasts 33 seconds, midway."
             }
           ],
           "scoring": {
@@ -1901,6 +2205,7 @@
               "counter": "words",
               "clipboard": "interaction",
               "recording": true,
+              "recordingSeconds": 5,
               "cites": [
                 {
                   "document": "LT",
@@ -1911,6 +2216,11 @@
                   "document": "LT",
                   "at": "p. 28",
                   "quote": "Aim for 8-11 words."
+                },
+                {
+                  "document": "CC",
+                  "at": "p. 43",
+                  "quote": "About 5 seconds"
                 }
               ],
               "demands": [
@@ -1920,7 +2230,19 @@
               "note": "The reference simulation's sentence has 8 words, each counted wherever it stands in the answer, since SG counts words and says nothing of their order."
             }
           ],
-          "scoring": { "$ref": "#/parts/3/sections/2/scoring" }
+          "scoring": { "$ref": "#/parts/3/sections/2/scoring" },
+          "questionMarks": {
+            "marks": [5],
+            "cites": [
+              {
+                "document": "CC",
+                "at": "p. 42",
+                "quote": "Approximately 5.4% of total; Approximately 12.5% of Listening; Approximately 23.1% of Writing"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "5 marks each: 15 for the 3 questions."
+          }
         }
       ]
     }

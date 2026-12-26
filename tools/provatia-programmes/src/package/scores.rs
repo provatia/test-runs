@@ -10,20 +10,18 @@ use quick_xml::escape::escape;
 
 use super::cohort_scores::{COHORT, cohort_units};
 use super::element::{Element, element, empty};
-use super::item_identifiers;
+use super::item::responses;
 use super::processing::{float, is_null, set, sum, variable};
 use super::test_document::{CHOSEN, is_chosen};
+use super::{item_identifiers, versions};
 use crate::Result;
 use crate::format_sheet::{
-    ComponentScore, FormatSheet, Levels, Positive, Scale, Section, Stages, Total, TotalRule, Trait,
+    ComponentScore, FormatSheet, Levels, NeedsAnswers, Positive, Scale, Section, Stages, Table,
+    Total, TotalRule, Trait,
 };
 
 /// What ends the identifier of a score on its scale.
 pub(crate) const SCALED: &str = "_SCALED";
-
-/// What ends the identifier of the level a score gives, after that of the
-/// score.
-pub(crate) const LEVEL: &str = "_LEVEL";
 
 /// The identifier of the weight of a question in its section's points.
 pub(super) const WEIGHT: &str = "WEIGHT";
@@ -68,7 +66,10 @@ impl Outcome {
     /// The number `identifier` on `scale`, where it has one.
     fn on(scale: Option<&Scale>, identifier: impl Into<String>) -> Self {
         Self {
-            least: scale.map(|scale| scale.minimum),
+            least: scale.map(|scale| {
+                let unanswered = scale.unanswered.unwrap_or(scale.minimum);
+                unanswered.min(scale.minimum)
+            }),
             ..Self::number(identifier, scale.map(|scale| scale.maximum))
         }
     }
@@ -82,13 +83,19 @@ impl Outcome {
         })
     }
 
-    /// The level of the score `of`, one of those of `levels`.
+    /// What the score `of` gives by the table of `levels`.
     fn level(of: &str, levels: &Levels) -> Self {
-        let rows = levels.table.iter();
-        let rows = rows.map(|(least, level)| (*least, escape(level)));
+        let (base_type, table) = match &levels.table {
+            Table::Names(rows) => {
+                let rows = rows.iter().map(|(least, name)| (*least, escape(name)));
+                ("string", table(rows))
+            }
+            Table::Numbers(rows) => ("float", table(rows.iter().copied())),
+        };
         Self {
-            table: Some(table(rows)),
-            ..Self::new(format!("{of}{LEVEL}"), "string")
+            most: levels.maximum,
+            table: Some(table),
+            ..Self::new(levels.outcome(of), base_type)
         }
     }
 
@@ -185,8 +192,8 @@ pub(super) fn outcomes(sheet: &FormatSheet) -> Result<Vec<Outcome>> {
 /// The outcome processing of the test of `sheet`, which computes each of its
 /// [`outcomes`] but those given from outside it.
 pub(super) fn outcome_processing(sheet: &FormatSheet) -> Result<Element> {
-    let looked_up = |of: &str, ending: &str| {
-        let tag = format!(r#"qti-lookup-outcome-value identifier="{of}{ending}""#);
+    let looked_up = |identifier: String, of: &str| {
+        let tag = format!(r#"qti-lookup-outcome-value identifier="{identifier}""#);
         element(tag, [variable(of)])
     };
     let mut rules = Vec::new();
@@ -204,7 +211,8 @@ pub(super) fn outcome_processing(sheet: &FormatSheet) -> Result<Element> {
     }));
     let scores = sheet.component_scores();
     let scaled = scores.iter().filter(|score| score.conversion.is_some());
-    rules.extend(scaled.map(|score| looked_up(score.identifier, SCALED)));
+    rules.extend(scaled.map(|score| looked_up(on_its_scale(score), score.identifier)));
+    rules.extend(scores.iter().filter_map(unanswered));
     rules.extend(sheet.total.iter().map(|total| match &total.of {
         None => points_of("SCORE", sheet.sections().filter(|of| of.counted())),
         Some(forms) => total_by_form(sheet, total, forms),
@@ -221,8 +229,13 @@ pub(super) fn outcome_processing(sheet: &FormatSheet) -> Result<Element> {
         rules.push(across_stages(stages, most));
     }
     rules.extend(untaken(sheet).iter().map(not_presented));
-    let levels = sheet.levels.iter().flat_map(|levels| &levels.of);
-    rules.extend(levels.map(|score| looked_up(score, LEVEL)));
+    for levels in &sheet.levels {
+        let of = levels.of.iter();
+        rules.extend(of.map(|of| looked_up(levels.outcome(of), of)));
+    }
+    if let Some(needed) = &sheet.needs_answers {
+        rules.push(withheld(sheet, needed)?);
+    }
     Ok(element("qti-outcome-processing", rules))
 }
 
@@ -255,8 +268,8 @@ fn points(section: &Section) -> Vec<Element> {
 /// The attribute by which a question of `section` counts for its weight,
 /// where it has one.
 fn weight(section: &Section) -> String {
-    let weights = section.question_weights.as_ref();
-    weights.map_or_else(String::new, |_| format!(r#" weight-identifier="{WEIGHT}""#))
+    let marks = section.question_marks.as_ref();
+    marks.map_or_else(String::new, |_| format!(r#" weight-identifier="{WEIGHT}""#))
 }
 
 /// The rules that set the score of `section`, whose questions have a
@@ -282,6 +295,24 @@ fn decided_points(section: &Section) -> Result<Vec<Element>> {
         element("qti-outcome-condition", [element("qti-outcome-if", case)])
     };
     Ok(item_identifiers(section)?.into_iter().map(rule).collect())
+}
+
+/// The rule that gives `score` what its scale has for whoever answers none of
+/// its questions, where it has something.
+fn unanswered(score: &ComponentScore<'_>) -> Option<Element> {
+    let given = score.scale?.unanswered?;
+    let sections = score.sections.iter();
+    let answered = sections.map(|section| {
+        empty(format!(
+            r#"qti-number-responded section-identifier="{section}""#
+        ))
+    });
+    let none = element("qti-lt", [sum(answered), float(1.0)]);
+    let case = [none, set(&on_its_scale(score), float(given))];
+    Some(element(
+        "qti-outcome-condition",
+        [element("qti-outcome-if", case)],
+    ))
 }
 
 /// Each least score of `sheet` with which a candidate passes, by the
@@ -338,8 +369,51 @@ fn untaken(sheet: &FormatSheet) -> BTreeMap<BTreeSet<&str>, BTreeSet<String>> {
 fn not_presented((parts, scores): (&BTreeSet<&str>, &BTreeSet<String>)) -> Element {
     let taken = element("qti-or", parts.iter().map(|part| is_chosen(part)));
     let untaken = element("qti-or", [is_null(CHOSEN), element("qti-not", [taken])]);
-    let emptied = scores.iter().map(|score| set(score, empty("qti-null")));
-    let case = element("qti-outcome-if", iter::once(untaken).chain(emptied));
+    emptied(untaken, scores.iter().map(String::as_str))
+}
+
+/// The rule that leaves NULL each score that a candidate reads, where they
+/// answered no question in one of the groups of parts `needed`. It comes last,
+/// after every rule that sets one, and leaves the points, by which a router
+/// routes before the parts after it are reached.
+fn withheld(sheet: &FormatSheet, needed: &NeedsAnswers) -> Result<Element> {
+    let mut without = Vec::new();
+    for group in &needed.parts {
+        let mut unanswered = Vec::new();
+        for name in group {
+            let mut parts = sheet.parts.iter();
+            let part = parts.find(|part| part.identifier == *name);
+            let part = part.ok_or_else(|| format!("needsAnswers: no part {name}"))?;
+            for section in &part.sections {
+                unanswered.extend(unanswered_questions(section)?);
+            }
+        }
+        without.push(element("qti-and", unanswered));
+    }
+    let read = sheet.reported.iter().flat_map(|reported| reported.read());
+    Ok(emptied(
+        element("qti-or", without),
+        read.map(|score| score.outcome.as_str()),
+    ))
+}
+
+/// Whether each question of `section` is without an answer.
+fn unanswered_questions(section: &Section) -> Result<Vec<Element>> {
+    let mut unanswered = Vec::new();
+    for item in section.items()? {
+        let responses = responses(&item, section)?;
+        for version in versions(section, &item) {
+            let of = responses.iter();
+            unanswered.extend(of.map(|response| is_null(&format!("{version}.{response}"))));
+        }
+    }
+    Ok(unanswered)
+}
+
+/// The rule that leaves each of `scores` NULL where `condition` holds.
+fn emptied<'a>(condition: Element, scores: impl Iterator<Item = &'a str>) -> Element {
+    let emptied = scores.map(|score| set(score, empty("qti-null")));
+    let case = element("qti-outcome-if", iter::once(condition).chain(emptied));
     element("qti-outcome-condition", [case])
 }
 

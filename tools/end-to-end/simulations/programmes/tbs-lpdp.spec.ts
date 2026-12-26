@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { changeThrough } from "@provatia/platform-testing/staff-screens";
 import { checkAnswers } from "@provatia/player-testing/end-test";
 import { ENGLISH as EXAMINATIONS } from "@provatia/staff-interface/strings/examinations";
@@ -7,12 +7,14 @@ import { enterCode, expectPage } from "../../steps/candidate.ts";
 import {
   answer,
   endControl,
+  endPartOrTest,
   estimate,
   expectPlace,
   newPage,
   open,
   option,
   publishExamination,
+  waitOut,
 } from "../../steps/simulation.ts";
 import {
   answeredRuns,
@@ -40,29 +42,6 @@ const SCORES = [
   [estimate("Pemecahan Masalah"), "1 of 12"],
 ] as const;
 
-/**
- * Presses `control` every few seconds while a least time holds the candidate
- * at the screen that shows `held`, until they are past it.
- */
-async function waitOut(held: Locator, control: Locator): Promise<void> {
-  await expect(held).toBeVisible();
-  await expect(async () => {
-    if (await held.isVisible()) {
-      await control.click();
-    }
-    await expect(held).toBeHidden({ timeout: 5_000 });
-  }).toPass({ timeout: 120_000, intervals: [5_000] });
-}
-
-/** Ends the subtest shown on `page` once its least time has passed. */
-async function endSubtest(page: Page): Promise<void> {
-  await checkAnswers(page);
-  await waitOut(
-    page.locator('provatia-answer-check [part="check"]'),
-    endControl(page),
-  );
-}
-
 test("a candidate of TBS LPDP takes the three subtests in turn, each held for its least time and begun from its instructions, is paused by an invigilator, ends, and reads the score of each subtest, as the journey sheet says", async ({
   browser,
   runs,
@@ -83,7 +62,7 @@ test("a candidate of TBS LPDP takes the three subtests in turn, each held for it
   await enterCode(ani, codeOf(ANI));
   await detailsRun(runs, ani, [ANI.name, ANI.reference]);
 
-  // Penalaran Verbal. Its first minute has not passed.
+  // Penalaran Verbal. Its least time has not passed.
   await expectPlace(ani, 1, VERBAL);
   await checkAnswers(ani);
   await runs.run("least time of a subtest", async () => {
@@ -160,10 +139,10 @@ test("a candidate of TBS LPDP takes the three subtests in turn, each held for it
     await open(ani, 1, VERBAL);
     await expect(option(ani, "A")).toBeChecked();
   });
-  await endSubtest(ani);
+  await endPartOrTest(ani);
 
-  // The instructions stay for a minute, and the time of Penalaran
-  // Kuantitatif runs only from then on.
+  // The instructions stay for a while, and the time of Penalaran Kuantitatif
+  // runs only from then on.
   const instructions = ani.getByText(/^Petunjuk bagian berikutnya\./);
   const next = ani.locator('provatia-navigation [part="next"]');
   await expect(instructions).toBeVisible();
@@ -183,12 +162,12 @@ test("a candidate of TBS LPDP takes the three subtests in turn, each held for it
     /^Time left: Penalaran Kuantitatif (40:00|39:\d\d)$/,
   );
   await answer(ani, "B");
-  await endSubtest(ani);
+  await endPartOrTest(ani);
   await waitOut(instructions, next);
 
   await expectPlace(ani, KUANTITATIF + 1, MASALAH);
   await answer(ani, "A");
-  await endSubtest(ani);
+  await endPartOrTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
   await runs.run("score at end", async () => {
     await expect

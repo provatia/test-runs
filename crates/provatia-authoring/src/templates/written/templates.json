@@ -2547,109 +2547,7 @@
             "answer_points": {
               "least": 0.0,
               "most": 1.0
-            },
-            "places": [
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              }
-            ]
+            }
           }
         ]
       },
@@ -2668,84 +2566,7 @@
             "answer_points": {
               "least": 0.0,
               "most": 1.0
-            },
-            "places": [
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              }
-            ]
+            }
           }
         ]
       },
@@ -2764,84 +2585,7 @@
             "answer_points": {
               "least": 0.0,
               "most": 1.0
-            },
-            "places": [
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              },
-              {
-                "points": 1.0,
-                "weight": 1.0,
-                "time_limit_seconds": 150
-              }
-            ]
+            }
           }
         ]
       },
@@ -2928,6 +2672,8 @@
     ],
     "estimated_scores": [
       "Overall, perkiraan simulasi (simulation estimate)",
+      "Overall, 0–120, perkiraan simulasi (simulation estimate)",
+      "CEFR, perkiraan simulasi (simulation estimate)",
       "Reading, perkiraan simulasi (simulation estimate)",
       "Listening, perkiraan simulasi (simulation estimate)",
       "Writing, perkiraan simulasi (simulation estimate)",
@@ -3055,11 +2801,37 @@
             "question_kinds": [
               "spoken"
             ],
-            "points": 90.0,
+            "points": 12.0,
             "answer_points": {
               "least": 0.0,
               "most": 15.0
-            }
+            },
+            "places": [
+              {
+                "points": 15.0,
+                "weight": 0.13333333333333333
+              },
+              {
+                "points": 15.0,
+                "weight": 0.13333333333333333
+              },
+              {
+                "points": 15.0,
+                "weight": 0.13333333333333333
+              },
+              {
+                "points": 15.0,
+                "weight": 0.13333333333333333
+              },
+              {
+                "points": 15.0,
+                "weight": 0.13333333333333333
+              },
+              {
+                "points": 15.0,
+                "weight": 0.13333333333333333
+              }
+            ]
           },
           {
             "qti_identifier": "REPEAT_SENTENCE",
@@ -3068,11 +2840,53 @@
             "question_kinds": [
               "spoken"
             ],
-            "points": 130.0,
+            "points": 20.0,
             "answer_points": {
               "least": 0.0,
               "most": 13.0
-            }
+            },
+            "places": [
+              {
+                "points": 13.0,
+                "weight": 0.15384615384615385
+              },
+              {
+                "points": 13.0,
+                "weight": 0.15384615384615385
+              },
+              {
+                "points": 13.0,
+                "weight": 0.15384615384615385
+              },
+              {
+                "points": 13.0,
+                "weight": 0.15384615384615385
+              },
+              {
+                "points": 13.0,
+                "weight": 0.15384615384615385
+              },
+              {
+                "points": 13.0,
+                "weight": 0.15384615384615385
+              },
+              {
+                "points": 13.0,
+                "weight": 0.15384615384615385
+              },
+              {
+                "points": 13.0,
+                "weight": 0.15384615384615385
+              },
+              {
+                "points": 13.0,
+                "weight": 0.15384615384615385
+              },
+              {
+                "points": 13.0,
+                "weight": 0.15384615384615385
+              }
+            ]
           },
           {
             "qti_identifier": "DESCRIBE_IMAGE",
@@ -3081,11 +2895,33 @@
             "question_kinds": [
               "spoken"
             ],
-            "points": 80.0,
+            "points": 40.0,
             "answer_points": {
               "least": 0.0,
               "most": 16.0
-            }
+            },
+            "places": [
+              {
+                "points": 16.0,
+                "weight": 0.5
+              },
+              {
+                "points": 16.0,
+                "weight": 0.5
+              },
+              {
+                "points": 16.0,
+                "weight": 0.5
+              },
+              {
+                "points": 16.0,
+                "weight": 0.5
+              },
+              {
+                "points": 16.0,
+                "weight": 0.5
+              }
+            ]
           },
           {
             "qti_identifier": "RETELL_LECTURE",
@@ -3094,11 +2930,21 @@
             "question_kinds": [
               "spoken"
             ],
-            "points": 32.0,
+            "points": 16.0,
             "answer_points": {
               "least": 0.0,
               "most": 16.0
-            }
+            },
+            "places": [
+              {
+                "points": 16.0,
+                "weight": 0.5
+              },
+              {
+                "points": 16.0,
+                "weight": 0.5
+              }
+            ]
           },
           {
             "qti_identifier": "SHORT_QUESTION",
@@ -3120,11 +2966,21 @@
             "question_kinds": [
               "spoken"
             ],
-            "points": 32.0,
+            "points": 24.0,
             "answer_points": {
               "least": 0.0,
               "most": 16.0
-            }
+            },
+            "places": [
+              {
+                "points": 16.0,
+                "weight": 0.75
+              },
+              {
+                "points": 16.0,
+                "weight": 0.75
+              }
+            ]
           },
           {
             "qti_identifier": "SITUATION",
@@ -3133,11 +2989,21 @@
             "question_kinds": [
               "spoken"
             ],
-            "points": 32.0,
+            "points": 16.0,
             "answer_points": {
               "least": 0.0,
               "most": 16.0
-            }
+            },
+            "places": [
+              {
+                "points": 16.0,
+                "weight": 0.5
+              },
+              {
+                "points": 16.0,
+                "weight": 0.5
+              }
+            ]
           },
           {
             "qti_identifier": "SUMMARIZE_TEXT",
@@ -3171,7 +3037,7 @@
             "question_kinds": [
               "essay"
             ],
-            "points": 26.0,
+            "points": 20.0,
             "answer_points": {
               "least": 0.0,
               "most": 26.0
@@ -3179,7 +3045,7 @@
             "places": [
               {
                 "points": 26.0,
-                "weight": 1.0,
+                "weight": 0.7692307692307693,
                 "time_limit_seconds": 1200
               }
             ]
@@ -3197,7 +3063,7 @@
             "question_kinds": [
               "gaps"
             ],
-            "points": 25.0,
+            "points": 22.0,
             "answer_points": {
               "least": 0.0,
               "most": 1.0
@@ -3223,7 +3089,7 @@
             "question_kinds": [
               "other"
             ],
-            "points": 8.0,
+            "points": 7.0,
             "answer_points": {
               "least": 0.0,
               "most": 1.0
@@ -3236,7 +3102,7 @@
             "question_kinds": [
               "gaps"
             ],
-            "points": 20.0,
+            "points": 15.0,
             "answer_points": {
               "least": 0.0,
               "most": 1.0
@@ -3301,7 +3167,7 @@
             "question_kinds": [
               "typed"
             ],
-            "points": 10.0,
+            "points": 9.0,
             "answer_points": {
               "least": 0.0,
               "most": 1.0
@@ -3366,11 +3232,25 @@
             "question_kinds": [
               "essay"
             ],
-            "points": 24.0,
+            "points": 15.0,
             "answer_points": {
               "least": 0.0,
               "most": 1.0
-            }
+            },
+            "places": [
+              {
+                "points": 8.0,
+                "weight": 0.625
+              },
+              {
+                "points": 8.0,
+                "weight": 0.625
+              },
+              {
+                "points": 8.0,
+                "weight": 0.625
+              }
+            ]
           }
         ]
       }
@@ -3521,8 +3401,11 @@
     ],
     "estimated_scores": [
       "Total, perkiraan simulasi (simulation estimate)",
+      "Total, CEFR, perkiraan simulasi (simulation estimate)",
       "Listening, perkiraan simulasi (simulation estimate)",
-      "Reading, perkiraan simulasi (simulation estimate)"
+      "Listening, CEFR, perkiraan simulasi (simulation estimate)",
+      "Reading, perkiraan simulasi (simulation estimate)",
+      "Reading, CEFR, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": []
   },
@@ -3555,11 +3438,21 @@
             "question_kinds": [
               "spoken"
             ],
-            "points": 12.0,
+            "points": 2.0,
             "answer_points": {
               "least": 0.0,
               "most": 6.0
-            }
+            },
+            "places": [
+              {
+                "points": 6.0,
+                "weight": 0.16666666666666666
+              },
+              {
+                "points": 6.0,
+                "weight": 0.16666666666666666
+              }
+            ]
           },
           {
             "qti_identifier": "PICTURE",
@@ -3568,11 +3461,21 @@
             "question_kinds": [
               "spoken"
             ],
-            "points": 6.0,
+            "points": 1.0,
             "answer_points": {
               "least": 0.0,
               "most": 3.0
-            }
+            },
+            "places": [
+              {
+                "points": 3.0,
+                "weight": 0.16666666666666666
+              },
+              {
+                "points": 3.0,
+                "weight": 0.16666666666666666
+              }
+            ]
           },
           {
             "qti_identifier": "RESPOND",
@@ -3581,11 +3484,25 @@
             "question_kinds": [
               "spoken"
             ],
-            "points": 9.0,
+            "points": 3.0,
             "answer_points": {
               "least": 0.0,
               "most": 3.0
-            }
+            },
+            "places": [
+              {
+                "points": 3.0,
+                "weight": 0.3333333333333333
+              },
+              {
+                "points": 3.0,
+                "weight": 0.3333333333333333
+              },
+              {
+                "points": 3.0,
+                "weight": 0.3333333333333333
+              }
+            ]
           },
           {
             "qti_identifier": "INFORMATION",
@@ -3594,11 +3511,25 @@
             "question_kinds": [
               "spoken"
             ],
-            "points": 9.0,
+            "points": 3.0,
             "answer_points": {
               "least": 0.0,
               "most": 3.0
-            }
+            },
+            "places": [
+              {
+                "points": 3.0,
+                "weight": 0.3333333333333333
+              },
+              {
+                "points": 3.0,
+                "weight": 0.3333333333333333
+              },
+              {
+                "points": 3.0,
+                "weight": 0.3333333333333333
+              }
+            ]
           },
           {
             "qti_identifier": "OPINION",
@@ -3607,11 +3538,17 @@
             "question_kinds": [
               "spoken"
             ],
-            "points": 5.0,
+            "points": 15.0,
             "answer_points": {
               "least": 0.0,
               "most": 5.0
-            }
+            },
+            "places": [
+              {
+                "points": 5.0,
+                "weight": 3.0
+              }
+            ]
           }
         ]
       },
@@ -3626,11 +3563,33 @@
             "question_kinds": [
               "essay"
             ],
-            "points": 15.0,
+            "points": 3.0,
             "answer_points": {
               "least": 0.0,
               "most": 3.0
-            }
+            },
+            "places": [
+              {
+                "points": 3.0,
+                "weight": 0.2
+              },
+              {
+                "points": 3.0,
+                "weight": 0.2
+              },
+              {
+                "points": 3.0,
+                "weight": 0.2
+              },
+              {
+                "points": 3.0,
+                "weight": 0.2
+              },
+              {
+                "points": 3.0,
+                "weight": 0.2
+              }
+            ]
           }
         ]
       },
@@ -3670,7 +3629,7 @@
             "question_kinds": [
               "essay"
             ],
-            "points": 5.0,
+            "points": 15.0,
             "answer_points": {
               "least": 0.0,
               "most": 5.0
@@ -3678,7 +3637,7 @@
             "places": [
               {
                 "points": 5.0,
-                "weight": 1.0,
+                "weight": 3.0,
                 "time_limit_seconds": 1800
               }
             ]
@@ -3688,7 +3647,9 @@
     ],
     "estimated_scores": [
       "Speaking, perkiraan simulasi (simulation estimate)",
-      "Writing, perkiraan simulasi (simulation estimate)"
+      "Speaking, CEFR, perkiraan simulasi (simulation estimate)",
+      "Writing, perkiraan simulasi (simulation estimate)",
+      "Writing, CEFR, perkiraan simulasi (simulation estimate)"
     ],
     "cohort_scores": []
   },

@@ -223,7 +223,9 @@
       "title": "Psikotes tambahan",
       "timeLimit": {
         "seconds": 1800,
-        "placeholder": "Neither Kementerian PANRB nor BKN publishes the number of questions, the time, or the scoring of a psychological test that an agency adds to SKB.",
+        "placeholder": {
+          "reason": "Neither Kementerian PANRB nor BKN publishes the number of questions, the time, or the scoring of a psychological test that an agency adds to SKB."
+        },
         "demands": ["time-limit-of-a-part"]
       },
       "chosen": {

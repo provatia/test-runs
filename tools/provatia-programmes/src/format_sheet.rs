@@ -45,6 +45,7 @@ pub(crate) struct FormatSheet {
     pub(crate) stages: Option<Cited<Stages>>,
     #[serde(default)]
     pub(crate) levels: Vec<Cited<Levels>>,
+    pub(crate) needs_answers: Option<Cited<NeedsAnswers>>,
     #[serde(deserialize_with = "listed")]
     pub(crate) parts: Vec<Part>,
 }
@@ -96,6 +97,8 @@ pub(crate) struct Document {
 }
 
 /// The edition the sheet states, such as the regulation from which it holds.
+/// The days on which it is held stay out: an owner moves them, and nothing here
+/// would notice.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Edition {
@@ -317,16 +320,53 @@ pub(crate) struct StagesScale {
     pub(crate) maximum: Positive,
 }
 
-/// The levels that scores give by one table. A level is an outcome, the
-/// identifier of its score followed by `_LEVEL`.
+/// What scores give by one table: their levels, or another score, as one on
+/// an older scale. It is an outcome, the identifier of its score followed by
+/// `_LEVEL`, or by `_` and its own `ending`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Levels {
     /// The scores, each by the identifier of its outcome.
     pub(crate) of: Vec<String>,
-    /// The least score of each level, falling from row to row, and its name.
+    ending: Option<String>,
+    /// The greatest number it can give, where it gives numbers.
+    pub(crate) maximum: Option<f64>,
+    pub(crate) table: Table,
+}
+
+/// The least score of each row, falling from row to row, and what it gives.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(
+    untagged,
+    expecting = "rows of a least score and a name, or of a least score and a number"
+)]
+pub(crate) enum Table {
+    Names(#[serde(deserialize_with = "listed")] Vec<(f64, String)>),
+    Numbers(#[serde(deserialize_with = "listed")] Vec<(f64, f64)>),
+}
+
+impl Levels {
+    /// The identifier of the outcome that holds what the score `of` gives.
+    pub(crate) fn outcome(&self, of: &str) -> String {
+        format!("{of}_{}", self.ending.as_deref().unwrap_or("LEVEL"))
+    }
+
+    /// The least score of each row.
+    pub(crate) fn least_scores(&self) -> Vec<f64> {
+        match &self.table {
+            Table::Names(rows) => rows.iter().map(|row| row.0).collect(),
+            Table::Numbers(rows) => rows.iter().map(|row| row.0).collect(),
+        }
+    }
+}
+
+/// What a candidate answers to have any score: a question in each group of
+/// test parts, which it names by their identifiers.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct NeedsAnswers {
     #[serde(deserialize_with = "listed")]
-    pub(crate) table: Vec<(f64, String)>,
+    pub(crate) parts: Vec<Vec<String>>,
 }
 
 /// A test part.
@@ -343,7 +383,7 @@ pub(crate) struct Part {
     /// context variable `CHOSEN_PARTS` names.
     pub(crate) chosen: Option<Cited<Mark>>,
     /// Present where one recording serves all its questions.
-    pub(crate) recording: Option<Cited<Mark>>,
+    pub(crate) recording: Option<Cited<PartRecording>>,
     /// How a candidate moves within it, where not freely.
     pub(crate) navigation: Option<Cited<Navigation>>,
     /// Present where its points choose the part that follows.
@@ -358,6 +398,45 @@ impl Part {
         let mode = self.navigation.as_ref().map(|navigation| &navigation.mode);
         matches!(mode, Some(NavigationMode::Linear))
     }
+
+    /// The recording that serves all its questions.
+    pub(crate) fn recording(&self) -> Option<Recording> {
+        let recording = self.recording.as_ref();
+        recording.map(|of| Recording::new(0, of.seconds))
+    }
+}
+
+/// The recording of a test part.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PartRecording {
+    /// How long it lasts, where the owner's samples say.
+    seconds: Option<NonZeroU32>,
+}
+
+/// A recording that the reference simulation plays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Recording {
+    /// The seconds of silence with which it begins.
+    pub(crate) silent: u32,
+    /// The seconds for which it sounds after them.
+    pub(crate) sounding: u32,
+}
+
+impl Recording {
+    /// The recording that sounds for `sounding` seconds, or, where the sheet
+    /// does not say, for 10: long enough to go to another question while it
+    /// plays, and short, since every run of a question that plays one waits.
+    fn new(silent: u32, sounding: Option<NonZeroU32>) -> Self {
+        Self {
+            silent,
+            sounding: sounding.map_or(10, NonZeroU32::get),
+        }
+    }
+
+    pub(crate) fn seconds(self) -> u32 {
+        self.silent + self.sounding
+    }
 }
 
 /// What is so by being there.
@@ -369,6 +448,17 @@ pub(crate) struct Mark {}
 #[serde(deny_unknown_fields)]
 pub(crate) struct Seconds {
     pub(crate) seconds: NonZeroU32,
+}
+
+/// The time of a question.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct QuestionTime {
+    pub(crate) seconds: NonZeroU32,
+    /// Whether it counts from the end of the recording that plays as the
+    /// question opens.
+    #[serde(default)]
+    pub(crate) after_recording: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -410,13 +500,18 @@ pub(crate) struct Section {
     pub(crate) identifier: String,
     pub(crate) title: String,
     pub(crate) questions: Cited<Questions>,
+    /// What a candidate must know of the real test beside its questions, and
+    /// reads above them: a rule that the simulation cannot hold, or one that
+    /// would show itself only in the scores.
+    #[serde(default)]
+    pub(crate) told: Vec<Cited<Told>>,
     /// Its time limit, where it has one within its part's.
     pub(crate) time_limit: Option<Cited<Seconds>>,
     /// The time limit of each question.
-    pub(crate) question_time_limit: Option<Cited<Seconds>>,
-    /// The time before which none of its questions is left: that of the
-    /// recording it plays, on whose length the time limit then rests too.
-    pub(crate) question_minimum_time: Option<Cited<Seconds>>,
+    pub(crate) question_time_limit: Option<Cited<QuestionTime>>,
+    /// Present where none of its questions is left before the recordings that
+    /// it plays, and the time of its spoken answer, are over.
+    pub(crate) question_minimum_time: Option<Cited<Mark>>,
     /// Present where each candidate is given its questions in another order.
     pub(crate) shuffled: Option<Cited<Mark>>,
     /// The versions of each question, of which each candidate is given one.
@@ -429,8 +524,8 @@ pub(crate) struct Section {
     #[serde(default)]
     pub(crate) sharing: Vec<Cited<Sharing>>,
     pub(crate) scoring: Cited<Scoring>,
-    /// What the points of its questions count for.
-    pub(crate) question_weights: Option<Cited<Weights>>,
+    /// What its questions give its score, where not their points.
+    pub(crate) question_marks: Option<Cited<Marks>>,
     /// Its greatest score. A section without one has no score of its own.
     pub(crate) maximum: Option<Cited<Points>>,
     pub(crate) scale: Option<Cited<Scale>>,
@@ -455,7 +550,14 @@ impl Section {
             return false;
         };
         let mut points = [correct, incorrect, unanswered].into_iter();
-        self.question_weights.is_none() && points.all(|points| points.fract() == 0.0)
+        self.question_marks.is_none() && points.all(|points| points.fract() == 0.0)
+    }
+
+    /// Whether the times of its questions rest on the length of the
+    /// recordings that these play.
+    pub(crate) fn has_recording_times(&self) -> bool {
+        let limit = self.question_time_limit.as_ref();
+        self.question_minimum_time.is_some() || limit.is_some_and(|limit| limit.after_recording)
     }
 
     /// Whether it holds pages of instructions, and so no question.
@@ -472,13 +574,6 @@ impl Section {
             0
         }
     }
-
-    /// What the points of the question at `place`, from 0, count for.
-    pub(crate) fn weight(&self, place: usize) -> Option<f64> {
-        let weights = &self.question_weights.as_ref()?.weights;
-        let weight = weights.iter().cycle().nth(place);
-        weight.map(|weight| weight.get())
-    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -488,6 +583,14 @@ pub(crate) struct Questions {
     /// instructions.
     #[serde(deserialize_with = "above_0")]
     pub(crate) count: usize,
+}
+
+/// A sentence for candidates, in Indonesian and in English.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Told {
+    pub(crate) id: String,
+    pub(crate) en: String,
 }
 
 fn above_0<'de, D: Deserializer<'de>>(deserializer: D) -> Result<usize, D::Error> {
@@ -500,12 +603,13 @@ pub(crate) struct Versions {
     pub(crate) count: NonZeroUsize,
 }
 
-/// What the points of each question count for, in turn.
+/// The marks that each question gives at most, in turn. Its points count for
+/// them in proportion.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Weights {
+pub(crate) struct Marks {
     #[serde(deserialize_with = "listed")]
-    weights: Vec<Positive>,
+    pub(crate) marks: Vec<Positive>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -517,12 +621,14 @@ pub(crate) struct Points {
 /// Groups of questions that follow one another in a section, each of which
 /// shares one passage, recording, or schedule, or nothing.
 #[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Sharing {
     /// The number of questions of each group.
     pub(crate) questions: Vec<NonZeroUsize>,
     /// What each group shares.
     pub(crate) shares: Option<Shared>,
+    /// How long a recording lasts, where the owner's samples say.
+    recording_seconds: Option<NonZeroU32>,
     /// The length of a passage, which each states: in words, or in characters
     /// in Japanese and Korean.
     pub(crate) length: Option<NonZeroUsize>,
@@ -535,6 +641,14 @@ pub(crate) struct Sharing {
     /// Whether the kanji of a passage carry their reading.
     #[serde(default)]
     pub(crate) furigana: bool,
+}
+
+impl Sharing {
+    /// The recording that each group shares, where they share one.
+    pub(crate) fn recording(&self) -> Option<Recording> {
+        let is_shared = self.shares == Some(Shared::Recording);
+        is_shared.then(|| Recording::new(0, self.recording_seconds))
+    }
 }
 
 /// What a group of questions shares.
@@ -570,9 +684,9 @@ pub(crate) struct QuestionKind {
     /// or the words of a `dictation`.
     answers: Option<NonZeroUsize>,
     /// The options of a `choice` or a `multipleChoice`, the columns of a
-    /// `match`, the list of a `matching` or of `headings`, the words to move
-    /// of a `buildSentence` or a `wordBank`, the words offered for each gap
-    /// of `dropDowns`, or the paragraphs of an `order`.
+    /// `match`, the list of a `matching` or of `matchingGaps`, the words to
+    /// move of a `buildSentence` or a `wordBank`, the words offered for each
+    /// gap of `dropDowns`, or the paragraphs of an `order`.
     choices: Option<NonZeroUsize>,
     /// What the options of a `choice` are, where not words of their own.
     pub(crate) options: Option<Options>,
@@ -583,15 +697,17 @@ pub(crate) struct QuestionKind {
     pub(crate) figure: bool,
     /// Whether it plays a recording of its own.
     #[serde(default)]
-    pub(crate) recording: bool,
+    recording: bool,
+    /// How long that lasts, where the owner's samples say.
+    recording_seconds: Option<NonZeroU32>,
     /// The plays of its recording, where more than one.
-    pub(crate) plays: Option<NonZeroU32>,
+    plays: Option<NonZeroU32>,
     /// Who starts its recording, where it does not start by itself.
     pub(crate) started_by: Option<Starter>,
     /// The seconds of silence with which its recording begins, in which the
     /// candidate reads the question.
     #[serde(default)]
-    pub(crate) silent_seconds: u32,
+    silent_seconds: u32,
     /// What a written or spoken answer answers to.
     pub(crate) material: Option<Material>,
     /// The language of a sentence it shows, where not Indonesian.
@@ -637,6 +753,29 @@ impl QuestionKind {
         self.choices.map(NonZeroUsize::get)
     }
 
+    /// The recording of its own that it plays.
+    pub(crate) fn recording(&self) -> Option<Recording> {
+        self.recording
+            .then(|| Recording::new(self.silent_seconds, self.recording_seconds))
+    }
+
+    /// The most plays of its recording.
+    pub(crate) fn plays(&self) -> u32 {
+        self.plays.map_or(1, NonZeroU32::get)
+    }
+
+    /// The seconds that its recording takes, heard once where the candidate
+    /// starts it and otherwise as often as it plays.
+    pub(crate) fn recording_seconds(&self) -> u32 {
+        let plays = self.started_by.map_or(self.plays(), |_| 1);
+        plays * self.recording().map_or(0, Recording::seconds)
+    }
+
+    /// The seconds that its spoken answer takes.
+    pub(crate) fn speech_seconds(&self) -> u32 {
+        self.preparation_seconds + self.response_seconds.map_or(0, NonZeroU32::get)
+    }
+
     /// Whether the options are figures of the package.
     pub(crate) fn has_option_figures(&self) -> bool {
         matches!(self.options, Some(Options::Form(OptionForm::Figures)))
@@ -665,11 +804,13 @@ pub(crate) enum Interaction {
     Match,
     /// Gives each question, a row of a table, an entry of one list.
     Matching,
-    /// Moves a heading of a list to each paragraph.
-    Headings,
+    /// Moves an entry of one list into the gap of each question, and uses
+    /// none twice.
+    MatchingGaps,
     /// Fills in one gap with a whole number.
     TextEntry,
-    /// Fills in the gaps of notes with words or a number.
+    /// Fills in the gaps of notes, or of questions where these are its
+    /// `material`, with words or a number.
     CompleteText,
     /// Types the second halves that words of a paragraph lack.
     CompleteWords,
@@ -745,7 +886,8 @@ pub(crate) enum Starter {
 pub(crate) enum Material {
     /// A text to read aloud.
     TextToRead,
-    /// A question on which to give an opinion.
+    /// A question on which to give an opinion, or those that a
+    /// `completeText` asks.
     Question,
     /// A situation in which sentences or questions are heard.
     Situation,
@@ -935,6 +1077,9 @@ pub(crate) struct Trait {
 pub(crate) struct Scale {
     pub(crate) minimum: f64,
     pub(crate) maximum: f64,
+    /// The score of whoever answers none of its questions, where the owner
+    /// tells them from whoever answers none right.
+    pub(crate) unanswered: Option<f64>,
 }
 
 /// How points become a score on its scale, which is an outcome, the
@@ -946,8 +1091,12 @@ pub(crate) struct Scale {
 pub(crate) struct Conversion {
     /// The step between the scores that the line is rounded to.
     pub(crate) round_to: Positive,
+    /// Whether the points are first rounded to a whole number, the half up.
+    #[serde(default)]
+    whole_points: bool,
     /// The points, and the score they give, of each place between the ends
-    /// that the owner publishes, rising. The line is straight between two.
+    /// that the owner publishes, more points in each. The line is straight
+    /// between two, and level through the points that give one score.
     #[serde(default)]
     through: Vec<(f64, f64)>,
 }
@@ -964,14 +1113,20 @@ impl ComponentScore<'_> {
     }
 
     /// The table that its conversion makes: the least points of each score,
-    /// falling to none, whole where its answers give whole points, and
-    /// otherwise in hundredths. The half is rounded up.
+    /// falling to none, whole where its answers give whole points, a half
+    /// below a whole number where they are rounded to one, and otherwise in
+    /// hundredths. The half is rounded up.
     pub(crate) fn rows(&self) -> Option<Vec<(f64, f64)>> {
         let line = self.line()?;
         let (_, minimum) = line[0];
-        let step = self.conversion?.round_to.get();
+        let conversion = self.conversion?;
+        let step = conversion.round_to.get();
         let steps = |score: f64| decimal::quotient(decimal::difference(score, minimum), step);
-        let parts = if self.has_whole_points { 1.0 } else { 100.0 };
+        let (parts, rounded_up) = match (conversion.whole_points, self.has_whole_points) {
+            (true, _) => (1.0, 0.5),
+            (false, true) => (1.0, 0.0),
+            (false, false) => (100.0, 0.0),
+        };
         let least = |at: f64| {
             let half = at - 0.5;
             let below = |two: &&[(f64, f64)]| steps(two[0].1) < half;
@@ -979,7 +1134,7 @@ impl ComponentScore<'_> {
             let (points, score) = two[0];
             let share = (half - steps(score)) * (two[1].0 - points) * parts;
             let points = points * parts + share / (steps(two[1].1) - steps(score));
-            Some(points.ceil() / parts)
+            Some(points.ceil() / parts - rounded_up)
         };
         let score = |at| decimal::sum(&[minimum, decimal::product(&[at, step])]);
         let most = steps(line[line.len() - 1].1);
@@ -1074,15 +1229,24 @@ impl FormatSheet {
         }
     }
 
-    /// Leaves out both times of each question that has a least time, since
-    /// they rest on the length of the recording that the reference simulation
-    /// plays in it.
+    /// Leaves out the times of each question that rest on the length of the
+    /// recording that the reference simulation plays in it.
     pub(crate) fn leave_out_recording_times(&mut self) {
         for section in self.parts.iter_mut().flat_map(|part| &mut part.sections) {
-            if section.question_minimum_time.take().is_some() {
+            if section.has_recording_times() {
+                section.question_minimum_time = None;
                 section.question_time_limit = None;
             }
         }
+    }
+
+    /// The levels that give the outcome `outcome`, and the score it is of.
+    pub(crate) fn level(&self, outcome: &str) -> Option<(&Cited<Levels>, &str)> {
+        self.levels.iter().find_map(|levels| {
+            let mut of = levels.of.iter();
+            let of = of.find(|of| levels.outcome(of) == outcome)?;
+            Some((levels, of.as_str()))
+        })
     }
 }
 
@@ -1146,21 +1310,42 @@ mod tests {
     #[test]
     fn a_line_goes_through_the_scores_that_the_owner_publishes() {
         // programmes/coverage#Scores published for some numbers of points
-        let through = json!([[16, 5], [23, 6], [30, 7], [35, 8]]);
-        let line = json!({ "roundTo": 0.5, "through": through });
-        let table = rows((40, 1.0), (0, 9), line);
-        for (points, band) in [
-            (0.0, 0.0),
-            (16.0, 5.0),
-            (17.0, 5.0),
-            (18.0, 5.5),
-            (23.0, 6.0),
-            (30.0, 7.0),
-            (35.0, 8.0),
-            (38.0, 8.5),
-            (39.0, 9.0),
+        let through = json!([[8, 31], [9, 32], [11, 33], [12, 36], [14, 39], [40, 68]]);
+        let line = json!({ "roundTo": 1, "through": through });
+        let table = rows((50, 1.0), (31, 68), line);
+        for (points, scaled) in [
+            (0.0, 31.0),
+            (8.0, 31.0),
+            (9.0, 32.0),
+            (10.0, 33.0),
+            (11.0, 33.0),
+            (12.0, 36.0),
+            (13.0, 38.0),
+            (14.0, 39.0),
+            (39.0, 67.0),
+            (40.0, 68.0),
+            (50.0, 68.0),
         ] {
-            assert_eq!(score(&table, points), band, "{points} points");
+            assert_eq!(score(&table, points), scaled, "{points} points");
+        }
+    }
+
+    #[test]
+    fn points_that_the_owner_rounds_first_give_what_their_whole_number_gives() {
+        // programmes/coverage#Points rounded before the table
+        let line = json!({ "roundTo": 10, "wholePoints": true, "through": [[2, 0], [23, 200]] });
+        let table = rows((24, 0.5), (0, 200), line);
+        for (points, scaled) in [
+            (0.0, 0.0),
+            (2.4, 0.0),
+            (2.5, 10.0),
+            (14.4, 110.0),
+            (14.5, 120.0),
+            (15.4, 120.0),
+            (22.4, 190.0),
+            (22.5, 200.0),
+        ] {
+            assert_eq!(score(&table, points), scaled, "{points} points");
         }
     }
 }

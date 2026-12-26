@@ -131,6 +131,23 @@
         "demands": ["time-limit-of-a-part"],
         "note": "TC and HB give the section 35 minutes of administration."
       },
+      "minimumTime": {
+        "seconds": 2100,
+        "cites": [
+          {
+            "document": "HB",
+            "at": "p. 22",
+            "quote": "If you finish one section early, you may not go on to the next section before you are told to do so"
+          },
+          {
+            "document": "PT",
+            "at": "p. 5",
+            "quote": "During the time that remains, check your work in that section only."
+          }
+        ],
+        "demands": ["minimum-time-of-a-part"],
+        "note": "The 35 minutes of the section."
+      },
       "sections": [
         {
           "identifier": "LISTENING",
@@ -155,6 +172,7 @@
               "count": 30,
               "choices": 4,
               "recording": true,
+              "recordingSeconds": 24,
               "cites": [
                 {
                   "document": "HB",
@@ -171,7 +189,8 @@
                   "at": "pp. 17 to 21"
                 }
               ],
-              "demands": ["kinds-of-question"]
+              "demands": ["kinds-of-question"],
+              "note": "The recordings of SQ's three questions of the part last 23 to 24 seconds, of which the last 11 are the pause for the answer."
             },
             {
               "task": "Part B, longer conversations",
@@ -221,8 +240,9 @@
               ]
             },
             {
-              "questions": [4, 3, 4, 5, 4],
+              "questions": [4, 3],
               "shares": "recording",
+              "recordingSeconds": 166,
               "cites": [
                 {
                   "document": "PT",
@@ -230,7 +250,20 @@
                   "quote": "Questions 31 through 34: Listen to a conversation between two students."
                 }
               ],
-              "note": "PT divides the questions of each form otherwise; these are those of Practice Test A."
+              "note": "PT divides the questions of each form otherwise; these are those of Practice Test A. SQ's conversation lasts 166 seconds with its four questions."
+            },
+            {
+              "questions": [4, 5, 4],
+              "shares": "recording",
+              "recordingSeconds": 140,
+              "cites": [
+                {
+                  "document": "PT",
+                  "at": "p. 116",
+                  "quote": "Questions 38 through 41: Listen to part of a lecture in a marketing class."
+                }
+              ],
+              "note": "SQ's talk lasts 88 seconds with its first question, and each further question 17 to 18."
             }
           ],
           "scoring": {
@@ -274,9 +307,41 @@
           },
           "conversion": {
             "roundTo": 1,
-            "placeholder": "ETS converts the points of each form to the scale by equating based on item response theory, and publishes no table of a form it sets; the reference simulation draws a straight line over the scale, from its least score for no points to its greatest for all, each rounded to the nearest whole number, the half up.",
-            "demands": ["scaled-score-from-a-table"],
-            "note": "HB p. 11: \"The process used to convert your raw scores to scaled scores is called 'score equating.'\" PT p. 141 gives ranges of scaled scores for its two practice forms alone."
+            "through": [
+              [8, 31],
+              [9, 32],
+              [11, 33],
+              [12, 36],
+              [14, 39],
+              [15, 40],
+              [17, 42],
+              [18, 43],
+              [20, 44],
+              [21, 45],
+              [23, 46],
+              [24, 46],
+              [26, 47],
+              [27, 48],
+              [29, 49],
+              [30, 49],
+              [32, 50],
+              [33, 51],
+              [35, 52],
+              [36, 52],
+              [38, 54],
+              [39, 54],
+              [41, 56],
+              [42, 56],
+              [44, 58],
+              [45, 59],
+              [47, 62],
+              [48, 64]
+            ],
+            "placeholder": {
+              "reason": "ETS equates each form apart (HB, p. 11), and publishes the table of none it sets. The line goes through the ends of the ranges that it gives for its two practice forms (PT, p. 141).",
+              "sought": ["HB", "PT", "SC", "TS"]
+            },
+            "demands": ["scaled-score-from-a-table"]
           }
         }
       ]
@@ -298,6 +363,12 @@
         ],
         "demands": ["time-limit-of-a-part"],
         "note": "TC and HB give the section 25 minutes of administration."
+      },
+      "minimumTime": {
+        "seconds": 1500,
+        "cites": { "$ref": "#/parts/0/minimumTime/cites" },
+        "demands": ["minimum-time-of-a-part"],
+        "note": "The 25 minutes of the section."
       },
       "sections": [
         {
@@ -373,7 +444,36 @@
             ]
           },
           "scale": { "$ref": "#/parts/0/sections/0/scale" },
-          "conversion": { "$ref": "#/parts/0/sections/0/conversion" }
+          "conversion": {
+            "roundTo": 1,
+            "through": [
+              [8, 31],
+              [9, 32],
+              [11, 36],
+              [12, 38],
+              [14, 40],
+              [15, 42],
+              [17, 44],
+              [18, 45],
+              [20, 47],
+              [21, 48],
+              [23, 49],
+              [24, 50],
+              [26, 52],
+              [27, 53],
+              [29, 55],
+              [30, 56],
+              [32, 58],
+              [33, 59],
+              [35, 61],
+              [36, 63],
+              [38, 68]
+            ],
+            "placeholder": {
+              "$ref": "#/parts/0/sections/0/conversion/placeholder"
+            },
+            "demands": ["scaled-score-from-a-table"]
+          }
         }
       ]
     },
@@ -473,7 +573,40 @@
             ],
             "demands": ["part-scores-shown-to-candidate"]
           },
-          "conversion": { "$ref": "#/parts/0/sections/0/conversion" }
+          "conversion": {
+            "roundTo": 1,
+            "through": [
+              [12, 31],
+              [14, 35],
+              [15, 37],
+              [17, 40],
+              [18, 41],
+              [20, 43],
+              [21, 44],
+              [23, 46],
+              [24, 47],
+              [26, 48],
+              [27, 49],
+              [29, 50],
+              [30, 51],
+              [32, 52],
+              [33, 53],
+              [35, 54],
+              [36, 55],
+              [38, 56],
+              [39, 57],
+              [41, 58],
+              [42, 59],
+              [44, 61],
+              [45, 62],
+              [47, 64],
+              [48, 65]
+            ],
+            "placeholder": {
+              "$ref": "#/parts/0/sections/0/conversion/placeholder"
+            },
+            "demands": ["scaled-score-from-a-table"]
+          }
         }
       ]
     }

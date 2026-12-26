@@ -73,7 +73,9 @@
     "rule": "sum",
     "of": ["UKBI"],
     "maximum": 800,
-    "placeholder": "Badan Bahasa reports one score, whatever the package, and does not publish how Menulis and Berbicara enter that of Paket 2 and 3. The reference simulation gives each candidate the score of the sections of Paket 1."
+    "placeholder": {
+      "reason": "Badan Bahasa reports one score, whatever the package, and does not publish how Menulis and Berbicara enter that of Paket 2 and 3. The reference simulation gives each candidate the score of the sections of Paket 1."
+    }
   },
   "reported": [
     {
@@ -142,12 +144,16 @@
   "cohortScore": {
     "method": {
       "method": "irt_2pl",
-      "placeholder": "Badan Bahasa names item response theory (USP p. 2), and no model of it; the reference simulation takes the two-parameter one."
+      "placeholder": {
+        "reason": "Badan Bahasa names item response theory (USP p. 2), and no model of it; the reference simulation takes the two-parameter one."
+      }
     },
     "placement": {
       "mean": 525.5,
       "standardDeviation": 68.62,
-      "placeholder": "Badan Bahasa publishes neither the parameters of its items nor how an ability is placed on the scale. The reference simulation gives each item the discrimination 1 and a difficulty from -2 to 2, and places an ability from -4 to 4 on 251 to 800: the mean 525.5 and the standard deviation 68.62."
+      "placeholder": {
+        "reason": "Badan Bahasa publishes neither the parameters of its items nor how an ability is placed on the scale. The reference simulation gives each item the discrimination 1 and a difficulty from -2 to 2, and places an ability from -4 to 4 on 251 to 800: the mean 525.5 and the standard deviation 68.62."
+      }
     },
     "scale": {
       "minimum": 251,
@@ -211,10 +217,14 @@
       },
       "conversion": {
         "roundTo": 1,
-        "placeholder": "Badan Bahasa publishes the scale of 251 to 800 and the bounds of its seven predikat, and no table from points to it; the reference simulation places the points on a straight line.",
+        "placeholder": {
+          "reason": "Badan Bahasa publishes the scale of 251 to 800 and the bounds of its seven predikat, and no table from points to it; the reference simulation places the points on a straight line."
+        },
         "demands": ["scaled-score-from-a-table"]
       },
-      "placeholder": "Badan Bahasa analyses its items by item response theory, and publishes neither the points of a question nor the parameters of its items.",
+      "placeholder": {
+        "reason": "Badan Bahasa analyses its items by item response theory, and publishes neither the points of a question nor the parameters of its items."
+      },
       "demands": ["part-score"],
       "note": "The score of the sections of Paket 1, which a candidate reads at the end: of the 105 questions of a candidate who meets every testlet."
     },
@@ -222,7 +232,9 @@
       "identifier": "MENULIS",
       "sections": ["MENULIS_1", "MENULIS_2"],
       "maximum": 20,
-      "placeholder": "Badan Bahasa publishes no scale on which writing and speaking are rated.",
+      "placeholder": {
+        "reason": "Badan Bahasa publishes no scale on which writing and speaking are rated."
+      },
       "demands": ["part-score", "marker-scored-response"]
     },
     {
@@ -266,7 +278,9 @@
       "title": "Mendengarkan, testlet sintas",
       "timeLimit": {
         "seconds": 450,
-        "placeholder": "Badan Bahasa gives Mendengarkan 30 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
+        "placeholder": {
+          "reason": "Badan Bahasa gives Mendengarkan 30 minutes and no time to a testlet; the reference simulation gives each a quarter of them."
+        },
         "demands": ["time-limit-of-a-part"]
       },
       "sections": [
@@ -275,7 +289,9 @@
           "title": "Mendengarkan, testlet sintas",
           "questions": {
             "count": 10,
-            "placeholder": "PU23 gives Mendengarkan up to eight testlets, of five questions each; the reference simulation gives each of the four domains two of them."
+            "placeholder": {
+              "reason": "PU23 gives Mendengarkan up to eight testlets, of five questions each; the reference simulation gives each of the four domains two of them."
+            }
           },
           "questionKinds": [
             {
@@ -321,7 +337,9 @@
       "routing": {
         "atLeast": 6,
         "upper": "dengar-sosial",
-        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
+        "placeholder": {
+          "reason": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section."
+        },
         "demands": ["multistage-adaptive"]
       }
     },
@@ -390,7 +408,9 @@
       "title": "Merespons Kaidah, testlet sintas",
       "timeLimit": {
         "seconds": 300,
-        "placeholder": "UM gives Merespons Kaidah 20 minutes, where PU23 had 25, and neither gives a time to a testlet; the reference simulation gives each a quarter of the 20.",
+        "placeholder": {
+          "reason": "UM gives Merespons Kaidah 20 minutes, where PU23 had 25, and neither gives a time to a testlet; the reference simulation gives each a quarter of the 20."
+        },
         "demands": ["time-limit-of-a-part"]
       },
       "sections": [
@@ -399,7 +419,9 @@
           "title": "Merespons Kaidah, testlet sintas",
           "questions": {
             "count": 7,
-            "placeholder": "UM gives Merespons Kaidah 25 questions, where PU23 had up to 32 in five testlets; the reference simulation divides the 25 among the four domains."
+            "placeholder": {
+              "reason": "UM gives Merespons Kaidah 25 questions, where PU23 had up to 32 in five testlets; the reference simulation divides the 25 among the four domains."
+            }
           },
           "questionKinds": [
             {
@@ -511,7 +533,9 @@
       "title": "Membaca, testlet sintas",
       "timeLimit": {
         "seconds": 675,
-        "placeholder": "Badan Bahasa gives Membaca 45 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
+        "placeholder": {
+          "reason": "Badan Bahasa gives Membaca 45 minutes and no time to a testlet; the reference simulation gives each a quarter of them."
+        },
         "demands": ["time-limit-of-a-part"]
       },
       "sections": [
@@ -520,7 +544,9 @@
           "title": "Membaca, testlet sintas",
           "questions": {
             "count": 10,
-            "placeholder": "PU23 gives Membaca up to eight testlets, of five questions each; the reference simulation gives each of the four domains two of them."
+            "placeholder": {
+              "reason": "PU23 gives Membaca up to eight testlets, of five questions each; the reference simulation gives each of the four domains two of them."
+            }
           },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "sharing": [

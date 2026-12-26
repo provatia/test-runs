@@ -98,7 +98,7 @@
         "test": {
           "position": {
             "testPart": "listening-router",
-            "item": "LISTENING1-01"
+            "item": "LISTENING_UNSCORED-01"
           },
           "remaining": {
             "listening-router": 1079
@@ -115,7 +115,7 @@
         "test": {
           "remaining": {
             "listening-lower": 420,
-            "LISTENING2L-01": 150
+            "LISTENING2L-01": 22
           },
           "moves": {
             "items": []

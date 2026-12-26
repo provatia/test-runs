@@ -50,7 +50,9 @@
   "total": {
     "rule": "sum",
     "maximum": 60,
-    "placeholder": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the two subjects into SCORE, which staff read."
+    "placeholder": {
+      "reason": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the two subjects into SCORE, which staff read."
+    }
   },
   "reported": [
     {
@@ -144,7 +146,9 @@
           "title": "Latihan",
           "questions": {
             "count": 3,
-            "placeholder": "Neither K56 nor SP256 says what the ten minutes of practice hold; the reference simulation asks one question of each kind of SD/MI and SMP/MTs."
+            "placeholder": {
+              "reason": "Neither K56 nor SP256 says what the ten minutes of practice hold; the reference simulation asks one question of each kind of SD/MI and SMP/MTs."
+            }
           },
           "questionKinds": [
             {
@@ -237,7 +241,9 @@
           },
           "parallelForms": {
             "count": 2,
-            "placeholder": "K56 leaves the number of parallel forms of a subject to each district, at least one; the reference simulation gives each candidate one of two versions of each question, of its kind and with its answer.",
+            "placeholder": {
+              "reason": "K56 leaves the number of parallel forms of a subject to each district, at least one; the reference simulation gives each candidate one of two versions of each question, of its kind and with its answer."
+            },
             "demands": ["form-to-blueprint-recorded"]
           },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
@@ -245,7 +251,9 @@
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "The ministry calls its scoring of 2026 classical and does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0.",
+            "placeholder": {
+              "reason": "The ministry calls its scoring of 2026 classical and does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0."
+            },
             "demands": ["part-score"]
           },
           "maximum": {
@@ -268,7 +276,9 @@
           },
           "conversion": {
             "roundTo": 0.01,
-            "placeholder": "SP428 names the scoring of SD/MI and SMP/MTs of 2026 classical, on a scale of 0 to 100, and gives no formula; the reference simulation reports the share of the 30 points earned, times 100, to two decimals.",
+            "placeholder": {
+              "reason": "SP428 names the scoring of SD/MI and SMP/MTs of 2026 classical, on a scale of 0 to 100, and gives no formula; the reference simulation reports the share of the 30 points earned, times 100, to two decimals."
+            },
             "demands": ["scaled-score-from-a-table"]
           }
         }
@@ -299,13 +309,17 @@
           "title": "Survei Karakter",
           "questions": {
             "count": 5,
-            "placeholder": "Neither K56 nor SP256 gives the number of questions of a survey; the reference simulation asks five."
+            "placeholder": {
+              "reason": "Neither K56 nor SP256 gives the number of questions of a survey; the reference simulation asks five."
+            }
           },
           "questionKinds": [
             {
               "interaction": "choice",
               "choices": 4,
-              "placeholder": "The surveys of SD/MI and SMP/MTs are not published; each question of the reference simulation's asks for one of four options."
+              "placeholder": {
+                "reason": "The surveys of SD/MI and SMP/MTs are not published; each question of the reference simulation's asks for one of four options."
+              }
             }
           ],
           "scoring": {

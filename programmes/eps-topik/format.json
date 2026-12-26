@@ -332,7 +332,6 @@
             ]
           },
           "questionMinimumTime": {
-            "seconds": 20,
             "cites": [
               {
                 "document": "HKE",
@@ -341,7 +340,7 @@
               }
             ],
             "demands": ["audio-repeats-then-moves-on"],
-            "note": "No question is left while its recording plays twice: 20 seconds of the recording of the reference simulation."
+            "note": "No question is left while its recording plays twice."
           },
           "questionTimeLimit": {
             "seconds": 27,

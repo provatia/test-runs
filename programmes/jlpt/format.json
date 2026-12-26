@@ -67,7 +67,9 @@
       "identifier": "KNOWLEDGE",
       "sections": ["VOCABULARY", "GRAMMAR", "READING"],
       "maximum": 43,
-      "placeholder": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores; the reference simulation gives each question a point, and places the points on a straight line over the scale.",
+      "placeholder": {
+        "reason": "The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores; the reference simulation gives each question a point, and places the points on a straight line over the scale."
+      },
       "demands": ["part-score"],
       "scale": {
         "minimum": 0,

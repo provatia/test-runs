@@ -1,7 +1,11 @@
 {
-  "title": "The raters' marks make Speaking and Writing, a text read aloud having one for its pronunciation and one for its intonation and stress, each score converted to 0 to 200: 15 points of Speaking give 70 and, once a rater raises a mark, 16 give 80, and full marks of Writing 200; Listening, Reading, and their total, not taken, have no score",
+  "title": "The raters' marks make Speaking and Writing: 10.5 of the 24 marks of Speaking, 9 of them for a 3 at Question 11, are rounded to 11 and give 90 and A2, and 22.4 of the 26 of Writing are rounded to 22 and give 180 and C1; Listening, Reading, and their total, not taken, have no score",
+  "scenarios": [
+    "programmes/coverage#Points rounded before the table",
+    "programmes/coverage#Answer that counts for more than its rating"
+  ],
   "session": {
-    "at": "2026-12-12T09:00:00+07:00",
+    "at": "2027-04-10T09:00:00+07:00",
     "seed": 1,
     "context": {
       "variables": {
@@ -15,23 +19,13 @@
   },
   "steps": [
     {
-      "at": "2026-12-12T09:00:05+07:00",
+      "at": "2027-04-10T09:00:05+07:00",
       "input": {
         "type": "begin"
-      },
-      "expect": {
-        "test": {
-          "remaining": {
-            "speaking": 1195
-          },
-          "moves": {
-            "items": []
-          }
-        }
       }
     },
     {
-      "at": "2026-12-12T09:00:10+07:00",
+      "at": "2027-04-10T09:20:05+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -45,7 +39,7 @@
       }
     },
     {
-      "at": "2026-12-12T09:00:15+07:00",
+      "at": "2027-04-10T09:20:10+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -59,7 +53,7 @@
       }
     },
     {
-      "at": "2026-12-12T09:00:20+07:00",
+      "at": "2027-04-10T09:20:15+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -70,111 +64,7 @@
       }
     },
     {
-      "at": "2026-12-12T09:00:25+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "SENTENCES-01",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 3
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-12T09:00:30+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "SENTENCES-02",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 3
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-12T09:00:35+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "SENTENCES-03",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 3
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-12T09:00:40+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "SENTENCES-04",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 3
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-12T09:00:45+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "SENTENCES-05",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 3
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-12T09:00:50+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "EMAIL-01",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 4
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-12T09:00:55+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "EMAIL-02",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 4
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-12T09:01:00+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "ESSAY-01",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 5
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-12T09:01:05+07:00",
+      "at": "2027-04-10T10:00:00+07:00",
       "input": {
         "type": "externalScore",
         "item": "READ_ALOUD-01",
@@ -187,7 +77,7 @@
       }
     },
     {
-      "at": "2026-12-12T09:01:10+07:00",
+      "at": "2027-04-10T10:00:05+07:00",
       "input": {
         "type": "externalScore",
         "item": "READ_ALOUD-01",
@@ -200,49 +90,86 @@
       }
     },
     {
-      "at": "2026-12-12T09:01:15+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "READ_ALOUD-02",
-        "outcome": "PRONUNCIATION",
-        "value": {
-          "base": {
-            "float": 0
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-12T09:01:20+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "READ_ALOUD-02",
-        "outcome": "INTONATION_AND_STRESS",
-        "value": {
-          "base": {
-            "float": 0
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-12T09:01:25+07:00",
+      "at": "2027-04-10T10:00:10+07:00",
       "input": {
         "type": "externalScore",
         "item": "PICTURE-01",
         "outcome": "SCORE",
         "value": {
           "base": {
-            "float": 3
+            "float": 2
           }
         }
       }
     },
     {
-      "at": "2026-12-12T09:01:30+07:00",
+      "at": "2027-04-10T10:00:15+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "OPINION-01",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SPEAKING_SCALED": {
+              "base": {
+                "float": 80
+              }
+            },
+            "SPEAKING_SCALED_LEVEL": {
+              "base": {
+                "string": "A1"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:00:20+07:00",
       "input": {
         "type": "externalScore",
         "item": "RESPOND-01",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 1
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SPEAKING": {
+              "base": {
+                "float": 10.5
+              }
+            },
+            "SPEAKING_SCALED": {
+              "base": {
+                "float": 90
+              }
+            },
+            "SPEAKING_SCALED_LEVEL": {
+              "base": {
+                "string": "A2"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:01:01+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SENTENCES-01",
         "outcome": "SCORE",
         "value": {
           "base": {
@@ -252,10 +179,88 @@
       }
     },
     {
-      "at": "2026-12-12T09:01:35+07:00",
+      "at": "2027-04-10T10:01:02+07:00",
       "input": {
         "type": "externalScore",
-        "item": "OPINION-01",
+        "item": "SENTENCES-02",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:01:03+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SENTENCES-03",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:01:04+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SENTENCES-04",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:01:05+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SENTENCES-05",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:01:10+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "EMAIL-01",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:01:15+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "EMAIL-02",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:01:20+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "ESSAY-01",
         "outcome": "SCORE",
         "value": {
           "base": {
@@ -266,53 +271,19 @@
       "expect": {
         "test": {
           "variables": {
-            "SPEAKING": {
-              "base": {
-                "float": 15
-              }
-            },
-            "SPEAKING_SCALED": {
-              "base": {
-                "float": 70
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-12-12T09:01:40+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "OPINION-01",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 5
-          }
-        }
-      },
-      "expect": {
-        "test": {
-          "variables": {
             "WRITING": {
               "base": {
-                "float": 28
+                "float": 22.4
               }
             },
             "WRITING_SCALED": {
               "base": {
-                "float": 200
+                "float": 180
               }
             },
-            "SPEAKING": {
+            "WRITING_SCALED_LEVEL": {
               "base": {
-                "float": 16
-              }
-            },
-            "SPEAKING_SCALED": {
-              "base": {
-                "float": 80
+                "string": "C1"
               }
             },
             "LISTENING": {
@@ -328,6 +299,9 @@
               "base": null
             },
             "SCORE": {
+              "base": null
+            },
+            "SCORE_LEVEL": {
               "base": null
             }
           }

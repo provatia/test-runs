@@ -88,12 +88,26 @@
   <qti-test-part identifier="matematika" title="Matematika dan Numerasi" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="4500"/>
-    <qti-assessment-section identifier="MAT" title="Matematika dan Numerasi" visible="true"/>
+    <qti-assessment-section identifier="MAT" title="Matematika dan Numerasi" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="bahasa-indonesia" title="Bahasa Indonesia dan Literasi Membaca" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="4500"/>
-    <qti-assessment-section identifier="BIN" title="Bahasa Indonesia dan Literasi Membaca" visible="true"/>
+    <qti-assessment-section identifier="BIN" title="Bahasa Indonesia dan Literasi Membaca" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="MAT">

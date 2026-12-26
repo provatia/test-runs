@@ -4,7 +4,7 @@
 
 use crate::cited::Cited;
 use crate::format_sheet::{FormatSheet, Section};
-use crate::package::{COHORT, LEVEL, SCALED};
+use crate::package::{COHORT, SCALED};
 use crate::reported;
 
 /// The words each such label holds, in lower case: Indonesian, then
@@ -58,11 +58,8 @@ pub(crate) fn is_estimated(sheet: &FormatSheet, outcome: &str) -> bool {
             || stages.scale.is_placeholder
             || is_estimated(sheet, "SCORE");
     }
-    if let Some(of) = outcome.strip_suffix(LEVEL) {
-        let mut levels = sheet.levels.iter();
-        return is_estimated(sheet, of)
-            || levels
-                .any(|levels| levels.is_placeholder && levels.of.iter().any(|score| score == of));
+    if let Some((levels, of)) = sheet.level(outcome) {
+        return levels.is_placeholder || is_estimated(sheet, of);
     }
     if let Some(of) = outcome.strip_suffix(COHORT) {
         let cohort = sheet.cohort_score.as_ref();
@@ -84,7 +81,7 @@ pub(crate) fn is_estimated(sheet: &FormatSheet, outcome: &str) -> bool {
 }
 
 /// Whether `value` is there and is a placeholder.
-fn is_placeholder<T>(value: Option<&Cited<T>>) -> bool {
+pub(crate) fn is_placeholder<T>(value: Option<&Cited<T>>) -> bool {
     value.is_some_and(|value| value.is_placeholder)
 }
 
@@ -103,7 +100,7 @@ fn are_points_estimated(section: &Section) -> bool {
     section.questions.is_placeholder
         || section.scoring.is_placeholder
         || is_placeholder(section.maximum.as_ref())
-        || is_placeholder(section.question_weights.as_ref())
+        || is_placeholder(section.question_marks.as_ref())
 }
 
 #[cfg(test)]
@@ -111,7 +108,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::test_material::{cited, programme, sheet};
+    use crate::test_material::{cited, estimated, programme, sheet};
 
     /// The format sheet of the test programme, its first section's points
     /// converted by `conversion`, with a candidate reading its scaled score
@@ -137,7 +134,7 @@ mod tests {
     #[test]
     fn a_score_read_from_a_placeholder_line_under_the_owners_label_is_named() {
         // programmes/coverage#Score read from a placeholder
-        let kept = json!({ "roundTo": 1, "placeholder": "Not published." });
+        let kept = estimated(json!({ "roundTo": 1 }));
         let cited = cited(json!({ "roundTo": 1 }));
         let owners = ["Listening", "Total"];
         let estimates = [
@@ -167,7 +164,7 @@ mod tests {
 
     #[test]
     fn a_pass_that_rests_on_a_placeholder_line_is_an_estimate() {
-        let kept = json!({ "roundTo": 1, "placeholder": "Not published." });
+        let kept = estimated(json!({ "roundTo": 1 }));
         let mut format = format(&kept, ["", ""]);
         format["reported"][0]["read"] = json!([{ "outcome": "PASS", "label": "Passed" }]);
         let problems_of = |format: &Value| problems("format.json", &sheet(format));

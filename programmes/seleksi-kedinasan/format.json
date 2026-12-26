@@ -336,7 +336,9 @@
       "title": "Seleksi Lanjutan",
       "timeLimit": {
         "seconds": 2700,
-        "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+        "placeholder": {
+          "reason": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring."
+        },
         "demands": ["time-limit-of-a-part"],
         "note": "STAN6 gives the sitting of TPA and TBI from 08.00 to 11.40 and that of the psychological test from 13.30 to 17.10, and no time limit of a test; the reference simulation holds them in one part."
       },
@@ -439,7 +441,9 @@
               "shares": "passage",
               "length": 300,
               "text": "en",
-              "placeholder": "PKN STAN names Reading Comprehension and publishes no question of it; the reference simulation gives its five questions one text."
+              "placeholder": {
+                "reason": "PKN STAN names Reading Comprehension and publishes no question of it; the reference simulation gives its five questions one text."
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },

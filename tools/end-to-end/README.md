@@ -112,7 +112,7 @@ The first item is worth 1, and an essay up to 5, with a tolerance of 1 between i
 
 ## Simulations
 
-Each reference simulation of [`programmes/`](../../programmes/README.md) taken as its candidates take it, through both interfaces, and then the judgement of every verdict. A run in a browser shows one demand held or not, and is recorded by its name, `browser: <name>`, passed or failed with what it saw, in a directory made for the suite. A run that fails fails its test too, which first goes on to the others, unless a verdict `unmet` names it. A run that no verdict names is refused. Where a test failed, no verdict is judged: Playwright counts `verdicts.spec.ts` as the one that `did not run`.
+Each reference simulation of [`programmes/`](../../programmes/README.md) taken as its candidates take it, through both interfaces, and then the judgement of every verdict. A run in a browser shows one demand held or not, and is recorded by its name, `browser: <name>`, passed or failed with what it saw, in a directory made for the suite. A run that fails fails its test too, which first goes on to the others, unless a verdict `unmet` names it. A run that no verdict names is refused. No browser waits out an hour: in the package it takes, the least time of a part is cut to 30 seconds and that of a question to none, and a long recording goes on from just before its end; the scripts hold each time whole. Where a test failed, no verdict is judged: Playwright counts `verdicts.spec.ts` as the one that `did not run`.
 
 | File | Holds |
 |---|---|

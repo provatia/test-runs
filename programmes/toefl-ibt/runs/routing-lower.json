@@ -1,5 +1,5 @@
 {
-  "title": "A candidate with 11 of the 20 points of Reading's first module meets the lower second module, and Listening after it",
+  "title": "A candidate with 11 of the 20 points of Reading's first module meets the lower second module, whatever they answered to its 15 questions that do not count, and Listening after it",
   "session": {
     "at": "2027-04-10T09:00:00+07:00",
     "seed": 1
@@ -70,13 +70,92 @@
       }
     },
     {
+      "at": "2027-04-10T09:00:03+07:00",
+      "answers": {
+        "READING_UNSCORED": "..........CDABC"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:04+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING1-01"
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:04+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
       "at": "2027-04-10T09:00:05+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "G1": {
+            "base": {
+              "string": "ol"
+            }
+          },
+          "G2": {
+            "base": {
+              "string": "ir"
+            }
+          },
+          "G3": {
+            "base": {
+              "string": "ot"
+            }
+          },
+          "G4": {
+            "base": {
+              "string": "nd"
+            }
+          },
+          "G5": {
+            "base": {
+              "string": "rds"
+            }
+          },
+          "G6": {
+            "base": {
+              "string": "fe"
+            }
+          },
+          "G7": {
+            "base": {
+              "string": "o"
+            }
+          },
+          "G8": {
+            "base": {
+              "string": "ple"
+            }
+          },
+          "G9": {
+            "base": {
+              "string": "rk"
+            }
+          },
+          "G10": {
+            "base": {
+              "string": "em"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:06+07:00",
       "answers": {
         "READING1": "..........C........."
       }
     },
     {
-      "at": "2027-04-10T09:00:06+07:00",
+      "at": "2027-04-10T09:00:07+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -90,13 +169,13 @@
       }
     },
     {
-      "at": "2027-04-10T09:00:07+07:00",
+      "at": "2027-04-10T09:00:08+07:00",
       "input": {
         "type": "begin"
       }
     },
     {
-      "at": "2027-04-10T09:00:08+07:00",
+      "at": "2027-04-10T09:00:09+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -104,7 +183,7 @@
         "test": {
           "position": {
             "testPart": "listening-router",
-            "item": "LISTENING1-01"
+            "item": "LISTENING_UNSCORED-01"
           }
         }
       }

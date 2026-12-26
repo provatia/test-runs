@@ -1,32 +1,110 @@
 {
-  "screens": [
-    {
-      "screen": "Before the test",
-      "statements": [
+  "day": {
+    "lateness": {
+      "statement": "Nobody is admitted once the test materials are handed out.",
+      "cites": [
         {
-          "statement": "Nobody is admitted once the test materials are handed out.",
-          "cites": [
-            {
-              "document": "HB",
-              "at": "p. 8",
-              "quote": "No test taker will be admitted after test materials have been distributed."
-            }
-          ],
-          "demands": ["admission-closes"]
-        },
+          "document": "HB",
+          "at": "p. 8",
+          "quote": "No test taker will be admitted after test materials have been distributed."
+        }
+      ],
+      "demands": ["admission-closes"]
+    },
+    "identity": {
+      "statement": "Where the institution asks for an ID, the staff who admit the test takers examine it.",
+      "cites": [
         {
-          "statement": "Where the institution asks for an ID, the staff who admit the test takers examine it.",
-          "cites": [
-            {
-              "document": "HB",
-              "at": "p. 9",
-              "quote": "When ID documents are presented, they must be examined carefully by the staff member responsible for admitting the test takers."
-            }
-          ],
-          "demands": ["identity-check-before-start"]
+          "document": "HB",
+          "at": "p. 9",
+          "quote": "When ID documents are presented, they must be examined carefully by the staff member responsible for admitting the test takers."
+        }
+      ],
+      "demands": ["identity-check-before-start"]
+    },
+    "calculator": {
+      "statement": "Nothing but the ID comes into the room with the candidate, and so no calculator.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 8",
+          "quote": "Other than ID, personal items are not allowed in the testing room."
         }
       ]
     },
+    "paper": {
+      "statement": "Paper that the administrator does not give out stays outside.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 8",
+          "quote": "Paper (not provided by the test administrator) is not permitted in the testing room."
+        }
+      ]
+    },
+    "notes": {
+      "statement": "Notes are taken in Listening alone: in the blank areas of the test book, or at home on a whiteboard or a sheet protector that is wiped at the end.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 9",
+          "quote": "you can also take notes in the blank areas of the test book during the listening parts of the test, but not on the answer sheets"
+        },
+        {
+          "document": "HB",
+          "at": "p. 8",
+          "quote": "The test taker must show the test administrator that all notes have been erased at the end of the test."
+        }
+      ],
+      "note": "The sample directions of the same handbook, pp. 23 and 25, still forbid notes."
+    },
+    "marks": {
+      "statement": "The directions that the handbook samples let nobody write in the test book, and ETS says nothing of marking text on a screen.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 23",
+          "quote": "you are not allowed to take notes or write in your test book"
+        }
+      ]
+    },
+    "devices": {
+      "statement": "In a classroom the equipment is provided; at home the candidate sees to it beforehand that theirs meets the requirements.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 9",
+          "quote": "You will be provided with the appropriate materials and/or compliant equipment for your testing."
+        },
+        {
+          "document": "HB",
+          "at": "p. 8",
+          "quote": "The test taker will need to ensure their device(s) meets the minimum system requirements."
+        }
+      ]
+    },
+    "breaks": {
+      "statement": "There is no break.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 8",
+          "quote": "There is no scheduled break during the test."
+        }
+      ]
+    },
+    "leaving": {
+      "statement": "The candidate leaves the room with the administrator's permission alone, and the time runs on.",
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 8",
+          "quote": "You must have the test administrator's permission to leave the testing room. Any lost time cannot be made up."
+        }
+      ]
+    }
+  },
+  "screens": [
     {
       "screen": "Section 1, Listening Comprehension",
       "statements": [
@@ -65,12 +143,17 @@
       "screen": "Sections 2 and 3",
       "statements": [
         {
-          "statement": "Each section has its own time, which includes reading its directions; a candidate who finishes early checks their work in that section only.",
+          "statement": "Each section has its own time, which includes reading its directions. A candidate who finishes early checks their work in that section until its time ends; who goes on loses their scores.",
           "cites": [
+            {
+              "document": "HB",
+              "at": "p. 22",
+              "quote": "If you finish one section early, you may not go on to the next section before you are told to do so"
+            },
             {
               "document": "PT",
               "at": "p. 5",
-              "quote": "If you finish a section early, do not go on to the next section until the allotted time has ended. During the time that remains, check your work in that section only."
+              "quote": "During the time that remains, check your work in that section only."
             },
             {
               "document": "PT",
@@ -78,8 +161,7 @@
               "quote": "the time allotted for a test section must be used for both reading the directions and answering the questions."
             }
           ],
-          "demands": ["time-limit-of-a-part"],
-          "note": "The reference simulation lets a candidate end a section early and go on, which ETS's digital test is not described to refuse."
+          "demands": ["time-limit-of-a-part", "minimum-time-of-a-part"]
         },
         {
           "statement": "No section is worked on during the time of another, nor after time is called.",
@@ -104,12 +186,12 @@
           "demands": ["free-movement-within-a-part"]
         },
         {
-          "statement": "One answer is chosen for each question; there is no penalty for guessing.",
+          "statement": "One answer is chosen for each question. On paper more than one counts as wrong, even where one of them is right; a guess costs nothing.",
           "cites": [
             {
               "document": "HB",
               "at": "p. 7",
-              "quote": "Choose only one answer for each question."
+              "quote": "Choosing more than one answer for a question will be counted as wrong"
             },
             {
               "document": "HB",

@@ -193,8 +193,7 @@ test("a candidate of EPS-TOPIK answers Reading, waits for each recording of List
   await endControl(ani).click();
 
   // Listening: the recording plays twice by itself, also once Ani's answer
-  // is final, the question is held while it plays, and the next opens by
-  // itself.
+  // is final, and the next question opens by itself.
   await expectShown(ani, READING + 1);
   await answerFinally(ani, "A");
   await runs.run("recording plays twice by itself", async () => {
@@ -204,13 +203,6 @@ test("a candidate of EPS-TOPIK answers Reading, waits for each recording of List
     });
   });
   await runs.run("listening answer final once chosen", () => expectFinal(ani));
-  await runs.run("question held while it plays", async () => {
-    await ani.locator('[part="next"]').click({ force: true });
-    await expect(
-      ani.getByText(/^You can go on in \d+ seconds?, not before\.$/),
-    ).toBeVisible();
-    await expectShown(ani, READING + 1);
-  });
   await runs.run("next question by itself", async () => {
     await expectShown(ani, READING + 2, 35_000);
   });

@@ -18,7 +18,7 @@ A format sheet SHALL state the edition of its testing programme, the hosts on wh
 - **THEN** the check fails, naming the sheet and the value
 
 ### Requirement: Numbers a candidate is told
-Each time, each end of a scale, and each least score of a pass or a level, which a candidate is told as they stand, SHALL stand in what is quoted of the document it cites, a time there in seconds, minutes, or hours, or in the note that says how it follows; 0 needs neither. The check SHALL fail where one stands in none of them, naming it.
+Each time, each end of a scale, each least score of a pass, and each number of a table that scores give levels or other scores by, which a candidate is told as they stand, SHALL stand in what is quoted of the document it cites, a time there in seconds, minutes, or hours, or in the note that says how it follows; 0 needs neither. The check SHALL fail where one stands in none of them, naming it.
 
 #### Scenario: Time copied wrongly
 - **WHEN** the format sheet of JLPT states 2500 seconds for a part, and quotes its owner's "40 min"
@@ -79,15 +79,37 @@ Where a format sheet states the least and the greatest score of the scale that a
 - **WHEN** a candidate of TKA, whose scale ends at 800, reads the ability 235.55 of Bahasa Indonesia
 - **THEN** it stands as 235.55 of 800
 
+### Requirement: Recordings as long as the owner's
+A recording of a reference simulation SHALL last as long as the format sheet says that those of the owner's samples last, and 10 seconds where it says nothing. The check SHALL fail where the recordings and the spoken answers of a question, a section, or a test part take longer than its time limit, naming it with both times.
+
+#### Scenario: Recording as long as the owner's samples
+- **WHEN** a format sheet states that a question is read for 7 seconds before its recording, and that those of its owner's samples last 25 seconds
+- **THEN** the recording that the reference simulation plays in it sounds for 25 seconds, after 7 of silence
+
+#### Scenario: Recordings longer than their part
+- **WHEN** a format sheet states a recording of 32 minutes for a Listening that it gives 30
+- **THEN** the check fails, naming the part, the 1920 seconds, and the 1800
+
+### Requirement: Questions held to their end
+Where the owner lets nobody leave a question before its recording has played, or before the time of their spoken answer is over, the reference simulation SHALL hold them at it until then, by the lengths that its format sheet states.
+
+#### Scenario: Question held to its end
+- **WHEN** a candidate of TOEIC has 45 seconds to prepare the first text of Speaking and 45 to read it aloud, and moves on after 89 seconds
+- **THEN** they stay at it, and come to the second text once 90 have passed
+
 ### Requirement: Placeholder values
-A value that a reference simulation needs and that the owner keeps to itself, such as a table of scaled scores or a routing cut, SHALL be marked in its format sheet as a placeholder, with the reason and no citation, and the coverage matrix SHALL list each placeholder under its testing programme. A fact found only outside the owner's documents SHALL be recorded in `programmes/README.md` as unconfirmed, and SHALL be no value of a sheet and make no demand.
+A value that a reference simulation needs and that the owner keeps to itself, such as a table of scaled scores or a routing cut, SHALL be a placeholder of its format sheet, with the reason, the owner's documents looked through for it, and no citation, and the coverage matrix SHALL list it under its testing programme. A fact found only outside those documents SHALL make no demand, and be no value but a placeholder whose reason begins with `Unconfirmed: ` and names where it was found.
 
 #### Scenario: Placeholder of a scaled score table
-- **WHEN** the format sheet of TOEFL ITP marks its table of scaled scores as a placeholder, with the reason that ETS does not publish it, and cites nothing for it
+- **WHEN** the format sheet of TOEFL ITP marks its table of scaled scores as a placeholder, with the reason that ETS does not publish it and the handbook and the research report that were looked through for it, and cites nothing for it
 - **THEN** the check passes for it, and the matrix lists the table under TOEFL ITP as a placeholder
 
 #### Scenario: Placeholder without a reason
 - **WHEN** a format sheet marks a value as a placeholder and gives no reason
+- **THEN** the check fails, naming the sheet and the value
+
+#### Scenario: Placeholder that was looked for nowhere
+- **WHEN** a format sheet marks a value as a placeholder, gives the reason, and names no document that was looked through for it
 - **THEN** the check fails, naming the sheet and the value
 
 ### Requirement: Shared values stand once
@@ -98,15 +120,19 @@ A value that a sheet has in several places, or that the owner says several testi
 - **THEN** the check fails, naming both places
 
 ### Requirement: Placeholder for a table of scaled scores
-A placeholder for a table of scaled scores of which the owner says nothing further SHALL be the straight line over the scale, in the steps the owner reports. Where the owner publishes the scores of some numbers of points, the line SHALL go through them, straight from one to the next. It SHALL rise from the minimum of the scale, at 0 points, to the maximum, at the most, in steps that divide the scale, or the check fails.
+A placeholder for a table of scaled scores of which the owner says nothing further SHALL be the straight line over the scale, in the steps the owner reports, and SHALL go through the scores the owner publishes for some numbers of points. It SHALL go from the minimum of the scale, at 0 points, to the maximum, at the most, never down, in steps that divide the scale, or the check fails. Points that the owner rounds before its table SHALL be rounded first, the half up.
 
 #### Scenario: Neighbouring numbers of right answers
-- **WHEN** ETS reports Listening of TOEIC on a scale of 5 to 495 in steps of 5, for 100 questions, and publishes no table, and one candidate answers nine of them right and another ten
+- **WHEN** an owner reports 100 questions on a scale of 5 to 495 in steps of 5, and publishes the score of no number of right answers, and one candidate has nine right and another ten
 - **THEN** the reference simulation gives the first 50 and the second 55, each the step nearest to the share of the scale that its right answers are of the 100
 
 #### Scenario: Scores published for some numbers of points
-- **WHEN** the IELTS partners publish that 16 of 40 marks in Listening are band 5 and 23 band 6 on average, and no table, and one candidate has 17 marks and another 18
-- **THEN** the reference simulation gives the first band 5 and the second 5.5
+- **WHEN** ETS publishes for two practice forms of TOEFL ITP that up to 8 right answers in Listening are 31, 9 to 11 are 32 to 33, and 12 to 14 are 36 to 39, and candidates have 8, 10, and 13 right
+- **THEN** the reference simulation gives them 31, 33, and 38
+
+#### Scenario: Points rounded before the table
+- **WHEN** ETS rounds the marks of TOEIC Speaking to a whole number before its table, by which 14 give 110 and 15 give 120, and one candidate has 14.4 and another 14.5
+- **THEN** the reference simulation gives the first 110 and the second 120
 
 #### Scenario: Steps that miss the top of the scale
 - **WHEN** the format sheet of TOEIC states a scale of 5 to 495 for its 100 points, and steps of 20
@@ -118,6 +144,32 @@ A score a candidate reads that is computed from a placeholder SHALL be labelled 
 #### Scenario: Score read from a placeholder
 - **WHEN** a candidate of TOEIC reads Listening, converted by a table that is a placeholder, under the label "Listening"
 - **THEN** the check fails, naming the label; and under "Listening, perkiraan simulasi (simulation estimate)" it passes
+
+### Requirement: Estimates told to a candidate
+Above the questions of each section, a candidate SHALL read, in Indonesian and in English, which of the values they meet there are placeholders: the number, form, order, and points of the questions, what these share, the times, whether one can go back, and which part follows. Beneath SHALL stand what the format sheet, citing the owner, tells them of a rule that the simulation cannot hold, or that only a score would show. A test template SHALL hold the first for what it keeps, and not the second.
+
+#### Scenario: Time that is an estimate
+- **WHEN** the format sheet of SKB CPNS marks the number of questions and the time of an agency's psychological test as placeholders
+- **THEN** a candidate reads above each question of that test "Perkiraan simulasi: jumlah soal, waktu bagian ini.", and "Simulation estimate: the number of questions, the time of this part."
+
+#### Scenario: Rule of the real test that the simulation cannot hold
+- **WHEN** the format sheet of PTE Academic tells a candidate that the real test ends a recording after three seconds of silence, and cites Pearson for it
+- **THEN** they read it above each question answered by speaking, the template of PTE Academic does not hold it, and the matrix says so, with the reason
+
+### Requirement: Test without an answer in one part
+Where the owner gives no scores to a candidate who answers nothing in some part of the test, the reference simulation SHALL leave each score that a candidate reads without a value for one who does so, and SHALL tell them of it above the questions. Where the owner has a score of its own for a part left without an answer, the reference simulation SHALL give it. An answer to a question that does not count SHALL be an answer; a recording that only played SHALL be none.
+
+#### Scenario: Listening heard and not answered
+- **WHEN** a candidate of TOEFL iBT has right answers in Reading, Writing, and Speaking, and in Listening hears a recording and answers nothing
+- **THEN** none of the scores they read has a value, once a marker has scored what they wrote and said too
+
+#### Scenario: Answer to a question that does not count
+- **WHEN** another answers one question in each of the four, that of Listening one that does not count
+- **THEN** each score has a value, and Listening the least band
+
+#### Scenario: Band of a part left without an answer
+- **WHEN** a candidate of IELTS Academic answers one question of Listening, wrongly, and none of Reading
+- **THEN** Listening has band 1, and Reading band 0
 
 ### Requirement: Scores the owner reports
 A format sheet SHALL state, in the order a candidate reads them, the scores its owner reports to candidates, each read as outcomes of the test or left out with the reason, and SHALL name with a reason each other outcome of the test that no candidate reads. The points of a score that is read on its scale need none. The check SHALL fail for an outcome the sheet does not account for, and the coverage matrix SHALL list each score left out with its reason.
@@ -136,6 +188,17 @@ A journey sheet SHALL state, in the order a candidate meets them, the screens of
 #### Scenario: Behaviour without a citation
 - **WHEN** a journey sheet states that a recording starts by itself and cites nothing for it
 - **THEN** the check fails, naming the sheet and the statement
+
+### Requirement: Questions on the day of the test
+A journey sheet SHALL answer until when a candidate is let in, how they show who they are, whether they may use a calculator, write on paper, make notes in the test, and mark its text, how the devices are checked before the start, when there is a break, and whether they may leave the room. Each answer SHALL be a statement that cites the owner, or name the documents that were looked through and do not say it. The check SHALL fail where one is missing.
+
+#### Scenario: Calculator of which the owner says nothing
+- **WHEN** the journey sheet of TOEFL ITP names the handbook as what was looked through for whether a candidate may use a calculator
+- **THEN** the check passes for it
+
+#### Scenario: Question on the day left open
+- **WHEN** a journey sheet has no answer on whether a candidate may use a calculator
+- **THEN** the check fails, naming the sheet and the question
 
 ### Requirement: Demands are stated once
 The list of demands SHALL state each demand once, with an identifier, one sentence that a run can show to hold or not, and its source: the testing programmes whose sheets name it, or `practice` for a demand of practice tests that no owner publishes. Every value of a format sheet and every statement of a journey sheet SHALL name the demands it makes, or none. No sheet SHALL name a demand whose source is `practice`.
@@ -215,7 +278,7 @@ A question of a reference simulation SHALL name no number of its own in what it 
 - **THEN** the player numbers it 99, and the question itself names no number
 
 ### Requirement: Questions have the shape of the real tasks
-Each question of a reference simulation SHALL have the shape of the task its format sheet states: its interaction, its options or gaps, what the candidate sees and hears before answering, what it shares with the questions beside it, and its points. What is right in one part of a question of several answers or of statements SHALL tell nothing of what is right in another.
+Each question of a reference simulation SHALL have the shape of the task its format sheet states: its interaction, its options or gaps, what the candidate sees and hears before answering, what it shares with the questions beside it, its points, and the marks that these count for. What is right in one part of a question of several answers or of statements SHALL tell nothing of what is right in another.
 
 #### Scenario: Words to complete
 - **WHEN** a candidate of TOEFL iBT opens the first item of Reading, Complete the Words
@@ -228,6 +291,10 @@ Each question of a reference simulation SHALL have the shape of the task its for
 #### Scenario: Questions of several right answers
 - **WHEN** a candidate of TKA is sure of one of the two right options of five, or of one of the three statements of a table
 - **THEN** any of the other four options may be the second, and each other statement may be right or wrong, as the questions of the simulation have all ten pairs and all eight ways to answer a table
+
+#### Scenario: Answer that counts for more than its rating
+- **WHEN** ETS rates the last answer of TOEIC Speaking from 0 to 5 and gives it 15 of the 24 marks, and a rater gives a candidate's 4
+- **THEN** it adds 12 to the marks of Speaking
 
 ### Requirement: Reference simulation holds nothing of the owner
 A reference simulation SHALL hold no question, passage, recording, image, or mark of the owner of its testing programme. Whatever takes one SHALL have the command write it first: the repository SHALL hold its format sheet alone.
@@ -314,8 +381,8 @@ Each testing programme SHALL have one or more templates, which the repository ho
 - **THEN** the matrix names the sections that count for nothing among what the templates leave out, with the reason
 
 #### Scenario: Times that a recording sets
-- **WHEN** a reference simulation keeps each candidate in a question of Listening while its recording of 10 seconds plays twice, and closes the question 7 seconds later
-- **THEN** its template gives the question neither time and keeps that of the test part, and the matrix says so, with the reason
+- **WHEN** a reference simulation closes each question of Listening 22 seconds after the end of its recording
+- **THEN** its template gives the questions no time and keeps that of the test part, and the matrix says so, with the reason
 
 #### Scenario: Something left out without a reason
 - **WHEN** the questions of a section come in another order for each candidate, its template keeps them in theirs, and the matrix does not say so

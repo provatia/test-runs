@@ -1,5 +1,5 @@
 {
-  "title": "A question of Listening closes at its own limit, an answer after it is refused, the candidate goes on with Next, and no earlier question opens again",
+  "title": "A question of Listening closes 22 seconds after the recording that plays as it opens, of 3 seconds before a response and of 32 for a conversation, whose second question has the 22 alone; an answer after that is refused, the candidate goes on with Next, and no earlier question opens again",
   "session": {
     "at": "2027-04-10T09:00:00+07:00",
     "seed": 1
@@ -12,12 +12,6 @@
       }
     },
     {
-      "at": "2027-04-10T09:00:06+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2027-04-10T09:00:07+07:00",
       "input": {
         "type": "endTestPart"
@@ -26,7 +20,7 @@
         "test": {
           "position": {
             "testPart": "listening-router",
-            "item": "LISTENING1-01"
+            "item": "LISTENING_UNSCORED-01"
           }
         }
       }
@@ -51,7 +45,7 @@
       }
     },
     {
-      "at": "2027-04-10T09:02:39+07:00",
+      "at": "2027-04-10T09:00:34+07:00",
       "input": {
         "type": "respond",
         "responses": {
@@ -65,13 +59,13 @@
       "expect": {
         "test": {
           "remaining": {
-            "LISTENING1-01": 1
+            "LISTENING_UNSCORED-01": 1
           }
         }
       }
     },
     {
-      "at": "2027-04-10T09:02:41+07:00",
+      "at": "2027-04-10T09:00:36+07:00",
       "input": {
         "type": "respond",
         "responses": {
@@ -87,7 +81,7 @@
       }
     },
     {
-      "at": "2027-04-10T09:02:43+07:00",
+      "at": "2027-04-10T09:00:38+07:00",
       "input": {
         "type": "navigate",
         "target": "next"
@@ -96,10 +90,10 @@
         "test": {
           "position": {
             "testPart": "listening-router",
-            "item": "LISTENING1-02"
+            "item": "LISTENING_UNSCORED-02"
           },
           "items": {
-            "LISTENING1-01": {
+            "LISTENING_UNSCORED-01": {
               "variables": {
                 "RESPONSE": {
                   "base": {
@@ -113,13 +107,13 @@
       }
     },
     {
-      "at": "2027-04-10T09:02:46+07:00",
+      "at": "2027-04-10T09:00:41+07:00",
       "input": {
         "type": "begin"
       }
     },
     {
-      "at": "2027-04-10T09:02:48+07:00",
+      "at": "2027-04-10T09:00:43+07:00",
       "input": {
         "type": "navigate",
         "target": "previous"
@@ -129,15 +123,65 @@
       }
     },
     {
-      "at": "2027-04-10T09:02:49+07:00",
+      "at": "2027-04-10T09:00:44+07:00",
       "input": {
         "type": "navigate",
         "target": {
-          "item": "LISTENING1-01"
+          "item": "LISTENING_UNSCORED-01"
         }
       },
       "expect": {
         "rejected": true
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:46+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:47+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "listening-router",
+            "item": "LISTENING_UNSCORED-05"
+          },
+          "remaining": {
+            "LISTENING_UNSCORED-05": 54
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:48+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "listening-router",
+            "item": "LISTENING_UNSCORED-06"
+          },
+          "remaining": {
+            "LISTENING_UNSCORED-06": 22
+          }
+        }
       }
     }
   ]

@@ -16,7 +16,14 @@
   <qti-test-part identifier="teori-kompetensi-kejuruan" title="Teori Kompetensi Kejuruan" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="3600"/>
-    <qti-assessment-section identifier="TKK" title="Teori Kompetensi Kejuruan" visible="true"/>
+    <qti-assessment-section identifier="TKK" title="Teori Kompetensi Kejuruan" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: nilai tiap jawaban.</p>
+          <p xml:lang="en">Simulation estimate: the points of an answer.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="TKK">

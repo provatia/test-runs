@@ -9,7 +9,14 @@
   <qti-test-part identifier="verbal" title="Penalaran Verbal" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits min-time="60" max-time="1800"/>
-    <qti-assessment-section identifier="VERBAL" title="Penalaran Verbal" visible="true"/>
+    <qti-assessment-section identifier="VERBAL" title="Penalaran Verbal" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: bentuk soal, nilai tiap jawaban, waktu paling cepat untuk menyelesaikan bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the form of the questions, the points of an answer, the least time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="petunjuk-kuantitatif" title="Petunjuk Penalaran Kuantitatif" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
@@ -19,7 +26,14 @@
   <qti-test-part identifier="kuantitatif" title="Penalaran Kuantitatif" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits min-time="60" max-time="2400"/>
-    <qti-assessment-section identifier="KUANTITATIF" title="Penalaran Kuantitatif" visible="true"/>
+    <qti-assessment-section identifier="KUANTITATIF" title="Penalaran Kuantitatif" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: bentuk soal, nilai tiap jawaban, waktu paling cepat untuk menyelesaikan bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the form of the questions, the points of an answer, the least time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="petunjuk-masalah" title="Petunjuk Pemecahan Masalah" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
@@ -29,7 +43,14 @@
   <qti-test-part identifier="masalah" title="Pemecahan Masalah" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits min-time="60" max-time="1200"/>
-    <qti-assessment-section identifier="MASALAH" title="Pemecahan Masalah" visible="true"/>
+    <qti-assessment-section identifier="MASALAH" title="Pemecahan Masalah" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: bentuk soal, nilai tiap jawaban, waktu paling cepat untuk menyelesaikan bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the form of the questions, the points of an answer, the least time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="VERBAL">

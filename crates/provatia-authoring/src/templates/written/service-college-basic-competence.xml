@@ -29,12 +29,54 @@
   <qti-test-part identifier="SL" title="Seleksi Lanjutan" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="2700"/>
-    <qti-assessment-section identifier="VERBAL" title="Tes Verbal" visible="true"/>
-    <qti-assessment-section identifier="NUMERIK" title="Tes Numerik" visible="true"/>
-    <qti-assessment-section identifier="FIGURAL" title="Tes Figural" visible="true"/>
-    <qti-assessment-section identifier="STRUCTURE" title="Structure and Written Expression" visible="true"/>
-    <qti-assessment-section identifier="READING" title="Reading Comprehension" visible="true"/>
-    <qti-assessment-section identifier="PSIKOLOGI" title="Tes Psikologi" visible="true"/>
+    <qti-assessment-section identifier="VERBAL" title="Tes Verbal" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="NUMERIK" title="Tes Numerik" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="FIGURAL" title="Tes Figural" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="STRUCTURE" title="Structure and Written Expression" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="READING" title="Reading Comprehension" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="PSIKOLOGI" title="Tes Psikologi" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Perkiraan simulasi: jumlah soal, nilai tiap jawaban, waktu bagian ini.</p>
+          <p xml:lang="en">Simulation estimate: the number of questions, the points of an answer, the time of this part.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="TWK">

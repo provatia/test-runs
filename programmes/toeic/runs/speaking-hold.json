@@ -1,0 +1,73 @@
+{
+  "title": "A candidate of Speaking goes on from the first text only once its 45 seconds of preparation and its 45 of reading are over",
+  "scenarios": ["programmes/coverage#Question held to its end"],
+  "session": {
+    "at": "2027-04-10T09:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": {
+          "list": {
+            "identifier": ["speaking", "writing-sentences", "writing-tasks"]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2027-04-10T09:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:30+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "UklGRg==",
+                "mime": "audio/wav",
+                "name": "answer.wav"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:34+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "speaking",
+            "item": "READ_ALOUD-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:35+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "speaking",
+            "item": "READ_ALOUD-02"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -168,6 +168,9 @@
   "no-return-to-previous-question": {
     "statement": "Within the part, a question the candidate has left does not open again."
   },
+  "no-scores-without-an-answer": {
+    "statement": "A candidate who answers nothing in one section of the test has no score at all."
+  },
   "non-latin-scripts-shown": {
     "statement": "Kana and kanji, and Hangul, show as the question gives them, in the fonts of their language."
   },
@@ -191,13 +194,16 @@
     "statement": "A practice with its own time limit comes before the test, and counts for nothing."
   },
   "preparation-then-response": {
-    "statement": "A spoken task counts down its preparation time, then records for its response time, then goes on by itself."
+    "statement": "A spoken task counts down its preparation time, and then records for its response time, each by itself."
   },
   "proctoring-service-linked": {
     "statement": "A proctoring service reads the examination's entries, follows its events, and suspends or ends an attempt as an invigilator does."
   },
   "question-counts-for-two-skills": {
     "statement": "A question that the programme counts for two skills adds its points to the score of each."
+  },
+  "question-held-to-its-end": {
+    "statement": "The candidate cannot leave a question before its recording has played and the time of its spoken answer is over."
   },
   "question-list-marks-answered": {
     "statement": "A list of the questions marks which are answered."

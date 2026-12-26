@@ -1,8 +1,6 @@
 //! An item of the reference simulation: its declarations, its body, its
 //! response processing, and its explanation, around its kind of question.
 
-use std::num::NonZeroU32;
-
 use sha2::{Digest, Sha256};
 
 use super::SCHEMA;
@@ -12,13 +10,15 @@ use super::media::Media;
 use super::processing;
 use super::question::{
     Mapping, Question, Response, build_sentence, choice, complete_text, complete_words,
-    extended_text, headings, matching, multiple_choice, spoken_answer, table, text_entry,
+    extended_text, matching, matching_gaps, multiple_choice, spoken_answer, table, text_entry,
     translated_directions, wrong_part,
 };
 use super::right_parts::{dictation, drop_downs, order, typed_words, word_bank, wrong_words};
 use super::scoring_rules::match_correct;
 use crate::Result;
-use crate::format_sheet::{Interaction, Positive, QuestionKind, Scoring, Section, Trait};
+use crate::format_sheet::{
+    Interaction, Positive, QuestionKind, Recording, Scoring, Section, Trait,
+};
 use crate::layout::Item;
 
 /// The outcome whose value `EXPLANATION` shows an item's explanation, which
@@ -52,26 +52,8 @@ pub(super) fn item(
     } else {
         0
     };
-    let question = match kind.interaction {
-        Interaction::Choice => choice(identifier, placed, scoring, section.counted())?,
-        Interaction::MultipleChoice => multiple_choice(identifier, number, placed, scoring)?,
-        Interaction::Match => table(identifier, number, placed)?,
-        Interaction::TextEntry => text_entry(index),
-        Interaction::ExtendedText => extended_text(kind),
-        Interaction::Matching => matching(identifier, placed, scoring)?,
-        Interaction::Headings => headings(identifier, placed, scoring)?,
-        Interaction::CompleteText => complete_text(identifier, placed, scoring)?,
-        Interaction::CompleteWords => complete_words(identifier, placed, scoring)?,
-        Interaction::BuildSentence => build_sentence(identifier, kind)?,
-        Interaction::WrongPart => wrong_part(index),
-        Interaction::SpokenAnswer => spoken_answer(identifier, kind)?,
-        Interaction::Instructions => return Ok(instructions(identifier)),
-        Interaction::DropDowns => drop_downs(identifier, kind, scoring)?,
-        Interaction::WordBank => word_bank(identifier, kind, scoring)?,
-        Interaction::TypedWords => typed_words(identifier, kind, scoring)?,
-        Interaction::Order => order(identifier, kind, scoring)?,
-        Interaction::WrongWords => wrong_words(identifier, kind, scoring)?,
-        Interaction::Dictation => dictation(identifier, kind, scoring)?,
+    let Some(question) = question(identifier, number, placed, section)? else {
+        return Ok(instructions(identifier));
     };
     let mut held = declarations(&question, section, kind);
     if estimated {
@@ -96,11 +78,9 @@ pub(super) fn item(
         FEEDBACK,
         processing::identifier("EXPLANATION"),
     ));
-    let mut body: Vec<Element> = kind
-        .recording
-        .then(|| recording_played(kind))
-        .into_iter()
-        .collect();
+    let recording = kind.recording();
+    let recording = recording.map(|recording| recording_played(kind, recording));
+    let mut body = Vec::from_iter(recording);
     body.extend(question.body);
     body.extend(marking_rule(scoring.traits()));
     body.push(explanation());
@@ -115,6 +95,48 @@ pub(super) fn item(
     };
     let title = titled(number, questions);
     Ok(assessment_item(identifier, &title, &stated, held))
+}
+
+/// What its kind gives the item `placed` of `section`, whose first question
+/// is the `number`-th of the test, or none for a page of instructions.
+fn question(
+    identifier: &str,
+    number: usize,
+    placed: &Item<'_>,
+    section: &Section,
+) -> Result<Option<Question>> {
+    let kind = placed.kind;
+    let scoring = &section.scoring;
+    Ok(Some(match kind.interaction {
+        Interaction::Choice => choice(identifier, placed, scoring, section.counted())?,
+        Interaction::MultipleChoice => multiple_choice(identifier, number, placed, scoring)?,
+        Interaction::Match => table(identifier, number, placed)?,
+        Interaction::TextEntry => text_entry(placed.first),
+        Interaction::ExtendedText => extended_text(kind),
+        Interaction::Matching => matching(identifier, placed, scoring)?,
+        Interaction::MatchingGaps => matching_gaps(identifier, placed, scoring)?,
+        Interaction::CompleteText => complete_text(identifier, placed, scoring)?,
+        Interaction::CompleteWords => complete_words(identifier, placed, scoring)?,
+        Interaction::BuildSentence => build_sentence(identifier, kind)?,
+        Interaction::WrongPart => wrong_part(placed.first),
+        Interaction::SpokenAnswer => spoken_answer(identifier, kind)?,
+        Interaction::Instructions => return Ok(None),
+        Interaction::DropDowns => drop_downs(identifier, kind, scoring)?,
+        Interaction::WordBank => word_bank(identifier, kind, scoring)?,
+        Interaction::TypedWords => typed_words(identifier, kind, scoring)?,
+        Interaction::Order => order(identifier, kind, scoring)?,
+        Interaction::WrongWords => wrong_words(identifier, kind, scoring)?,
+        Interaction::Dictation => dictation(identifier, kind, scoring)?,
+    }))
+}
+
+/// The identifiers of the responses to the questions of the item `placed` of
+/// `section`, without that which counts the plays of its recording.
+pub(super) fn responses(placed: &Item<'_>, section: &Section) -> Result<Vec<String>> {
+    // Which answers are right follows from the number, and nothing else does.
+    let question = question(&section.identifier, 1, placed, section)?;
+    let responses = question.into_iter().flat_map(|question| question.responses);
+    Ok(responses.map(|response| response.identifier).collect())
 }
 
 /// The title of an item, by which staff find it: the numbers of its questions
@@ -168,7 +190,7 @@ fn refusal(placed: &Item<'_>, section: &Section, estimated: bool) -> Option<&'st
         Interaction::Choice
             | Interaction::MultipleChoice
             | Interaction::Matching
-            | Interaction::Headings
+            | Interaction::MatchingGaps
             | Interaction::CompleteText
             | Interaction::CompleteWords
     );
@@ -185,7 +207,8 @@ fn refusal(placed: &Item<'_>, section: &Section, estimated: bool) -> Option<&'st
                 | Interaction::Order
                 | Interaction::Dictation
         );
-    let takes_back = !matches!(**scoring, Scoring::Answers { incorrect, .. } if incorrect == 0.0);
+    let takes_back = section.counted()
+        && !matches!(**scoring, Scoring::Answers { incorrect, .. } if incorrect == 0.0);
     let several_answers = kind.answers().is_some();
     let several_questions = placed.questions > 1;
     let stands_apart = !section.counted() && section.numbered_questions() == 0;
@@ -247,7 +270,7 @@ fn declarations(question: &Question, section: &Section, kind: &QuestionKind) -> 
     let mut declared: Vec<Element> = responses
         .map(|response| response_declaration(response, is_scored))
         .collect();
-    if kind.recording {
+    if kind.recording().is_some() {
         declared.push(empty(
             r#"qti-response-declaration identifier="PLAYS" cardinality="single" base-type="integer""#,
         ));
@@ -345,19 +368,19 @@ fn item_parameters(index: usize) -> [Element; 2] {
     })
 }
 
-/// The media interaction that plays the recording of an item of `kind` as
+/// The media interaction that plays the `recording` of an item of `kind` as
 /// often as the kind says at most, counting its plays in `PLAYS`: where no
 /// candidate starts it, starting by itself, and playing again by itself while
 /// plays remain.
-fn recording_played(kind: &QuestionKind) -> Element {
-    let plays = kind.plays.map_or(1, NonZeroU32::get);
+fn recording_played(kind: &QuestionKind, recording: Recording) -> Element {
+    let plays = kind.plays();
     let autostart = kind.started_by.is_none();
     let again = if autostart && plays > 1 {
         r#" loop="true""#
     } else {
         ""
     };
-    let recording = Media::Recording(kind.silent_seconds).path();
+    let recording = Media::Recording(recording).path();
     let audio = empty(format!(r#"audio src="../{recording}" controls="controls""#));
     let tag = format!(
         r#"qti-media-interaction response-identifier="PLAYS" autostart="{autostart}"{again} max-plays="{plays}""#
@@ -420,7 +443,7 @@ mod tests {
         // programmes/coverage#Introduction before the questions
         let introduction = json!({
             "interaction": "spokenAnswer", "material": "introduction",
-            "preparationSeconds": 25, "responseSeconds": 30,
+            "preparationSeconds": 20, "responseSeconds": 30,
         });
         let instructions = json!({ "interaction": "instructions" });
         for (kind, title, answers) in [

@@ -154,7 +154,7 @@ impl Attempt {
 }
 
 /// A filled template that a candidate takes beside its simulation, without
-/// the test parts it lacks.
+/// the test parts and the questions it lacks.
 struct Beside<'a> {
     filled: &'a Filled,
     /// The test parts it has that the candidate of the script did not
@@ -234,19 +234,25 @@ impl Beside<'_> {
         }
     }
 
-    /// Applies `input`, which the candidate gave in `part` of the simulation,
-    /// where it concerns a test part or an outcome of the template, and says
-    /// whether the runtime accepted it.
-    fn apply(&mut self, input: &Value, part: Option<&String>, at: &str) -> Option<bool> {
+    /// Applies `input`, which the candidate gave at the question `item` of
+    /// `part` of the simulation, where it concerns a test part, a question, or
+    /// an outcome of the template, and says whether the runtime accepted it.
+    fn apply(
+        &mut self,
+        input: &Value,
+        (part, item): (Option<&str>, Option<&str>),
+        at: &str,
+    ) -> Option<bool> {
         let now = self.time(at);
         let input = &self.marked(input);
         let attempt = self.attempt.as_mut()?;
-        let names = &self.filled.names;
+        let has = |name: &str| self.filled.names.contains_key(name);
         let concerns = match (input["type"].as_str()?, input["item"].as_str()) {
-            ("externalScore", Some(item)) => names.contains_key(item),
+            ("externalScore", Some(item)) => has(item),
             ("externalScore", None) => attempt.value(input["outcome"].as_str()?).is_some(),
             ("endTest", _) => true,
-            _ => part.is_some_and(|part| names.contains_key(part)),
+            ("endTestPart", _) => part.is_some_and(has),
+            _ => input["target"]["item"].as_str().or(item).is_some_and(has),
         };
         let accepted = concerns.then(|| attempt.apply(&self.filled.named(input), now));
         self.leave_unchosen(at);
@@ -297,7 +303,7 @@ fn differences(
         let (part, item) = attempt.position().unzip();
         // What a script takes from an earlier report is where the candidate is.
         if input["target"]["item"].is_object() {
-            input["target"]["item"] = json!(item);
+            input["target"]["item"] = json!(&item);
         }
         for template in &mut *beside {
             template.pass(part.as_ref(), session, last, at);
@@ -306,7 +312,7 @@ fn differences(
         let accepted = attempt.apply(&input, time(at));
         for template in &mut *beside {
             let id = &template.filled.id;
-            let other = template.apply(&input, part.as_ref(), at);
+            let other = template.apply(&input, (part.as_deref(), item.as_deref()), at);
             if other.is_some_and(|other| other != accepted) {
                 let taken = if accepted { "accepted" } else { "rejected" };
                 differences.push(format!("{at}: {input}: {taken}, but not in {id}"));
@@ -314,12 +320,12 @@ fn differences(
         }
         let stated = step["expect"]["test"]["variables"].as_object();
         for (outcome, stated) in stated.into_iter().flatten() {
-            // A template offers no choice, which alone leaves a test without its
-            // total.
-            if left_out == Some(outcome) || (outcome == "SCORE" && stated["base"].is_null()) {
+            // Only a choice of parts, or answers that a test asks for, leave a
+            // score without its value, and a template has neither.
+            if left_out == Some(outcome) || stated["base"].is_null() {
                 continue;
             }
-            let mut given = stated["base"].is_null();
+            let mut given = false;
             for template in &*beside {
                 let Some(value) = template.value(outcome) else {
                     continue;

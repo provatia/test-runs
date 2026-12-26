@@ -2,7 +2,7 @@
   "title": "A candidate for whom the papers of both forms were entered is given them all, each with its band, and there is no overall band",
   "scenarios": ["programmes/coverage#Both forms chosen"],
   "session": {
-    "at": "2027-03-13T09:00:00+07:00",
+    "at": "2027-04-10T09:00:00+07:00",
     "seed": 1,
     "context": {
       "variables": {
@@ -21,14 +21,13 @@
   },
   "steps": [
     {
-      "at": "2027-03-13T09:10:00+07:00",
+      "at": "2027-04-10T09:10:00+07:00",
       "answers": {
-        "LISTENING2": "ABCA......",
-        "LISTENING3": "ABCAB....."
+        "LISTENING2": "ABC......."
       }
     },
     {
-      "at": "2027-03-13T09:20:00+07:00",
+      "at": "2027-04-10T09:20:00+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -42,7 +41,7 @@
       }
     },
     {
-      "at": "2027-03-13T09:21:00+07:00",
+      "at": "2027-04-10T09:21:00+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -56,7 +55,7 @@
       }
     },
     {
-      "at": "2027-03-13T09:22:00+07:00",
+      "at": "2027-04-10T09:22:00+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -70,7 +69,7 @@
       }
     },
     {
-      "at": "2027-03-13T09:23:00+07:00",
+      "at": "2027-04-10T09:23:00+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -84,7 +83,7 @@
       }
     },
     {
-      "at": "2027-03-13T09:24:00+07:00",
+      "at": "2027-04-10T09:24:00+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -94,7 +93,7 @@
           "variables": {
             "LISTENING_SCALED": {
               "base": {
-                "float": 3
+                "float": 2
               }
             },
             "READING_ACADEMIC_SCALED": {

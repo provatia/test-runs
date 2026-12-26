@@ -1,71 +1,170 @@
 {
-  "screens": [
-    {
-      "screen": "Before the test",
-      "statements": [
+  "day": {
+    "lateness": {
+      "statement": "Nobody is admitted once the test materials are handed out.",
+      "cites": [
         {
-          "statement": "Nobody is admitted once the test materials are handed out.",
-          "cites": [
-            {
-              "document": "HLR",
-              "at": "p. 10",
-              "quote": "No test taker will be admitted after test materials have been distributed."
-            },
-            {
-              "document": "HSW",
-              "at": "p. 12",
-              "quote": "No test taker will be admitted after test materials have been distributed."
-            }
-          ],
-          "demands": ["admission-closes"]
+          "document": "HLR",
+          "at": "p. 10",
+          "quote": "No test taker will be admitted after test materials have been distributed."
         },
         {
-          "statement": "The staff of the centre check the candidate's ID before they give them a seat, and the photo they registered with, and may photograph them and confirm who they are by biometric means.",
-          "cites": [
-            {
-              "document": "HLR",
-              "at": "p. 7",
-              "quote": "Test center personnel will check your identification before assigning you a seat at the test center."
-            },
-            {
-              "document": "EG4",
-              "at": "p. 10",
-              "quote": "All photos are verified and in case of non-compliance, pictures are retaken by the Test Centre Administrator/Proctor on the day of the test."
-            },
-            {
-              "document": "EG4",
-              "at": "p. 12",
-              "quote": "ID verification at the test centre may include photographing, video recording, signature comparison, or other forms of electronic ID or biometric confirmation."
-            }
-          ],
-          "demands": [
-            "identity-check-before-start",
-            "candidate-photo-at-check-in",
-            "biometric-identity"
-          ]
+          "document": "HSW",
+          "at": "p. 12",
+          "quote": "No test taker will be admitted after test materials have been distributed."
+        }
+      ],
+      "demands": ["admission-closes"]
+    },
+    "identity": {
+      "statement": "The staff check the ID before they give the candidate a seat, and the photo sent at registration, and may photograph the candidate and confirm who they are by biometric means.",
+      "cites": [
+        {
+          "document": "HLR",
+          "at": "p. 7",
+          "quote": "Test center personnel will check your identification before assigning you a seat at the test center."
+        },
+        {
+          "document": "HB26",
+          "at": "p. 11",
+          "quote": "All photos are verified and in case of non-compliance, pictures are retaken by the Test Centre Administrator/Proctor on the day of the test."
+        },
+        {
+          "document": "HB26",
+          "at": "p. 13",
+          "quote": "ID verification at the test centre may include photographing, video recording, signature comparison, or other forms of electronic ID or biometric confirmation."
+        }
+      ],
+      "demands": [
+        "identity-check-before-start",
+        "candidate-photo-at-check-in",
+        "biometric-identity"
+      ]
+    },
+    "calculator": {
+      "statement": "A calculator is forbidden.",
+      "cites": [
+        {
+          "document": "HB26",
+          "at": "p. 4",
+          "quote": "Calculators, slide rules, rulers, compasses and protractors are prohibited."
         }
       ]
     },
+    "paper": {
+      "statement": "There is no paper in Listening and Reading; for Speaking and Writing the centre gives scratch paper, and the candidate brings none.",
+      "cites": [
+        {
+          "document": "HLR",
+          "at": "p. 10",
+          "quote": "Paper of any kind is not permitted in the testing room."
+        },
+        {
+          "document": "HSW",
+          "at": "p. 9",
+          "quote": "Scratch paper will be provided; you may not bring your own."
+        }
+      ]
+    },
+    "notes": {
+      "statement": "Notes are taken in Speaking and Writing alone.",
+      "cites": [
+        {
+          "document": "HSW",
+          "at": "p. 9",
+          "quote": "Note taking is allowed."
+        },
+        {
+          "document": "HLR",
+          "at": "p. 10",
+          "quote": "You may not mark or underline words in the test book or make notes in the test book or on the answer sheet."
+        }
+      ],
+      "note": "HB26, p. 4, forbids notes in each of the tests that ETS Global gives."
+    },
+    "marks": {
+      "statement": "No word of the test book is marked or underlined; on a computer a question of Reading is marked for review.",
+      "cites": [
+        { "$ref": "#/day/notes/cites/1" },
+        {
+          "document": "HB26",
+          "at": "p. 32",
+          "quote": "Mark item for review"
+        }
+      ]
+    },
+    "devices": {
+      "statement": "Before Speaking the candidate makes a test recording, and hears whether it holds their voice.",
+      "cites": [
+        {
+          "document": "IG",
+          "at": "録音テスト",
+          "quote": "ご自身の音声が正常に録音されていることを確認してください。"
+        },
+        {
+          "document": "HSW",
+          "at": "p. 9",
+          "quote": "Make sure your microphone is positioned correctly and speak in your normal speaking tone and volume."
+        }
+      ],
+      "demands": ["device-check-before-start"]
+    },
+    "breaks": {
+      "statement": "There is no break in either test.",
+      "cites": [
+        {
+          "document": "HLR",
+          "at": "p. 10",
+          "quote": "There is no scheduled break during the TOEIC® Listening and Reading test."
+        },
+        {
+          "document": "HSW",
+          "at": "p. 12",
+          "quote": "There is no scheduled break during the TOEIC® Speaking and Writing tests."
+        }
+      ]
+    },
+    "leaving": {
+      "statement": "The candidate leaves the room with the supervisor's permission alone, handing over their ID, and the time runs on.",
+      "cites": [
+        {
+          "document": "HLR",
+          "at": "p. 10",
+          "quote": "If you must leave the testing room, you are required to give the supervisor your identification document(s), test book and answer sheet before you leave the room. You will not be permitted to make up the time you lose."
+        }
+      ]
+    }
+  },
+  "screens": [
     {
       "screen": "Listening",
       "statements": [
         {
-          "statement": "The candidate answers the questions in order and by their deadline, clicking the answer chosen.",
+          "statement": "The candidate answers the questions in order and by their deadline, clicking the answer chosen, and changes it by clicking another.",
           "cites": [
             {
-              "document": "EG4",
-              "at": "pp. 16 and 17",
+              "document": "HB26",
+              "at": "p. 18",
               "quote": "The system requires you to answer the questions in the correct order and by the deadline, by clicking on the answer you have selected."
+            },
+            {
+              "document": "HB26",
+              "at": "p. 18",
+              "quote": "If you decide to change an answer, click on the new answer."
             }
           ],
-          "demands": ["no-return-to-previous-question", "kinds-of-question"]
+          "demands": [
+            "no-return-to-previous-question",
+            "kinds-of-question",
+            "time-limit-per-question"
+          ]
         },
         {
           "statement": "The statements of Photographs and Question-Response are spoken one time only.",
           "cites": [
             {
-              "document": "EG4",
-              "at": "pp. 16 and 17",
+              "document": "HB26",
+              "at": "p. 17",
               "quote": "will not appear on the screen and will be spoken only one time"
             }
           ],
@@ -80,8 +179,8 @@
           "statement": "A timer shows the time left of the section, and clicking it hides the time.",
           "cites": [
             {
-              "document": "EG4",
-              "at": "p. 31",
+              "document": "HB26",
+              "at": "p. 32",
               "quote": "Clicking on the timer will hide the time."
             }
           ],
@@ -91,13 +190,13 @@
           "statement": "The candidate moves with Back and Next between the questions, marks one for review, and a review panel marks each answered, unanswered, or marked.",
           "cites": [
             {
-              "document": "EG4",
-              "at": "p. 31",
+              "document": "HB26",
+              "at": "p. 32",
               "quote": "Mark item for review"
             },
             {
-              "document": "EG4",
-              "at": "p. 31",
+              "document": "HB26",
+              "at": "p. 32",
               "quote": "Review Panel"
             }
           ],
@@ -121,12 +220,26 @@
               "quote": "Begin speaking now."
             },
             {
-              "document": "EG4",
-              "at": "p. 22",
+              "document": "HB26",
+              "at": "p. 23",
               "quote": "A timer will be visible on the screen."
             }
           ],
           "demands": ["preparation-then-response", "spoken-response-recorded"]
+        },
+        {
+          "statement": "The candidate goes on once the time of an answer is over, not before, and to no question that is behind them.",
+          "cites": [
+            {
+              "document": "GSW",
+              "at": "p. 4",
+              "quote": "Test takers cannot move to the next test question if they finish a question early, skip test questions, or return to previously viewed test questions."
+            }
+          ],
+          "demands": [
+            "question-held-to-its-end",
+            "no-return-to-previous-question"
+          ]
         }
       ]
     },
@@ -137,18 +250,18 @@
           "statement": "Each answer is typed into its box, whose own cut, copy, paste, undo, and redo replace the keyboard's shortcuts, and no text passes between items; the box counts the words.",
           "cites": [
             {
-              "document": "EG4",
-              "at": "pp. 38 and 39",
+              "document": "HB26",
+              "at": "p. 39",
               "quote": "Keyboard shortcut keys have been disabled but you can use the editing options on top of the text box."
             },
             {
-              "document": "EG4",
-              "at": "pp. 38 and 39",
+              "document": "HB26",
+              "at": "p. 39",
               "quote": "You cannot share text or actions between different items."
             },
             {
-              "document": "EG4",
-              "at": "pp. 38 and 39",
+              "document": "HB26",
+              "at": "p. 39",
               "quote": "The word count is displayed in the upper right of the text box."
             }
           ],
@@ -158,18 +271,18 @@
           "statement": "Questions 1 to 5 share 8 minutes; from question 6 on, each question has its own time, moves on by itself when it ends, and none before opens again.",
           "cites": [
             {
-              "document": "EG4",
-              "at": "pp. 38 and 39",
+              "document": "HB26",
+              "at": "p. 40",
               "quote": "Once a test taker moves to question 6, they cannot return to their previous responses."
             },
             {
-              "document": "EG4",
-              "at": "pp. 38 and 39",
+              "document": "HB26",
+              "at": "p. 40",
               "quote": "The test will automatically move to the next question once the response time expires."
             },
             {
-              "document": "EG4",
-              "at": "pp. 38 and 39",
+              "document": "HB26",
+              "at": "p. 40",
               "quote": "a pop-up warning will appear to inform the test taker they cannot return to their previous response"
             }
           ],
@@ -178,7 +291,7 @@
             "time-limit-per-question",
             "no-return-to-ended-part"
           ],
-          "note": "From question 6 on, the player leaves an answered question without this warning: it says at the first that none opens again, and asks only before one that is left without an answer."
+          "note": "From question 6 on, the player leaves an answered question without this warning: it says at the first that none opens again, and asks only before one that is left without an answer. GSW, p. 4, still says that nobody goes on early from question 6 on, which HB26, the newer, lets them do."
         },
         {
           "statement": "Certified raters score the responses, and the ratings are converted to a scale of 0 to 200 in steps of 10.",
@@ -201,12 +314,22 @@
       "screen": "Scores",
       "statements": [
         {
-          "statement": "The score of each section of Listening and Reading arrives 7 to 21 days after the test, each on 5 to 495, and those of Speaking and Writing after about 14 business days.",
+          "statement": "The scores of Listening and Reading, each on 5 to 495, arrive 3 to 5 hours after a test on a computer, and 7 to 21 days after one on paper, and those of Speaking and Writing after 7 days, or about 14 business days.",
           "cites": [
+            {
+              "document": "GS",
+              "at": "TOEIC Listening and Reading, in a test center",
+              "quote": "Online (on a computer or tablet): 3 to 5 hours* after the end of the test"
+            },
             {
               "document": "HLR",
               "at": "p. 28",
               "quote": "anywhere from 7 to 21 days after the test administration"
+            },
+            {
+              "document": "GS",
+              "at": "TOEIC Speaking and Writing",
+              "quote": "7 calendar days** after the test date"
             },
             {
               "document": "HSW",
@@ -233,8 +356,8 @@
           "statement": "The candidate opens their digital score certificate, and a QR code on the report leads to it.",
           "cites": [
             {
-              "document": "EG4",
-              "at": "p. 47",
+              "document": "HB26",
+              "at": "p. 48",
               "quote": "A QR code to access your digital score report."
             }
           ],

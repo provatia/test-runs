@@ -78,14 +78,14 @@ Where the test declares the context variable `CHOSEN_PARTS`, a `chosen` part is 
 | `tka-sd-smp/` | TKA at the levels of SD/MI and SMP/MTs | The same |
 | `ukbi-adaptif/` | UKBI Adaptif, the Uji Kemahiran Berbahasa Indonesia, in its three packages | Badan Pengembangan dan Pembinaan Bahasa |
 | `tbs-lpdp/` | TBS LPDP, the Tes Bakat Skolastik of the scholarships of Lembaga Pengelola Dana Pendidikan | Lembaga Pengelola Dana Pendidikan |
-| `toeic/` | TOEIC Listening and Reading, and TOEIC Speaking and Writing | ETS |
+| `toeic/` | TOEIC Listening and Reading, and TOEIC Speaking and Writing | ETS, and IIBC, which gives the test in Japan |
 | `toefl-ibt/` | TOEFL iBT, as updated from 21 January 2026 | ETS |
 | `toefl-itp/` | TOEFL ITP Level 1 | ETS |
 | `utbk-snbt/` | UTBK SNBT, the Ujian Tulis Berbasis Komputer of Seleksi Nasional Berdasarkan Tes | Panitia SNPMB |
 
 ## What the check checks
 
-What the [spec](../openspec/specs/programmes/coverage/spec.md) asks of these files; that each has the members that its [types](#format-sheet) know, and no blank text; and that nothing in them is unused or unknown: a document that no value cites, a demand that no sheet names, a script that no verdict names, a name for an outcome that the test does not declare.
+What the [spec](../openspec/specs/programmes/coverage/spec.md) asks of these files; that each has the members that its [types](#format-sheet) know, and no blank text; and that nothing in them is unused or unknown: a document that no value names, a demand that no sheet names, a script that no verdict names, a name for an outcome that the test does not declare.
 
 A problem is printed as the file, the [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901) of the value in it, and what is wrong.
 
@@ -102,13 +102,14 @@ Each value of a format sheet, and each statement of a journey sheet, carries:
 | Member | Contents |
 |---|---|
 | `cites` | The documents it is drawn from, each by its key as `document`, the place in it as `at`, such as a page or an article, and a short `quote` where it helps, which holds the number of a time, of a scale, and of a pass mark |
-| `placeholder` | In place of `cites`, for a value that the owner keeps to itself and a reference simulation needs: the reason |
+| `placeholder` | In place of `cites`, for a value that the owner keeps to itself and a reference simulation needs: the `reason`, which begins with `Unconfirmed: ` and names the source where only others tell the value and the owner upholds nothing better; and, as `sought`, the owner's documents that were looked through for it. Owners publish in more places than their handbook: research, statistics, samples, practice books, and the pages of a region |
+| `unsaid` | In place of both, in the `day` of a journey sheet: the documents that were looked through and do not say it |
 | `demands` | The identifiers of the demands it makes, where it makes one |
 | `note` | What a reader needs beside the value, such as another document of the owner that disagrees with it |
 
 ## Journey sheet
 
-A statement says what the candidate can do or what happens on a screen: how an answer is given, where the candidate may move, what the time does, or which tools there are. It never says how a screen looks. It cites the documents of the format sheet beside it.
+Its `day` answers what a candidate asks of the day of the test, and its `screens` say what they can do and what happens on each: how an answer is given, where they may move, what the time does, or which tools there are. It never says how a screen looks. It cites the documents of the format sheet beside it.
 
 ## References
 
@@ -118,7 +119,7 @@ Where the owner says that two testing programmes share a value, or a sheet has o
 
 A run is a script or a run in a browser. A script is a runtime fixture of the [conformance suite](../conformance/README.md#runtime-fixtures) run on the test of the reference simulation, and so without a `subject`: its `title`, which says what it shows, its `session`, and its `steps`, each input at its time and with the state expected after it, so a part of 100 minutes ends in a run of milliseconds. Its `scenarios` name what of the specs it alone shows, and it cites nothing, since the format sheet does. `grep '"title"' programmes/*/runs/*.json` lists what every script shows. `run` passes each to the adapter as the conformance runner passes a fixture, and compares what the adapter reports in the same way.
 
-A step may answer whole sections in place of its `input`: its `answers` gives a section, by its identifier, the letter of the option chosen for each question in turn, or a dot for one left unanswered.
+A step may answer whole sections in place of its `input`: its `answers` gives a section, by its identifier, the letter of the option or of the underlined part chosen for each question in turn, or a dot for one left unanswered.
 
 ```json
 { "at": "2027-01-11T08:15:40+07:00", "answers": { "TWK": "ABCDE.........................", "TKP": "C............................................" } }
@@ -150,13 +151,15 @@ A question has the shape of the task it stands for: what is given, the interacti
 | `items/<section>-<n>.xml` | The item whose first question is the `n`-th of the section, or `items/<section>-<n>-<v>.xml` its `v`-th version in a section of `parallelForms`, each version the same |
 | `images/figure.svg` | The figure of the questions that show one |
 | `images/circle.svg`, `square.svg`, `triangle.svg`, `cross.svg` | The options of the questions whose options are figures |
-| `media/recording.wav`, `media/recording-after-<s>.wav` | The recording of the questions and the parts that play one: 10 seconds of a tone that sounds and rests by turns, after `s` seconds of silence where the sheet states `silentSeconds` |
+| `media/recording-<n>.wav`, `media/recording-<n>-after-<s>.wav` | A recording: `n` seconds of a tone that sounds and rests by turns, after `s` seconds of silence where the sheet states `silentSeconds` |
 | `stimuli/<section>-<n>-<what>.xml` | The stimulus of a group of questions whose first is the `n`-th of the section, to which each of them refers: their `passage`, `recording`, or `schedule`, in words written for this repository |
 | `stimuli/<part>-recording.xml` | The stimulus that holds the one recording of a part, to which each of its questions refers: it starts by itself and offers no control that would pause it or play it again |
 | `modules/recording.js` | The module of the recording interaction, for a player that does not run its own: it records once the candidate starts it, where that player gives it the microphone ([`recording.js`](../crates/provatia-authoring/src/questions/recording.js)) |
 | `imsmanifest.xml` | The manifest of them all |
 
 These are the simulation's `package/`. Beside it, `write-simulations` writes `cohort-scores.json` where the sheet states a `cohortScore`: the `cohort_scores` that an examination of the simulation states, as the [platform API](../docs/platform-api/results.md#cohort-scores) takes them, one for each outcome `_COHORT`. A `standardised` one standardises the section's or the score's points; an `irt_2pl` one estimates the ability from the items of its section alone, or, for a score of several sections, from those of the whole test, and none for a score that a marker gives. Each is placed on the sheet's mean and standard deviation. The browser runs give the file to the examination before its publication, on the screen of its cohort scores.
+
+Above the questions of each section the test tells a candidate, in Indonesian and in English, which of the values they meet there are placeholders, and so estimates of the simulation, and what the sheet's `told` says of the real test. [`directions.rs`](../tools/provatia-programmes/src/package/directions.rs) has the words.
 
 What each kind of question looks like, and which of its answers are right, stands where the writer makes it, in [`question.rs`](../tools/provatia-programmes/src/package/question.rs) and [`right_parts.rs`](../tools/provatia-programmes/src/package/right_parts.rs).
 
@@ -166,16 +169,16 @@ A sheet names the outcomes of the test in its `reported`, `levels`, and `rank`, 
 
 | Outcome | Holds |
 |---|---|
-| `<section>`, `<score>` | The points of a section with a maximum, and of a score of several sections |
+| `<section>`, `<score>` | The points of a section with a maximum, and of a score of several sections, or, where the sheet states `questionMarks`, the marks that these count for |
 | `<section>_SCALED`, `<score>_SCALED` | The same on its scale, where it has a conversion |
 | `<section>_COHORT`, `<score>_COHORT` | Where the sheet has a `cohortScore`, the score that the assessment platform computes, from the points of all candidates or from the answers of one |
-| `<outcome>_LEVEL` | The level that a score reaches, where the sheet has `levels` of it |
+| `<outcome>_LEVEL`, or `<outcome>_<ending>` | What a score gives by the table of `levels` of it: its level, or, by one with an `ending` of its own, another score |
 | `SCORE` | The total |
 | `PASS` | Whether each score with a threshold reaches it |
 | The identifier of `stages` | The final score across the stages |
 | The identifier of an `earlier` stage | The score of that stage, which staff give each entry under its title |
 
-A score, and its level, is NULL for a candidate who was given none of its parts.
+A score, and its level, is NULL for a candidate who was given none of its parts, and each score that a candidate reads for one who answered nothing in a group of parts that `needsAnswers` names.
 
 ## Test templates
 
@@ -205,12 +208,14 @@ A template departs from the test of the reference simulation in this:
 | A page of instructions | Kept in its place, with its least time, as a section of 0 questions; the page is the same in every template |
 | Another section that does not count, such as practice or a survey | Left out |
 | `parallelForms` | One version of each question |
-| `questionMinimumTime`, and the `questionTimeLimit` beside it | Left out, since both rest on the length of the simulation's recording; the time of the part stays |
-| The items of a section | None; where each question has a weight or a time of its own, a reference for each, whose `href` names no file |
+| `told` | Left out, since it is a rule of the owner's test, and none of an author's |
+| `needsAnswers` | Left out, since it asks for the answers to each question, and an author has yet to write these |
+| `questionMinimumTime`, and a `questionTimeLimit` beside it or `afterRecording` | Left out, since they rest on the length of the simulation's recordings; the time of the part stays |
+| The items of a section | None; where each question has marks or a time of its own, a reference for each, whose `href` names no file |
 | A score, a level, or a label a candidate reads, of a section left out | Left out, and so is a total that combines nothing kept; a total of every section is of those kept |
 | A cohort score by `irt_2pl` | `standardised`, since an author's questions carry no parameters |
 
-`cargo test --package provatia-programmes` fills each template with the questions of the reference simulation and takes it beside that, without the times of a question that a template leaves out, input by input, as every script of the programme says. A template gives each score that a script states of the parts it has; what the templates leave out stands in the coverage matrix, with the reason.
+`cargo test --package provatia-programmes` fills each template with the questions of the reference simulation and takes it beside that, without the questions and the times that a template leaves out, input by input, as every script of the programme says. A template gives each score that a script states of the parts it has; what the templates leave out stands in the coverage matrix, with the reason.
 
 ## What the owners' material did not show
 
@@ -233,10 +238,9 @@ A template departs from the test of the reference simulation in this:
 | IELTS Academic, General Training, and for UKVI | `takeielts.britishcouncil.org`, on 21, 22, and 25 December 2026 | It answered no request; its copy of 12 December 2026 in the Internet Archive was read |
 | TOEFL iBT | The online practice tests | They open with an agreement not to disclose or otherwise use their questions, instructions, or other material, which recording their screens here would be; the agreement was not accepted, and the sheets rest on ETS's public documents |
 | TOEFL iBT | The interactive sample | A web application that was not run |
-| TOEFL iBT | The flyer for students, "Test at a Glance", and the lesson plan of Speaking | Their PDFs hold no text |
 | PTE Academic | The screens of the test | Pearson's guides of tips picture some; no tutorial of the test was found, and its practice tests are behind an account |
 | PTE Academic | Pearson's videos | Videos were not watched |
-| PTE Academic | The weight of a question, the table from points to 10 to 90, and the Skills Profile | Pearson says that its points and its scores differ, and publishes neither; the sheet holds placeholders, and leaves the profile out |
+| PTE Academic | What the marks of some kinds of question are adjusted by, the line from marks to 10 to 90, and the Skills Profile | Pearson publishes the marks of each kind, and none of these; the sheet holds placeholders, and leaves the profile out |
 | TKA | The booklet that invigilators read aloud | Not found online |
 | TBS LPDP | The points of an answer, the greatest score, and the least score that passes | No document of LPDP read gives them; the sheet holds placeholders |
 | TBS LPDP | The least time of each subtest | The guide says that each has one; its pictures give 5 minutes for the try-out and more than 18 for a test of 40 questions, and the sheet holds a placeholder |
@@ -260,8 +264,7 @@ A template departs from the test of the reference simulation in this:
 | EPS-TOPIK | Whether the tablet shows a score at the end of the real test | HRD Korea's demonstration shows none; the manual of the tablet's application, under Unconfirmed, shows an end with a score to view and one without |
 | EPS-TOPIK | The screens of the tablet itself | HRD Korea shows the demonstration of the test on a computer alone, from which the sheet takes a final answer, a Listening that moves on by itself, and an end once every question is answered |
 | TOEIC | ETS's own screens of the computer form of Listening and Reading | Only ETS Global's handbook describes them |
-| TOEIC | A handbook of 2026 on a host of ETS | A Czech university keeps the handbook of ETS EMEA of 8 July 2026, which says the same of every screen the sheet cites; the sheet cites the one of 20 August 2025, which ETS hosts |
-| TOEIC | How the first unit of the adaptive version leads to the second, and a shorter TOEIC 4-Skills | The handbook gives no rule; the shorter test, announced for August 2026, is told of by test centres and news alone |
+| TOEIC | How the first unit of the adaptive version of Listening and Reading leads to the second | The handbook gives no rule |
 | SKB CPNS | A screen of the score of SKB | No document of BKN read shows one apart from that of SKD |
 | SKB CPNS | The number of questions, the time, and the scoring of a psychological test an agency adds | Kementerian PANRB names the test and its weight alone; the sheet holds placeholders |
 | PPPK | The decree of the selection of Sekolah Rakyat of 2026 | Not found in the legal database of Kementerian PANRB, whose search is drawn by a script |
@@ -281,7 +284,7 @@ These testing programmes have no sheets until their owners publish their format 
 
 ## Unconfirmed
 
-Facts found only outside the owners' documents. None is a value of a sheet or makes a demand.
+Facts found only outside the owners' documents, which are no value of a sheet and make no demand. One that a reference simulation takes all the same is a placeholder, and stands in the [coverage matrix](coverage-matrix.md).
 
 | Testing programme | Fact | Found in |
 |---|---|---|

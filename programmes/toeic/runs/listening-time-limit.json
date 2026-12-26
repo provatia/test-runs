@@ -1,0 +1,131 @@
+{
+  "title": "A question of Listening closes 5 seconds after its recording of 21, which plays once; an answer after that is refused, and no question left opens again",
+  "session": {
+    "at": "2027-04-10T09:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": {
+          "list": {
+            "identifier": ["listening", "reading"]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2027-04-10T09:00:02+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:03+07:00",
+      "input": {
+        "type": "play",
+        "interaction": "PLAYS"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "PHOTOGRAPHS-01": {
+              "variables": {
+                "PLAYS": {
+                  "base": {
+                    "integer": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:25+07:00",
+      "input": {
+        "type": "play",
+        "interaction": "PLAYS"
+      },
+      "expect": {
+        "rejected": true
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:26+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "PHOTOGRAPHS-01": 2,
+            "listening": 2674
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:29+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "listening",
+            "item": "PHOTOGRAPHS-02"
+          },
+          "items": {
+            "PHOTOGRAPHS-01": {
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "A"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:31+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PHOTOGRAPHS-01"
+        }
+      },
+      "expect": {
+        "rejected": true
+      }
+    }
+  ]
+}

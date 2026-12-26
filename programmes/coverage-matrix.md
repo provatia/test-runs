@@ -47,7 +47,7 @@ Every practice demand is met.
 | `contrast-and-text-size-for-every-candidate` | | met | met | met | |  | |  | |  | |  | met | |  | |  | |  | |  |
 | `correct-answer-of-each-question` | |  | |  | |  | |  | |  | |  | |  | |  | |  | |  | met |
 | `decisive-traits` | |  | |  | |  | | met | |  | |  | |  | |  | |  | |  | |
-| `device-check-before-start` | |  | |  | |  | | met | |  | |  | |  | |  | |  | |  | |
+| `device-check-before-start` | |  | |  | |  | | met | |  | |  | |  | | met | | met | |  | |
 | `different-items-per-examination` | |  | |  | |  | |  | |  | |  | | met | |  | |  | | met | |
 | `directions-in-candidates-language` | |  | |  | met | |  | |  | |  | |  | |  | |  | |  | |  |
 | `end-only-when-all-answered` | met | |  | |  | | met | | met | | met | met | |  | |  | |  | |  | |
@@ -61,15 +61,15 @@ Every practice demand is met.
 | `furigana-shown` | |  | |  | | met | |  | |  | |  | |  | |  | |  | |  | |
 | `highlight-and-notes` | | met | met | met | |  | |  | |  | |  | |  | |  | |  | |  | |
 | `identity-check-before-start` | met | met | met | met | |  | met | met | met | met | met | met | met | met | met | met | met | met | | met | |
-| `identity-confirmed-before-start` | met | |  | |  | | met | | met | | met | met | met | met | met | |  | |  | |  |
+| `identity-confirmed-before-start` | met | |  | |  | | met | | met | | met | met | met | met | met | met | |  | |  | |
 | `instructions-before-the-next-part` | |  | |  | |  | |  | |  | |  | met | |  | |  | |  | |  |
 | `kinds-of-question` | met | met | met | met | met | met | met | met | met | met | met | met | met | met | met | met | met | met | met | met | |
-| `level-from-score` | |  | |  | met | met | |  | |  | |  | | met | met | |  | | met | |  |
+| `level-from-score` | |  | |  | met | met | |  | |  | |  | | met | met | met | | met | met | |  |
 | `live-score-board` | |  | |  | |  | met, except: the board shows each result as its attempt ends, by entry number without the candidate's name, and no value of an attempt in progress | | met, except: the board shows each result as its attempt ends, by entry number without the candidate's name, and no value of an attempt in progress | | met, except: the board shows each result as its attempt ends, by entry number without the candidate's name, and no value of an attempt in progress | met, except: the board shows each result as its attempt ends, by entry number without the candidate's name, and no value of an attempt in progress | |  | |  | |  | |  | |
 | `make-up-examination` | |  | |  | |  | |  | |  | |  | | met | met | |  | | met | |  |
 | `marker-scored-response` | | met | met | met | |  | | met | |  | |  | |  | | met | | met | met | |  |
 | `microphone-tone-and-silence` | |  | |  | |  | | met, except: the screen says that the recording runs and how long it still does, without a tone, and it ends at its time or when the candidate goes on, and at no silence | |  | |  | |  | |  | |  | |  | |
-| `minimum-time-of-a-part` | |  | |  | |  | |  | |  | |  | met | |  | |  | |  | |  |
+| `minimum-time-of-a-part` | |  | |  | |  | |  | |  | |  | met | |  | | met | |  | |  |
 | `move-on-confirmed-when-unanswered` | |  | |  | met | |  | |  | |  | |  | |  | |  | |  | |  |
 | `multistage-adaptive` | |  | |  | |  | |  | |  | |  | |  | |  | |  | met | |  |
 | `neighbours-see-different-items` | |  | |  | |  | |  | met | | met | met | |  | |  | |  | |  | |
@@ -78,6 +78,7 @@ Every practice demand is met.
 | `no-report-when-terminated` | |  | |  | |  | |  | |  | |  | |  | |  | met | met | | met | |
 | `no-return-to-ended-part` | |  | |  | met | |  | met | | met | |  | met | |  | met | met | met | |  | |
 | `no-return-to-previous-question` | met | |  | | met | |  | met | |  | |  | |  | | met | | met | |  | |
+| `no-scores-without-an-answer` | |  | |  | |  | |  | |  | |  | |  | | met | |  | |  | |
 | `non-latin-scripts-shown` | met | |  | | met | met | |  | |  | |  | |  | |  | |  | |  | |
 | `overall-from-part-scores` | met | met | met | met | met | met | met | | met | | met | met | |  | | met | met | met | |  | |
 | `part-score` | met | met | met | met | met | met | met | met | met | met | met | met | met | met | met | met | met | met | met | met | |
@@ -87,12 +88,13 @@ Every practice demand is met.
 | `preparation-then-response` | |  | |  | |  | |  | |  | |  | |  | |  | | met | met | |  |
 | `proctoring-service-linked` | |  | |  | |  | |  | | met | |  | |  | |  | |  | |  | |
 | `question-counts-for-two-skills` | |  | |  | |  | | met | |  | |  | |  | |  | |  | |  | |
+| `question-held-to-its-end` | |  | |  | |  | |  | |  | |  | |  | |  | | met | |  | |
 | `question-list-marks-answered` | | met | met | met | met | | met | | met | | met | met | met | |  | |  | met | |  | |
 | `question-list-shows-chosen-option` | |  | |  | |  | met | | met | | met | met | met | |  | |  | |  | |  |
 | `quota-cut-by-rank` | met | |  | |  | |  | | met | |  | met | |  | |  | |  | |  | |
 | `rank-among-candidates` | met | |  | |  | | met | | met | | met | met | |  | |  | |  | |  | |
 | `rank-shown-to-candidate` | |  | |  | |  | |  | |  | |  | |  | |  | |  | |  | met |
-| `reading-time-before-recording` | |  | |  | |  | | met | |  | |  | |  | |  | |  | |  | |
+| `reading-time-before-recording` | |  | |  | |  | | met | |  | |  | |  | |  | | met | |  | |
 | `recording-continues-across-questions` | | met | met | met | |  | |  | |  | |  | |  | |  | |  | |  | |
 | `recording-plays-once-by-itself` | |  | |  | |  | | met | |  | |  | |  | | met | met | met | met | |  |
 | `remaining-time-shown` | | met | met | met | met | | met | met | met | | met | met | met | |  | met | | met | met | |  |
@@ -127,11 +129,11 @@ Every practice demand is met.
 | `time-limit-per-question` | |  | |  | |  | | met | |  | |  | |  | | met | | met | |  | |
 | `time-warning-before-the-end` | | met | met | met | |  | |  | |  | |  | |  | |  | |  | |  | |
 | `timed-group-within-a-part` | |  | |  | |  | |  | |  | |  | |  | |  | |  | met | met | |
-| `timer-hidden-by-candidate` | |  | |  | |  | |  | |  | |  | |  | |  | | met | |  | |
+| `timer-hidden-by-candidate` | |  | |  | |  | |  | |  | |  | |  | | met | | met | |  | |
 | `total-across-stages` | |  | |  | |  | |  | |  | met | |  | |  | |  | |  | |  |
 | `traits-of-one-response` | |  | |  | |  | | met | |  | |  | |  | |  | | met | |  | |
 | `two-stage-adaptive` | |  | |  | |  | |  | |  | |  | |  | | met | |  | |  | |
-| `unscored-items` | |  | |  | |  | | met | |  | |  | | met | met | |  | |  | |  |
+| `unscored-items` | |  | |  | |  | | met | |  | |  | | met | met | met | |  | |  | |
 | `volume-control` | | met | met | met | |  | | met | |  | |  | |  | | met | |  | |  | |
 | `warning-in-the-last-seconds` | |  | |  | |  | |  | |  | |  | met, except: the last warning comes with a minute left; from then on the time is shown, also where the candidate hid it, and counts each second | |  | |  | |  | |  |
 | `word-count-shown` | | met | met | met | |  | | met | |  | |  | |  | | met | | met | |  | |
@@ -169,7 +171,7 @@ Who writes the questions of each reference simulation: `written`, staff write al
 
 | Asked for | EPS-TOPIK | IELTS Academic | IELTS for UKVI | IELTS General Training | JFT-Basic | JLPT | PPPK | PTE Academic | Seleksi Kedinasan | SIMAK UI | SKB CPNS | SKD CPNS | TBS LPDP | TKA | TKA SD/MI and SMP/MTs | TOEFL iBT | TOEFL ITP | TOEIC | UKBI Adaptif | UTBK SNBT |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Questions | written | 54 of 60 | 52 of 59 | 46 of 54 | written | written | written | 24 of 65 | written | written | written | written | written | 685 of 698 | 120 of 133 | 93 of 96 | written | 217 of 219 | written | 160 of 163 |
+| Questions | written | 54 of 60 | 52 of 59 | 46 of 54 | written | written | written | 24 of 65 | written | written | written | written | written | 685 of 698 | 120 of 133 | 93 of 114 | written | 217 of 219 | written | 160 of 163 |
 | Questions of the kind `one_answer` | 40 | 45 | 41 | 37 | 44 | 67 | 145 | 7 | 140 | 190 | 110 | 110 | 60 | 229 | 40 | 70 | 115 | 200 | 105 | 57 |
 | Questions of the kind `several_answers` | | 1 | 1 | 1 | |  | | 4 | |  | |  | | 228 | 40 | |  | |  | |
 | Questions of the kind `statements` | | 4 | 4 | 4 | |  | |  | |  | |  | | 228 | 40 | |  | |  | 54 |
@@ -202,6 +204,7 @@ Who writes the questions of each reference simulation: `written`, staff write al
 | TKA SD/MI and SMP/MTs | 12 | qti-correct-response is missing, which a question of the assessment platform states |
 | TKA SD/MI and SMP/MTs | 1 | the right column of a statement in qti-correct-response is missing, which a question of the assessment platform states |
 | TOEFL iBT | 3 | aria-label of qti-text-entry-interaction is nothing a question of the assessment platform states so |
+| TOEFL iBT | 18 | qti-correct-response is missing, which a question of the assessment platform states |
 | TOEIC | 2 | qti-outcome-declaration PRONUNCIATION is nothing a question of the assessment platform holds there; and 2 more |
 | UTBK SNBT | 2 | qti-correct-response is missing, which a question of the assessment platform states |
 | UTBK SNBT | 1 | the right column of a statement in qti-correct-response is missing, which a question of the assessment platform states |
@@ -211,11 +214,13 @@ Who writes the questions of each reference simulation: `written`, staff write al
 | Left out | Testing programmes | Why |
 |---|---|---|
 | The whole test | IELTS for UKVI | Its candidates choose the Academic or the General Training form, and each form is the test of a testing programme of its own, whose template serves it. |
-| Sections that count for nothing, such as practice and surveys | PTE Academic, TKA, TKA SD/MI and SMP/MTs, UTBK SNBT | An author fills what gives points. |
+| Sections that count for nothing, such as practice and surveys | PTE Academic, TKA, TKA SD/MI and SMP/MTs, TOEFL iBT, UTBK SNBT | An author fills what gives points. |
+| What a candidate is told of the real test | PTE Academic, TOEFL iBT, TOEIC | It is a rule of the owner's test, and none of an author's. |
 | The choice of parts | SKB CPNS, TKA, TOEIC, UKBI Adaptif | A template is whole for one candidate, and each choice has its own. |
 | The total of every part that a candidate takes | TKA | The total of a template is of its own parts. |
 | The versions of a question, of which each candidate meets one | IELTS Academic, IELTS General Training, TKA SD/MI and SMP/MTs | An author writes a question for every candidate of the test. |
-| The times of a question that its recording sets | EPS-TOPIK | An author's recordings have lengths of their own, and the time of the test part stays. |
+| The times of a question that its recording sets | EPS-TOPIK, TOEFL iBT, TOEIC | An author's recordings have lengths of their own, and the time of the test part stays. |
+| That a candidate without an answer has no score | TOEFL iBT | It is asked of the answers to each question, and an author has yet to write these. |
 | A score for each trait of a response | PTE Academic, TOEIC | A question of the editor has one score, which its marker gives for the traits together. |
 | A score computed from abilities | TKA, UKBI Adaptif | An author's question has no parameters of item response theory; the score is standardised over the cohort. |
 
@@ -233,7 +238,6 @@ Who writes the questions of each reference simulation: `written`, staff write al
 | Seleksi Kedinasan | The scores of the further tests of PKN STAN | Open: PKN STAN weighs these scores into who passes, and names no place where a participant reads them. |
 | TBS LPDP | Whether the candidate passes the selection | LPDP announces it days after the test, and publishes neither the least score nor the rule. |
 | TKA SD/MI and SMP/MTs | The categories Baik, Memadai, and Kurang | The guide publishes no score at which any of the three begins. |
-| TOEFL iBT | The comparable overall score of 0 to 120 | ETS reports it for two years after January 2026 as the midpoint of a range, and publishes the lower end of each range alone. |
 | TOEFL iBT | MyBest scores | They join the best section scores of several test dates, and a result is of one. |
 | TOEIC | The share of right answers in each ability of Listening and Reading | The handbook names ten abilities, and not which questions measure each. |
 | TOEIC | The levels of pronunciation and of intonation and stress | ETS does not say how the level, low, medium, or high, follows from the scores of the two texts read aloud. |
@@ -255,8 +259,8 @@ Who writes the questions of each reference simulation: `written`, staff write al
 | IELTS General Training | `/scores/0/conversion` | As IELTS Academic at `/parts/1/sections/0/conversion` |
 | JFT-Basic | `/parts/0/sections/0/maximum`, `/parts/0/sections/0/scoring`, `/parts/1/sections/0/maximum`, `/parts/1/sections/0/scoring`, `/parts/2/sections/0/maximum`, `/parts/2/sections/0/scoring`, `/parts/3/sections/0/maximum`, `/parts/3/sections/0/scoring`, `/scores/0`, `/scores/0/conversion` | The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale; the reference simulation gives each question a point, and places the points on a straight line over the scale. |
 | JLPT | `/parts/0/sections/0/maximum`, `/parts/0/sections/0/scoring`, `/parts/1/sections/0/maximum`, `/parts/1/sections/0/scoring`, `/parts/1/sections/1/maximum`, `/parts/1/sections/1/scoring`, `/parts/2/sections/0/conversion`, `/parts/2/sections/0/maximum`, `/parts/2/sections/0/scoring`, `/scores/0`, `/scores/0/conversion` | The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores; the reference simulation gives each question a point, and places the points on a straight line over the scale. |
-| PTE Academic | `/parts/1/sections/0/maximum`, `/parts/1/sections/0/scoring` | Pearson gives Pronunciation and Oral Fluency 0 to 5 (SG pp. 15 and 16), and says of Content only that its maximum "depends on the length of the question prompt" (SG p. 15); the reference simulation gives it 5 too. |
-| PTE Academic | `/scores/0/conversion`, `/scores/1/conversion`, `/scores/2/conversion`, `/scores/3/conversion`, `/scores/4/conversion` | Pearson publishes neither the weight of a question nor a conversion of points to the scale; the reference simulation counts every point alike and draws a straight line, from 10 for none to 90 for all, each rounded to the nearest whole number, the half up. |
+| PTE Academic | `/parts/1/sections/0/scoring` | Pearson gives Pronunciation and Oral Fluency 0 to 5 (SG, pp. 15 and 16), and says of Content only that its maximum "depends on the length of the question prompt" (SG, p. 15); the reference simulation gives it 5 too. |
+| PTE Academic | `/scores/0/conversion`, `/scores/1/conversion`, `/scores/2/conversion`, `/scores/3/conversion`, `/scores/4/conversion` | Pearson publishes the marks of each kind of question, and neither the adjustments that it makes to some of them (CC, p. 12), nor how the traits of an answer share its marks, nor how marks become a score. The reference simulation shares them by the points of each trait, and draws a straight line, from 10 for none to 90 for all, each rounded to the nearest whole number, the half up. |
 | Seleksi Kedinasan | `/parts/1/sections/0/maximum`, `/parts/1/sections/0/questions`, `/parts/1/sections/0/scoring`, `/parts/1/sections/1/maximum`, `/parts/1/sections/1/questions`, `/parts/1/sections/1/scoring`, `/parts/1/sections/2/maximum`, `/parts/1/sections/2/questions`, `/parts/1/sections/2/scoring`, `/parts/1/sections/3/maximum`, `/parts/1/sections/3/questions`, `/parts/1/sections/3/scoring`, `/parts/1/sections/4/maximum`, `/parts/1/sections/4/questions`, `/parts/1/sections/4/scoring`, `/parts/1/sections/5/maximum`, `/parts/1/sections/5/questions`, `/parts/1/sections/5/scoring`, `/parts/1/timeLimit` | PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring. |
 | Seleksi Kedinasan | `/parts/1/sections/4/sharing/0` | PKN STAN names Reading Comprehension and publishes no question of it; the reference simulation gives its five questions one text. |
 | SIMAK UI | `/parts/0/sections/0/questionKinds/0`, `/parts/1/sections/0/questionKinds/0`, `/parts/2/sections/0/questionKinds/0`, `/parts/3/sections/0/questionKinds/0`, `/parts/4/sections/0/questionKinds/0` | Universitas Indonesia does not publish the number of options of a question. |
@@ -288,15 +292,16 @@ Who writes the questions of each reference simulation: `written`, staff write al
 | TKA SD/MI and SMP/MTs | `/parts/2/sections/0/questions`, `/parts/4/sections/0/questions` | Neither K56 nor SP256 gives the number of questions of a survey; the reference simulation asks five. |
 | TKA SD/MI and SMP/MTs | `/total` | The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the two subjects into SCORE, which staff read. |
 | TOEFL iBT | `/parts/0/routing`, `/parts/3/routing` | ETS does not publish the points of the first module that lead to the upper second module; the reference simulation routes a candidate with 12 of its 20 points, 60%, to the upper module. |
-| TOEFL iBT | `/parts/3/sections/0/questionTimeLimit`, `/parts/4/sections/0/questionTimeLimit`, `/parts/5/sections/0/questionTimeLimit` | ETS says that a clock shows the time of each question of Listening, and not how long it is; the reference simulation gives 150 seconds, in which the longest recording that ETS describes, a talk of 250 words, is heard at 150 words a minute and 50 seconds are left to answer. |
+| TOEFL iBT | `/parts/3/sections/0/questionTimeLimit`, `/parts/3/sections/1/questionTimeLimit`, `/parts/4/sections/0/questionTimeLimit`, `/parts/5/sections/0/questionTimeLimit` | ETS says that a clock shows the time of each question of Listening, and not how long it is; the reference simulation shares out evenly among the questions of a module what its recordings leave of its time. |
 | TOEFL iBT | `/parts/6/navigation` | ETS does not say whether a candidate may go back in Writing; the reference simulation leads through its tasks in order. |
 | TOEFL iBT | `/parts/6/sections/0/timeLimit` | ETS says that one clock times the ten questions, and not for how long; the reference simulation gives them the 6 minutes of Writing's 23 that the other two tasks leave. |
 | TOEFL iBT | `/parts/7/navigation` | ETS does not say whether a candidate may go back in Speaking; the reference simulation leads through its questions in order. |
 | TOEFL iBT | `/scores/0/conversion`, `/scores/1/conversion` | ETS converts the points of both modules, weighing the difficulty of the second, by equating based on item response theory (TF Q11), and publishes no table; the reference simulation draws a straight line, from band 1 for no points to band 6 for all, each rounded to the nearest half band, the half up. |
 | TOEFL iBT | `/scores/2/conversion`, `/scores/3/conversion` | ETS converts the raw points of Writing and of Speaking by weighted equipercentile linking (TF Q11) and publishes no table; the reference simulation draws a straight line, from band 1 for no points to band 6 for all, each rounded to the nearest half band, the half up. |
-| TOEFL ITP | `/parts/0/sections/0/conversion`, `/parts/1/sections/0/conversion`, `/parts/2/sections/0/conversion` | ETS converts the points of each form to the scale by equating based on item response theory, and publishes no table of a form it sets; the reference simulation draws a straight line over the scale, from its least score for no points to its greatest for all, each rounded to the nearest whole number, the half up. |
-| TOEIC | `/scores/0/conversion`, `/scores/1/conversion` | ETS converts the number of right answers to its scale by a table of each form, which it does not release; the reference simulation draws a straight line, from 5 for none to 495 for all, each rounded to the nearest 5, the half up. |
-| TOEIC | `/scores/2/conversion`, `/scores/3/conversion` | ETS converts the ratings to its scale by a table it does not publish, and says only that "Performance on the higher-level tasks contributes more to the overall score" (GSW p. 9); the reference simulation counts each point of a rating alike and draws a straight line, from 0 for none to 200 for all, each rounded to the nearest 10, the half up. |
+| TOEFL ITP | `/parts/0/sections/0/conversion`, `/parts/1/sections/0/conversion`, `/parts/2/sections/0/conversion` | ETS equates each form apart (HB, p. 11), and publishes the table of none it sets. The line goes through the ends of the ranges that it gives for its two practice forms (PT, p. 141). |
+| TOEIC | `/parts/0/sections/0/questionTimeLimit`, `/parts/0/sections/1/questionTimeLimit`, `/parts/0/sections/2/questionTimeLimit`, `/parts/0/sections/3/questionTimeLimit` | ETS says that each question of Listening has a deadline, and not when it falls (HB26, p. 18); the reference simulation gives the pauses of IIBC's recorded samples: 5 seconds after a question of Photographs or of Question-Response, and 8 after each question on a conversation or a talk, which a voice reads in 5. |
+| TOEIC | `/scores/0/conversion`, `/scores/1/conversion` | ETS converts the number of right answers by a table of each form, and publishes none (HLR, p. 5); the reference simulation goes straight from one to the next of the numbers of right answers whose scores ETS's studies give (RR, p. 23, and ST, p. 7.13). |
+| TOEIC | `/scores/2/conversion`, `/scores/3/conversion` | ETS rounds the marks to a whole number (DF, p. 10.4) and converts them by a table of each form, and publishes none; the reference simulation goes straight from 0 for 2 marks to 200 for 23 of Speaking and for 24 of Writing, which gives every pair of marks and score that ETS's studies give (RR, pp. 21 and 22, and ST, p. 7.13). |
 | UKBI Adaptif | `/cohortScore/method` | Badan Bahasa names item response theory (USP p. 2), and no model of it; the reference simulation takes the two-parameter one. |
 | UKBI Adaptif | `/cohortScore/placement` | Badan Bahasa publishes neither the parameters of its items nor how an ability is placed on the scale. The reference simulation gives each item the discrimination 1 and a difficulty from -2 to 2, and places an ability from -4 to 4 on 251 to 800: the mean 525.5 and the standard deviation 68.62. |
 | UKBI Adaptif | `/parts/0/routing`, `/parts/1/routing`, `/parts/2/routing`, `/parts/4/routing`, `/parts/5/routing`, `/parts/6/routing`, `/parts/8/routing`, `/parts/9/routing`, `/parts/10/routing` | PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section. |
