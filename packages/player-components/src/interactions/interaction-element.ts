@@ -62,6 +62,9 @@ export const INTERACTION_STYLES: CSSResultGroup = [
       background: var(--provatia-semantic-color-surface-default);
       color: var(--provatia-semantic-color-status-error);
     }
+    ::slotted([data-hint]) {
+      color: var(--provatia-semantic-color-text-muted);
+    }
     .provatia-button[data-variant="text"] {
       background: var(--provatia-semantic-color-surface-default);
     }
@@ -98,12 +101,15 @@ const AUTHOR_MESSAGES: Partial<Record<ResponseConstraint, string>> = {
   pattern_mask: "data-patternmask-message",
 };
 
+/** What a component says in the words of the locale. */
+export type Words = (locale: Locale) => string;
+
 /**
  * Why a component refuses an action of the candidate: the constraint it would
  * break, for which content may have a message of its own, or what the locale
  * says of it.
  */
-export type Refusal = ResponseConstraint | ((locale: Locale) => string);
+export type Refusal = ResponseConstraint | Words;
 
 /**
  * The element that shows the messages of the constraints: a child of the
@@ -191,8 +197,10 @@ export abstract class InteractionElement
    * shows until the candidate's next accepted change.
    */
   #refused: Refusal | undefined;
+  /** Whether that action was an answer, which the interaction still shows. */
+  #isUnsaved = false;
   /** What the status region says to a screen reader. */
-  #told: ((locale: Locale) => string) | undefined;
+  #told: Words | undefined;
   /** The answer taken back, which the control beneath would restore. */
   #cleared: QtiValue | undefined;
   readonly #messages = messagesElement();
@@ -208,6 +216,14 @@ export abstract class InteractionElement
   }
 
   /**
+   * Whether the interaction shows an answer that it did not give, and says
+   * beside itself why.
+   */
+  get isUnsaved(): boolean {
+    return this.#isUnsaved;
+  }
+
+  /**
    * Reports `value` as {@link report} does; not while read-only, as a drag
    * begun before may end then.
    */
@@ -219,10 +235,12 @@ export abstract class InteractionElement
 
   /**
    * Shows, until the candidate's next accepted change, why the component
-   * refused the candidate's action: `refusal`.
+   * refused the candidate's action: `refusal`; or the answer it shows, which
+   * then is unsaved.
    */
-  refuse(refusal: Refusal): void {
+  refuse(refusal: Refusal, isUnsaved = false): void {
     this.#refused = refusal;
+    this.#isUnsaved = isUnsaved;
     this.requestUpdate();
   }
 
@@ -230,7 +248,7 @@ export abstract class InteractionElement
    * Has a screen reader hear `words`, until the candidate's next accepted
    * change: what an action did that the control it was done by does not say.
    */
-  tell(words: (locale: Locale) => string): void {
+  tell(words: Words): void {
     this.#told = words;
     this.requestUpdate();
   }
@@ -311,7 +329,7 @@ export abstract class InteractionElement
     super.update(changed);
     this.describe(
       this.#messages.hasChildNodes() ? [this.#messages] : [],
-      this.#broken.length > 0,
+      this.#broken.length > 0 || this.#isUnsaved,
     );
     if (focused) {
       this.#keepFocus(focused as HTMLElement | SVGElement, isByKeyboard);
@@ -325,6 +343,7 @@ export abstract class InteractionElement
   protected noteChange(): void {
     this.#broken = [];
     this.#refused = undefined;
+    this.#isUnsaved = false;
     this.#told = undefined;
     this.#cleared = undefined;
     this.requestUpdate();
@@ -382,16 +401,21 @@ export abstract class InteractionElement
 
   /**
    * Shows the message of each constraint to show, each on a line of its own,
-   * replaced only when the list changes, so that the live region announces
-   * each once.
+   * or else the hint, replaced only when the list changes, so that the live
+   * region announces each once.
    */
   #showMessages(): void {
-    const messages = [
-      ...new Set([
-        ...this.#broken,
-        ...(this.#refused === undefined ? [] : [this.#refused]),
-      ]),
-    ].map((refusal) => this.#messageOf(refusal));
+    const refusals = new Set(
+      [...this.#broken, this.#refused].filter(
+        (refusal) => refusal !== undefined,
+      ),
+    );
+    const { hint } = this;
+    const isHint = refusals.size === 0 && hint !== undefined;
+    this.#messages.toggleAttribute("data-hint", isHint);
+    const messages = (isHint ? [hint] : [...refusals]).map((refusal) =>
+      this.#messageOf(refusal),
+    );
     const shown = messages
       .map((message) => `${message.lang} ${message.textContent}`)
       .join("\n");
@@ -413,6 +437,14 @@ export abstract class InteractionElement
     this.internals.ariaDescribedByElements =
       messages.length === 0 ? null : messages;
     this.internals.ariaInvalid = isInvalid ? "true" : null;
+  }
+
+  /**
+   * What stands beside the interaction while no message does, such as how the
+   * answer is written: nothing by default.
+   */
+  protected get hint(): Words | undefined {
+    return undefined;
   }
 
   /**

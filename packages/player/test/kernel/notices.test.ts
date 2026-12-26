@@ -28,7 +28,7 @@ test("when 5 minutes remain in a time limit, the player tells the candidate once
   await expect
     .poll(() => textOf(element, '[part="time"]'))
     .toMatch(/\b0(?:5:0[0-3]|4:\d\d)$/);
-  const told = ENGLISH.strings.notices.minutesLeft(5);
+  const told = ENGLISH.strings.notices.timeLeft("5 minutes");
   await expect.poll(() => noticesOf(element)).toContain(told);
   const notice = findThroughShadowRoots(element, '[data-notice="time "]');
   // The same element 2 s of the countdown later, so that assistive technology

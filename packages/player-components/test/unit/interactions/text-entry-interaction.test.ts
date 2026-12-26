@@ -20,6 +20,17 @@ function single(baseType: string): string {
   return `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="${baseType}"/>`;
 }
 
+/** The field of the first text entry that `item` shows. */
+function fieldOf(item: HTMLElement): HTMLInputElement {
+  const field = bodyRoot(item)
+    .querySelector("provatia-text-entry-interaction")
+    ?.shadowRoot?.querySelector("input");
+  if (!field) {
+    throw new Error("the text entry shows no field");
+  }
+  return field;
+}
+
 /**
  * The field of the text entry the item renderer shows for `markup`, placed
  * as `shown` asks.
@@ -30,11 +41,7 @@ async function placeField(markup: string, shown?: Placement) {
     "provatia-text-entry-interaction",
     shown,
   );
-  const field = placed.component.shadowRoot?.querySelector("input");
-  if (!field) {
-    throw new Error("the text entry shows no field");
-  }
-  return { ...placed, field };
+  return { ...placed, field: fieldOf(placed.item) };
 }
 
 /**
@@ -67,12 +74,7 @@ test("a decimal is recorded as it was typed, with a comma or a point, in either 
       );
       item.locale = locale;
       await item.updateComplete;
-      const field = bodyRoot(item)
-        .querySelector("provatia-text-entry-interaction")
-        ?.shadowRoot?.querySelector("input");
-      if (!field) {
-        throw new Error("the text entry shows no field");
-      }
+      const field = fieldOf(item);
       await userEvent.type(field, typed);
       field.blur();
       expect(reported.get("RESPONSE")).toEqual({ base: { string: typed } });
@@ -432,50 +434,137 @@ test("a number recorded in base 16 is shown in base 16", async () => {
   expect(field.value).toBe("ff");
 });
 
+/** What the text entries of `item` say beside their fields. */
+function said(item: HTMLElement): (string | null)[] {
+  return Array.from(
+    bodyRoot(item).querySelectorAll('[slot="messages"]'),
+    ({ textContent }) => textContent,
+  );
+}
+
+/** An item in `language` with a field bound to a number of `baseType`. */
+function numberIn(language: string, baseType: string, more = ""): string {
+  return itemMarkup(
+    `<p>Mars is <qti-text-entry-interaction response-identifier="RESPONSE"${more}/> m/s².</p>`,
+    `${single(baseType)}<qti-response-declaration identifier="TYPED" cardinality="single" base-type="string"/>`,
+  ).replace("<qti-item-body", `<qti-item-body xml:lang="${language}"`);
+}
+
+const { answer: ANSWER } = ENGLISH.strings;
+
 /**
  * player/rendering#Text that is no number
  * player/rendering#Whole number written with a mark of thousands
  */
 test("text that is not the number asked for is said not to be saved, until it is changed", async () => {
-  for (const [baseType, typed, text, next] of [
-    [
-      "float",
-      "3,7",
-      "This is not a number, so it is not saved. Write a decimal with a point, as in 3.7.",
-      "3.7",
-    ],
-    [
-      "integer",
-      "1.540",
-      "This is not a whole number, so it is not saved. Write its digits alone, as in 1500.",
-      "1540",
-    ],
+  for (const [baseType, typed, hint, refusal, next] of [
+    ["float", "3,7", ANSWER.number, ANSWER.notNumber, "3.7"],
+    ["integer", "1.540", "", ANSWER.notWhole, "1540"],
   ] as const) {
-    const { item, field, reported } = await placeField(
-      itemMarkup(
-        '<p>Mars is <qti-text-entry-interaction response-identifier="RESPONSE"/> m/s².</p>',
-        single(baseType),
-      ),
+    const { item, field, component, reported } = await placeField(
+      numberIn("en", baseType),
     );
-    const message = () => {
-      const component = bodyRoot(item).querySelector(
-        "provatia-text-entry-interaction",
-      );
-      return component?.querySelector('[slot="messages"]')?.textContent;
-    };
+    expect(said(item)).toEqual([hint]);
     await userEvent.type(field, typed);
     await item.readResponses();
-    await item.updateComplete;
     expect(reported.get("RESPONSE")).toEqual({ base: null });
-    await expect.poll(message).toBe(text);
+    await expect.poll(() => said(item)).toEqual([refusal]);
+    expect(item.hasUnsaved).toBe(true);
+    expect(field.ariaInvalid).toBe("true");
     await userEvent.clear(field);
-    await expect.poll(message).toBe("");
+    await expect.poll(() => said(item)).toEqual([hint]);
+    expect(item.hasUnsaved).toBe(false);
     await userEvent.type(field, next);
     await item.readResponses();
+    await component.updateComplete;
     expect(reported.get("RESPONSE")).not.toEqual({ base: null });
-    expect(message()).toBe("");
+    expect(said(item)).toEqual([hint]);
+    expect(item.hasUnsaved).toBe(false);
+    expect(field.ariaInvalid).toBeNull();
     item.remove();
   }
+});
+
+/** player/rendering#Number whose point may mark thousands */
+test.each([
+  ["id", ENGLISH, "1.500", "1500", "1.5"],
+  ["en", INDONESIAN, "-3.142", "-3142", "-3.1420"],
+] as const)(
+  "in %s, a number that may be two is not taken, the text of its string-identifier neither, until it is written as one of them",
+  async (language, locale, typed, whole, decimal) => {
+    const { item, reported } = await placeField(
+      numberIn(language, "float", ' string-identifier="TYPED"'),
+    );
+    item.locale = locale;
+    await item.updateComplete;
+    const typeAnew = async (text: string) => {
+      await userEvent.fill(fieldOf(item), text);
+      await item.readResponses();
+      return [reported.get("RESPONSE"), reported.get("TYPED")];
+    };
+    expect(await typeAnew(typed)).toEqual([{ base: null }, { base: null }]);
+    await expect
+      .poll(() => said(item))
+      .toEqual([locale.strings.answer.twoNumbers(whole, decimal)]);
+    for (const written of [whole, decimal, "0.500", "1.50", "15.0000"]) {
+      expect(await typeAnew(written)).toEqual([
+        { base: { float: Number(written) } },
+        { base: { string: written } },
+      ]);
+    }
+  },
+);
+
+test("a number with three decimals is taken where a point marks no thousands", async () => {
+  const { item, field, reported } = await placeField(numberIn("en", "float"));
+  await userEvent.type(field, "3.142");
+  await item.readResponses();
+  expect(reported.get("RESPONSE")).toEqual({ base: { float: 3.142 } });
+});
+
+test("an answer that another page has given takes the place of text that is no number, and of what was said of it", async () => {
+  const { item, field } = await placeField(numberIn("en", "float"));
+  await userEvent.type(field, "3,7");
+  await item.readResponses();
+  await expect.poll(() => said(item)).toEqual([ANSWER.notNumber]);
+  item.responses = { ["RESPONSE" as ResponseId]: { base: { float: 3.7 } } };
+  await expect.poll(() => field.value).toBe("3.7");
+  expect(said(item)).toEqual([ANSWER.number]);
+  expect(item.hasUnsaved).toBe(false);
+});
+
+/** player/rendering#How a number is written */
+test("the first field of an item that takes a number says how one is written, within the content on a page of any width, and one only read does not", async () => {
+  const markup = itemMarkup(
+    '<p><span id="before"/><qti-text-entry-interaction response-identifier="RESPONSE" expected-length="2"/></p><p><qti-text-entry-interaction response-identifier="SECOND"/></p>',
+    `${single("float")}${single("float").replace("RESPONSE", "SECOND")}`,
+  );
+  const { item, field, component } = await placeField(markup);
+  expect(said(item)).toEqual([ANSWER.number, ""]);
+  expect(
+    field.ariaDescribedByElements?.map(({ textContent }) => textContent),
+  ).toEqual([ANSWER.number]);
+  const hint = component.querySelector('[slot="messages"]');
+  const before = bodyRoot(item).querySelector("#before");
+  for (const width of [480, 320]) {
+    before?.setAttribute(
+      "style",
+      `display: inline-block; width: ${String(width - 60)}px`,
+    );
+    item.setAttribute("style", `width: ${String(width)}px`);
+    await expect
+      .poll(() => hint?.getBoundingClientRect().right)
+      .toBeLessThanOrEqual(item.getBoundingClientRect().right);
+    expect(hint?.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      item.getBoundingClientRect().left,
+    );
+  }
+  const read = await placeInteraction(
+    markup,
+    "provatia-text-entry-interaction",
+    { readOnly: true },
+  );
+  expect(said(read.item)).toEqual(["", ""]);
 });
 
 test("a response given again as it was, as the item is retrieved again, leaves the text as typed", async () => {

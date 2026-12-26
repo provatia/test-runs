@@ -1,5 +1,8 @@
 import { nextEvent } from "@provatia/browser-testing/events";
-import { whenShown } from "@provatia/browser-testing/shadow-roots";
+import {
+  focusedElement,
+  whenShown,
+} from "@provatia/browser-testing/shadow-roots";
 import type {
   FileId,
   ItemKey,
@@ -128,6 +131,7 @@ async function typeAfterNext(text: string) {
   await asked.promise;
   typeText(field, text);
   return {
+    candidateSessionToken,
     player,
     client: await candidateClient(candidateSessionToken),
     release: () => answered.resolve(undefined),
@@ -397,9 +401,13 @@ test("a file that is still being read as the attempt ends is not said to be save
   expect(textOf(player, ".over")).toBe(ENGLISH.strings.player.over.ended);
 });
 
-/** player/shell#Typing after Next on an item that closes */
-test("text typed after Next on an item that has closed is not recorded, and the candidate is told of which item and why", async () => {
-  const { player, client, release } = await typeAfterNext("Iron.");
+/**
+ * player/shell#Typing after Next on an item that closes
+ * player/shell#Question that closes while the candidate types
+ */
+test("text typed after Next on an item that has closed is not recorded, and the candidate is told of which item and why, once, while what they answer next is saved", async () => {
+  const { candidateSessionToken, player, client, release } =
+    await typeAfterNext("Iron.");
   // The item takes one attempt, so a submission closes it.
   await client.submit(ESSAY as ItemKey, {
     save: crypto.randomUUID() as SaveId,
@@ -409,7 +417,12 @@ test("text typed after Next on an item that has closed is not recorded, and the 
   await expect
     .poll(() => noticesOf(player))
     .toEqual([ENGLISH.strings.notices.unsaved.closed(PLACE)]);
-  expect(textOf(player, '[part="status"]')).toBe(ENGLISH.strings.save.unsaved);
+  const status = () => textOf(player, '[part="status"]');
+  expect(status()).toBe("");
+  await moveTo(candidateSessionToken, "TEXT_ENTRY");
+  typeText((await whenShown(player, "input")) as HTMLInputElement, "687");
+  await expect.poll(status).toBe(ENGLISH.strings.save.saved);
+  expect(noticesOf(player)).toEqual([]);
 });
 
 /** player/attempt-controller#Answer with characters the kernel refuses */
@@ -418,15 +431,18 @@ test.each([
     interaction: "provatia-extended-text-interaction",
     item: ESSAY,
     response: "RESPONSE" as ResponseId,
+    state: ENGLISH.strings.save.saved,
   },
   {
+    // It asks for a whole number, which the text is not.
     interaction: "provatia-text-entry-interaction",
     item: "TEXT_ENTRY",
     response: "TYPED" as ResponseId,
+    state: ENGLISH.strings.save.unsaved,
   },
 ])(
-  "text with half a surrogate pair and U+0000 in a $interaction is saved, and so is what the candidate types after it",
-  async ({ interaction, item, response }) => {
+  "text with half a surrogate pair and U+0000 in a $interaction is recorded, and so is what the candidate types after it",
+  async ({ interaction, item, response, state }) => {
     const { candidateSessionToken } = await startAttemptOf(SAMPLE);
     await moveTo(candidateSessionToken, item);
     const player = placePlayer(candidateSessionToken);
@@ -444,9 +460,7 @@ test.each([
     await expect
       .poll(recorded)
       .toEqual({ base: { string: "687 \ufffd\ufffd days" } });
-    await expect
-      .poll(() => textOf(player, '[part="status"]'))
-      .toBe(ENGLISH.strings.save.saved);
+    await expect.poll(() => textOf(player, '[part="status"]')).toBe(state);
   },
 );
 
@@ -515,3 +529,32 @@ test(
     });
   },
 );
+
+/**
+ * player/portable-custom-interactions#Answer that cannot be read
+ * player/shell#Text that gives no answer
+ */
+test("text that gives no answer is told as not saved, keeps the candidate at the question where they go on at once, and then lets them go", async () => {
+  const { candidateSessionToken } = await startAttemptOf(SAMPLE);
+  await moveTo(candidateSessionToken, "TEXT_ENTRY");
+  const player = placePlayer(candidateSessionToken);
+  const field = (await whenShown(player, "input")) as HTMLInputElement;
+  const status = () => textOf(player, '[part="status"]');
+  const next = async () => (await whenShown(player, '[part="next"]')).click();
+  const requests = recordRequests();
+  const moves = () => requests().filter(({ url }) => url.endsWith("/moves"));
+  typeText(field, "1.500");
+  await next();
+  await expect.poll(() => focusedElement()?.getAttribute("part")).toBe("item");
+  expect(moves()).toEqual([]);
+  expect(textOf(player, '[slot="messages"]')).toBe(
+    ENGLISH.strings.answer.notWhole,
+  );
+  expect(status()).toBe(ENGLISH.strings.save.unsaved);
+  const leave = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(leave);
+  expect(leave.defaultPrevented).toBe(true);
+  await next();
+  await expect.poll(() => moves().length).toBe(1);
+  await expect.poll(status).not.toBe(ENGLISH.strings.save.unsaved);
+});

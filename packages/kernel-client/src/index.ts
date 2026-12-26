@@ -22,7 +22,7 @@ export {
   WAIT_MARGIN_MILLISECONDS,
 } from "./request-times.js";
 export { safeExamBrowserHeaders } from "./safe-exam-browser.js";
-export { numberOf } from "./values.js";
+export { jsonText, numberOf } from "./values.js";
 export type {
   AttemptId,
   AttemptReview,

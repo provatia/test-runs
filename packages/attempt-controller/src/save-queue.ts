@@ -1,14 +1,23 @@
 import type {
   AttemptId,
   ItemKey,
+  QtiValue,
   ResponseId,
   SaveId,
 } from "@provatia/kernel-client";
 
 import { UnreadableSavesError } from "./errors.js";
+import { fileMember } from "./file-response.js";
 import type { HeldSave, HeldSaves, SaveStore } from "./save-store.js";
 import type { SaveState, Snapshot } from "./snapshot.js";
 import { StoreWait } from "./store-wait.js";
+
+/**
+ * How long an answer waits until the candidate may have given another on
+ * another device meanwhile. Chosen: nobody changes devices, comes to the same
+ * question, and answers it there in less.
+ */
+const LATE_MILLISECONDS = 10_000;
 
 /** A version of an answer that is not settled, and what has become of it. */
 export interface Version {
@@ -46,7 +55,12 @@ export function saveIdentifier(): SaveId {
 
 /** `save` with its identifier, by which the kernel knows it, and no answer. */
 export function emptied(save: HeldSave): HeldSave {
-  return { ...save, value: { base: null }, state: undefined };
+  return { ...save, value: undefined, state: undefined, replaces: undefined };
+}
+
+/** Whether `save` holds a state that was given without a response. */
+function isStateAlone({ value, state }: HeldSave): boolean {
+  return value === undefined && state !== undefined;
 }
 
 /**
@@ -57,7 +71,41 @@ export function emptied(save: HeldSave): HeldSave {
  */
 export function newest({ versions }: Answer): Version | undefined {
   const sent = versions.filter(({ isUnsent }) => !isUnsent);
-  return sent.findLast(({ save }) => save.value !== undefined) ?? sent.at(-1);
+  return sent.findLast(({ save }) => !isStateAlone(save)) ?? sent.at(-1);
+}
+
+/**
+ * Whether `answer` has waited so long, or since an earlier page, that the
+ * candidate may have given another on another device meanwhile. It is as old as
+ * its first version: a text goes on from the one before it.
+ */
+export function isLate({ versions: [first] }: Answer): boolean {
+  return (
+    first !== undefined &&
+    (first.isFromEarlierPage === true ||
+      Date.now() - first.save.order > LATE_MILLISECONDS)
+  );
+}
+
+/**
+ * Tells which held saves go with `save`, once the kernel has taken or refused
+ * it: itself and, `withOlder`, those given before it in any page of the device,
+ * but with a state given alone no response. It holds nothing of the answer, as
+ * the queue keeps it for good where the store never lists its saves.
+ */
+function goingWith(
+  save: HeldSave,
+  withOlder: boolean,
+): (held: HeldSave) => boolean {
+  const { id, item, response, order } = save;
+  const isState = isStateAlone(save);
+  return (held) =>
+    held.id === id ||
+    (withOlder &&
+      held.item === item &&
+      held.response === response &&
+      held.order < order &&
+      (!isState || isStateAlone(held)));
 }
 
 /**
@@ -75,8 +123,10 @@ export class SaveQueue {
   readonly #onChange: (change?: Partial<Snapshot>) => void;
   /** What was removed from the store before it has listed its saves. */
   #removed: ((save: HeldSave) => boolean)[] | undefined = [];
-  /** The items that still take an answer, once the kernel has told which. */
+  /** The items that may still take an answer, once the kernel has told which. */
   #open: readonly ItemKey[] | undefined;
+  /** Those that the kernel has refused one for, as they take none any more. */
+  readonly #closed = new Set<ItemKey>();
   readonly #wait: StoreWait;
 
   /**
@@ -114,6 +164,7 @@ export class SaveQueue {
     const unsent = answers.filter(({ order, versions }) =>
       versions.some(({ save, isUnsent }) => isUnsent && save.order === order),
     );
+    const refused = answers.filter(({ state }) => state === "refused");
     return {
       saves: Object.fromEntries(
         answers
@@ -123,8 +174,40 @@ export class SaveQueue {
       isHolding: waiting.length > 0,
       hasUnstored: waiting.some(({ isUnstored }) => isUnstored),
       unsentItems: [...new Set(unsent.map((answer) => answer.item))],
-      hasRefused: answers.some(({ state }) => state === "refused"),
+      hasRefused: refused.length > 0,
+      refusedItems: [
+        ...new Set(
+          refused
+            .map((answer) => answer.item)
+            .filter((refusedItem) => this.#isOpen(refusedItem)),
+        ),
+      ],
     } satisfies Partial<Snapshot>;
+  }
+
+  /** The versions held whose response is a file. */
+  get files(): readonly Version[] {
+    return this.answers
+      .flatMap(({ versions }) => versions)
+      .filter(({ save }) => fileMember(save.value, "data") !== undefined);
+  }
+
+  /** Whether a version of `response` to `item` is not settled. */
+  holds(item: ItemKey, response: ResponseId): boolean {
+    return this.#answerTo(item, response)?.versions[0] !== undefined;
+  }
+
+  /**
+   * The saves of the answer of `save` that the pages of the device hold, but
+   * for those given after it.
+   */
+  async heldUntil({ item, response, order }: HeldSave): Promise<HeldSave[]> {
+    const listed = await this.#wait.answer(this.#store.list(this.#attempt));
+    const own = this.answers.flatMap(({ versions }) => versions);
+    return [...own.map(({ save }) => save), ...(listed?.saves ?? [])].filter(
+      (held) =>
+        held.item === item && held.response === response && held.order <= order,
+    );
   }
 
   /**
@@ -135,11 +218,15 @@ export class SaveQueue {
     given: Omit<HeldSave, "id" | "attempt" | "order">,
     isKept: boolean,
   ): Answer {
+    const before = this.#answerOf(given).versions.at(-1)?.save;
     const save = {
       ...given,
       // A state given alone takes the place of the version before it, whose
       // response it carries until the kernel holds that.
-      value: given.value ?? this.#answerOf(given).versions.at(-1)?.save.value,
+      value: given.value ?? before?.value,
+      // The candidate goes on from the version before it, not from what the
+      // kernel has recorded since.
+      replaces: before === undefined ? given.replaces : before.replaces,
       id: saveIdentifier(),
       attempt: this.#attempt,
       // The time orders the saves of two pages that share the store; two
@@ -176,40 +263,59 @@ export class SaveQueue {
     this.#giveUpClosed();
   }
 
-  /** Notes that the items `open` alone still take an answer. */
+  /** Notes that no item but those of `open` takes an answer any more. */
   keepOpen(open: readonly ItemKey[]): void {
     this.#open = open;
     this.#giveUpClosed();
   }
 
   /**
-   * Removes `version` of `answer`, which the kernel acknowledged or refused,
-   * and, `withOlder`, those given before it in any page of the device: they
-   * would take the place of one acknowledged, and an item that takes no answer
-   * takes none of them either. With a state given alone goes no response.
+   * Removes `version` of `answer`, which the kernel has taken, with those given
+   * before it, which would take its place. Those given after it take the place
+   * of `recorded`, unless that is unknown.
    */
   async settle(
     answer: Answer,
-    version: Version,
-    state: "saved" | "refused",
-    withOlder = state === "saved",
+    { save }: Version,
+    recorded: QtiValue | undefined,
   ): Promise<void> {
-    const { id, item, response, value, order } = version.save;
-    // Where the store never lists its saves, `isSettled` is kept for good, and
-    // so without the value.
-    const isState = value === undefined;
-    const isSettled = (held: HeldSave) =>
-      held.id === id ||
-      (withOlder &&
-        held.item === item &&
-        held.response === response &&
-        held.order < order &&
-        (!isState || held.value === undefined));
-    // Before the store, so that clear() writes nothing of one settled there.
-    answer.versions = answer.versions.filter((other) => !isSettled(other.save));
-    this.#mark(answer, version.save, state);
-    this.#removed?.push(isSettled);
-    await this.#isDone(this.#store.delete(this.#attempt, isSettled));
+    const { item, response, order } = save;
+    const following = (held: HeldSave) =>
+      recorded !== undefined &&
+      held.item === item &&
+      held.response === response &&
+      held.order > order
+        ? { ...held, replaces: recorded }
+        : held;
+    this.#mark(answer, save, "saved");
+    await this.#remove(answer, goingWith(save, true), following);
+  }
+
+  /**
+   * Removes `version` of `answer`, which the kernel refused, and, where its
+   * item `isClosed`, those given before it, as an item that takes no answer
+   * takes none of them either.
+   */
+  async refuse(
+    answer: Answer,
+    { save }: Version,
+    isClosed: boolean,
+  ): Promise<void> {
+    if (isClosed) {
+      this.#closed.add(answer.item);
+    }
+    this.#mark(answer, save, "refused");
+    await this.#remove(answer, goingWith(save, isClosed));
+  }
+
+  /**
+   * Removes `answer`, for which the kernel keeps one given elsewhere: it is
+   * then as though the candidate had not given it here.
+   */
+  async drop(answer: Answer): Promise<void> {
+    const ids = new Set(answer.versions.map(({ save }) => save.id));
+    this.answers.splice(this.answers.indexOf(answer), 1);
+    await this.#remove(answer, ({ id }) => ids.has(id));
   }
 
   /**
@@ -220,7 +326,7 @@ export class SaveQueue {
    */
   async clear(): Promise<void> {
     await this.#isDone(this.#store.clear(this.#attempt));
-    for (const { versions } of this.answers) {
+    for (const { versions } of [...this.answers]) {
       const newest = versions.at(-1);
       if (newest !== undefined) {
         await this.#isDone(this.#store.put(emptied(newest.save)));
@@ -231,7 +337,7 @@ export class SaveQueue {
   /** Takes up the saves listed, but for those removed since they were read. */
   #takeUp({ saves, unreadable }: HeldSaves): void {
     for (const save of saves) {
-      if (!this.#removed?.some((isSettled) => isSettled(save))) {
+      if (!this.#removed?.some((isOver) => isOver(save))) {
         this.#add({ save, isFromEarlierPage: true }, "held");
       }
     }
@@ -241,6 +347,11 @@ export class SaveQueue {
     }
   }
 
+  /** Whether `item` may still take an answer. */
+  #isOpen(item: ItemKey): boolean {
+    return !this.#closed.has(item) && this.#open?.includes(item) !== false;
+  }
+
   /**
    * Removes, as refused, the versions no longer sent to an item that takes no
    * answer any more: held, they would keep the attempt from ending.
@@ -248,18 +359,45 @@ export class SaveQueue {
   #giveUpClosed(): void {
     for (const answer of this.answers) {
       for (const version of answer.versions) {
-        if (version.isUnsent && this.#open?.includes(answer.item) === false) {
-          void this.settle(answer, version, "refused");
+        if (version.isUnsent && !this.#isOpen(answer.item)) {
+          void this.refuse(answer, version, false);
           this.#onChange();
         }
       }
     }
   }
 
-  #answerOf({ item, response }: Pick<HeldSave, "item" | "response">): Answer {
-    let answer = this.answers.find(
-      (other) => other.item === item && other.response === response,
+  /**
+   * Removes the versions of `answer` that `isOver` tells, and what the store
+   * holds of them, and has the others give way to what `following` makes of
+   * them.
+   */
+  async #remove(
+    answer: Answer,
+    isOver: (save: HeldSave) => boolean,
+    following = (save: HeldSave) => save,
+  ): Promise<void> {
+    // Before the store, so that clear() writes nothing of one settled there.
+    answer.versions = answer.versions.filter(({ save }) => !isOver(save));
+    for (const version of answer.versions) {
+      version.save = following(version.save);
+    }
+    this.#removed?.push(isOver);
+    await this.#isDone(
+      this.#store.update(this.#attempt, (save) =>
+        isOver(save) ? undefined : following(save),
+      ),
     );
+  }
+
+  #answerTo(item: ItemKey, response: ResponseId): Answer | undefined {
+    return this.answers.find(
+      (answer) => answer.item === item && answer.response === response,
+    );
+  }
+
+  #answerOf({ item, response }: Pick<HeldSave, "item" | "response">): Answer {
+    let answer = this.#answerTo(item, response);
     if (answer === undefined) {
       answer = { item, response, order: 0, state: "accepted", versions: [] };
       this.answers.push(answer);
@@ -281,10 +419,11 @@ export class SaveQueue {
    * Notes how far a save has come, if no later version of `answer` is given. A
    * state given alone leaves a response before it refused.
    */
-  #mark(answer: Answer, { value, order }: HeldSave, state: SaveState): void {
-    if (order === answer.order && (value !== undefined || !answer.isRefused)) {
+  #mark(answer: Answer, save: HeldSave, state: SaveState): void {
+    const isState = isStateAlone(save);
+    if (save.order === answer.order && !(isState && answer.isRefused)) {
       answer.state = state;
-      answer.isRefused = value !== undefined && state === "refused";
+      answer.isRefused = !isState && state === "refused";
     }
   }
 

@@ -89,6 +89,23 @@ export async function enterCode(page: Page, accessCode: string): Promise<void> {
   await page.getByLabel(ENGLISH.entry.accessCode).fill(accessCode);
 }
 
+/**
+ * Has the kernel refuse to open an attempt on `page`, as it does from outside
+ * Safe Exam Browser, until the function returned is called.
+ */
+export async function refuseOpening(page: Page): Promise<() => Promise<void>> {
+  const session = "**/v1/candidate-session";
+  await page.route(session, (route) =>
+    route.fulfill({
+      status: 403,
+      contentType: "application/problem+json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: { code: "safe_exam_browser_required", detail: "another browser" },
+    }),
+  );
+  return () => page.unroute(session);
+}
+
 /** Presses Start on the start page of `page`, once it has come. */
 export async function pressStart(page: Page): Promise<void> {
   await page.getByRole("button", { name: ENGLISH.start.start }).click();

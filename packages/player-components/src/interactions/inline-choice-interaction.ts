@@ -2,7 +2,6 @@ import { FIELD } from "@provatia/tokens/parts/field";
 import { SELECT } from "@provatia/tokens/parts/select";
 import { css, html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
-import { ref } from "lit/directives/ref.js";
 
 import { copyAria, copySupportAttributes } from "../content/html-subset.js";
 import { responseOf, valuesOf } from "../content/response-values.js";
@@ -14,6 +13,7 @@ import {
   placeMessages,
 } from "./inline-interaction.js";
 import { INTERACTION_STYLES } from "./interaction-element.js";
+import { onRender } from "./on-render.js";
 import { slottedContent } from "./slotted.js";
 import { textAlternativeOf } from "./text-alternative.js";
 import { ON_ONE_LINE } from "../content/formula-on-one-line.js";
@@ -136,14 +136,12 @@ class ProvatiaInlineChoiceInteraction extends FieldInteraction {
             class="provatia-field-control"
             aria-label=${name ?? nothing}
             aria-labelledby=${isNamed || label !== undefined ? nothing : "answer-label"}
-            ${ref((field) => {
-              if (field !== undefined) {
-                if (label !== undefined && !isNamed) {
-                  field.ariaLabelledByElements =
-                    name === undefined ? [label] : null;
-                }
-                exposeAria(this.interaction, field, this, FIELD_STATES);
+            ${onRender((field) => {
+              if (label !== undefined && !isNamed) {
+                field.ariaLabelledByElements =
+                  name === undefined ? [label] : null;
               }
+              exposeAria(this.interaction, field, this, FIELD_STATES);
             })}
             aria-readonly=${this.readOnly ? "true" : nothing}
             @change=${(event: Event) => {
@@ -174,10 +172,8 @@ class ProvatiaInlineChoiceInteraction extends FieldInteraction {
                   data-choice-identifier=${choice.identifier}
                   aria-label=${this.nameOf?.(choice.element) ?? nothing}
                   .selected=${live(selected === choice.identifier)}
-                  ${ref((option) => {
-                    if (option !== undefined) {
-                      exposeChoice(choice.element, option, this);
-                    }
+                  ${onRender((option) => {
+                    exposeChoice(choice.element, option, this);
                   })}
                 >
                   ${choice.text}

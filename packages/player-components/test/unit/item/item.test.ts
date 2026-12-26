@@ -5,6 +5,7 @@ import {
   findThroughShadowRoots,
 } from "@provatia/browser-testing/shadow-roots";
 import type { ItemKey, QtiValue } from "@provatia/kernel-client";
+import { LitElement } from "lit";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -411,6 +412,59 @@ test("a module that fails to load after the markup was replaced is not reported"
   // renderer's ran before this one.
   await renderings[0]?.loaded.catch(() => undefined);
   expect(reported).toEqual([]);
+});
+
+/** player/rendering#Question left before its code has loaded */
+test("a question whose portable custom interaction has not loaded is as good as valid, and gives way to the next", async () => {
+  const registry = new Registry(defaultRegistry);
+  registry.define(
+    "qti-portable-custom-interaction",
+    interactionRenderer("provatia-unloadable-interaction", () =>
+      Promise.reject(new TypeError("Failed to fetch")),
+    ),
+  );
+  const item = placeItem(
+    itemMarkup(
+      '<qti-portable-custom-interaction response-identifier="RESPONSE" module="count" custom-interaction-type-identifier="urn:count"><qti-interaction-markup/></qti-portable-custom-interaction>',
+      RESPONSE_DECLARATION,
+    ),
+    registry,
+  );
+  await nextEvent(item, RenderingFailedEvent.type);
+  expect(await item.reportValidity()).toBe(true);
+  expect(() => {
+    item.disconnectedCallback();
+  }).not.toThrow();
+  item.markup = itemMarkup("<p>Why is Mars red?</p>");
+  await item.updateComplete;
+  expect(bodyRoot(item).textContent).toContain("Why is Mars red?");
+});
+
+test("an item takes a change that comes just as the code of a host's component has loaded", async () => {
+  const { promise: loaded, resolve: load } = Promise.withResolvers<undefined>();
+  const registry = new Registry(defaultRegistry);
+  registry.define(
+    "qti-choice-interaction",
+    interactionRenderer("school-late-choice", () => loaded),
+  );
+  const item = placeItem(
+    itemMarkup(CHOICE_INTERACTION, RESPONSE_DECLARATION),
+    registry,
+  );
+  await expect
+    .poll(() => bodyRoot(item).querySelector("school-late-choice"))
+    .not.toBeNull();
+  item.locale = INDONESIAN;
+  item.readOnly = true;
+  // Lit takes the properties away from the element until it first renders.
+  customElements.define(
+    "school-late-choice",
+    class extends LitElement {
+      static override properties = { interaction: { attribute: false } };
+    },
+  );
+  load(undefined);
+  await item.updateComplete;
 });
 
 /**

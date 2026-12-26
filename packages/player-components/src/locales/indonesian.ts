@@ -1,9 +1,4 @@
-import type { Locale, QuestionNumbers, TimeUnit } from "./locale.js";
-
-const TIME_UNITS: Readonly<Record<TimeUnit, string>> = {
-  minute: "menit",
-  second: "detik",
-};
+import type { Locale, QuestionNumbers } from "./locale.js";
 
 /** The numbers of a question, or of the questions of an item. */
 function numbers({ first, last }: QuestionNumbers): string {
@@ -63,11 +58,10 @@ export const INDONESIAN: Locale = {
         "Layanan tes ini sedang dihentikan sementara, sedangkan batas waktu tetap berjalan. Jangan tutup halaman ini: jawaban Anda disimpan di perangkat ini, dan dikirim begitu layanannya kembali. Tanyakan kepada pemberi tes apa yang harus dilakukan.",
       online: "Jaringan sudah kembali, dan semuanya tersimpan.",
       onlineUnsaved: "Jaringan sudah kembali.",
-      minutesLeft: (minutes) =>
-        `Tinggal ${String(minutes)} menit. Saat waktu habis, Anda tidak perlu menekan apa pun: semua jawaban yang sudah tersimpan tetap ada.`,
+      timeLeft: (time) =>
+        `Tinggal ${time}. Saat waktu habis, Anda tidak perlu menekan apa pun: semua jawaban yang sudah tersimpan tetap ada.`,
       question: (place) => `soal ${numbers(place)}`,
-      minutesLeftFor: (minutes, units) =>
-        `Tinggal ${String(minutes)} menit untuk ${units}.`,
+      timeLeftFor: (time, units) => `Tinggal ${time} untuk ${units}.`,
       ended: (units) =>
         `Waktu untuk ${units} habis. Jawaban Anda yang sudah tersimpan di sana tetap ada.`,
       unsaved: {
@@ -75,6 +69,8 @@ export const INDONESIAN: Locale = {
           `Perubahan terakhir Anda pada ${question(place)} tidak tersimpan, karena soalnya sudah ditutup. Yang tersimpan sebelumnya tetap ada.`,
         ended: (place) =>
           `Perubahan terakhir Anda pada ${question(place)} baru sampai setelah semuanya berakhir, jadi tidak tersimpan. Yang tersimpan sebelumnya tetap ada.`,
+        elsewhere: (place) =>
+          `Perubahan terakhir Anda pada ${question(place)} tidak tersimpan, karena soal itu juga dijawab di perangkat atau jendela lain. Yang tersimpan dari sana tetap ada.`,
         other: (place) =>
           `Perubahan terakhir Anda pada ${question(place)} tidak tersimpan. Jawab sekali lagi.`,
         comment: (place) =>
@@ -83,12 +79,11 @@ export const INDONESIAN: Locale = {
       invalid:
         "Jawaban ini perlu diubah dulu sebelum lanjut. Yang perlu diubah tertulis di dekatnya.",
       held: "Belum bisa lanjut. Jawab dulu soal ini.",
-      endAfterMinimumTime: (count, unit) =>
-        `Tes baru bisa diakhiri ${String(count)} ${TIME_UNITS[unit]} lagi. Sampai saat itu, Anda bisa melanjutkan menjawab.`,
-      partAfterMinimumTime: (count, unit) =>
-        `Bagian berikutnya baru bisa dibuka ${String(count)} ${TIME_UNITS[unit]} lagi. Sampai saat itu, Anda bisa melanjutkan menjawab.`,
-      moveAfterMinimumTime: (count, unit) =>
-        `Anda baru bisa lanjut ${String(count)} ${TIME_UNITS[unit]} lagi.`,
+      endAfterMinimumTime: (time) =>
+        `Tes baru bisa diakhiri ${time} lagi. Sampai saat itu, Anda bisa melanjutkan menjawab.`,
+      partAfterMinimumTime: (time) =>
+        `Bagian berikutnya baru bisa dibuka ${time} lagi. Sampai saat itu, Anda bisa melanjutkan menjawab.`,
+      moveAfterMinimumTime: (time) => `Anda baru bisa lanjut ${time} lagi.`,
       endAllowed: "Sekarang tes sudah bisa diakhiri.",
       partAllowed: "Sekarang bagian berikutnya sudah bisa dibuka.",
       moveAllowed: "Sekarang Anda sudah bisa lanjut.",
@@ -115,10 +110,12 @@ export const INDONESIAN: Locale = {
       cleared: "Jawaban dikosongkan.",
       restore: "Kembalikan jawaban",
       restored: "Jawaban dikembalikan.",
-      notNumber:
-        "Ini bukan angka, jadi tidak tersimpan. Tulis desimal dengan titik, seperti 3.7.",
+      number: "Tulis angka seperti 1500 atau 3.7.",
+      notNumber: "Belum tersimpan: tulis angkanya seperti 1500 atau 3.7.",
       notWhole:
-        "Ini bukan bilangan bulat, jadi tidak tersimpan. Tulis angkanya saja, seperti 1500.",
+        "Belum tersimpan: tulis bilangan bulat dengan angkanya saja, seperti 1500.",
+      twoNumbers: (whole, decimal) =>
+        `Belum tersimpan: ini bisa berarti ${whole} atau ${decimal}. Tulis salah satunya.`,
     },
     constraints: {
       min_choices: "Pilih lebih banyak jawaban.",

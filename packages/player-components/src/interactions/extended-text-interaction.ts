@@ -1,10 +1,10 @@
 import { FIELD } from "@provatia/tokens/parts/field";
 import { css, html, nothing, type PropertyValues } from "lit";
-import { ref } from "lit/directives/ref.js";
 
 import { exposeAria } from "./aria.js";
 import { FIELD_STATES } from "./field-interaction.js";
 import { INTERACTION_STYLES } from "./interaction-element.js";
+import { onRender } from "./on-render.js";
 import { charactersIn, TextInteraction } from "./text-interaction.js";
 import { textOfXhtml, xhtmlOf } from "./text-response.js";
 import { VERTICAL_WRITING_STYLES } from "./vertical-writing-styles.js";
@@ -397,8 +397,8 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
                 this.readOnly ||
                 (this.#keepsText && this.#editing === undefined)
               }
-              ${ref((field) => {
-                if (field !== undefined && !isGroup) {
+              ${onRender((field) => {
+                if (!isGroup) {
                   exposeAria(this.interaction, field, this, FIELD_STATES);
                 }
               })}
