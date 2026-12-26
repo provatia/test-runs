@@ -30,7 +30,7 @@ import { isOf, LeftOutNotice, useLeftOut } from "./left-out.tsx";
 import { partsOf } from "./named.ts";
 import { NewCodes } from "./new-codes.tsx";
 import { describedBy, useOthers } from "./others.ts";
-import { roomsOf, shownHours } from "./rooms/rooms.ts";
+import { haveHours, roomsOf, shownHours } from "./rooms/rooms.ts";
 
 /** What entering the absent has come to. */
 interface Entered {
@@ -125,7 +125,7 @@ export function AbsentCandidates({
       return;
     }
     const examination = read.value;
-    const [only, ...more] = roomsOf(examination, []);
+    const [only, ...more] = roomsOf(examination, [], language);
     if (inRoom === undefined && more.length > 0) {
       setWithRooms(examination);
       focusHeading();
@@ -180,7 +180,7 @@ export function AbsentCandidates({
   );
 
   if (withRooms !== undefined) {
-    const rooms = roomsOf(withRooms, []);
+    const rooms = roomsOf(withRooms, [], language);
     return (
       <Page
         title={words.title}
@@ -197,9 +197,9 @@ export function AbsentCandidates({
                 enter(withRooms.id, room.name),
               )}
             >
-              {(withRooms.room_hours ?? []).length === 0
-                ? null
-                : shownHours(room, withRooms, language)}
+              {haveHours(withRooms)
+                ? shownHours(room, withRooms, language)
+                : null}
             </Row>
           )}
         </Rows>

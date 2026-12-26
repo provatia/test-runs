@@ -2,6 +2,7 @@
 import type {
   Entry,
   ExaminationInFull,
+  ExaminationRoom,
   ListedExamination,
   Me,
 } from "@provatia/platform-client";
@@ -54,7 +55,20 @@ export const DRAFT: ExaminationInFull = {
   entries_waiting: 0,
   replacements: [],
   rooms: [],
+  without_room: { entries: 0, without_attempt: 0 },
 };
+
+/**
+ * The room `name` of an examination, with `entries` that have not begun, and
+ * the `hours` of its own if given.
+ */
+export function roomWith(
+  name: string,
+  entries: number,
+  hours: Pick<ExaminationRoom, "opens_at" | "closes_at"> = {},
+): ExaminationRoom {
+  return { name, ...hours, entries, without_attempt: entries };
+}
 
 /** A coordinator, of an organisation that holds no photos. */
 export const COORDINATOR = {

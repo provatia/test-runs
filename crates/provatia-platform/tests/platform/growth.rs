@@ -467,7 +467,7 @@ async fn a_room_takes_the_same_statements_for_one_entry_as_for_a_hundred() {
                 .with_session(Method::POST, path, &session)
                 .json(&body)
         };
-        let rooms = json!({ "from": "Lab 2", "to": "Lab 3" });
+        let rooms = json!({ "from": "Lab 2", "to": [{ "room": "Lab 3", "entries": count }] });
         let change = post(&format!("{path}/room-change"), rooms);
         let (changed, of_change) = send(&instance, change, StatusCode::OK).await;
         assert_eq!(

@@ -212,12 +212,16 @@ const CREATOR = {
 };
 
 /**
- * The creation of an examination of the test `title`, open, whose groups are
- * Class A, Class B, and Class C. It is created as `exm_2`, to which each group
- * but those `lost` is added, by `CREATOR`, of whom `given` holds each reading
- * that the screen passes on.
+ * The creation of an examination of the test `title`, open, in an organisation
+ * with `groups`. It is created as `exm_2`, to which each group but those
+ * `lost` is added, by `CREATOR`, of whom `given` holds each reading that the
+ * screen passes on.
  */
-async function forGroups(title: string, lost: readonly string[] = []) {
+async function forGroups(
+  title: string,
+  lost: readonly string[] = [],
+  groups: readonly string[] = ["Class A", "Class B", "Class C"],
+) {
   const sent: [path: string, body: unknown][] = [];
   const given: unknown[] = [];
   answerRequests((path, body) => {
@@ -236,10 +240,7 @@ async function forGroups(title: string, lost: readonly string[] = []) {
         ? titled(DRAFT.test, title)
         : {
             data: path.startsWith("/v1/groups")
-              ? ["Class A", "Class B", "Class C"].map((name) => ({
-                  id: name,
-                  name,
-                }))
+              ? groups.map((name) => ({ id: name, name }))
               : [],
           };
   });
@@ -346,6 +347,26 @@ test("an examination is created for two groups, which its title names, and each 
     expect.objectContaining({ title: "Mars, Class A, Class B" }),
   ]);
   expect(entered).toEqual([entryOf("Class A"), entryOf("Class B")]);
+});
+
+/** platform/staff-interface/accessibility#Ten classes */
+test("groups are offered, named, and entered by their names, a number in one by its value", async () => {
+  const { host, sent, tick, create } = await forGroups(
+    "Mars",
+    [],
+    ["X-1", "X-10", "X-2", "X-3"],
+  );
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll(":popover-open [type=checkbox]")].map(
+        (box) => (box as HTMLInputElement).labels?.[0]?.textContent,
+      ),
+    )
+    .toEqual(["X-1", "X-2", "X-3", "X-10"]);
+  await tick("X-10", "X-2");
+  expect(host.textContent).toContain("X-2 and X-10");
+  await create();
+  expect(sent.slice(1)).toEqual([entryOf("X-2"), entryOf("X-10")]);
 });
 
 /** platform/staff-interface/examinations#Second of three groups not entered */

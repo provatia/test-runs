@@ -3,7 +3,11 @@
  * next, the way to everything else of it, and, seldom used, its close, its
  * deletion, and who changed it.
  */
-import type { Entry, ExaminationInFull } from "@provatia/platform-client";
+import type {
+  Entry,
+  ExaminationInFull,
+  ObservationCounts,
+} from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import type { ListPage } from "../../api/lists.ts";
@@ -13,6 +17,7 @@ import { RefusalNotice } from "../../api/refusal.tsx";
 import { Highlight, Popover, Row, Rows } from "../../components/index.ts";
 import { ConfirmedButton } from "../../forms/confirmed-button.tsx";
 import { focusHeading } from "../../heading.ts";
+import { byName } from "../../language/by-name.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 import { ChangesLink, seesChanges } from "../../navigation/changes-link.tsx";
@@ -20,10 +25,14 @@ import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../navigation/routing.tsx";
 import { shownDate, shownWindow } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
-import { nameOf } from "./invigilation/observation.ts";
+import {
+  nameOf,
+  OBSERVED_AFTER_MILLISECONDS,
+} from "./invigilation/observation.ts";
 import { Publication } from "./publication.tsx";
 import { changesWhole, coversWhole, type Reach } from "./reach.ts";
-import { hoursOf, reportOf, roomsOf } from "./rooms/rooms.ts";
+import { filled, hoursOf, isDivisible, reportOf } from "./rooms/rooms.ts";
+import { WithoutRoom } from "./rooms/without-room.tsx";
 import { SharedNotice } from "./shared-items.tsx";
 import {
   awaitsCodes,
@@ -192,6 +201,28 @@ function endsExamination(examination: ExaminationInFull, me: Reach): boolean {
 }
 
 /**
+ * What the close of the examination `id` does, to how many at this moment:
+ * whoever has the test open, on a break and paused as well.
+ */
+function CloseConsequences({ id }: { readonly id: string }): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  const { value: counts } = useLoaded<ObservationCounts>(
+    `/v1/examinations/${id}/observation/counts`,
+    { isAside: true, followedAfter: OBSERVED_AFTER_MILLISECONDS },
+  );
+  return (
+    <>
+      <p role="status">
+        {words.closeEnds(
+          counts && counts.writing + counts.on_break + counts.suspended,
+        )}
+      </p>
+      <p>{words.closeConsequences}</p>
+    </>
+  );
+}
+
+/**
  * What is seldom done with the examination: another made like it, its close
  * once it is published, its deletion otherwise, and the look at who changed
  * it.
@@ -239,7 +270,7 @@ function More({
             variant="text"
             confirmation={{
               title: words.closeTitle(title),
-              consequences: words.closeConsequences,
+              consequences: <CloseConsequences id={id} />,
             }}
             onConfirm={close}
           />
@@ -304,7 +335,7 @@ export function ExaminationScreen({
     cohort_scores: scores = [],
   } = value;
   const stage = stageOf(value);
-  const rooms = roomsOf(value, []);
+  const rooms = value.rooms.length;
   const path = `/examinations/${id}`;
   const { scopes } = me;
   const changes = changesWhole(me, value);
@@ -318,7 +349,7 @@ export function ExaminationScreen({
           {
             to: "/rooms",
             title: areaStrings.rooms.title,
-            ...(rooms.length === 0 ? {} : { value: rooms.length }),
+            ...(rooms === 0 ? {} : { value: rooms }),
           },
         ]
       : []),
@@ -331,7 +362,7 @@ export function ExaminationScreen({
     ...(!scopes.includes("invigilation:read") || !isHeld
       ? []
       : !coversWhole(me, value)
-        ? value.rooms
+        ? byName(filled(value), ({ name }) => name, language)
             .filter(
               ({ name }) =>
                 state === "closed" ||
@@ -424,6 +455,9 @@ export function ExaminationScreen({
           }}
         />
       </div>
+      {changes && isDivisible(value) ? (
+        <WithoutRoom examination={value} variant="secondary" />
+      ) : null}
       {state === "closed" && absent > 0 ? (
         <Absent examination={value} me={me} />
       ) : null}

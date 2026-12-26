@@ -100,6 +100,25 @@ The staff interface SHALL take every interface string from a locale, SHALL provi
 - **WHEN** a marker whose interface is English takes a response to a question in Indonesian with a rubric for scorers
 - **THEN** a screen reader is told that "Marking guide" is English, and that the rubric is Indonesian
 
+### Requirement: Names in order
+Where the staff interface lists things to be found by their names or numbers, as groups, topics, the rooms that open together, the staff members of a room, and access codes, it SHALL order them by the alphabet of its language, and each number in them by its value.
+
+#### Scenario: Ten classes
+- **WHEN** an administrator opens the groups, of which the assessment platform lists "X-1", "X-10", and "X-2", and then chooses whom a new examination is for
+- **THEN** both show "X-1", "X-2", and "X-10", and the examination's candidates stand in that order of their groups
+
+#### Scenario: Ten rooms
+- **WHEN** an invigilator chooses among the rooms "Lab 1", "Lab 10", and "Lab 2" the one that the invigilation screen shows
+- **THEN** "Lab 2" stands before "Lab 10"
+
+#### Scenario: Candidates numbered from 1
+- **WHEN** an invigilator prints the access codes of the candidates 10, 100, and 9
+- **THEN** the slip of 9 comes first, then that of 10, then that of 100
+
+#### Scenario: Staff to choose from
+- **WHEN** an administrator opens the page of a room, for whose staff "Joko", "Citra", and "Ani" were added in that order
+- **THEN** they may tick "Ani", "Citra", and "Joko", in that order
+
 ### Requirement: Times in the browser's time zone
 The staff interface SHALL show every time, and take every time a staff member enters, in the time zone of the browser, SHALL name that time zone on each screen of a staff session, and SHALL send times to the API in UTC.
 

@@ -238,7 +238,7 @@ async fn ask_of_an_examination(repeated: &mut Repeated) {
         ("entries", Some(entered)),
         (
             "room-change",
-            Some(json!({ "from": "Lab 2", "to": "Lab 3" })),
+            Some(json!({ "from": "Lab 2", "to": [{ "room": "Lab 3", "entries": 1 }] })),
         ),
         ("publication", None),
         ("start-code", None),

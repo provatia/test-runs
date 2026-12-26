@@ -23,7 +23,7 @@ pub mod publication;
 pub(crate) mod rank;
 pub mod retention;
 pub(crate) mod room_change;
-pub(crate) mod room_hours;
+pub(crate) mod rooms;
 mod settings;
 mod shared_items;
 mod storage;

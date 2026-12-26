@@ -167,11 +167,11 @@ pub(crate) async fn pass(instance: &Instance, time: time::Duration) {
     for statement in [
         "UPDATE examinations
          SET opens_at = opens_at - $1, closes_at = closes_at - $1, ends_at = ends_at - $1,
-             room_hours = (
-                 SELECT COALESCE(jsonb_agg(hours || jsonb_build_object(
-                     'opens_at', (hours->>'opens_at')::timestamptz - $1,
-                     'closes_at', (hours->>'closes_at')::timestamptz - $1)), '[]')
-                 FROM jsonb_array_elements(room_hours) AS hours)",
+             rooms = (
+                 SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(room || jsonb_build_object(
+                     'opens_at', (room->>'opens_at')::timestamptz - $1,
+                     'closes_at', (room->>'closes_at')::timestamptz - $1))), '[]')
+                 FROM jsonb_array_elements(rooms) AS room)",
         "UPDATE queued_work SET due_at = due_at - $1",
     ] {
         sqlx::query(statement)

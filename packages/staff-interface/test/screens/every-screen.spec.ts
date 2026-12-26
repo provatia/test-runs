@@ -86,7 +86,7 @@ async function parameters(
     closes_at: new Date(Date.now() + 3_600_000).toISOString(),
   };
   const { id, candidates, codes } = await publishedExamination(mark, 3, {
-    room_hours: [{ room: ROOM, ...hours }],
+    rooms: [{ name: ROOM, ...hours }],
   });
   const group = await groupMarked(mark, candidates.slice(0, 1));
   await sitExamination(publicUrl, id, codes[0], ESSAY);

@@ -137,7 +137,7 @@ The assessment platform SHALL delete a delivery that a publication created in th
 - **THEN** the examination names the second delivery, and 26 hours after the first publication the kernel holds that delivery alone
 
 ### Requirement: Changes to a published examination
-Once an examination is published, a request SHALL change its title, and turn its score board off, in any state; its window, the hours of its rooms, entries, contexts, and `offered_supports` until the close; `candidates_read`, `rank`, and `cohort_scores` until the first release; and another member as its requirement allows. Any other change SHALL be refused with 409 and the code `examination_published`, or `examination_closed` once it is closed, or `results_released` after the first release.
+Once an examination is published, a request SHALL change its title, and turn its score board off, in any state; its window, rooms, entries, contexts, and `offered_supports` until the close; `candidates_read`, `rank`, and `cohort_scores` until the first release; and another member as its requirement allows. Any other change SHALL be refused with 409 and the code `examination_published`, or `examination_closed` once it is closed, or `results_released` after the first release.
 
 #### Scenario: Window extended
 - **WHEN** an invigilator changes the `closes_at` of a published examination from 12:00 to 12:30 at 11:50
@@ -327,6 +327,36 @@ The assessment platform SHALL list an organisation's examinations, oldest or new
 #### Scenario: Newest first
 - **WHEN** an invigilator lists an organisation's 3 examinations newest first, 2 a page
 - **THEN** the first page holds the two created last, the last one first, and the second page the one created first
+
+### Requirement: Rooms of an examination
+An examination SHALL hold up to 1,000 rooms, each named once by 1 to 100 characters, which a request with `examinations:write` gives it whole until its close. It SHALL be answered with them in the order given, after them with every other room that an entry not withdrawn states, and, for each and for those without a room, with how many such entries it has and how many of these a change of rooms gives another (`specs/platform/entries` "Rooms given to many at once").
+
+#### Scenario: Rooms named before their candidates
+- **WHEN** an administrator gives a draft of 60 entries that state no room the rooms "Lab 2", "Lab 1", and "Lab 3"
+- **THEN** it is answered with the three in that order, each without an entry, and with 60 entries without a room
+
+#### Scenario: Room of a list beside those named
+- **WHEN** a list then enters 2 candidates in "Lab 4", which the draft does not name
+- **THEN** the draft is answered with "Lab 4" after the three, with 2 entries
+
+#### Scenario: Room left out while somebody is in it
+- **WHEN** a request gives an examination "Lab 1" alone in the place of "Lab 1", "Lab 2", and "Lab 3", while 20 of its entries are in "Lab 2", and none is in "Lab 3"
+- **THEN** it is answered with "Lab 1" and, after it and without hours of its own, "Lab 2" with its 20 entries
+
+### Requirement: Renaming a room
+A change of an examination SHALL rename each of its rooms that a room given states as `renamed_from`: every entry in the room, one that has begun included, and every assignment to it SHALL state the new name from then on, and the audit trail SHALL hold a record of each. A signature of its report SHALL stay one of the former name. The change SHALL be refused with 422 where the examination has no room of the former name, or has another of the new one.
+
+#### Scenario: Room typed wrongly
+- **WHEN** an administrator renames "Lab Komuter 1", which has 20 entries, 3 of them with an attempt, and to which "Sari" is assigned, to "Lab Komputer 1"
+- **THEN** the 20 entries are in "Lab Komputer 1", "Sari" is assigned to it and to no "Lab Komuter 1", and a candidate who enters an access code printed before reads "Lab Komputer 1"
+
+#### Scenario: Room renamed after its report was signed
+- **WHEN** "Sari" signs the report of "Lab 2", an administrator then renames the room "Lab 2A", and "Sari" signs the report of that
+- **THEN** the report of "Lab 2A" holds the second signature alone, and that of the whole holds both, the first as one of a report changed since
+
+#### Scenario: Name of another room
+- **WHEN** a request renames "Lab 1" to "Lab 2", which the examination has too
+- **THEN** the assessment platform refuses with 422, naming `/rooms/0/name`, and every entry stays in the room it was in
 
 ### Requirement: Test of a listed examination
 Each examination listed SHALL name the test it offers, with the title of its version once a list of the tests has shown that version, so that who chooses a make-up examination tells it from an examination of another test.

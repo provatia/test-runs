@@ -82,7 +82,7 @@ In the place of the photo of a waiting entry the invigilation screen SHALL say w
 - **THEN** the screen says beside the entry that the photo did not load, and not that none is held, and then shows the photo, which has the focus
 
 ### Requirement: Invigilation screen of one room
-With a room chosen, the invigilation screen SHALL list only that room's entries, and its controls that admit, suspend, resume, or grant time to everyone SHALL act on the entries of that room alone. The tab SHALL keep the room chosen of an examination, as long as an entry is in it. The screen SHALL give the hours of that room, or of the only one a staff member sees, where it has its own.
+Of two rooms or more with entries that a staff member sees, the invigilation screen SHALL let them choose one, and SHALL then list only that room's entries, and its controls that admit, suspend, resume, or grant time to everyone SHALL act on the entries of that room alone. The tab SHALL keep the room chosen of an examination, as long as an entry is in it. The screen SHALL give the hours of that room, or of the only one they see, where it has its own.
 
 #### Scenario: Screen of one room
 - **WHEN** the invigilator of "Lab 2" chooses that room while entries of "Lab 2" and "Lab 3" wait
@@ -95,6 +95,10 @@ With a room chosen, the invigilation screen SHALL list only that room's entries,
 #### Scenario: Screen of a room with hours of its own
 - **WHEN** the invigilator of "Bandung 2", whose hours are 13:00 to 13:30, opens the invigilation screen of an examination from 08:00 to 17:00
 - **THEN** the screen says that candidates here may start from 13:00 to 13:30
+
+#### Scenario: Only one room to see
+- **WHEN** the invigilator assigned to "Lab 1" alone opens the invigilation screen of an examination with entries in three rooms
+- **THEN** the screen names "Lab 1", and offers no choice of a room
 
 #### Scenario: Whole room paused
 - **WHEN** the invigilator chooses the room "Lab 2" and pauses the whole room while candidates write in "Lab 2" and "Lab 3"
@@ -128,6 +132,17 @@ In an examination that states a start code, the invigilation screen SHALL show, 
 #### Scenario: Invigilator without the release
 - **WHEN** a staff member holding only the invigilator role opens the invigilation screen before the release
 - **THEN** the screen says that the coordinator releases the code, and offers no control that releases it
+
+### Requirement: Candidates who wait for the start code
+Where candidates are admitted, no start code is released yet, and nobody needs the invigilator otherwise, the heading of the invigilation screen SHALL say how many wait for the code. Its release SHALL be the first action of the screen then for a staff member whose roles give `coordination:write`, and any other SHALL read that the coordinator has not released it.
+
+#### Scenario: Three who wait for the code
+- **WHEN** three candidates are admitted to an open examination whose start code nobody has released, and a coordinator and an invigilator each open its invigilation screen
+- **THEN** both read in the heading that 3 candidates wait for the start code, the coordinator finds its release as the one filled button, and the invigilator reads that the coordinator has not released it yet
+
+#### Scenario: Code released
+- **WHEN** the coordinator releases the code
+- **THEN** within 5 seconds the heading of both screens says that all is well, and the code stands on both
 
 ### Requirement: Breaks on the invigilation screen
 The invigilation screen SHALL show an entry on a break as such, with how long it has lasted and what is left where breaks are limited, and controls that end the break or hold the candidate. It SHALL NOT count the entry among those who need the invigilator, and SHALL NOT offer to end a break with the control that resumes everyone.

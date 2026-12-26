@@ -506,11 +506,38 @@ The time of their own on the screen of a candidate SHALL be taken for the test a
 - **THEN** "Moons: 7:30" is shown, and there is no field for it
 
 ### Requirement: Rooms of an examination
-Until the close, the page of an examination SHALL lead whoever may change it to its rooms: those of its entries, those with hours of their own, and those staff are assigned to, in the order they open, each with the number of its candidates and its hours. How many candidates have no room SHALL stand out where others have one.
+Until the close, the page of an examination SHALL lead whoever may change it to its rooms, in the order they open, each with the number of its candidates and its hours. It SHALL add a room there by its name alone, and SHALL then await the next. How many candidates have no room SHALL stand out, there and, once the examination has a room, on its page and above the list of its candidates, each with the way to divide them among the rooms.
 
 #### Scenario: Rooms of two sessions
 - **WHEN** an administrator opens the rooms of an examination of 340 candidates, where "Bandung 2" has 158 of them, the hours 13:00 to 13:30, and nobody assigned, and "Bandung 1" 180, the hours 08:00 to 08:30, and "Ani"
 - **THEN** "Bandung 1" stands first with 180, 08:00 – 08:30, and "Ani", and "Bandung 2" after it with 158, 13:00 – 13:30, and that it has no invigilator of its own yet, and 2 candidates are said to have no room yet
+
+#### Scenario: Rooms made before anybody is in one
+- **WHEN** an administrator types "Lab 1", "Lab 2", and "Lab 3" one after another, each with Enter, on the page of the rooms of an examination of 60 candidates
+- **THEN** the page lists the three with nobody in them, its field is empty and has the focus, and it offers to divide 60 candidates among them
+
+#### Scenario: Room whose name is taken
+- **WHEN** an administrator adds a room by the name "Bandung 1", which the examination has
+- **THEN** the page refuses it beside the name, and "Bandung 1" keeps its hours and its invigilators
+
+#### Scenario: Candidates who come later
+- **WHEN** 12 candidates are added without a room to an examination of 60 who have one
+- **THEN** the page of the examination and the list of its candidates say that 12 have no room yet, and lead to dividing them
+
+### Requirement: Dividing candidates among rooms
+The division of the candidates without a room, or of those of one room, SHALL show each other room that is not over with how many are in it, and a number that is filled in evenly, in the order of the list of candidates, until it is typed. As a number changes, those not typed SHALL share the rest, and the page SHALL say how many stay behind or are too many. Its button SHALL name how many are given a room, and SHALL give it to all of them at once or to none.
+
+#### Scenario: Sixty candidates in three rooms
+- **WHEN** an administrator divides 60 candidates among "Lab 1", "Lab 2", and "Lab 3", and presses the button that names 60
+- **THEN** the first 20 of the list are in "Lab 1", the next 20 in "Lab 2", and the last 20 in "Lab 3"
+
+#### Scenario: Room with fewer seats
+- **WHEN** the administrator types 15 for "Lab 3" of the three rooms, and then 20 for "Lab 1" and for "Lab 2"
+- **THEN** "Lab 1" and "Lab 2" first come to 23 and 22, and the page then says that 5 candidates stay without a room, and its button names 55
+
+#### Scenario: Divided by a colleague meanwhile
+- **WHEN** a colleague has divided 48 of the 60 candidates since the page was opened, and the administrator presses the button that names 60
+- **THEN** nobody is given a room by the press, and the page says so and shows the numbers for the 12 who are left
 
 ### Requirement: Staff of the rooms of an examination
 To an administrator, each room of an examination SHALL show who is assigned to the room itself, and a room with candidates that nobody is assigned to itself SHALL stand out. Whoever is assigned to the whole examination SHALL be named once, above the rooms.
@@ -520,7 +547,7 @@ To an administrator, each room of an examination SHALL show who is assigned to t
 - **THEN** "Citra" is named once, as assigned to the whole examination, and "Bandung 2" still stands out as without an invigilator of its own
 
 ### Requirement: Page of a room
-The page of a room SHALL change its hours, saying when the last of its candidates finishes by the time of the test, and, for an administrator, who is assigned to it, leaving their other assignments as they are. Once it has changed the hours of a room with candidates in a published examination, it SHALL say what the slips printed before say, and lead to printing that room's again.
+The page of a room SHALL change its name and its hours, saying when the last of its candidates finishes by the time of the test, and, for an administrator, who is assigned to it, leaving their other assignments as they are. Once a room of a published examination has another name or other hours, or candidates of it have another room, the staff interface SHALL say what the slips printed before say, and lead to printing the room's again.
 
 #### Scenario: Session moved to the afternoon
 - **WHEN** the hours of "Bandung 1", a room of 180 candidates, are changed from 08:00 and 08:30 to 14:00 and 14:30, in a published examination whose test takes 100 minutes
@@ -530,21 +557,21 @@ The page of a room SHALL change its hours, saying when the last of its candidate
 - **WHEN** an administrator ticks "Joko", who is assigned to a room of another examination, on the page of "Bandung 1", and saves it
 - **THEN** "Joko" is assigned to "Bandung 1" and to the other room
 
-#### Scenario: Assignment refused after the hours are changed
-- **WHEN** an administrator changes the hours of "Bandung 1" from 08:00 to 14:00 and ticks "Joko", and the assessment platform takes the hours and refuses the assignment
-- **THEN** the page says why it was refused and that the slips printed before say 08:00, and saving again sends the assignment alone
+#### Scenario: Assignment refused
+- **WHEN** an administrator changes the hours of "Bandung 1" from 08:00 to 14:00 and ticks "Joko", and the assessment platform refuses the assignment
+- **THEN** the page says why it was refused, "Bandung 1" still opens at 08:00, and saving again sends both
 
 #### Scenario: Room with one time alone
 - **WHEN** an administrator gives a room the time it opens, not the one after which nobody starts, and saves it
 - **THEN** the page refuses it beside the time that is missing, and changes nothing
 
-#### Scenario: Room whose name is taken
-- **WHEN** an administrator adds a room by the name "Bandung 1", which the examination has
-- **THEN** the page refuses it beside the name, and "Bandung 1" keeps its hours and its invigilators
+#### Scenario: Room renamed on its page
+- **WHEN** an administrator changes the name "Lab Komuter 1" of a room of 20 candidates to "Lab Komputer 1", and saves it
+- **THEN** the page is that of "Lab Komputer 1", with the 20 candidates and their invigilators, and says that slips printed before still say "Lab Komuter 1"
 
-#### Scenario: Room of a name alone
-- **WHEN** a coordinator adds a room by the name "Bandung 3", with no hours and nobody to watch over it
-- **THEN** the page refuses it beside the name, and says that such a room begins with its first candidate, and not that it is saved
+#### Scenario: Room renamed as another
+- **WHEN** an administrator changes the name of the room "Bandung 2" to "Bandung 1", which the examination has
+- **THEN** the page refuses it beside the name, and both rooms keep their candidates
 
 ### Requirement: Rooms that move with their examination
 Where the settings of an examination move its opening and its closing by the same time, the hours of its rooms SHALL move by as much. Where they leave out a time of a room otherwise, the field SHALL name that room, and nothing SHALL be saved.
@@ -558,15 +585,19 @@ Where the settings of an examination move its opening and its closing by the sam
 - **THEN** the field of that time says that the room "Bandung 2" has times outside it, and the examination ends at 17:00
 
 ### Requirement: Room that is not used
-The page of a room with candidates SHALL offer to give all of them another room of the examination that is not over, saying once more how many go where before it does, and then how many went and how many stay, since they have begun.
+The page of a room with candidates who have not begun SHALL lead to dividing them among the other rooms, where one is not over. The list of the rooms SHALL remove a room that nobody is in at once, and SHALL offer to take that back.
 
 #### Scenario: Session cancelled on its page
-- **WHEN** an administrator moves the 176 candidates of "Bandung 2" to "Bandung 1", which has 180, and 2 of them have begun
-- **THEN** the page asks once more, naming 176, "Bandung 1", and its 180, and then says that 174 were moved and 2 stay in "Bandung 2"
+- **WHEN** an administrator divides the 176 candidates of "Bandung 2", 2 of whom have begun, among "Bandung 1" and "Bandung 3"
+- **THEN** the page shows 87 for each, says that 2 stay in "Bandung 2" since they have begun, and gives the 174 their rooms once its button is pressed
 
 #### Scenario: Session cancelled once the other is over
 - **WHEN** an administrator opens the page of "Bandung 2" at 10:00, and nobody starts in "Bandung 1", the only other room, after 08:30
-- **THEN** the page does not offer to move the candidates of "Bandung 2"
+- **THEN** the page does not offer to give the candidates of "Bandung 2" another room
+
+#### Scenario: Room that nobody needs
+- **WHEN** an administrator removes "Lab 4", from 13:00 to 13:30, which nobody is in, and then takes that back
+- **THEN** it leaves the list at the first press, and stands there with its hours and its invigilators after the second
 
 ### Requirement: Report of a room on the screens
 The invigilation screen SHALL lead to the report of a room once everyone in it has finished, and the page of an examination SHALL lead a staff member who covers rooms alone to the report of each. That report SHALL begin with its date, the time zone of its times, and, by name, who did not come and who was refused, SHALL open the whole attendance list on request and as it is printed, and SHALL say that a signature is for that room alone.

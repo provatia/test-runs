@@ -555,8 +555,15 @@ export const ENGLISH = {
     testNamed: (title: string) => `Test: ${title}`,
     close: "Close the examination",
     closeTitle: (title: string) => `Close ${title}?`,
+    /** For how many it ends, `undefined` while that is not known. */
+    closeEnds: (count: number | undefined) =>
+      count === undefined
+        ? "It ends at once for everyone who is still taking it, with their saved answers."
+        : count === 0
+          ? "Nobody is taking it at the moment."
+          : `${counted(count, "candidate")} ${count === 1 ? "is" : "are"} still taking it. It ends for them at once, with their saved answers.`,
     closeConsequences:
-      "It closes by itself when its time is over. Closing it now ends it for everyone who still writes, and it does not open again.",
+      "It closes by itself when its time is over. Closed now, it does not open again.",
     isClosed: (title: string) => `${title} is closed.`,
     delete: "Delete the examination",
     deleteTitle: (title: string) => `Delete ${title}?`,
@@ -589,7 +596,11 @@ export const ENGLISH = {
     title: "Rooms",
     sameTest: "Every room takes the same test.",
     add: "Add a room",
-    none: "No candidate has a room yet. A room added here can have its own hours and invigilators.",
+    added: (room: string) => `${room} is added.`,
+    remove: "Remove",
+    removeRoom: (room: string) => `Remove ${room}`,
+    removed: (room: string) => `${room} is removed.`,
+    none: "There is no room yet. Add them all, then divide the candidates among them.",
     count: (rooms: number, candidates: number) =>
       `${counted(rooms, "room")}, ${counted(candidates, "candidate")}`,
     /** Heads the hours of each room. */
@@ -599,11 +610,11 @@ export const ENGLISH = {
     unwatched: "no invigilator of its own yet",
     withoutRoom: (count: number) =>
       `${counted(count, "candidate")} ${count === 1 ? "has" : "have"} no room yet`,
+    /** Leads to the division of so many, and carries it out. */
+    divide: (count: number) => `Divide ${counted(count, "candidate")}`,
     name: "Name of the room",
     nameRule:
       "Type a name of 1 to 100 characters that begins with no sign and that no other room has.",
-    nameAloneRule:
-      "A room is not kept by its name alone. Give it times or an invigilator of its own, or type its name where you add its first candidate.",
     opens: "Opens",
     closes: "Nobody starts after",
     hoursRule: (window: string) =>
@@ -614,23 +625,36 @@ export const ENGLISH = {
     staff: "Invigilators",
     watchEverywhere: (names: string) =>
       `${names}: assigned to the whole examination.`,
-    printedBefore: (time: string) =>
-      `The slips printed before still say ${time}.`,
-    /** To whoever moved the candidates of `room` to the room shown. */
-    printedElsewhere: (room: string) =>
-      `The slips of those who came from ${room} still name that room.`,
+    /** `said` is the former name of the room, its former hours, or both. */
+    printedBefore: (said: string) =>
+      `The slips printed before still say ${said}.`,
+    printedNoRoom: "The slips printed before name no room.",
     printAgain: (count: number) =>
       `Print ${count === 1 ? "the slip" : `${shown(count)} slips`} again`,
+    isGone: "The examination has no room of this name.",
     unused: "Is this room not used?",
-    moveTo: "Move its candidates to",
-    move: (count: number) => `Move ${counted(count, "candidate")}`,
-    moveTitle: (count: number, room: string) =>
-      `Move ${counted(count, "candidate")} to ${room}?`,
-    moveConsequences: (room: string, count: number) =>
-      `${room} has ${counted(count, "candidate")} now. Their access codes stay good; whoever has begun stays here. To part them again, each is moved alone.`,
-    /** A move whose answer was lost had moved them, and is made again. */
-    moved: (count: number, left: number, room: string) =>
-      `${count === 0 ? "Nobody is left to move." : `${counted(count, "candidate")} moved.`}${left === 0 ? "" : ` ${shown(left)} stayed in ${room}, having begun.`}`,
+    divideElsewhere: (count: number) =>
+      `Divide its ${counted(count, "candidate")} among the others`,
+    division: "Divide the candidates",
+    divisionOf: (room: string) => `Divide the candidates of ${room}`,
+    inOrder: (count: number) =>
+      `${counted(count, "candidate")}, in the order of their list: the first of them go to the first room.`,
+    /** Those of `room`, or without one, whom the division leaves out. */
+    begun: (count: number, room: string | undefined) =>
+      `${shown(count)} ${count === 1 ? "has" : "have"} begun, and ${count === 1 ? "stays" : "stay"} ${room === undefined ? "without a room" : `in ${room}`}.`,
+    there: (count: number) =>
+      count === 0 ? "nobody there yet" : `${shown(count)} there already`,
+    shareOf: (room: string) => `Candidates for ${room}`,
+    shareRule: (count: number) =>
+      `Enter whole numbers that come to ${shown(count)} at most.`,
+    everyonePlaced: "Everyone gets a room.",
+    stay: (count: number, room: string | undefined) =>
+      `${counted(count, "candidate")} ${count === 1 ? "stays" : "stay"} ${room === undefined ? "without a room" : `in ${room}`}.`,
+    tooMany: (count: number) => `${shown(count)} too many.`,
+    divided: (count: number, left: number, room: string | undefined) =>
+      `${counted(count, "candidate")} divided.${left === 0 ? "" : ` ${shown(left)} ${left === 1 ? "is" : "are"} still ${room === undefined ? "without a room" : `in ${room}`}.`}`,
+    nobodyLeft: "Nobody is left to divide.",
+    noRoomLeft: "There is no other room in which they can still start.",
     /** On the invigilation screen, of the room chosen. */
     startWindow: (window: string) => `Candidates here may start: ${window}`,
   },
@@ -900,8 +924,13 @@ export const ENGLISH = {
     title: "Invigilation",
     startCode: {
       title: "Start code",
+      /** How many wait for it: what is highlighted, and the rest. */
+      awaitedBy: (count: number): readonly [string, string] =>
+        count === 1
+          ? ["1 person", "waits for the start code"]
+          : [`${shown(count)} people`, "wait for the start code"],
       byCoordinator:
-        "The coordinator releases the start code. It shows here then, for you to announce.",
+        "The coordinator has not released the start code yet. It shows here then, for you to announce.",
       toRelease:
         "Release it from 30 minutes before the opening. It shows here then, for the invigilators to announce.",
       release: "Release the start code",

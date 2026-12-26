@@ -20,6 +20,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../../support.tsx";
+import { roomWith } from "../support.ts";
 
 const WORDS = EXAMINATIONS.results;
 
@@ -1206,10 +1207,7 @@ test("the score reports of the room chosen are saved as one file", async () => {
   let examination: object = {
     ...CLOSED,
     score_reports: true,
-    rooms: [
-      { name: "Lab 1", entries: 20 },
-      { name: "Lab 2", entries: 20 },
-    ],
+    rooms: [roomWith("Lab 1", 20), roomWith("Lab 2", 20)],
   };
   answerRequests((path, body) => {
     if (path.endsWith("/results/reports")) {

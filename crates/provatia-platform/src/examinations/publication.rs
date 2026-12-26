@@ -21,7 +21,7 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::endpoints::{ExaminationView, current, found, refuse_closed, unknown};
+use super::endpoints::{ExaminationView, current, found, refuse_closed, unknown, viewed};
 use super::entries::{self, EntryQuery, EntrySettings};
 use super::part_schedule::ScheduledPart;
 use super::{
@@ -361,7 +361,7 @@ pub(crate) async fn publish(
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let draft = found(&mut transaction, examination).await?;
     if draft.state == ExaminationState::Published {
-        return Ok(Json(draft.into()));
+        return Ok(Json(viewed(&mut transaction, draft).await?));
     }
     refuse_unpublishable(&draft)?;
     let settings = entries::list_settings(&mut transaction, examination).await?;
@@ -394,7 +394,8 @@ pub(crate) async fn publish(
                 .await?
                 .ok_or_else(|| unknown(examination))?;
             if examination.state == ExaminationState::Published {
-                return Ok(Changed::unchanged(Json(examination.into())));
+                let published = viewed(transaction, examination).await?;
+                return Ok(Changed::unchanged(Json(published)));
             }
             refuse_unpublishable(&examination)?;
             let password = quit_password(transaction, &state, organization, &examination).await?;
@@ -426,9 +427,13 @@ pub(crate) async fn publish(
             delete(transaction, publication).await?;
             let record = AuditRecord::new("examination.publish", &published.id);
             let event = published.event(EventType::ExaminationPublished);
-            Ok(Changed::new(Json(published.into()), record, vec![event]))
+            let published = viewed(transaction, published).await?;
+            Ok(Changed::new(Json(published), record, vec![event]))
         },
-        async |transaction| Ok(Json(found(transaction, examination).await?.into())),
+        async |transaction| {
+            let published = found(transaction, examination).await?;
+            Ok(Json(viewed(transaction, published).await?))
+        },
     )
     .await
 }

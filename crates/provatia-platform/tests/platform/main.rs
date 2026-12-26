@@ -65,6 +65,7 @@ mod results;
 mod retention;
 mod right_answers;
 mod roles;
+mod rooms;
 mod score_board;
 mod score_reports;
 mod scores_out_of_100;

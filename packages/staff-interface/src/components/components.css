@@ -99,6 +99,20 @@ h5 {
   gap: var(--provatia-semantic-space-gap-medium);
 }
 
+/* A field of a number is as wide as its digits, and never less than six. */
+.provatia-field
+  > .provatia-field-control:is([inputmode="numeric"], [inputmode="decimal"]) {
+  align-self: start;
+  min-inline-size: calc(
+    6ch + 2 *
+      (
+        var(--provatia-semantic-space-inset-control-wide) +
+          var(--provatia-semantic-size-border-default)
+      )
+  );
+  field-sizing: content;
+}
+
 /* Announced and not shown, as a label whose place says what it is of. */
 .provatia-visually-hidden {
   position: absolute;

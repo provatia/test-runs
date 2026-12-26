@@ -6,6 +6,7 @@
 import { expect, type Page } from "@playwright/test";
 import type {
   ContentDescription,
+  ExaminationInFull,
   ImportedPackage,
   ObservationCounts,
   ResultOfOneAttempt,
@@ -490,14 +491,15 @@ export function screens(
         answers: {
           [`GET /v1/examinations/${DRAFT.id}`]: {
             ...DRAFT,
-            rooms: OPEN.rooms,
-            room_hours: [
-              {
-                room: "Lab 3",
-                opens_at: "2027-01-12T03:00:00Z",
-                closes_at: "2027-01-12T03:30:00Z",
-              },
-            ],
+            rooms: OPEN.rooms.map((room) =>
+              room.opens_at === undefined
+                ? room
+                : {
+                    ...room,
+                    opens_at: "2027-01-12T03:00:00Z",
+                    closes_at: "2027-01-12T03:30:00Z",
+                  },
+            ),
           },
         },
       },
@@ -517,8 +519,24 @@ export function screens(
     "/examinations/:examination/rooms/:room": {
       room: { at: `${AT.open}/rooms/Lab%203` },
     },
-    "/examinations/:examination/new-room": {
-      "new room": { at: `${AT.open}/new-room` },
+    "/examinations/:examination/room-division": {
+      "candidates divided among rooms": {
+        at: `${AT.draft}/room-division`,
+        answers: {
+          [`GET /v1/examinations/${DRAFT.id}`]: {
+            ...DRAFT,
+            entries: 60,
+            rooms: ["Lab 1", "Lab 2", "Lab 3"].map((name) => ({
+              name,
+              entries: 0,
+              without_attempt: 0,
+            })),
+            without_room: { entries: 60, without_attempt: 60 },
+          } satisfies ExaminationInFull,
+        },
+        // Lab 2 has 15 seats.
+        then: fill(strings.rooms.shareOf("Lab 2"), "15"),
+      },
     },
     "/examinations/:examination/access-codes": {
       "access codes": { at: `${AT.open}/access-codes` },
