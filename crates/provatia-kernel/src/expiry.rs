@@ -29,25 +29,10 @@ pub const EXPIRY_INTERVAL: Duration = Duration::from_mins(30);
 /// holds its locks briefly. Chosen, not measured.
 const MAX_DELETED_AT_ONCE: i32 = 1000;
 
-/// Deletes the operator's expired keys as
-/// `provatia_delete_expired_idempotency_keys` does the tenants', in the one
-/// table of keys that the directory's role deletes from itself.
-const DELETE_OPERATOR_KEYS: &str = "WITH deleted AS (
-     DELETE FROM operator_idempotency_keys
-     WHERE ctid = ANY (ARRAY(
-         SELECT ctid FROM operator_idempotency_keys
-         WHERE created_at < now() - $1
-         ORDER BY created_at LIMIT $2
-         FOR UPDATE SKIP LOCKED
-     ))
-     RETURNING 1
- )
- SELECT count(*) FROM deleted";
-
 /// What a deletion of what has expired deleted.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Expired {
-    /// The idempotency keys of tenants and of the operator.
+    /// The idempotency keys.
     pub idempotency_keys: i64,
     /// The candidate session tokens.
     pub candidate_session_tokens: i64,
@@ -87,14 +72,6 @@ pub(crate) async fn keep_expiring(directory: Arc<Directory>) {
 /// and the rows of the others are deleted.
 pub async fn expire(databases: &Databases) -> Expired {
     let mut expired = Expired::default();
-    let operator_keys = delete_expired(databases.directory(), DELETE_OPERATOR_KEYS, KEY_LIFETIME);
-    match unless_server_gone(operator_keys).await {
-        Ok(keys) => expired.idempotency_keys += keys,
-        Err(error) => log::error(
-            "the operator's expired idempotency keys were not deleted",
-            [("error", json!(log::chain(&error)))],
-        ),
-    }
     for (name, database) in databases.with_names() {
         match unless_server_gone(expire_in(database)).await {
             Ok(of_database) => {
