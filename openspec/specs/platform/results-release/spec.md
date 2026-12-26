@@ -78,6 +78,10 @@ The assessment platform SHALL return to a request with `results:read`, how many 
 - **WHEN** a request counts the release of an examination of 30 completed entries whose results await only their cohort scores
 - **THEN** the counts are 0 to release, 30 left out, and 0 released
 
+#### Scenario: Counted with a result released before its mark
+- **WHEN** a request counts the release of an examination whose results are released `at_completion`, and whose one completed entry, released, awaits a mark
+- **THEN** the counts are 0 to release, 0 left out, and 1 released
+
 ### Requirement: Counting right answers
 Once an examination whose results staff release is closed and none of its attempts is open, and again after each rescoring, the assessment platform SHALL count of each question how many candidates opened it and how many answered it right, which is with the greatest score that the version which scored it declares. It SHALL count each candidate once, by their last completed attempt whose result is not cancelled, and none who is withdrawn.
 
@@ -98,11 +102,15 @@ Once an examination whose results staff release is closed and none of its attemp
 - **THEN** nothing is counted until the assessment platform has learnt that their attempt is completed, and their answers are then among those counted
 
 ### Requirement: Questions without a right answer
-The assessment platform SHALL leave out of the count of right answers a question that is annulled, one of which a person or another program gives the score or a part of it, one that declares no greatest score, one whose options each have points of their own, none of which is wrong, and an item that stands for several questions, each of which has a right answer of its own. An answer whose processing stopped SHALL count for none.
+The assessment platform SHALL leave out of the count of right answers a question that is annulled, one of which a person or another program gives the score or a part of it, one that declares no greatest score above 0, one whose options each have points of their own, none of which is wrong, and an item that stands for several questions, each of which has a right answer of its own. An answer whose processing stopped SHALL count for none.
 
 #### Scenario: Questions of a personality test
 - **WHEN** an examination holds a question whose options give 1 to 5 points, and 100 of its 812 candidates chose the one that gives 5
 - **THEN** the question is not among those least often answered right
+
+#### Scenario: Trial question that counts for nothing
+- **WHEN** an examination holds a question worth 0 points, of which 10 of 40 candidates chose the right option
+- **THEN** the question is not among them, and is not said to be answered right by all 40
 
 #### Scenario: Text of ten gaps
 - **WHEN** an item stands for the ten questions of a text with ten gaps, all of which 3 of 40 candidates filled right
@@ -466,3 +474,7 @@ A cancelled result SHALL never be released, SHALL keep its outcomes with the sta
 #### Scenario: Result cancelled at the end
 - **WHEN** a candidate of the reference simulation of TOEFL iBT reads `READING` 4.5 and `LISTENING` 5.0 at the end of the attempt, and cancels the result
 - **THEN** an administrator reads the result with the status `cancelled` and those outcomes, and the candidate who enters the access code after the close is told that the result was cancelled and reads no outcome
+
+#### Scenario: Second result cancelled
+- **WHEN** a candidate whose first result was kept and released cancels that of a second attempt, and asks for their results and to review each attempt
+- **THEN** the results hold the first alone, which they review, and the review of the second is refused with 404
