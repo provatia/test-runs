@@ -8,6 +8,7 @@ import { takeWholePauses } from "./retries.ts";
 import {
   ATTEMPT,
   FIRST_ITEM,
+  itemRetrievals,
   RESPONSE,
   ScriptedKernel,
   warmUp,
@@ -212,23 +213,26 @@ test("a break taken back that the kernel has started, its answer lost, ends as t
 });
 
 test("an item on its way when the page learns of a break of another page is not shown", async () => {
-  const { kernel, controller } = await openWithBreaks();
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.secondsOfBreaks = 600;
+  const controller = await kernel.open(memoryStore());
   try {
     const held = Promise.withResolvers<undefined>();
     kernel.itemsHeld = held.promise;
-    const moved = controller.navigate({ move: "next" });
-    await expect.poll(() => kernel.movedAs).toHaveLength(1);
+    // Half the time its asset URLs remain valid.
+    await pass(1_800_000);
+    expect(itemRetrievals(kernel)).toBe(2);
     await kernel.fetch(`https://kernel.example/v1/attempts/${ATTEMPT}/break`, {
       method: "POST",
       body: JSON.stringify({ save: "another-page" }),
     });
-    controller.reconnect();
     await firstSnapshot(
       controller,
       ({ breaks }) => breaks?.state === "running",
     );
     held.resolve(undefined);
-    await moved;
+    await pass(0);
     expect(controller.snapshot.item).toBeUndefined();
   } finally {
     controller.close();

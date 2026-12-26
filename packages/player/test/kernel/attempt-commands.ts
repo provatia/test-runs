@@ -148,27 +148,46 @@ async function startScheduledAttempt(
   return { ...started, englishOpensAt };
 }
 
+/** An item that records an answer of 45 seconds without a preparation. */
+const SPOKEN = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="spoken" title="Your town" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>
+  <qti-item-body>
+    <qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="urn:provatia:interaction:recording" data-preparation-seconds="0" data-response-seconds="45">
+      <qti-prompt>Describe your town.</qti-prompt>
+      <qti-interaction-modules><qti-interaction-module id="recording" primary-path="modules/recording"/></qti-interaction-modules>
+      <qti-interaction-markup/>
+    </qti-portable-custom-interaction>
+  </qti-item-body>
+</qti-assessment-item>`;
+
+/** The module {@link SPOKEN} names, which the player never runs. */
+const RECORDING_MODULE = { "modules/recording.js": "" };
+
 /**
- * Starts an attempt of the planets items in a linear part, the first of
- * which has the time limit `limit` of `seconds`.
+ * Starts an attempt of three items in a linear part, the first of which, the
+ * planets item `item-1` or {@link SPOKEN}, has the time limit `limit` of
+ * `seconds`, and two of the planets follow.
  */
 function startTimedQuestion(
   limit: "min-time" | "max-time",
   seconds: number,
+  question: "item-1" | "spoken" = "item-1",
 ): Promise<StartedAttempt> {
-  const identifier = `planets-${limit}-${seconds}`;
+  const identifier = `planets-${question}-${limit}-${seconds}`;
   return startAttemptOf(
     planetsWith(
       identifier,
       `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="${identifier}" title="Planets in a line">
   <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="simultaneous">
     <qti-assessment-section identifier="S1" title="Planets" visible="true">
-      <qti-assessment-item-ref identifier="I1" href="items/item-1.xml"><qti-time-limits ${limit}="${seconds}"/></qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="I1" href="items/${question}.xml"><qti-time-limits ${limit}="${seconds}"/></qti-assessment-item-ref>
       <qti-assessment-item-ref identifier="I2" href="items/item-2.xml"/>
       <qti-assessment-item-ref identifier="I3" href="items/item-3.xml"/>
     </qti-assessment-section>
   </qti-test-part>
 </qti-assessment-test>`,
+      { spoken: SPOKEN },
+      RECORDING_MODULE,
     ),
   );
 }
@@ -327,18 +346,6 @@ const PLAYED_ONCE = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/im
   </qti-item-body>
 </qti-assessment-item>`;
 
-/** An item that records an answer of 45 seconds without a preparation. */
-const SPOKEN = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="spoken" title="Your town" adaptive="false" time-dependent="false">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>
-  <qti-item-body>
-    <qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="urn:provatia:interaction:recording" data-preparation-seconds="0" data-response-seconds="45">
-      <qti-prompt>Describe your town.</qti-prompt>
-      <qti-interaction-modules><qti-interaction-module id="recording" primary-path="modules/recording"/></qti-interaction-modules>
-      <qti-interaction-markup/>
-    </qti-portable-custom-interaction>
-  </qti-item-body>
-</qti-assessment-item>`;
-
 /** The seconds of the recording of {@link PLAYED_ONCE}. */
 const PLAYED_SECONDS = 60;
 
@@ -369,8 +376,7 @@ export function startAttemptWithBreaks(
         "sounds/tone.wav": wave(
           new Uint8Array(PLAYED_SECONDS * SAMPLE_RATE).fill(128),
         ),
-        // The player records itself, and never runs the module.
-        "modules/recording.js": "",
+        ...RECORDING_MODULE,
       },
     ),
     {

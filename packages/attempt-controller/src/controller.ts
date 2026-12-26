@@ -161,13 +161,17 @@ export class AttemptController {
   readonly #listeners = new Set<SnapshotListener>();
   /** Aborted by {@link AttemptController.close}. */
   readonly #closing = new AbortController();
-  readonly #requests = new RepeatedRequests(this.#closing.signal, (outcome) => {
-    this.#update({
-      isConnected: outcome !== "unanswered",
-      isUnavailable: outcome === "unavailable",
-      isTenantSuspended: outcome === "tenant_suspended",
-    });
-  });
+  readonly #requests = new RepeatedRequests(
+    this.#closing.signal,
+    (outcome) => {
+      this.#update({
+        isConnected: outcome !== "unanswered",
+        isUnavailable: outcome === "unavailable",
+        isTenantSuspended: outcome === "tenant_suspended",
+      });
+    },
+    () => this.#countdown.untilNextZero,
+  );
   readonly #countdown = new Countdown(() => this.#update());
   /** The latest revision known of each presented item's session. */
   readonly #revisions = new Map<ItemKey, number>();
@@ -209,8 +213,6 @@ export class AttemptController {
    */
   #breakAskedFor:
     { readonly save: SaveId; readonly isTakenBack: boolean } | undefined;
-  /** Whether {@link AttemptController.reconnect} asks for the state. */
-  #isReturning = false;
 
   private constructor(client: CandidateClient, store: SaveStore) {
     this.#client = client;
@@ -289,6 +291,15 @@ export class AttemptController {
   /** The attempt as it stands. */
   get snapshot(): Snapshot {
     return this.#snapshot;
+  }
+
+  /**
+   * The seconds left now until the first time limit that holds the item on
+   * screen ends, or the delivery does, `Infinity` where neither has an end: a
+   * snapshot has the times as they stood when it was made.
+   */
+  get secondsLeft(): number {
+    return this.#countdown.secondsLeft;
   }
 
   /**
@@ -419,6 +430,7 @@ export class AttemptController {
       bytes = this.#requests.send(
         (signal) => this.#client.file(file, { signal }),
         isRefusedChange,
+        this.#closing.signal,
       );
       this.#files.set(file, bytes);
       bytes.catch(() => this.#files.delete(file));
@@ -635,26 +647,13 @@ export class AttemptController {
   }
 
   /**
-   * Sends again at once what waits to be sent again, and asks where the attempt
-   * stands, as a host does when the device says that it is online, or shows its
-   * page again: the clock the times are counted by may have stood still while
-   * the device slept, and the waiting request tells of no change.
+   * Sends again at once what waits for its pause, or, but for a file, for its
+   * answer, and asks where the attempt stands. A host calls it when the device
+   * says that it is online, or shows its page again: the clock the times are
+   * counted by may have stood still while the device slept.
    */
   reconnect(): void {
     this.#requests.resume();
-    if (!this.#isReturning && this.#snapshot.state !== "completed") {
-      this.#isReturning = true;
-      this.#requests
-        .send(async (signal) => {
-          await this.#adopt(await this.#client.state(undefined, { signal }));
-        }, isRefusedRetrieval)
-        .catch((error: unknown) => {
-          this.#fail(error);
-        })
-        .finally(() => {
-          this.#isReturning = false;
-        });
-    }
   }
 
   /**
@@ -709,7 +708,7 @@ export class AttemptController {
   }
 
   /**
-   * Runs `operation`, given the signal that closing aborts, after the
+   * Runs `operation`, given the signal to send its requests with, after the
    * operations given before it.
    */
   #enqueue(operation: (signal: AbortSignal) => Promise<void>): Promise<void> {
@@ -718,7 +717,7 @@ export class AttemptController {
         throw new ControllerClosedError();
       }
       try {
-        await operation(this.#closing.signal);
+        await operation(this.#requests.resuming);
       } catch (error) {
         throw this.#isClosed() ? new ControllerClosedError() : error;
       }
@@ -799,7 +798,9 @@ export class AttemptController {
                     ? {}
                     : { states: { [response]: state } }),
                 },
-                { signal },
+                // Not the signal of the delivery, which spares a file from
+                // being sent anew as the connection returns.
+                { signal: this.#requests.resuming },
               )
             : this.#client.upload(
                 item,
@@ -1009,17 +1010,25 @@ export class AttemptController {
    * Keeps a waiting request for the attempt's state open until the attempt
    * is completed, and adopts each state the kernel reports. It waits on the
    * version these requests told of last: the answer to a save may tell of a
-   * later one, whose item is still to be retrieved.
+   * later one, whose item is still to be retrieved. After a request that
+   * failed or was given up, one asks without waiting, whose answer tells that
+   * the connection is back, and what time is left.
    */
   async #follow(): Promise<void> {
-    let seen = this.#version;
+    let seen: number | undefined = this.#version;
     try {
       while (this.#snapshot.state !== "completed") {
-        await this.#requests.send(async (signal) => {
-          const status = await this.#client.state(
-            { seen, seconds: MAX_WAIT_SECONDS },
-            { signal },
-          );
+        await this.#requests.send(async () => {
+          // Sent apart from the adoption, which waits for the changes held:
+          // their pauses end with its answer.
+          const status = await this.#requests.send((signal) => {
+            const wait =
+              seen === undefined
+                ? undefined
+                : { seen, seconds: MAX_WAIT_SECONDS };
+            seen = undefined;
+            return this.#client.state(wait, { signal });
+          }, isRefusedRetrieval);
           await this.#adopt(status);
           seen = status.version;
         }, isRefusedRetrieval);
@@ -1060,7 +1069,7 @@ export class AttemptController {
       };
       await (this.#upload === undefined
         ? this.#enqueue(show)
-        : show(this.#closing.signal));
+        : show(this.#requests.resuming));
     } else {
       this.#update(this.#adopted(status));
       if (status.breaks?.current !== undefined) {

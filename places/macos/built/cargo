@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Stands in for Cargo where an earlier run compiled the programs.
+echo "cargo $*: taken from an earlier run" >&2

@@ -72,6 +72,19 @@ test("the time until the delivery's end counts down while the timers stand still
   expect(told).toEqual([1199, 1198]);
 });
 
+test("the seconds left are those until the first of its times ends, to the millisecond between two whole seconds, and without end where it has none", () => {
+  vi.useFakeTimers();
+  const countdown = new Countdown(() => undefined);
+  expect(countdown.secondsLeft).toBe(Infinity);
+  countdown.report(timers(60, 45), 50);
+  countdown.run(true);
+  vi.advanceTimersByTime(400);
+  expect(countdown.secondsLeft).toBe(44.6);
+  countdown.report(timers(60), 50);
+  vi.advanceTimersByTime(400);
+  expect(countdown.secondsLeft).toBe(49.6);
+});
+
 test("a countdown without a delivery's end exposes none", () => {
   const countdown = new Countdown(() => undefined);
   countdown.report(timers(60), undefined);
