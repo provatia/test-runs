@@ -35,7 +35,7 @@ import { isGroupOfOtherRooms } from "./entering.ts";
 import { EachNeeds } from "./needs.tsx";
 import { useOffered } from "./offered.ts";
 import { SavedForm } from "./saved-form.tsx";
-import { groupsOf, Sentence, type Takers } from "./sentence.tsx";
+import { GROUPS_NAMED, groupsOf, Sentence, type Takers } from "./sentence.tsx";
 import { SettingsFields } from "./settings/fields.tsx";
 import { usePermitted } from "./settings/group.tsx";
 import { LostWithTest, OfferFields, TitleField } from "./settings/offer.tsx";
@@ -105,14 +105,17 @@ const TITLE_LENGTH = 200;
 
 /**
  * The title of `entered` where none is written: that of its test, with the
- * names of its groups where they fit.
+ * names of its groups where they are few and fit.
  */
 function usualTitleOf({ test, takers }: EnteredExamination): string {
   const title = test?.title ?? "";
-  const whole = [title, ...groupsOf(takers).map(({ name }) => name)]
+  const groups = groupsOf(takers);
+  const whole = [title, ...groups.map(({ name }) => name)]
     .filter((part) => part !== "")
     .join(", ");
-  return whole.length > TITLE_LENGTH ? title : whole;
+  return groups.length > GROUPS_NAMED || whole.length > TITLE_LENGTH
+    ? title
+    : whole;
 }
 
 /** How an examination is saved. */

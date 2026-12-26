@@ -27,6 +27,7 @@ import {
 import { ConfirmedButton } from "../../../forms/confirmed-button.tsx";
 import { useDraft } from "../../../forms/drafts.tsx";
 import { Form } from "../../../forms/form.tsx";
+import { byName } from "../../../language/by-name.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
@@ -152,7 +153,9 @@ function RoomForm({
     // What is entered of a new room would replace what another has.
     const isTaken =
       name === undefined &&
-      roomsOf(examination, members).some((each) => each.name === room);
+      roomsOf(examination, members, language).some(
+        (each) => each.name === room,
+      );
     const hasHours = opens !== "" || closes !== "";
     // Nothing holds a room but its hours, its staff, and its candidates.
     const isNameAlone = name === undefined && !hasHours && staff.length === 0;
@@ -310,7 +313,7 @@ function UnusedRoom({
   const say = useToast();
   const moving = useOperation();
   // Nobody could enter in a room that is over.
-  const others = roomsOf(examination, []).filter(
+  const others = roomsOf(examination, [], language).filter(
     (room) => room.name !== name && Date.parse(room.closes_at) > Date.now(),
   );
   const [chosen, setChosen] = useState("");
@@ -435,7 +438,11 @@ export function RoomScreen({
         examination={examination}
         read={{ tag, renew }}
         name={name}
-        members={members.entries}
+        members={byName(
+          members.entries,
+          (member) => staffMemberName(member, strings),
+          language,
+        )}
         onHoursChanged={() => {
           if (candidates > 0 && examination.state === "published") {
             setCameAt((before) => before ?? shownClock(opens, language));

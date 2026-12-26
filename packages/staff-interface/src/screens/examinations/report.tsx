@@ -12,6 +12,7 @@ import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
 import { Button, Row, Rows, Table } from "../../components/index.ts";
+import { byName } from "../../language/by-name.ts";
 import { useLanguage } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
@@ -142,9 +143,10 @@ export function ReportScreen({
     ]),
   );
   // The numbers of entries, in whose order the report comes, are random.
-  const { compare } = new Intl.Collator(language, { numeric: true });
-  const everyone = attendance.toSorted((one, other) =>
-    compare(names.get(one.entry) ?? "", names.get(other.entry) ?? ""),
+  const everyone = byName(
+    attendance,
+    ({ entry }) => names.get(entry) ?? "",
+    language,
   );
   // Who was withdrawn before they began neither took it nor missed it.
   const expected = everyone.filter(
