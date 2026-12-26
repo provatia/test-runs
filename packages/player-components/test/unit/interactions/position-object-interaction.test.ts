@@ -1,3 +1,4 @@
+import { chromiumProtocol } from "@provatia/browser-testing/chromium-protocol";
 import {
   drag,
   MODALITIES,
@@ -5,9 +6,10 @@ import {
   tapAt,
 } from "@provatia/player-testing/modalities";
 import { expect, test } from "vitest";
-import { cdp, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
+import { toWholePixel } from "../../mouse.ts";
 import {
   bodyRoot,
   placeInteraction,
@@ -52,6 +54,7 @@ async function placeStage(markup: string, shown?: Placement) {
     }
     return found;
   };
+  toWholePixel(placed.component, part(".overlay"));
   /**
    * Drags the object, grabbed at `grab` of its image in CSS pixels, to
    * `target` of the overlay.
@@ -67,11 +70,12 @@ async function placeStage(markup: string, shown?: Placement) {
     const tray = part(".object");
     const box = image.getBoundingClientRect();
     const padding = tray.getBoundingClientRect();
-    // Playwright places the pointer from the corner of the padding box.
+    // Playwright places the pointer from the corner of the padding box, and
+    // WebKit tells of it in whole pixels.
     await userEvent.dragAndDrop(tray, part(".overlay"), {
       sourcePosition: {
-        x: box.left - padding.left - tray.clientLeft + grab.x,
-        y: box.top - padding.top - tray.clientTop + grab.y,
+        x: Math.round(box.left + grab.x) - padding.left - tray.clientLeft,
+        y: Math.round(box.top + grab.y) - padding.top - tray.clientTop,
       },
       targetPosition: target,
     });
@@ -119,6 +123,20 @@ test("an object dropped on an image with a margin of its own records the point o
   expect([x - (image?.x ?? 0), y - (image?.y ?? 0)]).toEqual([80, 80]);
 });
 
+/** player/rendering#Object whose picture is drawn in a part of its box */
+test("an object that a stylesheet draws at one end of its box records the point under the centre that is seen", async () => {
+  const { item, component, dragObject, reported } = await placeStage(landing());
+  const style = document.createElement("style");
+  style.textContent =
+    "img[alt='A rover'] { width: 80px; height: 40px; object-fit: contain; object-position: left; }";
+  bodyRoot(item).prepend(style);
+  await expect
+    .poll(() => component.querySelector("img[alt='A rover']")?.clientWidth)
+    .toBe(80);
+  await dragObject({ x: 20, y: 20 }, { x: 100, y: 100 });
+  expect(reported.get("RESPONSE")).toEqual({ base: { point: [100, 100] } });
+});
+
 test("an object grabbed near its corner and dropped records the point of the stage under its centre, not under the pointer", async () => {
   const { dragObject, reported } = await placeStage(landing());
   await dragObject({ x: 5, y: 5 }, { x: 100, y: 100 });
@@ -136,7 +154,7 @@ test("an object dragged as its item leaves the page, as at a break, is on the st
     type: "mousePressed" | "mouseMoved" | "mouseReleased",
     box: DOMRect,
   ) =>
-    cdp().send("Input.dispatchMouseEvent", {
+    chromiumProtocol().send("Input.dispatchMouseEvent", {
       type,
       x: box.x + 20,
       y: box.y + 20,

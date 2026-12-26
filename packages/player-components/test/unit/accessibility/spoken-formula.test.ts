@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
 
-import { spokenIn } from "../../../src/accessibility/spoken-formula.ts";
+import {
+  spokenIn,
+  withNamedLetters,
+} from "../../../src/accessibility/spoken-formula.ts";
 import { textAlternativeOf } from "../../../src/interactions/text-alternative.ts";
 
 /** `content`, of HTML or MathML, as read-aloud says it in `language`. */
@@ -9,11 +12,12 @@ function said(content: string, language: string): string {
     "<math>",
     '<math xmlns="http://www.w3.org/1998/Math/MathML">',
   );
-  return textAlternativeOf(
+  const text = textAlternativeOf(
     new DOMParser().parseFromString(`<p>${markup}</p>`, "application/xml")
       .documentElement,
     spokenIn(language),
   );
+  return withNamedLetters(text, language);
 }
 
 const HALF = "<mfrac><mn>1</mn><mn>2</mn></mfrac>";
@@ -99,7 +103,22 @@ test.each([
   ],
   ["<math><msup><mn>30</mn><mo>∘</mo></msup></math>", "30°", "30°"],
   ["<math><mi>f</mi><mo>∘</mo><mi>g</mi></math>", "f ∘ g", "f ∘ g"],
-  ["<math><mi>𝐯</mi><mo>∈</mo><mi>ℝ</mi></math>", "v∈R", "v∈R"],
+  [
+    "<math><mi>𝐯</mi><mo>∈</mo><mi>ℝ</mi></math>",
+    "bold v∈double struck R",
+    "v tebal∈struck ganda R",
+  ],
+  [
+    "<math><mn>2</mn><msup><mi>𝐯</mi><mn>2</mn></msup></math>",
+    "2 bold v to the power of 2",
+    "2 v tebal pangkat 2",
+  ],
+  [
+    "𝐅𝟏, ℒ, 𝓛, 𝔤, 𝖌𝐯",
+    "bold F1, script L, bold script L, fraktur g, bold fraktur g bold v",
+    "F1 tebal, aksara L, aksara L tebal, fraktur g, fraktur g tebal v tebal",
+  ],
+  ["𝑥, 𝗑, and ℓ™", "x, x, and l™", "x, x, and l™"],
   ["and/or (a)", "and/or (a)", "and/or (a)"],
 ])("%s", (content, english, indonesian) => {
   expect.soft(said(content, "en-GB")).toBe(english);

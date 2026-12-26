@@ -1,9 +1,10 @@
 // The host loads the stylesheet of the tokens, which sizes the components.
 import "@provatia/tokens/tokens.css";
 
+import { chromiumProtocol } from "@provatia/browser-testing/chromium-protocol";
 import { ignorePresses, ignoreSecondPress } from "@provatia/tokens/presses";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { cdp, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { partOf, placeInteraction } from "../../placed-item.ts";
@@ -37,7 +38,7 @@ async function press(
   at: { x: number; y: number },
   count: number,
 ): Promise<void> {
-  const session = cdp();
+  const session = chromiumProtocol();
   if (hand === "mouse") {
     for (const type of ["mousePressed", "mouseReleased"] as const) {
       await session.send("Input.dispatchMouseEvent", {

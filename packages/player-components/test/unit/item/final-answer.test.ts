@@ -72,6 +72,28 @@ async function placeFinal(
   return { item, component, given, inputs, notice, confirmation };
 }
 
+/** player/accessibility#Final answer that differs by the alphabet of a letter */
+test("the confirmation names an option of one letter by its alphabet", async () => {
+  const [plain, bold] = ["", ' mathvariant="bold"'].map(
+    (variant) =>
+      `<math xmlns="http://www.w3.org/1998/Math/MathML"><mi${variant}>v</mi></math>`,
+  );
+  const { inputs, confirmation } = await placeFinal(
+    "interacting",
+    QUESTION.replace(">A<", `>${plain ?? ""}<`).replace(
+      ">B<",
+      `>${bold ?? ""}<`,
+    ),
+  );
+  await expect.poll(() => inputs()[1]?.ariaLabel).toBe("bold v");
+  for (const [index, name] of ["v", "bold v"].entries()) {
+    inputs()[index]?.click();
+    await expect
+      .poll(() => confirmation()?.textContent.trim())
+      .toBe(`Confirm “${name}” as your final answer`);
+  }
+});
+
 /** player/shell#Choice confirmed by the keyboard */
 test("an option chosen by the arrow keys is given once, after the candidate confirms it, and the others are unavailable", async () => {
   const placed = await placeFinal();

@@ -1,8 +1,10 @@
+import { focusedElement } from "@provatia/browser-testing/shadow-roots";
 import { activate, MODALITIES } from "@provatia/player-testing/modalities";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
+import { accessibleNodes } from "../../accessibility-tree.ts";
 import { placeInteraction, type Placement } from "../../placed-item.ts";
 
 /** What the interactions of these tests differ in. */
@@ -12,14 +14,17 @@ interface Maxima {
   /** The `match-max` of each source, and of each target. */
   readonly source: number;
   readonly target: number;
+  /** The words of a third answer, `OPEN`, if there is one. */
+  readonly third?: string;
 }
 
-/** A match interaction of two statements, `S1` and `S2`, and two answers. */
+/** A match interaction of two statements, `S1` and `S2`, and their answers. */
 function statements({
   cardinality = "multiple",
   maxAssociations,
   source,
   target,
+  third,
 }: Maxima): string {
   const choices = (texts: Readonly<Record<string, string>>, most: number) =>
     `<qti-simple-match-set>${Object.entries(texts)
@@ -29,7 +34,7 @@ function statements({
       )
       .join("")}</qti-simple-match-set>`;
   return itemMarkup(
-    `<qti-match-interaction response-identifier="RESPONSE" max-associations="${String(maxAssociations)}"><qti-prompt>Judge each statement.</qti-prompt>${choices({ S1: "Mars has two moons", S2: "Mars has rings" }, source)}${choices({ TRUE: "True", FALSE: "False" }, target)}</qti-match-interaction>`,
+    `<qti-match-interaction response-identifier="RESPONSE" max-associations="${String(maxAssociations)}"><qti-prompt>Judge each statement.</qti-prompt>${choices({ S1: "Mars has two moons", S2: "Mars has rings" }, source)}${choices({ TRUE: "True", FALSE: "False", ...(third === undefined ? {} : { OPEN: third }) }, target)}</qti-match-interaction>`,
     `<qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="directedPair"/>`,
   );
 }
@@ -216,3 +221,37 @@ test.each([
     expect(reported).toEqual(new Map());
   },
 );
+
+/** player/accessibility#Arrow keys from right to left */
+test("from right to left, the arrow keys to the sides move to the radio button on that side", async () => {
+  // Of two, either arrow leads to the other.
+  const { control } = await placeRows(
+    statements({ maxAssociations: 2, source: 1, target: 2, third: "Open" })
+      .replace("<qti-match-interaction", '<div dir="rtl">$&')
+      .replace("</qti-match-interaction>", "$&</div>"),
+  );
+  const [first, second] = [control("S1 TRUE"), control("S1 FALSE")];
+  expect(second.getBoundingClientRect().right).toBeLessThan(
+    first.getBoundingClientRect().left,
+  );
+  first.focus();
+  await userEvent.keyboard("{ArrowLeft}");
+  expect(focusedElement()).toBe(second);
+  await userEvent.keyboard("{ArrowRight}");
+  expect(focusedElement()).toBe(first);
+});
+
+/** player/accessibility#Alternative text and labels from content */
+test("a source whose author gives it a label is named by it, and another by its words", async () => {
+  await placeRows(
+    TABLE.replace(
+      'identifier="S1"',
+      'identifier="S1" aria-label="Mars, two moons"',
+    ),
+  );
+  expect(
+    (await accessibleNodes())
+      .filter(({ role }) => role === "radiogroup")
+      .map(({ name }) => name),
+  ).toEqual(["Mars, two moons", "Mars has rings"]);
+});

@@ -1,7 +1,8 @@
+import { chromiumProtocol } from "@provatia/browser-testing/chromium-protocol";
 import type { QtiValue, ResponseId } from "@provatia/kernel-client";
 import { MODALITIES, typeInto } from "@provatia/player-testing/modalities";
 import { expect, test } from "vitest";
-import { cdp, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { ResponseChangedEvent } from "../../../src/index.ts";
@@ -164,7 +165,7 @@ test("the keyboard of a phone is asked to capitalise nothing by itself", async (
       single("string"),
     ),
   );
-  expect(field.autocapitalize).toBe("none");
+  expect(field.getAttribute("autocapitalize")).toBe("off");
 });
 
 test("a number typed is recorded for a numeric response, and the text as typed for the response string-identifier names", async () => {
@@ -238,12 +239,12 @@ test("read-only, the field is readonly and takes no text typed with the pointer,
   field.focus();
   expect(component.shadowRoot?.activeElement).toBe(field);
   // An input method composes text through events a page cannot cancel.
-  await cdp().send("Input.imeSetComposition", {
+  await chromiumProtocol().send("Input.imeSetComposition", {
     text: "山",
     selectionStart: 1,
     selectionEnd: 1,
   });
-  await cdp().send("Input.insertText", { text: "山" });
+  await chromiumProtocol().send("Input.insertText", { text: "山" });
   expect(field.value).toBe("Olympus Mons");
   expect(component.response).toEqual(responses.RESPONSE);
   expect(reported).toEqual(new Map());
@@ -657,7 +658,7 @@ test("the number of characters stands in the place of dashes that have no room, 
 });
 
 test("in forced colours a field with dashes has one frame", async () => {
-  await cdp().send("Emulation.setEmulatedMedia", {
+  await chromiumProtocol().send("Emulation.setEmulatedMedia", {
     features: [{ name: "forced-colors", value: "active" }],
   });
   try {
@@ -669,6 +670,8 @@ test("in forced colours a field with dashes has one frame", async () => {
     expect(getComputedStyle(field).borderStyle).toBe("solid");
     expect(getComputedStyle(dashes).borderStyle).toBe("none");
   } finally {
-    await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    await chromiumProtocol().send("Emulation.setEmulatedMedia", {
+      features: [],
+    });
   }
 });

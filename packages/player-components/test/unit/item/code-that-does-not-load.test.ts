@@ -6,7 +6,7 @@
 import type { HighlightId } from "@provatia/attempt-controller";
 import { nextEvent } from "@provatia/browser-testing/events";
 import { findThroughShadowRoots } from "@provatia/browser-testing/shadow-roots";
-import type { ItemKey } from "@provatia/kernel-client";
+import type { ItemKey, ResponseId } from "@provatia/kernel-client";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -24,6 +24,7 @@ import { ENGLISH, INDONESIAN } from "../../../src/locales/index.ts";
 import { withoutFile } from "../../blocked-files.ts";
 import { bodyRoot, placeInPage, placeItem } from "../../placed-item.ts";
 import { silence } from "../../silence.ts";
+import { standInImages } from "../../stand-in-images.ts";
 
 test("the highlights whose words did not load are drawn once they do, by the same code", async () => {
   const unblock = await withoutFile("/locales/highlights-english");
@@ -199,6 +200,34 @@ test("the control that starts a recording in a prompt is told each time it does 
     )
     .toBe(ENGLISH.strings.media.play);
   expect(told).toHaveLength(2);
+});
+
+/** player/rendering#Question whose code does not load */
+test("a formula put on a picture stands as … until the code that writes it can be loaded, which the item tells", async () => {
+  const unblock = await withoutFile("/src/interactions/formula-names");
+  const item = placeItem(
+    itemMarkup(
+      '<qti-graphic-gap-match-interaction response-identifier="RESPONSE"><img src="/map.svg" alt="A map of Mars" width="400" height="300"/><qti-gap-text identifier="HALF" match-max="1"><math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mn>1</mn><mn>2</mn></mfrac></math></qti-gap-text><qti-associable-hotspot identifier="H" shape="rect" coords="0,0,400,300" match-max="1"/></qti-graphic-gap-match-interaction>',
+      '<qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"/>',
+    ),
+  );
+  item.responses = {
+    ["RESPONSE" as ResponseId]: { list: { directedPair: [["HALF", "H"]] } },
+  };
+  await expect.poll(() => notice(item)?.role).toBe("alert");
+  const component = bodyRoot(item).querySelector(
+    "provatia-graphic-gap-match-interaction",
+  );
+  if (component === null) {
+    throw new Error("the item shows no graphic gap match interaction");
+  }
+  await standInImages(component);
+  const held = () =>
+    component.shadowRoot?.querySelector(".held text")?.textContent;
+  await expect.poll(held).toBe("…");
+  await unblock();
+  item.loadAgain();
+  await expect.poll(held).toBe("1/2");
 });
 
 /** player/rendering#Question whose code does not load */
