@@ -45,6 +45,7 @@ import {
   answeredItems,
   chosenLabels,
   isAllSaved,
+  isHandedIn,
   isPassedOver,
   isUnanswered,
   questionsAnswered,
@@ -1319,6 +1320,10 @@ export class ProvatiaPlayer extends LitElement {
       await this.#focusMoved();
     } else if (isValid) {
       await submission();
+      if (isHandedIn(controller.snapshot)) {
+        // The question has gone, and the control pressed in it.
+        await this.#focusMoved();
+      }
     } else {
       await this.#showItem();
     }
@@ -1364,16 +1369,23 @@ export class ProvatiaPlayer extends LitElement {
     }
   }
 
-  /** What stands in the place of the item while one is still to come. */
+  /**
+   * What stands in the place of the item while one is still to come, and of
+   * one that may not be reviewed.
+   */
   #state(snapshot: Snapshot | undefined, locale: Locale) {
-    const { noAttempt, opening, awaitingStage } = locale.strings.player;
+    const { noAttempt, opening, awaitingStage, handedIn } =
+      locale.strings.player;
     if (!this.baseUrl || !this.token) {
       return noAttempt;
     }
     if (this.#opening === "slow") {
       return opening;
     }
-    return snapshot?.isAwaitingStage === true ? awaitingStage : nothing;
+    if (snapshot?.isAwaitingStage === true) {
+      return awaitingStage;
+    }
+    return isHandedIn(snapshot) && !this.#isAway ? handedIn : nothing;
   }
 
   /**
@@ -1424,6 +1436,7 @@ export class ProvatiaPlayer extends LitElement {
       without_interaction: withoutInteraction = [],
       titles,
     } = item?.moves ?? {};
+    const lastNumber = item?.test_part_last_number;
     const answered = snapshot === undefined ? [] : answeredItems(snapshot);
     const questions =
       snapshot === undefined ? undefined : questionsAnswered(snapshot);
@@ -1434,6 +1447,7 @@ export class ProvatiaPlayer extends LitElement {
         .answered=${answered}
         .questions=${questions}
         .endWaits=${item?.end_waits_for_answers ?? false}
+        .questionsFollow=${item !== undefined && lastNumber === undefined}
         .unanswered=${snapshot !== undefined && isUnanswered(snapshot)}
         .flagged=${this.#flagged}
         .position=${item?.item}
@@ -1442,13 +1456,13 @@ export class ProvatiaPlayer extends LitElement {
       ></provatia-answer-check>`;
     const numbers = item === undefined ? undefined : numbersOf(item);
     const title = item === undefined ? undefined : titles?.[item.item];
-    const lastNumber = item?.test_part_last_number;
     const noteSlot = (event: Event) => {
       this.#noteSlot(event.target as HTMLSlotElement);
     };
     // The page before the end has nothing to highlight, nor most supports
     // anything to change there, as where no question is shown.
-    const isQuestionShown = item !== undefined && this.#checking === undefined;
+    const isQuestionShown =
+      item?.markup !== undefined && this.#checking === undefined;
     const breaks = item === undefined ? undefined : snapshot?.breaks;
     const supports = this.#supports?.active ?? this.#given;
     // None on a break: "Display", left open in what is hidden, would keep

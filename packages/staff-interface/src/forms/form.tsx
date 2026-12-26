@@ -25,37 +25,34 @@ import { useStrings } from "../locales/localization.tsx";
  * the same. Once changed it stays as entered, and so does each member of an
  * object by itself, while the others follow what is read
  * (`specs/platform/staff-interface/actions` "A colleague's change first").
- * Gives the value, what sets it, and what its field says while it would
- * replace what was changed there meanwhile, in the words of `shown`, or of the
- * value itself where that is a text.
+ * Gives the value, what sets it, and the JSON pointers of what was changed
+ * there meanwhile too.
  */
-export function useEntered<Value>(
+function useRebased<Value>(
   held: Value,
-  shown?: (held: Value) => string,
-): readonly [Value, Dispatch<SetStateAction<Value>>, string | undefined] {
-  const { changedMeanwhile } = useStrings();
+): readonly [Value, Dispatch<SetStateAction<Value>>, readonly string[]] {
   const [entered, setEntered] = useState({
     held,
     value: held,
-    isDisputed: false,
+    changed: [] as readonly string[],
   });
   let current = entered;
   if (!isSame(entered.held, held)) {
     const value = rebased(entered.value, entered.held, held);
     current = isStored(held, value)
-      ? { held, value: held, isDisputed: false }
+      ? { held, value: held, changed: [] }
       : {
           held,
           value,
-          isDisputed:
-            entered.isDisputed ||
-            disputed(entered.value, entered.held, held).length > 0,
+          changed: [
+            ...entered.changed,
+            ...disputed(entered.value, entered.held, held),
+          ],
         };
     setEntered(current);
   }
-  const { value, isDisputed } = current;
   return [
-    value,
+    current.value,
     (given) => {
       setEntered((before) => ({
         ...before,
@@ -65,11 +62,58 @@ export function useEntered<Value>(
             : given,
       }));
     },
-    isDisputed && !isStored(held, value)
+    current.changed,
+  ];
+}
+
+/**
+ * A value entered over `held`, as {@link useRebased} has it, with what its
+ * field says while it would replace what was changed there meanwhile, in the
+ * words of `shown`, or of the value itself where that is a text.
+ */
+export function useEntered<Value>(
+  held: Value,
+  shown?: (held: Value) => string,
+): readonly [Value, Dispatch<SetStateAction<Value>>, string | undefined] {
+  const { changedMeanwhile } = useStrings();
+  const [value, setValue, changed] = useRebased(held);
+  return [
+    value,
+    setValue,
+    changed.length > 0 && !isStored(held, value)
       ? changedMeanwhile(
           shown?.(held) ?? (typeof held === "string" ? held : undefined),
         )
       : undefined,
+  ];
+}
+
+/** Texts by the name of the field that each is entered in. */
+type Texts = Readonly<Record<string, string>>;
+
+/**
+ * The texts of several fields entered over `held`, as {@link useRebased} has
+ * them, with what each says while it would replace what was changed there
+ * meanwhile, by its name.
+ */
+export function useEnteredTexts(
+  held: Texts,
+): readonly [
+  Texts,
+  Dispatch<SetStateAction<Texts>>,
+  Readonly<Partial<Record<string, string>>>,
+] {
+  const { changedMeanwhile } = useStrings();
+  const [texts, setTexts, changed] = useRebased(held);
+  return [
+    texts,
+    setTexts,
+    Object.fromEntries(
+      changed
+        .map((pointer) => pointer.slice(1))
+        .filter((name) => !isStored(held[name], texts[name]))
+        .map((name) => [name, changedMeanwhile(held[name] ?? "")]),
+    ),
   ];
 }
 
@@ -136,7 +180,21 @@ export function useRemoval<Element extends HTMLElement>(): readonly [
   ];
 }
 
-/** A form. */
+/**
+ * Gives the focus to the first field of `form` that holds what does not count,
+ * and opens the popover that hides it; says whether there is one.
+ */
+function showUncounted(form: HTMLFormElement): boolean {
+  const field = form.querySelector<HTMLElement>("[data-uncounted] input");
+  field?.closest<HTMLElement>("[popover]")?.togglePopover(true);
+  field?.focus();
+  return field !== null;
+}
+
+/**
+ * A form. It is not sent while a field marked `data-uncounted` in it holds
+ * what does not count, since another value would be sent in its place.
+ */
 export function Form({
   operation,
   missing,
@@ -175,7 +233,9 @@ export function Form({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit();
+        if (!showUncounted(event.currentTarget)) {
+          onSubmit();
+        }
       }}
     >
       <RefusalNotice

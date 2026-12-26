@@ -1,14 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
+import { Button } from "../src/components/button.tsx";
 import { Portrait } from "../src/components/portrait.tsx";
 import { FACE, RightToLeftFrame } from "./support.tsx";
 
 /** Why a portrait lacks the states of a control. */
-const NO_CONTROL = "A portrait is a picture, and takes no action.";
+const NO_CONTROL =
+  "A portrait is a picture, and the button in its frame has its own states.";
 
 /**
  * `Portrait` is a person's photo beside their name, in a frame that keeps
- * its place while the photo loads and says so where there is none.
+ * its place while the photo loads and says so where there is none, or where
+ * there is one that did not load.
  */
 const META: Meta<typeof Portrait> = {
   title: "Controls/Portrait",
@@ -38,6 +41,15 @@ export const Default: Story = {};
 /** Where there is no photo at the address, as the API answers with 404. */
 export const Missing: Story = {
   args: { src: "data:image/png;base64," },
+};
+
+/** Where a photo is held that did not load, as when the platform is busy. */
+export const NotLoaded: Story = {
+  args: {
+    src: undefined,
+    missingText: "Photo not loaded",
+    retry: <Button variant="text">Try again</Button>,
+  },
 };
 
 /** A portrait in a page laid out from right to left. */
