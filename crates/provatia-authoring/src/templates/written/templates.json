@@ -29,7 +29,10 @@
               "choice"
             ],
             "points": 150.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
           },
           {
             "qti_identifier": "TIU",
@@ -39,7 +42,10 @@
               "choice"
             ],
             "points": 175.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
           },
           {
             "qti_identifier": "TKP",
@@ -49,7 +55,10 @@
               "choice"
             ],
             "points": 225.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 1.0,
+              "most": 5.0
+            }
           }
         ]
       }
@@ -87,7 +96,10 @@
               "choice"
             ],
             "points": 500.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
           }
         ]
       }
@@ -125,7 +137,10 @@
               "choice"
             ],
             "points": 500.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
           }
         ]
       },
@@ -141,7 +156,10 @@
               "choice"
             ],
             "points": 50.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 1.0,
+              "most": 5.0
+            }
           }
         ]
       }
@@ -182,7 +200,10 @@
               "choice"
             ],
             "points": 450.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
           },
           {
             "qti_identifier": "MANAJERIAL",
@@ -192,7 +213,10 @@
               "choice"
             ],
             "points": 100.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 1.0,
+              "most": 4.0
+            }
           },
           {
             "qti_identifier": "SOSIAL_KULTURAL",
@@ -202,7 +226,10 @@
               "choice"
             ],
             "points": 80.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 1.0,
+              "most": 4.0
+            }
           }
         ]
       },
@@ -218,7 +245,10 @@
               "choice"
             ],
             "points": 40.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 1.0,
+              "most": 4.0
+            }
           }
         ]
       }
@@ -255,7 +285,10 @@
               "choice"
             ],
             "points": 150.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
           },
           {
             "qti_identifier": "TIU",
@@ -265,7 +298,10 @@
               "choice"
             ],
             "points": 175.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
           },
           {
             "qti_identifier": "TKP",
@@ -275,7 +311,10 @@
               "choice"
             ],
             "points": 225.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 1.0,
+              "most": 5.0
+            }
           }
         ]
       },
@@ -291,7 +330,10 @@
               "choice"
             ],
             "points": 5.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "NUMERIK",
@@ -301,7 +343,10 @@
               "choice"
             ],
             "points": 5.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "FIGURAL",
@@ -311,7 +356,10 @@
               "choice"
             ],
             "points": 5.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "STRUCTURE",
@@ -321,7 +369,10 @@
               "choice"
             ],
             "points": 5.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "READING",
@@ -331,7 +382,10 @@
               "choice"
             ],
             "points": 5.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "PSIKOLOGI",
@@ -341,7 +395,10 @@
               "choice"
             ],
             "points": 25.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 1.0,
+              "most": 5.0
+            }
           }
         ]
       }
@@ -385,7 +442,10 @@
               "typed"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "PU-DEDUKTIF",
@@ -398,7 +458,10 @@
               "typed"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "PU-KUANTITATIF",
@@ -411,7 +474,10 @@
               "typed"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -429,7 +495,10 @@
               "typed"
             ],
             "points": 20.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -447,7 +516,10 @@
               "typed"
             ],
             "points": 20.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -465,7 +537,10 @@
               "typed"
             ],
             "points": 20.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -483,7 +558,10 @@
               "typed"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -501,7 +579,10 @@
               "typed"
             ],
             "points": 20.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -519,7 +600,10 @@
               "typed"
             ],
             "points": 20.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -619,7 +703,10 @@
               "choice"
             ],
             "points": 160.0,
-            "wrong_costs": 1.0
+            "answer_points": {
+              "least": -1.0,
+              "most": 4.0
+            }
           }
         ]
       },
@@ -635,7 +722,10 @@
               "choice"
             ],
             "points": 140.0,
-            "wrong_costs": 1.0
+            "answer_points": {
+              "least": -1.0,
+              "most": 4.0
+            }
           }
         ]
       },
@@ -651,7 +741,10 @@
               "choice"
             ],
             "points": 100.0,
-            "wrong_costs": 1.0
+            "answer_points": {
+              "least": -1.0,
+              "most": 4.0
+            }
           }
         ]
       },
@@ -667,7 +760,10 @@
               "choice"
             ],
             "points": 40.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -683,7 +779,10 @@
               "choice"
             ],
             "points": 50.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -727,7 +826,10 @@
               "choice"
             ],
             "points": 23.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -740,7 +842,10 @@
             "question_count": 0,
             "question_kinds": [],
             "points": 0.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 0.0
+            }
           }
         ]
       },
@@ -756,7 +861,10 @@
               "choice"
             ],
             "points": 25.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -769,7 +877,10 @@
             "question_count": 0,
             "question_kinds": [],
             "points": 0.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 0.0
+            }
           }
         ]
       },
@@ -785,7 +896,10 @@
               "choice"
             ],
             "points": 12.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -831,7 +945,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -848,7 +965,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -865,7 +985,10 @@
               "statements"
             ],
             "points": 25.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -938,7 +1061,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -955,7 +1081,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1000,7 +1129,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1051,7 +1183,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1102,7 +1237,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1153,7 +1291,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1204,7 +1345,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1255,7 +1399,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1306,7 +1453,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1357,7 +1507,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1408,7 +1561,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1459,7 +1615,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1510,7 +1669,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1561,7 +1723,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1612,7 +1777,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1663,7 +1831,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1714,7 +1885,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1765,7 +1939,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1816,7 +1993,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1867,7 +2047,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1918,7 +2101,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -1969,7 +2155,10 @@
               "statements"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -2017,7 +2206,10 @@
               "typed"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "LISTENING2",
@@ -2028,7 +2220,10 @@
               "statements"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "LISTENING3",
@@ -2039,7 +2234,10 @@
               "statements"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "LISTENING4",
@@ -2049,7 +2247,10 @@
               "typed"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -2068,7 +2269,10 @@
               "statements"
             ],
             "points": 40.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -2084,7 +2288,10 @@
               "essay"
             ],
             "points": 27.0,
-            "wrong_costs": 0.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 9.0
+            },
             "places": [
               {
                 "points": 9.0,
@@ -2137,7 +2344,10 @@
               "typed"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "LISTENING2",
@@ -2148,7 +2358,10 @@
               "statements"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "LISTENING3",
@@ -2159,7 +2372,10 @@
               "statements"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "LISTENING4",
@@ -2169,7 +2385,10 @@
               "typed"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -2188,7 +2407,10 @@
               "gaps"
             ],
             "points": 40.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -2204,7 +2426,10 @@
               "essay"
             ],
             "points": 27.0,
-            "wrong_costs": 0.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 9.0
+            },
             "places": [
               {
                 "points": 9.0,
@@ -2260,7 +2485,10 @@
               "choice"
             ],
             "points": 20.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -2277,7 +2505,10 @@
               "choice"
             ],
             "points": 15.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -2294,7 +2525,10 @@
               "choice"
             ],
             "points": 15.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -2310,7 +2544,10 @@
               "choice"
             ],
             "points": 20.0,
-            "wrong_costs": 0.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            },
             "places": [
               {
                 "points": 1.0,
@@ -2428,7 +2665,10 @@
               "choice"
             ],
             "points": 15.0,
-            "wrong_costs": 0.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            },
             "places": [
               {
                 "points": 1.0,
@@ -2521,7 +2761,10 @@
               "choice"
             ],
             "points": 15.0,
-            "wrong_costs": 0.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            },
             "places": [
               {
                 "points": 1.0,
@@ -2615,7 +2858,10 @@
               "gaps"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "EMAIL",
@@ -2626,7 +2872,10 @@
               "essay"
             ],
             "points": 5.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
           },
           {
             "qti_identifier": "DISCUSSION",
@@ -2637,7 +2886,10 @@
               "essay"
             ],
             "points": 5.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
           }
         ]
       },
@@ -2653,7 +2905,10 @@
               "spoken"
             ],
             "points": 35.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
           },
           {
             "qti_identifier": "INTERVIEW",
@@ -2663,7 +2918,10 @@
               "spoken"
             ],
             "points": 20.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
           }
         ]
       }
@@ -2710,7 +2968,10 @@
               "choice"
             ],
             "points": 50.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -2727,7 +2988,10 @@
               "words"
             ],
             "points": 40.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -2743,7 +3007,10 @@
               "choice"
             ],
             "points": 50.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -2789,7 +3056,10 @@
               "spoken"
             ],
             "points": 90.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 15.0
+            }
           },
           {
             "qti_identifier": "REPEAT_SENTENCE",
@@ -2799,7 +3069,10 @@
               "spoken"
             ],
             "points": 130.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 13.0
+            }
           },
           {
             "qti_identifier": "DESCRIBE_IMAGE",
@@ -2809,7 +3082,10 @@
               "spoken"
             ],
             "points": 80.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 16.0
+            }
           },
           {
             "qti_identifier": "RETELL_LECTURE",
@@ -2819,7 +3095,10 @@
               "spoken"
             ],
             "points": 32.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 16.0
+            }
           },
           {
             "qti_identifier": "SHORT_QUESTION",
@@ -2829,7 +3108,10 @@
               "spoken"
             ],
             "points": 5.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "GROUP_DISCUSSION",
@@ -2839,7 +3121,10 @@
               "spoken"
             ],
             "points": 32.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 16.0
+            }
           },
           {
             "qti_identifier": "SITUATION",
@@ -2849,7 +3134,10 @@
               "spoken"
             ],
             "points": 32.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 16.0
+            }
           },
           {
             "qti_identifier": "SUMMARIZE_TEXT",
@@ -2859,7 +3147,10 @@
               "essay"
             ],
             "points": 18.0,
-            "wrong_costs": 0.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 9.0
+            },
             "places": [
               {
                 "points": 9.0,
@@ -2881,7 +3172,10 @@
               "essay"
             ],
             "points": 26.0,
-            "wrong_costs": 0.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 26.0
+            },
             "places": [
               {
                 "points": 26.0,
@@ -2904,7 +3198,10 @@
               "gaps"
             ],
             "points": 25.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "READING_SEVERAL",
@@ -2914,7 +3211,10 @@
               "choice"
             ],
             "points": 4.0,
-            "wrong_costs": 1.0
+            "answer_points": {
+              "least": -1.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "REORDER",
@@ -2924,7 +3224,10 @@
               "other"
             ],
             "points": 8.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "WORD_BANK",
@@ -2934,7 +3237,10 @@
               "gaps"
             ],
             "points": 20.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "READING_ONE",
@@ -2944,7 +3250,10 @@
               "choice"
             ],
             "points": 2.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -2960,7 +3269,10 @@
               "essay"
             ],
             "points": 12.0,
-            "wrong_costs": 0.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 12.0
+            },
             "places": [
               {
                 "points": 12.0,
@@ -2977,7 +3289,10 @@
               "choice"
             ],
             "points": 4.0,
-            "wrong_costs": 1.0
+            "answer_points": {
+              "least": -1.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "TYPED_BLANKS",
@@ -2987,7 +3302,10 @@
               "typed"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "CORRECT_SUMMARY",
@@ -2997,7 +3315,10 @@
               "choice"
             ],
             "points": 2.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "LISTENING_ONE",
@@ -3007,7 +3328,10 @@
               "choice"
             ],
             "points": 2.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "MISSING_WORD",
@@ -3017,7 +3341,10 @@
               "choice"
             ],
             "points": 1.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "WRONG_WORDS",
@@ -3027,7 +3354,10 @@
               "words"
             ],
             "points": 10.0,
-            "wrong_costs": 1.0
+            "answer_points": {
+              "least": -1.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "DICTATION",
@@ -3037,7 +3367,10 @@
               "essay"
             ],
             "points": 24.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -3081,7 +3414,10 @@
               "choice"
             ],
             "points": 6.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "QUESTION_RESPONSE",
@@ -3091,7 +3427,10 @@
               "choice"
             ],
             "points": 25.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "CONVERSATIONS",
@@ -3101,7 +3440,10 @@
               "choice"
             ],
             "points": 39.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "TALKS",
@@ -3111,7 +3453,10 @@
               "choice"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3127,7 +3472,10 @@
               "choice"
             ],
             "points": 30.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "TEXT_COMPLETION",
@@ -3137,7 +3485,10 @@
               "choice"
             ],
             "points": 16.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "SINGLE_PASSAGES",
@@ -3147,7 +3498,10 @@
               "choice"
             ],
             "points": 29.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "MULTIPLE_PASSAGES",
@@ -3157,7 +3511,10 @@
               "choice"
             ],
             "points": 25.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -3199,7 +3556,10 @@
               "spoken"
             ],
             "points": 12.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 6.0
+            }
           },
           {
             "qti_identifier": "PICTURE",
@@ -3209,7 +3569,10 @@
               "spoken"
             ],
             "points": 6.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 3.0
+            }
           },
           {
             "qti_identifier": "RESPOND",
@@ -3219,7 +3582,10 @@
               "spoken"
             ],
             "points": 9.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 3.0
+            }
           },
           {
             "qti_identifier": "INFORMATION",
@@ -3229,7 +3595,10 @@
               "spoken"
             ],
             "points": 9.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 3.0
+            }
           },
           {
             "qti_identifier": "OPINION",
@@ -3239,7 +3608,10 @@
               "spoken"
             ],
             "points": 5.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            }
           }
         ]
       },
@@ -3255,7 +3627,10 @@
               "essay"
             ],
             "points": 15.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 3.0
+            }
           }
         ]
       },
@@ -3271,7 +3646,10 @@
               "essay"
             ],
             "points": 8.0,
-            "wrong_costs": 0.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 4.0
+            },
             "places": [
               {
                 "points": 4.0,
@@ -3293,7 +3671,10 @@
               "essay"
             ],
             "points": 5.0,
-            "wrong_costs": 0.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 5.0
+            },
             "places": [
               {
                 "points": 5.0,
@@ -3339,7 +3720,10 @@
               "choice"
             ],
             "points": 21.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3355,7 +3739,10 @@
               "choice"
             ],
             "points": 17.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           },
           {
             "qti_identifier": "READING",
@@ -3365,7 +3752,10 @@
               "choice"
             ],
             "points": 5.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3381,7 +3771,10 @@
               "choice"
             ],
             "points": 24.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -3428,7 +3821,10 @@
               "choice"
             ],
             "points": 12.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3443,7 +3839,10 @@
               "choice"
             ],
             "points": 12.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3458,7 +3857,10 @@
               "choice"
             ],
             "points": 12.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3473,7 +3875,10 @@
               "choice"
             ],
             "points": 12.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -3519,7 +3924,10 @@
               "choice"
             ],
             "points": 50.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 2.5
+            }
           }
         ]
       },
@@ -3535,7 +3943,10 @@
               "choice"
             ],
             "points": 50.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 2.5
+            }
           }
         ]
       }
@@ -3573,7 +3984,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3589,7 +4003,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3605,7 +4022,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3621,7 +4041,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3637,7 +4060,10 @@
               "choice"
             ],
             "points": 7.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3653,7 +4079,10 @@
               "choice"
             ],
             "points": 6.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3669,7 +4098,10 @@
               "choice"
             ],
             "points": 6.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3685,7 +4117,10 @@
               "choice"
             ],
             "points": 6.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3701,7 +4136,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3717,7 +4155,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3733,7 +4174,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3749,7 +4193,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       }
@@ -3798,7 +4245,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3814,7 +4264,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3830,7 +4283,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3846,7 +4302,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3862,7 +4321,10 @@
               "choice"
             ],
             "points": 7.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3878,7 +4340,10 @@
               "choice"
             ],
             "points": 6.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3894,7 +4359,10 @@
               "choice"
             ],
             "points": 6.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3910,7 +4378,10 @@
               "choice"
             ],
             "points": 6.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3926,7 +4397,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3942,7 +4416,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3958,7 +4435,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3974,7 +4454,10 @@
               "choice"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
           }
         ]
       },
@@ -3991,7 +4474,10 @@
               "essay"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 10.0
+            }
           },
           {
             "qti_identifier": "MENULIS_2",
@@ -4002,7 +4488,10 @@
               "essay"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 10.0
+            }
           }
         ]
       },
@@ -4018,7 +4507,10 @@
               "spoken"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 10.0
+            }
           },
           {
             "qti_identifier": "BERBICARA_2",
@@ -4028,7 +4520,10 @@
               "spoken"
             ],
             "points": 10.0,
-            "wrong_costs": 0.0
+            "answer_points": {
+              "least": 0.0,
+              "most": 10.0
+            }
           }
         ]
       }

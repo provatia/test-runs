@@ -101,6 +101,17 @@ pub enum ContentKind {
     Stimulus,
 }
 
+/// What one answer to an item gives its outcome variable `SCORE`, such as an
+/// option chosen or a gap filled, from the worst to the best.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct AnswerScores {
+    /// What the worst answer gives: less than 0 where it takes something
+    /// away, and more than 0 where every answer gives something.
+    pub minimum: f64,
+    /// What the best answer gives.
+    pub maximum: f64,
+}
+
 /// A content object as a list of content shows it.
 #[derive(Debug, Deserialize)]
 pub struct ContentSummary {
@@ -124,6 +135,11 @@ pub struct ContentSummary {
     /// The maximum an item's latest version declares for its outcome
     /// variable `SCORE`, if any.
     pub maximum_score: Option<f64>,
+    /// What one answer to an item's latest version gives, each range once;
+    /// empty where its document does not show it, and for content of another
+    /// kind.
+    #[serde(default)]
+    pub answer_scores: Vec<AnswerScores>,
     /// The topic of an item that has one.
     pub topic: Option<String>,
     /// When it was created.
@@ -234,6 +250,10 @@ pub struct ContentDescription {
     pub path: String,
     /// The outcome variables it declares.
     pub outcomes: Vec<OutcomeDescription>,
+    /// What one answer to an item gives, as
+    /// [`ContentSummary::answer_scores`].
+    #[serde(default)]
+    pub answer_scores: Vec<AnswerScores>,
     /// Each kind of interaction it uses, named as in
     /// [`ContentSummary::interactions`], in order of first use.
     pub interactions: Vec<String>,

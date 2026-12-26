@@ -7,8 +7,8 @@ mod identifiers;
 mod lists;
 
 pub use client::{
-    ANY_TAG, AdaptiveSectionDescription, Annulment, AnnulmentRefusal, Attempt, AttemptQuery,
-    AttemptResult, AttemptState, BaseType, Break, CandidateSessionToken, Cardinality,
+    ANY_TAG, AdaptiveSectionDescription, Annulment, AnnulmentRefusal, AnswerScores, Attempt,
+    AttemptQuery, AttemptResult, AttemptState, BaseType, Break, CandidateSessionToken, Cardinality,
     CatEngineCredentials, Choice, ChosenItem, Client, CompanionMaterialDescription,
     CompanionMaterialKind, ContentDescription, ContentDifference, ContentDifferenceKind,
     ContentKind, ContentObject, ContentQuery, ContentSummary, ContextVariableDescription,
