@@ -2,7 +2,7 @@
 
 use std::future::poll_fn;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
@@ -10,7 +10,7 @@ use axum::body::{Body, Bytes, HttpBody};
 use axum::extract::Request;
 use axum::middleware::Next;
 use axum::response::Response;
-use hyper::body::{Frame, SizeHint};
+use hyper::body::Frame;
 use tokio::time::timeout;
 
 /// How long the rest of a body is read, and how long while none of it
@@ -41,7 +41,7 @@ pub(crate) async fn read_out(request: Request, next: Next) -> Response {
     let answer = next.run(request).await;
     // Not before the answer: the first read of its body asks a client for it
     // that waits for `100 Continue`.
-    if let Some(body) = unread.filter(|body| !body.is_end_stream()) {
+    if let Some(body) = unread {
         tokio::spawn(discard(body));
     }
     answer
@@ -61,12 +61,6 @@ async fn discard(mut body: Shared) {
 #[derive(Clone)]
 struct Shared(Arc<Mutex<Body>>);
 
-impl Shared {
-    fn body(&self) -> MutexGuard<'_, Body> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
-
 impl HttpBody for Shared {
     type Data = Bytes;
     type Error = axum::Error;
@@ -75,15 +69,8 @@ impl HttpBody for Shared {
         self: Pin<&mut Self>,
         context: &mut Context<'_>,
     ) -> Poll<Option<Result<Frame<Bytes>, axum::Error>>> {
-        Pin::new(&mut *self.body()).poll_frame(context)
-    }
-
-    fn is_end_stream(&self) -> bool {
-        self.body().is_end_stream()
-    }
-
-    fn size_hint(&self) -> SizeHint {
-        self.body().size_hint()
+        let mut body = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        Pin::new(&mut *body).poll_frame(context)
     }
 }
 

@@ -23,7 +23,7 @@ A record whose action ends in `_unconfirmed` says that its actor asked for a cha
 
 ```sh
 rina=$(staff "$PROVATIA_PLATFORM_URL/v1/me" | jq --raw-output '.id')
-staff "$PROVATIA_PLATFORM_URL/v1/audit-records?actor=$rina&from=$(jq --null-input --raw-output 'now - 3600 | floor | todate')" \
+staff "$PROVATIA_PLATFORM_URL/v1/audit-records?actor=$rina&from=$(at -3600)" \
   | jq --exit-status --arg rina "$rina" '(.data | length) > 0 and all(.data[]; .actor == $rina)' >/dev/null
 ```
 

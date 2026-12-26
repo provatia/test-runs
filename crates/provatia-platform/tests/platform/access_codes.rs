@@ -114,6 +114,86 @@ async fn access_codes_are_disclosed_by_entry_number_to_a_credential_that_reads_n
     }
 }
 
+/// The path of a shop, which enters each buyer by their number there, and keeps
+/// neither the entry nor the code.
+///
+/// platform/entries#Link of one buyer
+/// platform/entries#Entry of one buyer whose money was returned
+/// platform/entries#Reference without candidate records
+/// platform/entries#Somebody withdrawn in the list
+#[tokio::test]
+async fn a_shop_finds_the_link_and_the_entry_of_a_buyer_by_their_number() {
+    let (instance, organization, examination, _) = published_entries(KERNEL, 1).await;
+    let administrator = instance
+        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
+        .await;
+    let credential = async |scopes: &[&str]| {
+        let issued = instance.platform_credential(&administrator, scopes).await;
+        issued["secret"].as_str().expect("a secret").to_owned()
+    };
+    let examinations = ["examinations:read", "examinations:write"];
+    let candidates = ["candidates:read", "candidates:write"];
+    let shop = credential(&[examinations, candidates].concat()).await;
+    let without_candidates = credential(&examinations).await;
+    let send = async |method: Method, path: &str, secret: &str, body: Value| {
+        let request = instance
+            .request(method, &format!("/v1/examinations/{examination}/{path}"))
+            .bearer_auth(secret);
+        request.json(&body).send_checked().await
+    };
+    let sell = async |references: &[&str]| {
+        let buyer = |reference| json!({ "reference": reference, "name": "Sari" });
+        let buyers: Vec<_> = references.iter().map(buyer).collect();
+        let list = json!({ "candidates": buyers });
+        let taken = send(Method::POST, "entries/import", &shop, list).await;
+        taken.json_with(StatusCode::OK)
+    };
+    let read = async |list: &str| {
+        let path = format!("{list}?reference=customer-1");
+        let read = send(Method::GET, &path, &shop, Value::Null).await;
+        read.json_with(StatusCode::OK)["data"].clone()
+    };
+
+    sell(&["customer-1", "Customer-1", "customer-10"]).await;
+    let sold = read("access-codes").await;
+    let entry = sold[0]["entry"].as_str().expect("the entry").to_owned();
+    let withdrawal = format!("entries/{entry}/withdrawal");
+    send(Method::POST, &withdrawal, &shop, json!({}))
+        .await
+        .json_with(StatusCode::OK);
+    let codes = read("access-codes").await;
+    let entries = read("entries").await;
+    let sold_again = sell(&["customer-1", "customer-4"]).await;
+
+    assert_eq!(sold.as_array().map(Vec::len), Some(1), "{sold}");
+    assert_eq!(sold[0]["reference"], "customer-1");
+    let code = sold[0]["access_code"].as_str().expect("the code");
+    assert_eq!(
+        sold[0]["entry_url"],
+        format!("{PUBLIC_URL}candidate/#{code}")
+    );
+    assert_eq!(codes, json!([]));
+    assert_eq!(entries.as_array().map(Vec::len), Some(1), "{entries}");
+    assert_eq!(entries[0]["id"], entry);
+    assert_eq!(entries[0]["state"], "withdrawn");
+    assert_eq!(
+        sold_again,
+        json!({
+            "entered": 1, "registered": 1, "unchanged": 1, "withdrawn": 1, "released": 0,
+            "changes": [],
+        })
+    );
+    assert_eq!(read("entries").await[0]["state"], "withdrawn");
+    for list in ["access-codes", "entries"] {
+        let path = format!("{list}?reference=customer-1");
+        let refused = send(Method::GET, &path, &without_candidates, Value::Null)
+            .await
+            .json_with(StatusCode::FORBIDDEN);
+        assert_eq!(refused["code"], "missing_scope");
+        assert!(refused.to_string().contains("candidates:read"), "{refused}");
+    }
+}
+
 /// platform/entries#Access codes a page at a time
 #[tokio::test]
 async fn the_access_codes_are_read_a_page_at_a_time() {
@@ -201,6 +281,7 @@ async fn the_access_codes_are_read_with_the_candidate_of_each_and_the_reading_re
 }
 
 /// platform/entries#Code seen by another candidate
+/// platform/entries#Link of a new code
 /// platform/admission#Replaced code
 #[tokio::test]
 async fn a_replaced_code_is_refused_as_unknown_and_the_new_one_accepted() {
@@ -216,6 +297,10 @@ async fn a_replaced_code_is_refused_as_unknown_and_the_new_one_accepted() {
     assert_eq!(replaced["entry"], entry.to_string());
     let code = replaced["access_code"].as_str().expect("the new code");
     assert_ne!(code, earlier);
+    assert_eq!(
+        replaced["entry_url"],
+        format!("{PUBLIC_URL}candidate/#{code}")
+    );
     assert_eq!(
         repeated.json::<Value>(),
         json!({ "entry": entry.to_string() })
