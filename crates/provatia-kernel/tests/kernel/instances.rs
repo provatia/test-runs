@@ -75,7 +75,7 @@ async fn run_attempt(
 fn recorded(result: &Value) -> Value {
     let mut result = result.clone();
     let members = result.as_object_mut().expect("a result is an object");
-    for member in ["id", "attempt", "candidate", "revised_at", "created_at"] {
+    for member in ["id", "attempt", "candidate", "revised_at", "completed_at"] {
         members.remove(member);
     }
     for item in members

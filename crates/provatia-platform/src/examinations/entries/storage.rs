@@ -79,7 +79,7 @@ pub async fn insert(
 }
 
 /// The entry `entry`, of the organisation `transaction` acts for, if it has
-/// one.
+/// one, and its examination is not deleted.
 ///
 /// # Errors
 ///
@@ -91,7 +91,8 @@ pub async fn load(
     sqlx::query_as(concat!(
         "SELECT ",
         entry_columns!(),
-        " FROM entries AS entry WHERE entry.entry_id = $1"
+        " FROM entries AS entry JOIN examinations USING (organization_id, examination_id)
+          WHERE entry.entry_id = $1"
     ))
     .bind(entry)
     .fetch_optional(transaction)
@@ -218,14 +219,30 @@ pub(crate) async fn lock_in_state(
     Ok(())
 }
 
-/// Deletes the entry `entry`, of the organisation `transaction` acts for.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete(transaction: &mut PgConnection, entry: EntryId) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM entries WHERE entry_id = $1")
-        .bind(entry)
+/// The first `limit` entries of `examination`, of the organisation
+/// `transaction` acts for, though it is deleted, in order of identifier.
+pub(crate) async fn list_first(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    limit: i64,
+) -> Result<Vec<EntryId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT entry_id FROM entries WHERE examination_id = $1 ORDER BY entry_id LIMIT $2",
+    )
+    .bind(examination)
+    .bind(limit)
+    .fetch_all(transaction)
+    .await
+}
+
+/// Deletes `entries`, of the organisation `transaction` acts for, with every
+/// row that refers to one.
+pub(crate) async fn delete(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM entries WHERE entry_id = ANY($1)")
+        .bind(entries)
         .execute(transaction)
         .await?;
     Ok(())

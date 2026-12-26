@@ -1,8 +1,9 @@
 import type { Highlight, HighlightId } from "@provatia/attempt-controller";
+import { chromiumProtocol } from "@provatia/browser-testing/chromium-protocol";
 import { pressEnterAt } from "@provatia/browser-testing/keys";
 import type { ItemKey, ResponseId } from "@provatia/kernel-client";
 import { expect, onTestFinished, test } from "vitest";
-import { cdp, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import { itemMarkup, RESPONSE_DECLARATION } from "../../../samples/items.ts";
 import { NO_SUPPORTS, type ProvatiaItem } from "../../../src/index.ts";
@@ -356,7 +357,7 @@ test("once a highlight is taken off by the keyboard, Tab enters the question", a
 
 /** player/shell#Highlight in forced colours */
 test("in forced colours a highlight is underlined, apart from the words around it", async () => {
-  await cdp().send("Emulation.setEmulatedMedia", {
+  await chromiumProtocol().send("Emulation.setEmulatedMedia", {
     features: [{ name: "forced-colors", value: "active" }],
   });
   try {
@@ -372,7 +373,9 @@ test("in forced colours a highlight is underlined, apart from the words around i
     expect(getComputedStyle(mark).textDecorationLine).toBe("underline");
     expect(getComputedStyle(paragraph).textDecorationLine).toBe("none");
   } finally {
-    await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    await chromiumProtocol().send("Emulation.setEmulatedMedia", {
+      features: [],
+    });
   }
 });
 
@@ -599,10 +602,36 @@ test("text that content holds and does not show, as the source of a formula and 
     // The control of the highlight, which the focus reaches.
     expect(bodyRoot(item).activeElement?.checkVisibility()).toBe(true);
   }
-  expect(item.highlights.map(({ text }) => text)).toEqual([
-    "Half 12",
-    "本ほん",
-  ]);
+  expect(item.highlights.map(({ text }) => text)).toEqual(["Half 12", "本"]);
+});
+
+/** player/shell#Text hidden from a screen reader selected to be highlighted */
+test("text that a screen reader is not given, where the control of a highlight would have no name, is no part of a highlight, and none of its words is chosen by the keyboard", async () => {
+  const item = await placeHighlighting(
+    itemMarkup(
+      '<p>Mars <b data-qti-suppress-tts="all">has two</b> moons</p><p data-qti-suppress-tts="screen-reader">Phobos</p><p aria-hidden="true">Deimos</p>',
+    ),
+  );
+  const root = bodyRoot(item);
+  const [mars, ...hidden] = root.querySelectorAll("p");
+  const status = () => item.shadowRoot?.querySelector('[role="status"]');
+  for (const paragraph of hidden) {
+    document.getSelection()?.selectAllChildren(paragraph);
+    await item.highlight();
+    await item.updateComplete;
+    expect(status()?.textContent.trim()).toBe("There is no text to highlight.");
+  }
+  document.getSelection()?.removeAllRanges();
+  await item.highlight();
+  await userEvent.keyboard("{End}");
+  expect(status()?.textContent.trim()).toBe("moons");
+  await userEvent.keyboard("{Escape}");
+
+  document.getSelection()?.selectAllChildren(mars as Element);
+  await item.highlight();
+  await item.updateComplete;
+  expect(highlighted(root)).toEqual(["Mars", "moons"]);
+  expect(root.querySelector('[aria-hidden="true"] [role="button"]')).toBeNull();
 });
 
 test("words are chosen by the keyboard while a highlight has the focus", async () => {

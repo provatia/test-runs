@@ -38,9 +38,7 @@ use tokio::task::{self, JoinSet};
 use self::publisher::publish_pending;
 use self::results::ResultRevision;
 pub use self::unrecorded::Unrecorded;
-use crate::deep_linking::sessions;
 use crate::id::RegistrationId;
-use crate::launch::{choices, pending_logins};
 use crate::registrations::{self, Registration};
 use crate::state::ToolState;
 
@@ -48,7 +46,7 @@ use crate::state::ToolState;
 const EVENT_WAIT: EventWait = EventWait::MAX;
 
 /// How often the tool looks for learning platforms registered since it
-/// started, and deletes expired logins, choices, and deep linking sessions.
+/// started.
 const DISCOVERY_INTERVAL: Duration = Duration::from_mins(1);
 
 /// How long a follower waits after its first failure before it reads
@@ -76,9 +74,7 @@ const FOLLOWED_EVENT_TYPES: [EventType; 4] = [
 const REQUESTS_AT_ONCE: usize = 8;
 
 /// Follows the event log of every registered learning platform until aborted,
-/// and of each one registered later, and deletes, each time it looks for
-/// them, the logins, choices, and deep linking sessions that expired, which a
-/// learning platform that sends no further request would otherwise leave.
+/// and of each one registered later.
 pub async fn follow_each(state: ToolState) {
     let mut followers = JoinSet::new();
     let mut followed: HashMap<task::Id, RegistrationId> = HashMap::new();
@@ -110,7 +106,6 @@ pub async fn follow_each(state: ToolState) {
                 [("error", json!(log::chain(&error)))],
             ),
         }
-        delete_expired(&state).await;
         tokio::time::sleep(DISCOVERY_INTERVAL).await;
     }
 }
@@ -382,23 +377,6 @@ async fn settle(
     let is_settled =
         queue::update_position(pool, registration_id, read, next, &results, &[], &cut_off).await?;
     Ok(is_settled && !results.is_empty())
-}
-
-/// Deletes the expired logins, choices of a further attempt, and deep linking
-/// sessions of every learning platform; a failure is logged, and the next
-/// look deletes them.
-async fn delete_expired(state: &ToolState) {
-    let expired = async {
-        pending_logins::delete_expired(&state.pool).await?;
-        choices::delete_expired(&state.pool).await?;
-        sessions::delete_expired(&state.pool).await
-    };
-    if let Err(error) = unless_server_gone(expired).await {
-        log::error(
-            "what has expired cannot be deleted",
-            [("error", json!(log::chain(&error)))],
-        );
-    }
 }
 
 /// What a followed event asks of the tool.

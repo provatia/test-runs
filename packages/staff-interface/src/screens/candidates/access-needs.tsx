@@ -5,6 +5,7 @@
 import type { CandidateRecord } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
+import { mergePatch } from "../../api/merge-patch.ts";
 import {
   type Operation,
   type Read,
@@ -60,7 +61,7 @@ function NeedsForm({
   );
   const save = async () => {
     const saved = await onChange(saving, {
-      access_needs: statedNeeds(entered),
+      access_needs: mergePatch(record.access_needs, statedNeeds(entered)),
     });
     if (saved !== undefined) {
       // As it is read again, so that a later change of the record, such as
@@ -140,13 +141,16 @@ function DocumentForm({
       {held === null ? null : <pre className="staff-document">{held}</pre>}
       <Form operation={saving} rules={rules} onSubmit={save}>
         {violations.length === 0 ? null : (
-          <ul className="staff-notes">
-            {violations.map(({ detail, place }) => (
-              <li key={`${place} ${detail}`}>
-                <span lang="en">{detail}</span> <span>{place}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <p>{strings.diagnostics.purpose}</p>
+            <ul className="staff-notes">
+              {violations.map(({ detail, place }) => (
+                <li key={`${place} ${detail}`}>
+                  <span lang="en">{detail}</span> <span>{place}</span>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
         <FileField
           label={strings.files.choose}

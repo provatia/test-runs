@@ -1,10 +1,10 @@
 //! The QTI metadata of a resource, `qtiMetadata` of the QTI metadata
 //! schema, `imsqti_metadatav3p0_v1p0.xsd`.
 
-use provatia_qti::xml::{Element, Writer, WrittenAttributes};
+use provatia_qti::xml::{Children, Element, Writer, WrittenAttributes};
 use provatia_qti::{CappedList, Diagnostic, enumeration, parse_boolean};
 
-use super::{no_other_attribute, report_text, text, token};
+use super::{named, no_other_attribute, no_other_child, text, token};
 
 /// The namespace of QTI metadata, that of `imsqti_metadatav3p0_v1p0.xsd`.
 pub(crate) const QTI_METADATA_NAMESPACE: &str = "http://www.imsglobal.org/xsd/imsqti_metadata_v3p0";
@@ -51,28 +51,17 @@ impl QtiMetadata {
 
     /// The QTI metadata `element` holds, or `None` when it is invalid.
     pub(crate) fn read(element: &Element, problems: &mut CappedList<Diagnostic>) -> Option<Self> {
-        report_text(element, problems);
         let mut metadata = Self::default();
         let mut valid = no_other_attribute(element, &[], problems);
-        let mut last = None;
-        for child in element.elements() {
-            let place = QtiMetadataElement::ALL
-                .iter()
-                .copied()
-                .find(|place| child.name.is(Some(QTI_METADATA_NAMESPACE), place.token()))
-                .filter(|&place| match last {
-                    Some(earlier) if earlier == place => place.repeats(),
-                    Some(earlier) => earlier < place,
-                    None => true,
-                });
-            let Some(place) = place else {
-                problems.push(child.not_allowed_in(element));
-                valid = false;
-                continue;
-            };
-            last = Some(place);
-            valid &= metadata.read_child(place, child, problems).is_some();
+        let mut children = Children::of(element);
+        for &place in QtiMetadataElement::ALL {
+            let most = if place.repeats() { usize::MAX } else { 1 };
+            let named = named(&mut children, QTI_METADATA_NAMESPACE, place.token());
+            for child in named.take(most) {
+                valid &= metadata.read_child(place, child, problems).is_some();
+            }
         }
+        valid &= no_other_child(children, problems);
         valid.then_some(metadata)
     }
 
@@ -175,27 +164,20 @@ impl PortableCustomInteractionContext {
     /// The context `element` holds, or `None` when it holds an element
     /// `PCIContextDType` does not admit where it is.
     fn read(element: &Element, problems: &mut CappedList<Diagnostic>) -> Option<Self> {
-        report_text(element, problems);
-        if !no_other_attribute(element, &[], problems) {
-            return None;
-        }
         let mut context = Self::default();
-        let mut children = element.elements().peekable();
+        let mut valid = no_other_attribute(element, &[], problems);
+        let mut children = Children::of(element);
         for (name, field) in [
             ("customTypeIdentifier", &mut context.custom_type_identifier),
             ("interactionKind", &mut context.interaction_kind),
         ] {
-            if let Some(child) =
-                children.next_if(|child| child.name.is(Some(QTI_METADATA_NAMESPACE), name))
-            {
-                *field = Some(text(child, problems)?.replace(['\t', '\n', '\r'], " "));
+            if let Some(child) = named(&mut children, QTI_METADATA_NAMESPACE, name).next() {
+                *field = text(child, problems).map(|text| text.replace(['\t', '\n', '\r'], " "));
+                valid &= field.is_some();
             }
         }
-        if let Some(child) = children.next() {
-            problems.push(child.not_allowed_in(element));
-            return None;
-        }
-        Some(context)
+        valid &= no_other_child(children, problems);
+        valid.then_some(context)
     }
 
     /// Writes the context where `writer` is.

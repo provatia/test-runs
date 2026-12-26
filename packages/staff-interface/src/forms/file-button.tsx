@@ -1,12 +1,14 @@
 /**
  * The button that saves a file the API answers with, as the browser saves
- * a download, and beside it why the file was refused, if it was.
+ * a download, and beside it that the file is awaited, or why it was refused.
  */
 import { type ReactNode, useRef } from "react";
 
 import { useOperation } from "../api/operation.ts";
+import { Fetching } from "../api/reads.tsx";
 import { type FieldRules, RefusalNotice } from "../api/refusal.tsx";
 import { Button, type ButtonVariant } from "../components/index.ts";
+import { useStrings } from "../locales/localization.tsx";
 
 /**
  * Saves `content` under the name `name`. The browser finds the content as it
@@ -45,26 +47,31 @@ export function FileButton({
   readonly rules?: FieldRules;
   readonly variant?: ButtonVariant;
 }): ReactNode {
+  const strings = useStrings();
   const saving = useOperation();
   const place = useRef<HTMLDivElement>(null);
   const save = async () => {
     const answer = await (body === undefined
       ? saving.sendForFile("GET", path)
       : saving.sendForFile("POST", path, { body }));
-    if (answer?.ok === true) {
+    if (answer === undefined) {
+      return;
+    }
+    if (answer.ok) {
       saveFile(
         made === undefined ? answer.value : await made(answer.value),
         name,
       );
-      place.current?.closest<HTMLElement>("[popover]")?.hidePopover();
     }
+    // Whoever has closed the popover it stands in learns of a refusal too.
+    place.current?.closest<HTMLElement>("[popover]")?.togglePopover(!answer.ok);
   };
   return (
-    // A popover it stands in stays open for a refusal.
     <div ref={place} data-stays-open>
       <Button variant={variant} onPress={save}>
         {label}
       </Button>
+      <Fetching isAwaited={saving.isPending} text={strings.fetching} />
       <RefusalNotice refusal={saving.refusal} rules={rules} isAlone />
     </div>
   );

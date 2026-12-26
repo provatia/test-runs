@@ -14,8 +14,8 @@ use crate::instance::SendChecked;
 use crate::moves::{make_up, move_entry};
 use crate::score_board::row_of;
 use crate::support::{
-    Published, end, essay_package, examination_package, open_window, taken_attempt, within,
-    write_essay_and_end,
+    Published, end, essay_package, examination_package, open_window, planets_with_solutions,
+    taken_attempt, within, write_essay_and_end,
 };
 
 /// How soon an entry is released once its attempt is completed: the 10 seconds
@@ -325,12 +325,18 @@ async fn a_score_that_awaits_its_mark_is_read_by_its_label_and_with_its_value_af
 /// platform/results-release#First release at completion with solutions
 #[tokio::test]
 async fn solutions_released_at_completion_are_shown_from_the_close_on() {
-    let published = planets(2, "score_responses_and_solutions").await;
+    let members = at_completion("score_responses_and_solutions");
+    let published = Published::by_administrator((&planets_with_solutions(), 2), &members).await;
     let (entry_token, token, attempt) = started(&published, 0).await;
     started(&published, 1).await;
+    answer(&token, &attempt, "I1", "ChoiceA").await;
     end(&token, &attempt).await;
     read_results(&published, &entry_token).await;
     assert_eq!(review_policy(&published).await, ReviewPolicy::Responses);
+    assert_eq!(
+        reviewed_item(&published, &entry_token, &attempt).await,
+        (chosen("ChoiceA"), None)
+    );
 
     assert_eq!(published.close().await.status(), StatusCode::OK);
 
@@ -338,6 +344,10 @@ async fn solutions_released_at_completion_are_shown_from_the_close_on() {
         review_policy(&published).await == ReviewPolicy::ResponsesAndSolutions
     })
     .await;
+    assert_eq!(
+        reviewed_item(&published, &entry_token, &attempt).await,
+        (chosen("ChoiceA"), Some(chosen("ChoiceB")))
+    );
 }
 
 /// platform/ranks#Rank read by a candidate
@@ -464,16 +474,33 @@ pub(crate) async fn read_review(published: &Published, entry_token: &str, attemp
     .await
 }
 
+/// The choice `choice` of an item, as a review gives it.
+pub(crate) fn chosen(choice: &str) -> Value {
+    json!({ "RESPONSE": { "base": { "identifier": choice } } })
+}
+
+/// The responses to the one item that the review of [`read_review`] holds,
+/// and its correct responses, where the review gives them.
+pub(crate) async fn reviewed_item(
+    published: &Published,
+    entry_token: &str,
+    attempt: &str,
+) -> (Value, Option<Value>) {
+    let review = read_review(published, entry_token, attempt).await;
+    let items = review["items"].as_array().expect("the items");
+    assert_eq!(items.len(), 1, "{review}");
+    let correct = items[0].get("correct_responses");
+    (items[0]["responses"].clone(), correct.cloned())
+}
+
 /// platform/results-release#Solutions as each result is released
 /// platform/results-release#Window open for a month
 #[tokio::test]
 async fn a_candidate_reads_the_solutions_as_their_result_is_released_and_one_still_answering_none()
 {
-    let published = Published::by_administrator(
-        (&provatia_service_testing::content::files(), 2),
-        &solutions_at_completion(),
-    )
-    .await;
+    let published =
+        Published::by_administrator((&planets_with_solutions(), 2), &solutions_at_completion())
+            .await;
     let read = published.read().await;
     assert_eq!(
         (
@@ -489,13 +516,14 @@ async fn a_candidate_reads_the_solutions_as_their_result_is_released_and_one_sti
     );
     let (first, token, attempt) = started(&published, 0).await;
     let (second, _, second_attempt) = started(&published, 1).await;
+    answer(&token, &attempt, "I1", "ChoiceA").await;
     end(&token, &attempt).await;
-    read_results(&published, &first).await;
+    let results = read_results(&published, &first).await;
+    assert_eq!(results["solutions_readable"], json!(true), "{results}");
 
-    let review = read_review(&published, &first, &attempt).await;
     assert_eq!(
-        review["review_policy"], "responses_and_solutions",
-        "{review}"
+        reviewed_item(&published, &first, &attempt).await,
+        (chosen("ChoiceA"), Some(chosen("ChoiceB")))
     );
     assert_eq!(review_policy(&published).await, ReviewPolicy::Responses);
     let refused = published
@@ -514,6 +542,49 @@ async fn a_candidate_reads_the_solutions_as_their_result_is_released_and_one_sti
     .await;
 }
 
+/// What the entry token `token` reads.
+async fn read_entry(published: &Published, token: &str) -> Value {
+    published
+        .as_candidate(Method::GET, "/v1/entry", token)
+        .await
+        .json()
+}
+
+/// platform/results-release#Test without show-solution
+#[tokio::test]
+async fn a_candidate_is_promised_no_solutions_of_a_test_that_shows_none() {
+    let told_of_none = |entry: &Value| {
+        assert_eq!(entry["candidates_read"], "score_and_responses", "{entry}");
+        assert!(entry.get("solutions_shown").is_none(), "{entry}");
+    };
+    let published = Published::by_administrator(
+        (&provatia_service_testing::content::files(), 1),
+        &solutions_at_completion(),
+    )
+    .await;
+    let (entry, replaced) = published.entered(published.codes[0].0).await;
+    told_of_none(&entry);
+    let (entry_token, token, attempt) = started(&published, 0).await;
+    let ended = read_entry(&published, &replaced).await;
+    assert_eq!(ended["ended"], "replaced");
+    told_of_none(&ended);
+    answer(&token, &attempt, "I1", "ChoiceA").await;
+    end(&token, &attempt).await;
+
+    let results = read_results(&published, &entry_token).await;
+
+    assert_eq!(
+        (&results["reviewable"], &results["solutions_readable"]),
+        (&json!(true), &json!(false)),
+        "{results}"
+    );
+    told_of_none(&read_entry(&published, &entry_token).await);
+    assert_eq!(
+        reviewed_item(&published, &entry_token, &attempt).await,
+        (chosen("ChoiceA"), None)
+    );
+}
+
 /// platform/results-release#Practice test sold for months
 /// platform/ranks#Second attempt after the solutions
 /// platform/ranks#Rank read by a candidate
@@ -524,14 +595,11 @@ async fn who_reads_the_solutions_after_an_attempt_is_ranked_and_shown_by_it_afte
     members["attempt_limit"] = json!(3);
     members["rank"] = json!({ "outcomes": ["SCORE"], "shown_to_candidates": true });
     members["score_board"] = json!(true);
-    let published =
-        &Published::by_administrator((&provatia_service_testing::content::files(), 2), &members)
-            .await;
+    let published = &Published::by_administrator((&planets_with_solutions(), 2), &members).await;
     let take = |entry: usize, right: bool| async move {
         let (entry_token, token, attempt) = started(published, entry).await;
-        if right {
-            answer(&token, &attempt, "I1", "ChoiceB").await;
-        }
+        let choice = if right { "ChoiceB" } else { "ChoiceA" };
+        answer(&token, &attempt, "I1", choice).await;
         end(&token, &attempt).await;
         (entry_token, attempt)
     };
@@ -557,8 +625,10 @@ async fn who_reads_the_solutions_after_an_attempt_is_ranked_and_shown_by_it_afte
             &json!(true),
         )
     );
-    let review = read_review(published, &entry_token, &first).await;
-    assert_eq!(review["review_policy"], "responses_and_solutions");
+    assert_eq!(
+        reviewed_item(published, &entry_token, &first).await,
+        (chosen("ChoiceA"), Some(chosen("ChoiceB")))
+    );
 
     take(0, true).await;
     published.final_results(3).await;
@@ -586,17 +656,12 @@ async fn who_reads_the_solutions_after_an_attempt_is_ranked_and_shown_by_it_afte
 async fn a_kept_result_shows_its_candidate_the_solutions_as_it_is_released() {
     let mut members = solutions_at_completion();
     members["candidates_may_cancel"] = json!(true);
-    let published =
-        Published::by_administrator((&provatia_service_testing::content::files(), 1), &members)
-            .await;
+    let published = Published::by_administrator((&planets_with_solutions(), 1), &members).await;
     let (entry_token, token, attempt) = started(&published, 0).await;
+    answer(&token, &attempt, "I1", "ChoiceA").await;
     end(&token, &attempt).await;
     within(Duration::from_secs(30), || async {
-        published
-            .as_candidate(Method::GET, "/v1/entry", &entry_token)
-            .await
-            .json::<Value>()["state"]
-            == "completed"
+        read_entry(&published, &entry_token).await["state"] == "completed"
     })
     .await;
 
@@ -613,10 +678,9 @@ async fn a_kept_result_shows_its_candidate_the_solutions_as_it_is_released() {
     assert_eq!(kept.status(), StatusCode::OK);
 
     read_results(&published, &entry_token).await;
-    let review = read_review(&published, &entry_token, &attempt).await;
     assert_eq!(
-        review["review_policy"], "responses_and_solutions",
-        "{review}"
+        reviewed_item(&published, &entry_token, &attempt).await,
+        (chosen("ChoiceA"), Some(chosen("ChoiceB")))
     );
     assert_eq!(review_policy(&published).await, ReviewPolicy::Responses);
 }

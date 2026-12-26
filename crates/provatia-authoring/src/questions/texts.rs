@@ -12,7 +12,7 @@ use thiserror::Error;
 use utoipa::ToSchema;
 
 use super::catalogs;
-use super::formulas::{Script, on_one_line};
+use super::formulas::{Script, formula_on_one_line};
 use super::tree::{Element, Node, Obstacle, every, replaced};
 
 /// The characters of a title taken from a text at most.
@@ -520,7 +520,7 @@ fn collect_words(nodes: &[Node], words: &mut String) {
             Node::Text(text) => words.push_str(text),
             Node::Element(element) if matches!(element.name.as_str(), "rt" | "rp") => {}
             Node::Element(element) if element.name == "math" => {
-                words.push_str(&on_one_line(element));
+                words.push_str(&formula_on_one_line(element));
             }
             Node::Element(element) if matches!(element.name.as_str(), "sup" | "sub") => {
                 let before = words.chars().last();

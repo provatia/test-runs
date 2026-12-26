@@ -47,22 +47,8 @@ pub struct GradeServices {
     pub line_item: Option<Url>,
 }
 
-/// The status of the user towards completing the activity, section 3.4.7.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub enum ActivityProgress {
-    /// The user has not started the activity, or it was reset.
-    Initialized,
-    /// The user has started the activity.
-    Started,
-    /// The activity is being drafted and is available for comment.
-    InProgress,
-    /// The user has submitted the activity and may submit again.
-    Submitted,
-    /// The user has completed the activity.
-    Completed,
-}
-
-/// The status of the grading, section 3.4.8.
+/// The status of the grading, section 3.4.8, of which a score has one of
+/// these three.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum GradingProgress {
     /// Grading is complete; the score is the final grade.
@@ -71,10 +57,6 @@ pub enum GradingProgress {
     Pending,
     /// The final grade is pending and needs manual intervention.
     PendingManual,
-    /// Grading could not complete.
-    Failed,
-    /// No grading is taking place.
-    NotReady,
 }
 
 /// The points of a score: the score given and the maximum it is out of,
@@ -108,9 +90,14 @@ impl Points {
     }
 }
 
-/// A score of one user for one line item, section 3.4.
+/// A score of one user for one line item, section 3.4, whose
+/// `activityProgress`, section 3.4.7, is always `Completed`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(
+    tag = "activityProgress",
+    rename = "Completed",
+    rename_all = "camelCase"
+)]
 pub struct Score {
     /// The learning platform's identifier of the user, the `sub` of their
     /// launches.
@@ -123,8 +110,6 @@ pub struct Score {
     /// the learning platform holds.
     #[serde(flatten)]
     pub points: Option<Points>,
-    /// The user's progress in the activity.
-    pub activity_progress: ActivityProgress,
     /// Whether the score is final.
     pub grading_progress: GradingProgress,
 }
@@ -144,7 +129,7 @@ pub struct Score {
 ///
 /// ```no_run
 /// use provatia_lti::{
-///     AccessTokenCache, ActivityProgress, GradingProgress, Platform, Points, Score, SigningKey,
+///     AccessTokenCache, GradingProgress, Platform, Points, Score, SigningKey,
 ///     publish_score,
 /// };
 /// use reqwest::Url;
@@ -156,7 +141,6 @@ pub struct Score {
 ///     user_id: "user-7".to_owned(),
 ///     timestamp: OffsetDateTime::now_utc(),
 ///     points: Points::new(8.0, 10.0),
-///     activity_progress: ActivityProgress::Completed,
 ///     grading_progress: GradingProgress::FullyGraded,
 /// };
 /// let tokens = AccessTokenCache::new();
@@ -183,16 +167,16 @@ pub async fn publish_score(
     score: &Score,
 ) -> Result<(), ScoreError> {
     let score_service = score_service_url(line_item).ok_or(ScoreError::InvalidLineItem)?;
-    let (token, kept) = tokens
-        .token(http, platform, deployment_id, key, SCORE_SCOPE)
-        .await
-        .map_err(ScoreError::AccessToken)?;
-    let mut status = post_score(http, &score_service, &token, score).await?;
-    if kept && status == StatusCode::UNAUTHORIZED {
-        let renewed = tokens
-            .renew(http, platform, deployment_id, key, SCORE_SCOPE)
+    let token = async |refused: Option<&str>| {
+        tokens
+            .token(http, platform, deployment_id, key, SCORE_SCOPE, refused)
             .await
-            .map_err(ScoreError::AccessToken)?;
+            .map_err(ScoreError::AccessToken)
+    };
+    let (granted, kept) = token(None).await?;
+    let mut status = post_score(http, &score_service, &granted, score).await?;
+    if kept && status == StatusCode::UNAUTHORIZED {
+        let (renewed, _) = token(Some(&granted)).await?;
         status = post_score(http, &score_service, &renewed, score).await?;
     }
     if status.is_success() {
@@ -299,7 +283,6 @@ mod tests {
                 given: 8.0,
                 maximum: 10.0,
             }),
-            activity_progress: ActivityProgress::Completed,
             grading_progress: GradingProgress::FullyGraded,
         };
         assert_eq!(
@@ -321,7 +304,6 @@ mod tests {
             user_id: "user-7".to_owned(),
             timestamp: datetime!(2026-12-05 10:00:00.123456 UTC),
             points: None,
-            activity_progress: ActivityProgress::Completed,
             grading_progress: GradingProgress::PendingManual,
         };
         assert_eq!(

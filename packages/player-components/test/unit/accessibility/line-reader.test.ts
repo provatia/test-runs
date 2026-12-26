@@ -48,7 +48,8 @@ test("a line reader without a highlight colour highlights the focused line in th
   );
   const line = band.getBoundingClientRect();
   const choice = focused.getBoundingClientRect();
-  expect([line.top, line.bottom]).toEqual([choice.top, choice.bottom]);
+  expect(line.top).toBeCloseTo(choice.top, 1);
+  expect(line.bottom).toBeCloseTo(choice.bottom, 1);
 });
 
 test("the line reader leaves once it is turned off, and shows nothing while off", async () => {
@@ -122,7 +123,8 @@ test("in the dark variant, a line reader with a highlight colour marks the line 
   // The focus marks the focused choice's box.
   const focused = choice("A").getBoundingClientRect();
   const band = screened.getBoundingClientRect();
-  expect([band.top, band.bottom]).toEqual([focused.top, focused.bottom]);
+  expect(band.top).toBeCloseTo(focused.top, 1);
+  expect(band.bottom).toBeCloseTo(focused.bottom, 1);
   // The pointer, at the middle of a choice, marks the line of its text
   // there: a band within the choice that holds the pointer's height. The
   // page's first pointer event moves it by nothing, which the line reader
@@ -134,10 +136,11 @@ test("in the dark variant, a line reader with a highlight colour marks the line 
       const pointed = choice("C").getBoundingClientRect();
       const middle = pointed.top + pointed.height / 2;
       const line = screened.getBoundingClientRect();
+      // Firefox rounds what it draws to a sixtieth of a pixel.
       return (
         line.height > 0 &&
-        line.top >= pointed.top &&
-        line.bottom <= pointed.bottom &&
+        line.top > pointed.top - 0.1 &&
+        line.bottom < pointed.bottom + 0.1 &&
         line.top <= middle &&
         middle <= line.bottom
       );

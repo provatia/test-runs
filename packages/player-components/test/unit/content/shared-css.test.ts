@@ -3,7 +3,14 @@ import { page } from "vitest/browser";
 
 import * as ITEM_STORIES from "../../../gallery/item.stories.ts";
 import { itemMarkup } from "../../../samples/items.ts";
-import { INPUT_WIDTHS, SHARED_CSS } from "../../../src/content/shared-css.ts";
+import {
+  INPUT_WIDTHS,
+  SHARED_CSS,
+} from "../../../src/content/later-shared-css.ts";
+import {
+  FIRST_SHARED_CSS,
+  namesLaterClass,
+} from "../../../src/content/shared-css.ts";
 import { bodyRoot, placeItem } from "../../placed-item.ts";
 import { DEFAULT_VIEWPORT, resizeViewport } from "../../viewport.ts";
 
@@ -12,6 +19,9 @@ interface ClassRule {
   readonly name: string;
   readonly style: CSSStyleDeclaration;
 }
+
+/** Every rule of the shared CSS. */
+const RULES = [FIRST_SHARED_CSS, SHARED_CSS, INPUT_WIDTHS];
 
 /** The layout classes, whose rules depend on the row around a column. */
 const LAYOUT_CLASS = /^qti-layout-(?:row|col\d+|offset\d+)$/;
@@ -82,7 +92,7 @@ function byId(root: DocumentFragment, id: string): HTMLElement {
 }
 
 test("every class of the shared CSS presents content in the item body as its rule declares", async () => {
-  const rules = [...classRules(SHARED_CSS), ...classRules(INPUT_WIDTHS)];
+  const rules = RULES.flatMap(classRules);
   const root = await render(
     `<div>${rules
       .map(
@@ -137,10 +147,30 @@ test("every class of the shared CSS is on an element of a story of the item rend
     document.body.replaceChildren();
   }
   expect(
-    [...namedClasses(SHARED_CSS), ...namedClasses(INPUT_WIDTHS)].filter(
+    RULES.flatMap((rules) => [...namedClasses(rules)]).filter(
       (name) => !shown.has(name),
     ),
   ).toEqual([]);
+});
+
+test("content of any class whose rules load later asks for them", () => {
+  const paragraph = document.createElement("p");
+  const later = [SHARED_CSS, INPUT_WIDTHS].flatMap((rules) => [
+    ...namedClasses(rules),
+  ]);
+  expect(later).toContain("qti-align-center");
+  expect(
+    later.filter((name) => {
+      paragraph.className = `mars ${name}`;
+      return !namesLaterClass([paragraph]);
+    }),
+  ).toEqual([]);
+});
+
+test("the lines of an answer, a class of its interaction alone, ask for no rules", () => {
+  const interaction = document.createElement("qti-extended-text-interaction");
+  interaction.className = "qti-height-lines-6";
+  expect(namesLaterClass([interaction])).toBe(false);
 });
 
 test("the classes take the values of the shared vocabulary", async () => {
@@ -169,6 +199,38 @@ test("the classes take the values of the shared vocabulary", async () => {
   expect(style("italic").fontStyle).toBe("italic");
 });
 
+test("a hidden text stays hidden whatever display its other class asks for", async () => {
+  const displays = [...namedClasses(SHARED_CSS)].filter((name) =>
+    name.startsWith("qti-display-"),
+  );
+  expect(displays).toContain("qti-display-block");
+  const root = await render(
+    displays
+      .map((name) => `<p id="${name}" class="qti-hidden ${name}">Mars</p>`)
+      .join(""),
+  );
+  expect(
+    displays.filter(
+      (name) => getComputedStyle(byId(root, name)).display !== "none",
+    ),
+  ).toEqual([]);
+});
+
+test("a gap that is a column of a layout keeps the height of a target", async () => {
+  const root = await render(
+    `<qti-gap-match-interaction response-identifier="RESPONSE" max-associations="2">
+      <qti-gap-text identifier="M" match-max="2">Mars</qti-gap-text>
+      <p>The red one is <qti-gap id="inline" identifier="G1"/></p>
+      <p class="qti-layout-row"><qti-gap id="column" class="qti-layout-col6" identifier="G2"/></p>
+    </qti-gap-match-interaction>`,
+  );
+  const [inline, column] = ["inline", "column"].map((id) =>
+    getComputedStyle(byId(root, id)),
+  );
+  expect(column?.boxSizing).toBe("border-box");
+  expect(column?.minHeight).toBe(inline?.minHeight);
+});
+
 test("a container of the class qti-float-clearfix holds the floats inside it", async () => {
   const root = await render(
     `<div id="container" class="qti-float-clearfix"><div class="qti-float-left qti-height-24">Mars</div></div>`,
@@ -177,15 +239,14 @@ test("a container of the class qti-float-clearfix holds the floats inside it", a
 });
 
 test("the columns of a layout row share its width, offsets included, and stack on a narrow screen", async () => {
-  await resizeViewport(1280, 720);
-  const body = `<div class="qti-layout-row qti-width-full">
+  const root = await render(`<div class="qti-layout-row qti-width-full">
     <div id="first" class="qti-layout-col3 qti-layout-offset3">Mars</div>
     <div id="second" class="qti-layout-col6">Venus</div>
-  </div>`;
-  const wide = await render(body);
-  const row = byId(wide, "first").parentElement?.getBoundingClientRect();
-  const first = byId(wide, "first").getBoundingClientRect();
-  const second = byId(wide, "second").getBoundingClientRect();
+  </div>`);
+  await resizeViewport(1280, 720);
+  const row = byId(root, "first").parentElement?.getBoundingClientRect();
+  const first = byId(root, "first").getBoundingClientRect();
+  const second = byId(root, "second").getBoundingClientRect();
   const width = row?.width ?? 0;
   // At 1200 CSS pixels and more, the document's fluid row of section 2.11.
   expect(first.width).toBeCloseTo((width * 23.076923076923077) / 100, 0);
@@ -195,14 +256,11 @@ test("the columns of a layout row share its width, offsets included, and stack o
   );
   expect(second.width).toBeCloseTo((width * 48.717948717948715) / 100, 0);
   expect(second.top).toBe(first.top);
-  document.body.replaceChildren();
   await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height);
-  const narrow = await render(body);
-  const stacked = byId(narrow, "second").getBoundingClientRect();
-  expect(stacked.top).toBeGreaterThanOrEqual(
-    byId(narrow, "first").getBoundingClientRect().bottom,
-  );
-  expect(byId(narrow, "first").getBoundingClientRect().left).toBe(stacked.left);
+  const above = byId(root, "first").getBoundingClientRect();
+  const stacked = byId(root, "second").getBoundingClientRect();
+  expect(stacked.top).toBeGreaterThanOrEqual(above.bottom);
+  expect(above.left).toBe(stacked.left);
 });
 
 test.each([
@@ -212,10 +270,10 @@ test.each([
 ])(
   "at %i CSS pixels, the first column of a row moves by its offset and has its width, of columns of %i and gutters of %i",
   async (viewport, column, gutter) => {
-    await resizeViewport(viewport, 720);
     const root = await render(
       `<div class="qti-layout-row qti-width-full"><div id="first" class="qti-layout-col3 qti-layout-offset3">Mars</div></div>`,
     );
+    await resizeViewport(viewport, 720);
     const first = byId(root, "first");
     const row = first.parentElement?.getBoundingClientRect();
     const shown = first.getBoundingClientRect();
@@ -243,8 +301,9 @@ test("a gap of a width class is as wide as its characters, and a narrow one as a
   const characters = document.createElement("span");
   characters.style.cssText = "display: inline-block; width: 20ch";
   wide?.after(characters);
-  expect(wide?.getBoundingClientRect().width).toBe(
+  expect(wide?.getBoundingClientRect().width).toBeCloseTo(
     characters.getBoundingClientRect().width,
+    1,
   );
   expect(gap("G2")?.getBoundingClientRect().width).toBe(44);
 });

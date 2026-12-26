@@ -6,8 +6,10 @@
 //! `responses`, and its submodules `marks` and `corrections` the tables of
 //! their names; an examination's row holds its marking settings.
 
+pub(crate) mod corrected_ranges;
 pub mod corrections;
 pub mod marks;
+pub mod outcome_values;
 pub(crate) mod progress;
 pub(crate) mod settings;
 pub mod settlements;
@@ -122,7 +124,7 @@ pub struct HeldResponse {
     /// Whether that marker is told that the candidate may read their comment.
     pub(crate) comment_shown: bool,
     /// From when on the queue sends the kernel its scores, while it is
-    /// settling.
+    /// settling, which is another each time it is.
     pub(crate) scores_due_at: Option<OffsetDateTime>,
 }
 
@@ -170,11 +172,6 @@ impl HeldResponse {
     /// though the 30 minutes may have passed.
     pub(crate) fn is_reserved_to(&self, marker: StaffActor) -> bool {
         self.reservation.is_some_and(|(by, _)| by == marker)
-    }
-
-    /// Whether the response awaits a mark or an adjudication.
-    pub(crate) fn awaits_mark(&self) -> bool {
-        !matches!(self.state, ResponseState::Settling | ResponseState::Settled)
     }
 
     /// The event of the type `kind` that the response records when it
@@ -240,7 +237,7 @@ pub async fn update_reservation(
                     OR response.reserved_at <= now() - make_interval(secs => $5))
                AND NOT EXISTS (SELECT FROM marks AS mark
                                WHERE mark.response_id = response.response_id
-                                 AND mark.marker = $3 AND mark.marker_id = $4
+                                 AND mark.marked_by = $3 AND mark.marked_by_id = $4
                                  AND mark.refusal IS NULL)
              ORDER BY (response.reserved_by = $3 AND response.reserved_by_id = $4)
                         IS TRUE DESC,
@@ -387,6 +384,75 @@ pub(crate) async fn list_unsettled_attempts(
     Ok(unsettled.into_iter().map(AttemptId::from).collect())
 }
 
+/// A response to mark whose marks and corrections a rescoring may let go, or
+/// have count again.
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct Rescorable {
+    attempt_id: String,
+    item_key: String,
+    outcomes: Vec<String>,
+    state: ResponseState,
+    /// The version of the item that refused what it was given last.
+    refused_version: Option<i64>,
+}
+
+impl Rescorable {
+    /// Whether `item`, of the result of the response's attempt, which a
+    /// rescoring revised last where `is_rescoring`, is the response's, and a
+    /// rescoring of it has let go what settled the response, or put another
+    /// version in place than the one that refused it.
+    pub(crate) fn is_rescored_in(&self, item: &ScoredItem, is_rescoring: bool) -> bool {
+        let may_be_let_go = match self.state {
+            ResponseState::Settled => true,
+            // Its scores are on their way, or were let go or refused as they
+            // arrived, which is not stored yet.
+            ResponseState::Settling => {
+                is_rescoring || item.scored_version != item.delivered_version
+            }
+            _ => false,
+        };
+        let by_another = |version: i64| version != i64::from(item.scored_version);
+        self.item_key == item.key
+            && (may_be_let_go && awaits(item, &self.outcomes)
+                || self.refused_version.is_some_and(by_another))
+    }
+}
+
+/// Whether `item` awaits a score of one of `outcomes`, those that its response
+/// is marked in.
+pub(crate) fn awaits(item: &ScoredItem, outcomes: &[String]) -> bool {
+    let mut awaited = item.awaiting_scores.iter();
+    awaited.any(|awaited| outcomes.iter().any(|outcome| outcome == awaited.as_str()))
+}
+
+/// The responses to mark of each of `attempts`, of the organisation
+/// `transaction` acts for, that a rescoring may change.
+pub(crate) async fn list_rescorable(
+    transaction: &mut PgConnection,
+    attempts: &[AttemptId],
+) -> Result<HashMap<AttemptId, Vec<Rescorable>>, sqlx::Error> {
+    let mut rescorable: HashMap<AttemptId, Vec<Rescorable>> = HashMap::new();
+    if attempts.is_empty() {
+        return Ok(rescorable);
+    }
+    let attempts: Vec<&str> = attempts.iter().map(AttemptId::as_str).collect();
+    let responses: Vec<Rescorable> = sqlx::query_as(
+        "SELECT attempt_id, item_key, outcomes, state,
+                (SELECT max(refused_version)::bigint FROM marks
+                 WHERE marks.response_id = responses.response_id) AS refused_version
+         FROM responses
+         WHERE attempt_id = ANY($1) AND state IN ('awaiting_first', 'settling', 'settled')",
+    )
+    .bind(&attempts)
+    .fetch_all(transaction)
+    .await?;
+    for response in responses {
+        let attempt = AttemptId::from(response.attempt_id.clone());
+        rescorable.entry(attempt).or_default().push(response);
+    }
+    Ok(rescorable)
+}
+
 /// The examinations in which a response to mark of one of `entries`, of the
 /// organisation `transaction` acts for, is not settled, in order of
 /// identifier.
@@ -448,7 +514,7 @@ macro_rules! awaits_another {
             awaits_mark!(),
             " AND (SELECT true FROM marks AS mark
                    WHERE mark.response_id = response.response_id AND mark.refusal IS NULL
-                     AND mark.marker = $1 AND mark.marker_id = $2) IS NOT NULL)"
+                     AND mark.marked_by = $1 AND mark.marked_by_id = $2) IS NOT NULL)"
         )
     };
 }
@@ -568,6 +634,57 @@ pub async fn update_state(
     .await?;
     if let Some(left) = left {
         queue::insert_after(transaction, Kind::Marks, left).await?;
+    }
+    Ok(())
+}
+
+/// Has the queue send the kernel again what each response among `items`, each
+/// an item of an attempt, by its key, was given last, once a rescoring may
+/// have changed whether it counts: the kernel then takes it, or says why not
+/// ([`settlements`]).
+pub(crate) async fn update_rescored(
+    transaction: &mut PgConnection,
+    items: &[(&AttemptId, &str)],
+) -> Result<(), sqlx::Error> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let (attempts, keys): (Vec<&str>, Vec<&str>) = items
+        .iter()
+        .map(|(attempt, key)| (attempt.as_str(), *key))
+        .unzip();
+    // Locked in a statement of its own: one that waited for a refusal to be
+    // stored would still read the marks as they were before it.
+    let responses: Vec<ResponseToMarkId> = sqlx::query_scalar(
+        "SELECT response_id FROM responses
+         JOIN unnest($1::text[], $2::text[]) AS item (attempt_id, item_key)
+              USING (attempt_id, item_key)
+         ORDER BY response_id FOR UPDATE OF responses",
+    )
+    .bind(&attempts)
+    .bind(&keys)
+    .fetch_all(&mut *transaction)
+    .await?;
+    let rescored = sqlx::query(
+        "WITH marks_again AS (
+             UPDATE marks SET refusal = NULL, refused_version = NULL
+             WHERE response_id = ANY($1) AND refused_version IS NOT NULL
+             RETURNING response_id),
+         corrections_again AS (
+             UPDATE corrections SET refusal = NULL, refused_version = NULL
+             WHERE response_id = ANY($1) AND refused_version IS NOT NULL)
+         UPDATE responses
+         SET state = 'settling', scores_due_at = clock_timestamp(),
+             reserved_by = NULL, reserved_by_id = NULL, reserved_at = NULL
+         WHERE response_id = ANY($1)
+           AND (state IN ('settling', 'settled')
+                OR response_id IN (SELECT response_id FROM marks_again))",
+    )
+    .bind(&responses)
+    .execute(&mut *transaction)
+    .await?;
+    if rescored.rows_affected() > 0 {
+        queue::insert_after(transaction, Kind::Marks, Duration::ZERO).await?;
     }
     Ok(())
 }

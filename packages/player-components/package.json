@@ -15,8 +15,8 @@
       "default": "./dist/shell/breaks.js"
     },
     "./content-styles": {
-      "types": "./dist/content/content-styles.d.ts",
-      "default": "./dist/content/content-styles.js"
+      "types": "./dist/content/whole-content-styles.d.ts",
+      "default": "./dist/content/whole-content-styles.js"
     },
     "./direction": {
       "types": "./dist/content/direction.d.ts",

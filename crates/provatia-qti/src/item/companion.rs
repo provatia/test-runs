@@ -291,7 +291,7 @@ impl ElementType for FileInfo {
         let mut children = Children::new(reporter, element);
         let file_href = children.required(reporter, "qti-file-href", read::simple_value);
         let icon = children.read_optional(reporter, "qti-resource-icon", read::simple_value);
-        children.finish(reporter);
+        children.finish(reporter)?;
         Ok(Self {
             mime_type: mime_type?,
             label: label?,

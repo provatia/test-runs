@@ -46,7 +46,7 @@ The assessment platform SHALL refuse to create an organisation with an API crede
 - **THEN** the command fails, naming the organisation bound to `ten_01`
 
 ### Requirement: Organisation isolation
-Every staff member, platform credential, candidate record, group, examination, entry, incident, mark, audit record, and event SHALL belong to exactly one organisation, and the assessment platform SHALL answer a request that names a resource of another organisation as it answers one that names no resource.
+Every staff member, platform credential, candidate record, group, examination, entry, incident, mark, audit record, and event SHALL belong to exactly one organisation, and the assessment platform SHALL answer a request that names a resource of another organisation as it answers one that names no resource. Row-level security forced on every table of these SHALL show a transaction only rows of the organisation it names, and the role that finds an organisation only what finds it and the work due.
 
 #### Scenario: Examination of another organisation
 - **WHEN** an administrator of one organisation retrieves, by its identifier, an examination of another organisation
@@ -55,6 +55,10 @@ Every staff member, platform credential, candidate record, group, examination, e
 #### Scenario: Listing across organisations
 - **WHEN** two organisations each hold 3 candidate records and an invigilator of the first lists candidate records
 - **THEN** the 3 candidate records of the first organisation are returned
+
+#### Scenario: Transaction that names no organisation
+- **WHEN** a transaction of the role that serves an organisation names no organisation, and one of the role that finds an organisation reads the table of organisations
+- **THEN** the first finds no row, and the database refuses the second
 
 ### Requirement: Replacing an organisation's API credential
 The assessment platform SHALL replace an organisation's API credential at the operator's command, and SHALL refuse one of another tenant or one "Scopes of an organisation's API credential" refuses.
@@ -97,7 +101,7 @@ What the assessment platform does for a suspended organisation without a request
 - **THEN** no warning is logged, no failure of queued work is counted, and no lag is exported for the organisation
 
 ### Requirement: Organisation removal
-The assessment platform SHALL remove an organisation at the operator's command with everything it stores of it, and SHALL refuse while one of its examinations is published, unless the command says that those are removed too. The removal SHALL leave in the kernel what it holds of the tenant, until the operator deletes the tenant there (`specs/kernel/access` "Tenant deletion"), and SHALL name the tenant.
+The assessment platform SHALL remove an organisation at the operator's command with everything it stores of it, however much that is, and SHALL refuse while one of its examinations is published, unless the command says that those are removed too. The removal SHALL leave in the kernel what it holds of the tenant, until the operator deletes the tenant there (`specs/kernel/access` "Tenant deletion"), and SHALL name the tenant.
 
 #### Scenario: Organisation with a published examination
 - **WHEN** the operator removes an organisation that has a published examination
@@ -108,5 +112,9 @@ The assessment platform SHALL remove an organisation at the operator's command w
 - **THEN** the command prints its tenant, and the assessment platform's database holds nothing of the organisation
 
 #### Scenario: Organisation removed
-- **WHEN** the operator removes an organisation whose examinations are all closed
-- **THEN** the command prints its tenant, its staff members can no longer sign in, no row of the assessment platform's database holds its candidate records, and the kernel still returns the results of its deliveries
+- **WHEN** the operator removes an organisation whose examinations are all closed, on an installation that holds another
+- **THEN** the command prints its tenant, its staff members can no longer sign in, no table of the assessment platform's database holds a row of it, the other's rows are unchanged, and the kernel still returns the results of its deliveries
+
+#### Scenario: Large organisation removed
+- **WHEN** the operator removes an organisation whose rows take longer to delete than the 30 seconds after which a statement of a request is ended
+- **THEN** the command completes, and nothing of the organisation is left

@@ -2,10 +2,10 @@ import type { Me } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 
+import { ENGLISH as ACCOUNT } from "../../../src/locales/account/english.ts";
 import { useOperation } from "../../../src/api/operation.ts";
 import { writeHolder } from "../../../src/api/staff-session.ts";
 import { useDraft, useSavedDraft } from "../../../src/forms/drafts.tsx";
-import { ENGLISH } from "../../../src/locales/english.ts";
 import { Account } from "../../../src/screens/account.tsx";
 import {
   answerRequests,
@@ -213,7 +213,7 @@ function showAccount(answer: () => unknown, beside?: ReactNode) {
   const dialog = () => document.querySelector<HTMLElement>("dialog:modal");
   /** Presses "Sign out", and resolves with the question that is asked. */
   const press = async () => {
-    buttonOf(host, ENGLISH.account.signOut).click();
+    buttonOf(host, ACCOUNT.account.signOut).click();
     await expect.poll(dialog).not.toBeNull();
     return dialog() ?? host;
   };
@@ -223,7 +223,7 @@ function showAccount(answer: () => unknown, beside?: ReactNode) {
     press,
     isSignedOut: () => isSignedOut,
     signOut: async () => {
-      buttonOf(await press(), ENGLISH.account.signOut).click();
+      buttonOf(await press(), ACCOUNT.account.signOut).click();
       await expect.poll(() => isSignedOut).toBe(true);
     },
   };
@@ -245,7 +245,7 @@ test("signing out asks first when another tab has kept something since the scree
   const { press } = showAccount(() => ({}));
   otherTab().setItem(QUESTION, OF_THE_OTHER);
   expect((await press()).textContent).toContain(
-    ENGLISH.account.signOutConsequences,
+    ACCOUNT.account.signOutConsequences,
   );
 });
 
@@ -254,7 +254,7 @@ test("signing out asks nothing where nothing was begun, and asks first for what 
     () => ({}),
     <Field draftKey="incident" />,
   );
-  buttonOf(host, ENGLISH.account.signOut).click();
+  buttonOf(host, ACCOUNT.account.signOut).click();
   await expect.poll(isSignedOut).toBe(true);
   expect(dialog()).toBeNull();
   const field = buttonOf(host, "Type");
@@ -262,7 +262,7 @@ test("signing out asks nothing where nothing was begun, and asks first for what 
   field.click();
   await drawn();
   expect((await press()).textContent).toContain(
-    ENGLISH.account.signOutConsequences,
+    ACCOUNT.account.signOutConsequences,
   );
 });
 

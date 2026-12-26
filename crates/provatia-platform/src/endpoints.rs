@@ -347,6 +347,7 @@ fn marking_endpoints() -> OpenApiRouter<ApiState> {
         .routes(routes!(results::endpoints::list))
         .routes(routes!(results::export::export))
         .routes(routes!(results::documents::export))
+        .routes(routes!(crate::score_reports::downloads::download_all))
         .routes(routes!(
             results::releases::count,
             results::releases::release
@@ -357,11 +358,12 @@ fn marking_endpoints() -> OpenApiRouter<ApiState> {
         .routes(routes!(results::annulments::get))
         .routes(routes!(cohort_scoring::endpoints::compute))
         .routes(routes!(results::endpoints::list_of_candidate_record))
-        .routes(routes!(results::endpoints::get))
+        .routes(routes!(results::of_attempt::get))
         .routes(routes!(results::documents::get))
-        .routes(routes!(results::endpoints::get_item))
+        .routes(routes!(results::of_attempt::get_item))
+        .routes(routes!(crate::score_reports::downloads::download))
         .routes(routes!(results::outcomes::give))
-        .routes(routes!(results::endpoints::get_file))
+        .routes(routes!(results::of_attempt::get_file))
         .routes(routes!(marking::progress::examinations_to_mark))
         .routes(routes!(marking::progress::marking_progress))
         .routes(routes!(marking::taking::take))
@@ -393,8 +395,9 @@ fn candidate_endpoints() -> OpenApiRouter<ApiState> {
         .routes(routes!(crate::score_board::read))
         .routes(routes!(crate::score_reports::endpoints::look_up))
         .routes(routes!(crate::score_reports::endpoints::read_keys))
-        .routes(routes!(crate::score_reports::endpoints::download))
-        .routes(routes!(crate::score_reports::endpoints::download_document))
+        .routes(routes!(
+            crate::score_reports::downloads::download_as_candidate
+        ))
         .routes(routes!(crate::safe_exam_browser::endpoints::read))
         .route_layer(middleware::from_fn(limit_stranger))
         .route_layer(middleware::from_fn(refuse_invalid_query::<ApiError>))

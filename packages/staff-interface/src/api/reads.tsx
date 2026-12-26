@@ -14,7 +14,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { Button } from "../components/index.ts";
+import { Button, type ButtonVariant } from "../components/index.ts";
 import { focusHeading } from "../heading.ts";
 import { useStrings } from "../locales/localization.tsx";
 import { type Refusal, RefusalNotice } from "./refusal.tsx";
@@ -117,10 +117,14 @@ export function Fetching({
  * The button that reads a part again, which stands in its place once it is
  * read, and which it hands the focus to then.
  */
-function RetryInPlace({
+export function RetryInPlace({
   onPress,
+  ...look
 }: {
   readonly onPress: () => void;
+  /** Its accessible name where it stands beside others. */
+  readonly label?: string;
+  readonly variant?: ButtonVariant;
 }): ReactNode {
   const strings = useStrings();
   const own = useRef<HTMLDivElement>(null);
@@ -153,7 +157,9 @@ function RetryInPlace({
   }, []);
   return (
     <div ref={own} data-stays-open="">
-      <Button onPress={onPress}>{strings.retry}</Button>
+      <Button {...look} onPress={onPress}>
+        {strings.retry}
+      </Button>
     </div>
   );
 }

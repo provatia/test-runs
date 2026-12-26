@@ -8,11 +8,11 @@ import type {
   MarksOfResponse,
   ResultOfOneAttempt,
 } from "@provatia/platform-client";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
-import { useActorNames } from "../../../api/actor-names.tsx";
+import { actorName, useActorNames } from "../../../api/actor-names.tsx";
 import { useLoaded } from "../../../api/loading.ts";
-import { useOperation } from "../../../api/operation.ts";
+import { type Read, useOperation } from "../../../api/operation.ts";
 import { errorAt } from "../../../api/refusal.tsx";
 import { Button, Select, TextField } from "../../../components/index.ts";
 import { useSentDraft } from "../../../forms/drafts.tsx";
@@ -50,15 +50,22 @@ const NO_CORRECTION: EnteredCorrection = {
 /** The form that corrects a score of the response `given` holds. */
 function CorrectionForm({
   given,
+  read,
   onCorrected,
 }: {
   readonly given: MarksOfResponse;
+  /** What `given` was read as. */
+  readonly read: Read;
   readonly onCorrected: () => void;
 }): ReactNode {
+  const { actors } = useStrings();
   const words = examinationsStrings.useStrings().results;
-  const { correctionRules: rules } = words;
+  const number = new Intl.NumberFormat(useLanguage());
+  const names = useActorNames();
   const correcting = useOperation();
   const outcomes = markedOutcomes(given);
+  /** How many corrections there were when the form was last sent. */
+  const [known, setKnown] = useState(given.corrections.length);
   const { draft, setDraft, isSaving, save } = useSentDraft(
     `correction ${given.response}`,
     NO_CORRECTION,
@@ -68,11 +75,30 @@ function CorrectionForm({
     setDraft((before) => ({ ...before, ...entered }));
   };
   const { refusal } = correcting;
+  const first = given.corrections
+    .slice(known)
+    .findLast((correction) => correction.outcome === outcome);
+  const rules = {
+    ...words.correctionRules,
+    ...(first === undefined
+      ? {}
+      : {
+          precondition_failed: words.changedFirst(
+            actorName(first.corrected_by, names, actors) ?? first.corrected_by,
+            number.format(first.value),
+            first.reason,
+          ),
+        }),
+  };
   const correct = async () => {
+    setKnown(given.corrections.length);
     const corrected = await correcting.send(
       "POST",
       `/v1/responses/${given.response}/corrections`,
-      { body: { outcome, value: enteredPoints(value), reason } },
+      {
+        body: { outcome, value: enteredPoints(value), reason },
+        changes: read,
+      },
     );
     if (corrected !== undefined) {
       onCorrected();
@@ -131,6 +157,7 @@ function ItemCorrection({
   question,
   answered,
   given,
+  read,
 }: {
   readonly examination: string;
   readonly attempt: string;
@@ -138,6 +165,8 @@ function ItemCorrection({
   readonly question: string;
   readonly answered: AnsweredItem;
   readonly given: MarksOfResponse;
+  /** What `given` was read as. */
+  readonly read: Read;
 }): ReactNode {
   const strings = useStrings();
   const areaStrings = examinationsStrings.useStrings();
@@ -175,6 +204,7 @@ function ItemCorrection({
         {given.state === "settled" ? (
           <CorrectionForm
             given={given}
+            read={read}
             onCorrected={() => {
               say(words.corrected);
               navigate(`/examinations/${examination}/results/${attempt}`);
@@ -239,6 +269,12 @@ export function CorrectionScreen({
         question={question}
         answered={answered.value}
         given={marks.value}
+        read={{
+          tag: marks.tag,
+          renew: async () => {
+            await Promise.all([marks.renew(), answered.renew()]);
+          },
+        }}
       />
     </Page>
   );

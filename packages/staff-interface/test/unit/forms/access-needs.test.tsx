@@ -157,7 +157,7 @@ test("needs set by mistake are taken back where that is said, those of a record 
   breaks?.click();
   press(buttonOf(host, ENGLISH.save));
   await expect.poll(() => host.textContent).toContain(ENGLISH.saved);
-  expect(sent).toEqual([{ access_needs: { ...NONE, breaks: true } }]);
+  expect(sent).toEqual([{ access_needs: { breaks: true } }]);
   expect(host.querySelector(".staff-said-needs")?.textContent).toBe("Breaks");
   press(buttonOf(host, WORDS.undo));
   await expect.poll(() => sent.length).toBe(2);

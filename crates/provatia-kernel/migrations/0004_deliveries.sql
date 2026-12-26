@@ -43,7 +43,7 @@ CREATE TABLE deliveries (
     -- The bulk job that removes the delivery with its attempts, from the
     -- moment a client asked for its deletion, after which no request
     -- retrieves either; NULL until then.
-    removal            uuid,
+    removal_job        uuid,
     -- The number of the delivery's latest rescoring, 0 before the first.
     latest_rescoring   integer     NOT NULL DEFAULT 0 CHECK (latest_rescoring >= 0),
     -- The bulk job that re-evaluates the completed attempts whose outcomes
@@ -57,6 +57,9 @@ CREATE TABLE deliveries (
     attempts_skipped   integer     CHECK ((rescoring_job IS NULL) = (attempts_skipped IS NULL)),
     attempts_remaining integer     CHECK ((rescoring_job IS NULL) = (attempts_remaining IS NULL)),
     rescoring_visited  uuid        CHECK (rescoring_job IS NOT NULL OR rescoring_visited IS NULL),
+    -- How often the credentials of its CAT engines were given anew, which
+    -- its entity tag covers in their place, since no answer holds them.
+    engine_credential_changes integer NOT NULL DEFAULT 0 CHECK (engine_credential_changes >= 0),
     created_at         timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (tenant_id, delivery_id),
     FOREIGN KEY (tenant_id, test_id, test_version) REFERENCES content_versions (tenant_id, content_id, version),
@@ -117,7 +120,8 @@ CREATE INDEX delivery_ends_claims
 -- order of identifier; deleting a test finds the deliveries of its versions.
 CREATE INDEX deliveries_state ON deliveries (tenant_id, state, delivery_id);
 CREATE INDEX deliveries_test ON deliveries (tenant_id, test_id, delivery_id);
-CREATE INDEX deliveries_removal ON deliveries (tenant_id, removal) WHERE removal IS NOT NULL;
+CREATE INDEX deliveries_removal ON deliveries (tenant_id, removal_job)
+    WHERE removal_job IS NOT NULL;
 -- A step of a rescoring job finds the delivery whose rescoring it runs.
 CREATE INDEX deliveries_rescoring ON deliveries (tenant_id, rescoring_job)
     WHERE rescoring_job IS NOT NULL;
@@ -146,8 +150,8 @@ CREATE POLICY tenant_isolation ON delivery_replacements
 -- delivery.
 GRANT SELECT, INSERT, DELETE ON deliveries, delivery_replacements TO provatia_tenant;
 GRANT SELECT, INSERT, UPDATE, DELETE ON delivery_ends TO provatia_tenant;
-GRANT UPDATE (title, review_policy, state, ends_at, part_schedule, removal, latest_rescoring,
+GRANT UPDATE (title, review_policy, state, ends_at, part_schedule, removal_job, latest_rescoring,
               rescoring_job, attempts_rescored, attempts_skipped, attempts_remaining,
               rescoring_visited, safe_exam_browser_config_key,
-              safe_exam_browser_browser_exam_keys)
+              safe_exam_browser_browser_exam_keys, engine_credential_changes)
     ON deliveries TO provatia_tenant;

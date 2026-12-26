@@ -3,8 +3,8 @@ import type { ItemView } from "@provatia/kernel-client";
 
 import type { Operation } from "./budgets.ts";
 
-/** Where a script reads what its check gives it, as JSON. */
-export const INPUT = "/data/input.json";
+/** Where a script reads what its check gives it, as JSON, in its container. */
+export const INPUT = "/tmp/input.json";
 
 /** The services as k6 reaches them, inside the environment's network. */
 export const ADDRESSES = {

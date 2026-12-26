@@ -91,7 +91,14 @@ export function ImportPackage(): ReactNode {
   const importing = useOperation();
   const [file, setFile] = useState<File>();
   const [imported, setImported] = useState<ImportedPackage>();
-  const { importRules: rules } = words;
+  // A package that cannot be read has no file to name.
+  const problem = importing.refusal?.problem;
+  const isUnread =
+    problem?.code === "invalid_content" && (problem.errors ?? []).length === 0;
+  const rules = {
+    ...words.importRules,
+    ...(isUnread ? { invalid_content: words.unreadPackage } : {}),
+  };
   const content = imported?.content ?? [];
   const toCheck = content.filter((each) => faultsOf(each).length > 0);
 

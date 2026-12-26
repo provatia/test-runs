@@ -148,11 +148,11 @@ impl Description {
     /// as written, as a client's validator reads it, and with its objects
     /// closed, which refuses a member the description does not name.
     fn validate(&self, key: &str, schema: &Value, instance: &Value, path: &str) {
-        let mut validators = self
+        let mut held = self
             .validators
             .lock()
             .expect("the validators are not poisoned");
-        let validators = validators.entry(key.to_owned()).or_insert_with(|| {
+        let validators = held.entry(key.to_owned()).or_insert_with(|| {
             let mut root = schema.clone();
             root["components"] = self.document["components"].clone();
             let compile = |schema: &Value| {
@@ -177,6 +177,8 @@ impl Description {
             .flat_map(|validator| validator.iter_errors(instance))
             .map(|error| error.to_string())
             .collect();
+        // A failure under the lock would fail every later test of the process.
+        drop(held);
         assert!(
             errors.is_empty(),
             "{key} for {path}: {errors:?} in {instance}"

@@ -23,7 +23,7 @@ use thiserror::Error;
 use time::OffsetDateTime;
 
 use crate::api;
-use crate::id::{CandidateRecordId, ExaminationId, GroupId, OrganizationId, StaffMemberId};
+use crate::id::{CandidateRecordId, EntryId, GroupId, OrganizationId, StaffMemberId};
 use crate::text::{CellError, cell};
 
 /// The characters a candidate's name holds at most.
@@ -438,28 +438,28 @@ pub(crate) async fn delete(
     Ok(candidate.map(CandidateId::from))
 }
 
-/// The candidate records entered in the examination `examination`, of the
-/// organisation `transaction` acts for, each locked until the transaction
-/// ends: an entry or a membership that another transaction adds is stored
-/// before, and seen by [`delete_left`], or refused once its record is gone.
+/// The candidate records of `entries`, of the organisation `transaction` acts
+/// for, each locked until the transaction ends: an entry or a membership that
+/// another transaction adds is stored before, and seen by [`delete_left`], or
+/// refused once its record is gone.
 pub(crate) async fn lock_entered(
     transaction: &mut PgConnection,
-    examination: ExaminationId,
+    entries: &[EntryId],
 ) -> Result<Vec<CandidateRecordId>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT candidate_record_id FROM candidate_records
          WHERE candidate_record_id IN (SELECT candidate_record_id FROM entries
-                                       WHERE examination_id = $1)
+                                       WHERE entry_id = ANY($1))
          ORDER BY candidate_record_id FOR UPDATE",
     )
-    .bind(examination)
+    .bind(entries)
     .fetch_all(transaction)
     .await
 }
 
 /// Deletes, as [`delete`] does, those of `records`, which `transaction` has
-/// locked, that have no entry and belong to no group, and returns each with
-/// its candidate identifier.
+/// locked, that have no entry but in deleted examinations and belong to no
+/// group, and returns each with its candidate identifier.
 pub(crate) async fn delete_left(
     transaction: &mut PgConnection,
     records: &[CandidateRecordId],
@@ -467,7 +467,7 @@ pub(crate) async fn delete_left(
     let deleted: Vec<(CandidateRecordId, String)> = sqlx::query_as(
         "DELETE FROM candidate_records AS record
          WHERE candidate_record_id = ANY($1)
-             AND NOT EXISTS (SELECT FROM entries
+             AND NOT EXISTS (SELECT FROM entries JOIN examinations USING (examination_id)
                              WHERE candidate_record_id = record.candidate_record_id)
              AND NOT EXISTS (SELECT FROM group_members
                              WHERE candidate_record_id = record.candidate_record_id)
@@ -573,9 +573,13 @@ fn push_within_assignments(
             "entry.room = assignment.room",
             " ORDER BY entry.examination_id, entry.room, entry.candidate_record_id",
         ),
+        // The records of an examination without rooms are among the first. A
+        // condition on the entries that names none of them is asked before
+        // one is read, whatever the plan.
         (
             "assignment.room = ''",
-            "true",
+            "(SELECT has_rooms FROM examinations
+              WHERE examination_id = assignment.examination_id)",
             " ORDER BY entry.examination_id, entry.candidate_record_id",
         ),
     ] {

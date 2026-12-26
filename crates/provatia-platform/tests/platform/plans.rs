@@ -92,7 +92,7 @@ const LARGE_INSTALLATION: [&str; 15] = [
             CASE WHEN n > 99000 THEN 'awaiting_first' ELSE 'settled' END
      FROM organizations, generate_series(1, 100000) AS n",
     "INSERT INTO marks
-         (organization_id, mark_id, response_id, marker, marker_id, outcome_values, recorded_at)
+         (organization_id, mark_id, response_id, marked_by, marked_by_id, outcome_values, marked_at)
      SELECT organization_id, gen_random_uuid(), response_id, 'staff_member', gen_random_uuid(),
             '{}', now()
      FROM responses WHERE state = 'settled'",
@@ -237,10 +237,23 @@ fn filtered_lists() -> Vec<(String, &'static str, &'static [&'static str])> {
     ]
 }
 
+/// `plans` without their scans of the tables whose rows are too few for an
+/// index: the 100 examinations, the computations of their cohort scores, and
+/// the deletions of examinations under way, of which there is none.
+fn without_small_tables(plans: &[String]) -> String {
+    let small = [
+        "examinations",
+        "cohort_computations",
+        "examination_deletions",
+    ];
+    small.iter().fold(plans.join("\n"), |plan, table| {
+        plan.replace(&format!("Seq Scan on {table}"), "")
+    })
+}
+
 /// Each list reads the rows it returns or counts through an index that its
 /// filter, and where it has one its order, uses, whatever the organisation
-/// holds besides. The 100 examinations alone, and the computations of their
-/// cohort scores, one an examination, are too few for one.
+/// holds besides.
 #[tokio::test]
 async fn each_filter_of_a_list_reads_through_its_index() {
     let instance = Instance::on(PlatformDatabase::create_logged().await, KERNEL).await;
@@ -260,10 +273,7 @@ async fn each_filter_of_a_list_reads_through_its_index() {
             .await;
         assert_eq!(answer.status(), StatusCode::OK, "{path}: {}", answer.text());
         assert!(!plans.is_empty(), "{path} reads {table}");
-        let plan = plans
-            .join("\n")
-            .replace("Seq Scan on examinations", "")
-            .replace("Seq Scan on cohort_computations", "");
+        let plan = without_small_tables(&plans);
         for index in indexes {
             assert!(plan.contains(index), "{path} without {index}:\n{plan}");
         }
@@ -373,7 +383,7 @@ async fn the_20_last_examinations_that_share_items_are_found_through_the_items_i
         .map(|number| json!(format!("Planets {number}")))
         .collect();
     assert_eq!(titles, last.iter().collect::<Vec<_>>());
-    let plan = plans.join("\n").replace("Seq Scan on examinations", "");
+    let plan = without_small_tables(&plans);
     assert!(plan.contains("examination_items_item"), "{plan}");
     assert!(!plan.contains("Seq Scan"), "{plan}");
 }
@@ -421,7 +431,8 @@ async fn what_is_kept_of_the_content_of_a_page_reads_through_its_key() {
         r#"INSERT INTO test_outlines (organization_id, test_id, version, outline)
          SELECT organization_id, 'tst_' || lpad(n::text, 26, '0'), 1,
                 '{ "title": "Planets", "outcomes": [], "parts": [], "timed_units": [],
-                   "candidate_needs": { "scores": [], "parts": [] }, "device_check": "none" }'
+                   "candidate_needs": { "scores": [], "parts": [] }, "device_check": "none",
+                   "shows_solutions": false }'
          FROM organizations, generate_series(1, 100000) AS n"#,
         r#"INSERT INTO question_sets (organization_id, section_id, version, qti_identifier,
                                       question_set, item_versions, points)

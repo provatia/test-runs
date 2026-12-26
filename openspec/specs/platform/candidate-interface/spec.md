@@ -303,6 +303,10 @@ The candidate interface SHALL keep its entry token for the browser tab only, so 
 - **WHEN** the kernel refuses the candidate session token of a tab the candidate does not see, as its duplicate has taken the attempt
 - **THEN** the hidden tab asks for no other token until it is shown, and the attempt goes on undisturbed in the one the candidate sees
 
+#### Scenario: Duplicate loaded behind the tab
+- **WHEN** a candidate duplicates the tab of their attempt, writes on in the first, and later goes to the duplicate, which had loaded behind it
+- **THEN** the attempt goes on undisturbed in the first until the duplicate is shown, which then takes it
+
 #### Scenario: Attempt begun in a duplicate of the tab
 - **WHEN** a candidate duplicates the tab of the start page, and presses Start in one of the two
 - **THEN** the attempt goes on undisturbed there, and the other still offers Start
@@ -459,13 +463,6 @@ A result SHALL show each comment that `specs/platform/results-release` "Comment 
 - **WHEN** the score of that response is corrected and the candidate reads the result again
 - **THEN** the page says that the score was corrected after the comment was written
 
-### Requirement: Page of a score report
-The result page SHALL open the score report of an attempt that has one on a page of its own, which SHALL show the report's values, its number, and its QR code, SHALL offer its PDF document, and SHALL print the report alone on one sheet of A4.
-
-#### Scenario: Report printed
-- **WHEN** a candidate opens the score report of a result and prints its page
-- **THEN** one sheet of A4 holds the report, without the controls of the page and the choice of its language
-
 ### Requirement: Whom a candidate is told to ask
 Where a page tells the candidate to ask or tell someone, or who will tell them their result, it SHALL name whoever gave them the access code, and an invigilator only where one admits the entry, or announces a start code.
 
@@ -501,6 +498,10 @@ Every candidate page, the score board, and the lookup page of score reports SHAL
 #### Scenario: Language chosen before the access code
 - **WHEN** a candidate in a browser that prefers English types 4 symbols of their code, and chooses Bahasa Indonesia on the entry page
 - **THEN** the entry page is in Indonesian with the 4 symbols in the field, and so are the pages, the score board, and the lookup page opened after it in the tab
+
+#### Scenario: Language named with enlarged text
+- **WHEN** a candidate opens the entry page in Indonesian in a viewport 360 CSS pixels wide with the text of their browser at 200%
+- **THEN** the choice names Bahasa Indonesia whole
 
 #### Scenario: Language chosen on a closed examination
 - **WHEN** a candidate enters the access code of a closed examination whose results are not released
@@ -579,6 +580,13 @@ Where the assessment platform refuses a request of the candidate because the ope
 #### Scenario: Attempt opened again while the service is suspended
 - **WHEN** a candidate reloads the page of an open attempt while the organisation is suspended, and tries again once it is not
 - **THEN** the page says that the service is suspended and whom to ask, and then shows the attempt
+
+### Requirement: Browsers served
+A candidate SHALL be able to take a test, from the access code to the end page, by the keyboard alone and by touch on a small screen, in Chrome and Edge from 135, Firefox from 136, and Safari from 16.4.
+
+#### Scenario: Test taken in the engines of Firefox and Safari
+- **WHEN** a candidate in Firefox checks the sound and the microphone, and responds to an interaction of each kind that the reference simulations hold, and one in WebKit, the engine of Safari, to one of each kind that IELTS Academic and TOEFL ITP hold, each from the access code on, and both end
+- **THEN** each reaches the end page, and every interaction shows the response given
 
 ### Requirement: Browser that cannot run the page
 Where its script has not run within 5 seconds, or its words have not loaded, each page of the candidate interface, that of the score board and the lookup page of score reports included, SHALL say in English and in Indonesian to load it again, and which browsers it needs.

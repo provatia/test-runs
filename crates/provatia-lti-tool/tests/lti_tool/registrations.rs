@@ -1,6 +1,7 @@
 //! Registering learning platforms with the tool's commands, changing their
 //! registrations, and removing them.
 
+use std::collections::HashSet;
 use std::process::{Command, Output};
 
 use provatia_kernel_client::DeliveryId;
@@ -12,12 +13,15 @@ use provatia_lti_tool::registrations::{self, IssuerRegistration, Registration};
 use provatia_lti_tool_testing::{
     DEPLOYMENT_ID, Installation, SECRET_KEY, ToolDatabase, secret_keys,
 };
-use provatia_service_testing::{StandIn, http_client_builder};
+use provatia_service_testing::{
+    StandIn, http_client_builder, refuse_limited_deletions, rows_by_table,
+};
 use provatia_test_learning_platform::{Browser, LaunchRequest, Role};
 use reqwest::StatusCode;
 use reqwest::header::LOCATION;
 use reqwest::redirect::Policy;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 use crate::support::{KERNEL, UNUSED_CREDENTIAL, command};
 
@@ -37,6 +41,15 @@ pub(crate) fn credential(digit: char) -> String {
 
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// The JSON objects a command printed, each on a line.
+pub(crate) fn printed(output: &Output) -> Vec<Value> {
+    assert!(output.status.success(), "{output:?}");
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("a JSON object on a line"))
+        .collect()
 }
 
 /// Every scope a registration's API credential carries.
@@ -172,6 +185,14 @@ async fn stored(database: &ToolDatabase) -> Registration {
         .expect("the registration")
 }
 
+/// The deployments of the one registration on `database`, in order.
+async fn deployments(database: &ToolDatabase) -> Vec<String> {
+    sqlx::query_scalar("SELECT deployment_id FROM deployments ORDER BY deployment_id")
+        .fetch_all(&database.pool)
+        .await
+        .expect("the deployments")
+}
+
 /// The rows of `table` on `database`.
 async fn rows(database: &ToolDatabase, table: &str) -> i64 {
     // The table is one of the tool's, which the test names.
@@ -231,7 +252,10 @@ async fn a_registered_learning_platform_is_stored_and_its_logins_sent_to_its_aut
     let registration = stored(database).await;
     let platform = &registration.platform;
     assert_eq!(platform.client_id, "provatia-tool");
-    assert_eq!(platform.deployment_ids, ["deployment-1", "deployment-2"]);
+    assert_eq!(
+        deployments(database).await,
+        ["deployment-1", "deployment-2"]
+    );
     assert_eq!(
         platform.key_set_url.as_str(),
         "https://platform.example/jwks"
@@ -278,10 +302,7 @@ async fn a_deployment_named_twice_is_registered_once() {
     )
     .await;
     assert!(output.status.success(), "{}", stderr(&output));
-    assert_eq!(
-        stored(&database).await.platform.deployment_ids,
-        ["deployment-1"]
-    );
+    assert_eq!(deployments(&database).await, ["deployment-1"]);
 }
 
 /// lti/registrations#Credential without a scope the tool uses
@@ -456,8 +477,9 @@ async fn the_registrations_are_listed_with_the_links_of_each_deployment_and_no_c
 
     let output = platform(&database, &["list"], "").await;
 
-    let registration = |client_id: &str, links: [u32; 2]| {
+    let registration = |number: u32, client_id: &str, links: [u32; 2]| {
         json!({
+            "registration": number,
             "issuer": ISSUER,
             "client_id": client_id,
             "tenant": "ten_01m92pkxq2ebc9va3d6mefk9v4",
@@ -471,18 +493,99 @@ async fn the_registrations_are_listed_with_the_links_of_each_deployment_and_no_c
             ],
         })
     };
-    let listed: Vec<Value> = String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .map(|line| serde_json::from_str(line).expect("a JSON object on a line"))
-        .collect();
     assert_eq!(
-        listed,
+        printed(&output),
         [
-            registration("provatia-tool", [1, 0]),
-            registration("provatia-tool-2", [0, 0]),
-        ],
-        "{output:?}"
+            registration(1, "provatia-tool", [1, 0]),
+            registration(2, "provatia-tool-2", [0, 0]),
+        ]
     );
+}
+
+/// The first registration has more links, and more attempts, than are read
+/// at a time. The kernel starts attempts, which this suite runs without.
+///
+/// lti/personal-data#Learning platform that leaves
+#[tokio::test]
+async fn an_export_holds_every_link_and_attempt_of_a_registration_and_none_of_another() {
+    let tool = Installation::start(KERNEL).await;
+    tool.register_platform(UNUSED_CREDENTIAL).await;
+    tool.register_platform_again(UNUSED_CREDENTIAL).await;
+    let issuer = tool.platform.issuer();
+    // Of the first, `att_0001` was launched later through the second, and
+    // `att_other` through the second alone.
+    sqlx::raw_sql(
+        "INSERT INTO deployments
+             SELECT registration_id, 'deployment-2' FROM registrations;
+         INSERT INTO links
+                 (registration_id, deployment_id, resource_link_id, delivery_id, attempt_limit, bound_at)
+             SELECT registration_id, deployment_id, 'link-' || to_char(number, 'FM0000'), 'dlv_1', 2,
+                    '2026-12-07T10:00:00Z'
+             FROM deployments, generate_series(1, 700) AS number WHERE registration_id = 1;
+         INSERT INTO links (registration_id, deployment_id, resource_link_id, delivery_id)
+             VALUES (2, 'deployment-1', 'link-other', 'dlv_1');
+         INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
+             SELECT 'att_' || to_char(number, 'FM0000'), CASE number WHEN 1 THEN 2 ELSE 1 END,
+                    'learner-' || number, '2026-12-07T10:00:00Z'
+             FROM generate_series(1, 1400) AS number
+             UNION ALL VALUES ('att_other', 2, 'learner-other', now());
+         INSERT INTO attempt_line_items (attempt_id, line_item, registration_id, deployment_id)
+             VALUES ('att_0001', 'https://platform.example/lineitems/1', 1, 'deployment-1'),
+                    ('att_0001', 'https://platform.example/lineitems/2', 2, 'deployment-1'),
+                    ('att_other', 'https://platform.example/lineitems/2', 2, 'deployment-1');",
+    )
+    .execute(&tool.database.pool)
+    .await
+    .expect("the links and attempts");
+    // The database does so by itself at a time of its own, and may then read
+    // the rows in another order.
+    sqlx::raw_sql("ANALYZE attempts; ANALYZE attempt_line_items")
+        .execute(&tool.database.pool)
+        .await
+        .expect("the statistics of the tables");
+
+    let of_the_first = [
+        "export",
+        "--issuer",
+        &issuer,
+        "--client-id",
+        "provatia-tool",
+    ];
+    let exported = printed(&platform(&tool.database, &of_the_first, "").await);
+
+    let candidate = Sha256::digest(format!("{issuer}\0learner-1"));
+    let (links, attempts) = exported.split_at(1400);
+    assert_eq!(
+        links[0],
+        json!({
+            "deployment_id": "deployment-1",
+            "resource_link_id": "link-0001",
+            "delivery": "dlv_1",
+            "attempt_limit": 2,
+            "bound_at": "2026-12-07T10:00:00Z",
+        })
+    );
+    assert_eq!(
+        attempts[0],
+        json!({
+            "attempt": "att_0001",
+            "candidate": base16ct::lower::encode_string(&candidate),
+            "subject": "learner-1",
+            "created_at": "2026-12-07T10:00:00Z",
+            "line_items": ["https://platform.example/lineitems/1"],
+        })
+    );
+    let named = |lines: &[Value], member: &str| -> HashSet<String> {
+        lines.iter().map(|line| line[member].to_string()).collect()
+    };
+    assert_eq!(named(links, "resource_link_id").len(), 700);
+    assert_eq!(named(links, "deployment_id").len(), 2);
+    assert_eq!(attempts.len(), 1400);
+    assert_eq!(named(attempts, "attempt").len(), 1400);
+    assert!(!named(attempts, "attempt").contains("\"att_other\""));
+
+    let of_either = platform(&tool.database, &["export", "--issuer", &issuer], "").await;
+    assert_eq!(of_either.status.code(), Some(REFUSED), "{of_either:?}");
 }
 
 /// lti/registrations#Registration changed
@@ -522,7 +625,10 @@ async fn a_change_replaces_the_values_given_and_deletes_the_links_of_a_deploymen
 
     let registration = stored(&database).await;
     let platform = &registration.platform;
-    assert_eq!(platform.deployment_ids, ["deployment-2", "deployment-3"]);
+    assert_eq!(
+        deployments(&database).await,
+        ["deployment-2", "deployment-3"]
+    );
     assert_eq!(
         platform.token_url.as_str(),
         "https://platform.example/oauth2/token"
@@ -770,92 +876,91 @@ async fn a_removed_registration_leaves_another_the_attempts_its_scores_are_of() 
     assert_eq!(left, [("att_1".to_owned(), line_item)]);
 }
 
+/// Adds a row of each registration to every table that holds something of a
+/// learning platform and that registering one leaves empty.
+const FILLED: &str = "
+    INSERT INTO links (registration_id, deployment_id, resource_link_id, delivery_id)
+        SELECT registration_id, deployment_id, 'link-1', 'dlv_01m92q79rwft48nwwxbdjt2j29' FROM deployments;
+    INSERT INTO pending_logins (state, nonce, registration_id)
+        SELECT 'state-' || registration_id, 'nonce-' || registration_id, registration_id FROM registrations;
+    INSERT INTO deep_links (deep_link_id, registration_id, delivery_id)
+        SELECT gen_random_uuid(), registration_id, 'dlv_01m92q79rwft48nwwxbdjt2j29' FROM registrations;
+    INSERT INTO deep_linking_sessions (session_id, registration_id, deployment_id, return_url, locale)
+        SELECT 'session-' || registration_id, registration_id, deployment_id, 'https://platform.example/return', 'en'
+        FROM deployments;
+    INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
+        SELECT 'att_' || registration_id, registration_id, 'learner-1', now() FROM registrations;
+    INSERT INTO attempt_line_items (attempt_id, line_item, registration_id, deployment_id)
+        SELECT attempt_id, 'https://platform.example/lineitems/7/lineitem', registration_id, 'deployment-1'
+        FROM attempts;
+    INSERT INTO launch_starts (registration_id, candidate, delivery_id, deployment_id, subject, launches)
+        SELECT registration_id, 'candidate-1', 'dlv_01m92q79rwft48nwwxbdjt2j29', deployment_id, 'learner-1', 1
+        FROM deployments;
+    INSERT INTO launch_choices (choice_id, registration_id, attempt_id, delivery_id, deployment_id, locale)
+        SELECT 'choice-' || registration_id, registration_id, attempt_id, 'dlv_01m92q79rwft48nwwxbdjt2j29',
+               'deployment-1', 'en'
+        FROM attempts;
+    INSERT INTO pending_scores (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at)
+        SELECT registration_id, 'deployment-1', 'https://platform.example/lineitems/7/lineitem', subject,
+               attempt_id, now()
+        FROM attempts;
+    INSERT INTO publication_holds (registration_id, held_until, failures)
+        SELECT registration_id, now(), 1 FROM registrations;
+    INSERT INTO event_positions (registration_id, position)
+        SELECT registration_id, '5k2m9q7v1h3x8c0t4w6r2n8p1d' FROM registrations;";
+
+/// Those of `rows` that `kept` holds for.
+fn tables(rows: &[(String, i64)], kept: impl Fn(i64) -> bool) -> Vec<&str> {
+    let kept = rows.iter().filter(|(_, count)| kept(*count));
+    kept.map(|(table, _)| table.as_str()).collect()
+}
+
 /// lti/registrations#Registration removed
+/// lti/registrations#Registration with many attempts removed
+///
+/// A table that a migration adds fails this by its name until [`FILLED`]
+/// fills it, and from then on if the removal leaves a row there.
 #[tokio::test]
-async fn a_removed_registration_takes_what_the_tool_stores_of_the_learning_platform() {
+async fn a_removed_registration_leaves_no_row_in_any_table_and_another_every_one() {
     let tool = Installation::start(KERNEL).await;
-    let registration_id = tool.register_platform(UNUSED_CREDENTIAL).await;
-    let link = Link {
-        registration_id,
-        deployment_id: DEPLOYMENT_ID,
-        resource_link_id: "link-1",
-    };
-    let binding = Binding {
-        delivery: DeliveryId::from("dlv_01m92q79rwft48nwwxbdjt2j29".to_owned()),
-        attempt_limit: None,
-    };
-    links::insert(&tool.database.pool, &link, &binding, None)
+    tool.register_platform(UNUSED_CREDENTIAL).await;
+    tool.register_platform_again(UNUSED_CREDENTIAL).await;
+    let pool = &tool.database.pool;
+    sqlx::raw_sql(FILLED)
+        .execute(pool)
         .await
-        .expect("a binding");
-    // A row in each other table that holds something of the learning
-    // platform: a waiting login, a deep link and its session, a launched
-    // attempt with its line item, a launch under way, the choice of a further
-    // attempt, its waiting score, the hold on its scores, and the log's
-    // position. Most need a kernel and the player's bundle, which this suite
-    // runs without.
-    sqlx::raw_sql(
-        "INSERT INTO pending_logins (state, nonce, registration_id)
-             SELECT 'state-1', 'nonce-1', registration_id FROM registrations;
-         INSERT INTO deep_links (deep_link_id, registration_id, delivery_id)
-             SELECT gen_random_uuid(), registration_id, 'dlv_01m92q79rwft48nwwxbdjt2j29' FROM registrations;
-         INSERT INTO deep_linking_sessions (session_id, registration_id, deployment_id, return_url, locale)
-             SELECT 'session-1', registration_id, 'deployment-1', 'https://platform.example/return', 'en'
-             FROM registrations;
-         INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-             SELECT 'att_01m92qk88xekcvsskd1yrmwf1d', registration_id, 'learner-1', now() FROM registrations;
-         INSERT INTO attempt_line_items (attempt_id, line_item, registration_id, deployment_id)
-             SELECT attempt_id, 'https://platform.example/lineitems/7/lineitem', registration_id, 'deployment-1'
-             FROM attempts;
-         INSERT INTO launch_starts (registration_id, candidate, delivery_id, deployment_id, subject, launches)
-             SELECT registration_id, 'candidate-1', 'dlv_01m92q79rwft48nwwxbdjt2j29', 'deployment-1', 'learner-1', 1
-             FROM registrations;
-         INSERT INTO launch_choices (choice_id, registration_id, attempt_id, delivery_id, deployment_id, locale)
-             SELECT 'choice-1', registration_id, attempt_id, 'dlv_01m92q79rwft48nwwxbdjt2j29', 'deployment-1', 'en'
-             FROM attempts;
-         INSERT INTO pending_scores (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at)
-             SELECT registration_id, 'deployment-1', 'https://platform.example/lineitems/7/lineitem', subject,
-                    attempt_id, now()
-             FROM attempts;
-         INSERT INTO publication_holds (registration_id, held_until, failures)
-             SELECT registration_id, now(), 1 FROM registrations;
-         INSERT INTO event_positions (registration_id, position)
-             SELECT registration_id, '5k2m9q7v1h3x8c0t4w6r2n8p1d' FROM registrations;",
+        .expect("a row of each registration in every table");
+    let registrations: Vec<String> = sqlx::query_scalar(
+        "SELECT registration_id::text FROM registrations ORDER BY registration_id",
     )
-    .execute(&tool.database.pool)
+    .fetch_all(pool)
     .await
-    .expect("what the tool stores of the learning platform");
-
-    let output = platform(
-        &tool.database,
-        &["remove", "--issuer", &tool.platform.issuer()],
-        "",
-    )
-    .await;
-    assert!(output.status.success(), "{output:?}");
-
-    assert_eq!(launch(&tool).await, StatusCode::FORBIDDEN);
-    for table in [
-        "registrations",
-        "deployments",
-        "links",
-        "pending_logins",
-        "deep_links",
-        "deep_linking_sessions",
-        "attempts",
-        "launch_starts",
-        "launch_choices",
-        "pending_scores",
-        "attempt_line_items",
-        "publication_holds",
-        "event_positions",
-    ] {
-        assert_eq!(rows(&tool.database, table).await, 0, "{table}");
+    .expect("the registrations");
+    let [removed, other] = registrations.as_slice() else {
+        panic!("two registrations: {registrations:?}");
+    };
+    for registration in [removed, other] {
+        let rows = rows_by_table(pool, "registration_id", registration).await;
+        assert_eq!(tables(&rows, |count| count == 0), Vec::<&str>::new());
     }
-    let again = platform(
-        &tool.database,
-        &["remove", "--issuer", &tool.platform.issuer()],
-        "",
-    )
-    .await;
+    let others = rows_by_table(pool, "registration_id", other).await;
+    refuse_limited_deletions(pool, "registrations").await;
+    let issuer = tool.platform.issuer();
+    let removal = [
+        "remove",
+        "--issuer",
+        &issuer,
+        "--client-id",
+        "provatia-tool",
+    ];
+
+    let output = platform(&tool.database, &removal, "").await;
+
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(launch(&tool).await, StatusCode::FORBIDDEN);
+    let left = rows_by_table(pool, "registration_id", removed).await;
+    assert_eq!(tables(&left, |count| count > 0), Vec::<&str>::new());
+    assert_eq!(rows_by_table(pool, "registration_id", other).await, others);
+    let again = platform(&tool.database, &removal, "").await;
     assert_eq!(again.status.code(), Some(REFUSED), "{again:?}");
 }

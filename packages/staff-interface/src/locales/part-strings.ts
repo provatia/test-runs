@@ -39,6 +39,12 @@ export const accessNeedsStrings = partStrings(
 );
 export type AccessNeedsStrings = StringsOf<typeof accessNeedsStrings>;
 
+export const accountStrings = partStrings(
+  () => import("./account/english.ts"),
+  () => import("./account/indonesian.ts"),
+);
+export type AccountStrings = StringsOf<typeof accountStrings>;
+
 export const candidatesStrings = partStrings(
   () => import("./candidates/english.ts"),
   () => import("./candidates/indonesian.ts"),

@@ -1,4 +1,5 @@
 /** The strings in Indonesian of the screens on which a question is written. */
+import { shown } from "../indonesian.ts";
 import { SIGN_LANGUAGES } from "../sign-languages/indonesian.ts";
 import type { ENGLISH } from "./english.ts";
 
@@ -143,7 +144,7 @@ export const INDONESIAN: typeof ENGLISH = {
   countsAs: (value, thousands) =>
     `Dihitung sebagai ${String(value).replace(".", ",")}. Untuk ${String(thousands)}, tulis angkanya saja.`,
   typedTextDescription:
-    "Huruf besar dan kecil dianggap sama, begitu juga bentuk apostrof. Tambahkan setiap ejaan yang Anda terima.",
+    "Huruf besar dan kecil dianggap sama, begitu juga bentuk apostrof, dan tanda pisah boleh diketik sebagai tanda hubung. Tambahkan setiap ejaan yang Anda terima.",
   accepted: (number) =>
     number === 1 ? "Jawaban benar" : `Jawaban benar ${String(number)}`,
   addAccepted: "Terima jawaban lain",
@@ -334,6 +335,7 @@ export const INDONESIAN: typeof ENGLISH = {
     title: "judulnya",
     text: "isi teksnya",
     description: "keterangan gambar",
+    formula: "rumus yang lengkap",
     long: "teks yang lebih pendek",
     playedTwice: "satu tempat saja untuk setiap suara dan video",
     playedLate: "suara dan video di depan kata yang ditandai",
@@ -465,10 +467,16 @@ export const INDONESIAN: typeof ENGLISH = {
       "1. Planet mana yang merah?\nA. Venus\nB. Mars\nC. Jupiter\nJawaban: B\nPembahasan: Debunya oksida besi.",
     fromSpreadsheet:
       "Dari spreadsheet, setiap baris berisi satu soal, pilihannya, huruf jawaban yang benar, dan pembahasannya jika ada.",
+    exampleOfSeveral:
+      'Jika beberapa pilihan benar, sebutkan semuanya, misalnya "Jawaban: A, C".',
     exampleOfExplanation:
       "Pembahasan boleh tidak ada, boleh sebelum jawaban, dan boleh beberapa baris. Pembahasan berakhir di nomor berikutnya, atau di baris kosong jika soalnya tidak bernomor.",
     exampleOfKeys:
       'Kuncinya boleh juga ditulis bersama setelah semua soal, masing-masing dengan nomor soalnya, misalnya "Kunci: 1. B 2. A".',
+    ownPoints: (least, most) =>
+      `Di subbagian ini tiap pilihan punya poinnya sendiri, dari ${shown(least)} sampai ${shown(most)}.`,
+    scoresOtherwise: (must) =>
+      `Penilaiannya lain dari subbagiannya: ${must}. Ubah baris jawabannya di atas, atau keluarkan soalnya`,
     exampleOfPoints:
       'Jika setiap pilihan punya poinnya sendiri, akhiri dengan baris seperti "Jawaban: A5 B4 C3".',
     exampleOfEssay:
@@ -478,7 +486,7 @@ export const INDONESIAN: typeof ENGLISH = {
     found: (count) => `${String(count)} soal ditemukan`,
     asSeen: "Seperti yang dilihat peserta.",
     numbered: (number) => `Soal ${String(number)}`,
-    isRight: (letter) => `${letter} yang benar`,
+    areRight: (letters) => `${letters} yang benar`,
     withGuide: ", dengan pedoman penilai",
     withExplanation: ", dengan pembahasan",
     isUndescribed: "Ada gambar tanpa keterangan",

@@ -6,7 +6,10 @@ use std::collections::HashMap;
 use std::fmt::Display;
 
 use provatia_api::{InvalidField, Members, RequestError, member};
-use provatia_kernel_client::{Client, ItemToPlace, ProblemCode, Root, SectionToPlace};
+use provatia_authoring::templates::AnswerPoints;
+use provatia_kernel_client::{
+    AnswerScores, Client, ItemToPlace, ProblemCode, Root, SectionToPlace,
+};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -114,19 +117,55 @@ impl ToPlace {
     }
 }
 
-/// The maximum that each of `items` declares for its `SCORE`, in order,
-/// which `client` reads of each version once.
-pub(super) async fn score_maxima(
+/// What a question gives: an item, or the items of a question set together.
+#[derive(Debug, Clone)]
+pub(crate) struct GivenPoints {
+    /// The most points to reach in it, where that is known.
+    pub(crate) most: Option<f64>,
+    /// What one answer to it gives, each range once; none where that is not
+    /// known.
+    pub(crate) answer_points: Vec<AnswerPoints>,
+}
+
+/// What `scores`, those of an item as the kernel gives them, are in points.
+pub(super) fn answer_points(scores: &[AnswerScores]) -> Vec<AnswerPoints> {
+    let points = scores.iter().map(|of| AnswerPoints {
+        least: of.minimum,
+        most: of.maximum,
+    });
+    points.collect()
+}
+
+/// What one answer gives, each of `points` as `1 to 5 points`.
+pub(super) fn in_words(points: &[AnswerPoints]) -> String {
+    let each = points.iter();
+    let each = each.map(|of| format!("{} to {}", of.least, of.most));
+    each.collect::<Vec<_>>().join(" and ") + " points"
+}
+
+/// What each of `items` gives, in their order: the maximum that its `SCORE`
+/// declares, and what one answer gives.
+///
+/// # Errors
+///
+/// Returns the failure of the kernel.
+pub(super) async fn item_points(
     state: &ApiState,
     client: &Client,
     organization: OrganizationId,
     items: &[ItemVersion],
-) -> Result<Vec<Option<f64>>, ApiError> {
+) -> Result<Vec<GivenPoints>, ApiError> {
     let described = state
         .descriptions
         .of_items(client, organization, items.iter().cloned())
         .await
         .map_err(|error| kernel::failure(&error))?;
-    let maximum = |item| described[item].outcome(SCORE)?.maximum;
-    Ok(items.iter().map(maximum).collect())
+    let points = items.iter().map(|item| {
+        let described = &described[item];
+        GivenPoints {
+            most: described.outcome(SCORE).and_then(|score| score.maximum),
+            answer_points: answer_points(&described.answer_scores),
+        }
+    });
+    Ok(points.collect())
 }

@@ -54,31 +54,27 @@ pub(super) fn refusal(sheet: &FormatSheet) -> Result<()> {
     routing_refusal(sheet)
 }
 
-/// Refuses the conversion of `score` where it has no scale, and where its
-/// rows do not fall from the greatest score of the scale, which the questions
-/// reach, to the least, which 0 points give. The steps of a line that do not
-/// divide the scale miss an end of it.
+/// Refuses the conversion of `score` where it has no scale, where the line
+/// that it draws over the scale does not rise from place to place, and where
+/// its steps miss the top of the scale.
 fn conversion_refusal(score: &ComponentScore<'_>) -> Result<()> {
     let Some(conversion) = score.conversion else {
         return Ok(());
     };
     let identifier = score.identifier;
-    let Some(scale) = score.scale else {
+    let Some((scale, line)) = score.scale.zip(score.line()) else {
         return Err(format!("{identifier}: a conversion only with a scale").into());
     };
-    let most = score.maximum;
     let Scale { minimum, maximum } = **scale;
-    let table = conversion.rows(most, scale);
-    let falls = |rows: &[(f64, f64)]| rows[0].0 > rows[1].0 && rows[0].1 > rows[1].1;
-    let first = table.first().filter(|(points, _)| *points <= most);
-    if table.windows(2).all(falls)
-        && first.map(|(_, score)| *score) == Some(maximum)
-        && table.last() == Some(&(0.0, minimum))
-    {
+    let step = conversion.round_to.get();
+    let steps = decimal::quotient(decimal::difference(maximum, minimum), step);
+    let rises = |two: &[(f64, f64)]| two[0].0 < two[1].0 && two[0].1 < two[1].1;
+    if line.windows(2).all(rises) && steps.fract() == 0.0 {
         return Ok(());
     }
     Err(format!(
-        "{identifier}: the rows of its conversion fall from {maximum}, at {most} points or fewer, to {minimum}, at 0"
+        "{identifier}: its conversion rises from {minimum}, at 0 points, to {maximum}, at {}, in steps of {step}",
+        score.maximum
     )
     .into())
 }
@@ -542,33 +538,35 @@ mod tests {
     }
 
     #[test]
-    fn a_conversion_without_a_scale_or_with_a_table_that_does_not_fall_over_it_is_refused() {
-        // programmes/coverage#Table that stops below the top of its scale
+    fn a_conversion_without_a_scale_or_with_a_line_that_does_not_rise_over_it_is_refused() {
+        // programmes/coverage#Steps that miss the top of the scale
         let scale = "/parts/0/sections/0/scale";
         let conversion = "/parts/0/sections/0/conversion";
-        let table = |rows: Value| cited(json!({ "table": rows }));
+        let line =
+            |step: u32, through: Value| cited(json!({ "roundTo": step, "through": through }));
         assert_eq!(
-            files_error(&changed(json!({ conversion: table(json!([[0, 31]])) }))),
+            files_error(&changed(json!({ conversion: line(1, json!([])) }))),
             "listening1: a conversion only with a scale"
         );
-        for stated in [
-            table(json!([[50, 68], [10, 50], [20, 40], [0, 31]])),
-            table(json!([[50, 68], [20, 40], [10, 50], [0, 31]])),
-            table(json!([[51, 68], [0, 31]])),
-            table(json!([[50, 69], [0, 31]])),
-            table(json!([[50, 67], [0, 31]])),
-            table(json!([[50, 68], [1, 31]])),
-            table(json!([[50, 68], [0, 32]])),
-            cited(json!({ "roundTo": 2 })),
+        for (step, through) in [
+            (2, json!([])),
+            (1, json!([[20, 40], [10, 50]])),
+            (1, json!([[10, 50], [20, 40]])),
+            (1, json!([[0, 40]])),
+            (1, json!([[50, 60]])),
+            (1, json!([[10, 31]])),
+            (1, json!([[40, 68]])),
         ] {
             let changes = json!({
                 scale: cited(json!({ "minimum": 31, "maximum": 68 })),
-                conversion: stated.clone(),
+                conversion: line(step, through.clone()),
             });
             assert_eq!(
                 files_error(&changed(changes)),
-                "listening1: the rows of its conversion fall from 68, at 50 points or fewer, to 31, at 0",
-                "{stated}"
+                format!(
+                    "listening1: its conversion rises from 31, at 0 points, to 68, at 50, in steps of {step}"
+                ),
+                "{through}"
             );
         }
     }

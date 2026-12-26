@@ -11,7 +11,7 @@ test("a page of another origin cannot show the staff interface in a frame", asyn
   page,
   baseURL,
 }) => {
-  await expectNoFrameOf(page, `${baseURL ?? ""}/`, "#root");
+  await expectNoFrameOf(page, `${baseURL ?? ""}/`);
 });
 
 /** platform/staff-interface/navigation#Script of another origin */

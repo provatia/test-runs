@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
 import type { Offered } from "../offered.ts";
+import { StandardisedNote } from "../standardised-note.tsx";
 import { AdmissionFields, SafeExamBrowserField } from "./admission.tsx";
 import { type FieldsProps, SettingsGroup } from "./group.tsx";
 import { MarkingFields } from "./offer.tsx";
@@ -17,6 +18,7 @@ import { RankField } from "./rank.tsx";
 import {
   CancelField,
   CommentsField,
+  NoSolutions,
   ReadsField,
   ReleasedField,
   ReportsField,
@@ -81,6 +83,13 @@ function ResultsFields({
           />
         )
       }
+      {examination === undefined ? null : (
+        <NoSolutions
+          settings={settings}
+          offered={offered.test}
+          isDraft={isDraft}
+        />
+      )}
       {isDraft && settings.reads === "score_responses_and_solutions" ? (
         <SolutionsField {...fields} fixedBy={releasedFixedBy} />
       ) : null}
@@ -110,6 +119,7 @@ function CohortScoresGroup({
           words.fixedByRelease
         )}
       </p>
+      <StandardisedNote scores={examination.cohort_scores} />
     </SettingsGroup>
   );
 }

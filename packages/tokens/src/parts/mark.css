@@ -1,0 +1,61 @@
+/*
+ * What a `button` of the role `radio` or `checkbox` holds in the place of
+ * words, as in a cell of a table: the ring or the box that the part `check`
+ * gives an `input`, filled with ink once chosen. In forced colours, which take
+ * the ink from behind a tick, a thick edge tells what is chosen.
+ */
+.provatia-mark {
+  display: block;
+  box-sizing: border-box;
+  width: var(--provatia-component-check-size);
+  height: var(--provatia-component-check-size);
+  border: var(--provatia-component-check-border-width) solid
+    var(--provatia-semantic-color-border-default);
+  border-radius: var(--provatia-component-check-radius);
+  background: var(--provatia-semantic-color-surface-default);
+  transition-property: background-color, border-color;
+  transition-duration: var(--provatia-semantic-motion-duration-short);
+  transition-timing-function: var(--provatia-semantic-motion-easing-standard);
+}
+
+[role="radio"] > .provatia-mark {
+  border-radius: 50%;
+}
+
+[aria-checked="true"] > .provatia-mark {
+  border-color: var(--provatia-semantic-color-action-default);
+}
+
+[role="radio"][aria-checked="true"] > .provatia-mark {
+  border-width: var(--provatia-component-check-dot-border-width);
+}
+
+[role="checkbox"][aria-checked="true"] > .provatia-mark {
+  background: var(--provatia-semantic-color-action-default);
+}
+
+[role="checkbox"][aria-checked="true"] > .provatia-mark::before {
+  display: block;
+  height: 100%;
+  background: var(--provatia-semantic-color-text-on-action);
+  clip-path: polygon(22% 47%, 42% 66%, 78% 26%, 87% 35%, 42% 84%, 13% 56%);
+  content: "";
+}
+
+[aria-disabled="true"] > .provatia-mark {
+  border-color: var(--provatia-semantic-color-text-disabled);
+}
+
+[role="checkbox"][aria-checked="true"][aria-disabled="true"] > .provatia-mark {
+  background: var(--provatia-semantic-color-text-disabled);
+}
+
+@media (forced-colors: active) {
+  [aria-checked="true"] > .provatia-mark {
+    border-width: var(--provatia-component-check-dot-border-width);
+  }
+
+  [aria-disabled="true"] > .provatia-mark {
+    border-color: GrayText;
+  }
+}

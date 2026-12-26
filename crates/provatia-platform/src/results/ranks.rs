@@ -26,7 +26,7 @@ use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::{Results, Standing, TestResult, Values};
+use super::{Results, Values};
 use crate::database::organization_transaction;
 use crate::decimals::settled;
 use crate::examinations::SolutionsShown;
@@ -44,21 +44,10 @@ const COMPUTATION_INTERVAL: Duration = Duration::from_secs(15);
 
 /// The values of the outcomes a rank compares, in its order, `None` for one
 /// without a numeric value.
-pub(crate) type Compared = Vec<Option<f64>>;
+type Compared = Vec<Option<f64>>;
 
-impl<Outcomes> TestResult<Outcomes> {
-    /// A result of which only what a rank compares is known.
-    fn compared(standing: Standing, completed_at: OffsetDateTime, outcomes: Outcomes) -> Self {
-        Self {
-            standing,
-            completed_at,
-            scored_test_version: 0,
-            outcomes,
-            unsettled: Vec::new(),
-            sections_cut_short: Vec::new(),
-        }
-    }
-}
+/// What a rank compares of each final result, by its attempt.
+type Finals = HashMap<AttemptId, Compared>;
 
 /// Where an entry stands among those its examination ranks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
@@ -101,21 +90,21 @@ impl Computed {
 
     /// The rank, as [`Self::beside`] gives it, beside `outcomes`, those of the
     /// attempt it was computed from.
-    pub(crate) fn unless_changed(self, rank: Option<&Rank>, outcomes: &Values) -> Option<Placed> {
+    pub(super) fn unless_changed(self, rank: Option<&Rank>, outcomes: &Values) -> Option<Placed> {
         (basis_of(rank?, outcomes) == self.basis).then_some(self.placed)
     }
 }
 
 /// What the place of a result by `rank` is computed from, of its test
 /// outcomes `outcomes`, as one text.
-pub(crate) fn basis_of(rank: &Rank, outcomes: &Values) -> Box<str> {
-    let (compared, is_eligible) = compared(rank, &numeric(outcomes));
-    basis(&compared, is_eligible)
+pub(super) fn basis_of(rank: &Rank, outcomes: &Values) -> Box<str> {
+    let (compared, is_eligible) = compared_by(rank, &numeric_outcomes(outcomes));
+    as_text(&compared, is_eligible)
 }
 
 /// The values `compared`, each as [`higher_first`] compares it, and whether
 /// the result `is_eligible` for the cut, as one text.
-fn basis(compared: &Compared, is_eligible: bool) -> Box<str> {
+fn as_text(compared: &Compared, is_eligible: bool) -> Box<str> {
     let values = compared
         .iter()
         .map(|value| value.map_or_default(|value| settled(value).to_string()));
@@ -177,12 +166,12 @@ impl DecidingAttempt {
     }
 }
 
-/// The rank of each entry of `admitted`, by the result among `results` of
-/// its attempt that is `deciding`, unless that one was terminated, once that
+/// The rank of each entry of `admitted`, by what `finals` holds of the result
+/// of its attempt that is `deciding`, unless that one was terminated, once that
 /// result is final and, where its candidate is `choosing` still, kept.
-pub(crate) fn ranks(
+fn ranks(
     admitted: &HashMap<EntryId, Vec<AdmittedAttempt>>,
-    results: &Results<Compared>,
+    finals: &Finals,
     (deciding, choosing): (DecidingAttempt, bool),
 ) -> HashMap<EntryId, Placed> {
     let mut last: Vec<(EntryId, &AttemptId, &Compared)> = admitted
@@ -191,13 +180,9 @@ pub(crate) fn ranks(
             let attempt = deciding
                 .among(attempts)
                 .filter(|attempt| !attempt.terminated)?;
-            let result = results.get(&attempt.id)?;
+            let compared = finals.get(&attempt.id)?;
             let chosen = !choosing || attempt.chosen.is_some();
-            (result.standing == Standing::Final && chosen).then_some((
-                *entry,
-                &attempt.id,
-                &result.outcomes,
-            ))
+            chosen.then_some((*entry, &attempt.id, compared))
         })
         .collect();
     last.sort_by(|(_, _, first), (_, _, second)| higher_first(first, second));
@@ -424,7 +409,8 @@ async fn update_stated(
 ) -> Result<(), sqlx::Error> {
     let rows: Vec<RankedRow> = sqlx::query_as(concat!(
         "SELECT attempts.entry_id, attempts.attempt_id, attempts.started_at,
-                attempts.completed_at, attempts.chosen, attempts.finalized_at IS NOT NULL,
+                attempts.completed_at IS NOT NULL, attempts.chosen,
+                attempts.finalized_at IS NOT NULL,
                 attempts.numeric_outcomes, ",
         terminated!("attempts"),
         " FROM entries JOIN entry_attempts AS attempts USING (organization_id, entry_id)
@@ -434,8 +420,8 @@ async fn update_stated(
     .bind(examination)
     .fetch_all(&mut *transaction)
     .await?;
-    let (admitted, results, eligible) = compared_of(rows, rank);
-    let mut placed = ranks(&admitted, &results, by);
+    let (admitted, finals, eligible) = by_entry(rows, rank);
+    let mut placed = ranks(&admitted, &finals, by);
     if let Some(cut) = &rank.cut {
         place_in_cut(&mut placed, cut, &eligible);
     }
@@ -449,8 +435,8 @@ async fn update_stated(
         attempts.push(placed.attempt.as_str());
         positions.push(i32::try_from(placed.rank).unwrap_or(i32::MAX));
         within.push(placed.cut.map(|cut| cut.within));
-        let compared = &results[&placed.attempt].outcomes;
-        bases.push(basis(compared, eligible.contains(&placed.attempt)));
+        let compared = &finals[&placed.attempt];
+        bases.push(as_text(compared, eligible.contains(&placed.attempt)));
     }
     let entries_within = rank.cut.as_ref().map(|_| {
         let count = within
@@ -511,69 +497,59 @@ async fn update_stated(
 }
 
 /// An attempt of an entry, as [`update_stated`] reads it: the entry, the
-/// attempt, when it started and was completed, its candidate's choice,
+/// attempt, when it started, whether it is completed, its candidate's choice,
 /// whether its result is final, its numeric outcomes, and whether a request
 /// terminated it.
 type RankedRow = (
     EntryId,
     String,
     OffsetDateTime,
-    Option<OffsetDateTime>,
+    bool,
     Option<Choice>,
     bool,
     Option<Json<HashMap<String, f64>>>,
     bool,
 );
 
-/// The attempts of each entry among `rows`, in their order, the result of
-/// each that has one, with the values of the outcomes `rank` compares, and
-/// the attempts whose result holds true the outcome of eligibility of the
-/// rank's cut.
-fn compared_of(
+/// The attempts of each entry among `rows`, in their order, the values of the
+/// outcomes `rank` compares of each whose result is final, and the attempts
+/// whose result holds true the outcome of eligibility of the rank's cut.
+fn by_entry(
     rows: Vec<RankedRow>,
     rank: &Rank,
 ) -> (
     HashMap<EntryId, Vec<AdmittedAttempt>>,
-    Results<Compared>,
+    Finals,
     BTreeSet<AttemptId>,
 ) {
     let mut admitted: HashMap<EntryId, Vec<AdmittedAttempt>> = HashMap::new();
-    let mut results = Results::new();
+    let mut finals = HashMap::new();
     let mut eligible = BTreeSet::new();
-    for (entry, attempt, started_at, completed_at, chosen, finalized, outcomes, terminated) in rows
-    {
+    for (entry, attempt, started_at, completed, chosen, is_final, outcomes, terminated) in rows {
         let id = AttemptId::from(attempt);
-        if let (Some(completed_at), Some(Json(outcomes))) = (completed_at, outcomes) {
-            let (compared, is_eligible) = compared(rank, &outcomes);
+        if let (true, Some(Json(outcomes))) = (is_final, outcomes) {
+            let (compared, is_eligible) = compared_by(rank, &outcomes);
             if is_eligible {
                 eligible.insert(id.clone());
             }
-            let standing = if finalized {
-                Standing::Final
-            } else {
-                Standing::AwaitingMarking
-            };
-            results.insert(
-                id.clone(),
-                TestResult::compared(standing, completed_at, compared),
-            );
+            finals.insert(id.clone(), compared);
         }
         admitted.entry(entry).or_default().push(AdmittedAttempt {
             id,
             started_at,
-            completed: completed_at.is_some(),
+            completed,
             chosen,
             terminated,
             not_rescored: false,
         });
     }
-    (admitted, results, eligible)
+    (admitted, finals, eligible)
 }
 
 /// The values `rank` compares among `numeric`, the numeric outcomes of a
 /// result, and whether it holds true the outcome of eligibility of the rank's
 /// cut.
-fn compared(rank: &Rank, numeric: &HashMap<String, f64>) -> (Compared, bool) {
+fn compared_by(rank: &Rank, numeric: &HashMap<String, f64>) -> (Compared, bool) {
     let value = |outcome: &Identifier| numeric.get(outcome.as_str()).copied();
     let eligibility = rank.cut.as_ref().and_then(|cut| cut.eligible.as_ref());
     (
@@ -622,7 +598,7 @@ pub(crate) async fn list<'a>(
         .filter(|(entry, attempt, .., shown)| {
             DecidingAttempt::of(*shown)
                 .among(made[entry])
-                .is_some_and(|decides| !decides.terminated && decides.id.as_str() == attempt)
+                .is_some_and(|decides| decides.id.as_str() == attempt)
         })
         .map(
             |(entry, attempt, rank, ranked, within, entries_within, basis, _)| {
@@ -661,7 +637,7 @@ type RankRow = (
 /// The numeric values among `outcomes`, a result's test outcomes, by
 /// identifier, as `entry_attempts` keeps them: a number as it is, and a
 /// boolean as 1 for true and 0 for false, which a cut's eligibility reads.
-pub(crate) fn numeric(outcomes: &Values) -> HashMap<String, f64> {
+pub(crate) fn numeric_outcomes(outcomes: &Values) -> HashMap<String, f64> {
     outcomes
         .iter()
         .filter_map(|(outcome, value)| {
@@ -699,33 +675,33 @@ mod tests {
     use serde_json::json;
     use uuid::Uuid;
 
+    use super::super::Standing;
     use super::*;
 
     /// An attempt made: where its result stands, and its `SCORE` and `TKP`.
     type Made = (Standing, Option<f64>, Option<f64>);
 
+    /// The attempts of each entry, and what a rank compares of the final ones.
+    type Entered = (HashMap<EntryId, Vec<AdmittedAttempt>>, Finals);
+
     /// Entries numbered from 1, each with one completed attempt per result
     /// of `attempts`, given as its standing and its `SCORE` and `TKP`.
-    fn entered(
-        attempts: &[&[Made]],
-    ) -> (HashMap<EntryId, Vec<AdmittedAttempt>>, Results<Compared>) {
+    fn entered(attempts: &[&[Made]]) -> Entered {
         let mut admitted = HashMap::new();
-        let mut results = Results::new();
+        let mut finals = HashMap::new();
         for (entry, made) in (1..).zip(attempts) {
             let entry = EntryId::from(Uuid::from_u128(entry));
             for (number, (standing, score, tkp)) in (1..).zip(made.iter()) {
                 let id = AttemptId::from(format!("att_{entry}_{number}"));
-                let completed_at = OffsetDateTime::UNIX_EPOCH;
-                results.insert(
-                    id.clone(),
-                    TestResult::compared(*standing, completed_at, vec![*score, *tkp]),
-                );
+                if *standing == Standing::Final {
+                    finals.insert(id.clone(), vec![*score, *tkp]);
+                }
                 admitted
                     .entry(entry)
                     .or_insert_with(Vec::new)
                     .push(AdmittedAttempt {
                         id,
-                        started_at: completed_at,
+                        started_at: OffsetDateTime::UNIX_EPOCH,
                         completed: true,
                         chosen: (*standing == Standing::Cancelled).then_some(Choice::Cancelled),
                         terminated: false,
@@ -733,25 +709,25 @@ mod tests {
                     });
             }
         }
-        (admitted, results)
+        (admitted, finals)
     }
 
     /// The ranks of `entries` numbered from 1, in that order, `None` for one
     /// not ranked, and the number ranked.
     fn placed(attempts: &[&[Made]]) -> (Vec<Option<u32>>, u32) {
-        let (admitted, results) = entered(attempts);
-        placed_among(&admitted, &results, (DecidingAttempt::Last, false))
+        let (admitted, finals) = entered(attempts);
+        placed_among(&admitted, &finals, (DecidingAttempt::Last, false))
     }
 
-    /// The ranks of the entries of `admitted`, numbered from 1, by `results`,
+    /// The ranks of the entries of `admitted`, numbered from 1, by `finals`,
     /// as [`placed`] gives them, by the attempt that is deciding, while their
     /// candidates are choosing or not.
     fn placed_among(
         admitted: &HashMap<EntryId, Vec<AdmittedAttempt>>,
-        results: &Results<Compared>,
+        finals: &Finals,
         by: (DecidingAttempt, bool),
     ) -> (Vec<Option<u32>>, u32) {
-        let ranks = ranks(admitted, results, by);
+        let ranks = ranks(admitted, finals, by);
         let ranked = ranks.values().next().map_or(0, |placed| placed.ranked);
         let each = (1..=admitted.len())
             .map(|entry| {
@@ -834,17 +810,17 @@ mod tests {
             ],
             &[final_with(400.0)],
         ];
-        let (mut admitted, results) = entered(&attempts);
+        let (mut admitted, finals) = entered(&attempts);
         let by_first = (DecidingAttempt::First, false);
         assert_eq!(
-            placed_among(&admitted, &results, by_first),
+            placed_among(&admitted, &finals, by_first),
             (vec![Some(4), Some(3), Some(1), Some(2)], 4)
         );
 
         let first = EntryId::from(Uuid::from_u128(1));
         admitted.get_mut(&first).expect("an entry")[0].terminated = true;
         assert_eq!(
-            placed_among(&admitted, &results, by_first),
+            placed_among(&admitted, &finals, by_first),
             (vec![None, Some(3), Some(1), Some(2)], 3)
         );
     }
@@ -859,7 +835,7 @@ mod tests {
             ],
             &[(Standing::Final, Some(420.0), Some(100.0))],
         ];
-        let (mut admitted, mut results) = entered(&made);
+        let (mut admitted, finals) = entered(&made);
         let first = EntryId::from(Uuid::from_u128(1));
         let second = EntryId::from(Uuid::from_u128(2));
         let choose = |admitted: &mut HashMap<EntryId, Vec<AdmittedAttempt>>,
@@ -871,22 +847,20 @@ mod tests {
         choose(&mut admitted, first, 0, Choice::Kept);
         choose(&mut admitted, second, 0, Choice::Kept);
         assert_eq!(
-            placed_among(&admitted, &results, (DecidingAttempt::Last, true)),
+            placed_among(&admitted, &finals, (DecidingAttempt::Last, true)),
             (vec![None, Some(1)], 1)
         );
 
         let mut kept = admitted.clone();
         choose(&mut kept, first, 1, Choice::Kept);
         assert_eq!(
-            placed_among(&kept, &results, (DecidingAttempt::Last, true)),
+            placed_among(&kept, &finals, (DecidingAttempt::Last, true)),
             (vec![Some(1), Some(2)], 2)
         );
 
         choose(&mut admitted, first, 1, Choice::Cancelled);
-        let cancelled = &admitted[&first][1].id;
-        results.get_mut(cancelled).expect("a result").standing = Standing::Cancelled;
         assert_eq!(
-            placed_among(&admitted, &results, (DecidingAttempt::Last, true)),
+            placed_among(&admitted, &finals, (DecidingAttempt::Last, true)),
             (vec![Some(2), Some(1)], 2)
         );
     }
@@ -901,7 +875,7 @@ mod tests {
             ],
             &[(Standing::Final, Some(350.0), Some(100.0))],
         ];
-        let (mut admitted, results) = entered(&made);
+        let (mut admitted, finals) = entered(&made);
         let first = EntryId::from(Uuid::from_u128(1));
         let attempts = |admitted: &mut HashMap<EntryId, Vec<AdmittedAttempt>>| {
             admitted.remove(&first).expect("an entry")
@@ -912,7 +886,7 @@ mod tests {
             second_terminated[1].chosen = chosen;
             admitted.insert(first, second_terminated.clone());
             assert_eq!(
-                placed_among(&admitted, &results, (DecidingAttempt::Last, false)),
+                placed_among(&admitted, &finals, (DecidingAttempt::Last, false)),
                 (vec![None, Some(1)], 1),
                 "{chosen:?}"
             );
@@ -924,7 +898,7 @@ mod tests {
         first_terminated[1].chosen = None;
         admitted.insert(first, first_terminated);
         assert_eq!(
-            placed_among(&admitted, &results, (DecidingAttempt::Last, false)),
+            placed_among(&admitted, &finals, (DecidingAttempt::Last, false)),
             (vec![Some(2), Some(1)], 2)
         );
     }
@@ -1053,32 +1027,23 @@ mod tests {
             .expect("values")
         };
         let ranked = of(0.1 + 0.2, None, true, 1.0);
-        let attempt = AttemptId::from("att_1".to_owned());
-        let shown = |outcomes: Option<Values>| {
-            let computed = Computed {
-                placed: Placed {
-                    rank: 1,
-                    ranked: 3,
-                    attempt: attempt.clone(),
-                    cut: None,
-                },
-                basis: basis_of(&rank, &ranked),
-            };
-            let results = outcomes.map(|outcomes| {
-                let result =
-                    TestResult::compared(Standing::Final, OffsetDateTime::UNIX_EPOCH, outcomes);
-                (attempt.clone(), result)
-            });
-            computed
-                .beside(Some(&rank), &results.into_iter().collect())
-                .is_some()
+        let computed = || Computed {
+            placed: Placed {
+                rank: 1,
+                ranked: 3,
+                attempt: AttemptId::from("att_1".to_owned()),
+                cut: None,
+            },
+            basis: basis_of(&rank, &ranked),
         };
-        assert!(shown(Some(ranked.clone())), "what it was computed from");
-        assert!(shown(Some(of(0.3, None, true, 2.0))), "nothing it compares");
-        assert!(!shown(Some(of(0.4, None, true, 1.0))), "another score");
-        assert!(!shown(Some(of(0.3, Some(0.0), true, 1.0))), "a second one");
-        assert!(!shown(Some(of(0.3, None, false, 1.0))), "not eligible");
-        assert!(!shown(None), "no result");
+        let shown = |outcomes: &Values| computed().unless_changed(Some(&rank), outcomes).is_some();
+        assert!(shown(&ranked), "what it was computed from");
+        assert!(shown(&of(0.3, None, true, 2.0)), "nothing it compares");
+        assert!(!shown(&of(0.4, None, true, 1.0)), "another score");
+        assert!(!shown(&of(0.3, Some(0.0), true, 1.0)), "a second one");
+        assert!(!shown(&of(0.3, None, false, 1.0)), "not eligible");
+        let beside_none = computed().beside(Some(&rank), &Results::new());
+        assert_eq!(beside_none, None, "no result");
     }
 
     /// platform/ranks#Three times the places, with a tie at the cut
@@ -1216,19 +1181,14 @@ mod tests {
                 EntryId::from(Uuid::from_u128(u128::try_from(index).expect("a number")))
             };
             let mut admitted = HashMap::new();
-            let mut results = Results::new();
+            let mut finals = HashMap::new();
             let mut eligible = BTreeSet::new();
             for (index, attempts) in entries.iter().enumerate() {
                 let mut made = Vec::new();
                 for (number, attempt) in attempts.iter().enumerate() {
                     let id = AttemptId::from(format!("att_{index}_{number}"));
-                    if attempt.ended.is_some() {
-                        let standing = if attempt.is_final {
-                            Standing::Final
-                        } else {
-                            Standing::AwaitingMarking
-                        };
-                        results.insert(id.clone(), TestResult::compared(standing, OffsetDateTime::UNIX_EPOCH, attempt.floats()));
+                    if attempt.ended.is_some() && attempt.is_final {
+                        finals.insert(id.clone(), attempt.floats());
                         if attempt.eligible {
                             eligible.insert(id.clone());
                         }
@@ -1253,7 +1213,7 @@ mod tests {
             };
 
             let deciding = if by_first { DecidingAttempt::First } else { DecidingAttempt::Last };
-            let mut placed = ranks(&admitted, &results, (deciding, choosing));
+            let mut placed = ranks(&admitted, &finals, (deciding, choosing));
             place_in_cut(&mut placed, &cut, &eligible);
 
             let ranked: Vec<(usize, &Drawn)> = entries

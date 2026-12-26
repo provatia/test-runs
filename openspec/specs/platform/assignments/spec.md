@@ -7,7 +7,7 @@ Defines the assignments that bind an invigilator or a coordinator to an examinat
 ## Requirements
 
 ### Requirement: Assignments of a staff member
-A staff member SHALL hold assignments, each to an examination or to one room of an examination, which only an administrator gives and removes, as a change of the staff member or in an import (`specs/platform/staff` "Import of staff members"). An assignment SHALL cover the entries of its examination or of its room, and a staff member SHALL be returned with their assignments.
+A staff member SHALL hold up to 1,000 assignments, each to an examination or to one room of an examination, which only an administrator gives and removes, as a change of the staff member or in an import (`specs/platform/staff` "Import of staff members"), but for the one that creating an examination gives ("Assignment of who creates an examination"). An assignment SHALL cover the entries of its examination or of its room, and a staff member SHALL be returned with their assignments.
 
 #### Scenario: Invigilator assigned to a room
 - **WHEN** an administrator assigns the invigilator "Sari" to the room "Lab 2" of an examination, and retrieves her
@@ -16,6 +16,25 @@ A staff member SHALL hold assignments, each to an examination or to one room of 
 #### Scenario: Coordinator assigning an invigilator
 - **WHEN** a staff member holding the coordinator role assigns an invigilator to a room
 - **THEN** the assessment platform refuses with 403 and the code `administrator_required`, and the invigilator holds no new assignment
+
+### Requirement: Assignment of who creates an examination
+An invigilator or a coordinator, and no administrator, SHALL be assigned to the whole of each examination they create, in the change that creates it, so that they give it its first room and publish it without asking anyone. The assignment SHALL be recorded, and removed by an administrator, as any other, and a repeat of the creation SHALL not give it again. To a staff member who holds 1,000 assignments the creation SHALL give none.
+
+#### Scenario: Examination with rooms built by who created it
+- **WHEN** an invigilator with no assignment creates an examination, enters a candidate in the room "Lab 9", imports a list that names it, moves an entry there, gives an entry it, and then changes the title of the examination
+- **THEN** each is accepted, the invigilator is returned with an assignment to the whole examination, and the audit trail holds `examination.create` naming the examination and `staff.update` naming the invigilator
+
+#### Scenario: Assignment of a creator taken back
+- **WHEN** an administrator removes that assignment, and the invigilator repeats the creation with its idempotency key, and then changes the title of the examination, one of whose entries is in "Lab 9"
+- **THEN** the repeat is answered with the examination and gives no assignment, and the change is refused with 403 and the code `not_assigned`
+
+#### Scenario: Examination created by who is bound by no assignment
+- **WHEN** an administrator who is an invigilator too creates an examination, and a platform credential another
+- **THEN** no staff member is assigned to either
+
+#### Scenario: Examination created by who holds the most assignments
+- **WHEN** a coordinator who holds 999 assignments creates two examinations
+- **THEN** both are created, and the coordinator is assigned to the first alone
 
 ### Requirement: Operations within the assignments
 In an examination one of whose entries states a room (`specs/platform/entries` "Room of an entry"), a staff session whose staff member is an invigilator or a coordinator, and no administrator, SHALL act on an entry, its attempt, and its candidate record, and read them, only where one of their assignments covers the entry, refusing another such request with 403 and the code `not_assigned` and changing nothing; an operation on every entry at once SHALL act on those covered alone.
@@ -77,7 +96,7 @@ A staff session whose staff member is an invigilator or a coordinator, and no ad
 - **THEN** the entry is in "Lab 3"
 
 #### Scenario: First room of an examination
-- **WHEN** an invigilator enters a candidate in the room "Lab 9" of their own examination, which has no room and to which nobody is assigned, imports a list that names it, moves an entry there, and gives an entry it, each in its own request
+- **WHEN** an invigilator enters a candidate in the room "Lab 9" of an examination that an administrator created, which has no room and to which nobody is assigned, imports a list that names it, moves an entry there, and gives an entry it, each in its own request
 - **THEN** each is refused with 403 and the code `not_assigned`, and they still change the examination
 
 #### Scenario: First room given by who is assigned to the examination
@@ -125,5 +144,5 @@ An administrator, a staff member who is neither an invigilator nor a coordinator
 - **THEN** both read the results of 40 entries, the first lists the 40 entries, and the second the 20 of "Lab 2"
 
 #### Scenario: Examination without rooms
-- **WHEN** an invigilator with no assignment creates and publishes an examination of 30 entries that state no room, downloads its access codes, and admits its waiting entries
+- **WHEN** an invigilator with no assignment publishes an examination that an administrator created, of 30 entries that state no room, downloads its access codes, and admits its waiting entries
 - **THEN** each request is accepted, the file has 30 rows, and the entries are `admitted`

@@ -69,6 +69,7 @@ pub(super) async fn read_again(
             };
             let state = EventState {
                 delivery: Some(result.delivery),
+                completed_at: Some(result.completed_at),
                 attempt: Some(attempt.clone()),
                 ..EventState::default()
             };

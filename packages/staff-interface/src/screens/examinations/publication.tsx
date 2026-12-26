@@ -7,12 +7,18 @@
  * questions with another examination is published once the staff member
  * confirms it, having been told which.
  */
-import type { Examination, ExaminationInFull } from "@provatia/platform-client";
+import type {
+  Examination,
+  ExaminationInFull,
+  Test,
+} from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { Diagnostics } from "../../api/diagnostics.tsx";
+import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
+import { errorAt, RefusedGroup } from "../../api/refusal.tsx";
 import { Button, Dialog, Highlight } from "../../components/index.ts";
 import {
   type CatEngine,
@@ -25,6 +31,7 @@ import { Form } from "../../forms/form.tsx";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 import { calledOf } from "./needs.tsx";
+import { offeredPath } from "./offered.ts";
 import { FixedByPublication } from "./settings/fixed.tsx";
 import { SharedItems } from "./shared-items.tsx";
 
@@ -64,6 +71,9 @@ function Lacking({
   );
 }
 
+/** The pointer of the Browser Exam Keys, which the settings take. */
+const KEYS = "/browser_exam_keys";
+
 /** What publishes `examination`. */
 export function Publication({
   examination,
@@ -80,7 +90,19 @@ export function Publication({
   const shared = examination.shared_items ?? [];
   const isForNobody = examination.entries === 0;
   const { refusal } = publishing;
-  const rules = engineRules(engines, strings);
+  const rules = {
+    ...engineRules(engines, strings),
+    [KEYS]: words.browserExamKeyNeeded,
+  };
+  const { errorMessage: keyNeeded } = errorAt(refusal, rules, KEYS);
+  // The test says whether candidates see the solutions they are to see.
+  const isTestRead =
+    examination.candidates_read === "score_responses_and_solutions";
+  const { value: test, refusal: unread } = useLoaded<Test>(
+    isTestRead
+      ? offeredPath(examination.test, examination.test_version)
+      : undefined,
+  );
 
   const publish = async () => {
     const published = await publishing.send<Examination>(
@@ -93,6 +115,10 @@ export function Publication({
     }
   };
 
+  if (isTestRead && test === undefined && unread === undefined) {
+    // What it says moves the button that a pointer is about to press.
+    return null;
+  }
   return (
     <>
       {isForNobody ? (
@@ -100,7 +126,7 @@ export function Publication({
       ) : (
         <p className="staff-said">{words.publicationPurpose}</p>
       )}
-      <FixedByPublication examination={examination} />
+      <FixedByPublication examination={examination} test={test} />
       <Lacking examination={examination} />
       <Form
         operation={publishing}
@@ -121,6 +147,9 @@ export function Publication({
             onChange={setEngines}
           />
         ) : null}
+        {keyNeeded === undefined ? null : (
+          <RefusedGroup>{keyNeeded}</RefusedGroup>
+        )}
         <Button variant={isForNobody ? "secondary" : "primary"} type="submit">
           {words.publish(examination.entries)}
         </Button>

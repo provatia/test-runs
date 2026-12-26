@@ -11,8 +11,8 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::support::adaptive::{
-    AdaptiveSection, adaptive_attempt, adaptive_delivery, adaptive_section, adaptive_tenant,
-    answer_and_move, awaiting_second_stage, due_now, presented, two_stages,
+    AdaptiveSection, CatKernel, adaptive_attempt, adaptive_delivery, adaptive_section,
+    adaptive_tenant, answer_and_move, awaiting_second_stage, due_now, presented, two_stages,
 };
 use crate::support::{
     CANDIDATE, CandidateAttempt, WAIT_SECONDS, attempt_uuid, poll, poll_within, seconds_left,
@@ -110,6 +110,57 @@ async fn a_failing_call_is_sent_again_after_1_2_4_8_16_and_30_seconds() {
             .len(),
         7
     );
+}
+
+/// kernel/attempts#Answers that wait for a CAT engine
+#[tokio::test]
+async fn answers_that_wait_for_an_engine_are_not_sent_once_their_candidate_is_erased() {
+    let engine = TestCatEngine::start().await;
+    let mut kernel = CatKernel::start().await;
+    let section = adaptive_section("S1", engine.url().as_str(), &["Q1", "Q2", "Q3"]);
+    let delivery = adaptive_delivery(&kernel.client, &[&engine], &[section]).await;
+    let candidate = json!({ "candidate": CANDIDATE });
+    let (id, token) = kernel
+        .client
+        .start_attempt_with(&delivery, &candidate)
+        .await;
+    let attempt = CandidateAttempt {
+        tenant: &kernel.client,
+        delivery,
+        id,
+        token,
+    };
+    presented(&attempt, None).await;
+    engine.forget_access_tokens();
+    engine.hold(Operation::Token);
+    answer_and_move(&attempt, "Q1").await;
+    let asked = engine.received_until(Operation::Token, 2).await;
+    assert_eq!(asked.len(), 2, "the kernel asks for another token");
+    // The removal of the data begins with the deadlines of the attempts, so it
+    // waits for this transaction.
+    let mut removal = kernel.database().begin().await.expect("a transaction");
+    sqlx::query("LOCK TABLE attempt_deadlines IN SHARE MODE")
+        .execute(&mut *removal)
+        .await
+        .expect("the removal is held up");
+
+    let erased = kernel
+        .client
+        .post_json("/v1/erasures", &candidate, None)
+        .await;
+    assert_eq!(erased.status, StatusCode::ACCEPTED, "{}", erased.text());
+    // The token of the answers, and that of the end of the session.
+    engine.release(Operation::Token);
+    engine.release(Operation::Token);
+
+    let ended = engine.received_until(Operation::EndSession, 1).await;
+    assert_eq!(ended.len(), 1, "the engine is told of the end");
+    removal.rollback().await.expect("the removal goes on");
+    // Once it has stopped, the kernel has ended every call it had begun.
+    kernel.stop().await;
+    let sent = engine.received_for(Operation::SubmitResults);
+    let answered: Vec<StatusCode> = sent.iter().map(|request| request.status).collect();
+    assert_eq!(answered, [StatusCode::UNAUTHORIZED]);
 }
 
 /// kernel/adaptive-delivery#Item outside the pool from the engine

@@ -4,7 +4,7 @@ import { reach } from "@provatia/platform-testing/screen-check";
 import { refusal } from "@provatia/platform-testing/stand-in";
 
 import { REPORT_STRINGS } from "../../src/locales/report.ts";
-import { answerWith, LOOKED_UP, OUTCOMES, REPORT } from "./stand-in.ts";
+import { answerWith, OUTCOMES, REPORT } from "./stand-in.ts";
 
 /**
  * platform/score-reports#Lookup page without a number
@@ -17,7 +17,7 @@ test("the lookup page asks for a number, shows with the keyboard alone whether t
 }) => {
   const words = REPORT_STRINGS.en;
   await answerWith(page, {
-    [`GET /v1/reports/${REPORT.number}`]: LOOKED_UP,
+    [`GET /v1/reports/${REPORT.number}`]: REPORT,
     "GET /v1/reports/AAAAAAAAAAAAAAAA": refusal(404, "not_found"),
   });
   const field = page.getByLabel(words.number);

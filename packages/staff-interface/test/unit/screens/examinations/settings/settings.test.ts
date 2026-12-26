@@ -45,7 +45,7 @@ test("a change carries what differs alone, and removes what was emptied with nul
   });
 });
 
-test("a rank is sent whole once it changes, removed with null, and never read where candidates read nothing", () => {
+test("a rank is changed member by member, removed with null, and never read where candidates read nothing", () => {
   const ranked = {
     ...EXAMINATION,
     rank: { outcomes: ["SCORE", "TKP"], shown_to_candidates: true },
@@ -53,7 +53,7 @@ test("a rank is sent whole once it changes, removed with null, and never read wh
   const held = settingsOf(ranked);
   expect(changeOf(held, ranked)).toEqual({});
   expect(changeOf({ ...held, rankedBy: ["TKP", "SCORE"] }, ranked)).toEqual({
-    rank: { outcomes: ["TKP", "SCORE"], shown_to_candidates: true },
+    rank: { outcomes: ["TKP", "SCORE"] },
   });
   expect(changeOf({ ...held, rankedBy: [] }, ranked)).toEqual({
     rank: null,
@@ -113,10 +113,10 @@ test("a cut is kept when the rank's outcomes change, and removed with the rank's
   const held = settingsOf(ranked);
   expect(changeOf(held, ranked)).toEqual({});
   expect(changeOf({ ...held, rankedBy: ["SCORE", "TKP"] }, ranked)).toEqual({
-    rank: { outcomes: ["SCORE", "TKP"], shown_to_candidates: true, cut },
+    rank: { outcomes: ["SCORE", "TKP"] },
   });
   expect(changeOf({ ...held, rankCut: undefined }, ranked)).toEqual({
-    rank: { outcomes: ["SCORE"], shown_to_candidates: true },
+    rank: { cut: null },
   });
 });
 
@@ -525,5 +525,9 @@ test("the hours of a room move with an examination that is moved as a whole, and
   });
   expect(changeOf({ ...settings, closesAt }, held)).toEqual({
     closes_at: closesAt,
+  });
+  const earlier = "2027-01-16T00:00:00.000Z";
+  expect(changeOf({ ...settings, opensAt: earlier }, held)).toEqual({
+    opens_at: earlier,
   });
 });

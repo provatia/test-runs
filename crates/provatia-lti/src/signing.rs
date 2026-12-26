@@ -179,6 +179,6 @@ pub enum KeyError {
 }
 
 /// Claims that cannot be signed, because they do not serialise as JSON.
-#[derive(Debug, Error)]
+#[derive(Debug, Clone, Error)]
 #[error("the claims cannot be signed")]
 pub struct SigningError(#[source] jsonwebtoken::errors::Error);

@@ -88,15 +88,16 @@ impl PreviewAttempt {
         serde_json::to_value(&result.test_outcomes).expect("the outcomes are JSON")
     }
 
-    /// The title of each item of the current test part, in order.
-    pub(crate) async fn titles(&self) -> Vec<String> {
+    /// The QTI identifier of each item of the current test part, in order.
+    pub(crate) async fn item_identifiers(&self) -> Vec<String> {
         let first = self.item().await;
-        let mut titles = Vec::new();
+        let mut identifiers = Vec::new();
         for key in first["moves"]["items"].as_array().expect("the items") {
             let key = key.as_str().expect("a key");
-            titles.push(title(&move_to_item(&self.token, &self.attempt, key).await));
+            let item = move_to_item(&self.token, &self.attempt, key).await;
+            identifiers.push(item_identifier(&item));
         }
-        titles
+        identifiers
     }
 }
 
@@ -119,13 +120,14 @@ pub(crate) async fn respond_to_each(token: &str, attempt: &str, key: &str, respo
     send_as_candidate(token, Method::POST, &path, Some(saved)).await;
 }
 
-/// The title of the item a candidate is shown as `view`.
-pub(crate) fn title(view: &Value) -> String {
+/// The QTI identifier of the item a candidate is shown as `view`, who is not
+/// told its title.
+pub(crate) fn item_identifier(view: &Value) -> String {
     let markup = view["markup"].as_str().expect("the item's markup");
     markup
-        .split(" title=\"")
+        .split(" identifier=\"")
         .nth(1)
         .and_then(|rest| rest.split('"').next())
-        .expect("the item has a title")
+        .expect("the item has an identifier")
         .to_owned()
 }

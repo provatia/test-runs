@@ -5,13 +5,39 @@
 
 use std::collections::BTreeMap;
 
-use provatia_api::{InvalidField, json_pointer};
+use provatia_api::{InvalidField, Members, json_pointer};
 use provatia_kernel_client::QtiValue;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use thiserror::Error;
 use utoipa::openapi::Ref;
 use utoipa::openapi::schema::{Object, ObjectBuilder, OneOfBuilder, Schema, SchemaType, Type};
+
+use crate::api::problem::ApiError;
+
+/// The member that holds the values of context variables.
+const CONTEXT_VALUES: &str = "context_values";
+
+/// The merge patch of values that `members` gives as `context_values`, when it
+/// is present: `null`, or an object, with a fault recorded for each variable
+/// whose value is none whatever it is merged with.
+pub(crate) fn read_patch(members: &mut Members<ApiError>) -> Option<Value> {
+    let is_object = |value: &Value| value.is_null() || value.is_object();
+    let patch = members.optional(CONTEXT_VALUES, |value| {
+        if is_object(value) {
+            Ok(value.clone())
+        } else {
+            Err("must be an object of values by context variable, or null".to_owned())
+        }
+    })?;
+    for (variable, value) in patch.as_object().into_iter().flatten() {
+        if !is_object(value) {
+            let fault = ContextError::NoBinding(variable.clone()).to_string();
+            members.fault_within(CONTEXT_VALUES, variable, &fault);
+        }
+    }
+    Some(patch)
+}
 
 /// The schema of a merge patch of the values of context variables, which
 /// `description` describes: by the variable's identifier, a value in the
@@ -206,10 +232,9 @@ pub(crate) enum ContextError {
 impl ContextError {
     /// The field at fault, in the member `context_values`.
     pub(crate) fn field(&self) -> InvalidField {
-        let member = "context_values";
         let field = match self {
-            Self::NoBinding(variable) => json_pointer(&[member, variable]),
-            Self::TooLong(_) => json_pointer(&[member]),
+            Self::NoBinding(variable) => json_pointer(&[CONTEXT_VALUES, variable]),
+            Self::TooLong(_) => json_pointer(&[CONTEXT_VALUES]),
         };
         InvalidField::new(field, self.to_string())
     }

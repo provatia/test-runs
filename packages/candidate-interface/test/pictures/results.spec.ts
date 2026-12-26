@@ -2,9 +2,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { layoutFailures } from "@provatia/browser-testing/layout";
 import { reach } from "@provatia/platform-testing/screen-check";
+import { refusal } from "@provatia/platform-testing/stand-in";
 import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
-import { correction, generate } from "lean-qr";
-import { toSvgDataURL } from "lean-qr/extras/svg";
 
 import { ATTEMPT_STRINGS } from "../../src/locales/attempt.ts";
 import { COMMENT_STRINGS } from "../../src/locales/comments.ts";
@@ -21,10 +20,11 @@ import {
   PRACTISED,
   released,
   REPORT,
+  REPORT_DOCUMENT,
   RESULT,
   REVIEWED,
 } from "./stand-in.ts";
-import { opening, show, WITH_CODE } from "./states.ts";
+import { opening, WITH_CODE } from "./states.ts";
 
 /** The button `name` of `page`. */
 const buttonOf = (page: Page, name: string) =>
@@ -228,30 +228,53 @@ test("the end of a practice test shows the rank once it is computed, without a p
   await expect(buttonOf(page, words.reviewWithSolutions)).toBeVisible();
 });
 
-/**
- * platform/score-reports#Report downloaded
- * platform/candidate-interface#Report printed
- */
-test("the page of a score report shows the QR code of its signed statement, at the error correction level M, and prints on one sheet without its controls", async ({
+/** platform/score-reports#Report not downloaded */
+test("a score report pressed twice is asked for once, one that does not come is said to be so above its button, beside the result, and the next press downloads it", async ({
   page,
 }) => {
-  await show(page, "score report");
-  await expect(page.getByRole("img")).toHaveAttribute(
-    "src",
-    toSvgDataURL(
-      generate(REPORT.qr_code, {
-        minCorrectionLevel: correction.M,
-        maxCorrectionLevel: correction.M,
-      }),
-      { on: "black", off: "white" },
-    ),
+  const answers = released([{ ...RESULT, report_number: REPORT.number }]);
+  const answer = Promise.withResolvers<undefined>();
+  let asked = 0;
+  await answerWith(page, {
+    ...answers,
+    [REPORT_DOCUMENT]: refusal(503, "temporarily_unavailable"),
+  });
+  await page.route("**/document", async (route) => {
+    asked += 1;
+    await answer.promise;
+    await route.fallback();
+  });
+  await page.goto(WITH_CODE);
+  const download = buttonOf(page, ENGLISH.result.report);
+  const awaited = page.getByRole("status").filter({ hasText: ENGLISH.reading });
+  await reach(page, download);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(awaited).toHaveCount(1);
+  expect(asked).toBe(1);
+
+  answer.resolve(undefined);
+  const notice = page.locator(".provatia-notice");
+  await expect(notice).toHaveText(ENGLISH.result.reportFailed);
+  await expect(awaited).toHaveCount(0);
+  await expect(page.locator(".score")).toBeVisible();
+  await expect(download).toBeFocused();
+
+  // platform/score-reports#Name in letters that no font has
+  await answerWith(page, {
+    ...answers,
+    [REPORT_DOCUMENT]: refusal(409, "report_not_printable"),
+  });
+  await page.keyboard.press("Enter");
+  await expect(notice).toHaveText(ENGLISH.result.reportUnprintable);
+
+  await answerWith(page, { ...answers, [REPORT_DOCUMENT]: {} });
+  const downloading = page.waitForEvent("download");
+  await page.keyboard.press("Enter");
+  expect((await downloading).suggestedFilename()).toBe(
+    `${ENGLISH.result.reportFile(REPORT.number)}.pdf`,
   );
-  const printed = await page.pdf({ preferCSSPageSize: true });
-  expect(printed.toString("latin1").match(/\/Type \/Page\b/g)).toHaveLength(1);
-  await page.emulateMedia({ media: "print" });
-  await expect(page.getByRole("img")).toBeVisible();
-  await expect(page.getByRole("button")).toHaveCount(0);
-  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await expect(notice).toHaveCount(0);
 });
 
 test("a review whose player does not load leaves the result shown, saying so, and opens once it can", async ({
@@ -274,4 +297,49 @@ test("a review whose player does not load leaves the result shown, saying so, an
   await page.unroute(scripts);
   await review.click();
   await expectPage(page, ENGLISH.review.title);
+});
+
+for (const [when, refused, said] of [
+  // platform/candidate-interface#Service suspended
+  [
+    "while the organisation is suspended",
+    refusal(403, "organization_suspended"),
+    ENGLISH.serviceSuspended.explanation,
+  ],
+  // platform/score-reports#Report withdrawn while the page is open
+  [
+    "once it is withdrawn",
+    refusal(404, "not_found"),
+    ENGLISH.result.reportWithdrawn,
+  ],
+] as const) {
+  test(`a score report refused ${when} says so, and what to do`, async ({
+    page,
+  }) => {
+    await answerWith(page, {
+      ...released([{ ...RESULT, report_number: REPORT.number }]),
+      [REPORT_DOCUMENT]: refused,
+    });
+    await page.goto(WITH_CODE);
+    await buttonOf(page, ENGLISH.result.report).click();
+    await expect(page.locator(".provatia-notice")).toHaveText(said);
+  });
+}
+
+/** platform/safe-exam-browser#Result read in a school's own Safe Exam Browser */
+test("a result read in a school's own Safe Exam Browser, of an examination that does not require it, offers no link that leaves the browser", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.assign(globalThis, { SafeExamBrowser: { security: {} } });
+  });
+  await answerWith(
+    page,
+    released([{ ...RESULT, report_number: REPORT.number }]),
+  );
+  await page.goto(WITH_CODE);
+  await expect(page.getByText(ENGLISH.result.reportElsewhere)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: ENGLISH.end.quitSafeExamBrowser }),
+  ).toHaveCount(0);
 });

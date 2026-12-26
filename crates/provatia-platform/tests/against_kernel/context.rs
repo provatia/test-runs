@@ -508,6 +508,36 @@ async fn the_settings_of_an_entry_change_only_until_its_attempt_starts() {
     assert_eq!(same.status(), StatusCode::OK, "the same time is no change");
 }
 
+/// services/api-conventions#Member of an object removed
+#[tokio::test]
+async fn the_seconds_of_one_unit_change_and_go_without_those_of_another() {
+    let published = Published::of_package(&two_parts(), 1).await;
+    let entry = published.entry();
+    let mut held = Vec::new();
+
+    for seconds in [
+        json!({ "P1": 1800, "P2": 300 }),
+        json!({ "P1": 600 }),
+        json!({ "P1": null }),
+        json!(null),
+    ] {
+        let change = json!({ "additional_seconds": seconds });
+        let changed = change_entry(&published, entry, &change).await;
+        assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+        held.push(changed.json::<Value>()["additional_seconds"].clone());
+    }
+
+    assert_eq!(
+        held,
+        [
+            json!({ "P1": 1800, "P2": 300 }),
+            json!({ "P1": 600, "P2": 300 }),
+            json!({ "P2": 300 }),
+            json!(null),
+        ]
+    );
+}
+
 /// platform/entries#Unit the test does not hold
 /// platform/entries#Section without a time limit
 #[tokio::test]

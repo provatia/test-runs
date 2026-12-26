@@ -1,9 +1,4 @@
-import {
-  type APIRequestContext,
-  expect,
-  type Page,
-  test,
-} from "@playwright/test";
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
 import { ENGLISH as EXAMINATIONS } from "@provatia/staff-interface/strings/examinations";
 
@@ -25,9 +20,7 @@ import {
   publishExamination,
   question,
   through,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { admissionRuns, identityRuns } from "../steps/delivery.ts";
 import {
   deviceCheckRun,
   playsOnceRun,
@@ -37,9 +30,7 @@ import {
   writingBoxRun,
 } from "../steps/question-screen.ts";
 import { reportRuns, resultLaterRun, scoresReadRun } from "../steps/results.ts";
-import { Runs } from "../steps/runs.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { test } from "../steps/runs.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -147,20 +138,22 @@ async function markByProgram(
       data: { values },
     });
     expect(marked.ok(), `${item}: ${await marked.text()}`).toBe(true);
-    expect(await marked.json(), item).toMatchObject({ settled: true });
+    // It awaits no other mark, whether or not the kernel has its scores yet.
+    const { state } = (await marked.json()) as { readonly state: string };
+    expect(state, item).toMatch(/^(settling|settled)$/);
   }
   return recordings;
 }
 
 test("a candidate of PTE Academic checks their microphone, speaks, writes, reads, and listens, a program of the organisation and a marker mark the answers trait by trait, and the candidate reads the scores once they are released, as the journey sheet says", async ({
   browser,
+  runs,
   playwright,
   baseURL,
 }) => {
-  const runs = new Runs("pte-academic");
-  const simulation = { programme: "pte-academic", test: "PTE Academic" };
   const { administrator, id, codeOf } = await publishExamination(browser, {
-    ...simulation,
+    programme: "pte-academic",
+    test: "PTE Academic",
     candidates: [ANI],
     mark: MARK,
     checksMicrophone: true,
@@ -350,9 +343,4 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
     { page: ani, code: codeOf(ANI), candidate: ANI.name },
     ["report downloaded", "report verified by code"],
   );
-  await admissionRuns(runs, browser, simulation);
-  await identityRuns(runs, browser, simulation, [
-    "photo beside the waiting entry",
-  ]);
-  runs.write();
 });

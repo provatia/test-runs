@@ -94,7 +94,10 @@ function SectionQuestions({
                 : words.inPlaceOf(held.title)}
             </div>
           )}
-          {taking === undefined || held.points !== undefined ? null : (
+          {taking === undefined ||
+          (held.points !== undefined &&
+            held.answer_points !== undefined &&
+            taking.answer_points !== undefined) ? null : (
             <div>{words.notCompared}</div>
           )}
         </Row>

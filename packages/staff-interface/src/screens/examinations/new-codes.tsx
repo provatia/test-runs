@@ -9,7 +9,7 @@ import type {
   ExaminationInFull,
   Me,
 } from "@provatia/platform-client";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button, Row, Rows } from "../../components/index.ts";
 import { grouped } from "../../language/grouped.ts";
@@ -23,7 +23,6 @@ import {
   holderOf,
   Slips,
   useCopyLink,
-  usePrinting,
   useSlipPhoto,
 } from "./slips.tsx";
 
@@ -77,7 +76,7 @@ export function NewCodes({
   const language = useLanguage();
   const copyLink = useCopyLink();
   const photo = useSlipPhoto(examination, me);
-  const { isAwaitingPrint, print, onPhotosRead } = usePrinting();
+  const [isPrinting, setPrinting] = useState(false);
   const { id, title, state } = examination;
   const byRecord = new Map(known.map((each) => [each.candidate_record, each]));
   const codes = handedOut(
@@ -120,7 +119,7 @@ export function NewCodes({
       </section>
     );
   const printButton = (variant: "primary" | "secondary") => (
-    <Button variant={variant} onPress={() => print(photo.is === "printed")}>
+    <Button variant={variant} onPress={() => setPrinting(true)}>
       {words.printSlips(codes.length)}
     </Button>
   );
@@ -178,9 +177,9 @@ export function NewCodes({
           title={title}
           hoursIn={(room) => hoursOf(examination, room)}
           photo={photo}
-          isAwaitingPrint={isAwaitingPrint}
           othersElsewhere={undefined}
-          onPhotosRead={onPhotosRead}
+          isPrinting={isPrinting}
+          setPrinting={setPrinting}
         />
       )}
     </>

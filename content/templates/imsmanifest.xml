@@ -23,6 +23,14 @@
       <dependency identifierref="moons"/>
       <dependency identifierref="larger"/>
     </resource>
+    <resource identifier="adaptive-nonlinear" type="imsqti_test_xmlv3p0" href="adaptive-nonlinear.xml">
+      <file href="adaptive-nonlinear.xml"/>
+      <file href="cat/S1.json"/>
+      <dependency identifierref="instructions"/>
+      <dependency identifierref="moons"/>
+      <dependency identifierref="larger"/>
+      <dependency identifierref="product"/>
+    </resource>
     <resource identifier="sum" type="imsqti_item_xmlv3p0" href="items/sum.xml">
       <file href="items/sum.xml"/>
       <dependency identifierref="module-sum"/>
@@ -30,6 +38,9 @@
     </resource>
     <resource identifier="moons" type="imsqti_item_xmlv3p0" href="items/moons.xml">
       <file href="items/moons.xml"/>
+    </resource>
+    <resource identifier="instructions" type="imsqti_item_xmlv3p0" href="items/instructions.xml">
+      <file href="items/instructions.xml"/>
     </resource>
     <resource identifier="product" type="imsqti_item_xmlv3p0" href="items/product.xml">
       <file href="items/product.xml"/>

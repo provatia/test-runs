@@ -22,9 +22,8 @@ use resource::variants;
 
 use std::collections::BTreeSet;
 use std::fmt;
-use std::iter::Peekable;
 
-use provatia_qti::xml::{self, Attribute, Element, Writer, WrittenAttributes, XSI};
+use provatia_qti::xml::{self, Attribute, Children, Element, Writer, WrittenAttributes, XSI};
 use provatia_qti::{
     CappedList, Diagnostic, DocumentError, Identifier, MAX_DIAGNOSTICS_REPORTED, excerpt,
 };
@@ -100,33 +99,33 @@ impl Manifest {
         let identifier = required_identifier(&root, "identifier", &mut problems);
         let mut identifiers = BTreeSet::new();
         unique(&root, &mut identifiers, &mut problems);
-        let mut children = root.elements().peekable();
-        let metadata = required_child(&root, &mut children, "metadata", &mut problems)
+        let mut children = Children::of(&root);
+        let metadata = required_child(&mut children, "metadata", &mut problems)
             .and_then(|metadata| ManifestMetadata::read(metadata, &mut problems));
-        if let Some(organizations) =
-            required_child(&root, &mut children, "organizations", &mut problems)
-        {
+        if let Some(organizations) = required_child(&mut children, "organizations", &mut problems) {
             no_other_attribute(organizations, &[], &mut problems);
-            no_other_child(organizations, organizations.elements(), &mut problems);
+            no_other_child(Children::of(organizations), &mut problems);
         }
-        let list = required_child(&root, &mut children, "resources", &mut problems);
-        no_other_child(&root, children, &mut problems);
+        let list = required_child(&mut children, "resources", &mut problems);
+        no_other_child(children, &mut problems);
         let base = based(&root, Some(Base::root()), &mut problems);
         let mut resources = Vec::new();
         if let Some(list) = list {
             no_other_attribute(list, &[XML_BASE], &mut problems);
             let base = based(list, base, &mut problems);
-            let mut elements = list.elements().peekable();
-            while let Some(element) =
-                elements.next_if(|child| child.name.is(Some(MANIFEST_NAMESPACE), "resource"))
-            {
+            let mut children = Children::of(list);
+            for element in named(&mut children, MANIFEST_NAMESPACE, "resource") {
                 unique(element, &mut identifiers, &mut problems);
                 for variant in variants(element) {
                     unique(variant, &mut identifiers, &mut problems);
                 }
                 resources.extend(Resource::read(element, base.as_ref(), &mut problems));
+                // A manifest with a problem is refused, and keeps none.
+                if !problems.is_empty() {
+                    resources = Vec::new();
+                }
             }
-            no_other_child(list, elements, &mut problems);
+            no_other_child(children, &mut problems);
         }
         match (identifier, metadata) {
             (Some(identifier), Some(metadata)) if problems.is_empty() => Ok(Self {
@@ -286,37 +285,54 @@ fn report_text(element: &Element, problems: &mut CappedList<Diagnostic>) {
     element.stray_text().for_each(|text| problems.push(text));
 }
 
-/// The next of `children`, those of `parent`, if it is the element `local`
-/// of the manifest's namespace, which `parent` requires there, reporting
-/// its absence.
+/// Those of `children` that are the element `local` of `namespace`, a field
+/// of their parent.
+fn named<'e>(
+    children: &mut Children<'e>,
+    namespace: &'static str,
+    local: &'static str,
+) -> impl Iterator<Item = &'e Element> {
+    children.take(move |child| child.name.is(Some(namespace), local).then_some(child))
+}
+
+/// What was `read` of each element of a list, or `None` when one of them is
+/// invalid; each is read all the same, which reports what is wrong with it.
+fn whole<T>(read: impl Iterator<Item = Option<T>>) -> Option<Vec<T>> {
+    let mut whole = Some(Vec::new());
+    for one in read {
+        match (one, &mut whole) {
+            (Some(one), Some(whole)) => whole.push(one),
+            _ => whole = None,
+        }
+    }
+    whole
+}
+
+/// The first of `children` that is the element `local` of the manifest's
+/// namespace, which their parent requires, reporting its absence.
 fn required_child<'e>(
-    parent: &Element,
-    children: &mut Peekable<impl Iterator<Item = &'e Element>>,
-    local: &str,
+    children: &mut Children<'e>,
+    local: &'static str,
     problems: &mut CappedList<Diagnostic>,
 ) -> Option<&'e Element> {
-    let child = children.next_if(|child| child.name.is(Some(MANIFEST_NAMESPACE), local));
+    let child = named(children, MANIFEST_NAMESPACE, local).next();
     if child.is_none() {
-        problems.push(parent.missing_child(local));
+        problems.push(children.parent().missing_child(local));
     }
     child
 }
 
-/// Reports any text but whitespace in `parent`, and each of `children`,
-/// which `parent` does not admit where they are, and returns whether there
-/// is no such child.
-fn no_other_child<'e>(
-    parent: &Element,
-    children: impl Iterator<Item = &'e Element>,
-    problems: &mut CappedList<Diagnostic>,
-) -> bool {
+/// Reports any text but whitespace in the parent of `children`, and each of
+/// them that is out of place once its fields have taken theirs, and returns
+/// whether there is no such child.
+fn no_other_child(children: Children<'_>, problems: &mut CappedList<Diagnostic>) -> bool {
+    let parent = children.parent();
     report_text(parent, problems);
-    let mut none = true;
-    for child in children {
+    let misplaced = children.misplaced();
+    for child in &misplaced {
         problems.push(child.not_allowed_in(parent));
-        none = false;
     }
-    none
+    misplaced.is_empty()
 }
 
 /// Reports each attribute of `element` but those `declared`, by namespace
@@ -677,12 +693,40 @@ mod tests {
             )),
             [
                 "1:186: organization is not allowed here in organizations",
-                "3:5: resource lacks the required element file",
                 "3:15: resource identifier m is the identifier of the manifest or an earlier resource or variant",
                 "3:79: file is not allowed here in resource",
                 "5:3: resources is not allowed here in manifest",
                 "6:3: manifest is not allowed here in manifest",
             ]
+        );
+    }
+
+    /// qti/content-packages#Metadata between the files of a resource
+    /// qti/content-packages#Foreign element before the metadata of a manifest
+    /// qti/content-packages#Last element of the QTI metadata first
+    #[test]
+    fn an_element_out_of_place_is_reported_alone() {
+        let manifest = |first: &str, resource: &str| {
+            diagnostics(&format!(
+                r#"<manifest xmlns="{MANIFEST_NAMESPACE}" identifier="m">{first}{METADATA}<organizations/><resources><resource identifier="r" type="webcontent">{resource}</resource></resources></manifest>"#
+            ))
+        };
+        let files = r#"<file href="b.png"/><file href="c.png"/>"#;
+        assert_eq!(
+            manifest("", &format!("<file href=\"a.png\"/>\n<metadata/>{files}")),
+            ["2:1: metadata is not allowed here in resource"]
+        );
+        assert_eq!(
+            manifest("\n<title/>", files),
+            ["2:1: title is not allowed here in manifest"]
+        );
+        let described = format!(
+            r#"<metadata><q:qtiMetadata xmlns:q="{QTI_METADATA_NAMESPACE}">{}<q:itemTemplate>false</q:itemTemplate><q:timeDependent>false</q:timeDependent><q:composite>false</q:composite></q:qtiMetadata></metadata>{files}"#,
+            "\n<q:toolVendor>Provatia</q:toolVendor>"
+        );
+        assert_eq!(
+            manifest("", &described),
+            ["2:1: q:toolVendor is not allowed here in q:qtiMetadata"]
         );
     }
 

@@ -77,6 +77,24 @@ export abstract class GraphicInteraction extends InteractionElement {
   #isShown = false;
   /** Draws the overlay anew as the image or the stage changes its size. */
   readonly #resizes = new ResizeObserver(() => this.requestUpdate());
+  /** Ends what the component hears of the page around it. */
+  #presence = new AbortController();
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.#presence = new AbortController();
+    // A stylesheet that loads after the image may draw it elsewhere in its box,
+    // whose size stays.
+    this.getRootNode().addEventListener("load", () => this.requestUpdate(), {
+      capture: true,
+      signal: this.#presence.signal,
+    });
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#presence.abort();
+  }
 
   /**
    * The coordinate space of the image, once known, and only while an `img`
@@ -220,11 +238,23 @@ export abstract class GraphicInteraction extends InteractionElement {
     }
   }
 
+  /** The `img` that shows the image, if one does. */
+  get #shown(): HTMLImageElement | null {
+    return this.querySelector('[slot="image"] img');
+  }
+
   /** The box in the viewport that the image is drawn in, once it is shown. */
   protected imageBox(): DOMRect | undefined {
-    const image = this.querySelector<HTMLElement>('[slot="image"] img');
-    const box = image === null ? undefined : pictureBox(image);
+    const box = this.#shown === null ? undefined : pictureBox(this.#shown);
     return box?.width ? box : undefined;
+  }
+
+  /** Whether a stylesheet has the image go past its box, which cuts it off. */
+  get #isCut(): boolean {
+    return (
+      this.#shown !== null &&
+      ["cover", "none"].includes(getComputedStyle(this.#shown).objectFit)
+    );
   }
 
   /**
@@ -267,11 +297,16 @@ export abstract class GraphicInteraction extends InteractionElement {
   /**
    * The stage: the image, and above it `overlay`, drawn in the image's
    * coordinate space once that space is known; and after it the catalog
-   * cards of the hotspots.
+   * cards of the hotspots. Where the whole image is one control, as `isControl`
+   * says, the stage wears the ring of its focus, since no element of SVG shows
+   * the band beneath that ring.
    */
-  protected stageTemplate(overlay: SVGTemplateResult) {
+  protected stageTemplate(overlay: SVGTemplateResult, isControl = false) {
     const size = this.size;
-    return html`<div class="stage" part="stage">
+    return html`<div
+        class=${isControl ? "stage provatia-frame" : "stage"}
+        part="stage"
+      >
         <slot name="image"></slot>
         ${
           size === undefined
@@ -279,6 +314,7 @@ export abstract class GraphicInteraction extends InteractionElement {
             : html`<svg
                 class="overlay"
                 viewBox=${this.#viewOf(size)}
+                ?data-cut=${this.#isCut}
                 preserveAspectRatio="none"
               >
                 ${overlay}

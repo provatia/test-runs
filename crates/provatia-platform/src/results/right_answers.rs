@@ -167,7 +167,7 @@ pub(crate) struct RightAnswers {
 impl RightAnswers {
     /// What is told of it to who reads no content, which is nothing where it
     /// has no number, since its title alone names it.
-    pub(crate) fn without_question(self) -> Option<Self> {
+    pub(super) fn without_question(self) -> Option<Self> {
         self.number?;
         Some(Self {
             question: None,
@@ -176,7 +176,7 @@ impl RightAnswers {
     }
 
     /// Whether it names the right option.
-    pub(crate) fn names_key(&self) -> bool {
+    pub(super) fn names_key(&self) -> bool {
         self.question
             .as_ref()
             .is_some_and(|question| question.key.is_some())
@@ -254,7 +254,7 @@ pub(crate) async fn load_counting(
 /// The questions of `examination`, of the organisation `transaction` acts
 /// for, answered right least often, the least first; none until they are
 /// counted.
-pub(crate) async fn list_least_right(
+pub(super) async fn list_least_right(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Vec<RightAnswers>, sqlx::Error> {
@@ -570,10 +570,12 @@ async fn describe<'a>(
 }
 
 /// The greatest score that the item version `described` gives by itself, if
-/// it declares one, and nobody gives an outcome that may be a part of it.
+/// it declares one above 0, which a wrong answer reaches too, and nobody gives
+/// an outcome that may be a part of it.
 fn greatest_score(described: &ContentDescription) -> Option<f64> {
     let is_given = (described.outcomes.iter()).any(|outcome| outcome.external_scored.is_some());
-    described.outcome(SCORE)?.maximum.filter(|_| !is_given)
+    let greatest = described.outcome(SCORE)?.maximum?;
+    (greatest > 0.0 && !is_given).then_some(greatest)
 }
 
 /// What was counted of a question as the count of a release names it, with

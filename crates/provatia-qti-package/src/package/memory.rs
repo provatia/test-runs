@@ -25,16 +25,16 @@ pub(super) struct Weights {
 }
 
 impl Weights {
-    /// Of a QTI document. A list item with one attribute takes the most for
-    /// what is counted of it, 91 %.
+    /// Of a QTI document. A rubric block with an `id` takes the most for what
+    /// is counted of it, 75 %.
     pub(super) const DOCUMENT: Self = Self {
         element: 1_300,
         attribute: 250,
         aria: 1_000,
     };
 
-    /// Of a manifest, whose model has no place for WAI-ARIA. A resource
-    /// takes the most for what is counted of it, 91 %.
+    /// Of a manifest, whose model has no place for WAI-ARIA. An element of a
+    /// short text takes the most for what is counted of it, 93 %.
     pub(super) const MANIFEST: Self = Self {
         element: 500,
         attribute: 450,

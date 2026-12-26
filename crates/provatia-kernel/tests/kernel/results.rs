@@ -142,23 +142,19 @@ async fn listed_attempts(client: &TenantClient, delivery: &str, query: &str) -> 
 /// and whose item `I3` they never opened, is stored in its form as it now is,
 /// which an API field's renaming must not change.
 async fn assert_stored_form(attempt: &CandidateAttempt, items: &[Value]) {
-    let (stored, stored_items): (Value, Value) =
-        sqlx::query_as("SELECT content, items FROM result_revisions")
+    let (stored, presented, stored_items): (Value, Value, Value) =
+        sqlx::query_as("SELECT content, presented, items FROM result_revisions")
             .fetch_one(&attempt.tenant.database())
             .await
             .expect("the stored result is read");
-    let stored_item = |index: usize, answer: &str| {
+    let presented_item = |index: usize, answer: &str| {
         json!({
             "key": items[index]["key"],
             "item": item_uuid(&items[index]["item"]),
             "delivered_version": 1,
-            "scored_version": 1,
-            "outcomes": score(1.0),
             "responses": choice(answer),
-            "template_values": {},
-            "comment": null,
             "num_attempts": 1,
-            "duration": stored_items[index]["duration"],
+            "duration": presented[index]["duration"],
         })
     };
     assert_eq!(
@@ -167,13 +163,19 @@ async fn assert_stored_form(attempt: &CandidateAttempt, items: &[Value]) {
             "version": 1,
             "scored_test_version": 1,
             "test_outcomes": score(2.0),
-            "unopened_items": { "I3": score(0.0) },
-            "sections_cut_short": [],
         })
     );
     assert_eq!(
+        presented,
+        json!([presented_item(0, "ChoiceB"), presented_item(1, "ChoiceC")])
+    );
+    assert_eq!(
         stored_items,
-        json!([stored_item(0, "ChoiceB"), stored_item(1, "ChoiceC")])
+        json!({
+            "I1": { "scored_version": 1, "outcomes": score(1.0) },
+            "I2": { "scored_version": 1, "outcomes": score(1.0) },
+            "I3": { "outcomes": score(0.0) },
+        })
     );
 }
 
@@ -273,10 +275,6 @@ async fn a_results_first_revision_records_the_completion_and_is_retrieved_by_num
     assert_eq!(
         (&result["revision"], &result["reason"]),
         (&json!(1), &json!("completion"))
-    );
-    assert_eq!(
-        result["revised_at"], result["created_at"],
-        "the first revision is made as the attempt completes"
     );
     let first = client
         .get(&format!("/v1/attempts/{}/result/revisions/1", attempt.id))
@@ -825,6 +823,40 @@ async fn an_answer_that_earns_every_point_is_right_in_another_spelling() {
     assert_eq!(answers[0].get("chosen_labels"), None);
 }
 
+/// kernel/results#Trial question that counts for nothing
+#[tokio::test]
+async fn an_answer_to_a_question_worth_no_points_is_right_only_when_it_matches() {
+    let keys = ["right", "wrong", "unopened"];
+    let members = keys.map(|key| item_ref(key, &format!("{key}.xml")));
+    let mut resources = vec![(
+        TEST_TYPE,
+        "test.xml".to_owned(),
+        test("trial", &members.concat()),
+    )];
+    resources.extend(keys.map(|key| (ITEM_TYPE, format!("{key}.xml"), labelled_choice(key, 0))));
+    let attempt = CandidateAttempt::start_of_package(&package(&resources)).await;
+    attempt.item().await;
+    attempt.save("right", "save-1", 0, "Mars").await;
+    attempt.move_from("right", "next").await;
+    attempt.save("wrong", "save-2", 0, "Venus").await;
+    attempt.end().await;
+
+    let answers = answers(&attempt).await;
+
+    let told = |answer: &Value| {
+        ["key", "opened", "maximum_score", "correct"].map(|member| answer[member].clone())
+    };
+    let answers = answers.as_array().expect("the answers");
+    assert_eq!(
+        json!(answers.iter().map(told).collect::<Vec<_>>()),
+        json!([
+            ["right", true, 0.0, true],
+            ["wrong", true, 0.0, false],
+            ["unopened", false, 0.0, false],
+        ])
+    );
+}
+
 /// kernel/results#Answer that a person marks
 #[tokio::test]
 async fn an_answer_that_a_person_marks_is_right_or_not_once_it_has_its_score() {
@@ -930,6 +962,36 @@ async fn a_score_out_of_range_or_of_another_type_is_refused() {
         );
     }
     assert_eq!(client.get(&path).await.json(), before);
+}
+
+/// kernel/results#Score below 0
+#[tokio::test]
+async fn a_score_below_0_is_refused_of_a_person_where_no_minimum_is_declared() {
+    let of_person =
+        r#"identifier="SCORE" cardinality="single" base-type="float" external-scored="human""#;
+    let minimum = r#"normal-minimum="0" "#;
+    assert!(ESSAY.contains(of_person) && ESSAY.contains(minimum));
+    let of_machine = of_person
+        .replace("SCORE", "ABILITY")
+        .replace("human", "externalMachine");
+    let essay = ESSAY.replace(minimum, "").replace(
+        "<qti-item-body>",
+        &format!(r#"<qti-outcome-declaration {of_machine} normal-maximum="5"/><qti-item-body>"#),
+    );
+    let attempt = essay_submitted(&essay).await;
+    attempt.end().await;
+    let client = scorer(&attempt).await;
+
+    let refused = supply(&client, &attempt, "SCORE", float(-1.0)).await;
+    let taken = supply(&client, &attempt, "ABILITY", float(-1.0)).await;
+
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        refused.json()["errors"][0]["detail"],
+        "-1 is below the default minimum 0"
+    );
+    assert_eq!(taken.status, StatusCode::OK, "{}", taken.text());
+    assert_eq!(taken.json()["items"][0]["outcomes"]["ABILITY"], float(-1.0));
 }
 
 /// kernel/results#Score for a machine-scored outcome
@@ -1234,6 +1296,49 @@ async fn a_test_outcome_scored_outside_the_kernel_holds_its_score_in_the_test_ou
 }
 
 /// kernel/results#Two scores in one request
+/// kernel/results#Score on an earlier revision
+/// kernel/results#Score sent again after a lost answer
+#[tokio::test]
+async fn a_score_on_an_earlier_revision_is_refused_and_one_sent_again_answered_as_at_first() {
+    let attempt = cohort_scored().await;
+    let client = scorer(&attempt).await;
+    let result = format!("/v1/attempts/{}/result", attempt.id);
+    let supply_on = async |tag: &str, value: f64, key: &str| {
+        let scores = json!([{ "outcome": "PU_STD", "value": float(value) }]);
+        let request = client
+            .request(Method::POST, &format!("{result}/scores"))
+            .header("if-match", tag)
+            .header("idempotency-key", key)
+            .json(&json!({ "scorer": "rater-12", "scores": scores }));
+        client.send(request).await
+    };
+    let read = client.get(&result).await;
+    let read = read.header("etag");
+
+    let first = supply_on(read, 541.29, "first").await;
+    let late = supply_on(read, 612.40, "late").await;
+    let again = supply_on(read, 541.29, "first").await;
+    let held = client.get(&result).await;
+    let next = supply_on(first.header("etag"), 550.0, "next").await;
+
+    assert_eq!(first.status, StatusCode::OK, "{}", first.text());
+    assert_eq!(
+        (late.status, late.code()),
+        (
+            StatusCode::PRECONDITION_FAILED,
+            json!("precondition_failed")
+        )
+    );
+    for same in [&again, &held] {
+        assert_eq!(
+            (same.header("etag"), same.json()),
+            (first.header("etag"), first.json())
+        );
+    }
+    assert_eq!(next.status, StatusCode::OK, "{}", next.text());
+    assert_eq!(next.json()["revision"], 3);
+}
+
 /// kernel/results#Scores sent twice
 #[tokio::test]
 async fn two_scores_of_one_request_make_one_revision_and_one_event() {

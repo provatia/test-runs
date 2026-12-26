@@ -1,10 +1,11 @@
+import { chromiumProtocol } from "@provatia/browser-testing/chromium-protocol";
 import {
   activate,
   drag,
   MODALITIES,
 } from "@provatia/player-testing/modalities";
 import { expect, test } from "vitest";
-import { cdp, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
@@ -53,13 +54,6 @@ async function placeGaps(shown?: Placement, markup = MOONS) {
  */
 test("pressing a choice and then a gap places the choice in the gap, which shows it in the running text", async () => {
   const { component, part, reported } = await placeGaps();
-  expect(part("GAP2").getAttribute("role")).toBe("button");
-  expect(
-    part("GAP2").ariaLabelledByElements?.map((label) => [
-      label.textContent,
-      label.getAttribute("lang"),
-    ]),
-  ).toEqual([["Empty gap", "en"]]);
   await userEvent.click(part("G1"));
   expect(part("G1").getAttribute("aria-pressed")).toBe("true");
   await userEvent.click(part("GAP2"));
@@ -71,6 +65,20 @@ test("pressing a choice and then a gap places the choice in the gap, which shows
   expect(part("GAP2").hasAttribute("data-filled")).toBe(true);
   expect(part("GAP2").ariaLabelledByElements).toBeNull();
   expect(part("G1").getAttribute("aria-disabled")).toBe("true");
+});
+
+// Apart from any press: Firefox 159 crashes where the page and Playwright, as
+// it looks for what to press, both read what the same element refers to.
+test("a gap is a button, named in the locale's words while it is empty", async () => {
+  const { part } = await placeGaps();
+  const gap = part("GAP2");
+  expect(gap.getAttribute("role")).toBe("button");
+  expect(
+    gap.ariaLabelledByElements?.map((label) => [
+      label.textContent,
+      label.getAttribute("lang"),
+    ]),
+  ).toEqual([["Empty gap", "en"]]);
 });
 
 test("read-only, a choice refuses a drag and a press, and a gap a press, by the pointer, touch, the keyboard, and tapping, and nothing is told", async () => {
@@ -246,7 +254,7 @@ test("a choice takes a touch as a drag from its handle alone, so that a touch el
 });
 
 test("in forced colours a touch drags a choice that is picked by its handle, through the edge that marks it", async () => {
-  await cdp().send("Emulation.setEmulatedMedia", {
+  await chromiumProtocol().send("Emulation.setEmulatedMedia", {
     features: [{ name: "forced-colors", value: "active" }],
   });
   try {
@@ -257,7 +265,9 @@ test("in forced colours a touch drags a choice that is picked by its handle, thr
       list: { directedPair: [["G1", "GAP2"]] },
     });
   } finally {
-    await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    await chromiumProtocol().send("Emulation.setEmulatedMedia", {
+      features: [],
+    });
   }
 });
 

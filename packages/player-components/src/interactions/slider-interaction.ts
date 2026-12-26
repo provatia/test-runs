@@ -1,3 +1,4 @@
+import { FRAME } from "@provatia/tokens/parts/frame";
 import { css, html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 
@@ -48,6 +49,7 @@ const MAX_SCALE_CHARACTERS = 36;
 class ProvatiaSliderInteraction extends FieldInteraction {
   static override styles = [
     INTERACTION_STYLES,
+    FRAME,
     css`
       :host {
         display: block;
@@ -58,6 +60,7 @@ class ProvatiaSliderInteraction extends FieldInteraction {
         color: var(--provatia-semantic-color-text-default);
       }
       input {
+        display: block;
         inline-size: 100%;
         min-height: var(--provatia-semantic-size-target);
         margin: 0;
@@ -128,7 +131,10 @@ class ProvatiaSliderInteraction extends FieldInteraction {
         margin-block: calc(-1 * var(--provatia-semantic-space-gap-small));
         padding-block: var(--provatia-semantic-space-gap-small);
       }
-      [data-orientation="vertical"] > input {
+      [data-orientation="vertical"] > .provatia-frame {
+        block-size: 100%;
+      }
+      [data-orientation="vertical"] input {
         width: var(--provatia-semantic-size-target);
         height: 100%;
         writing-mode: vertical-lr;
@@ -342,58 +348,64 @@ class ProvatiaSliderInteraction extends FieldInteraction {
             >${shown === undefined ? answer.none : numbers.format(shown)}</bdi
           ></output
         >
-        <input
-          id="range"
-          part="range"
-          type="range"
-          min=${lower}
-          max=${upper}
-          step=${step ?? "any"}
-          .value=${String(value ?? lower)}
-          dir=${this.#direction ?? nothing}
-          aria-orientation=${this.#isVertical ? "vertical" : nothing}
-          aria-labelledby=${
-            this.isNamed ? nothing : this.hasPrompt ? "prompt" : "answer-label"
-          }
-          ${ref((range) => {
-            if (range !== undefined) {
-              exposeAria(this.interaction, range, this, FIELD_STATES);
+        <div class="provatia-frame">
+          <input
+            id="range"
+            part="range"
+            type="range"
+            min=${lower}
+            max=${upper}
+            step=${step ?? "any"}
+            .value=${String(value ?? lower)}
+            dir=${this.#direction ?? nothing}
+            aria-orientation=${this.#isVertical ? "vertical" : nothing}
+            aria-labelledby=${
+              this.isNamed
+                ? nothing
+                : this.hasPrompt
+                  ? "prompt"
+                  : "answer-label"
             }
-          })}
-          aria-readonly=${this.readOnly ? "true" : nothing}
-          aria-valuetext=${value === undefined ? answer.none : nothing}
-          @input=${(event: Event) => {
-            const input = event.currentTarget as HTMLInputElement;
-            if (this.readOnly) {
-              this.#giveWay(input);
-            } else {
-              this.#passed = Number(input.value);
-              this.requestUpdate();
-            }
-          }}
-          @change=${(event: Event) => {
-            const input = event.currentTarget as HTMLInputElement;
-            if (this.readOnly) {
-              this.#giveWay(input);
-            } else {
-              this.#choose(input);
-            }
-          }}
-          @pointerdown=${({ pointerId }: PointerEvent) => {
-            this.#pointer = pointerId;
-          }}
-          @pointerup=${({ currentTarget, pointerId }: PointerEvent) => {
-            if (pointerId === this.#pointer) {
-              this.#chooseShown(currentTarget as HTMLInputElement);
-            }
-            this.#pointer = undefined;
-          }}
-          @keyup=${(event: KeyboardEvent) => {
-            if (RANGE_KEYS.has(event.key)) {
-              this.#chooseShown(event.currentTarget as HTMLInputElement);
-            }
-          }}
-        />
+            ${ref((range) => {
+              if (range !== undefined) {
+                exposeAria(this.interaction, range, this, FIELD_STATES);
+              }
+            })}
+            aria-readonly=${this.readOnly ? "true" : nothing}
+            aria-valuetext=${value === undefined ? answer.none : nothing}
+            @input=${(event: Event) => {
+              const input = event.currentTarget as HTMLInputElement;
+              if (this.readOnly) {
+                this.#giveWay(input);
+              } else {
+                this.#passed = Number(input.value);
+                this.requestUpdate();
+              }
+            }}
+            @change=${(event: Event) => {
+              const input = event.currentTarget as HTMLInputElement;
+              if (this.readOnly) {
+                this.#giveWay(input);
+              } else {
+                this.#choose(input);
+              }
+            }}
+            @pointerdown=${({ pointerId }: PointerEvent) => {
+              this.#pointer = pointerId;
+            }}
+            @pointerup=${({ currentTarget, pointerId }: PointerEvent) => {
+              if (pointerId === this.#pointer) {
+                this.#chooseShown(currentTarget as HTMLInputElement);
+              }
+              this.#pointer = undefined;
+            }}
+            @keyup=${(event: KeyboardEvent) => {
+              if (RANGE_KEYS.has(event.key)) {
+                this.#chooseShown(event.currentTarget as HTMLInputElement);
+              }
+            }}
+          />
+        </div>
         <div
           class="scale"
           dir=${(this.#isVertical ? undefined : this.#direction) ?? nothing}

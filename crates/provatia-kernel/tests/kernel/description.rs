@@ -7,7 +7,7 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::support::documents::{
-    MATERIALS, item, item_ref, keyed_item, section, section_ref, stimulus, test,
+    MATERIALS, item, item_of, item_ref, keyed_item, section, section_ref, stimulus, test,
 };
 use crate::support::{Tenant, TenantClient};
 
@@ -61,6 +61,7 @@ async fn the_planets_tests_description_lists_its_outcomes_with_their_ranges() {
     assert_eq!(
         description.json(),
         json!({
+            "answer_scores": [],
             "kind": "test",
             "qti_identifier": "planets",
             "title": "Planets",
@@ -82,6 +83,7 @@ async fn the_planets_tests_description_lists_its_outcomes_with_their_ranges() {
             ],
             "structure": {
                 "time_limits": {},
+                "shows_solutions": false,
                 "parts": [{
                     "identifier": "P1",
                     "navigation_mode": "nonlinear",
@@ -147,6 +149,11 @@ async fn a_tests_structure_gives_its_time_limits_titles_and_how_many_items_are_p
   <qti-test-part"#,
         )
         .replace(
+            "    <qti-assessment-section",
+            r#"    <qti-item-session-control show-solution="true"/>
+    <qti-assessment-section"#,
+        )
+        .replace(
             r#" identifier="P1""#,
             r#" identifier="P1" title="Astronomy""#,
         );
@@ -163,12 +170,14 @@ async fn a_tests_structure_gives_its_time_limits_titles_and_how_many_items_are_p
     assert_eq!(
         (
             &description["structure"]["time_limits"],
+            &description["structure"]["shows_solutions"],
             &part["title"],
             &section["time_limits"],
             &section["presented"]
         ),
         (
             &json!({ "minimum_seconds": 60.0, "maximum_seconds": 5400.0 }),
+            &json!(true),
             &json!("Astronomy"),
             &json!({ "minimum_seconds": 20.0, "maximum_seconds": 600.0 }),
             &json!(1)
@@ -399,7 +408,10 @@ async fn a_description_lists_the_features_and_vendor_extensions_of_its_document(
     assert_eq!(description["features"], tokens(features));
     assert_eq!(
         description["vendor_extensions"],
-        json!([{ "kind": "qti-custom-operator", "line": 6, "column": 7 }])
+        json!([{
+            "kind": "qti-custom-operator", "path": "items/orbit.xml", "title": "Orbit",
+            "line": 6, "column": 7,
+        }])
     );
 
     let response = client
@@ -425,6 +437,64 @@ async fn a_description_lists_the_features_and_vendor_extensions_of_its_document(
             &json!([])
         )
     );
+}
+
+/// kernel/content-repository#Extension in an item of a test
+#[tokio::test]
+async fn a_description_names_the_first_vendor_extension_of_each_document_it_leads_to() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let of_each = |markup: fn(&str) -> String| ["MARS", "MOON"].map(markup).concat();
+    let map = item_of(
+        "map",
+        &of_each(|identifier| {
+            format!(
+                r#"<qti-response-declaration identifier="{identifier}" cardinality="single" base-type="string"/>"#
+            )
+        }),
+        &of_each(|identifier| {
+            format!(r#"<qti-custom-interaction response-identifier="{identifier}"/>"#)
+        }),
+    )
+    .replace(r#"title="Planets""#, r#"title="Map""#);
+    let moons = format!(
+        r#"<qti-pre-condition><qti-custom-operator class="org.example.Orbit"/></qti-pre-condition>{}"#,
+        item_ref("I2", "../items/q2.xml")
+    );
+    let members = [
+        r#"<qti-selection select="1" xmlns:v="urn:example:vendor" v:strategy="balanced"/>"#,
+        &item_ref("I1", "items/q1.xml"),
+        &section_ref("M", "sections/moons.xml"),
+    ]
+    .concat();
+    let created = client
+        .create_each(
+            &root,
+            [
+                ("items/q1.xml", item("q1", "Red planet", None)),
+                ("items/q2.xml", map),
+                ("sections/moons.xml", section("M", "Moons", &moons)),
+                ("test.xml", test("planets", &members)),
+            ],
+        )
+        .await;
+    let [in_test, in_map, in_moons] = [
+        ("qti-selection", "test.xml", "Planets", 4, 7),
+        ("qti-custom-interaction", "items/q2.xml", "Map", 3, 18),
+        ("qti-custom-operator", "sections/moons.xml", "Moons", 2, 22),
+    ]
+    .map(|(kind, path, title, line, column)| {
+        json!({ "kind": kind, "path": path, "title": title, "line": line, "column": column })
+    });
+
+    let of_test = description_of(client, &created[3]).await;
+    assert_eq!(
+        of_test["vendor_extensions"],
+        json!([in_test, in_map, in_moons])
+    );
+    let of_section = description_of(client, &created[2]).await;
+    assert_eq!(of_section["vendor_extensions"], json!([in_moons, in_map]));
 }
 
 /// kernel/content-repository#Client reads a key that names no option

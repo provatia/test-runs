@@ -7,7 +7,7 @@
 import { runGuide } from "./lib/guide.ts";
 
 /** Timeout of the request that reads whether the tenant holds content. */
-const REQUEST_MILLISECONDS = 30_000;
+const REQUEST_TIMEOUT_MILLISECONDS = 30_000;
 
 const { PROVATIA_URL: url, PROVATIA_CREDENTIAL: credential } = process.env;
 if (url === undefined || credential === undefined) {
@@ -19,7 +19,7 @@ if (url === undefined || credential === undefined) {
 // already holds content may have taken.
 const content = await fetch(new URL("/v1/content?limit=1", url), {
   headers: { Authorization: `Bearer ${credential}` },
-  signal: AbortSignal.timeout(REQUEST_MILLISECONDS),
+  signal: AbortSignal.timeout(REQUEST_TIMEOUT_MILLISECONDS),
 });
 const { data } = (await content.json()) as { data: unknown[] };
 if (!content.ok || data.length > 0) {

@@ -21,10 +21,9 @@ use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use futures_util::{StreamExt, stream};
-use provatia_api::{InvalidField, Members, RequestError, from_path, json_pointer};
+use provatia_api::{IfMatch, InvalidField, Members, RequestError, from_path, json_pointer};
 use provatia_kernel_client::{
-    AttemptId, Client, OutcomeScore, ProblemCode, QtiValue, RequestError as KernelError,
-    SupplyScores,
+    AttemptId, Client, OutcomeScore, QtiValue, RequestError as KernelError,
 };
 use provatia_service::log;
 use serde::{Deserialize, Serialize};
@@ -34,7 +33,7 @@ use sqlx::types::Json as Stored;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::endpoints::{EntryView, lock_entry, read_entry};
+use super::endpoints::{EntryView, entity_tag, lock_entry, read_entry};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change};
@@ -44,8 +43,9 @@ use crate::examinations::endpoints::unknown;
 use crate::examinations::offered_test::read_description;
 use crate::examinations::{self, needs};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
-use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError};
+use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held, supply_scores};
 use crate::marking::corrections;
+use crate::marking::outcome_values::least;
 use crate::queue::{self, Kind};
 use crate::records::AuditRecord;
 use crate::state::ApiState;
@@ -258,9 +258,8 @@ pub(crate) async fn supply(
     if scores.is_empty() {
         return Ok(());
     }
-    let result = match client.get_result_scores(attempt).await {
-        Err(error) if error.is_refused_with(&ProblemCode::NotFound) => return Ok(()),
-        read => read?,
+    let Some(result) = if_held(client.get_result_scores(attempt).await)? else {
+        return Ok(());
     };
     for (outcome, given) in scores {
         let held = result
@@ -272,29 +271,14 @@ pub(crate) async fn supply(
         if is_held && !is_awaited {
             continue;
         }
-        // Of the revision read, so that a request sent twice adds one.
-        let key = provatia_api::fingerprint(
-            "a score from elsewhere",
-            &[
-                attempt.as_str().as_bytes(),
-                &result.revision.to_be_bytes(),
-                outcome.as_bytes(),
-                given.value.0.to_string().as_bytes(),
-            ],
-        );
-        let supplied = SupplyScores {
-            scorer: &given.given_by,
-            explanation: given.reason.as_deref(),
-            scores: &[OutcomeScore {
-                key: None,
-                outcome,
-                value: &given.value,
-            }],
+        let score = OutcomeScore {
+            key: None,
+            outcome,
+            value: &given.value,
         };
-        let key = format!("given-score-{}", base16ct::lower::encode_string(&key));
-        client
-            .supply_external_scores(attempt, &supplied, &key)
-            .await?;
+        let revision = result.revision.to_be_bytes();
+        let by = (&*given.given_by, given.reason.as_deref());
+        supply_scores(client, attempt, &revision, by, &[score]).await?;
     }
     Ok(())
 }
@@ -333,11 +317,13 @@ pub(crate) fn no_reason() -> InvalidField {
                    that `candidate_needs` of the examination names under `scores`, before the attempt, during it, or \
                    after it. The results of the entry's completed attempts are computed again with it at once, or, \
                    where the kernel does not answer, as soon as it does; one that is still to end is computed with it. The same value \
-                   again changes nothing.",
+                   again changes nothing. It is given on the entry as it was read, by its entity tag, or with `*` in \
+                   the place of any score the entry holds.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
         ("outcome" = String, Path, description = "The test outcome's identifier, such as `SKD`"),
+        IfMatch,
     ),
     request_body(content = GiveScore, content_type = "application/json"),
     responses(
@@ -352,6 +338,7 @@ pub(crate) async fn give(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     path: Result<Path<(String, String, String)>, PathRejection>,
+    if_match: IfMatch,
     mut members: Members<ApiError>,
 ) -> Result<Json<EntryView>, ApiError> {
     let Path((examination, entry, outcome)) = path?;
@@ -377,7 +364,7 @@ pub(crate) async fn give(
                 "the test of the examination {examination} needs no score {outcome} from elsewhere"
             ))
         })?;
-    let value = needs::value_of(declared, needs::least(declared), &value).map_err(|detail| {
+    let value = needs::value_of(declared, least(declared), &value).map_err(|detail| {
         RequestError::Invalid(vec![InvalidField::new(json_pointer(&["value"]), detail)])
     })?;
     let is_reasoned = reason.is_some();
@@ -395,9 +382,10 @@ pub(crate) async fn give(
         async |transaction| {
             let locked = lock_entry(transaction, actor, examination, entry).await?;
             let scores = changed(&locked.outcomes, &given);
+            let read = EntryView::new(locked.clone(), None);
+            if_match.check_put(&entity_tag(&read), scores.is_empty())?;
             if scores.is_empty() {
-                let answer = (EntryView::new(locked, None), Vec::new());
-                return Ok(Changed::unchanged(answer));
+                return Ok(Changed::unchanged((read, Vec::new())));
             }
             if locked.needs_reason(&scores) && !is_reasoned {
                 return Err(RequestError::Invalid(vec![no_reason()]).into());

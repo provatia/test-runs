@@ -18,8 +18,8 @@ use provatia_authoring::questions::texts::Text;
 use provatia_authoring::questions::typed::{Accepted, Typed};
 use provatia_authoring::questions::words::Words;
 use provatia_authoring::questions::{Answers, Asked, Common, Question};
-use provatia_qti::{AssessmentItem, Identifier, Pair, Single, VariableValue};
-use provatia_qti_runtime::{ItemContent, ItemInputError, ItemSession, Timestamp};
+use provatia_qti::{Identifier, Pair, Single, VariableValue};
+use provatia_runtime_adapter::score_by;
 
 use crate::support::{
     answer_option, column, identifier, picture, points, question, three, three_places,
@@ -28,24 +28,6 @@ use crate::support::{
 /// The score of `question` for `responses`, by their variables.
 fn score(question: &Question, responses: BTreeMap<Identifier, VariableValue>) -> f64 {
     score_by(&question.document(&identifier("q1")), responses).expect("the response is taken")
-}
-
-/// The score that the item `document` gives `responses`, if it takes them.
-pub(crate) fn score_by(
-    document: &str,
-    responses: BTreeMap<Identifier, VariableValue>,
-) -> Result<f64, ItemInputError> {
-    let item = AssessmentItem::read(document).expect("an item");
-    let content = ItemContent::new(item).expect("the item runs");
-    let mut session = ItemSession::new(&content, 1);
-    let at = |seconds: i64| Timestamp::from_unix_milliseconds(seconds * 1_000);
-    session.begin(&content, at(0)).expect("the item begins");
-    session.respond(&content, responses)?;
-    session.submit(&content, at(1)).expect("the item ends");
-    match session.variable(&identifier("SCORE")) {
-        Some(VariableValue::Single(Single::Float(score))) => Ok(score),
-        other => panic!("{other:?} is no score"),
-    }
 }
 
 /// The choice of the options `chosen` of several.
@@ -217,6 +199,7 @@ fn statements_are_scored_together_or_each() {
 /// platform/questions#Number as Indonesian writes it
 /// platform/questions#Whole number of thousands of millions
 /// platform/questions#Typed text
+/// platform/questions#Whole number beside one with decimals
 #[test]
 fn a_typed_answer_is_scored_by_its_letters_or_its_value() {
     let typed = |accepted, cost: &str| {
@@ -269,6 +252,22 @@ fn a_typed_answer_is_scored_by_its_letters_or_its_value() {
             (text("1.384.740"), 0.0),
             (text("1,384,740"), 0.0),
             (text("13.84,74"), 0.0),
+        ],
+    );
+    assert_scores(
+        &typed(numbers(&["3000000", "1384", "2.5"]), "0"),
+        &[
+            (text("3000000"), 2.0),
+            (text("3.000.000"), 2.0),
+            (text("3,000,000.00"), 2.0),
+            (text("3 000 000"), 2.0),
+            (text("1 384"), 2.0),
+            (text("1.384,0"), 2.0),
+            (text("1.384"), 0.0),
+            (text("1,384"), 0.0),
+            (text("3.000000"), 0.0),
+            (text("3.000,000"), 0.0),
+            (text("30.00.000"), 0.0),
         ],
     );
     let whole = |number| VariableValue::Single(Single::Integer(number));

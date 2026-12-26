@@ -151,6 +151,10 @@ Every error response but the 416 of an asset's range SHALL be an RFC 9457 proble
 - **WHEN** a client creates a delivery, or an examination, with two invalid fields
 - **THEN** the answer is 422 with a problem document listing both fields
 
+#### Scenario: Faults within an object and beside it
+- **WHEN** a client changes a delivery with an empty title and a `config_key` that is no hash, or a candidate record with an empty name and a time multiplier that is no number
+- **THEN** the answer is 422 with a problem document listing both fields
+
 #### Scenario: Same condition on two endpoints
 - **WHEN** a client lists deliveries with a `limit` of 101 and lists content of kind `item` with a `limit` of 101
 - **THEN** both responses carry the code `invalid_request`
@@ -213,6 +217,25 @@ A `201` that answers a creation SHALL carry in `Location` the path at which a `G
 - **WHEN** a client starts an attempt of a delivery, or creates a candidate record
 - **THEN** the answer is 201 with `Location` naming `/v1/attempts/{attempt}` or `/v1/candidate-records/{record}` of what was created, at which a `GET` reads it
 
+### Requirement: Changes by merge patch
+The body of every `PATCH` SHALL be a JSON merge patch (RFC 7396), made as its section 2 states, within an object too: a member given takes the place of the one held, and one left out stays. `null` SHALL remove a member where the API description takes it, and SHALL be refused elsewhere, as for a delivery's `safe_exam_browser`. A change that leaves an object without a member it needs, or with one that does not go with its others, SHALL be refused with 422, naming the member, and change nothing.
+
+#### Scenario: One member of an object
+- **WHEN** a client changes the `config_key` alone of a delivery's `safe_exam_browser`, `shown_to_candidates` alone of an examination's `rank`, or `breaks` alone of a candidate record's `access_needs`
+- **THEN** the delivery keeps its Browser Exam Keys, the rank its outcomes and its cut, and the candidate record its additional testing time
+
+#### Scenario: Member of an object removed
+- **WHEN** a client changes an examination with `{"rank": {"cut": null}}`, or an entry that has additional seconds for `P1` and `P2` with `{"additional_seconds": {"P1": null}}`
+- **THEN** the rank has no cut and keeps its outcomes, and the entry keeps the seconds for `P2` alone
+
+#### Scenario: Null for a member that stays
+- **WHEN** a client changes a delivery that has keys of Safe Exam Browser with `{"safe_exam_browser": null}`
+- **THEN** the change is refused with 422, naming `/safe_exam_browser`, and the delivery keeps its keys
+
+#### Scenario: Object without a member it needs
+- **WHEN** a client gives a `config_key` alone to a delivery without keys of Safe Exam Browser
+- **THEN** the change is refused with 422 and the code `invalid_request`, naming `/safe_exam_browser/browser_exam_keys`, and the delivery has no keys
+
 ### Requirement: Changes made on what was read
 Every `PATCH` SHALL be a conditional request (RFC 9110, section 13.1.1): the answers to a `GET` of a resource a `PATCH` changes and to the `PATCH` SHALL carry an `ETag`, and a `PATCH` SHALL send it back as `If-Match`, compared strongly. One without `If-Match` SHALL be refused with 428 and the code `precondition_required` (RFC 6585, section 3), and one whose `If-Match` names no tag the resource has now with 412 and `precondition_failed`, each changing nothing.
 
@@ -225,7 +248,7 @@ Every `PATCH` SHALL be a conditional request (RFC 9110, section 13.1.1): the ans
 - **THEN** the change is refused with 428 and `precondition_required`, and the title is unchanged
 
 ### Requirement: What an entity tag covers
-The entity tag of a resource SHALL change when a member that a `PATCH` of it changes does, and for nothing else, such as a delivery's `state` at its close, an examination's number of entries, or an entry's state, so that a change is refused for another change of the same members and not for a candidate's progress. The tag serves no cache, since no answer is stored ("Answers a browser does not keep" in `specs/services/operations`).
+The entity tag of a resource SHALL change when a member that a conditional request changes does, and for nothing else, such as a delivery's `state` at its close, an examination's number of entries, or an entry's state, so that a change is refused for another change of the same members and not for a candidate's progress. The tag serves no cache, since no answer is stored ("Answers a browser does not keep" in `specs/services/operations`).
 
 #### Scenario: Delivery closed meanwhile
 - **WHEN** a client reads a delivery, the delivery is closed, and the client changes its title with the `If-Match` of the `ETag` read

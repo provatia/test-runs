@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use reqwest::StatusCode;
 use serde_json::json;
 
-use crate::support::{CandidateAttempt, WAIT_SECONDS};
+use crate::support::{CANDIDATE, CandidateAttempt, WAIT_SECONDS};
 
 /// kernel/candidate-session#State carried by a save
 #[tokio::test]
@@ -108,6 +108,31 @@ async fn a_waiting_request_returns_when_the_attempt_is_ended_from_another_connec
     assert!(
         started.elapsed() < Duration::from_secs(WAIT_SECONDS),
         "the change woke the request"
+    );
+}
+
+/// kernel/attempts#Request waiting at an erasure
+#[tokio::test]
+async fn a_waiting_request_is_refused_as_soon_as_its_candidate_is_erased() {
+    let attempt = CandidateAttempt::start_logging_statements().await;
+    let seen = attempt.follow(None, 0).await["version"].clone();
+    let path = format!(
+        "/v1/attempts/{}/state?wait={WAIT_SECONDS}&seen={seen}",
+        attempt.id
+    );
+
+    let started = Instant::now();
+    let (waited, erased) = tokio::join!(attempt.get(&path, &attempt.token), async {
+        attempt.state_read(2).await;
+        let candidate = json!({ "candidate": CANDIDATE });
+        let client = &attempt.tenant.client;
+        client.post_json("/v1/erasures", &candidate, None).await
+    });
+    assert_eq!(erased.status, StatusCode::ACCEPTED, "{}", erased.text());
+    assert_eq!(waited.status, StatusCode::NOT_FOUND, "{}", waited.text());
+    assert!(
+        started.elapsed() < Duration::from_secs(WAIT_SECONDS),
+        "the erasure woke the request"
     );
 }
 

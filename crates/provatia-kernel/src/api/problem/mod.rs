@@ -24,8 +24,8 @@ use serde_json::{Value, json};
 use utoipa::ToSchema;
 
 pub(crate) use self::responses::{
-    ApiCredentialProblems, BreakProblems, CandidateSessionTokenProblems, ContentTurnProblems,
-    InternalErrorProblem, OperatorCredentialProblems,
+    ApiCredentialProblems, BreakProblems, CandidateSessionTokenProblems, InternalErrorProblem,
+    OperatorCredentialProblems,
 };
 use crate::id::{ContentId, DeliveryId, TestId};
 use crate::storage::NamingLate;
@@ -66,7 +66,6 @@ impl ApiError {
                 errors: Vec::new(),
                 current_revision: None,
                 seconds_until_allowed: None,
-                unanswered_items: None,
                 position: None,
                 referenced_by: None,
             }),
@@ -94,27 +93,11 @@ impl ApiError {
         self
     }
 
-    /// The problem naming the items that are not answered, by the numbers of
-    /// their questions in the test.
-    #[must_use]
-    pub(crate) fn with_unanswered_items(mut self, numbers: Vec<usize>) -> Self {
-        self.problem.unanswered_items = Some(numbers);
-        self
-    }
-
     /// The problem reporting the position to read the event log after once
     /// the client has read the resources again.
     #[must_use]
     pub(crate) fn with_position(mut self, position: String) -> Self {
         self.problem.position = Some(position);
-        self
-    }
-
-    /// The problem answered with the header `Accept-Patch`, which names
-    /// `media_type`, the patch format the endpoint takes.
-    #[must_use]
-    fn with_accept_patch(mut self, media_type: &'static str) -> Self {
-        self.header = Some(ProblemHeader::AcceptPatch(media_type));
         self
     }
 
@@ -258,12 +241,20 @@ impl ApiError {
         matches!(self.problem.code, Code::NotFound)
     }
 
-    /// Whether the problem is a failure of the database or the object
-    /// store, which a later try may not meet, unlike stored data the kernel
+    /// Whether a later try may not meet the problem, a failure of the database
+    /// or the object store or a lack of room, unlike stored data the kernel
     /// cannot use: a background worker tries again after the one and not
     /// after the other.
-    pub(crate) fn is_service_failure(&self) -> bool {
-        self.service_failed
+    pub(crate) fn may_pass(&self) -> bool {
+        self.service_failed || matches!(self.problem.code, Code::TemporarilyUnavailable)
+    }
+
+    /// The problem answered with the header `Accept-Patch`, which names
+    /// `media_type`, the patch format the endpoint takes.
+    #[must_use]
+    fn with_accept_patch(mut self, media_type: &'static str) -> Self {
+        self.header = Some(ProblemHeader::AcceptPatch(media_type));
+        self
     }
 }
 
@@ -456,7 +447,7 @@ pub(crate) enum Code {
     /// passed; the problem reports the seconds until it has.
     MinimumTimeNotElapsed,
     /// The end waits for every answer, and questions the candidate can still
-    /// answer are not answered; the problem names those within their reach.
+    /// answer are not answered; the detail names those within their reach.
     ItemsUnanswered,
     /// The test part submits its items together when it ends, so an item
     /// is not submitted on its own.
@@ -787,11 +778,6 @@ pub(crate) struct Problem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, minimum = 0.001)]
     seconds_until_allowed: Option<f64>,
-    /// With `items_unanswered`: the number of each question within the
-    /// candidate's reach that they can still answer and have not, in order.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
-    unanswered_items: Option<Vec<usize>>,
     /// With `position_expired`: the position of the last event of the log,
     /// to read after once the resources are read again.
     #[serde(skip_serializing_if = "Option::is_none")]

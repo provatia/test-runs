@@ -6,6 +6,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { packageArchive } from "@provatia/kernel-testing/package-archive";
 import { codeAt, stepAt } from "@provatia/platform-testing/authenticator";
 import { PASSWORD } from "@provatia/platform-testing/staff-members";
+import { clockTime, fillTime } from "@provatia/platform-testing/staff-screens";
 import { ENGLISH as WORDS } from "@provatia/staff-interface/strings";
 import { ENGLISH as NEEDS } from "@provatia/staff-interface/strings/access-needs";
 import { ENGLISH as CANDIDATES } from "@provatia/staff-interface/strings/candidates";
@@ -314,21 +315,24 @@ export function blankOf(page: Page, blank: (typeof BLANKS)[number]): Locator {
  * hours, with the keyboard.
  */
 export async function openNow(page: Page): Promise<void> {
-  // As ISO 8601 writes it, by the clock of the browser, which the screen shows.
-  const opens = await page.evaluate(() => {
-    const instant = new Date();
-    instant.setMinutes(instant.getMinutes() - 10 - instant.getTimezoneOffset());
-    return instant.toISOString();
-  });
+  // By the clock of the browser, which the screen shows.
+  const [now, timeZone] = await page.evaluate(
+    () =>
+      [
+        Date.now(),
+        new Intl.DateTimeFormat().resolvedOptions().timeZone,
+      ] as const,
+  );
+  const { hour, minute, ...day } = clockTime(
+    new Date(now - 10 * 60_000),
+    timeZone,
+  );
+  const { anotherDay, anotherTime } = EXAMINATIONS.examinations;
   await blankOf(page, "day").press("Enter");
-  await page
-    .getByLabel(EXAMINATIONS.examinations.anotherDay)
-    .fill(opens.slice(0, 10));
+  await fillTime(page, anotherDay, day);
   await page.keyboard.press("Escape");
   await blankOf(page, "time").press("Enter");
-  await page
-    .getByLabel(EXAMINATIONS.examinations.anotherTime)
-    .fill(opens.slice(11, 16));
+  await fillTime(page, anotherTime, { hour, minute });
   await page.keyboard.press("Escape");
   await blankOf(page, "length").press("Enter");
   await press(page, "2 hours");

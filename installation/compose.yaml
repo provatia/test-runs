@@ -68,7 +68,7 @@ services:
       - objects:/var/lib/provatia
     # What an instance that takes content needs at most, with 10,000
     # candidates waiting; docs/kernel.md#capacity adds it up.
-    mem_limit: 1894m
+    mem_limit: 2022m
     ports:
       - 127.0.0.1:${PROVATIA_KERNEL_PORT:-8080}:8080
     stop_grace_period: 30s

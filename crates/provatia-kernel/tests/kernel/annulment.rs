@@ -210,12 +210,8 @@ async fn a_version_of_an_annulled_item_takes_the_place_of_its_points() {
     let accepted = json!([version_2, { "item": item, "annulled": true }]);
     let listed = delivery(&reader, &attempt).await;
     assert_eq!(
-        (
-            &listed["replacements"],
-            &listed["annulled_items"],
-            &listed["accepted_rescorings"]
-        ),
-        (&json!([version_2]), &json!([item]), &accepted)
+        (&listed["replacements"], &listed["accepted_rescorings"]),
+        (&json!([version_2]), &accepted)
     );
 
     rescore_accepted(&attempt, &item, version).await;
@@ -223,8 +219,6 @@ async fn a_version_of_an_annulled_item_takes_the_place_of_its_points() {
     assert_eq!(read().await, (float(0.0), json!([])));
     let revised = result(&reader, &attempt).await;
     assert_eq!(revised["change"]["replacements"], json!([version_2]));
-    let listed = delivery(&reader, &attempt).await;
-    assert_eq!(listed["annulled_items"], json!([]));
 }
 
 /// The version 2 prints another number than the candidate was shown, so that it

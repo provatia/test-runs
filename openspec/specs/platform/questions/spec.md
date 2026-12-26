@@ -75,11 +75,15 @@ A question SHALL be able to be of one of these kinds, of which markers SHALL sco
 - **THEN** the response waits for a marker, who may give 0 to 10
 
 ### Requirement: Numbers that are typed
-A number that a candidate types SHALL count by its value: with a point or a comma before its decimals, and with zeros that say nothing. One accepted with decimals SHALL count too with its thousands parted by a space, or by the other of the two marks. Where every accepted number is whole, the item SHALL take whole numbers alone, in digits. An accepted number SHALL have 30 characters at most, and a whole one 15 digits: a longer one, such as the number of an identity card, is accepted as a text.
+A number that a candidate types SHALL count by its value: with a point or a comma before its decimals, zeros that say nothing, and its thousands parted by a space or the other of the two marks. A mark that stands twice parts thousands, and one alone stands before decimals. Where every accepted number is whole, the item SHALL take whole numbers alone, in digits. An accepted number SHALL have 30 characters at most, and a whole one 15 digits: a longer one, as of an identity card, is a text.
 
 #### Scenario: Number as Indonesian writes it
 - **WHEN** an author creates a typed question that accepts the number 1384.74, and three candidates type `1.384,74`, `1384.740`, and `1.384.740`
 - **THEN** the first two score the question's points, and the third, whose number is a thousand times as great, scores none
+
+#### Scenario: Whole number beside one with decimals
+- **WHEN** an author creates a typed question that accepts 3000000 and 2.5, and four candidates type `3.000.000`, `3 000 000`, `3,000,000.0`, and `3.000000`
+- **THEN** the first three score the question's points, and the fourth, whose number is 3, scores none
 
 #### Scenario: Whole number of thousands of millions
 - **WHEN** an author creates a typed question that accepts 3000000000, and a candidate types `3000000000`
@@ -90,10 +94,17 @@ A number that a candidate types SHALL count by its value: with a point or a comm
 - **THEN** the question is refused with 422, naming the answer and saying that it is accepted as a text
 
 ### Requirement: Apostrophes that are typed
-A text accepted with an apostrophe SHALL be accepted with the other form of it too, straight or curly, as an accepted answer after those stated, while there are fewer than 20: a word processor writes the one, and a candidate's keyboard types the other.
+A text accepted with an apostrophe SHALL be accepted with the other form of it too, straight or curly, as an accepted answer after those stated, while there are fewer than 20: a word processor writes the one, and a candidate's keyboard types the other. An opening quotation mark, as in `Ka‘bah`, counts as an apostrophe that has both forms to add.
 
 #### Scenario: Apostrophe of a word processor
 - **WHEN** an author states `Al-Qur’an` as the one right answer, and a candidate types `Al-Qur'an`
+- **THEN** the answer is right, and the question that the assessment platform returns accepts both
+
+### Requirement: Dashes that are typed
+A text accepted with a dash or a minus sign SHALL be accepted with a hyphen in its place too, added as the other form of an apostrophe is: a word processor writes the one, and a candidate's keyboard types the other.
+
+#### Scenario: Range of years
+- **WHEN** an author states `1945–1949` as the one right answer, and a candidate types `1945-1949`
 - **THEN** the answer is right, and the question that the assessment platform returns accepts both
 
 ### Requirement: Spaces of an accepted text
@@ -326,6 +337,13 @@ Each video of a question or a passage SHALL state captions, a WebVTT file with i
 - **WHEN** an author creates a question with two videos, and states what is said in the second before what is said in the first
 - **THEN** the question is stored, and each video keeps what was stated of it
 
+### Requirement: One place for each sound and video
+A question, with its parts and its explanation, and a passage SHALL play each sound and each video in one place, since what is stated of the file stands for it there. The assessment platform SHALL refuse another place with 422, naming the text.
+
+#### Scenario: Recording in two parts
+- **WHEN** an author creates a question in two parts whose texts both play the same recording
+- **THEN** the assessment platform refuses with 422, naming the text of the second
+
 ### Requirement: Playing of a sound
 A sound of a question SHALL be played as often as the candidate wants unless the question states 1 to 10 times, and SHALL start by itself, and be played again by itself, only where the question states so.
 
@@ -463,6 +481,33 @@ The document of a spoken question SHALL name the module that records by a digest
 #### Scenario: Spoken question of another release
 - **WHEN** an author changes a spoken question that names the module of an earlier release
 - **THEN** the question is read, and the new version names the module of this release
+
+### Requirement: Spoken question in another player
+In a player that does not run its own, the module of a spoken question SHALL record the answer once, when the candidate starts it and the browser gives the microphone: it counts down the seconds to prepare, records for the seconds to speak at 32 kbit/s, as the player does, and gives the recording as a file. It SHALL restore the answer from its state or, in a player that kept none, from the value of the response. Without a recorder or a microphone, it SHALL say so and give no answer.
+
+#### Scenario: Spoken question answered in another player
+- **WHEN** a candidate presses Start by the keyboard in a player that runs the module of a question with 1 second to prepare and 1 to speak, and allows the microphone
+- **THEN** the module counts both down, gives the player a response of base type `file` that a browser plays, frees the microphone, and, shown again with its state, shows the answer as recorded
+
+#### Scenario: Answer kept without a state by another player
+- **WHEN** a player shows the question again, or for review, with the value of its response and no state
+- **THEN** the module shows the answer as recorded, offers no start, and gives that value back
+
+#### Scenario: Microphone refused in another player
+- **WHEN** the candidate refuses the microphone, or it is unplugged while they prepare
+- **THEN** the module says at once, in English and Indonesian, that nothing was recorded and what to do, and offers to start again
+
+#### Scenario: Microphone gone while another player records
+- **WHEN** the microphone is unplugged while the module records
+- **THEN** the module stops, and gives what it recorded until then
+
+#### Scenario: Spoken question left while another player records
+- **WHEN** the candidate goes to another question while the module records, or while the browser asks for the microphone
+- **THEN** the module frees the microphone, and gives no answer
+
+#### Scenario: Another player that cannot record
+- **WHEN** the browser of the candidate has no recorder, or the page of the player allows no microphone
+- **THEN** the module says that the player cannot record a spoken answer, and offers no start
 
 ### Requirement: Items that cannot be changed here
 Where a version of an item cannot be read as a question without loss, the assessment platform SHALL refuse with 409 and the code `question_not_editable`, SHALL name in `errors` each thing that stands in the way, and SHALL change nothing. The item SHALL be previewed, assembled, exported, and given a new version by an import as any other.

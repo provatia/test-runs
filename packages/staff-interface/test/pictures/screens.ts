@@ -50,6 +50,7 @@ import {
   RESULTS,
   SOUND_READ,
   STAFF_IMPORTED,
+  TAKEN,
   underWay,
   UNLIKE,
 } from "./stand-in.ts";
@@ -281,7 +282,7 @@ export function screens(
       ...Object.fromEntries(
         ABSENT.map((entry, index) => [
           `POST /v1${AT.open}/entries/${entry.id}/move`,
-          { added: addedAnew(entry, index) },
+          { added: addedAnew(entry, index), left_out: leftOut },
         ]),
       ),
     },
@@ -572,6 +573,7 @@ export function screens(
           [`POST /v1${AT.practice}/entries`]: { added: [], left_out: [] },
           [`POST /v1${AT.entry.replace("invigilation", "entries")}/move`]: {
             added: addedAnew(ABSENT[2], 0),
+            left_out: [],
           },
         },
         then: each(
@@ -591,6 +593,22 @@ export function screens(
     },
     "/examinations/:examination/marking/:item/:taken": {
       "response to mark": { at: AT.taken },
+      "response to mark, an earlier mark let go": {
+        at: AT.taken,
+        answers: {
+          [`GET /v1/responses/${TAKEN.id}`]: {
+            ...TAKEN,
+            outcomes: TAKEN.outcomes.map((outcome) => ({
+              ...outcome,
+              maximum: 2,
+            })),
+            refused_mark: {
+              values: { SCORE: 3 },
+              comment: "It names scattering, and not its cause.",
+            },
+          },
+        },
+      },
     },
     "/examinations/:examination/results": {
       results: { at: `${AT.closed}/results` },
@@ -719,6 +737,7 @@ export function screens(
             ...RESULT,
             released_at: "2027-01-09T03:00:00Z",
             released_by: ADMINISTRATOR.id,
+            report_number: "7K3M9QX2T4HW8RNC",
             rank: { attempt: RESULT.attempt, rank: 12, ranked: 500 },
             candidate_outcomes: [
               ...RESULT.candidate_outcomes,
@@ -1084,7 +1103,7 @@ export function screens(
     "/item-bank/questions/paste": {
       "questions to paste, none": { at: "/item-bank/questions/paste" },
       "questions to paste, read": {
-        at: "/item-bank/questions/paste?points=4&wrong_costs=1",
+        at: "/item-bank/questions/paste?points=4&least=-1&most=4",
         answers: PICTURE_STORED,
         then: each(
           paste(

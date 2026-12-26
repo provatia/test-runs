@@ -109,6 +109,35 @@ test("whole marks stand in rows as even as they can be", () => {
   expect([5, 6, 10].map(rowsOf)).toEqual(["6", "4", "6"]);
 });
 
+/** platform/marking#Mark that a rescoring let go */
+test("the marker's own mark that a rescoring let go stands beside the form, with why it no longer counts", async () => {
+  answerRequests((path) =>
+    path === "/v1/responses/rsp_1"
+      ? {
+          ...TAKEN,
+          refused_mark: { values: { SCORE: 7 }, comment: "Names iron oxide." },
+        }
+      : { items: [] },
+  );
+  const { host } = showScreen(
+    <TakenResponseScreen examination="exm_1" item="ESSAY" response="rsp_1" />,
+  );
+  const section = () =>
+    [...host.querySelectorAll(".staff-rating .staff-section")].find(
+      (section) =>
+        section.querySelector("h2")?.textContent === WORDS.refusedMark,
+    );
+  await expect.poll(section).toBeDefined();
+  const texts = [...(section()?.querySelectorAll("p, dt, dd") ?? [])];
+  expect(texts.map(({ textContent }) => textContent)).toEqual([
+    WORDS.refusedMarkReason,
+    WORDS.yourMark,
+    "7",
+    WORDS.comment,
+    "Names iron oxide.",
+  ]);
+});
+
 /** platform/staff-interface/accessibility#Six criteria beside a long essay */
 test.each([
   [1366, 650],

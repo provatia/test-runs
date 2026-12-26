@@ -45,6 +45,41 @@ async fn an_examination_states_the_outcomes_it_ranks_by_in_order() {
     assert_eq!(published.read().await["rank"], skd_cpns());
 }
 
+/// services/api-conventions#One member of an object
+/// services/api-conventions#Member of an object removed
+#[tokio::test]
+async fn a_change_of_one_member_of_a_rank_keeps_the_others() {
+    let mut members = open_window();
+    members["rank"] = skd_cpns();
+    members["rank"]["cut"] = json!({ "places": 120, "multiple": 3, "label": "3 × kebutuhan" });
+    let published = Published::of_members((&section_scores(), 1), &members).await;
+    let mut held = published.read().await["rank"].clone();
+
+    let hidden = published
+        .change(&json!({ "rank": { "shown_to_candidates": false } }))
+        .await;
+    held["shown_to_candidates"] = json!(false);
+    assert_eq!(hidden.json::<Value>()["rank"], held);
+
+    let wider = published
+        .change(&json!({ "rank": { "cut": { "places": 240 } } }))
+        .await;
+    held["cut"]["places"] = json!(240);
+    assert_eq!(wider.json::<Value>()["rank"], held);
+
+    let uncut = published.change(&json!({ "rank": { "cut": null } })).await;
+    held.as_object_mut().expect("an object").remove("cut");
+    assert_eq!(uncut.json::<Value>()["rank"], held);
+
+    let removed = published.change(&json!({ "rank": null })).await;
+    assert_eq!(removed.json::<Value>().get("rank"), None);
+    let refused = published
+        .change(&json!({ "rank": { "shown_to_candidates": true } }))
+        .await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(faults(&refused.json()), ["/rank/outcomes"]);
+}
+
 /// platform/ranks#Rank by a text outcome
 #[tokio::test]
 async fn a_rank_by_a_text_outcome_is_refused() {
@@ -54,11 +89,11 @@ async fn a_rank_by_a_text_outcome_is_refused() {
     let published = Published::of_package(&package, 1).await;
 
     let refused = published
-        .change(&json!({ "rank": { "outcomes": ["LEVEL"], "shown_to_candidates": true } }))
+        .change(&json!({ "rank": { "outcomes": ["SCORE", "LEVEL"], "shown_to_candidates": true } }))
         .await;
 
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(faults(&refused.json()), ["/rank/outcomes/0"]);
+    assert_eq!(faults(&refused.json()), ["/rank/outcomes/1"]);
     assert!(published.read().await.get("rank").is_none());
 }
 
@@ -249,13 +284,10 @@ async fn a_corrected_score_stands_beside_no_rank_until_one_is_computed_from_it()
         everywhere([(2.0, json!([2, false])), (3.0, json!([1, true]))])
     );
 
+    let correction = json!({ "outcome": "SCORE", "value": 4, "reason": "Appeal 2027-014 upheld" });
     let corrected = published
         .instance
-        .post(
-            &format!("/v1/responses/{}/corrections", responses[1]),
-            &published.session,
-            &json!({ "outcome": "SCORE", "value": 4, "reason": "Appeal 2027-014 upheld" }),
-        )
+        .correct(&responses[1], &published.session, &correction)
         .await;
 
     assert_eq!(corrected.status(), StatusCode::CREATED);

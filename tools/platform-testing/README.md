@@ -19,6 +19,7 @@
 | `src/candidates.ts` | A candidate of an examination of `content/examination`, from the access code to the end of the attempt, by requests |
 | `src/examinations.ts` | An open examination of `content/examination` with as many entries as asked for |
 | `src/packages.ts` | The archive of a package of `content/` with its documents edited |
+| `src/report-document.ts` | A PDF document of score reports read back: what each page says to a screen reader, and its QR code to a decoder |
 | `src/portable-answer.ts` | The answer to the portable custom interaction of `content/portable` |
 | `src/authenticator.ts` | The codes that an authenticator app shows |
 | `src/requests.ts` | A request that is given up after 60 s |

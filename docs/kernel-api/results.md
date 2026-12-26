@@ -13,13 +13,13 @@ stateDiagram-v2
   pending_external_scoring --> pending_external_scoring: score supplied with another still missing, or rescored, result.revised
   pending_external_scoring --> final: last missing score supplied, or last processing that stopped rescored, result.finalized
   final --> final: score corrected or rescored, result.revised
-  final --> pending_external_scoring: rescored with a version whose processing stops, result.revised
+  final --> pending_external_scoring: rescored with a version whose processing stops or whose range lets an external score go, result.revised
 ```
 
 `GET /v1/attempts/<attempt>/result` returns the result as of its current revision:
 
 ```json
-{ "id": "res_01m92qmjeefkqam8aff9fwv862", "attempt": "att_01m92qk88xekcvsskd1yrmwf1d", "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "candidate": "candidate-7f3a", "preview": false, "status": "final", "revision": 1, "reason": "completion", "change": null, "revised_at": "2026-12-05T09:12:51.918Z", "test_outcomes": { "SCORE": { "base": { "float": 1.0 } } }, "awaiting_scores": [], "unsettled_outcomes": [], "outcome_processing_stopped": false, "items": [ { "key": "I1", "item": "itm_01m92px12tetsrnqd61a3davm3", "delivered_version": 1, "scored_version": 1, "outcomes": { "SCORE": { "base": { "float": 1.0 } } }, "awaiting_scores": [], "unsettled_outcomes": [], "responses": { "RESPONSE": { "base": { "identifier": "ChoiceB" } } }, "template_values": {}, "comment": null, "num_attempts": 1, "duration": 42.5 } ], "unopened_items": { "I2": { "SCORE": { "base": { "float": 0.0 } } }, "I3": { "SCORE": { "base": { "float": 0.0 } } } }, "sections_cut_short": [], "annulled_items": [], "created_at": "2026-12-05T09:12:51.918Z" }
+{ "id": "res_01m92qmjeefkqam8aff9fwv862", "attempt": "att_01m92qk88xekcvsskd1yrmwf1d", "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "candidate": "candidate-7f3a", "preview": false, "status": "final", "revision": 1, "reason": "completion", "change": null, "revised_at": "2026-12-05T09:12:51.918Z", "test_outcomes": { "SCORE": { "base": { "float": 1.0 } } }, "awaiting_scores": [], "unsettled_outcomes": [], "outcome_processing_stopped": false, "items": [ { "key": "I1", "item": "itm_01m92px12tetsrnqd61a3davm3", "delivered_version": 1, "scored_version": 1, "outcomes": { "SCORE": { "base": { "float": 1.0 } } }, "awaiting_scores": [], "unsettled_outcomes": [], "responses": { "RESPONSE": { "base": { "identifier": "ChoiceB" } } }, "template_values": {}, "comment": null, "num_attempts": 1, "duration": 42.5 } ], "unopened_items": { "I2": { "SCORE": { "base": { "float": 0.0 } } }, "I3": { "SCORE": { "base": { "float": 0.0 } } } }, "sections_cut_short": [], "annulled_items": [], "completed_at": "2026-12-05T09:12:51.918Z" }
 ```
 
 | Member | Holds |
@@ -35,10 +35,11 @@ stateDiagram-v2
 | `awaiting_scores` | The test's outcomes declared externally scored that await their [score](#external-scores), in the order declared |
 | `unsettled_outcomes` | The test's outcomes whose value rests on a score still awaited, of an item or of the test, in the order declared: those of `awaiting_scores`, and each that a rule of outcome processing reads from such a score, or from an item's outcome that counts one, or sets where one decides whether it does. An item's score is 0 until its scorer gives it, so a total that counts it is no result yet. An item whose [processing stopped](#processing-that-stopped) awaits its scores too, and where the test's outcome processing stopped, every outcome of the test does |
 | `outcome_processing_stopped` | Whether the test's [outcome processing stopped](#processing-that-stopped) |
-| `items` | Each item presented, in the order the test presents them: its `key`, as the [candidate endpoints](candidate.md) name it; the `item`; the `delivered_version`, which the candidate was shown, and the `scored_version`, whose processing gave the outcomes, which differ once a [rescoring](deliveries.md#rescoring-a-delivery) has replaced the item; `left_out`, only where the last rescoring of the item left it as it was, with the `version` it was rescored with and the [`reason`](deliveries.md#rescoring-a-delivery), `several_adaptive_attempts`, `other_values`, or `score_out_of_range`; `stopped_processing`, only where its `template` or `response` [processing stopped](#processing-that-stopped); its outcome variables; `awaiting_scores`, those of them declared externally scored that await their [score](#external-scores), which tells an essay nobody has marked from one given 0; `unsettled_outcomes`, those whose value rests on such a score or on processing that stopped, as a `SCORE` that adds up what a scorer gives for content and for language; the candidate's responses; the values its template processing gave the attempt, of which a rescoring changes none the candidate was shown; the candidate's comment or null; `num_attempts`, QTI's `numAttempts`; and the time spent on it, in seconds. A file response carries the `id` of the [candidate file](#candidate-files) |
+| `items` | Each item presented, in the order the test presents them: its `key`, as the [candidate endpoints](candidate.md) name it; the `item`; the `delivered_version`, which the candidate was shown, and the `scored_version`, whose processing gave the outcomes, which differ once a [rescoring](deliveries.md#rescoring-a-delivery) has replaced the item; `left_out`, only where the last rescoring of the item left it as it was, with the `version` it was rescored with and the [`reason`](deliveries.md#rescoring-a-delivery), `several_adaptive_attempts` or `other_values`; `stopped_processing`, only where its `template` or `response` [processing stopped](#processing-that-stopped); its outcome variables; `awaiting_scores`, those of them declared externally scored that await their [score](#external-scores), which tells an essay nobody has marked from one given 0; `unsettled_outcomes`, those whose value rests on such a score or on processing that stopped, as a `SCORE` that adds up what a scorer gives for content and for language; the candidate's responses; the values its template processing gave the attempt, of which a rescoring changes none the candidate was shown; the candidate's comment or null; `num_attempts`, QTI's `numAttempts`; and the time spent on it, in seconds. A file response carries the `id` of the [candidate file](#candidate-files) |
 | `unopened_items` | The outcome variables of each item the attempt was given and its candidate never opened, by its `key`, as its processing leaves them without a response, so that a client can count every item given. An item that a pre-condition or a branch rule passed over is in neither, nor is one without a question that was never opened |
 | `sections_cut_short` | The QTI identifier of each adaptive section a CAT engine failure cut short, in the order cut: the engine failed for the whole retry period, and the section ended with the items it had presented |
 | `annulled_items` | The items [annulled](deliveries.md#annulling-an-item) whose highest score the candidate has, opened or not |
+| `completed_at` | When the attempt completed: at the request that ended it, or at the end of its time or of its [delivery](deliveries.md#the-end-of-a-delivery) where that did, however late the kernel came to it |
 
 An attempt that is not completed has no result, and the request is answered as not found.
 
@@ -98,7 +99,7 @@ api "$PROVATIA_URL/v1/attempts/$answered/result/answers" \
 | `version` | The number of the item version that scored it or, of one not opened, would have |
 | `opened` | Whether the candidate opened it: the result lists an item opened among its `items`, and any other among its `unopened_items` |
 | `maximum_score` | The greatest value that version declares its `SCORE` normally takes, where it does |
-| `correct` | Whether the answer is right: its `SCORE` is the greatest or, where none is declared, its responses match the correct ones; absent for an item without a correct response, for one annulled, and while its `SCORE` is awaited |
+| `correct` | Whether the answer is right: its `SCORE` is the greatest or, where none above 0 is declared, its responses match the correct ones; absent for an item without a correct response, for one annulled, and while its `SCORE` is awaited |
 | `chosen_labels`, `correct_labels` | The labels of the choices chosen and of the right ones, as the candidate saw them, of an item opened whose only interaction is a choice with labels |
 | `correct_responses` | The correct response of each response variable of an item opened, NULL where it has none |
 
@@ -136,11 +137,12 @@ A client holding `results:score` supplies the scores one scorer gives outcomes d
 | `scores` | 1 to 100 scores, no two of one outcome. A client with more sends another request, which adds a revision |
 | `key` | The key of the item, as the result names it; absent for an outcome of the test, such as a score computed over every candidate's attempt |
 | `outcome` | The identifier of the outcome |
-| `value` | Its score, of the outcome's cardinality and base type, finite and within its `normal-minimum` and `normal-maximum` where it is a float; NULL only for an outcome of the test, which it settles with no value |
+| `value` | Its score, of the outcome's cardinality and base type, finite and within its `normal-minimum` and `normal-maximum` where it is a number, from 0 for a `human` outcome with a `normal-maximum` alone; NULL only for an outcome of the test, which it settles with no value |
 
 - The kernel takes all of them or none. A request with a score it refuses changes nothing, and is refused with `invalid_request`, naming the `key`, `outcome`, or `value` of each such score, as `/scores/1/value`.
 - The responses of each item scored are processed again, unless it is adaptive, and then the test's outcomes: a rule that adds `CONTENT` and `LANGUAGE` to the score of a choice counts them, and an outcome holds its score whatever a rule sets ([INT-044](../../conformance/interpretations.md#int-044-a-response-rule-that-sets-an-externally-scored-outcome-or-reads-one), [INT-096](../../conformance/interpretations.md#int-096-a-test-outcome-scored-outside-outcome-processing)). The answer is the result as of the one revision that records the scores, whose `reason` is `external_score`, or `external_score_corrected` where one of the outcomes was scored before, and whose `change` names them.
 - A request sent again with its [idempotency key](conventions.md#idempotency) adds no revision, and is answered with the result as it is.
+- A request with `If-Match` is taken only on the revision its client read, and is refused with 412 and `precondition_failed` on a later one, so that it replaces no score the client has not seen. The tag is the `ETag` of a `GET` of the result, or of the answer to its last scores. Without `If-Match` the scores are taken on any revision.
 - The [state diagram](#the-result-of-an-attempt) gives the event each revision records.
 
 ## A client that scores essays
@@ -229,7 +231,7 @@ done <<<"$pending"
 { "status": "final", "revision": 2, "reason": "external_score", "change": { "kind": "external_score", "scorer": "rater-12", "scores": [ { "key": "I1", "outcome": "SCORE", "value": { "base": { "float": 4.0 } } } ] }, "test_outcomes": { "SCORE": { "base": { "float": 4.0 } } } }
 ```
 
-The score was the only one missing, so its revision makes the result `final`. A score above the declared maximum is refused, and a score supplied again for the same outcome corrects it in a further revision:
+The score was the only one missing, so its revision makes the result `final`. A score above the declared maximum is refused, and a score supplied again for the same outcome corrects it in a further revision, here on the result as it was read:
 
 ```sh
 refused 422 invalid_request "$PROVATIA_URL/v1/attempts/$essay_attempt/result/scores" \
@@ -237,6 +239,7 @@ refused 422 invalid_request "$PROVATIA_URL/v1/attempts/$essay_attempt/result/sco
   --json '{"scorer": "rater-12", "scores": [{"key": "I1", "outcome": "SCORE", "value": {"base": {"float": 7}}}]}'
 api "$PROVATIA_URL/v1/attempts/$essay_attempt/result/scores" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
+  --header "If-Match: $(tag_of "$PROVATIA_URL/v1/attempts/$essay_attempt/result")" \
   --json '{"scorer": "rater-31", "scores": [{"key": "I1", "outcome": "SCORE", "value": {"base": {"float": 5}}}]}' |
   jq --exit-status '.status == "final" and .revision == 3 and .reason == "external_score_corrected"' >/dev/null
 ```

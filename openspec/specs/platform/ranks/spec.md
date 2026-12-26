@@ -14,8 +14,8 @@ An examination MAY state a `rank`: as `outcomes`, 1 to 5 outcome variables the t
 - **THEN** the examination is returned with that rank, in that order
 
 #### Scenario: Rank by a text outcome
-- **WHEN** an administrator states the rank by `LEVEL`, which the test declares of base type `identifier`
-- **THEN** the assessment platform refuses with 422, naming `/rank/outcomes/0`
+- **WHEN** an administrator states the rank by `SCORE` and then `LEVEL`, which the test declares of base type `identifier`
+- **THEN** the assessment platform refuses with 422, naming `/rank/outcomes/1`
 
 #### Scenario: Six outcomes of a rank
 - **WHEN** an administrator states the rank by six outcomes
@@ -103,6 +103,10 @@ Each change of what the ranks of an examination depend on SHALL show in them wit
 #### Scenario: Withdrawn entry read before the next computation
 - **WHEN** an administrator withdraws the first of three ranked entries, and reads the results a second later
 - **THEN** the withdrawn entry has no rank
+
+#### Scenario: Second attempt completed before the next computation
+- **WHEN** an entry is ranked by its first attempt, its candidate completes a second, whose result awaits a mark, and an administrator reads the results a second later
+- **THEN** the entry has no rank
 
 ### Requirement: Rank beside its result
 A rank, and its place as to the cut, SHALL be returned only beside the result it was computed from. Where the result returned with it holds another value of an outcome the rank compares, or of the cut's `eligible`, the entry SHALL be returned without a rank until its rank is computed again: to staff, to its candidate, and in an export.

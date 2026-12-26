@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 
 import type { DeviceCheck, Test } from "@provatia/platform-client";
 
+import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { NewExamination } from "../../../../src/screens/examinations/new.tsx";
 import { Toasts } from "../../../../src/toast.tsx";
@@ -36,6 +37,7 @@ function titled(
     timed_units: [],
     candidate_needs: { parts: [], scores: [] },
     device_check: fitting,
+    shows_solutions: false,
   };
 }
 
@@ -48,7 +50,10 @@ test("the creation says until when candidates can start, and that nobody could o
   vi.setSystemTime(new Date(2027, 0, 11, 14));
   answerRequests(() => ({ data: [] }));
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   const chooseDay = async (daysAhead: number) => {
     const day = host.querySelectorAll<HTMLElement>(".provatia-blank")[2];
@@ -84,7 +89,10 @@ test("the week offered for an examination has each day once, though a clock is s
   vi.setSystemTime("2026-10-24T23:30:00Z");
   answerRequests(() => ({ data: [] }));
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   // It opens on Monday, the first working day to come.
   press(await shownButton(host, "tomorrow"));
@@ -113,7 +121,10 @@ test("a press meant for a test found before chooses none of those that have just
       : { data: path === "/v1/tests" ? [titled("tst_tka", "TKA")] : [] },
   );
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   const blank = await shownButton(host, WORDS.whichTest);
   press(blank);
@@ -131,6 +142,30 @@ test("a press meant for a test found before chooses none of those that have just
   settle();
   press(option);
   await expect.poll(() => blank.textContent).toBe("TKA SD/MI");
+});
+
+/** platform/staff-interface/results#Test that does not allow its solutions */
+test("the creation says that the test chosen shows no solutions, once candidates are to see them", async () => {
+  answerRequests((path) => ({
+    data: path.startsWith("/v1/tests") ? [titled("tst_tka", "TKA")] : [],
+  }));
+  const { host } = showScreen(
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
+  );
+  press(await shownButton(host, WORDS.whichTest));
+  press(await shownButton(host, "TKA"));
+  press(await shownButton(host, WORDS.reads.score));
+  const solutions = WORDS.reads.score_responses_and_solutions;
+  const choice = await shownButton(host, solutions);
+  expect(host.textContent).not.toContain(WORDS.noSolutions);
+
+  press(choice);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(`${WORDS.noSolutions} ${WORDS.toShowSolutions}`);
 });
 
 /** platform/staff-interface/examinations#Make-up examination created for the absent */
@@ -155,7 +190,10 @@ test("an examination created for the absent of another leads back to them", asyn
   });
   history.replaceState(null, "", `/examinations/new?absent=${DRAFT.id}`);
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:read", "examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:read", "examinations:write"]}
+    />,
   );
 
   await shownButton(host, WORDS.laterChosen);
@@ -167,13 +205,21 @@ test("an examination created for the absent of another leads back to them", asyn
   expect(sent).toEqual(["/v1/examinations"]);
 });
 
+/** A coordinator, as they read themselves once they have created `exm_2`. */
+const CREATOR = {
+  roles: ["coordinator"],
+  assignments: [{ examination: "exm_2", room: null }],
+};
+
 /**
  * The creation of an examination of the test `title`, open, whose groups are
  * Class A, Class B, and Class C. It is created as `exm_2`, to which each group
- * but those `lost` is added.
+ * but those `lost` is added, by `CREATOR`, of whom `given` holds each reading
+ * that the screen passes on.
  */
 async function forGroups(title: string, lost: readonly string[] = []) {
   const sent: [path: string, body: unknown][] = [];
+  const given: unknown[] = [];
   answerRequests((path, body) => {
     if (body !== undefined) {
       const given = JSON.parse(body) as { readonly group?: string };
@@ -184,16 +230,18 @@ async function forGroups(title: string, lost: readonly string[] = []) {
           ? Promise.reject(new TypeError("Failed to fetch"))
           : { data: [] };
     }
-    return path.startsWith("/v1/tests/")
-      ? titled(DRAFT.test, title)
-      : {
-          data: path.startsWith("/v1/groups")
-            ? ["Class A", "Class B", "Class C"].map((name) => ({
-                id: name,
-                name,
-              }))
-            : [],
-        };
+    return path === "/v1/me"
+      ? CREATOR
+      : path.startsWith("/v1/tests/")
+        ? titled(DRAFT.test, title)
+        : {
+            data: path.startsWith("/v1/groups")
+              ? ["Class A", "Class B", "Class C"].map((name) => ({
+                  id: name,
+                  name,
+                }))
+              : [],
+          };
   });
   const before = window.location.href;
   onTestFinished(() => {
@@ -202,7 +250,10 @@ async function forGroups(title: string, lost: readonly string[] = []) {
   history.replaceState(null, "", `/examinations/new?test=${DRAFT.test}`);
   const { host } = showScreen(
     <Toasts>
-      <NewExamination scopes={["examinations:write"]} />
+      <NewExamination
+        scopes={["examinations:write"]}
+        onMeChanged={(me) => given.push(me)}
+      />
     </Toasts>,
   );
   press(await shownButton(host, WORDS.whom));
@@ -218,7 +269,7 @@ async function forGroups(title: string, lost: readonly string[] = []) {
       .poll(() => window.location.pathname)
       .toBe("/examinations/exm_2");
   };
-  return { host, sent, tick, create };
+  return { host, sent, given, tick, create };
 }
 
 /** The entry of a group in the examination that was created. */
@@ -226,6 +277,61 @@ const entryOf = (group: string) => [
   "/v1/examinations/exm_2/entries",
   { group },
 ];
+
+/** platform/staff-interface/navigation#Examination of one's own with its first room */
+test("whoever creates an examination is read again, with their assignment to it", async () => {
+  const { tick, create, given } = await forGroups("Mars");
+  await tick("Class A");
+  await create();
+
+  expect(given).toEqual([CREATOR]);
+});
+
+/** platform/staff-interface/accessibility#Day that does not exist in a sentence */
+test.each([
+  ["day", 2, ["31", "11", "2027"], ENGLISH.time.rules.date, "offered"],
+  ["time", 3, ["25", "00"], ENGLISH.time.rules.time, "offered"],
+  ["last day", 4, ["31", "11", "2027"], WORDS.lastDayRule, "offered"],
+  ["last day", 4, ["31", "11", "2027"], WORDS.lastDayRule, "minutes"],
+] as const)(
+  "an examination whose %s does not exist is not created, until another is chosen in its place",
+  async (_, place, entered, rule, chosen) => {
+    const { host, sent, tick, create } = await forGroups("Mars");
+    await tick("Class A");
+    const blank = host.querySelectorAll(".provatia-blank")[place] ?? host;
+    const open = () => host.querySelector(":popover-open");
+    const parts = () =>
+      [...(open()?.querySelectorAll("fieldset input") ?? [])].map(
+        (part) => (part as HTMLInputElement).value,
+      );
+    await userEvent.click(blank);
+    const usual = parts();
+    for (const [index, text] of entered.entries()) {
+      await userEvent.fill(page.getByRole("textbox").nth(index), text);
+    }
+    await userEvent.click(page.getByRole("heading", { level: 1 }));
+    expect(open()).toBeNull();
+
+    await userEvent.click(buttonOf(host, WORDS.submitCreate));
+    expect(parts()).toEqual(entered);
+    expect(open()?.textContent).toContain(rule);
+    expect(document.activeElement).toBe(
+      open()?.querySelector("fieldset input"),
+    );
+    expect(sent).toEqual([]);
+
+    if (chosen === "minutes") {
+      await userEvent.fill(page.getByRole("spinbutton"), "90");
+    } else {
+      // The one that counted all along.
+      await userEvent.click(open()?.querySelector("[aria-current]") ?? host);
+      await userEvent.click(blank);
+    }
+    expect(parts()).toEqual(usual);
+    await create();
+    expect(sent[0]?.[0]).toBe("/v1/examinations");
+  },
+);
 
 /** platform/staff-interface/examinations#Try-out for two classes */
 test("an examination is created for two groups, which its title names, and each is entered", async () => {
@@ -311,7 +417,10 @@ async function checkAfter(
   });
   history.replaceState(null, "", `/examinations/new${query}`);
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:read", "examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:read", "examinations:write"]}
+    />,
   );
   await shownButton(host, WORDS.whom);
   /** Opens the blank `number`, and presses what its choice calls `name`. */

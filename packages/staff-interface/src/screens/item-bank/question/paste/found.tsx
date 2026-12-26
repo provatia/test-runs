@@ -7,9 +7,10 @@ import { Fragment, type ReactNode, useState } from "react";
 
 import { Highlight, Select, TextField } from "../../../../components/index.ts";
 import { Details } from "../../../../forms/form.tsx";
-import { useStrings } from "../../../../locales/localization.tsx";
+import { useLanguage, useStrings } from "../../../../locales/localization.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
-import { isPoints, twinOf } from "../answers/asked.ts";
+import type { Answers } from "../../answer-points.ts";
+import { isPoints, pointsOf, twinOf } from "../answers/asked.ts";
 import { TextShown } from "../shown.tsx";
 import { Descriptions } from "../text/pictures.tsx";
 import {
@@ -23,7 +24,7 @@ import {
   type PlainQuestion,
   titleOf,
 } from "./plain-question.ts";
-import type { Block, LeftOut } from "./reading.ts";
+import { type Block, type LeftOut, OR } from "./reading.ts";
 
 /** A question that was saved, which may have changed here since. */
 interface SavedQuestion {
@@ -98,9 +99,11 @@ function joined(copies: Copies): Asking {
   ];
   const lines = (of: (question: PlainQuestion) => string | undefined) =>
     said(({ question }) => of(question)).join("\n") || undefined;
-  const answers = said(({ question, unclear }) => question.right ?? unclear);
-  const [right] =
-    answers.length > 1 ? [] : said(({ question }) => question.right);
+  const answers = said(
+    ({ question, unclear }) => question.right.join(", ") || unclear,
+  );
+  const answered = copies.find(({ question }) => question.right.length > 0);
+  const right = answers.length > 1 ? [] : (answered?.question.right ?? []);
   return {
     ...first,
     question: {
@@ -113,7 +116,7 @@ function joined(copies: Copies): Asking {
       guide: lines(({ guide }) => guide),
       explanation: lines(({ explanation }) => explanation),
     },
-    unclear: right === undefined ? answers.join(", ") || undefined : undefined,
+    unclear: right.length === 0 ? answers.join(OR) || undefined : undefined,
     leftOut: [...new Set(copies.flatMap(({ leftOut }) => leftOut))],
   };
 }
@@ -143,7 +146,11 @@ export function foundOf(
     const isByOption = read.options.some((each) => each.points !== undefined);
     const question = isByOption
       ? { ...read, options: scored, right: bestOf(scored) }
-      : { ...read, right: read.right ?? rights[words] };
+      : {
+          ...read,
+          right:
+            read.right.length > 0 ? read.right : [rights[words] ?? []].flat(),
+        };
     const points = isByOption
       ? undefined
       : (ownPoints[words] ?? entered.points);
@@ -208,12 +215,55 @@ export function isUnfinished({ question, isUndescribed }: Found): boolean {
   return isUndescribed || !isAnswered(question) || twinsOf(question).length > 0;
 }
 
+/**
+ * What a wrong answer to `found` costs of `wrongCosts`, if it costs anything:
+ * the API takes a cost of no other kind that is pasted.
+ */
+export function costOf(
+  { question, points }: Pick<Found, "question" | "points">,
+  wrongCosts: string | undefined,
+): string | undefined {
+  const cost = wrongCosts?.trim();
+  return points !== undefined && question.right.length === 1 && cost !== ""
+    ? cost
+    : undefined;
+}
+
+/**
+ * What one answer to `found` gives once it is saved, where a wrong one costs
+ * `wrongCosts`; not known while something of that is still to be entered.
+ */
+export function answersOf(
+  found: Pick<Found, "question" | "points">,
+  wrongCosts: string | undefined,
+): Answers {
+  const { question, points } = found;
+  const given =
+    points === undefined
+      ? question.options.map((option) => option.points ?? "")
+      : [points];
+  const cost = costOf(found, wrongCosts) ?? "0";
+  if (!isAnswered(question) || ![...given, cost].every(isPoints)) {
+    return [];
+  }
+  const numbers = given.map(pointsOf);
+  return [
+    {
+      least: points === undefined ? Math.min(...numbers) : -pointsOf(cost),
+      most: Math.max(...numbers),
+    },
+  ];
+}
+
 /** The options of a question that state no points where others do. */
 function withoutPoints({ options }: PlainQuestion): PlainQuestion["options"] {
   return options.filter(({ points = "" }) => !isPoints(points));
 }
 
-/** What is to be known of the question `found`. */
+/**
+ * What is to be known of a question, with what its answers must give where
+ * they give something else than its section asks for.
+ */
 export function FoundNote({
   block,
   isRepeated,
@@ -221,10 +271,12 @@ export function FoundNote({
   isUndescribed,
   points,
   item,
-}: Found): ReactNode {
+  mustGive,
+}: Found & { readonly mustGive?: string | undefined }): ReactNode {
   const { questionKinds } = useStrings().content;
   const { paste: words } = questionStrings.useStrings();
   const { options, right, guide, explanation } = question;
+  const list = new Intl.ListFormat(useLanguage());
   const lacking = points === undefined ? withoutPoints(question) : [];
   const given = options.filter((option) => !lacking.includes(option));
   const wanting = [
@@ -232,6 +284,7 @@ export function FoundNote({
     ...twinsOf(question).map(({ id, twin }) => words.readsAs(id, twin)),
     ...(isUndescribed ? [words.isUndescribed] : []),
     ...(isRepeated ? [words.isRepeated] : []),
+    ...(mustGive === undefined ? [] : [words.scoresOtherwise(mustGive)]),
   ];
   return (
     <>
@@ -241,14 +294,14 @@ export function FoundNote({
         )
       ) : isEssay(question) ? (
         questionKinds.essay
-      ) : right === undefined ? (
+      ) : right.length === 0 ? (
         <Highlight>
           {block.unclear === undefined
             ? words.noAnswer
             : words.unclearAnswer(block.unclear)}
         </Highlight>
       ) : (
-        words.isRight(right)
+        words.areRight(list.format(right), right.length)
       )}
       {guide === undefined ? null : words.withGuide}
       {explanation === undefined ? null : words.withExplanation}
@@ -359,9 +412,10 @@ function FoundFields({
             ...options.map(({ id, text }) => ({
               value: id,
               label: `${id}. ${text}`,
+              language,
             })),
           ]}
-          value={right ?? ""}
+          value={right[0] ?? ""}
           onChange={(chosen) => {
             onChange({
               rights: {
@@ -370,7 +424,7 @@ function FoundFields({
               },
             });
           }}
-          {...(isChecked && right === undefined
+          {...(isChecked && right.length === 0
             ? { errorMessage: words.chooseRule }
             : {})}
         />
@@ -394,6 +448,7 @@ export function FoundRow({
   isFirst,
   language,
   entered,
+  mustGive,
   fault,
   onChange,
 }: {
@@ -401,6 +456,8 @@ export function FoundRow({
   readonly isFirst: boolean;
   readonly language: string;
   readonly entered: Entered;
+  /** What its answers must give in its section, where they do not. */
+  readonly mustGive: string | undefined;
   /** That a press found something to correct: another object for each. */
   readonly fault: object | undefined;
   readonly onChange: (changed: Partial<Entered>) => void;
@@ -417,7 +474,7 @@ export function FoundRow({
       label={words.numbered(number)}
       value={
         <span>
-          <FoundNote {...found} />
+          <FoundNote {...found} mustGive={mustGive} />
         </span>
       }
       refusal={fault}

@@ -26,11 +26,11 @@ packages/staff-interface 10
 crates/provatia-kernel-client 1
 crates/provatia-lti-tool 1
 crates/provatia-platform 11
-tools/end-to-end/launch 1
+tools/end-to-end/launch 2
 tools/end-to-end/attempts 1
 tools/end-to-end/examination 5
-tools/end-to-end/simulations 10
-tools/end-to-end/access 9
+tools/end-to-end/simulations 12
+tools/end-to-end/access 10
 "
 
 # Runs the suite $1, stopped well after the longest of its kind ends on CI.
@@ -62,7 +62,7 @@ run_suites() {
       run_suite "$suite" || failed+=" $suite"
     fi
   done 3<<<"$SUITES"
-  [[ -z $failed ]]
+  [ -z "$failed" ]
 }
 
 # The services with a database of their own in this run, each owned by a role
@@ -73,6 +73,9 @@ run=provatia_run_$(secret | cut -c 1-16)
 owner_password=$(secret)
 database_url() {
   echo "postgres://${run}_$1:$owner_password@${server#*@}/${run}_$1"
+}
+superuser_url() {
+  echo "$server/${run}_$1"
 }
 
 port=$(free_port)
@@ -97,17 +100,24 @@ psql_session() {
     psql --username=provatia --dbname=postgres --quiet --tuples-only "$@"
 }
 
+# Migrates the database of each service by the URL that the command $1 prints
+# of it.
+migrate() {
+  PROVATIA_DATABASE_URL=$("$1" kernel) target/debug/provatia-kernel migrate >/dev/null
+  PROVATIA_LTI_DATABASE_URL=$("$1" lti) target/debug/provatia-lti-tool migrate >/dev/null
+  PROVATIA_PLATFORM_DATABASE_URL=$("$1" platform) target/debug/provatia-platform migrate >/dev/null
+}
+
 # Creates the database of each service, with an owner who is no superuser and
 # closed to every other role, as an installation has it (docs/installing.md,
 # "On one machine"): the services of every suite do without those rights. The
-# services' roles that the server has already are granted to the owner as
-# PostgreSQL grants a role to the user who creates it. Those of the LTI tool
-# and the assessment platform that it lacks are created at once, by the
-# migrations: a suite would create them as another user, and only who
-# creates a role, or is granted it so, may grant it. What the runs that
-# were killed left is removed in the background. A session of psql holds an
-# advisory lock on the run's name until this script, and what it started, has
-# ended, however it ends: a run whose lock is free has ended.
+# services' roles belong to the whole server, and only who creates one, or is
+# granted it as PostgreSQL grants it to that user, may grant it. So a superuser
+# migrates each database first, after which the server has every role, whoever
+# else creates them at the same time, and grants them to the owner. What the
+# runs that were killed left is removed in the background. A session of psql
+# holds an advisory lock on the run's name until this script, and what it
+# started, has ended, however it ends: a run whose lock is free has ended.
 create_databases() {
   local service
   exec 8> >(psql_session >"$work/locked")
@@ -121,8 +131,11 @@ WHERE rolname ~ '^provatia_run_[0-9a-f]{16}_' AND rolname NOT LIKE '$run%'
   AND pg_try_advisory_lock(hashtextextended(substring(rolname FROM '^provatia_run_[0-9a-f]{16}'), 0)) \\gexec
 SQL
   wait_for 60 test -s "$work/locked"
+  printf 'CREATE DATABASE %s;\n' "${SERVICES[@]/#/${run}_}" | psql_session --set=ON_ERROR_STOP=1
+  migrate superuser_url
   for service in "${SERVICES[@]}"; do
     psql_session --set=ON_ERROR_STOP=1 <<SQL
+DROP DATABASE ${run}_$service WITH (FORCE);
 CREATE ROLE ${run}_$service LOGIN CREATEROLE PASSWORD '$owner_password';
 SELECT format('GRANT %I TO ${run}_$service WITH ADMIN TRUE, INHERIT FALSE, SET FALSE', rolname) FROM pg_roles
 WHERE rolname LIKE 'provatia\\_%' AND NOT rolcanlogin \\gexec
@@ -130,26 +143,19 @@ CREATE DATABASE ${run}_$service OWNER ${run}_$service;
 REVOKE ALL ON DATABASE ${run}_$service FROM PUBLIC;
 SQL
   done
-  "${kernel[@]}" migrate >/dev/null
-  target/debug/provatia-lti-tool migrate >/dev/null
-  target/debug/provatia-platform migrate >/dev/null
+  migrate database_url
 }
 
-kernel_pid=
-engine_pid=
 # The kernel's log is in the run's directory, which this removes: a run that
 # fails prints the log's last lines first, and then which suites failed.
 cleanup() {
-  local status=$? pid service
-  if ((status != 0)) && [[ -s $work/kernel.log ]]; then
+  local status=$? service
+  if ((status != 0)) && [ -s "$work/kernel.log" ]; then
     echo "the last lines of the kernel's log:" >&2
     tail -n 50 "$work/kernel.log" >&2
   fi
-  [[ -z $failed ]] || echo "failed:$failed" >&2
-  for pid in $kernel_pid $engine_pid; do
-    kill "$pid" 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true
-  done
+  [ -z "$failed" ] || echo "failed:$failed" >&2
+  stop_started
   for service in "${SERVICES[@]}"; do
     echo "DROP DATABASE IF EXISTS ${run}_$service WITH (FORCE);"
     echo "DROP ROLE IF EXISTS ${run}_$service;"
@@ -167,9 +173,7 @@ create_databases
 tenant=$("${kernel[@]}" tenant create --name "Example School")
 PROVATIA_CREDENTIAL=$("${kernel[@]}" credential issue --tenant "$tenant" "${SCOPES[@]/#/--scope=}")
 "${kernel[@]}" serve >"$work/kernel.log" &
-kernel_pid=$!
 target/debug/provatia-test-cat-engine --listen 127.0.0.1:0 >"$work/engine" &
-engine_pid=$!
 wait_for 60 probe --fail "$PROVATIA_URL/health/ready"
 wait_for 60 grep --quiet "^engine URL: " "$work/engine"
 PROVATIA_TEST_CAT_ENGINE_URL=$(sed -n 's/^engine URL: //p' "$work/engine")

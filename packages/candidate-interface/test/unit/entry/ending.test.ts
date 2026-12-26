@@ -19,7 +19,6 @@ import {
   RESULT,
   RESULTS,
   settle,
-  tab,
   taking,
   TAKING,
   useFlowTimers,
@@ -76,9 +75,8 @@ test("a terminated attempt is said to be over once the assessment platform says 
 /** platform/candidate-interface#Close told before the end of the attempt */
 test("a page asks on until an answer says how its attempt ended, also past a close and past a wait that elapsed", async () => {
   for (const read of [TAKING, AT_COMPLETION]) {
-    const held = tab("ent_secret");
+    const held = await taking(read);
     held.endpoints.follow
-      .mockResolvedValueOnce(ok(read))
       .mockResolvedValueOnce(ok(read))
       .mockResolvedValueOnce(ok({ ...read, examination_state: "closed" }))
       .mockResolvedValueOnce(
@@ -90,8 +88,6 @@ test("a page asks on until an answer says how its attempt ended, also past a clo
           attempt_end: "delivery_ended",
         }),
       );
-    held.endpoints.attemptAccess.mockResolvedValueOnce(ok(ACCESS));
-    await held.flow.start();
 
     void held.flow.complete("terminated", true);
     await vi.advanceTimersByTimeAsync(3000);
@@ -161,20 +157,16 @@ test("a page that slept says how the attempt ended meanwhile, and promises nothi
  * platform/candidate-interface#Attempt ended by the candidate
  */
 test("an attempt whose result is released as it ends shows the result on the end page once released, and keeps the entry token only for its review", async () => {
-  const held = tab("ent_secret");
-  held.endpoints.follow
-    .mockResolvedValueOnce(ok(AT_COMPLETION))
-    .mockResolvedValueOnce(
-      ok({
-        ...AT_COMPLETION,
-        state: "completed",
-        attempt_open: false,
-        results_readable: true,
-      }),
-    );
-  held.endpoints.attemptAccess.mockResolvedValueOnce(ok(ACCESS));
+  const held = await taking(AT_COMPLETION);
+  held.endpoints.follow.mockResolvedValueOnce(
+    ok({
+      ...AT_COMPLETION,
+      state: "completed",
+      attempt_open: false,
+      results_readable: true,
+    }),
+  );
   held.endpoints.results.mockResolvedValueOnce(ok(RESULTS));
-  await held.flow.start();
 
   await held.flow.complete("ended", true);
 
@@ -194,14 +186,10 @@ test("an attempt whose result is released as it ends shows the result on the end
 });
 
 test("an attempt whose result is not released as it ends says how the result is learnt later", async () => {
-  const held = tab("ent_secret");
-  held.endpoints.follow
-    .mockResolvedValueOnce(ok(AT_COMPLETION))
-    .mockResolvedValueOnce(
-      ok({ ...AT_COMPLETION, state: "completed", attempt_open: false }),
-    );
-  held.endpoints.attemptAccess.mockResolvedValueOnce(ok(ACCESS));
-  await held.flow.start();
+  const held = await taking(AT_COMPLETION);
+  held.endpoints.follow.mockResolvedValueOnce(
+    ok({ ...AT_COMPLETION, state: "completed", attempt_open: false }),
+  );
 
   await held.flow.complete("ended", true);
 
@@ -211,19 +199,15 @@ test("an attempt whose result is not released as it ends says how the result is 
 });
 
 test("an attempt whose result would be released as it ends, and that the close terminated, is said to be over", async () => {
-  const held = tab("ent_secret");
-  held.endpoints.follow
-    .mockResolvedValueOnce(ok(AT_COMPLETION))
-    .mockResolvedValueOnce(
-      ok({
-        ...AT_COMPLETION,
-        state: "completed",
-        attempt_open: false,
-        attempt_end: "delivery_ended",
-      }),
-    );
-  held.endpoints.attemptAccess.mockResolvedValueOnce(ok(ACCESS));
-  await held.flow.start();
+  const held = await taking(AT_COMPLETION);
+  held.endpoints.follow.mockResolvedValueOnce(
+    ok({
+      ...AT_COMPLETION,
+      state: "completed",
+      attempt_open: false,
+      attempt_end: "delivery_ended",
+    }),
+  );
 
   await held.flow.complete("terminated", true);
 
@@ -235,19 +219,17 @@ test("an attempt whose result would be released as it ends, and that the close t
  * are released `released`, and is offered its result to keep or cancel.
  */
 async function offered(released: CandidateEntry["results_released"]) {
-  const held = tab("ent_secret");
-  const taking = { ...CANCELLING, results_released: released };
-  held.endpoints.follow.mockResolvedValueOnce(ok(taking)).mockResolvedValueOnce(
+  const entry = { ...CANCELLING, results_released: released };
+  const held = await taking(entry);
+  held.endpoints.follow.mockResolvedValueOnce(
     ok({
-      ...taking,
+      ...entry,
       state: "completed",
       attempt_open: false,
       result_choice: "open",
     }),
   );
-  held.endpoints.attemptAccess.mockResolvedValueOnce(ok(ACCESS));
   held.endpoints.choice.mockResolvedValueOnce(ok(RESULT));
-  await held.flow.start();
   await held.flow.complete("ended", true);
   return held;
 }
@@ -270,15 +252,13 @@ test("a result to choose, or released, that is not answered for keeps the entry 
   ] as const;
   for (const [entry, endpoint, shown] of cases) {
     for (const [answer, told] of answers) {
-      const held = tab("ent_secret");
-      const { attemptAccess, choice, follow, results } = held.endpoints;
-      follow
-        .mockResolvedValueOnce(
-          ok({ ...entry, state: "admitted", attempt_open: true }),
-        )
-        .mockResolvedValue(ok(entry));
-      attemptAccess.mockResolvedValueOnce(ok(ACCESS));
-      await held.flow.start();
+      const held = await taking({
+        ...entry,
+        state: "admitted",
+        attempt_open: true,
+      });
+      const { choice, follow, results } = held.endpoints;
+      follow.mockResolvedValue(ok(entry));
       held.endpoints[endpoint].mockResolvedValueOnce(answer);
       await held.flow.complete("ended", true);
       expect(held.page()).toBe(told);

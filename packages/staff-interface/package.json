@@ -39,7 +39,7 @@
     "@provatia/player": "workspace:*",
     "@provatia/player-components": "workspace:*",
     "@provatia/tokens": "workspace:*",
-    "lean-qr": "catalog:",
+    "lean-qr": "2.7.4",
     "mathlive": "0.111.4",
     "prosemirror-commands": "1.7.2",
     "prosemirror-history": "1.5.3",

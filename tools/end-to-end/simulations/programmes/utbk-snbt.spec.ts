@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
@@ -11,13 +11,8 @@ import {
   newPage,
   open,
   publishExamination,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
-import {
-  admissionRuns,
-  deliveryRuns,
-  identityRuns,
-} from "../steps/delivery.ts";
+import { deliveryRuns } from "../steps/delivery.ts";
 import {
   reportRuns,
   resultLaterRun,
@@ -28,9 +23,7 @@ import {
   expectOptions,
   screenReaderRun,
 } from "../steps/question-screen.ts";
-import { Runs } from "../steps/runs.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { test } from "../steps/runs.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -64,8 +57,8 @@ async function takeUnanswered(page: Page, code: string): Promise<void> {
 
 test("a candidate of UTBK SNBT practises, takes the seven subtests in order, ends, and reads the result once released, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("utbk-snbt");
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "utbk-snbt",
     test: "UTBK SNBT",
@@ -153,20 +146,9 @@ test("a candidate of UTBK SNBT practises, takes the seven subtests in order, end
   await deliveryRuns(runs, administrator, id, [
     "items shared with another examination",
   ]);
-  await admissionRuns(runs, browser, {
-    programme: "utbk-snbt",
-    test: "UTBK SNBT",
-  });
-  await identityRuns(
-    runs,
-    browser,
-    { programme: "utbk-snbt", test: "UTBK SNBT" },
-    ["slip with photo and room"],
-  );
   await terminatedRuns(runs, browser, {
     programme: "utbk-snbt",
     test: "UTBK SNBT",
     rank: ["SCORE"],
   });
-  runs.write();
 });

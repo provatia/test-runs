@@ -20,6 +20,7 @@ import {
   NO_SUPPORTS,
 } from "../accessibility/active-supports.js";
 import { ResponseChangedEvent } from "../events.js";
+import type { Writing } from "../content/formula-on-one-line.js";
 import type { Locale } from "../locales/locale.js";
 import type { RenderContext } from "../content/registry.js";
 import type { ResponseDeclaration } from "../content/response-declaration.js";
@@ -43,10 +44,6 @@ export const INTERACTION_STYLES: CSSResultGroup = [
       font-size: var(--provatia-semantic-font-size-question);
       font-weight: var(--provatia-semantic-font-weight-strong);
       line-height: var(--provatia-semantic-font-line-height-question);
-    }
-    /* With room for its vowel marks. */
-    ::slotted([slot="prompt"]:lang(ar)) {
-      line-height: var(--provatia-semantic-font-line-height-arabic);
     }
     .clear {
       margin-block-start: var(--provatia-semantic-space-gap-small);
@@ -157,13 +154,15 @@ export abstract class InteractionElement
 
   /**
    * What names a control by its words and content, and what the prompt names,
-   * where a browser would leave a formula out: both given by `nameFormulas`,
-   * whose code loads where the interaction holds one.
+   * where a browser would leave a formula out, and how text gives a formula:
+   * all given by `nameFormulas`, whose code loads where the interaction holds
+   * one.
    */
   declare nameOf:
     | ((...parts: readonly (Element | string)[]) => string | undefined)
     | undefined;
   declare promptName: string | undefined;
+  declare writing: Writing | undefined;
 
   /** Whether the interaction has a prompt, which the slot `prompt` shows. */
   protected hasPrompt = false;

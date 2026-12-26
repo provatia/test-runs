@@ -3,10 +3,8 @@
 //! were recorded. The kernel takes the score as it takes that of the marks
 //! ([`settlements`]). The module owns the table `corrections`.
 
-use axum::Json;
 use axum::extract::State;
-use axum::http::StatusCode;
-use provatia_api::{InvalidField, Members, json_pointer, member};
+use provatia_api::{IfMatch, InvalidField, Members, json_pointer, member};
 use provatia_kernel_client::{Client, QtiValue};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -15,8 +13,8 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::ResponseState;
-use super::marks::endpoints::{described_item, markable, number, outcome_value};
-use super::settlements::{self, Given};
+use super::outcome_values::{described_item, least, markable, number, outcome_value};
+use super::settlements::{self, Given, Refusal};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change_once};
@@ -24,6 +22,7 @@ use crate::api::idempotency::{IdempotencyKey, Once, recorded};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::api::{Created, created};
 use crate::database::{organization_transaction, read_time};
 use crate::examinations;
 use crate::id::{CorrectionId, OrganizationId, ResponseToMarkId};
@@ -44,7 +43,7 @@ pub(crate) struct Correction {
     pub(crate) response: ResponseToMarkId,
     /// Who gave it.
     #[sqlx(flatten)]
-    pub(crate) corrector: StaffActor,
+    pub(crate) corrected_by: StaffActor,
     /// The outcome whose score it replaces.
     pub(crate) outcome: String,
     /// The score, in the JSON binding of QTI values.
@@ -53,7 +52,7 @@ pub(crate) struct Correction {
     /// Why.
     pub(crate) reason: String,
     /// When it was given.
-    pub(crate) recorded_at: OffsetDateTime,
+    pub(crate) corrected_at: OffsetDateTime,
     /// Why the kernel refused its score, if it did.
     pub(crate) refusal: Option<String>,
 }
@@ -66,19 +65,19 @@ async fn insert(
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
         "INSERT INTO corrections
-           (organization_id, correction_id, response_id, corrector, corrector_id, outcome,
-            value, reason, recorded_at, refusal)
+           (organization_id, correction_id, response_id, corrected_by, corrected_by_id,
+            outcome, value, reason, corrected_at, refusal)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
     )
     .bind(organization)
     .bind(correction.id)
     .bind(correction.response)
-    .bind(correction.corrector.kind())
-    .bind(correction.corrector.uuid())
+    .bind(correction.corrected_by.kind())
+    .bind(correction.corrected_by.uuid())
     .bind(&correction.outcome)
     .bind(&correction.value.0)
     .bind(&correction.reason)
-    .bind(correction.recorded_at)
+    .bind(correction.corrected_at)
     .bind(&correction.refusal)
     .execute(transaction)
     .await?;
@@ -91,27 +90,31 @@ pub(crate) async fn list(
     responses: &[ResponseToMarkId],
 ) -> Result<Vec<Correction>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT correction_id, response_id, corrector AS actor, corrector_id AS actor_id, outcome,
-                value, reason, recorded_at, refusal
-         FROM corrections WHERE response_id = ANY($1) ORDER BY recorded_at",
+        "SELECT correction_id, response_id, corrected_by AS actor, corrected_by_id AS actor_id,
+                outcome, value, reason, corrected_at, refusal
+         FROM corrections WHERE response_id = ANY($1) ORDER BY corrected_at",
     )
     .bind(responses)
     .fetch_all(transaction)
     .await
 }
 
-/// Has the correction `correction` count no more, whose score the kernel
-/// refused for `why`.
+/// Has each of `corrections` count no more, whose score the kernel refused as
+/// `refusal` says.
 pub(crate) async fn update_refusal(
     transaction: &mut PgConnection,
-    correction: CorrectionId,
-    why: &str,
+    corrections: &[CorrectionId],
+    refusal: &Refusal,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE corrections SET refusal = $2 WHERE correction_id = $1")
-        .bind(correction)
-        .bind(why)
-        .execute(transaction)
-        .await?;
+    sqlx::query(
+        "UPDATE corrections SET refusal = $2, refused_version = $3
+         WHERE correction_id = ANY($1)",
+    )
+    .bind(corrections)
+    .bind(&refusal.why)
+    .bind(refusal.version)
+    .execute(transaction)
+    .await?;
     Ok(())
 }
 
@@ -136,8 +139,8 @@ pub(crate) struct CorrectionView {
     /// When.
     #[serde(with = "time::serde::rfc3339")]
     corrected_at: OffsetDateTime,
-    /// Why the outcome keeps the score it had, where the correction lies
-    /// outside the range that a rescoring has given the outcome meanwhile.
+    /// Why it counts no more, where it lies outside the range that a rescoring
+    /// has given the outcome since.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     refused: Option<String>,
@@ -151,8 +154,8 @@ impl From<Correction> for CorrectionView {
             value: number(&correction.value),
             outcome: correction.outcome,
             reason: correction.reason,
-            corrected_by: correction.corrector.to_string(),
-            corrected_at: correction.recorded_at,
+            corrected_by: correction.corrected_by.to_string(),
+            corrected_at: correction.corrected_at,
             refused: correction.refusal,
         }
     }
@@ -208,11 +211,14 @@ impl CorrectScore {
     description = "Replaces the score of an outcome of a settled response, with a reason: the kernel's result gains a \
                    revision with it, at once or, where the kernel does not answer, as soon as it does, and the \
                    response's marks stay as they were recorded. A candidate whose results are released reads the \
-                   corrected score.",
-    params(("response" = ResponseToMarkId, Path, description = "The response, settled"), IdempotencyKey),
+                   corrected score. It is made on the marks and the corrections as they were read, by their entity \
+                   tag.",
+    params(("response" = ResponseToMarkId, Path, description = "The response, settled"), IdempotencyKey, IfMatch),
     request_body(content = CorrectScore, content_type = "application/json"),
     responses(
-        (status = 201, description = "The correction", body = CorrectionView),
+        (status = 201, description = "The correction", body = CorrectionView, headers(
+            ("Location" = String, description = "The path of the marks of the response, whose corrections list it"),
+        )),
         (status = 409, description = "The response awaits a mark, or the kernel does not hold its scores yet: `response_not_settled`"),
         (status = 422, description = "The outcome is none of the response's, the value is not of its type, outside its range, or the score it has, or the reason is missing or of a length outside its bounds: `invalid_request`"),
         KernelProblems,
@@ -223,18 +229,21 @@ pub(crate) async fn correct(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     key: IdempotencyKey,
+    if_match: IfMatch,
     named: Result<PathId<ResponseToMarkId>, ApiError>,
     members: Members<ApiError>,
-) -> Result<(StatusCode, Json<CorrectionView>), ApiError> {
+) -> Result<Created<CorrectionView>, ApiError> {
     let PathId(response) = named?;
     let once = key.of(members.fingerprint("correct a score", &[response.uuid().as_bytes()]));
     let request = CorrectScore::read(members)?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
     let client = kernel::authorized(&state, organization, actor, Scope::ResultsWrite).await?;
-    let correction = match once.earlier(state.pool(), organization).await? {
-        Some(earlier) => recorded(&earlier)?,
-        None => give(&state, &client, &authenticated, &once, (response, request)).await?,
+    let correction = if let Some(earlier) = once.earlier(state.pool(), organization).await? {
+        recorded(&earlier)?
+    } else {
+        let asked = (response, request, &if_match);
+        give(&state, &client, &authenticated, &once, asked).await?
     };
     settlements::send_at_once(&state, organization, response).await;
     let mut transaction = organization_transaction(state.pool(), organization).await?;
@@ -243,21 +252,24 @@ pub(crate) async fn correct(
     corrections
         .into_iter()
         .find(|given| given.id == correction)
-        .map(|given| (StatusCode::CREATED, Json(given.into())))
+        .map(|given| {
+            let read_at = format!("/v1/responses/{response}/marks");
+            created(read_at, CorrectionView::from(given))
+        })
         .ok_or_else(|| unknown(response))
 }
 
-/// Corrects `response` as `request` asks, for the request `once` identifies,
-/// and returns the correction.
+/// Corrects `response`, as `if_match` names what it was read as, as `request`
+/// asks, for the request `once` identifies, and returns the correction.
 async fn give(
     state: &ApiState,
     client: &Client,
     authenticated: &Authenticated,
     once: &Once,
-    (response, request): (ResponseToMarkId, CorrectScore),
+    (response, request, if_match): (ResponseToMarkId, CorrectScore, &IfMatch),
 ) -> Result<CorrectionId, ApiError> {
     let organization = authenticated.organization();
-    let corrector = authenticated.staff_actor();
+    let corrected_by = authenticated.staff_actor();
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let held = super::load(&mut transaction, response).await?;
     let held = held.ok_or_else(|| unknown(response))?;
@@ -278,7 +290,7 @@ async fn give(
             ],
         )
     })?;
-    let value = outcome_value(declared, declared.minimum, &request.value)
+    let value = outcome_value(declared, least(declared), &request.value)
         .map_err(|detail| refused("value", &detail))?;
     change_once(
         &state.database,
@@ -296,6 +308,7 @@ async fn give(
                 ));
             }
             let given = Given::load(transaction, response).await?;
+            if_match.check(&given.entity_tag())?;
             let scores = given.scores(examination.settings.marking);
             let has = scores.get(&request.outcome).and_then(QtiValue::number);
             if has == value.number() {
@@ -304,11 +317,11 @@ async fn give(
             let correction = Correction {
                 id: CorrectionId::generate(),
                 response,
-                corrector,
+                corrected_by,
                 outcome: request.outcome,
                 value,
                 reason: request.reason,
-                recorded_at: read_time(&mut *transaction).await?,
+                corrected_at: read_time(&mut *transaction).await?,
                 refusal: None,
             };
             insert(transaction, organization, &correction).await?;

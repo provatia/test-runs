@@ -91,6 +91,7 @@ pub(crate) fn identifier_of_none(name: &str) -> String {
         "test" => TestId::generate().to_string(),
         "template" => "driving-licence".to_owned(),
         "group" => GroupId::generate().to_string(),
+        "report_number" => "7K3M9QX2T4HW8RNC".to_owned(),
         _ => panic!("no identifier for the parameter {name}"),
     }
 }
@@ -101,10 +102,6 @@ pub(crate) fn identifier_of_none(name: &str) -> String {
 /// record. `None` for an operation that takes none, or a package, which is
 /// checked after the scope.
 pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Value> {
-    let window = json!({
-        "opens_at": "2027-01-11T08:00:00Z",
-        "closes_at": "2027-01-11T10:00:00Z",
-    });
     match (method.as_str(), template) {
         ("POST", "/v1/candidate-records") => {
             Some(json!({ "name": "Budi Santoso", "reference": "2027-0042" }))
@@ -113,8 +110,8 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
             "title": "Mars",
             "test": TestId::generate().to_string(),
             "test_version": 1,
-            "opens_at": window["opens_at"],
-            "closes_at": window["closes_at"],
+            "opens_at": "2027-01-11T08:00:00Z",
+            "closes_at": "2027-01-11T10:00:00Z",
             "attempt_limit": 1,
         })),
         ("POST", "/v1/examinations/{examination}/entries" | "/v1/groups/{group}/members") => {
@@ -125,12 +122,20 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
             "/v1/examinations/{examination}/time"
             | "/v1/examinations/{examination}/entries/{entry}/time",
         ) => Some(json!({ "seconds": 600 })),
+        (
+            "POST",
+            "/v1/reports/{report_number}/document"
+            | "/v1/examinations/{examination}/results/reports",
+        ) => Some(json!({ "language": "en", "time_zone": "Asia/Jakarta" })),
         ("POST", "/v1/examinations/{examination}/room-change") => {
             Some(json!({ "from": "Lab 2", "to": "Lab 3" }))
         }
-        ("POST", "/v1/examinations/{examination}/entries/{entry}/move") => {
-            Some(json!({ "examination": "exm_01m9tjss3kekb9a7qh5bhk1t0n", "reason": "Taken ill" }))
-        }
+        ("POST", "/v1/examinations/{examination}/entries/{entry}/move") => Some(json!({
+            "examination": "exm_01m9tjss3kekb9a7qh5bhk1t0n",
+            "reason": "Taken ill",
+            "attempt": null,
+            "attempt_open": false,
+        })),
         (
             "POST",
             "/v1/examinations/{examination}/entries/{entry}/withdrawal"

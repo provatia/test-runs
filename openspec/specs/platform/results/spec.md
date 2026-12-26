@@ -57,6 +57,13 @@ The assessment platform SHALL return to a request with `results:read` the result
 - **WHEN** a platform credential with `results:read` and without `content:read` reads the same result
 - **THEN** it is returned with its status, outcomes, and revisions, and with no file and no comment
 
+### Requirement: Moment an attempt completed
+Wherever the assessment platform says when an attempt completed, in the results, the revision `completion` of one, their export, a score report, and the report of an examination, it SHALL give the moment the kernel does (`specs/kernel/results` "Moment an attempt completed"), and by that moment it SHALL tell the candidate whether their time or their examination ended the attempt, however late the kernel or the assessment platform came to it.
+
+#### Scenario: Time that ran out before an end the kernel missed
+- **WHEN** the time of an attempt runs out 10 minutes before its examination ends, and the kernel, which did not run meanwhile, completes the attempt 10 minutes after that end
+- **THEN** the results and the report of the examination say that the attempt completed when its time ran out, and its candidate reads that their time ran out
+
 ### Requirement: Scores still awaited
 The results of an examination and of a candidate record and the result of an attempt SHALL give a test outcome that rests on a score still awaited (`specs/kernel/results` "Outcomes not yet settled") without a value, and SHALL leave out an item's outcome that awaits its score or rests on one that does (`specs/kernel/results` "Scores an item awaits"), since the kernel counts such a score as 0 until it is given.
 
@@ -107,6 +114,10 @@ To a request with `results:read` that also has `content:read`, or `results:relea
 #### Scenario: Comment and file of a candidate
 - **WHEN** an administrator reads the result of an attempt in which the candidate uploaded a file to one item and saved a comment on another
 - **THEN** the first item is returned with the file and the second with the comment
+
+#### Scenario: File of another attempt
+- **WHEN** an administrator asks for a file as one of an attempt, which another attempt holds
+- **THEN** the assessment platform refuses with 404, as for a file that does not exist
 
 #### Scenario: Question as it was asked
 - **WHEN** an administrator reads the essay item, the third of its test, of a completed attempt whose essay was marked 4 of 5
@@ -163,6 +174,37 @@ A request with `results:write` SHALL give an outcome that a result names so ("Ou
 - **WHEN** an administrator gives the test outcome `SCORE`, which outcome processing sets, the value 5
 - **THEN** the assessment platform refuses with 404, and the result is unchanged
 
+### Requirement: Scores replaced as they were read
+A request that corrects a score of a response, gives an outcome a CAT engine left out, or gives an entry a score from elsewhere SHALL be conditional as a `PATCH` is (`specs/services/api-conventions` "Changes made on what was read"), on the `ETag` of the marks of the response, of the result, or of the entry. A mark taken meanwhile SHALL refuse nobody. A `PUT` of the score held already SHALL be answered as carried out, whatever tag it sends, since the answer to it may have been lost.
+
+#### Scenario: Two people correct one score
+- **WHEN** two administrators read the marks of a response whose score is 3, the first corrects it to 4 with "Appeal 2027-014 upheld", and the second then to 5 on what they read
+- **THEN** the second is refused with 412 and `precondition_failed`, the result holds 4, and the marks read again name the first administrator and their reason
+
+#### Scenario: Two people give one ability at the same moment
+- **WHEN** two administrators read a result that awaits `THETA`, and one gives it 0.7 while the kernel is taking the 0.9 of the other
+- **THEN** the first is refused with 412 and `precondition_failed`, and the result holds 0.9 and one revision more
+
+#### Scenario: Ability given while a mark is taken
+- **WHEN** an administrator gives `THETA` 0.7, and the kernel takes a mark of the same attempt before it takes the 0.7
+- **THEN** the administrator is answered with 0.7, and the result holds both
+
+#### Scenario: Two abilities given while a mark is taken
+- **WHEN** two administrators read a result that awaits `THETA`, and before the kernel takes the 0.7 of the one, it takes a mark of the same attempt and the 0.9 of the other
+- **THEN** the first is refused with 412 and `precondition_failed`, and the result holds the mark and 0.9
+
+#### Scenario: Two people give an entry one score
+- **WHEN** two administrators read an entry that holds 350 for `SKD`, the first gives it 450, and the second 355 on what they read
+- **THEN** the second is refused with 412 and `precondition_failed`, and the entry holds 450
+
+#### Scenario: Score of a program that has not read the entry
+- **WHEN** a program gives an entry that holds 350 for `SKD` the score 398 without `If-Match`, and then with `If-Match: *`
+- **THEN** the first is refused with 428 and `precondition_required`, and the second gives the entry 398
+
+#### Scenario: Score sent again after a lost answer
+- **WHEN** a program gives an entry that it read 398 for `SKD`, gets no answer, and sends the same request again
+- **THEN** the second is answered with the entry and its 398, and the audit trail holds one `outcome.supply`
+
 ### Requirement: Export
 The assessment platform SHALL return to a request with `results:read` the results of an examination as UTF-8 comma-separated values, a row for each attempt, with the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, `started_at`, `completed_at`, `released_at`, `withdrawn`, and one for each outcome the test declares, `groups` holding the names of the candidate's groups with `;` between two.
 
@@ -215,6 +257,13 @@ At a request with `labels=true`, an export SHALL name the column of an outcome b
 - **WHEN** an administrator exports with `labels=true` the results of an examination whose test declares `SCORE` without an `interpretation`, and `PASSED` with "Lulus" as its `interpretation`
 - **THEN** the last two columns are named `SCORE` and `Lulus`
 
+### Requirement: Length of an outcome's label
+Wherever the assessment platform names an outcome by the `interpretation` its test declares, or a candidate's outcome by its identifier for want of one, on a page, in a score report, and in an export, the name SHALL have at most 200 characters, as the title of a section ("Assembly", `specs/platform/test-assembly`): a longer one SHALL be cut there and end in `…`. A document of QTI Results Reporting SHALL carry the `interpretation` whole.
+
+#### Scenario: Score named by a whole page of text
+- **WHEN** an imported test declares its `SCORE` for the view `candidate` with an `interpretation` of 5,000 letters, and an attempt of it is released with a score report
+- **THEN** the attempt's result that staff read, the candidate's results, the report, and an export with `labels=true` name the score by its first 199 letters and `…`, and the attempt's `assessmentResult` document holds all 5,000
+
 ### Requirement: Exported outcomes are not formulas
 An export SHALL write a text outcome that a spreadsheet program would read as a formula, one that starts with a character `specs/platform/candidates` "Names and references are not formulas" lists, in the JSON binding of QTI values.
 
@@ -238,11 +287,11 @@ The assessment platform SHALL read, write, and send an export 100 entries at a t
 - **THEN** every row holds the rank its entry had when the export began, and no release, withdrawal, termination, or cancellation
 
 ### Requirement: Turns of reading results
-An instance SHALL answer at most 2 readings of one organisation's results at once, and 4 of all organisations': the lists of an examination's results and of a candidate record's, and the exports, each to its last byte. Another SHALL wait for its turn before it reads anything, for up to 10 seconds, and SHALL then be refused with 503, `temporarily_unavailable`, and `Retry-After`. No other request SHALL wait for one of these turns.
+An instance SHALL answer at most 2 readings of one organisation's results at once, and 4 of all organisations': the lists of an examination's results and of a candidate record's, the exports, and the document of an examination's score reports, each to its last byte. Another SHALL wait for its turn before it reads anything, for up to 10 seconds, and SHALL then be refused with 503, `temporarily_unavailable`, and `Retry-After`. No other request SHALL wait for one of these turns.
 
 #### Scenario: Readings beyond the turns
-- **WHEN** two lists of an organisation's results wait for the kernel, and its staff ask for a third, for the results of a candidate record, and for both exports
-- **THEN** each of these four is refused with 503, `temporarily_unavailable`, and `Retry-After: 10` after 10 seconds, and has asked the kernel nothing; once the two lists are answered, each reading is answered again
+- **WHEN** two lists of an organisation's results wait for the kernel, and its staff ask for a third, for the results of a candidate record, for both exports, and for the document of the score reports
+- **THEN** each of these five is refused with 503, `temporarily_unavailable`, and `Retry-After: 10` after 10 seconds, and has asked the kernel nothing; once the two lists are answered, each reading is answered again
 
 #### Scenario: Others beside an organisation's readings
 - **WHEN** two lists of an organisation's results wait for the kernel, and four more readings of them for a turn
@@ -251,3 +300,7 @@ An instance SHALL answer at most 2 readings of one organisation's results at onc
 #### Scenario: A third organisation beside two busy ones
 - **WHEN** two organisations have each sent 100 readings of their results, and a third organisation sends one
 - **THEN** it waits behind no more than the two turns of each of them
+
+#### Scenario: Every turn of an instance taken
+- **WHEN** two lists of each of two organisations' results wait for the kernel, and a third organisation asks for a list of its own
+- **THEN** it is refused with 503, `temporarily_unavailable`, and `Retry-After: 10` after 10 seconds, and has asked the kernel nothing

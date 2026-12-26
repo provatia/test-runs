@@ -125,7 +125,7 @@ Masukkan kode yang sama lagi setelah hasil Anda dirilis. Sebelum itu: "Hasilnya 
 | Untuk | Tekan |
 |---|---|
 | Melihat tiap soal dengan jawaban Anda | **Lihat jawaban saya**, atau **Lihat jawaban dan pembahasan**, lalu **Kembali ke hasil** |
-| Mendapat laporan skor | **Buka laporan skor**, lalu **Unduh PDF** atau **Cetak** |
+| Mendapat laporan skor, PDF untuk dicetak atau dikirim | **Unduh laporan skor**. Di komputer ujian mungkin tertulis agar Anda mengunduhnya di peramban sendiri |
 | Melihat papan skor | **Buka papan skor**. Papan ini menampilkan nomor ujian dan skor Anda, tidak pernah nama Anda |
 
 Bila ujiannya menerbitkan laporan skor, laporan Anda terbit setelah hasil Anda final. Ujian yang dihentikan tidak mendapat laporan skor.
@@ -134,7 +134,7 @@ Bila ujiannya menerbitkan laporan skor, laporan Anda terbit setelah hasil Anda f
 
 Untuk siapa pun yang diberi laporan skor, misalnya sekolah atau pemberi kerja.
 
-1. Pindai kode QR laporan itu, atau buka **Halaman laporan** yang tercetak di sana. Atau buka halaman **Periksa laporan skor** milik organisasi penerbitnya, lalu ketik **Nomor laporan**: 16 huruf dan angka. Tekan **Periksa**.
+1. Pindai kode QR laporan itu, atau buka alamat yang tercetak di sampingnya sebagai "Halaman laporan". Atau buka halaman **Periksa laporan skor** milik organisasi penerbitnya, lalu ketik **Nomor laporan**: 16 huruf dan angka. Tekan **Periksa**.
 2. "Laporan ini berlaku, dan memuat yang berikut." Cocokkan nama dan skornya dengan kertasnya.
 
 "Laporan ini ditarik pada …" berarti laporan itu tidak berlaku lagi, dan "Tidak ada laporan dengan nomor ini." berarti nomornya salah.

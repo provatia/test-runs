@@ -709,7 +709,8 @@ async fn load(transaction: &mut Transaction, id: AssetId) -> Result<Asset, sqlx:
 /// The media type `declared` names, as section 8.3.1 of RFC 9110 defines
 /// it: its type and subtype in lower case, which RFC 9110 compares without
 /// regard to case, and its parameters as written; `None` when it is not a
-/// media type.
+/// media type. The crate `mime` refuses what the RFC allows: white space
+/// before a `;`, a quoted pair, and an empty quoted string.
 pub(crate) fn declared_media_type(declared: &str) -> Option<String> {
     let (essence, parameters) = declared
         .find([';', ' ', '\t'])

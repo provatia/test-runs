@@ -54,6 +54,24 @@ test("the list fills the button of the first examination someone waits in, and o
   await expect.poll(filled).toEqual([WORDS.create]);
 });
 
+test("whoever may only read examinations is led to none that somebody else finishes or shares", async () => {
+  answerRequests((path) => ({
+    data: (["draft", "published"] as const)
+      .filter((state) => path.includes(`state=${state}`))
+      .map((state) => ({
+        ...running(state, "2999-01-01T08:00:00Z", 0),
+        state,
+      })),
+  }));
+  const { host } = showScreen(
+    <Examinations scopes={["examinations:read", "results:read"]} />,
+  );
+  await expect.poll(() => host.textContent).toContain("published");
+  expect(host.textContent).toContain("draft");
+  expect(host.textContent).not.toContain(WORDS.finish);
+  expect(host.textContent).not.toContain(WORDS.shareCodes);
+});
+
 /**
  * platform/staff-interface/examinations#Practice test open for months in the list
  * platform/staff-interface/examinations#Practice test published while it is open

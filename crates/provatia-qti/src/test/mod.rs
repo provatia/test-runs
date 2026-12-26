@@ -5,6 +5,7 @@
 mod assembly;
 mod controls;
 mod feedback;
+mod item_control;
 mod item_ref;
 mod item_variable;
 mod scoring;
@@ -14,6 +15,7 @@ mod walk;
 pub use assembly::{AdaptiveRef, AdaptiveSelection, Ordering, SectionAssembly, Selection};
 pub use controls::{BranchRule, Controls, ItemSessionControl, PreCondition, TimeLimits};
 pub use feedback::{TestFeedback, TestFeedbackAccess};
+pub use item_control::ItemControl;
 pub use item_ref::{AssessmentItemRef, TemplateDefault, VariableMapping, Weight};
 pub use item_variable::ItemVariableName;
 pub use scoring::{

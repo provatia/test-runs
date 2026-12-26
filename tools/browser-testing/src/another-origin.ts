@@ -7,31 +7,19 @@ import { expect, type Page } from "@playwright/test";
 /** A page of another origin, which the tests answer for. */
 const ELSEWHERE = "https://elsewhere.example/";
 
-/** Expects a frame of `page` to show the error page Chromium gives for what it refuses. */
-async function expectRefusedFrame(page: Page): Promise<void> {
-  await expect
-    .poll(() => page.frames().map((frame) => frame.url()))
-    .toContain("chrome-error://chromewebdata/");
-}
-
-/**
- * Expects a page of another origin to show nothing in a frame of `address`,
- * whose own page would hold an element of `selector`.
- */
+/** Expects a page of another origin to be refused a frame of `address`. */
 export async function expectNoFrameOf(
   page: Page,
   address: string,
-  selector: string,
 ): Promise<void> {
-  await page.route(ELSEWHERE, (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: `<!doctype html><title>Elsewhere</title><iframe src="${address}"></iframe>`,
-    }),
-  );
-  await page.goto(ELSEWHERE);
-  await expectRefusedFrame(page);
-  await expect(page.frameLocator("iframe").locator(selector)).toHaveCount(0);
+  const refused = page.waitForEvent("requestfailed", {
+    predicate: (request) => request.url() === address,
+  });
+  // A page without an address has an origin of its own. From one at a site,
+  // Chromium lets no frame reach an address of this computer, whatever that
+  // answers (Local Network Access).
+  await page.setContent(`<!doctype html><iframe src="${address}"></iframe>`);
+  await refused;
 }
 
 /** Expects a script of another origin that `page` is made to load to be blocked. */
@@ -74,10 +62,23 @@ export async function expectFrameKept(
       .frameLocator("provatia-portable-custom-interaction iframe")
       .getByLabel(label),
   ).toBeVisible();
+  await page.evaluate(() => {
+    document.addEventListener("securitypolicyviolation", ({ blockedURI }) => {
+      Object.assign(globalThis, { provatiaBlocked: blockedURI });
+    });
+  });
   const frame = page
     .frames()
     .find((candidate) => candidate.url() === "about:srcdoc");
   await frame?.evaluate((url) => location.assign(url), `${ELSEWHERE}?answer=2`);
-  await expectRefusedFrame(page);
+  // The page's policy blocks it, and tells of no more than the site. Chromium
+  // then shows an error in the frame, and the others what stood there.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (globalThis as { provatiaBlocked?: string }).provatiaBlocked,
+      ),
+    )
+    .toBe(new URL(ELSEWHERE).origin);
   expect(requests).toEqual([]);
 }

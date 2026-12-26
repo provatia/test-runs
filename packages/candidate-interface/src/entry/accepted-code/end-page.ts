@@ -11,7 +11,13 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import type { Locale, Strings } from "../../locales/locale.ts";
 import { shownTime } from "../pages.ts";
 import { entryOf, type ViewOf } from "../views.ts";
-import { boardRow, rankOf, resultOf, reviewButton } from "./results.ts";
+import {
+  boardRow,
+  quitLink,
+  rankOf,
+  resultOf,
+  reviewButton,
+} from "./results.ts";
 import { mayLeave, whatFollows } from "./told.ts";
 
 /** The styles of the choice, whose confirmation floats over the page. */
@@ -189,10 +195,5 @@ export function endPage(
               )}`
       }
     </p>`;
-  return mayLeave(view)
-    ? html`${page}
-        <a class="provatia-button" href="quit.html">
-          ${locale.strings.end.quitSafeExamBrowser}
-        </a>`
-    : page;
+  return mayLeave(view) ? html`${page}${quitLink(locale.strings)}` : page;
 }

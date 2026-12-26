@@ -3,14 +3,21 @@ import { expect, test } from "vitest";
 import {
   anchorsOf,
   brokenReferences,
+  cutMessages,
   definedTerms,
   repeatedSentences,
   ruledOutTerms,
   termFindings,
   translationFindings,
+  undeclaredScripts,
   unknownControls,
+  unknownHeadings,
+  unlistedVariables,
+  unmatchedCapabilities,
   unnamedOperations,
+  unreadVariables,
   unwrittenRecords,
+  withoutAlternative,
 } from "../check-documents.ts";
 import { read } from "../lib/workspace.ts";
 
@@ -38,44 +45,178 @@ test("a link or a path that leads nowhere is found, outside a fenced block", () 
   ]);
 });
 
-test("a control in bold that no screen has is found, with what a screen fills in left open", () => {
+test("a title quoted behind a document that is none of its headings is found, each of a list", () => {
+  const known = new Set(
+    anchorsOf({ path: "docs/b.md", text: "## Growth\n\n## The `c`, twice" }),
+  );
+  const text = [
+    '`docs/b.md` "Growth", (`docs/b.md`, "The c, twice"), `specs/b` "Size"',
+    '`docs/b.md` "Growth", "Size", and "Speed"',
+  ].join("\n");
+  expect(unknownHeadings({ path: "a.md", text }, known)).toEqual([
+    { place: "a.md:2", message: 'docs/b.md has no heading "Size"' },
+    { place: "a.md:2", message: 'docs/b.md has no heading "Speed"' },
+  ]);
+});
+
+test("a decision without an alternative is found, whatever the next one names", () => {
+  const text = [
+    "### Kernel",
+    "#### Time",
+    "One clock.",
+    "#### Events",
+    "One log.",
+    "*Alternative: a broker.* A second service.",
+    "#### Queues",
+    "Rows.",
+    "### Player",
+    "*Alternative: none of these.*",
+  ].join("\n");
+  expect(withoutAlternative({ path: "design.md", text })).toEqual([
+    {
+      place: "design.md:2",
+      message: '"Time" names no alternative',
+    },
+    {
+      place: "design.md:7",
+      message: '"Queues" names no alternative',
+    },
+  ]);
+});
+
+test("a capability without a spec and a spec that no proposal lists are found", () => {
+  const proposals = [
+    {
+      path: "a/proposal.md",
+      text: "| `kernel/time` | When |\n- `lti/links`: One",
+    },
+    { path: "b/proposal.md", text: "- `kernel/events`: What" },
+  ];
   expect(
-    unknownControls(
-      {
-        path: "docs/staff-guide.md",
-        text: "Press **Admit all …**.\nThen **Correct the mark …**, and **Save**.",
-      },
-      'all: (count) => `Admit all ${count}`, save: "Save", fix: "Correct the\n score"',
-    ),
+    unmatchedCapabilities(proposals, [
+      "openspec/specs/kernel/time/spec.md",
+      "openspec/changes/b/specs/kernel/events/spec.md",
+      "openspec/specs/player/shell/spec.md",
+    ]),
+  ).toEqual([
+    {
+      place: "a/proposal.md:2",
+      message: "no spec defines the capability lti/links",
+    },
+    {
+      place: "openspec/specs/player/shell/spec.md",
+      message: "no proposal lists the spec as a capability",
+    },
+  ]);
+});
+
+test("a name in bold that no screen shows whole is found, with what a screen fills in left open", () => {
+  const text = [
+    "Press **Admit all …**.",
+    "Then **Correct the mark …**, and **Save … questions**.",
+    "**Nobody starts** is part of a name, and **The rows** ends without its mark.",
+  ].join("\n");
+  const strings = `
+    all: (count) => \`Admit all \${count}\`, fix: "Correct the
+      score", late: "Nobody starts after", rows: "The rows:",
+    save: (count) => \`Save \${counted(count, "question")}\``;
+  expect(
+    unknownControls({ path: "docs/staff-guide.md", text }, strings),
   ).toEqual([
     {
       place: "docs/staff-guide.md:2",
       message: "no screen shows **Correct the mark …**",
     },
+    {
+      place: "docs/staff-guide.md:3",
+      message: "no screen shows **Nobody starts**",
+    },
   ]);
 });
 
-test("a log record that no service writes is found, in a table of records", () => {
+test("a variable of the environment that a document names and no code reads is found", () => {
+  const text =
+    "Set `PROVATIA_S3_*`, `PROVATIA_S3_REGION`, `PROVATIA_DATABASE_URL_EU`,\nand `PROVATIA_SECRETS_KEY`.";
+  expect(
+    unreadVariables(
+      { path: "docs/operating.md", text },
+      new Set(["PROVATIA_S3_REGION", "PROVATIA_SECRET_KEY"]),
+    ),
+  ).toEqual([
+    {
+      place: "docs/operating.md:2",
+      message: "nothing reads `PROVATIA_SECRETS_KEY`",
+    },
+  ]);
+});
+
+test("a variable of a service that the guide of installing does not list is found", () => {
+  const configuration = {
+    path: "crates/provatia-lti-tool/src/configuration.rs",
+    text: [
+      'pub const DATABASE_URL: &str = "PROVATIA_LTI_DATABASE_URL";',
+      'pub const DATABASES: &str = "PROVATIA_LTI_DATABASE_";',
+      'pub const SECRET: &str = "PROVATIA_LTI_SECRET";',
+    ].join("\n"),
+  };
+  const guide =
+    "`<PREFIX>DATABASE_URL`, `PROVATIA_LTI_DATABASE_<NAME>`, `PROVATIA_LTI_SECRET_KEY`";
+  expect(unlistedVariables(configuration, guide)).toEqual([
+    {
+      place: "crates/provatia-lti-tool/src/configuration.rs:3",
+      message: "docs/installing.md does not list `PROVATIA_LTI_SECRET`",
+    },
+  ]);
+});
+
+test("a log record that a document quotes and no service writes is found", () => {
   const text = [
-    "| Member | Holds |",
-    "|---|---|",
-    "| `time` | When |",
-    "",
     "| Record | Means |",
     "|---|---|",
     "| `a row was not processed` | It is tried again |",
     "| `the database cannot be read` | Nobody is served |",
     "",
+    "Read `stored attempt cannot be used`, then `docker compose logs kernel`.",
+    "Read `stored attempt is not used`.",
   ].join("\n");
   expect(
     unwrittenRecords(
       { path: "docs/operating.md", text },
-      'log::warning("a row was not processed", []);',
+      'log::warning("a row was not processed", []); format!("stored {kind} cannot be used")',
     ),
   ).toEqual([
     {
-      place: "docs/operating.md:8",
+      place: "docs/operating.md:4",
       message: "no service writes `the database cannot be read`",
+    },
+    {
+      place: "docs/operating.md:7",
+      message: "no service writes `stored attempt is not used`",
+    },
+  ]);
+});
+
+test("a script that no package has is found in a command of pnpm, not in prose", () => {
+  const text = [
+    "In pnpm workspaces, `pnpm install`, `pnpm build`, and `pnpm test`.",
+    "```sh",
+    "pnpm --filter @p/a test",
+    "pnpm build pnpm --filter @p/a build",
+    "```",
+  ].join("\n");
+  expect(
+    undeclaredScripts(
+      { path: "a.md", text },
+      new Set(["build", "--filter @p/a test"]),
+    ),
+  ).toEqual([
+    {
+      place: "a.md:1",
+      message: "no package has the script that `pnpm test` runs",
+    },
+    {
+      place: "a.md:4",
+      message: "no package has the script that `pnpm --filter @p/a build` runs",
     },
   ]);
 });
@@ -129,6 +270,17 @@ test("the glossary rules out the words a reference simulation and a score board 
   ).toMatchObject([{ place: "a.md:1" }, { place: "a.md:2" }]);
 });
 
+test("a term is found that holds a defined one, as an item bank written as a question bank", () => {
+  const glossary = read("docs/glossary.md");
+  expect(
+    termFindings(
+      { path: "a.md", text: "The question bank." },
+      ruledOutTerms(glossary),
+      definedTerms(glossary),
+    ),
+  ).toMatchObject([{ place: "a.md:1" }]);
+});
+
 test("a start code written as a session token is found, and a candidate session token is not", () => {
   const glossary = read("docs/glossary.md");
   expect(
@@ -143,15 +295,36 @@ test("a start code written as a session token is found, and a candidate session 
   ).toMatchObject([{ place: "a.md:1" }]);
 });
 
+test("a semicolon is found in a message of a sequence diagram, and nowhere else", () => {
+  const text = [
+    "One; two.",
+    "```mermaid",
+    "sequenceDiagram",
+    "  a->>b: one; two",
+    "```",
+    "```mermaid",
+    "flowchart LR",
+    '  a["one; two"]',
+    "```",
+  ].join("\n");
+  expect(cutMessages({ path: "a.md", text })).toMatchObject([
+    { place: "a.md:4" },
+  ]);
+});
+
 test("a sentence of 15 words that stands in two documents is found in the second", () => {
   const sentence = `${"word ".repeat(14)}end.`;
   expect(
     repeatedSentences([
       { path: "a.md", text: `${sentence} More.` },
       { path: "b.md", text: `Short one.\n| ${sentence} |` },
+      { path: "c.md", text: `| Short | ${sentence.slice(0, -1)} |` },
+      { path: "d.md", text: "1.4.1, ".repeat(15) },
+      { path: "e.md", text: "1.4.1, ".repeat(15) },
     ]),
   ).toEqual([
     { place: "b.md:2", message: "the sentence also stands at a.md:1" },
+    { place: "c.md:1", message: "the sentence also stands at a.md:1" },
   ]);
 });
 

@@ -202,6 +202,14 @@
         "responses": {
           "200": {
             "description": "The result",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The entity tag of what giving one of its `engine_outcomes` is made on"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -628,7 +636,7 @@
           "results"
         ],
         "summary": "Give an outcome a CAT engine left out",
-        "description": "Gives an outcome of the test that its CAT engine sets a number, or `null`, by which the candidate has no such score and the result goes without it. A result lists these outcomes as `engine_outcomes`. One with the status `awaiting_outcome` is final once it awaits no score, one from elsewhere that its entry holds included, and no mark. A value given again replaces the earlier one, or the one the CAT engine set, which takes a `reason` once the entry's results are released, and the same value again changes nothing. The result's `revisions` hold each, with who gave it and why.",
+        "description": "Gives an outcome of the test that its CAT engine sets a number, or `null`, by which the candidate has no such score and the result goes without it. A result lists these outcomes as `engine_outcomes`. One with the status `awaiting_outcome` is final once it awaits no score, one from elsewhere that its entry holds included, and no mark. A value given again replaces the earlier one, or the one the CAT engine set, which takes a `reason` once the entry's results are released, and the same value again changes nothing. The result's `revisions` hold each, with who gave it and why. It is given on the result as it was read, by its entity tag.",
         "operationId": "give_result_outcome",
         "parameters": [
           {
@@ -647,6 +655,18 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The `ETag` of the resource as the client read it, from its `GET` or\nits last change: the change is refused with `precondition_failed`\nwhen another has changed it since.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           }
         ],
@@ -719,6 +739,16 @@
               }
             }
           },
+          "412": {
+            "description": "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
@@ -741,6 +771,16 @@
           },
           "422": {
             "description": "The value is neither a number of the outcome's type within its range nor `null`, the reason is of a length outside its bounds, or a value that changes a released result has none: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "The request has no `If-Match`: `precondition_required`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1961,7 +2001,7 @@
           "candidates"
         ],
         "summary": "Export what is held about a candidate",
-        "description": "A ZIP archive for the candidate who asks for a copy of their data. Its `candidate.json` holds the candidate record, the groups it is in, its audit records, and of each entry, with the title of its examination, the entry, its record, its rank, the one before the last rescoring where that changed it, its score reports, and the result of each completed attempt, without the right answers. Each file the candidate uploaded stands beside it, named by its attempt and its identifier. The results of an entry are left out, and `awaiting_release` is `true`, until they are released, or until the close where none will be: of a withdrawn entry, of one with no attempt whose result was not cancelled, and in an examination whose candidates read nothing. The export is recorded in the audit trail.",
+        "description": "A ZIP archive for the candidate who asks for a copy of their data. Its `candidate.json` holds the candidate record, the groups it is in, its audit records, and of each entry, with the title of its examination, the entry, its record, its rank, the one before the last rescoring where that changed it, its score reports, and the result of each completed attempt, without the right answers. Each file the candidate uploaded stands beside it, named by its attempt and its identifier, with the extension of the name they gave it when that is of at most 10 ASCII letters and digits. The results of an entry are left out, and `awaiting_release` is `true`, until they are released, or until the close where none will be: of a withdrawn entry, of one with no attempt whose result was not cancelled, and in an examination whose candidates read nothing. The export is recorded in the audit trail.",
         "operationId": "export_candidate_record",
         "parameters": [
           {
@@ -3691,7 +3731,7 @@
           "content"
         ],
         "summary": "Describe a content version",
-        "description": "What a version of a content object of the item bank declares and uses, read without executing it: its title, its outcomes with their ranges and who scores them externally, the kinds of question it asks, its vendor-defined extensions, what will not work in an item, and, for a test, its test parts and sections with their time limits.",
+        "description": "What a version of a content object of the item bank declares and uses, read without executing it: its title, its outcomes with their ranges and who scores them externally, the kinds of question it asks, its vendor-defined extensions and those of its questions, what will not work in an item, and, for a test, its test parts and sections with their time limits.",
         "operationId": "describe_content_version",
         "parameters": [
           {
@@ -4733,139 +4773,13 @@
         ]
       }
     },
-    "/v1/entry/reports/{report_number}": {
-      "get": {
-        "tags": [
-          "candidate"
-        ],
-        "summary": "Download a score report",
-        "description": "A score report issued for the entry, with what its document prints: the values the report holds, its reference included, the address of its lookup page, what its QR code holds, which is that address with the signed statement in its fragment, or the address alone where the two are longer than the 2,331 bytes a QR code holds at the error correction level M, and the address of the organisation's report keys. A number of a report of another entry, withdrawn, or of none, is the same 404.",
-        "operationId": "download_score_report",
-        "parameters": [
-          {
-            "name": "report_number",
-            "in": "path",
-            "description": "The report's number",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The report",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CandidateReport"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The path cannot be decoded: `malformed_request`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No entry token, or one that expired or was ended: `unauthenticated`",
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The examination is taken in Safe Exam Browser, and the request came from another browser while the entry waits or its attempt is open, which suspends the attempt: `safe_exam_browser_required`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No issued report of the entry has the number: `not_found`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The assessment platform failed; the request may be repeated: `internal_error`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The database did not answer in time; the request may be repeated: `temporarily_unavailable`",
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer",
-                  "format": "int64",
-                  "minimum": 0
-                },
-                "description": "The seconds after which to repeat the request"
-              }
-            },
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "entry_token": []
-          }
-        ]
-      }
-    },
     "/v1/entry/reports/{report_number}/document": {
       "post": {
         "tags": [
           "candidate"
         ],
         "summary": "Download the PDF document of a score report",
-        "description": "The PDF document of a score report issued for the entry: one A4 page, tagged, in the language and the strings the request gives, holding the values the report holds, its reference included, its number, the dates the request gives as the browser's time zone writes them, its QR code, which holds what `GET /v1/entry/reports/{report_number}` names, the address of its lookup page, and that of the organisation's report keys. Its text is drawn in subsets of Noto Sans, Noto Sans JP, Noto Sans KR, and Noto Sans Arabic. A number of a report of another entry, withdrawn, or of none, is the same 404.",
+        "description": "The PDF document of a score report issued for the entry: one A4 page, tagged, in the language and the strings the request gives, holding the values the report holds, its reference included, its number, the dates the request gives as the browser's time zone writes them, the address of its lookup page, that of the organisation's report keys, and its QR code, which holds the address of the page with the signed statement in its fragment, or the address alone where the two are longer than the 2,331 bytes a QR code holds at the error correction level M. Its text is drawn in subsets of Noto Sans, Noto Sans JP, Noto Sans KR, and Noto Sans Arabic. A number of a report of another entry, withdrawn, or of none, is the same 404.",
         "operationId": "download_score_report_document",
         "parameters": [
           {
@@ -4952,6 +4866,16 @@
           },
           "404": {
             "description": "No issued report of the entry has the number: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The report holds letters that none of the fonts has, which the problem names: `report_not_printable`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5458,7 +5382,7 @@
           "examinations"
         ],
         "summary": "Create an examination",
-        "description": "Creates an examination as a draft, which offers one version of a test of the item bank within its window.",
+        "description": "Creates an examination as a draft, which offers one version of a test of the item bank within its window. An invigilator or a coordinator who creates one and is no administrator is assigned to the whole of it, unless they hold 1,000 assignments.",
         "operationId": "create_examination",
         "parameters": [
           {
@@ -6258,7 +6182,7 @@
           "examinations"
         ],
         "summary": "Disclose the access codes of an examination",
-        "description": "The access code of each entry of a published or closed examination that is not withdrawn, with the entry's number and the link that enters with the code by itself, and to a request with `candidates:read` with its candidate's name and reference, a page at a time in the order of the entries' identifiers. In an examination with rooms, an invigilator or a coordinator who is not an administrator receives the codes of the entries their assignments cover alone. Each disclosure is recorded in the audit trail.",
+        "description": "The access code of each entry of a published or closed examination that is not withdrawn, with the entry's number and the link that enters with the code by itself, and to a request with `candidates:read` with its candidate's name and reference, and to one with `admission:write` with whether the candidate's record holds a photo, a page at a time in the order of the entries' identifiers. In an examination with rooms, an invigilator or a coordinator who is not an administrator receives the codes of the entries their assignments cover alone. Each disclosure is recorded in the audit trail.",
         "operationId": "disclose_access_codes",
         "parameters": [
           {
@@ -8644,6 +8568,14 @@
         "responses": {
           "201": {
             "description": "The incident",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The path of the record of the entry, which lists the incident"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -8781,7 +8713,7 @@
           "examinations"
         ],
         "summary": "Move an entry to another examination",
-        "description": "Moves an entry of a published examination to another examination of the organisation, as a candidate who could not finish to a make-up examination, with the reason: in one step it withdraws the entry, as a withdrawal does, and adds to the other an entry of the same candidate record that has made no attempt, with an access code once that examination is published, which the answer discloses once, and in the room the request names, if any, as adding an entry does. The entry added states the additional time, the values of context variables, and the scores from elsewhere of the one withdrawn, but for those that the test there does not take. An attempt open at the move is completed with the responses saved so far, once the kernel answers, which is no termination: the record of the entry and the report of the examination hold the move. A moved entry is not reinstated.",
+        "description": "Moves an entry of a published examination to another examination of the organisation, as a candidate who could not finish to a make-up examination, with the reason: in one step it withdraws the entry, as a withdrawal does, and adds to the other an entry of the same candidate record that has made no attempt, with an access code once that examination is published, which the answer discloses once, and in the room the request names, if any, as adding an entry does. The entry added states the additional time, the values of context variables, and the scores from elsewhere of the one withdrawn, but for those that the test there does not take, which the answer names. The request names the attempt of the entry as it was read, and is refused where the candidate has begun or ended one since. An attempt open at the move is completed with the responses saved so far, once the kernel answers, which is no termination: the record of the entry and the report of the examination hold the move. A moved entry is not reinstated.",
         "operationId": "move_entry",
         "parameters": [
           {
@@ -8882,7 +8814,7 @@
             }
           },
           "409": {
-            "description": "The entry is waiting: `entry_waiting`; it was moved already: `entry_moved`; its examination is a draft: `examination_not_published`; it, or the other examination, is closed: `examination_closed`; the candidate record has an entry in the other examination: `entry_exists`; or what the entry takes along, or the test that takes it, was changed meanwhile: `examination_changed`",
+            "description": "The entry is waiting: `entry_waiting`; it was moved already: `entry_moved`; its candidate has begun or ended an attempt since it was read: `attempt_changed`; its examination is a draft: `examination_not_published`; it, or the other examination, is closed: `examination_closed`; the candidate record has an entry in the other examination: `entry_exists`; or what the entry takes along, or the test that takes it, was changed meanwhile: `examination_changed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8912,7 +8844,7 @@
             }
           },
           "422": {
-            "description": "The reason is missing or outside its bounds, or the other examination is unknown or the entry's own: `invalid_request`; or the other examination is published and has 999,999 entries: `too_many_entries`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The reason, the attempt, or whether it was open is missing or not valid, or the other examination is unknown or the entry's own: `invalid_request`; or the other examination is published and has 999,999 entries: `too_many_entries`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9114,7 +9046,7 @@
           "examinations"
         ],
         "summary": "Give an entry a score from elsewhere",
-        "description": "Gives an entry a score that comes from elsewhere, such as that of an earlier stage: a test outcome that `candidate_needs` of the examination names under `scores`, before the attempt, during it, or after it. The results of the entry's completed attempts are computed again with it at once, or, where the kernel does not answer, as soon as it does; one that is still to end is computed with it. The same value again changes nothing.",
+        "description": "Gives an entry a score that comes from elsewhere, such as that of an earlier stage: a test outcome that `candidate_needs` of the examination names under `scores`, before the attempt, during it, or after it. The results of the entry's completed attempts are computed again with it at once, or, where the kernel does not answer, as soon as it does; one that is still to end is computed with it. The same value again changes nothing. It is given on the entry as it was read, by its entity tag, or with `*` in the place of any score the entry holds.",
         "operationId": "give_entry_outcome",
         "parameters": [
           {
@@ -9142,6 +9074,18 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The `ETag` of the resource as the client read it, from its `GET` or\nits last change: the change is refused with `precondition_failed`\nwhen another has changed it since.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           }
         ],
@@ -9214,6 +9158,16 @@
               }
             }
           },
+          "412": {
+            "description": "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
@@ -9236,6 +9190,16 @@
           },
           "422": {
             "description": "The value is neither a number of the outcome's type within its range nor `null`, or it replaces a score of an entry whose results are released, and no reason is given: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "The request has no `If-Match`: `precondition_required`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11463,7 +11427,7 @@
           "invigilation"
         ],
         "summary": "Observe an examination",
-        "description": "Each entry of the examination, oldest first, a page at a time, with its state, since when it waits while it does, and, for an open attempt, where it stands, how many items were presented and responded to, and the time left in each active timed unit, named by its QTI identifier, and before the attempt ends. It holds no content of the test, and each candidate's name and reference only when the request also has `candidates:read`. The attempts are those the kernel held open at most 2 seconds before, so one completed since has no attempt. It is limited to the entries of a room, to those that stand so, and to those whose candidate's name or reference starts with a text, when given; in an examination with rooms, an invigilator or a coordinator who is not an administrator observes the entries their assignments cover alone.",
+        "description": "Each entry of the examination, oldest first, a page at a time, with its state, since when it waits while it does, and, for an open attempt, where it stands, how many items were presented and responded to, and the time left in each active timed unit, named by its QTI identifier, and before the attempt ends. It holds no content of the test, and each candidate's name and reference only when the request also has `candidates:read`, and, only when it also has `admission:write`, whether the record of who waits holds a photo. The attempts are those the kernel held open at most 2 seconds before, so one completed since has no attempt. It is limited to the entries of a room, to those that stand so, and to those whose candidate's name or reference starts with a text, when given; in an examination with rooms, an invigilator or a coordinator who is not an administrator observes the entries their assignments cover alone.",
         "operationId": "observe_examination",
         "parameters": [
           {
@@ -12677,7 +12641,7 @@
           "results"
         ],
         "summary": "Rescore an examination",
-        "description": "Has the kernel put a version of an item in the place of the one the examination's test presents, such as one whose answer key is corrected, or the scoring of a version of the test in the place of that of the one it offers, such as one whose conversion table is corrected, with the later versions of its items that this one holds, and score every completed attempt again, in the background. An item whose version gives other points at most goes with a version of the test that holds it, where the test declares a highest score. Or it annuls an item found faulty, with why: every candidate given it has its points, whatever they answered, until a later rescoring with the item takes the place of that. Each result that other versions then score gains a revision, and a released one is read as changed; marks stand. An item that the version cannot score keeps its score, and the result of the attempt says why with `not_rescored`. The examination reports the progress and what it was rescored with, and the event `examination.rescored` says when the rescoring has ended. An attempt started afterwards presents the version of the item; of a test it takes the scoring alone.",
+        "description": "Has the kernel put a version of an item in the place of the one the examination's test presents, such as one whose answer key is corrected, or the scoring of a version of the test in the place of that of the one it offers, such as one whose conversion table is corrected, with the later versions of its items that this one holds, and score every completed attempt again, in the background. An item whose version gives other points at most goes with a version of the test that holds it, where the test declares a highest score. Or it annuls an item found faulty, with why: every candidate given it has its points, whatever they answered, until a later rescoring with the item takes the place of that. Each result that other versions then score gains a revision, and a released one is read as changed. A mark stands, unless its score lies outside the range that the version gives the outcome: the response then awaits a mark again. An item that the version cannot score keeps its score, and the result of the attempt says why with `not_rescored`. The examination reports the progress and what it was rescored with, and the event `examination.rescored` says when the rescoring has ended. An attempt started afterwards presents the version of the item; of a test it takes the scoring alone.",
         "operationId": "rescore_examination",
         "parameters": [
           {
@@ -12859,7 +12823,7 @@
           "results"
         ],
         "summary": "List what the last rescoring changed",
-        "description": "Each result of a published or closed examination whose score, or by which the rank of its entry, was not at the end of the rescoring that ended last what it was when it was asked for, a page at a time, from the rank that rose most to the one that fell most, first of all those that got or lost a score or a rank. Each has its scores and its rank before and after. A mark corrected while the rescoring ran is among the changes. Rescorings of which one was asked for before another had ended, or before the cohort scores were computed after it, are compared as one. The list is empty before a rescoring has ended, and once a program that is not the assessment platform has the kernel rescore the delivery; while the cohort scores are computed after one, it is that of the rescoring before. An entry withdrawn since, and one whose candidate is erased, is left out.",
+        "description": "Each result of a published or closed examination whose score, or by which the rank of its entry, was not at the end of the rescoring that ended last what it was when it was asked for, a page at a time, from the rank that rose most to the one that fell most, first of all those that got or lost a score or a rank. Each has its scores and its rank before and after. A mark corrected while the rescoring ran is among the changes. Rescorings of which one was asked for before another had ended, or before the cohort scores were computed after it, are compared as one. The list is empty before a rescoring has ended, and once a program that is not the assessment platform has the kernel rescore the delivery; while the cohort scores are computed after one, it is that of the rescoring before. A result cancelled before the rescoring had ended, an entry withdrawn since, and one whose candidate is erased are left out.",
         "operationId": "list_rescoring_changes",
         "parameters": [
           {
@@ -13466,6 +13430,184 @@
           },
           "503": {
             "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time: `temporarily_unavailable`; the request may be repeated",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "The seconds after which to repeat the request"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "staff_session": [
+              "results:read"
+            ]
+          },
+          {
+            "platform_credential": [
+              "results:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/examinations/{examination}/results/reports": {
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Download the score reports of an examination",
+        "description": "One PDF document, to print, of the issued score reports of a published or closed examination, or of one of its rooms: a page for each report, as `POST /v1/reports/{report_number}/document` gives it, in the order of the entry numbers. Before them stand pages that list each entry that has none, by its number and its candidate's name and reference, with the reason: withdrawn, no attempt, still writing, ended for misconduct, cancelled by the candidate, not final yet, not released, not issued yet, or with letters that none of the fonts has. Those without an attempt in a room that no assignment of the staff member covers are left out. One document holds at most 10,000 reports: those of a larger examination are downloaded a room at a time. The export is recorded in the audit trail. It is sent as it is drawn, a page at a time, so a failure of the database after the first page ends the answer before its last chunk.",
+        "operationId": "download_score_reports",
+        "parameters": [
+          {
+            "name": "examination",
+            "in": "path",
+            "description": "The examination",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExaminationId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The document",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session or platform credential, or one that ended, was revoked, or expired: `unauthenticated`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The staff session or the platform credential lacks `results:read`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No examination has the identifier, or it has no entry in the room, or none at all: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The examination is a draft: `examination_not_published`; or it issues no score reports: `reports_off`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json`: `unsupported_media_type`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A member is missing or invalid: `invalid_request`; or the examination, or its room, has more than 10,000 issued reports: `too_many_reports`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The assessment platform failed; the request may be repeated: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer in time, or others leave no turn to read results or to draw a page: `temporarily_unavailable`; the request may be repeated",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -20270,6 +20412,192 @@
         }
       }
     },
+    "/v1/reports/{report_number}/document": {
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Download the PDF document of a score report as staff",
+        "description": "The PDF document of an issued score report of the organisation, as `POST /v1/entry/reports/{report_number}/document` gives it to its candidate. A number of a report of another organisation, withdrawn, or of none, is the same 404.",
+        "operationId": "download_score_report",
+        "parameters": [
+          {
+            "name": "report_number",
+            "in": "path",
+            "description": "The report's number",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportDocumentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The document, as an attachment named by the report's number",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "`attachment`, with the file's name"
+              }
+            },
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session or platform credential, or one that ended, was revoked, or expired: `unauthenticated`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The staff session or the platform credential lacks `results:read`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No issued report of the organisation has the number: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The report holds letters that none of the fonts has, which the problem names: `report_not_printable`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json`: `unsupported_media_type`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A member is missing or invalid: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The assessment platform failed; the request may be repeated: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer in time, or others leave no turn to write the document: `temporarily_unavailable`; the request may be repeated",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "The seconds after which to repeat the request"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "staff_session": [
+              "results:read"
+            ]
+          },
+          {
+            "platform_credential": [
+              "results:read"
+            ]
+          }
+        ]
+      }
+    },
     "/v1/responses/{response}": {
       "get": {
         "tags": [
@@ -20409,7 +20737,7 @@
           "marking"
         ],
         "summary": "Correct a score of a settled response",
-        "description": "Replaces the score of an outcome of a settled response, with a reason: the kernel's result gains a revision with it, at once or, where the kernel does not answer, as soon as it does, and the response's marks stay as they were recorded. A candidate whose results are released reads the corrected score.",
+        "description": "Replaces the score of an outcome of a settled response, with a reason: the kernel's result gains a revision with it, at once or, where the kernel does not answer, as soon as it does, and the response's marks stay as they were recorded. A candidate whose results are released reads the corrected score. It is made on the marks and the corrections as they were read, by their entity tag.",
         "operationId": "correct_score",
         "parameters": [
           {
@@ -20429,6 +20757,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The `ETag` of the resource as the client read it, from its `GET` or\nits last change: the change is refused with `precondition_failed`\nwhen another has changed it since.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -20444,6 +20784,14 @@
         "responses": {
           "201": {
             "description": "The correction",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The path of the marks of the response, whose corrections list it"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -20510,6 +20858,16 @@
               }
             }
           },
+          "412": {
+            "description": "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
@@ -20532,6 +20890,16 @@
           },
           "422": {
             "description": "The outcome is none of the response's, the value is not of its type, outside its range, or the score it has, or the reason is missing or of a length outside its bounds: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "The request has no `If-Match`: `precondition_required`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20753,6 +21121,14 @@
         "responses": {
           "200": {
             "description": "The marks and the corrections",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The entity tag of what a correction of a score is made on"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -24370,7 +24746,7 @@
           "content"
         ],
         "summary": "Exchange questions of a test",
-        "description": "Creates the next version of an imported test, or of one made from a template, in which the items named stand in the places named. Everything else is as in the version before, the weight and the time of each place included. A question gives the points of the one whose place it takes; where that one declares no maximum, the answer names the place in `unchecked_places`.",
+        "description": "Creates the next version of an imported test, or of one made from a template, in which the items named stand in the places named. Everything else is as in the version before, the weight and the time of each place included. A question gives the points of the one whose place it takes; where that one declares no maximum, or one of the two does not show what one answer gives, the answer names the place in `unchecked_places`.",
         "operationId": "exchange_questions",
         "parameters": [
           {
@@ -25353,6 +25729,26 @@
           }
         }
       },
+      "AnswerPoints": {
+        "type": "object",
+        "description": "What one answer to a question gives, such as an option chosen or a gap\nfilled, from the worst to the best.",
+        "required": [
+          "least",
+          "most"
+        ],
+        "properties": {
+          "least": {
+            "type": "number",
+            "format": "double",
+            "description": "What the worst answer gives: less than 0 where it takes points away,\nand more than 0 where every answer gives some."
+          },
+          "most": {
+            "type": "number",
+            "format": "double",
+            "description": "What the best answer gives."
+          }
+        }
+      },
       "AnsweredItem": {
         "type": "object",
         "description": "An item of a result as the candidate answered it.",
@@ -26287,7 +26683,7 @@
           },
           "candidates_read": {
             "$ref": "#/components/schemas/CandidatesRead",
-            "description": "What the examination lets its candidates read once their result is\nreleased."
+            "description": "What the examination lets its candidates read once their result is\nreleased, without the solutions where its test shows none."
           },
           "closes_at": {
             "type": "string",
@@ -26579,87 +26975,6 @@
         "description": "The identifier of a candidate record.",
         "pattern": "^cnd_[0-7][0-9a-hjkmnp-tv-z]{25}$"
       },
-      "CandidateReport": {
-        "type": "object",
-        "description": "A report as its candidate downloads it, with what its document prints.",
-        "required": [
-          "number",
-          "organization_name",
-          "examination_title",
-          "name",
-          "reference",
-          "entry_number",
-          "completed_at",
-          "outcomes",
-          "issued_at",
-          "page",
-          "qr_code",
-          "statement_in_qr_code",
-          "keys"
-        ],
-        "properties": {
-          "completed_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the attempt completed."
-          },
-          "entry_number": {
-            "type": "integer",
-            "format": "int32",
-            "description": "The entry's number in its examination.",
-            "maximum": 999999,
-            "minimum": 1
-          },
-          "examination_title": {
-            "type": "string",
-            "description": "The examination's title, in the language staff write it in."
-          },
-          "issued_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the report was issued."
-          },
-          "keys": {
-            "type": "string",
-            "description": "The address of the organisation's report keys."
-          },
-          "name": {
-            "type": "string",
-            "description": "The candidate's name."
-          },
-          "number": {
-            "type": "string",
-            "description": "Its number."
-          },
-          "organization_name": {
-            "type": "string",
-            "description": "The organisation's name."
-          },
-          "outcomes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CandidateOutcome"
-            },
-            "description": "The outcomes the candidate reads of the result."
-          },
-          "page": {
-            "type": "string",
-            "description": "The address of its lookup page."
-          },
-          "qr_code": {
-            "type": "string",
-            "description": "What its QR code holds: the page's address with the signed statement\nin its fragment, or, where that is longer than a QR code holds, the\npage's address alone."
-          },
-          "reference": {
-            "type": "string",
-            "description": "The candidate's reference."
-          },
-          "statement_in_qr_code": {
-            "type": "boolean",
-            "description": "Whether the QR code holds the signed statement, which a reader then\nverifies without a connection; otherwise the report is verified on\nits page."
-          }
-        }
-      },
       "CandidateResult": {
         "type": "object",
         "description": "A result a candidate reads: the examination's title, when the attempt\ncompleted, where its result stands, and the outcomes the examination\nnames for its candidates.",
@@ -26704,7 +27019,7 @@
           },
           "report_number": {
             "type": "string",
-            "description": "The number of its score report, which\n`GET /v1/entry/reports/{report_number}` downloads, in an examination whose\nresults are issued as reports, once one is issued."
+            "description": "The number of its score report, which\n`POST /v1/entry/reports/{report_number}/document` downloads, in an\nexamination whose results are issued as reports, once one is issued."
           },
           "status": {
             "$ref": "#/components/schemas/Standing",
@@ -27313,7 +27628,7 @@
             "items": {
               "$ref": "#/components/schemas/VendorExtension"
             },
-            "description": "Each element of its document whose behaviour QTI leaves to a vendor."
+            "description": "Each element of its document whose behaviour QTI leaves to a vendor,\nand then the first in each question and section document of a test,\nor of a section document. No examination is published with one."
           }
         }
       },
@@ -27430,6 +27745,12 @@
             "$ref": "#/components/schemas/CorrectedKind",
             "description": "Whether it is an item or the test."
           },
+          "marks_out_of_range": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many responses have a score by their marks or a correction outside\nthe range that the version gives their outcome, by which a maximum\nmistyped shows. Absent where a rescoring with it would be refused.",
+            "minimum": 0
+          },
           "scoring": {
             "type": "array",
             "items": {
@@ -27502,7 +27823,7 @@
           },
           "refused": {
             "type": "string",
-            "description": "Why the outcome keeps the score it had, where the correction lies\noutside the range that a rescoring has given the outcome meanwhile."
+            "description": "Why it counts no more, where it lies outside the range that a rescoring\nhas given the outcome since."
           },
           "response": {
             "$ref": "#/components/schemas/ResponseToMarkId",
@@ -27987,6 +28308,10 @@
             "type": "string",
             "description": "The link that enters with the code by itself, whose fragment, the\ncode, reaches no server; a printed slip holds it as a QR code."
           },
+          "has_photo": {
+            "type": "boolean",
+            "description": "Whether the candidate's record holds a photo, for a request with\n`admission:write`, which reads the photo."
+          },
           "name": {
             "type": "string",
             "description": "The candidate's name, for a request with `candidates:read`."
@@ -28026,7 +28351,7 @@
           },
           "candidates_read": {
             "$ref": "#/components/schemas/CandidatesRead",
-            "description": "What the examination lets its candidates read once their result is\nreleased."
+            "description": "What the examination lets its candidates read once their result is\nreleased, without the solutions where its test shows none."
           },
           "ended": {
             "$ref": "#/components/schemas/EntryTokenEnd",
@@ -28265,6 +28590,10 @@
             "description": "Its number, drawn at random when its examination is published, by\nwhich a page that names no candidate shows it; absent in a draft.",
             "maximum": 999999,
             "minimum": 1
+          },
+          "has_photo": {
+            "type": "boolean",
+            "description": "Whether its candidate's record holds a photo, beside its access code,\nfor a request with `admission:write`, which reads the photo."
           },
           "id": {
             "$ref": "#/components/schemas/EntryId",
@@ -28794,7 +29123,7 @@
               "entries_absent": {
                 "type": "integer",
                 "format": "int64",
-                "description": "Those of them whose candidates never entered their access code, and\nare absent once it is closed: in an examination with rooms, those in\nthe rooms that `rooms` names, for a staff member who is not an\nadministrator.",
+                "description": "Those of them that are `absent`, whose candidates have not entered\ntheir access code, or made no attempt before their admission ended:\nin an examination with rooms, those in the rooms that `rooms` names,\nfor a staff member who is not an administrator.",
                 "minimum": 0
               },
               "first_released_at": {
@@ -28978,7 +29307,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "The places whose question before declares no maximum for its `SCORE`,\nso that the points of the new one could not be compared with it."
+                "description": "The places whose points could not be compared: the question before\ndeclares no maximum for its `SCORE`, or it or the new one does not show\nwhat one answer gives."
               }
             }
           }
@@ -30128,6 +30457,13 @@
           {
             "type": "object",
             "properties": {
+              "answer_points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AnswerPoints"
+                },
+                "description": "What one answer gives, such as an option chosen or a gap filled, to the\nlatest version of an item or to an item of a question set's: one range,\nor several, each once, where parts or items score otherwise; absent\nwhere that is not known, and for content of another kind."
+              },
               "points": {
                 "type": "number",
                 "format": "double",
@@ -30311,77 +30647,112 @@
         }
       },
       "LookedUpReport": {
-        "type": "object",
-        "description": "A report as anyone with its number reads it: while it is issued, the\nvalues it holds but the candidate's reference; once withdrawn, when.",
-        "required": [
-          "number",
-          "state"
-        ],
-        "properties": {
-          "completed_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the attempt completed, while it is issued."
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "It is issued, and shows the values it holds but the candidate's\nreference.",
+            "required": [
+              "number",
+              "organization_name",
+              "examination_title",
+              "name",
+              "entry_number",
+              "completed_at",
+              "outcomes",
+              "issued_at",
+              "state"
+            ],
+            "properties": {
+              "completed_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the attempt completed."
+              },
+              "entry_number": {
+                "type": "integer",
+                "format": "int32",
+                "description": "The entry's number in its examination.",
+                "maximum": 999999,
+                "minimum": 1
+              },
+              "examination_title": {
+                "type": "string",
+                "description": "The examination's title, in the language staff write it in."
+              },
+              "issued_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was issued."
+              },
+              "name": {
+                "type": "string",
+                "description": "The candidate's name."
+              },
+              "number": {
+                "type": "string",
+                "description": "Its number."
+              },
+              "organization_name": {
+                "type": "string",
+                "description": "The organisation's name."
+              },
+              "outcomes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CandidateOutcome"
+                },
+                "description": "The outcomes the candidate reads of the result."
+              },
+              "signed_again_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was signed again, after the revocation of the key that\nfirst signed it, from which a QR code printed before verifies\nonly on its lookup page."
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "issued"
+                ]
+              }
+            }
           },
-          "entry_number": {
-            "type": "integer",
-            "format": "int32",
-            "description": "The entry's number in its examination, while it is issued.",
-            "maximum": 999999,
-            "minimum": 1
-          },
-          "examination_title": {
-            "type": "string",
-            "description": "The examination's title, in the language staff write it in, while it\nis issued."
-          },
-          "issued_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When it was issued, while it is issued."
-          },
-          "name": {
-            "type": "string",
-            "description": "The candidate's name, while it is issued."
-          },
-          "number": {
-            "type": "string",
-            "description": "Its number."
-          },
-          "organization_name": {
-            "type": "string",
-            "description": "The organisation's name, while it is issued."
-          },
-          "outcomes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CandidateOutcome"
-            },
-            "description": "The outcomes the candidate reads of the result, while it is issued."
-          },
-          "signed_again_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When it was signed again, after the revocation of the key that first\nsigned it, from which a QR code printed before verifies only on its\nlookup page."
-          },
-          "state": {
-            "$ref": "#/components/schemas/ReportState",
-            "description": "Whether it is issued."
-          },
-          "withdrawn_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When it was withdrawn, once it is; a withdrawn report shows nothing\nelse."
+          {
+            "type": "object",
+            "description": "It is withdrawn, and shows nothing else.",
+            "required": [
+              "number",
+              "withdrawn_at",
+              "state"
+            ],
+            "properties": {
+              "number": {
+                "type": "string",
+                "description": "Its number."
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "withdrawn"
+                ]
+              },
+              "withdrawn_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was withdrawn."
+              }
+            }
           }
-        }
+        ],
+        "description": "A report as anyone with its number reads it."
       },
       "Mark": {
         "type": "object",
         "description": "A mark, as the API writes it.",
         "required": [
           "id",
-          "marker",
+          "marked_by",
           "values",
-          "recorded_at"
+          "marked_at"
         ],
         "properties": {
           "comment": {
@@ -30392,18 +30763,18 @@
             "$ref": "#/components/schemas/MarkId",
             "description": "Its identifier."
           },
-          "marker": {
-            "type": "string",
-            "description": "Who gave it: the identifier of a staff member or of a platform\ncredential."
-          },
-          "recorded_at": {
+          "marked_at": {
             "type": "string",
             "format": "date-time",
             "description": "When."
           },
+          "marked_by": {
+            "type": "string",
+            "description": "Who gave it: the identifier of a staff member or of a platform\ncredential."
+          },
           "refused": {
             "type": "string",
-            "description": "Why the mark counts no more, and the response awaited another, where\nits scores lie outside the range that a rescoring has given an outcome\nmeanwhile."
+            "description": "Why it counts no more, where a score that its response had, from this\nmark, another, or a correction, lies outside the range that a rescoring\nhas given the outcome since."
           },
           "values": {
             "type": "object",
@@ -30422,30 +30793,6 @@
         "type": "string",
         "description": "The identifier of a mark.",
         "pattern": "^mrk_[0-7][0-9a-hjkmnp-tv-z]{25}$"
-      },
-      "MarkToAdjudicate": {
-        "type": "object",
-        "description": "One of the two marks of a response awaiting adjudication.",
-        "required": [
-          "values"
-        ],
-        "properties": {
-          "comment": {
-            "type": "string",
-            "description": "What the marker noted, if anything."
-          },
-          "values": {
-            "type": "object",
-            "description": "The value of each outcome, by its identifier.",
-            "additionalProperties": {
-              "type": "number",
-              "format": "double"
-            },
-            "propertyNames": {
-              "type": "string"
-            }
-          }
-        }
       },
       "MarkerComment": {
         "type": "object",
@@ -30738,9 +31085,26 @@
         "description": "A request to move an entry to another examination.",
         "required": [
           "examination",
-          "reason"
+          "reason",
+          "attempt",
+          "attempt_open"
         ],
         "properties": {
+          "attempt": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AttemptId",
+                "description": "The attempt that the entry had when it was read, or `null` where it had\nnone."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attempt_open": {
+            "type": "boolean",
+            "description": "Whether that attempt was open then."
+          },
           "examination": {
             "$ref": "#/components/schemas/ExaminationId",
             "description": "The examination it is moved to, of the organisation, which is not\nclosed and has no entry of its candidate record."
@@ -30764,12 +31128,20 @@
         "description": "An entry moved, and the entry added in its place.",
         "required": [
           "withdrawn",
-          "added"
+          "added",
+          "left_out"
         ],
         "properties": {
           "added": {
             "$ref": "#/components/schemas/Entry",
             "description": "The entry added to the other examination, which has made no attempt."
+          },
+          "left_out": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeftOut"
+            },
+            "description": "What the entry withdrawn states and the test of the other examination\ndoes not take, so that the entry added does not state it; for a repeat,\nnothing."
           },
           "withdrawn": {
             "$ref": "#/components/schemas/Entry",
@@ -31024,11 +31396,10 @@
       },
       "NotRescoredReason": {
         "type": "string",
-        "description": "Why an item of a result could not be scored again: the candidate tried an adaptive item more than once, whose score builds on every try, and only the last answer is kept; the version would have shown the candidate the item otherwise, such as with another number; or a marker gave a score that the version does not allow, such as 8 points of 5.",
+        "description": "Why an item of a result could not be scored again: the candidate tried an adaptive item more than once, whose score builds on every try, and only the last answer is kept; or the version would have shown the candidate the item otherwise, such as with another number.",
         "enum": [
           "tried_more_than_once",
-          "shown_otherwise",
-          "score_out_of_range"
+          "shown_otherwise"
         ]
       },
       "NumberType": {
@@ -31059,7 +31430,7 @@
           "absent": {
             "type": "integer",
             "format": "int64",
-            "description": "Those whose candidate has not entered their access code.",
+            "description": "Those whose candidate has not entered their access code, or made no\nattempt before their admission ended.",
             "minimum": 0
           },
           "completed": {
@@ -31227,6 +31598,10 @@
             "description": "The entry's number, drawn at random when its examination is\npublished, by which a page that names no candidate shows it.",
             "maximum": 999999,
             "minimum": 1
+          },
+          "has_photo": {
+            "type": "boolean",
+            "description": "Whether its candidate's record holds a photo, while it waits, for a\nrequest with `admission:write`, which reads the photo."
           },
           "id": {
             "$ref": "#/components/schemas/EntryId",
@@ -31477,7 +31852,7 @@
           "minimum": {
             "type": "number",
             "format": "double",
-            "description": "The least value, when the item declares one."
+            "description": "The least value: the one the item declares, or 0 where it declares a\ngreatest alone."
           }
         }
       },
@@ -32275,6 +32650,13 @@
           "exchangeable"
         ],
         "properties": {
+          "answer_points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnswerPoints"
+            },
+            "description": "What one answer to it gives, such as an option chosen or a gap filled:\none range, or several, each once, where its parts score otherwise;\nabsent where that is not known."
+          },
           "exchangeable": {
             "type": "boolean",
             "description": "Whether another can take its place. One of a question set cannot be\nexchanged, since the set stands whole in its version."
@@ -32606,6 +32988,8 @@
           "cohort_scoring_in_progress",
           "no_cohort_scores",
           "results_not_released",
+          "reports_off",
+          "report_not_printable",
           "attempt_not_reviewable",
           "result_chosen",
           "choice_closed",
@@ -32619,6 +33003,7 @@
           "entry_waiting",
           "attempt_open",
           "attempt_started",
+          "attempt_changed",
           "no_open_attempt",
           "attempt_suspended",
           "attempt_not_suspended",
@@ -32658,6 +33043,7 @@
           "cat_engine_refused",
           "item_pool_mismatch",
           "too_many_entries",
+          "too_many_reports",
           "unknown_access_code",
           "start_code_wrong",
           "precondition_required",
@@ -33280,7 +33666,7 @@
         "required": [
           "id",
           "response",
-          "settled"
+          "state"
         ],
         "properties": {
           "id": {
@@ -33291,9 +33677,9 @@
             "$ref": "#/components/schemas/ResponseToMarkId",
             "description": "The response it marks."
           },
-          "settled": {
-            "type": "boolean",
-            "description": "Whether the response's marks give it its scores; one whose marks do not\nawaits another marker."
+          "state": {
+            "$ref": "#/components/schemas/ResponseState",
+            "description": "Where the response stands with it: `settling` or `settled` when its\nmarks give it its scores, and otherwise what it awaits."
           }
         }
       },
@@ -33724,6 +34110,16 @@
           "withdrawn"
         ]
       },
+      "ReportsRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReportDocumentRequest"
+          },
+          {
+            "$ref": "#/components/schemas/InRoom"
+          }
+        ]
+      },
       "RescoreExamination": {
         "oneOf": [
           {
@@ -34053,7 +34449,7 @@
           "completed_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When it completed, once it has."
+            "description": "When it completed, once it has: at the request that ended it, or, where\nits time or the end of its examination did, at that moment."
           },
           "not_rescored": {
             "type": "boolean",
@@ -34131,7 +34527,7 @@
           "completed_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the attempt completed."
+            "description": "When the attempt completed: at the request that ended it, or, where\nits time or the end of its examination did, at that moment, however\nlate the kernel came to it."
           },
           "engine_outcomes": {
             "type": "array",
@@ -34392,7 +34788,7 @@
           "revised_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When it was made."
+            "description": "When it was made: the `completion`, when the attempt completed."
           }
         }
       },
@@ -34990,6 +35386,30 @@
           "topic"
         ]
       },
+      "ShownMark": {
+        "type": "object",
+        "description": "A mark as a marker is shown it beside its response, without who gave it.",
+        "required": [
+          "values"
+        ],
+        "properties": {
+          "comment": {
+            "type": "string",
+            "description": "What the marker noted, if anything."
+          },
+          "values": {
+            "type": "object",
+            "description": "The value of each outcome, by its identifier.",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ShownStimulus": {
         "type": "object",
         "description": "A shared stimulus an item presents.",
@@ -35151,7 +35571,7 @@
             "items": {
               "$ref": "#/components/schemas/Assignment"
             },
-            "description": "The examinations, or rooms of them, they are assigned to, which an\nadministrator gives: in an examination one of whose entries has a\nroom, an invigilator or a coordinator who is not an administrator\nacts on the entries these cover alone."
+            "description": "The examinations, or rooms of them, they are assigned to, which an\nadministrator gives, or the creation of an examination: in an\nexamination one of whose entries has a room, an invigilator or a\ncoordinator who is not an administrator acts on the entries these\ncover alone."
           },
           "created_at": {
             "type": "string",
@@ -35538,7 +35958,7 @@
           "marks": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MarkToAdjudicate"
+              "$ref": "#/components/schemas/ShownMark"
             },
             "description": "When the response is taken for adjudication, its two marks, without\ntheir markers."
           },
@@ -35559,6 +35979,10 @@
             },
             "description": "The outcomes to mark."
           },
+          "refused_mark": {
+            "$ref": "#/components/schemas/ShownMark",
+            "description": "The last mark that the marker gave the response and that counts no\nmore, if there is one: a rescoring has given an outcome a range that\ndoes not hold the score, which may have been another marker's."
+          },
           "reservation_ends_at": {
             "type": [
               "string",
@@ -35569,7 +35993,7 @@
           },
           "responses": {
             "type": "object",
-            "description": "The candidate's responses, by response identifier, each in the JSON\nbinding of QTI values; a file is named by its `id`, and not by the\nname the candidate gave it, which may be their own.",
+            "description": "The candidate's responses, by response identifier, each in the JSON\nbinding of QTI values; a file is named by its `id`, and not by the\nname the candidate gave it, which may be their own. `extension` holds\nthat name's extension in lower case, when it has one of at most 10\nASCII letters and digits.",
             "additionalProperties": {
               "$ref": "#/components/schemas/QtiValue"
             },
@@ -35671,9 +36095,13 @@
           "question_count",
           "question_kinds",
           "points",
-          "wrong_costs"
+          "answer_points"
         ],
         "properties": {
+          "answer_points": {
+            "$ref": "#/components/schemas/AnswerPoints",
+            "description": "What one answer gives."
+          },
           "places": {
             "type": "array",
             "items": {
@@ -35712,11 +36140,6 @@
           "title": {
             "type": "string",
             "description": "Its title, which candidates read."
-          },
-          "wrong_costs": {
-            "type": "number",
-            "format": "double",
-            "description": "The points a wrong answer takes away."
           }
         }
       },
@@ -35867,7 +36290,8 @@
           "parts",
           "timed_units",
           "candidate_needs",
-          "device_check"
+          "device_check",
+          "shows_solutions"
         ],
         "properties": {
           "candidate_needs": {
@@ -35891,6 +36315,10 @@
               "$ref": "#/components/schemas/OutlinedPart"
             },
             "description": "Its test parts, in order."
+          },
+          "shows_solutions": {
+            "type": "boolean",
+            "description": "Whether the test lets a review show the solution of any of its\nquestions; where it does not, its candidates read none, whatever an\nexamination states."
           },
           "timed_units": {
             "type": "array",
@@ -36199,13 +36627,56 @@
           }
         }
       },
+      "UpdateAccessNeeds": {
+        "type": "object",
+        "description": "What a merge patch changes of `AccessNeeds`: a member left out stays, and `null` removes one.",
+        "properties": {
+          "active": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportNeed"
+            },
+            "description": "The supports that are on from the start, none of them among those\noffered."
+          },
+          "breaks": {
+            "type": "boolean",
+            "description": "Whether the candidate may take breaks."
+          },
+          "interface_languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The languages of the interface, as BCP 47 tags, the first the player\nhas being the one it shows.",
+            "maxItems": 20
+          },
+          "more_time": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpdateMoreTime",
+                "description": "The additional testing time, absent for none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "offered": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupportNeed"
+            },
+            "description": "The supports the candidate may turn on."
+          }
+        }
+      },
       "UpdateCandidateRecord": {
         "type": "object",
         "description": "A change to a candidate record, as a JSON merge patch.",
         "properties": {
           "access_needs": {
-            "$ref": "#/components/schemas/AccessNeeds",
-            "description": "The access needs from now on, whole, which are written into the PNP\ndocument; not beside a `pnp_document`."
+            "$ref": "#/components/schemas/UpdateAccessNeeds",
+            "description": "The access needs that change, which are written into the PNP\ndocument; not beside a `pnp_document`. A `more_time` of another\n`kind` takes the place of the one held."
           },
           "name": {
             "type": "string",
@@ -36243,6 +36714,46 @@
           }
         }
       },
+      "UpdateCut": {
+        "type": "object",
+        "description": "What a merge patch changes of `Cut`: a member left out stays, and `null` removes one.",
+        "properties": {
+          "eligible": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "A test outcome of single cardinality and base type `boolean` that a\nresult holds true to be within the cut.",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string",
+            "description": "The rule of the testing programme the cut applies, 1 to 200\ncharacters, none a control character.",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "multiple": {
+            "type": "number",
+            "format": "double",
+            "description": "The multiple of the places that passes, from 1 to 100 with at most 2\ndecimals.",
+            "multipleOf": 0.01,
+            "maximum": 100,
+            "minimum": 1
+          },
+          "places": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The places of the stage, from 1 to 1,000,000.",
+            "maximum": 1000000,
+            "minimum": 1
+          }
+        }
+      },
       "UpdateEntry": {
         "type": "object",
         "description": "A change to an entry, as a JSON merge patch.",
@@ -36252,16 +36763,18 @@
               "object",
               "null"
             ],
-            "description": "The whole seconds the entry's attempt adds to each timed unit of the test it names, by the unit's identifier, in place of what its candidate's PNP document adds there, up to 100 units of 0 to 4,294,967,295 seconds; `null` for none. It changes only while no attempt of the entry has started or is being started.",
+            "description": "A merge patch of the whole seconds the entry's attempt adds to each timed unit of the test it names, by the unit's identifier, in place of what its candidate's PNP document adds there: 0 to 4,294,967,295 seconds set a unit's, and `null` removes them, or, in place of the object, those of every unit; up to 100 units in all. It changes only while no attempt of the entry has started or is being started.",
             "additionalProperties": {
-              "type": "integer",
+              "type": [
+                "integer",
+                "null"
+              ],
               "maximum": 4294967295,
               "minimum": 0
             },
             "propertyNames": {
               "type": "string"
-            },
-            "maxProperties": 100
+            }
           },
           "context_values": {
             "type": [
@@ -36430,7 +36943,7 @@
           "rank": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Rank",
+                "$ref": "#/components/schemas/UpdateRank",
                 "description": "How it ranks its entries, or `null` for no rank, until the first\nrelease."
               },
               {
@@ -36546,6 +37059,60 @@
           }
         }
       },
+      "UpdateMoreTime": {
+        "type": "object",
+        "description": "What a merge patch changes of `MoreTime`: a member left out stays, and `null` removes one.",
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "multiplier"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "minutes"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "unlimited"
+                ]
+              }
+            ]
+          },
+          "minutes": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int32",
+                "description": "How many.",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "multiplier": {
+            "oneOf": [
+              {
+                "type": "number",
+                "format": "double",
+                "description": "By how much, from 1.",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "UpdateOrganization": {
         "type": "object",
         "description": "A change to the organisation, as a JSON merge patch.",
@@ -36589,15 +37156,44 @@
           }
         }
       },
+      "UpdateRank": {
+        "type": "object",
+        "description": "What a merge patch changes of `Rank`: a member left out stays, and `null` removes one.",
+        "properties": {
+          "cut": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UpdateCut",
+                "description": "The cut that passes a multiple of the places to the next stage, if\nthe rank states one."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 1024,
+              "minLength": 1
+            },
+            "description": "The test outcomes of single cardinality and base type `integer` or\n`float` that the test version declares, 1 to 5, in the order they\nare compared, each later one breaking the ties of those before.",
+            "maxItems": 5,
+            "minItems": 1
+          },
+          "shown_to_candidates": {
+            "type": "boolean",
+            "description": "Whether its candidates read their rank with their result, before the\nclose as the rank so far; false where they read `nothing`."
+          }
+        }
+      },
       "UpdateStaffMember": {
         "type": "object",
         "description": "A change to a staff member, as a JSON merge patch: each member given\nreplaces theirs.",
         "properties": {
           "assignments": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": "array",
             "items": {
               "$ref": "#/components/schemas/Assignment"
             },
@@ -36605,27 +37201,18 @@
             "maxItems": 1000
           },
           "display_name": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "description": "Their display name, of 1 to 200 characters; kept when omitted.",
             "maxLength": 200,
             "minLength": 1
           },
           "email_address": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "description": "The email address they sign in with, of at most 254 characters,\nunique among the installation's staff members without regard to\ncase; kept when omitted.",
             "maxLength": 254
           },
           "roles": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": "array",
             "items": {
               "$ref": "#/components/schemas/Role"
             },
@@ -36637,7 +37224,7 @@
       },
       "VendorExtension": {
         "type": "object",
-        "description": "An element of a content version's document whose behaviour QTI leaves\nto a vendor.",
+        "description": "An element of a document whose behaviour QTI leaves to a vendor.",
         "required": [
           "kind",
           "line",
@@ -36657,8 +37244,12 @@
           "line": {
             "type": "integer",
             "format": "int32",
-            "description": "The line it is at, counted from 1.",
+            "description": "The line it is at in that document, counted from 1.",
             "minimum": 0
+          },
+          "title": {
+            "type": "string",
+            "description": "The title of the question or section document that holds it; absent\nwhere the version's own document does."
           }
         }
       },

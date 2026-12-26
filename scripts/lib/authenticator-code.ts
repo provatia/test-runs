@@ -13,11 +13,12 @@ import {
   stepAt,
 } from "../../tools/platform-testing/src/authenticator.ts";
 
-const [key, option] = process.argv.slice(2);
-if (key === undefined || key === "") {
-  throw new Error(
-    "usage: node scripts/lib/authenticator-code.ts <key in Base32> [--next]",
+const [key = "", option] = process.argv.slice(2);
+if (key === "") {
+  console.error(
+    "Usage: node scripts/lib/authenticator-code.ts <key in Base32> [--next]",
   );
+  process.exit(2);
 }
 const step = stepAt(Date.now());
 const code =

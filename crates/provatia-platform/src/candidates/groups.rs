@@ -807,3 +807,14 @@ async fn found(transaction: &mut PgConnection, group: GroupId) -> Result<Group, 
 fn not_found(group: GroupId) -> ApiError {
     ApiError::not_found(format!("no group is {group}"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_has_at_most_200_characters() {
+        assert!("é".repeat(200).parse::<GroupName>().is_ok());
+        assert!("é".repeat(201).parse::<GroupName>().is_err());
+    }
+}

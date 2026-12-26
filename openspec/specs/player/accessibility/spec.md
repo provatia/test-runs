@@ -24,6 +24,14 @@ The player SHALL make every standard interaction and every control of its own op
 - **WHEN** a screen reader user moves to a choice in a choice interaction
 - **THEN** the choice's content, its position in the set, and whether it is selected are announced
 
+#### Scenario: Cell of a table reached by a screen reader user
+- **WHEN** a screen reader user moves by Tab to the row of "Mars has rings" in a table of statements, and by an arrow key from "True" to "False"
+- **THEN** they hear the statement as the name of a group, "False" as that of a radio button of two, and that it is chosen, and the next Tab leads to the next row
+
+#### Scenario: Arrow keys from right to left
+- **WHEN** a candidate presses the left arrow key on the first of the radio buttons of a match interaction in Arabic
+- **THEN** the focus is on the one to its left, the second
+
 #### Scenario: Choices that differ by a formula
 - **WHEN** a screen reader user moves through the choices "x = √2 cm" and "x = √5 cm", whose roots are MathML, and 10<sup>2</sup>
 - **THEN** they are announced as "x = √2 cm", "x = √5 cm", and "10²", and each root can be walked through where it stands
@@ -39,6 +47,37 @@ The player SHALL make every standard interaction and every control of its own op
 #### Scenario: Question after a highlight taken off by the keyboard
 - **WHEN** a candidate takes off the highlight of "two moons" by the keyboard, and then presses Tab on the control before the question
 - **THEN** the focus is on the first control of the question, as the highlight of "Mars" before those words
+
+#### Scenario: Ring of a hotspot at the edge of a picture
+- **WHEN** a candidate reaches by the keyboard a hotspot as large as its picture, of which a stylesheet of the content shows the middle, by `object-fit: cover`, in a box that is wider
+- **THEN** the ring around the hotspot shows past the edges that the picture has in common with its box, and nothing of it lies over the text above
+
+### Requirement: Letters of the other alphabets of mathematics
+In content in English or Indonesian, the name of a control, a message, and read-aloud SHALL call a letter of a bold, script, fraktur, or double-struck alphabet of mathematics by its alphabet, as "bold v" or "v tebal", so that the 𝐯 of a vector is told from its length v.
+
+#### Scenario: Choices that differ by the alphabet of a letter
+- **WHEN** a screen reader user moves through the choices v and 𝐯, a formula whose `mathvariant` is `bold`, in English and then in Indonesian, or through both in the list of an inline choice
+- **THEN** they are announced as "v" and "bold v", and as "v" and "v tebal"
+
+#### Scenario: Letter of another alphabet put on a picture
+- **WHEN** a screen reader user has placed the choices v and 𝐯 of a graphic gap match interaction, in English, on two hotspots, and takes the second out
+- **THEN** the hotspots, which show "v" and "𝐯", are announced with "v" and "bold v", and the message says that "bold v" is taken out
+
+#### Scenario: Final answer that differs by the alphabet of a letter
+- **WHEN** a candidate chooses 𝐯 beside v, in English, in an item whose first option chosen is its final answer
+- **THEN** the control that confirms it is named "Confirm “bold v” as your final answer"
+
+#### Scenario: Letter of another alphabet read aloud
+- **WHEN** a candidate has the text "the speed 𝐯, of length v" read aloud, in English and in Indonesian
+- **THEN** speech synthesis receives "bold v" and "v", and "v tebal" and "v"
+
+#### Scenario: Options that differ by the alphabet of a letter read aloud
+- **WHEN** a candidate has an inline choice of v and 𝐯 read aloud, in English and in Indonesian
+- **THEN** the player speaks "v, bold v", and "v, v tebal"
+
+#### Scenario: Superscript of another alphabet read aloud
+- **WHEN** a candidate has x<sup>𝐧</sup> read aloud in an English text
+- **THEN** the player speaks "x to the power of bold n", without brackets
 
 ### Requirement: A key pressed twice
 Where the player itself moves the focus to a control that a second press would undo, remove, or answer with, as to the next pair once one is undone, a masked choice once revealed, or the panel of a highlight, or back to what opened a dialog, it SHALL leave out Enter and the space bar there for 0.5 seconds, and while one is held down since before. Any other key pressed SHALL end that. Any other control, as one that moves a choice up, or a highlight just made, SHALL take each press.
@@ -129,11 +168,15 @@ Where an item holds several gaps, typed or chosen from a list, the player SHALL 
 - **THEN** it is announced as "Answer 2 of 4", or "Jawaban 2 dari 4" where the player's language is Indonesian
 
 ### Requirement: Question with a background of its own
-Where a stylesheet of the content gives a question a background and a colour of text, the player SHALL keep the text of its controls and messages at a contrast of at least 4.5:1 with what lies beneath it, in every variant of the theme (WCAG 2.2 success criterion 1.4.3), and that of an unavailable control at one of at least 3:1.
+Where a stylesheet of the content gives a question a background and a colour of text, the player SHALL keep the text of its controls and messages at a contrast of at least 4.5:1 with what lies beneath it, in every variant of the theme (WCAG 2.2 success criterion 1.4.3), and that of an unavailable control at one of at least 3:1. It SHALL keep the ring around what the keyboard is on at a contrast of at least 3:1 with a band that lies beside it, whatever the background (success criterion 1.4.11).
 
 #### Scenario: Question on a dark background
 - **WHEN** a stylesheet of the content shows a question in white on `#0A0C20`, and a candidate has selected a hottext, put a word in a gap, and chosen fewer answers than the question asks for
 - **THEN** in the light, the dark, and the high-contrast variant, "Clear my answer", the message, the hottext, and the word in the gap each have a contrast of at least 4.5:1 with what lies beneath them
+
+#### Scenario: Ring of the focus on a background of the content
+- **WHEN** a candidate goes with the keyboard through every control of a question of each interaction, some of whose choices are selected, on `#0A0C20` that its stylesheet gives it
+- **THEN** in the light, the dark, and the high-contrast variant, the ring around each has a contrast of at least 3:1 with the band that it lies on
 
 ### Requirement: Forced colours
 Where the candidate's system replaces the colours of a page with its own, the player SHALL still show which choice or control is selected and which is unavailable, and SHALL keep the text of each legible.
@@ -141,6 +184,10 @@ Where the candidate's system replaces the colours of a page with its own, the pl
 #### Scenario: Selection in forced colours
 - **WHEN** the system forces its colours and a candidate has selected a choice, paired a source with a target of a match interaction, or picked a choice to pair or to put in a gap
 - **THEN** it stands apart from the others, and its text, also where the content gives it a colour, has a contrast of at least 4.5:1 with what the browser paints behind it
+
+#### Scenario: Chosen cell in forced colours
+- **WHEN** the system forces its colours and a candidate presses the corner of a cell of a table of statements whose checkbox is chosen
+- **THEN** that match is undone, as a press on the checkbox undoes it
 
 #### Scenario: Display in forced colours
 - **WHEN** the system forces its colours and a candidate whose PNP document offers `text-appearance` opens "Display"
@@ -472,6 +519,10 @@ Read-aloud SHALL read what is shown in reading order and in its language, each b
 - **WHEN** a candidate has an order interaction of the choices "Mars" and "Venus" read aloud
 - **THEN** speech synthesis receives "Mars" and then "Venus", and not one text made of both
 
+#### Scenario: Table of statements read aloud
+- **WHEN** a candidate has a table read aloud whose headings are "True" and "False", also where the content hides them, and whose statements are "Mars has two moons" and "Mars has rings"
+- **THEN** speech synthesis receives "True", "False", "Mars has two moons", and "Mars has rings", each once
+
 #### Scenario: Alternative text read aloud
 - **WHEN** a candidate has the fraction one half, whose `alttext` is "one half", and "TPA", whose `aria-label` is "T, P, A", read aloud
 - **THEN** speech synthesis receives "one half" and "T, P, A", and neither the numbers of the fraction nor "TPA"
@@ -487,6 +538,10 @@ Read-aloud SHALL read what is shown in reading order and in its language, each b
 #### Scenario: Formulas read aloud
 - **WHEN** a candidate has 10<sup>2</sup>, H<sub>2</sub>O, and in MathML the fraction ½, the root of a+b, and the interval [0,1) read aloud in an English and in an Indonesian text
 - **THEN** speech synthesis receives "10 to the power of 2", "H 2 O", "1 over 2", "the square root of open bracket a+b close bracket", and "open square bracket 0,1 close bracket", and then "10 pangkat 2", "H 2 O", "1 per 2", "akar kuadrat dari buka kurung a+b tutup kurung", and "buka kurung siku 0,1 tutup kurung"
+
+#### Scenario: Superscript in a language of its own read aloud
+- **WHEN** a candidate has 10<sup>2</sup> m of an Indonesian text, whose superscript declares `xml:lang="en"`, read aloud
+- **THEN** speech synthesis receives "10" in Indonesian, "to the power of 2" in English, and "m" in Indonesian
 
 #### Scenario: Options that are powers read aloud
 - **WHEN** a candidate has an inline choice of 10<sup>2</sup> and 10<sup>4</sup> read aloud in an English text

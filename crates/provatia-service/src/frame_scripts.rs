@@ -4,7 +4,7 @@
 //! that shows them allows: the frame is a `srcdoc` document, which keeps
 //! the policy of the page around it as well as its own.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use reqwest::Url;
 use thiserror::Error;
@@ -30,11 +30,17 @@ impl FrameScriptHashes {
 ///
 /// # Errors
 ///
-/// Returns why the file cannot be read, or that it holds anything but an
-/// array of SHA-256 hash sources.
-pub async fn read(directory: &Path) -> Result<FrameScriptHashes, FrameScriptsError> {
-    let file = tokio::fs::read(directory.join(FILE)).await?;
-    let sources: Vec<String> = serde_json::from_slice(&file)?;
+/// Returns the file, and why it cannot be read, or that it holds anything but
+/// an array of SHA-256 hash sources.
+pub async fn read(directory: &Path) -> Result<FrameScriptHashes, FrameScriptsFailure> {
+    let file = directory.join(FILE);
+    let read = parse(tokio::fs::read(&file).await);
+    read.map_err(|error| FrameScriptsFailure { file, error })
+}
+
+/// The hash sources that the file `read` holds.
+fn parse(read: std::io::Result<Vec<u8>>) -> Result<FrameScriptHashes, FrameScriptsError> {
+    let sources: Vec<String> = serde_json::from_slice(&read?)?;
     if sources.is_empty() || !sources.iter().all(|source| is_sha256_source(source)) {
         return Err(FrameScriptsError::NotHashes);
     }
@@ -59,18 +65,26 @@ pub fn asset_route(kernel: &Url) -> String {
     route.as_str().replace(';', "%3B").replace(',', "%2C")
 }
 
-/// The hash sources of a bundle, its `frame-script-hashes.json`, cannot be
-/// read.
+/// The file of a bundle that its hash sources cannot be taken from, and why.
+#[derive(Debug, Error)]
+#[error("{}, which pnpm build writes, cannot be used", file.display())]
+pub struct FrameScriptsFailure {
+    file: PathBuf,
+    #[source]
+    error: FrameScriptsError,
+}
+
+/// Why no hash sources can be taken from the file of a bundle.
 #[derive(Debug, Error)]
 pub enum FrameScriptsError {
     /// A read of the file failed.
-    #[error("the bundle's {} cannot be read", FILE)]
+    #[error("it cannot be read")]
     Read(#[from] std::io::Error),
     /// No JSON array of strings.
-    #[error("the bundle's {} is no JSON array of strings", FILE)]
+    #[error("it is no JSON array of strings")]
     Json(#[from] serde_json::Error),
     /// An empty array, or a string in it that is no SHA-256 hash source.
-    #[error("the bundle's {} holds no list of SHA-256 hash sources", FILE)]
+    #[error("it holds no list of SHA-256 hash sources")]
     NotHashes,
 }
 

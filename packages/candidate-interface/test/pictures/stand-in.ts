@@ -16,7 +16,6 @@ import type {
 import type {
   AttemptAccess,
   CandidateEntry,
-  CandidateReport,
   CandidateResult,
   CandidateResults,
   EndedEntryToken,
@@ -144,36 +143,21 @@ export const PRACTISED = read([RESULT], {
   rank_given_at: "2027-03-31T16:59:00Z",
 });
 
-/** The score report of {@link RESULT}. */
-export const REPORT: CandidateReport = {
+/** The score report of {@link RESULT}, as anyone looks it up. */
+export const REPORT = {
   number: "7K3M9QX2T4HW8RNC",
+  state: "issued",
   organization_name: "Example School",
   examination_title: "Physics, first sitting",
   name: "Ani Wulandari",
-  reference: "2027-0041",
   entry_number: ON_BOARD.entry_number,
   completed_at: RESULT.completed_at,
   outcomes: OUTCOMES,
   issued_at: "2027-01-12T01:00:00Z",
-  page: "https://school.example/reports/7K3M9QX2T4HW8RNC",
-  qr_code:
-    "https://school.example/reports/7K3M9QX2T4HW8RNC#eyJhbGciOiJFZERTQSJ9.e30.c2lnbmF0dXJl",
-  statement_in_qr_code: true,
-  keys: "https://school.example/v1/report-keys",
-};
+} satisfies LookedUpReport;
 
-/** That report as anyone looks it up. */
-export const LOOKED_UP: LookedUpReport = {
-  number: REPORT.number,
-  state: "issued",
-  organization_name: REPORT.organization_name,
-  examination_title: REPORT.examination_title,
-  name: REPORT.name,
-  entry_number: REPORT.entry_number,
-  completed_at: REPORT.completed_at,
-  outcomes: REPORT.outcomes,
-  issued_at: REPORT.issued_at,
-};
+/** The request of the document of that report. */
+export const REPORT_DOCUMENT = `POST /v1/entry/reports/${REPORT.number}/document`;
 
 /**
  * A score board with a page of `rows` rows, of which the last

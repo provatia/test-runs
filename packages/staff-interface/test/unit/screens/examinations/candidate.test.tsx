@@ -74,17 +74,21 @@ function candidateShown(
   }: {
     readonly says?: Partial<ExaminationInFull>;
     readonly scopes?: readonly Scope[];
-    readonly answer?: (path: string, body?: string) => unknown;
+    readonly answer?: (
+      path: string,
+      body: string | undefined,
+      headers: Headers,
+    ) => unknown;
   } = {},
 ) {
   const entry: Entry = { ...ANI, ...held };
   const sent: (readonly [path: string, body: unknown])[] = [];
-  answerRequests((path, body) => {
+  answerRequests((path, body, headers) => {
     if (body !== undefined) {
       sent.push([path.replace(ENTRIES, ""), JSON.parse(body)]);
     }
     return (
-      answer?.(path, body) ??
+      answer?.(path, body, headers) ??
       (path.startsWith("/v1/tests/")
         ? {
             timed_units: [
@@ -136,6 +140,108 @@ test("the score, the parts, and the room of a candidate are saved with one press
   await expect
     .poll(() => sent.slice(2))
     .toEqual([["/Ani/outcomes/SKD", { value: 412.5 }]]);
+});
+
+/** Two scores that a test needs from elsewhere. */
+const TWO_SCORES: Partial<ExaminationInFull> = {
+  candidate_needs: {
+    scores: ["SKD", "SKB"].map((identifier) => ({
+      identifier,
+      number_type: "integer",
+    })),
+    parts: [],
+  },
+};
+
+/**
+ * The screen of Ani, whose entry holds the scores `outcomes`, on a platform
+ * that refuses one given on what the entry no longer holds. `change` gives
+ * scores as a colleague does, and `onGiven` learns of each that is taken.
+ */
+function scoresShown(
+  outcomes: Record<string, number>,
+  says: Partial<ExaminationInFull> = {},
+  onGiven: () => void = () => undefined,
+) {
+  let held = outcomes;
+  const change = (given: Record<string, number>) => {
+    held = { ...held, ...given };
+  };
+  const { host } = candidateShown(
+    {},
+    {
+      says,
+      answer: (path, body, headers) => {
+        const [entry, outcome] = path.split("/outcomes/");
+        if (entry !== `${ENTRIES}/Ani`) {
+          return undefined;
+        }
+        const tag = `"${Object.values(held).join()}"`;
+        if (outcome === undefined || body === undefined) {
+          const read = { ...ANI, outcomes: held };
+          return Response.json(read, { headers: { ETag: tag } });
+        }
+        if (headers.get("if-match") !== tag) {
+          return refused(412, "precondition_failed");
+        }
+        const { value } = JSON.parse(body) as { readonly value: number };
+        change({ [outcome]: value });
+        const answer = { ...ANI, outcomes: held };
+        onGiven();
+        return answer;
+      },
+    },
+  );
+  return { host, change, held: () => held };
+}
+
+/** platform/staff-interface/actions#Score from elsewhere changed by two people */
+test("a score entered over the one a colleague gave stays in its field, which says what theirs is, and is given at the next press", async () => {
+  const { host, change, held } = scoresShown({ SKD: 350 });
+  const save = await shownButton(host, ENGLISH.save);
+  const score = page.getByLabelText("Nilai SKD");
+  await score.fill("355");
+  change({ SKD: 450 });
+  press(save);
+  await expect.element(score).toHaveAttribute("aria-invalid", "true");
+  expect(host.textContent).toContain(ENGLISH.changedMeanwhile("450"));
+  expect(host.textContent).toContain(ENGLISH.problems.precondition_failed);
+  await expect.element(score).toHaveValue("355");
+  expect(held()).toEqual({ SKD: 450 });
+
+  settle();
+  press(save);
+  await expect.poll(held).toEqual({ SKD: 355 });
+  await expect.element(score).not.toHaveAttribute("aria-invalid");
+});
+
+test("two scores of a candidate are given with one press, each on what the one before left", async () => {
+  const { host, held } = scoresShown({ SKD: 350, SKB: 60 }, TWO_SCORES);
+  const save = await shownButton(host, ENGLISH.save);
+  await page.getByLabelText("SKD").fill("355");
+  await page.getByLabelText("SKB").fill("61");
+  press(save);
+  await expect.poll(held).toEqual({ SKD: 355, SKB: 61 });
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.contextSaved("Ani"));
+});
+
+test("a score that a colleague gives between two of one press is not replaced unseen", async () => {
+  const { host, change, held } = scoresShown(
+    { SKD: 350, SKB: 60 },
+    TWO_SCORES,
+    () => change({ SKB: 80 }),
+  );
+  const save = await shownButton(host, ENGLISH.save);
+  await page.getByLabelText("SKD").fill("355");
+  const second = page.getByLabelText("SKB");
+  await second.fill("61");
+  press(save);
+  await expect.element(second).toHaveAttribute("aria-invalid", "true");
+  expect(host.textContent).toContain(ENGLISH.changedMeanwhile("80"));
+  expect(held()).toEqual({ SKD: 355, SKB: 80 });
+  expect(host.textContent).not.toContain(WORDS.contextSaved("Ani"));
 });
 
 /** platform/staff-interface/examinations#Room of a candidate */
@@ -341,6 +447,19 @@ test("a candidate is given time of their own for what has a time limit, which is
   await expect
     .poll(() => sent)
     .toEqual([["/Ani", { additional_seconds: { P1: 450 } }]]);
+});
+
+test("the time of one part is taken back with null, and that of another left out", async () => {
+  const { host, sent } = candidateShown({
+    additional_seconds: { P1: 450, P2: 300 },
+  });
+  const save = await shownButton(host, ENGLISH.save);
+  await userEvent.click(host.querySelector("summary") ?? host);
+  await page.getByLabelText(WORDS.additionalTimeOf("Moons")).fill("");
+  press(save);
+  await expect
+    .poll(() => sent)
+    .toEqual([["/Ani", { additional_seconds: { P1: null } }]]);
 });
 
 /** platform/staff-interface/examinations#One time limit for the whole test */

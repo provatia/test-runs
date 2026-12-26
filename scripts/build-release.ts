@@ -18,8 +18,10 @@
  * - `SHA256SUMS`, the checksum of every other file.
  *
  * Fails before building anything if the crates and packages do not all carry
- * the same version, or if the host's target is not one of the targets
- * `deny.toml` lists. `docs/releasing.md` describes the release process.
+ * the same version, if the host's target is not one of the targets
+ * `deny.toml` lists, or while another build is at work in the checkout. The
+ * artefacts are written beside those of an earlier build, which stay until
+ * the new ones are complete. `docs/releasing.md` describes the release process.
  *
  * Usage: `node scripts/build-release.ts`
  */
@@ -30,10 +32,12 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 import { billOfMaterials } from "./lib/bill-of-materials.ts";
 import { outputOf, read, repositoryFiles, ROOT } from "./lib/workspace.ts";
@@ -90,10 +94,32 @@ function dockerPlatform(): string {
   ]).trim();
 }
 
+/**
+ * Keeps every other build out of this checkout until the lock it returns is
+ * closed, since each empties what another reads: the directories below, and
+ * those that Vite writes in `packages/`. It is the lock of a SQLite database,
+ * which the system gives up with the process, however that ends.
+ */
+function lockCheckout(): DatabaseSync {
+  mkdirSync(join(ROOT, "target"), { recursive: true });
+  const lock = new DatabaseSync(join(ROOT, "target", "release-build.lock"));
+  try {
+    lock.exec("BEGIN EXCLUSIVE");
+  } catch (error) {
+    throw new Error(
+      "another release build is at work in this checkout: wait until it has ended",
+      { cause: error },
+    );
+  }
+  return lock;
+}
+
 const version = sharedVersion();
 const target = hostTarget();
 const platform = dockerPlatform();
-const output = join(ROOT, "target", "release-artifacts", version);
+const lock = lockCheckout();
+const finished = join(ROOT, "target", "release-artifacts", version);
+const output = `${finished}.partial`;
 rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
 
@@ -184,7 +210,10 @@ const checksums = artifacts.map((file) => {
   return `${digest}  ${file}\n`;
 });
 writeFileSync(join(output, "SHA256SUMS"), checksums.join(""));
-console.log(`Release artefacts of ${version} in ${output}:`);
+rmSync(finished, { recursive: true, force: true });
+renameSync(output, finished);
+lock.close();
+console.log(`Release artefacts of ${version} in ${finished}:`);
 for (const file of [...artifacts, "SHA256SUMS"]) {
   console.log(`  ${file}`);
 }

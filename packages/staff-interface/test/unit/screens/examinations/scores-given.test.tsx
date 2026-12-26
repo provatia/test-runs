@@ -2,10 +2,11 @@ import type {
   ResultOfOneAttempt,
   TakenResponse,
 } from "@provatia/platform-client";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { MarkForm } from "../../../../src/screens/examinations/marking/mark-form.tsx";
 import { CorrectionScreen } from "../../../../src/screens/examinations/results/correction.tsx";
@@ -14,6 +15,9 @@ import {
   answerRequests,
   drawn,
   heldAnswer,
+  press,
+  refused,
+  settle,
   showScreen,
 } from "../../../support.tsx";
 
@@ -43,6 +47,7 @@ function resultWith(range: object, released?: string) {
     engine_outcomes: [
       { identifier: "SCORE", number_type: "float", awaited: true, ...range },
     ],
+    revisions: [],
   } as unknown as ResultOfOneAttempt;
 }
 
@@ -106,6 +111,7 @@ function engineForm(range: object, released?: string): ReactNode {
   return (
     <AwaitedScores
       result={resultWith(range, released)}
+      read={{ tag: '"1"', renew: () => Promise.resolve() }}
       needed={[]}
       scopes={["results:write"]}
       onGiven={() => undefined}
@@ -181,9 +187,9 @@ test.each([
             marks: [
               {
                 id: "mrk_1",
-                marker: "stf_1",
+                marked_by: "stf_1",
                 values: given,
-                recorded_at: "2027-02-01T09:00:00Z",
+                marked_at: "2027-02-01T09:00:00Z",
               },
             ],
           }
@@ -233,3 +239,164 @@ test.for([
     expect(bodies).toHaveLength(1);
   },
 );
+
+/** The button of `host` that gives what its form holds. */
+function submitOf(host: HTMLElement): HTMLElement {
+  const submit = host.querySelector<HTMLElement>("[type=submit]");
+  if (submit === null) {
+    throw new Error("the form has no button");
+  }
+  return submit;
+}
+
+/** platform/staff-interface/results#Score corrected by two people */
+test("a correction made after a colleague's says who made theirs, to what, and why, and is made at the next press", async () => {
+  const corrections = [
+    {
+      id: "cor_1",
+      outcome: "SCORE",
+      value: 2,
+      reason: "Added up again",
+      corrected_by: "stf_dewi",
+      corrected_at: "2027-02-02T08:00:00Z",
+    },
+  ];
+  const correct = (value: number, reason: string, by: string) => {
+    const id = `cor_${String(corrections.length + 1)}`;
+    const at = "2027-02-03T08:00:00Z";
+    corrections.push({
+      ...{ id, outcome: "SCORE", value, reason },
+      ...{ corrected_by: by, corrected_at: at },
+    });
+  };
+  answerRequests((path, body, headers) => {
+    const tag = `"${String(corrections.length)}"`;
+    if (body !== undefined) {
+      if (headers.get("if-match") !== tag) {
+        return refused(412, "precondition_failed");
+      }
+      const { value, reason } = JSON.parse(body) as {
+        readonly value: number;
+        readonly reason: string;
+      };
+      correct(value, reason, "stf_ani");
+      return corrections.at(-1);
+    }
+    return path.endsWith("/marks")
+      ? Response.json(
+          {
+            ...MARKS,
+            marks: [
+              {
+                id: "mrk_1",
+                marked_by: "stf_budi",
+                values: { SCORE: 3 },
+                marked_at: "2027-02-01T09:00:00Z",
+              },
+            ],
+            corrections,
+          },
+          { headers: { ETag: tag } },
+        )
+      : path.includes("/items/")
+        ? {
+            key: "q1",
+            title: "Essay",
+            outcomes: [
+              {
+                identifier: "SCORE",
+                value: { base: { float: corrections.at(-1)?.value } },
+              },
+            ],
+            stimuli: [],
+            markup: "",
+          }
+        : path.endsWith("/result")
+          ? resultWith({})
+          : { data: [] };
+  });
+  const { host } = showScreen(
+    <CorrectionScreen examination="exm_1" attempt="att_1" response="rsp_1" />,
+  );
+  const field = () => host.querySelector<HTMLInputElement>("[name=value]");
+  await expect.poll(field).not.toBeNull();
+  await userEvent.fill(field() ?? host, "5");
+  await userEvent.fill(host.querySelector("textarea") ?? host, "Read again");
+  correct(4, "Appeal 2027-014 upheld", "stf_citra");
+  press(submitOf(host));
+
+  const { changedFirst } = EXAMINATIONS.results;
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBe(
+      changedFirst(ENGLISH.actors.colleague, "4", "Appeal 2027-014 upheld"),
+    );
+  expect(host.textContent).toContain("Score: 4");
+  expect(field()?.value).toBe("5");
+  expect(corrections).toHaveLength(2);
+
+  settle();
+  press(submitOf(host));
+  await expect
+    .poll(() => corrections.at(-1))
+    .toMatchObject({ value: 5, reason: "Read again" });
+});
+
+/** platform/staff-interface/results#Ability given by two people */
+test("a score that a colleague gave first keeps its form, which says what theirs is, and is given at the next press", async () => {
+  const given: number[] = [];
+  answerRequests((_, body, headers) => {
+    if (body === undefined) {
+      return { data: [] };
+    }
+    if (headers.get("if-match") !== `"${String(given.length)}"`) {
+      return refused(412, "precondition_failed");
+    }
+    given.push((JSON.parse(body) as { readonly value: number }).value);
+    return {};
+  });
+  /** The result as the screen last read it. */
+  function Awaited(): ReactNode {
+    const [count, setCount] = useState(0);
+    const renew = () => {
+      setCount(given.length);
+      return Promise.resolve();
+    };
+    const result = resultWith({ maximum: 4, awaited: count === 0 });
+    const revisions = given.slice(0, count).map((float, place) => ({
+      number: place + 1,
+      kind: "outcome_given",
+      revised_at: "2027-02-03T08:00:00Z",
+      given: [{ identifier: "SCORE", after: { base: { float } } }],
+      changed: [],
+      annulled: [],
+      given_by: "stf_citra",
+    }));
+    return (
+      <AwaitedScores
+        result={{ ...result, revisions } as ResultOfOneAttempt}
+        read={{ tag: `"${String(count)}"`, renew }}
+        needed={[]}
+        scopes={["results:write"]}
+        onGiven={() => void renew()}
+      />
+    );
+  }
+  const { host } = showScreen(<Awaited />);
+  const field = () => host.querySelector<HTMLInputElement>("[name=SCORE]");
+  await userEvent.fill(field() ?? host, "0.9");
+  given.push(0.7);
+  press(submitOf(host));
+
+  const { changedFirst } = EXAMINATIONS.results;
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBe(changedFirst(ENGLISH.actors.colleague, "0.7"));
+  expect(field()?.value).toBe("0.9");
+  expect(given).toEqual([0.7]);
+
+  settle();
+  press(submitOf(host));
+  await expect.poll(() => given).toEqual([0.7, 0.9]);
+  await expect.poll(field).toBeNull();
+});

@@ -31,7 +31,7 @@ use crate::examinations::{self, CandidatesRead, Examination, ExaminationQuery, E
 use crate::id::{AttemptId, CandidateRecordId, EntryId, ExaminationId};
 use crate::invigilation::entry_record::{self, EntryRecord};
 use crate::records::{self, AuditQuery, AuditRecord, RecordedAudit};
-use crate::results::endpoints::{self as results, ResultOfOneAttempt};
+use crate::results::of_attempt::{self as results, ResultOfOneAttempt};
 use crate::results::ranks::Placed;
 use crate::results::rescoring_changes;
 use crate::score_reports::endpoints::{self as score_reports, ListedReport};
@@ -100,11 +100,13 @@ fn awaits_release(entry: &Entry, attempts: &[AdmittedAttempt], examination: &Exa
     description = "A ZIP archive for the candidate who asks for a copy of their data. Its `candidate.json` holds the \
                    candidate record, the groups it is in, its audit records, and of each entry, with the title of its \
                    examination, the entry, its record, its rank, the one before the last rescoring where that changed \
-                   it, its score reports, and the result of each completed attempt, without the right answers. Each file the candidate uploaded stands beside it, named by \
-                   its attempt and its identifier. The results of an entry are left out, and `awaiting_release` is \
-                   `true`, until they are released, or until the close where none will be: of a withdrawn entry, of \
-                   one with no attempt whose result was not cancelled, and in an examination whose candidates read \
-                   nothing. The export is recorded in the audit trail.",
+                   it, its score reports, and the result of each completed attempt, without the right answers. Each \
+                   file the candidate uploaded stands beside it, named by its attempt and its identifier, with the \
+                   extension of the name they gave it when that is of at most 10 ASCII letters and digits. The \
+                   results of an entry are left out, and `awaiting_release` is `true`, until they are released, or \
+                   until the close where none will be: of a withdrawn entry, of one with no attempt whose result was \
+                   not cancelled, and in an examination whose candidates read nothing. The export is recorded in the \
+                   audit trail.",
     params(("record" = CandidateRecordId, Path, description = "The candidate record")),
     responses(
         (status = 200, description = "The archive", body = Vec<u8>, content_type = "application/zip"),
@@ -244,7 +246,7 @@ async fn read_entry(
             )
         })?;
         let reading = results::get(State(state.clone()), authenticated, PathId(id));
-        let Json(result) = Box::pin(reading).await?;
+        let result = Box::pin(reading).await?.into_view();
         read.attempts.push(result.without_right_answers());
     }
     read.rank = read

@@ -22,6 +22,7 @@ import {
   CheckboxGroup,
   Popover,
 } from "../../components/index.ts";
+import { CommittedField } from "../../forms/committed-field.tsx";
 import { SearchField } from "../../lists/search-field.tsx";
 import { useSteady } from "../../lists/steady.tsx";
 import { useLanguage } from "../../locales/localization.tsx";
@@ -135,32 +136,38 @@ export function Options<Value>({
   );
 }
 
-/** A value another than those offered, entered as the browser has it. */
-function Another({
+/** Another date, or time of the day, than those offered. */
+function Another(
+  field: Omit<Parameters<typeof CommittedField>[0], "isRequired">,
+): ReactNode {
+  return (
+    <div className="staff-another">
+      <CommittedField {...field} isRequired />
+    </div>
+  );
+}
+
+/** Another number of minutes than those offered. */
+function OtherMinutes({
   label,
-  type,
-  value,
-  min,
+  minutes,
   onEnter,
 }: {
   readonly label: string;
-  readonly type: "date" | "time" | "number";
-  readonly value: string;
-  /** The first date that may be entered. */
-  readonly min?: string;
-  readonly onEnter: (value: string) => void;
+  readonly minutes: number;
+  readonly onEnter: (minutes: number) => void;
 }): ReactNode {
   return (
     <label className="staff-another">
       {label}
       <input
         className="provatia-field-control"
-        type={type}
-        min={type === "number" ? 1 : min}
-        defaultValue={value}
+        type="number"
+        min={1}
+        defaultValue={minutes}
         onChange={(event) => {
           if (event.target.value !== "" && event.target.validity.valid) {
-            onEnter(event.target.value);
+            onEnter(Number(event.target.value));
           }
         }}
       />
@@ -351,6 +358,12 @@ export function Sentence({
       last(isUntil ? LONGEST_MINUTES : minutes, opens);
     }
   };
+  // How often something offered was chosen in each blank with a field, which
+  // then holds that, in the place of what was entered in it and refused.
+  const [choices, setChoices] = useState({ day: 0, time: 0, length: 0 });
+  const chosenIn = (blank: keyof typeof choices) => {
+    setChoices((before) => ({ ...before, [blank]: before[blank] + 1 }));
+  };
   const two = (part: number) => String(part).padStart(2, "0");
   const at = (given: Partial<WallClock>) =>
     instantOf({ ...clock, ...given }, zone) ?? opensAt;
@@ -389,13 +402,17 @@ export function Sentence({
             label: shownDay(at(dayOf(day)), language),
           }))}
           isChosen={(day) => day === dateOf(clock)}
-          onChoose={(day) => open(dayOf(day))}
+          onChoose={(day) => {
+            chosenIn("day");
+            open(dayOf(day));
+          }}
         />
         <Another
+          key={choices.day}
+          alone="date"
           label={words.anotherDay}
-          type="date"
           value={dateOf(clock)}
-          onEnter={(entered) => open(dayOf(entered))}
+          onCommit={(entered) => open(dayOf(entered))}
         />
       </Popover>
     ),
@@ -407,13 +424,17 @@ export function Sentence({
             label: shownClock(at({ hour, minute: 0 }), language),
           }))}
           isChosen={(hour) => hour === clock.hour && clock.minute === 0}
-          onChoose={(hour) => open({ hour, minute: 0 })}
+          onChoose={(hour) => {
+            chosenIn("time");
+            open({ hour, minute: 0 });
+          }}
         />
         <Another
+          key={choices.time}
+          alone="time"
           label={words.anotherTime}
-          type="time"
           value={`${two(clock.hour)}:${two(clock.minute)}`}
-          onEnter={(entered) => {
+          onCommit={(entered) => {
             const [hour = 0, minute = 0] = entered.split(":").map(Number);
             open({ hour, minute });
           }}
@@ -435,20 +456,27 @@ export function Sentence({
             label: shownMinutes(length, language),
           }))}
           isChosen={(length) => length === minutes}
-          onChoose={(length) => last(length)}
+          onChoose={(length) => {
+            chosenIn("length");
+            last(length);
+          }}
         />
-        <Another
+        <OtherMinutes
           label={words.anotherLength}
-          type="number"
-          value={String(minutes)}
-          onEnter={(entered) => last(Number(entered))}
+          minutes={minutes}
+          onEnter={(length) => {
+            chosenIn("length");
+            last(length);
+          }}
         />
         <Another
+          key={choices.length}
+          alone="date"
           label={words.lastDay}
-          type="date"
           value={dateOf(wallClockOf(closesAt, zone))}
-          min={dateOf(clock)}
-          onEnter={(entered) => {
+          first={dateOf(clock)}
+          rule={words.lastDayRule}
+          onCommit={(entered) => {
             const closes = instantOf(
               { ...clock, ...dayOf(entered), hour: 23, minute: 59 },
               zone,

@@ -231,7 +231,7 @@ An instance of the assessment platform SHALL begin a due close, change of an end
 - **THEN** the close begins within 15 seconds, without waiting for the computation
 
 ### Requirement: Deleting an examination
-The assessment platform SHALL delete a draft examination at a request with `examinations:write`, and, at a request with `records:delete`, a closed one with its entries, incidents, marks, and its delivery in the kernel, and SHALL refuse to delete a published one.
+The assessment platform SHALL delete a draft examination at a request with `examinations:write`, and, at a request with `records:delete`, a closed one with its entries, incidents, marks, and its delivery in the kernel, however many entries it has, and SHALL refuse to delete a published one. From the answer on, no request, list, or export SHALL find anything of it, whatever is left of its rows, which the assessment platform SHALL remove without another request.
 
 #### Scenario: Published examination
 - **WHEN** an administrator deletes a published examination
@@ -244,6 +244,14 @@ The assessment platform SHALL delete a draft examination at a request with `exam
 #### Scenario: Closed examination
 - **WHEN** an administrator deletes a closed examination with 30 results
 - **THEN** the examination and its entries are no longer retrievable, and the kernel no longer returns its delivery or the 30 results
+
+#### Scenario: Large examination deleted
+- **WHEN** an administrator deletes an examination whose entries take longer to delete than the 30 seconds after which a statement of a request is ended
+- **THEN** the deletion is answered with 204, and none of its rows is left once the assessment platform has removed them, 1,000 entries at a time
+
+#### Scenario: Deletion cut off half-way
+- **WHEN** the database fails while the rows of a deleted examination are removed
+- **THEN** the examination, its entries, its export, and the numbers of its score reports are answered as unknown, no list holds it, a second deletion is refused with 404, and the rows are gone once the database answers again
 
 ### Requirement: Score reports a deletion erases
 Where the results of a closed examination are issued as score reports, the assessment platform SHALL return with it, read alone by a request with `records:delete`, how many are issued and not withdrawn, since its deletion erases them (`specs/platform/score-reports` "Reports erased with their results").
@@ -328,7 +336,7 @@ Each examination listed SHALL name the test it offers, with the title of its ver
 - **THEN** each names its test, and the first alone the title "Mathematics XI, form B"
 
 ### Requirement: Absent candidates
-With an examination read alone, the assessment platform SHALL return how many of its entries have a candidate who never entered their access code, who are absent once it is closed, of the entries that the reader's assignments cover (`specs/platform/assignments`).
+With an examination read alone, the assessment platform SHALL return how many of its entries are `absent` (`specs/platform/admission` "Entry states"), of those that the reader's assignments cover (`specs/platform/assignments`).
 
 #### Scenario: Absent from two rooms
 - **WHEN** an examination is closed in which 2 candidates of "Lab 2" and 1 of "Lab 3" never entered their access code, and an administrator reads it, and then an invigilator assigned to "Lab 2"

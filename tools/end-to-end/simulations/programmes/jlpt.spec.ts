@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
@@ -9,7 +9,6 @@ import {
   estimate,
   newPage,
   publishExamination,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { expectOptions } from "../steps/question-screen.ts";
 import {
@@ -17,9 +16,7 @@ import {
   scoresReadRun,
   type ShownScore,
 } from "../steps/results.ts";
-import { Runs } from "../steps/runs.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { test } from "../steps/runs.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -28,8 +25,8 @@ const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 
 test("a candidate of JLPT N5 reads kanji with their readings, takes the three parts, and reads the scaled scores, whether they passed, and the share of each area once released, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("jlpt");
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "jlpt",
     test: "JLPT",
@@ -90,5 +87,4 @@ test("a candidate of JLPT N5 reads kanji with their readings, takes the three pa
     { page: ani, code: codeOf(ANI) },
     scores,
   );
-  runs.write();
 });

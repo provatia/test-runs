@@ -122,7 +122,8 @@ pub(super) enum Resolution<'s> {
     /// completing "names ..., ".
     Forbidden(&'static str),
     /// A variable the scope cannot see, such as an item's variable named in
-    /// a test, whose item is not read.
+    /// a test, whose item is not read, or one whose declaration says no more
+    /// than its name.
     Unseen,
     /// No variable of the item a test names through this reference.
     UndeclaredByItem(&'s str),

@@ -39,15 +39,11 @@ export function keepLanguage(storage: TabStorage, chosen: Language): void {
 export const LANGUAGE_STYLES = css`
   .language {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: end;
     gap: var(--provatia-semantic-space-gap-medium);
     padding-block-start: var(--provatia-semantic-space-gap-medium);
-  }
-  @media print {
-    .language {
-      display: none;
-    }
   }
 `;
 

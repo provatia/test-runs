@@ -407,7 +407,7 @@ A move SHALL enter the candidate in the room of the other examination that the r
 - **THEN** the assessment platform refuses the first with 403 and the code `not_assigned`, moving nobody, and enters the candidate in "Lab 2" for the second, whose answer holds the new access code
 
 ### Requirement: What is taken along
-An entry added by a move SHALL state the additional time, the values of context variables, and the scores from elsewhere of the entry moved, but for those that the test there does not take. What the candidate record holds, such as its accommodations, applies to both by itself and SHALL NOT be written into either; time given to an attempt under way stays with it. Where the other test has to be read for this and the kernel does not answer, the move SHALL be refused, changing nothing.
+An entry added by a move SHALL state the additional time, the values of context variables, and the scores from elsewhere of the entry moved, but for those that the test there does not take, which the answer SHALL name. What the candidate record holds, such as its accommodations, applies to both and SHALL NOT be written into either; time given to an attempt under way stays with it. Where the kernel does not answer what the other test takes, the move SHALL be refused, changing nothing.
 
 #### Scenario: Time and values taken along by a move
 - **WHEN** an entry that states 1,800 additional seconds for the part `P1` of 7,200 seconds, and `"C1"` for `COHORT`, is moved to the make-up examination of the same test, and its candidate starts there
@@ -415,7 +415,7 @@ An entry added by a move SHALL state the additional time, the values of context 
 
 #### Scenario: Test without the time limits of the other
 - **WHEN** an entry that states additional seconds for `P1` and `P2`, and `"C1"` for `COHORT`, is moved to an examination whose test declares `COHORT` and limits no time
-- **THEN** the entry added states `"C1"` for `COHORT` and no additional time
+- **THEN** the entry added states `"C1"` for `COHORT` and no additional time, and the answer names `/additional_seconds/P1` and `/additional_seconds/P2`
 
 #### Scenario: Other test that cannot be read
 - **WHEN** an entry that states additional seconds is moved to an examination of another test while the kernel accepts no connection
@@ -442,6 +442,21 @@ A move of an entry whose attempt is open SHALL complete that attempt with the re
 #### Scenario: Candidate taken ill
 - **WHEN** a candidate is taken ill at 09:20, 30 minutes into a 90-minute examination, and the invigilator moves their entry, whose attempt is in progress, to the make-up examination with the reason "Taken ill, 09:20"
 - **THEN** the attempt is completed and withdrawn with the entry, the report of the examination lists the move and no termination, and the make-up examination has an entry of the candidate that has made no attempt
+
+### Requirement: Move of an entry as it was read
+A move SHALL name the attempt that the entry had when it was read, or none, and whether it was open. Where the candidate has begun or ended an attempt since, it SHALL be refused with 409 and the code `attempt_changed`, changing nothing, so that no result is withdrawn that whoever moves the entry has not seen.
+
+#### Scenario: Candidate who ends the test before the move
+- **WHEN** an invigilator reads an entry whose attempt is open, its candidate ends the test, and the invigilator moves the entry as it was read, and then as it stands
+- **THEN** the assessment platform refuses the first with 409 and the code `attempt_changed`, the entry stays `completed`, and the other examination gains no entry; the second withdraws the entry with its attempt
+
+#### Scenario: Candidate who begins before the move
+- **WHEN** an invigilator reads an entry that has made no attempt, its candidate starts one, and the invigilator moves the entry as it was read
+- **THEN** the assessment platform refuses with 409 and the code `attempt_changed`, and the attempt is still in progress
+
+#### Scenario: Move that names no attempt
+- **WHEN** a request to move an entry states neither its attempt nor whether that is open
+- **THEN** the assessment platform refuses with 422, naming `/attempt` and `/attempt_open`
 
 ### Requirement: Move refused
 A move SHALL be refused, changing nothing, where the withdrawal would be for a cause other than an open attempt, with 409 and the code `entry_moved` where its reinstatement would be, with 409 and the code `examination_closed` where the other examination is closed, and with 409 and the code `entry_exists` where the candidate record has an entry in it.

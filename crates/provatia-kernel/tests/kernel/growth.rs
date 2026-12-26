@@ -9,11 +9,12 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::support::documents::{
-    ITEM_TYPE, SECTION_TYPE, STIMULUS_TYPE, TEST_TYPE, item, item_ref, package, section,
-    section_ref, stimulus, test,
+    ESSAY, ITEM_TYPE, SECTION_TYPE, STIMULUS_TYPE, TEST_TYPE, essays, item, item_ref, package,
+    section, section_ref, stimulus, test,
 };
 use crate::support::{
-    CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, assert_constant, attempt_uuid, pages_read,
+    CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, assert_constant, attempt_uuid, float,
+    pages_read,
 };
 
 /// The lengths of the tests whose requests are compared.
@@ -598,7 +599,8 @@ async fn a_candidates_requests_write_no_more_than_was_measured() {
         ("save", 3, 1_880),
         ("submission", 3, 1_920),
         ("move", 4, 1_950),
-        ("end", 9, 5_000),
+        // 47 bytes of it say in the event when the attempt completed.
+        ("end", 9, 5_200),
     ];
     for ((operation, rows, bytes), (_, budget_rows, budget_bytes)) in written.iter().zip(most) {
         assert!(
@@ -777,5 +779,50 @@ async fn a_request_of_23_scores_writes_the_rows_of_one_score() {
     assert!(
         several.rows == one.rows && several.bytes <= 2_400,
         "23 scores write {several:?}, where one writes {one:?}"
+    );
+}
+
+/// What the last essay marked of an attempt writes. The revision it makes is
+/// also compared as text, since PostgreSQL compresses a row above 2 kB, by which
+/// one that held every essay's score would take no more for 40 than for 10.
+///
+/// kernel/performance#Essays marked one by one
+#[tokio::test]
+async fn the_last_essay_marked_writes_no_more_of_a_long_paper_than_of_a_short_one() {
+    let tenant = Tenant::logging_plans(&SCOPES).await;
+    let client = tenant.client_with(&["results:read", "results:score"]).await;
+    let last_mark = async |count: usize| {
+        let (_, delivery) = tenant.client.deliver(&essays(ESSAY, count)).await;
+        let attempt = CandidateAttempt::start_through(&tenant.client, &delivery, CANDIDATE).await;
+        attempt.write_essays(&vec![2_000; count]).await;
+        assert_eq!(attempt.end().await.status, StatusCode::OK);
+        let path = format!("/v1/attempts/{}/result/scores", attempt.id);
+        let mark = |place: usize| {
+            let score =
+                json!({ "key": format!("I{place}"), "outcome": "SCORE", "value": float(3.0) });
+            let body = json!({ "scorer": "rater-12", "scores": [score] });
+            let (client, path) = (&client, &path);
+            async move { client.post_json(path, &body, None).await }
+        };
+        for place in 1..count {
+            let marked = mark(place).await;
+            assert_eq!(marked.status, StatusCode::OK, "{}", marked.text());
+        }
+        let cost = accepted_cost(&tenant, mark(count)).await;
+        let revision: i32 = sqlx::query_scalar(
+            "SELECT octet_length(made::text) FROM result_revisions AS made
+             ORDER BY created_at DESC LIMIT 1",
+        )
+        .fetch_one(&tenant.database())
+        .await
+        .expect("the revision the score made");
+        (cost, revision)
+    };
+    let (short, of_10) = last_mark(10).await;
+    let (long, of_40) = last_mark(40).await;
+    assert!(
+        long.rows == short.rows && long.bytes * 10 < short.bytes * 11 && of_40 * 10 < of_10 * 11,
+        "a mark writes more of a longer paper: {short:?} -> {long:?}, \
+         a revision of {of_10} -> {of_40} characters"
     );
 }

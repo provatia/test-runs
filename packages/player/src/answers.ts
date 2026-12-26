@@ -55,13 +55,17 @@ function interactionKinds(markup: string): ReadonlyMap<string, string> {
  * with the item, or by a response given since that it has not refused. One that
  * holds the default its author gave it, or is not touched, is no answer, and
  * nor is the count of plays of a recording in an item that holds an interaction
- * of another kind (interpretation INT-100 of the conformance suite).
+ * of another kind (interpretation INT-100 of the conformance suite). Of a
+ * question that may not be reviewed, the kernel gives no response.
  */
 function isAnswered({ item, responses, saves }: Snapshot): boolean {
   if (item === undefined) {
     return false;
   }
   const wasAnswered = item.moves.answered.includes(item.item);
+  if (item.markup === undefined) {
+    return wasAnswered;
+  }
   const kinds = interactionKinds(item.markup);
   const isMediaAlone = [...kinds.values()].every((kind) => kind === "media");
   return (Object.entries(responses) as [ResponseId, QtiValue][]).some(
@@ -120,16 +124,17 @@ export function answeredItems(snapshot: Snapshot): ItemKey[] {
 
 /**
  * The questions of the items that stand for several, as the kernel gave them
- * with the item on screen, but for that one, whose answers may have changed
- * since: as many are answered as its interactions hold values, once it is
- * answered (interpretation INT-124 of the conformance suite).
+ * with the item on screen, but for that one, while it is shown, whose answers
+ * may have changed since: as many are answered as its interactions hold
+ * values, once it is answered (interpretation INT-124 of the conformance
+ * suite).
  */
 export function questionsAnswered(
   snapshot: Snapshot,
 ): AvailableMoves["questions"] {
   const { item, responses } = snapshot;
   const own = item?.moves.questions?.[item.item];
-  if (item === undefined || own === undefined) {
+  if (item?.markup === undefined || own === undefined) {
     return item?.moves.questions;
   }
   let values = 0;
@@ -172,6 +177,14 @@ export function isPassedOver(snapshot: Snapshot): boolean {
     !item.moves.next_needs_response &&
     isUnanswered(snapshot)
   );
+}
+
+/**
+ * Whether the question on screen is handed in and may not be reviewed: the
+ * kernel then gives nothing of it.
+ */
+export function isHandedIn(snapshot: Snapshot | undefined): boolean {
+  return snapshot?.item !== undefined && snapshot.item.markup === undefined;
 }
 
 /** Whether the kernel took every answer given before the attempt ended. */

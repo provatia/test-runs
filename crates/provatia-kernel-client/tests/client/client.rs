@@ -115,7 +115,7 @@ fn result_of_essay(mebibytes: usize, awaiting: &str) -> String {
         r#"{{ "attempt": "att_01m92qk88xekcvsskd1yrmwf1d",
               "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "status": "pending_external_scoring",
               "scored_test_version": 1, "revision": 1, "reason": "completion", "revised_at": "2026-12-05T09:31:44.102411Z",
-              "created_at": "2026-12-05T09:31:44.102411Z", "test_outcomes": {{}},
+              "completed_at": "2026-12-05T09:31:44.102411Z", "test_outcomes": {{}},
               "items": [{{ "key": "I1", "item": "itm_01m92px12tetsrnqd61a3davm3",
                            "delivered_version": 1, "scored_version": 1, "outcomes": {{}}, {awaiting}
                            "template_values": {{}}, "num_attempts": 1, "comment": null, "duration": 42.5,

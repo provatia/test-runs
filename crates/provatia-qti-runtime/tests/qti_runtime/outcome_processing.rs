@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use proptest::prelude::*;
-use provatia_qti::content::FlowStatic;
+use provatia_qti::content::{FlowStatic, TestRubricBlock};
 use provatia_qti::{
     AssessmentItem, AssessmentSection, AssessmentTest, Identifier, OutcomeRule, Single,
     VariableValue,
@@ -644,9 +644,9 @@ fn an_item_variable_is_named_through_the_longest_reference_that_begins_it() {
     assert!(content.item(&Identifier::from_static("A.B")).is_some());
 }
 
-/// Test feedback with access `during`, a rubric block that prints one, a
-/// pre-condition, a branch rule, a template default, and a CAT engine read
-/// the outcomes before the test ends.
+/// Test feedback with access `during`, a rubric block that prints one or
+/// holds feedback that one shows, a pre-condition, a branch rule, a template
+/// default, and a CAT engine read the outcomes before the test ends.
 #[test]
 fn outcome_processing_whose_outcomes_are_read_before_the_end_does_not_wait() {
     let feedback = |access: &str| {
@@ -702,7 +702,40 @@ fn outcome_processing_whose_outcomes_are_read_before_the_end_does_not_wait() {
             "{of_test}, {of_part}, {of_section}"
         );
     }
+    let verdict = r#"outcome-identifier="GRADE" identifier="passed" show-hide="show""#;
+    for (held, waits) in [
+        ("Points: ".to_owned(), true),
+        (
+            r#"<p><qti-printed-variable identifier="GRADE"/></p>"#.to_owned(),
+            false,
+        ),
+        (
+            format!("<p><qti-feedback-inline {verdict}>Passed</qti-feedback-inline></p>"),
+            false,
+        ),
+        (
+            format!(
+                "<div><qti-feedback-block {verdict}><qti-content-body>Passed</qti-content-body></qti-feedback-block></div>"
+            ),
+            false,
+        ),
+    ] {
+        let block = format!(
+            r#"<qti-rubric-block view="candidate"><qti-content-body>{held}</qti-content-body></qti-rubric-block>"#
+        );
+        let content = content(
+            GRADE,
+            &block,
+            &set("GRADE", &constant("identifier", "passed")),
+        )
+        .expect("the runtime runs the test");
+        assert_eq!(content.outcomes_wait(), waits, "{held}");
+    }
 }
+
+/// The declaration of the outcome `GRADE`.
+const GRADE: &str =
+    r#"<qti-outcome-declaration identifier="GRADE" cardinality="single" base-type="identifier"/>"#;
 
 /// The work of a run is bounded by the items a session presents, which a
 /// selection with replacement repeats.
@@ -1249,27 +1282,42 @@ fn feedback_waits_for_the_score_that_shows_it_hides_it_or_is_printed_in_it() {
     }
 }
 
+/// The rubric block that holds the XML `held`, as `session` presents it.
+fn presented(session: &TestSession, held: &str) -> TestRubricBlock {
+    let section = AssessmentSection::read(&format!(
+        r#"<qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="S2" title="Next" visible="true">
+             <qti-rubric-block view="candidate">{held}</qti-rubric-block>
+             <qti-assessment-item-ref identifier="I2" href="item-2.xml"/>
+           </qti-assessment-section>"#
+    ))
+    .expect("the section reads");
+    let mut block = section.rubric_blocks[0].clone();
+    session.present_rubric_block(&mut block);
+    block
+}
+
 /// `READING` is the score of the choice, and `WRITING` that of the essay.
 ///
 /// qti/test-processing#Points so far
+/// qti/test-processing#Points inside a sentence
 /// qti/test-processing#Points of an essay still to be scored
 #[test]
 fn a_rubric_block_prints_an_outcome_as_it_is_once_it_rests_on_no_awaited_score() {
     let content = reading_and_writing();
     let read_in = |session: &TestSession, outcome: &str| {
-        let section = AssessmentSection::read(&format!(
-            r#"<qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="S2" title="Next" visible="true">
-                 <qti-rubric-block view="candidate">
-                   <qti-content-body>Points so far: </qti-content-body>
-                   <qti-printed-variable identifier="{outcome}"/>
-                 </qti-rubric-block>
-                 <qti-assessment-item-ref identifier="I2" href="item-2.xml"/>
-               </qti-assessment-section>"#
-        ))
-        .expect("the section reads");
-        let mut block = section.rubric_blocks[0].clone();
-        session.print_in_rubric_block(&mut block);
-        FlowStatic::write_all(&block.content_body)
+        let printed = format!(r#"<qti-printed-variable identifier="{outcome}"/>"#);
+        let after = presented(
+            session,
+            &format!("<qti-content-body>Points so far: </qti-content-body>{printed}"),
+        );
+        let inside = presented(
+            session,
+            &format!("<qti-content-body><p>Points so far: {printed} of 10.</p></qti-content-body>"),
+        );
+        let [after, inside] =
+            [after, inside].map(|block| FlowStatic::write_all(&block.content_body));
+        assert_eq!(inside, format!("<p>{after} of 10.</p>"));
+        after
     };
     let begun = TestSession::new(&content, at(0), 3);
     assert_eq!(read_in(&begun, "READING"), "Points so far: 0");
@@ -1285,6 +1333,101 @@ fn a_rubric_block_prints_an_outcome_as_it_is_once_it_rests_on_no_awaited_score()
         .score_externally(&content, at(4_000), [score])
         .expect("the essay is externally scored");
     assert_eq!(read_in(&session, "WRITING"), "Points so far: 4");
+}
+
+/// The content and the catalogs of a feedback or a rubric block: two
+/// verdicts, of which `GRADE` shows one, each with a card; the points of the
+/// essay beside the right choice; and advice for who has not passed.
+const VERDICTS: &str = r#"<qti-content-body>
+  <p><qti-feedback-inline outcome-identifier="GRADE" identifier="passed" show-hide="show" data-catalog-idref="passed">You have passed.</qti-feedback-inline><qti-feedback-inline outcome-identifier="GRADE" identifier="passed" show-hide="hide" data-catalog-idref="failed">You have failed.</qti-feedback-inline></p>
+  <p>Question 1 is right.<qti-feedback-inline outcome-identifier="CHOICE" identifier="right" show-hide="show"> The essay has <qti-printed-variable identifier="WRITING"/> points.</qti-feedback-inline></p>
+  <div><qti-feedback-block outcome-identifier="GRADE" identifier="passed" show-hide="hide"><qti-content-body><p>Try again.</p></qti-content-body></qti-feedback-block></div>
+</qti-content-body>
+<qti-catalog-info>
+  <qti-catalog id="passed"><qti-card support="spoken"><qti-html-content><p>Passed, spoken.</p></qti-html-content></qti-card></qti-catalog>
+  <qti-catalog id="failed"><qti-card support="spoken"><qti-html-content><p>Failed, spoken.</p></qti-html-content></qti-card></qti-catalog>
+</qti-catalog-info>"#;
+
+/// The sentences of [`VERDICTS`] that `xml` holds.
+fn sentences(xml: &str) -> Vec<&'static str> {
+    [
+        "You have passed.",
+        "You have failed.",
+        "Question 1 is right.",
+        "The essay has 4 points.",
+        "The essay has",
+        "Try again.",
+        "Passed, spoken.",
+        "Failed, spoken.",
+    ]
+    .into_iter()
+    .filter(|sentence| xml.contains(sentence))
+    .collect()
+}
+
+/// qti/test-processing#Two verdicts in one feedback
+/// qti/test-processing#Verdict in a rubric block
+/// qti/test-processing#Card of a verdict that is not shown
+/// qti/test-processing#Verdict that rests on an awaited score
+#[test]
+fn feedback_inside_test_feedback_and_a_rubric_block_is_given_as_the_outcomes_show_it() {
+    let named = |outcome: &str, value: &str| set(outcome, &constant("identifier", value));
+    let content = with_essay_and_feedback(
+        &[
+            ("WRITING", "float"),
+            ("GRADE", "identifier"),
+            ("CHOICE", "identifier"),
+        ],
+        &[
+            set("WRITING", &read("ESSAY.CONTENT")),
+            when(&at_least("WRITING", "3"), &named("GRADE", "passed"), ""),
+            when(&at_least("I1.SCORE", "1"), &named("CHOICE", "right"), ""),
+        ]
+        .concat(),
+        &format!(
+            r#"<qti-test-feedback access="atEnd" outcome-identifier="CHOICE" show-hide="show" identifier="right">{VERDICTS}</qti-test-feedback>"#
+        ),
+    );
+    let begun = TestSession::new(&content, at(0), 3);
+    assert_eq!(
+        sentences(&presented(&begun, VERDICTS).to_xml()),
+        [
+            "You have failed.",
+            "Question 1 is right.",
+            "Try again.",
+            "Failed, spoken."
+        ]
+    );
+
+    let mut session = ended_with_essay(&content, true);
+    let told = |session: &TestSession| {
+        let feedback = session.feedback(&content);
+        let [feedback] = feedback.as_slice() else {
+            panic!("CHOICE shows the one feedback: {feedback:?}");
+        };
+        let told = sentences(&feedback.to_xml());
+        assert_eq!(sentences(&presented(session, VERDICTS).to_xml()), told);
+        told
+    };
+    assert_eq!(told(&session), ["Question 1 is right."]);
+    let score = ExternalScore {
+        key: Some(key("ESSAY")),
+        outcome: Identifier::from_static("CONTENT"),
+        value: float(4.0),
+    };
+    session
+        .score_externally(&content, at(4_000), [score])
+        .expect("the essay is externally scored");
+    assert_eq!(
+        told(&session),
+        [
+            "You have passed.",
+            "Question 1 is right.",
+            "The essay has 4 points.",
+            "The essay has",
+            "Passed, spoken."
+        ]
+    );
 }
 
 /// qti/test-processing#Marks that an item adds to its score

@@ -10,12 +10,18 @@
 import type { ItemKey, QtiValue, ResponseId } from "@provatia/kernel-client";
 import { html, nothing } from "lit";
 
+import { ON_ONE_LINE } from "../content/formula-on-one-line.js";
 import { valuesOf } from "../content/response-values.js";
 import { ResponseChangedEvent } from "../events.js";
+import type { InteractionElement } from "../interactions/interaction-element.js";
 import type { InteractionComponent } from "../interactions/renderer.js";
-import { textAlternativeOf } from "../interactions/text-alternative.js";
+import { textNameOf } from "../interactions/text-alternative.js";
 import { LoadedWords } from "../locales/loaded-words.js";
 import type { ProvatiaItem } from "./item.js";
+
+/** The component of an interaction, which names a formula if it is built in. */
+type Component = InteractionComponent &
+  Partial<Pick<InteractionElement, "nameOf">>;
 
 /** An option that waits for its confirmation. */
 interface Chosen {
@@ -28,12 +34,12 @@ interface Chosen {
 }
 
 /**
- * The option that `value` chooses in the choice interaction `interaction`, by
- * its text, or by its place where it has none, as a picture without an
- * alternative; undefined where it chooses none.
+ * The option that `value` chooses in the choice interaction that `component`
+ * shows, by its text, or by its place where it has none, as a picture without
+ * an alternative; undefined where it chooses none.
  */
 function optionOf(
-  interaction: Element,
+  { interaction, nameOf }: Component,
   value: QtiValue,
 ): string | number | undefined {
   const options = [...interaction.querySelectorAll("qti-simple-choice")];
@@ -42,7 +48,10 @@ function optionOf(
       option.getAttribute("identifier") === valuesOf(value, "identifier")[0],
   );
   const option = options[place];
-  return option && (textAlternativeOf(option) || place + 1);
+  return (
+    option &&
+    (textNameOf(option, { nameOf, writing: ON_ONE_LINE }) || place + 1)
+  );
 }
 
 /**
@@ -159,9 +168,9 @@ export class FinalAnswer {
       return;
     }
     event.stopImmediatePropagation();
-    const { interaction } = event.composedPath()[0] as InteractionComponent;
+    const component = event.composedPath()[0] as Component;
     const { identifier: response, value } = event;
-    const option = value && optionOf(interaction, value);
+    const option = value && optionOf(component, value);
     this.#chosen =
       value === undefined || option === undefined
         ? undefined

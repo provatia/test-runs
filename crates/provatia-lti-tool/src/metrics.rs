@@ -1,6 +1,7 @@
 //! The tool's metrics: its launches and its score publications by outcome,
-//! and the scores waiting to be published, which every instance that exports
-//! reads from the tool's database every 5 seconds and reports as last read.
+//! and the age of the oldest score waiting to be published, which every
+//! instance that exports reads from the tool's database every 5 seconds and
+//! reports as last read.
 
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
@@ -16,9 +17,9 @@ use sqlx::PgPool;
 
 use crate::database::directory_transaction;
 
-/// How often each instance reads the scores waiting, so that an export
-/// carries values at most this old; the kernel reads its gauges as often.
-const GAUGES_READ_INTERVAL: Duration = Duration::from_secs(5);
+/// How often each instance reads the oldest score waiting, so that an export
+/// carries a value at most this old; the kernel reads its gauges as often.
+const GAUGE_READ_INTERVAL: Duration = Duration::from_secs(5);
 
 /// The launches and deep linking requests whose ID token the tool
 /// validated, by outcome.
@@ -70,42 +71,20 @@ impl PublicationOutcome {
     }
 }
 
-/// The scores waiting to be published, over every learning platform.
-#[derive(Debug, Clone, Copy)]
-struct Waiting {
-    /// How many wait.
-    count: i64,
-    /// How long ago, in seconds, the oldest waiting score's result changed,
-    /// or `None` when none waits.
-    oldest_age_seconds: Option<f64>,
-}
-
-/// Registers the gauges of the scores waiting, and starts reading them from
-/// `pool`.
-pub fn start_gauges(pool: PgPool) -> Background {
+/// Registers the gauge of the oldest score waiting, and starts reading it
+/// from `pool`.
+pub fn start_gauge(pool: PgPool) -> Background {
     // `None` before the first read, and after a read failed.
-    let read: Arc<Mutex<Option<Waiting>>> = Arc::default();
-    let last_read =
-        |read: &Arc<Mutex<Option<Waiting>>>| *read.lock().unwrap_or_else(PoisonError::into_inner);
-    let meter = global::meter(SCOPE);
-    let counted = Arc::clone(&read);
-    meter
-        .i64_observable_gauge("provatia.lti.scores.pending")
-        .with_unit("{score}")
-        .with_description("Scores waiting to be published")
-        .with_callback(move |observer| {
-            if let Some(waiting) = last_read(&counted) {
-                observer.observe(waiting.count, &[]);
-            }
-        })
-        .build();
-    let aged = Arc::clone(&read);
-    meter
+    let read: Arc<Mutex<Option<f64>>> = Arc::default();
+    let last_read = Arc::clone(&read);
+    global::meter(SCOPE)
         .f64_observable_gauge("provatia.lti.scores.pending.oldest_age")
         .with_unit("s")
-        .with_description("Time since the result of the oldest score waiting changed")
+        .with_description(
+            "Time since the result of the oldest score waiting changed, 0 when none waits",
+        )
         .with_callback(move |observer| {
-            if let Some(age) = last_read(&aged).and_then(|waiting| waiting.oldest_age_seconds) {
+            if let Some(age) = *last_read.lock().unwrap_or_else(PoisonError::into_inner) {
                 observer.observe(age, &[]);
             }
         })
@@ -134,40 +113,38 @@ pub(crate) fn record_publication(outcome: PublicationOutcome) {
     );
 }
 
-/// Reads the scores waiting from `pool` into `read` every
-/// [`GAUGES_READ_INTERVAL`]. A failed read is logged, and the gauges report
+/// Reads the age of the oldest score waiting from `pool` into `read` every
+/// [`GAUGE_READ_INTERVAL`]. A failed read is logged, and the gauge reports
 /// nothing until the next one.
-async fn keep_reading(pool: PgPool, read: Arc<Mutex<Option<Waiting>>>) {
+async fn keep_reading(pool: PgPool, read: Arc<Mutex<Option<f64>>>) {
     loop {
-        let waiting = unless_server_gone(read_waiting(&pool))
+        let age = unless_server_gone(read_oldest_age(&pool))
             .await
             .inspect_err(|error| {
                 log::error(
-                    "the scores waiting to be published cannot be counted",
+                    "the scores waiting to be published cannot be read",
                     [("error", json!(log::chain(error)))],
                 );
             })
             .ok();
-        *read.lock().unwrap_or_else(PoisonError::into_inner) = waiting;
-        tokio::time::sleep(GAUGES_READ_INTERVAL).await;
+        *read.lock().unwrap_or_else(PoisonError::into_inner) = age;
+        tokio::time::sleep(GAUGE_READ_INTERVAL).await;
     }
 }
 
-/// The scores waiting to be published and how long ago the oldest one's
-/// result changed, by the database's clock, which the directory counts.
-async fn read_waiting(pool: &PgPool) -> Result<Waiting, sqlx::Error> {
+/// How long ago, in seconds, the result of the oldest score waiting changed,
+/// by the database's clock, over every learning platform, and 0 when none
+/// waits.
+async fn read_oldest_age(pool: &PgPool) -> Result<f64, sqlx::Error> {
     let mut transaction = directory_transaction(pool).await?;
-    let (count, oldest_age_seconds) = sqlx::query_as(
-        "SELECT count(*), extract(epoch FROM now() - min(occurred_at))::float8
+    let age = sqlx::query_scalar(
+        "SELECT coalesce(extract(epoch FROM now() - min(occurred_at)), 0)::float8
          FROM pending_scores",
     )
     .fetch_one(&mut *transaction)
     .await?;
     transaction.commit().await?;
-    Ok(Waiting {
-        count,
-        oldest_age_seconds,
-    })
+    Ok(age)
 }
 
 /// The value of `provatia.lti.launch.outcome` for `failure`.

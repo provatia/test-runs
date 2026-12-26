@@ -9,8 +9,12 @@ What each term of Provatia means, in the order a reader meets them. A term is wr
 | tenant | One customer of a kernel, whose data no other tenant reads | — |
 | client | A program that uses an HTTP API of Provatia | integrator, consumer, caller (of the HTTP API) |
 | API credential | The secret by which a client of the kernel acts for a tenant, within its scopes | tenant credential, key |
+| test version | A test as it was stored once, which never changes, with the version of every section, item, and stimulus it holds | — |
 | delivery | A test version made available to candidates | — |
 | attempt | One candidate's taking of a delivery's test | sitting |
+| timed unit | The test, or a test part, section, or item of it, that has a time limit | — |
+| review policy | What a delivery lets a candidate see of their completed attempt: nothing, their responses, or the solutions too | — |
+| activity trail | The kernel's record of what happened in an attempt, and when | audit trail (which is an organisation's) |
 | candidate session token | The secret by which a candidate's browser acts in one attempt | candidate token, token |
 | attempt controller | What runs an attempt in the candidate's browser for whatever interface shows it: it keeps the state, holds the responses, and calls the kernel | player core |
 | portable custom interaction | An interaction whose code the content carries, which runs in a sandbox | PCI (except in `qtiCustomInteractionContext` and similar identifiers) |
@@ -22,12 +26,14 @@ What each term of Provatia means, in the order a reader meets them. A term is wr
 | staff member | A person who signs in to the assessment platform | user, staff user |
 | former staff member | A staff member who left, and whose name and email address an administrator removed | deleted user, anonymised user |
 | platform credential | The secret by which a client of the assessment platform acts for an organisation | API credential (which names the kernel's), key |
+| audit trail | The assessment platform's record of who did what in an organisation, and when | activity trail (which is an attempt's) |
 | question | An item, as the staff interface and the endpoints of questions call it and state it: by its kind, its texts, its answers, and its points, without the words of QTI | item (on a screen of the staff interface) |
 | passage | A shared stimulus, by the same rule: a text that several questions are about | stimulus (on a screen of the staff interface), reading |
 | item bank | The content of an organisation: its questions, passages, question sets, and tests. Its area of the staff interface is named "Questions", in Indonesian "Soal", since a teacher would have to ask what an item bank is | question bank, library |
 | question set | A section kept in the item bank by itself, which several tests hold | testlet, pool, section (for one kept by itself) |
 | candidate record | The name, reference, and access needs of a candidate, which only the assessment platform holds | candidate (for the row that holds a name; "candidate" stays the person and the kernel's identifier) |
 | examination | One test version offered to a list of candidates within a window of time | exam, session, sitting |
+| practice examination | An examination that admits its candidates by itself, without an invigilator | — |
 | entry | One candidate record's place in one examination | registration, enrolment |
 | access code | What a candidate types to reach their entry | — |
 | slip | The printed piece of paper that gives a candidate the access code of their entry | card, ticket |
@@ -51,7 +57,7 @@ What each term of Provatia means, in the order a reader meets them. A term is wr
 | score board | A public page of an examination's released results, a row for each entry number | live board |
 | cohort score | A score computed over the completed attempts of an examination after its window, such as a standardised score, or for each attempt as it is completed, as an ability where results are released then | — |
 | cut | The places of a rank, as a multiple of a number of places, within which an entry passes a stage; every entry tied at it is within | quota, cut-off |
-| score report | The signed, numbered document of a released result, which its candidate downloads and anyone verifies | certificate, test report form |
+| score report | The signed, numbered document of a released result, which its candidate and staff download and anyone verifies | certificate, test report form |
 | report number | The number, drawn at random, by which a score report is looked up | certificate number |
 | report key | The key of an organisation under which its score reports are signed, whose public part it publishes | certificate key |
 | testing programme | A test that its owner sets for candidates, such as SKD CPNS or TOEFL ITP, for which a tenant may offer practice tests | — |
@@ -71,12 +77,12 @@ The Indonesian words of `packages/*/src/locales/` for the terms a candidate meet
 | rank | peringkat | peringkat | Peraturan Menteri PANRB Nomor 18 Tahun 2026, Pasal 28 ayat (5) |
 | score board | papan skor | live score | BKN, "BKN Pamerkan Transformasi Digital & Transparansi Layanan Dalam Uji Keterbukaan Informasi Publik 2025". Not taken: BKN's board shows each answer as it is given, which Provatia's does not |
 | entry number | nomor ujian | nomor peserta | BKN, "Buku Panduan untuk Panitia Instansi v2", p. 15. Not taken: "nomor" already names the reference of a candidate record in the staff interface |
-| slip | kartu login | Kartu Login | BSKAP, "Keputusan Kepala BSKAP Nomor 059/H/M/2025", p. 12, definition 29 |
-| start code | token | Token | BSKAP, "Keputusan Kepala BSKAP Nomor 059/H/M/2025", p. 14, definition 53 |
+| slip | kartu login | Kartu Login | BKPDM, "Keputusan Kepala BKPDM Nomor 017/F/AN/2026", p. 8, definition 35 |
+| start code | token | Token | BKPDM, "Keputusan Kepala BKPDM Nomor 017/F/AN/2026", p. 10, definition 59 |
 | final answer | jawaban final | — | |
-| device check | uji perangkat | uji perangkat | Universitas Indonesia, "Simulasi Ujian dan Ujian SIMAK UI Sarjana dan Vokasi 2026" |
+| device check | uji perangkat | uji perangkat | Universitas Indonesia, "Simulasi Ujian dan Ujian SIMAK Pascasarjana Gelombang 3 TA. 2026/2027" |
 | score report | laporan skor | Sertifikat Nilai Hasil UTBK | Panitia SNPMB, "Paparan Konferensi Pers Hasil SNBT 2026", p. 22. Not taken: "sertifikat" is a certificate, which the table above does not write for a score report, and "nilai" is a marker's mark |
-| report number | nomor laporan | kode unik | Kemendikdasmen, "Taklimat Media Hasil TKA SMA/SMK", 22 December 2025, p. 20. Not taken: "kode" names the access code on the candidate pages |
+| report number | nomor laporan | kode unik | BKPDM, "Keputusan Kepala BKPDM Nomor 017/F/AN/2026", p. 45. Not taken: "kode" names the access code on the candidate pages |
 | cut | batas peringkat | — | |
 | Start | Mulai ujian | Mulai Ujian | BKN, "Buku Panduan untuk Panitia Instansi v2", p. 17 |
 | keeping a result | pertahankan hasil | — | |

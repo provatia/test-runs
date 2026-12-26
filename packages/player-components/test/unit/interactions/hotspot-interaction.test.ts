@@ -8,8 +8,9 @@ import {
   UnloadableImageError,
 } from "../../../src/index.ts";
 import { hostReadOnly } from "../../accessibility-tree.ts";
-import { placeInteraction } from "../../placed-item.ts";
+import { bodyRoot, placeInteraction } from "../../placed-item.ts";
 import { placeHotspots, standInImages } from "../../stand-in-images.ts";
+import { resizeViewport } from "../../viewport.ts";
 
 /** A hotspot interaction of three planets of an image, bound to `cardinality`. */
 function planets(cardinality: string, maxChoices: number): string {
@@ -44,6 +45,37 @@ test("each hotspot is drawn in its shape, named by its label, and selecting one 
   hotspot("H3").focus();
   await userEvent.keyboard("{ArrowRight}");
   expect(reported.get("RESPONSE")).toEqual({ base: { identifier: "H1" } });
+});
+
+/** player/accessibility#Ring of a hotspot at the edge of a picture */
+test("a hotspot at the edge of a picture that its box cuts off shows its ring past that edge, and no more", async () => {
+  await resizeViewport(1280, 900);
+  const { item, component, hotspot } = await placeHotspots(
+    itemMarkup(
+      '<qti-hotspot-interaction response-identifier="RESPONSE" max-choices="1"><img src="/orbits.svg" alt="Three planets" width="400" height="300"/><qti-hotspot-choice identifier="ALL" shape="rect" coords="0,0,400,300" hotspot-label="All of them"/></qti-hotspot-interaction>',
+      '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>',
+    ),
+    "provatia-hotspot-interaction",
+  );
+  component.style.margin = "40px";
+  const style = document.createElement("style");
+  style.textContent =
+    "img[alt] { width: 600px; height: 300px; object-fit: cover; }";
+  bodyRoot(item).prepend(style);
+  // After a key, a script gives the focus as the keyboard does.
+  await userEvent.keyboard("{Tab}");
+  hotspot("ALL").focus();
+  /** The part of the hotspot drawn at `x` and `y` from the box's corner. */
+  const drawnAt = (x: number, y: number) => {
+    const { left = 0, top = 0 } =
+      component.querySelector("img")?.getBoundingClientRect() ?? {};
+    return component.shadowRoot
+      ?.elementFromPoint(left + x, top + y)
+      ?.closest(".hotspot > g")
+      ?.getAttribute("class");
+  };
+  await expect.poll(() => drawnAt(605, 150)).toBe("focus-line");
+  expect(drawnAt(300, -14)).toBeUndefined();
 });
 
 test("read-only, checkbox hotspots refuse the pointer, touch, and the keyboard, keep the response, and are marked aria-readonly", async () => {

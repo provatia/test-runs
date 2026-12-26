@@ -11,6 +11,7 @@
     "./packages": "./src/packages.ts",
     "./platform": "./src/platform.ts",
     "./portable-answer": "./src/portable-answer.ts",
+    "./report-document": "./src/report-document.ts",
     "./screen-check": "./src/screen-check.ts",
     "./staff-members": "./src/staff-members.ts",
     "./staff-screens": "./src/staff-screens.ts",
@@ -27,6 +28,7 @@
     "@provatia/browser-testing": "workspace:*",
     "@provatia/kernel-testing": "workspace:*",
     "@provatia/platform-client": "workspace:*",
-    "@provatia/tokens": "workspace:*"
+    "@provatia/tokens": "workspace:*",
+    "qr": "0.7.2"
   }
 }

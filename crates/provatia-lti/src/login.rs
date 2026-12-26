@@ -8,7 +8,7 @@ use reqwest::Url;
 use serde::{Deserialize, Deserializer, de};
 
 use crate::key_sets::KeySetCache;
-use crate::launch::{Launch, LaunchError, validate_claims};
+use crate::launch::{LaunchError, PendingLaunch, validate_claims};
 use crate::platform::Platform;
 use crate::random::random_hex;
 
@@ -162,7 +162,8 @@ impl PendingLogin {
     /// `response`: accepts the launch its ID token carries when the
     /// response's state is this login's, and the ID token passes every check
     /// of the Security Framework, section 5.1.3, and LTI 1.3 Core, section
-    /// 5.3, against `platform`, with its key from `key_sets`.
+    /// 5.3, against `platform`, with its key from `key_sets`. The one left is
+    /// whether the tool has registered the launch's deployment.
     ///
     /// # Errors
     ///
@@ -177,9 +178,12 @@ impl PendingLogin {
     /// #     platform: &Platform,
     /// #     login: PendingLogin,
     /// #     response: &AuthenticationResponse,
+    /// #     deployments: &[String],
     /// # ) -> Result<(), Box<dyn std::error::Error>> {
     /// let key_sets = KeySetCache::new(reqwest::Client::new());
-    /// let launch = login.complete(platform, response, &key_sets).await?;
+    /// let pending = login.complete(platform, response, &key_sets).await?;
+    /// let is_registered = deployments.iter().any(|id| id == pending.deployment_id());
+    /// let launch = pending.complete(is_registered)?;
     /// if let Message::ResourceLink { resource_link, .. } = &launch.message {
     ///     println!("resource link {}", resource_link.id);
     /// }
@@ -191,7 +195,7 @@ impl PendingLogin {
         platform: &Platform,
         response: &AuthenticationResponse,
         key_sets: &KeySetCache,
-    ) -> Result<Launch, LaunchError> {
+    ) -> Result<PendingLaunch, LaunchError> {
         if response.state != self.state {
             return Err(LaunchError::StateMismatch);
         }

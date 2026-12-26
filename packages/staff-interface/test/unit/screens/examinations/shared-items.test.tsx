@@ -9,6 +9,7 @@ import {
   drawn,
   press,
   settle,
+  shownButton,
   showScreen,
 } from "../../../support.tsx";
 import { DRAFT } from "./support.ts";
@@ -51,7 +52,7 @@ test("the page of a draft and the confirmation of its publication name each exam
   const named = WORDS.sharedWith("UTBK, morning", 2);
   await expect.poll(() => host.textContent).toContain(named);
 
-  press(buttonOf(host, WORDS.publish(30)));
+  press(await shownButton(host, WORDS.publish(30)));
   await drawn();
 
   const dialog = document.querySelector("dialog");

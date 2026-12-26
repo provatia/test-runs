@@ -205,6 +205,7 @@
             "quote": "Latihan"
           }
         ],
+        "note": "The table is a picture: from 07.10 to 07.15, 5 minutes.",
         "demands": ["practice-before-test"]
       },
       "sections": [
@@ -281,7 +282,7 @@
           }
         ],
         "demands": ["time-limit-of-a-part"],
-        "note": "The sum of the three groups' 10 minutes, each of which ends on its own."
+        "note": "The sum of the three groups' 10 minutes, 30 together, each of which ends on its own."
       },
       "sections": [
         {

@@ -5,7 +5,7 @@ use crate::content::{CommonAttributes, ContentModel, FlowStatic, Kind, Length, M
 use crate::element::read::{self, Reporter};
 use crate::element::unsafe_markup::{Srcset, Url};
 use crate::element::write::{WriteXml, Writer};
-use crate::element::{ElementType, attribute_group, element};
+use crate::element::{ElementType, NamedElement, attribute_group, element};
 use crate::simple_types::{Lexical, MimeType, qti_enumeration};
 use crate::xml::{Element, QTI};
 
@@ -287,14 +287,20 @@ element!(part Video [..media, poster as Url, width, height, ..attributes] mixed 
     content in MEDIA_CONTENT
 } checked by reject_source_after_track, reject_source_of_nothing);
 
-/// Reports each `source` that follows a `track` of `media`.
+/// Reports each `source` or `track` of `media` that keeps the sources from
+/// standing before the tracks.
 fn reject_source_after_track(reporter: &mut Reporter, media: &Element) {
-    let sources = media
+    let place = |child: &Element| {
+        [Source::NAME, Track::NAME]
+            .iter()
+            .position(|name| child.name.is(Some(QTI), name))
+    };
+    let placed: Vec<_> = media
         .elements()
-        .skip_while(|child| !child.name.is(Some(QTI), "track"))
-        .filter(|child| child.name.is(Some(QTI), "source"));
-    for source in sources {
-        reporter.add(source.not_allowed_in(media));
+        .filter_map(|child| Some((child, place(child)?)))
+        .collect();
+    for child in read::out_of_order(&placed) {
+        reporter.add(child.not_allowed_in(media));
     }
 }
 

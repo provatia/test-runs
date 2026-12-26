@@ -174,19 +174,23 @@ The assessment platform's log SHALL NOT contain a password, an invitation or res
 - **THEN** no log record contains the access code, the secret of the platform credential, the organisation's API credential, the entry token, the candidate session token, "Budi Santoso", or `2027-0042`
 
 ### Requirement: Metrics of the assessment platform
-The assessment platform SHALL export its requests to the kernel by outcome, its sign-ins by outcome, the failures of its queued work by kind, as `queued_work` where no work can be claimed, the number of entries waiting, and how far behind each kernel event log it reads. It SHALL log at the level `error` that a database which answers does not let it read its organisations or a metric, since no metric tells of that.
+The assessment platform SHALL export its requests to the kernel by outcome, its sign-ins by outcome, the failures of its queued work by kind, as `queued_work` where no work can be claimed, and how far behind each kernel event log it reads, which grows from the first failure on for a log it has not read since it started. It SHALL log at the level `error` that a database which answers does not let it read its organisations, since no metric tells of that.
 
 #### Scenario: Telemetry exported
-- **WHEN** the assessment platform exports to a collector, a sign-in is not accepted, and an invigilator admits one of three waiting entries
-- **THEN** the collector receives the sign-in counted as refused, and the gauge of entries waiting at 2
+- **WHEN** the assessment platform exports to a collector, a sign-in is not accepted, and a read of an organisation's event log returns events
+- **THEN** the collector receives the sign-in counted as refused, and how far behind that log the assessment platform is, in seconds
+
+#### Scenario: Event log unread since the start
+- **WHEN** the assessment platform starts after an organisation's API credential was revoked in the kernel
+- **THEN** the collector receives how far behind that organisation's event log it is, and the value grows until the log is read or the organisation is removed
 
 #### Scenario: Queued work that fails
 - **WHEN** the processing of an organisation's publications fails once
 - **THEN** the collector receives one failure of the kind `publications`
 
 #### Scenario: Rights lost in a restore
-- **WHEN** the assessment platform starts on a database restored without the rights of its directory role to the queued work, the organisations, and the count of entries waiting
-- **THEN** the collector receives failures of `queued_work`, and the log holds a record of the level `error` for each of the two others
+- **WHEN** the assessment platform starts on a database restored without the rights of its directory role to the queued work and the organisations
+- **THEN** the collector receives failures of `queued_work`, and the log holds a record of the level `error` for the organisations
 
 ### Requirement: Local start with the assessment platform
 The local start of `specs/kernel/operations` "Local start in one command" SHALL also start the assessment platform with an organisation bound to its tenant, and SHALL print the staff interface's address and an administrator's invitation link.

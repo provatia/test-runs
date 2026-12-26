@@ -257,7 +257,7 @@ test("the absent chosen are entered at once in the only room, and each has a new
     expect.stringContaining("Mega2027-MegaRoom Lab 2Make-up"),
   ]);
   press(buttonOf(host, CODES.printSlips(2)));
-  expect(printed).toHaveBeenCalledOnce();
+  await expect.poll(() => printed).toHaveBeenCalledOnce();
 });
 
 /** platform/staff-interface/examinations#Make-up examination in two rooms */

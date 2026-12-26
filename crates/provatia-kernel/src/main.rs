@@ -15,8 +15,10 @@ use provatia_kernel::configuration::{
 };
 use provatia_kernel::database::Databases;
 use provatia_kernel::database::schema::{MigrationError, SchemaError};
+use provatia_kernel::endpoints;
 use provatia_kernel::id::{CredentialId, TenantId};
 use provatia_kernel::instance::Instance;
+use provatia_kernel::key_replacement::{self, KeyReplacementError};
 use provatia_kernel::storage::Storage;
 use provatia_kernel::tenancy::Directory;
 use provatia_kernel::tenancy::credentials::{self, CredentialError};
@@ -26,7 +28,6 @@ use provatia_kernel::tenancy::tenants::{
 };
 use provatia_kernel::tenancy::usage::{self, Month, TenantUsageError};
 use provatia_kernel::tenant_deletion::{self, TenantDeletionError};
-use provatia_kernel::{endpoints, key_replacement};
 use provatia_service::{Process, refused_if, run_command};
 use serde::Serialize;
 use serde_json::json;
@@ -69,6 +70,10 @@ enum Command {
     /// `PROVATIA_CAT_CREDENTIAL_KEY`, in the place of that of
     /// `PROVATIA_SECOND_CAT_CREDENTIAL_KEY`, while the kernel serves.
     ReplaceKey,
+    /// Record the key of `PROVATIA_CAT_CREDENTIAL_KEY` in the place of one that
+    /// is lost, with every instance stopped, and print how many CAT engines
+    /// need their credentials anew, with each as a JSON object.
+    ReplaceLostKey,
 }
 
 #[derive(Debug, Subcommand)]
@@ -193,6 +198,7 @@ fn main() -> ExitCode {
             manage_credential(credential, configuration)
         }),
         Command::ReplaceKey => run_command(PROGRAM, replace_key),
+        Command::ReplaceLostKey => run_command(PROGRAM, replace_lost_key),
     }
 }
 
@@ -203,8 +209,12 @@ async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
         let databases = open(&configuration.databases, configuration.database_pool_size).await?;
         let names: Vec<&str> = databases.names().map(DatabaseName::as_str).collect();
         let fields = [("databases", json!(names))];
+        let directory = Directory::new(databases);
+        key_replacement::check(&directory, configuration.cat_credential_keys.as_ref())
+            .await
+            .map_err(key_failure)?;
         let storage = Storage::open(&configuration.object_store).await?;
-        let instance = Instance::new(databases, storage, &configuration).await?;
+        let instance = Instance::new(directory, storage, &configuration).await?;
         Ok((instance, fields))
     };
     process.serve(starting, configuration.listen_address).await
@@ -366,9 +376,31 @@ async fn replace_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Erro
     let keys = &configuration.cat_credential_keys;
     let second = CAT_CREDENTIAL_KEYS.replaced(keys)?;
     let directory = directory(&configuration.databases).await?;
-    let replaced = key_replacement::replace(&directory, keys, second).await?;
+    let replaced = key_replacement::replace(&directory, keys, second)
+        .await
+        .map_err(key_failure)?;
     println!("{replaced}");
     Ok(())
+}
+
+/// Goes on under the first key of `configuration` without the one lost.
+async fn replace_lost_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Error>> {
+    let directory = directory(&configuration.databases).await?;
+    let unopened =
+        key_replacement::replace_lost(&directory, &configuration.cat_credential_keys).await?;
+    println!(
+        "recorded\nCAT engines that need their credentials anew: {}",
+        unopened.len()
+    );
+    for engine in &unopened {
+        print_one(engine)?;
+    }
+    Ok(())
+}
+
+/// `error` as a command given a key returns it.
+fn key_failure(error: KeyReplacementError) -> Box<dyn Error> {
+    refused_if(KeyReplacementError::is_refusal, error)
 }
 
 /// `error` as a command on a tenant returns it.

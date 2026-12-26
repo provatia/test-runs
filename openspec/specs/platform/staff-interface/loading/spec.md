@@ -7,7 +7,11 @@ Defines what a screen of the staff interface loads and when, and what it says wh
 ## Requirements
 
 ### Requirement: A wait and a failure are said
-When what a screen shows has not come after a second, the staff interface SHALL say that it is loading, in the same words on every screen, and to a screen reader as well. When it does not come, the staff interface SHALL say so and SHALL offer a control that asks for it again. It SHALL say that there is no connection only where no answer came.
+When what a screen shows has not come after a second, the staff interface SHALL say that it is loading, in the same words on every screen, and to a screen reader as well. When it does not come, the staff interface SHALL say so and SHALL offer a control that asks for it again. It SHALL say that there is no connection only where no answer came. The same holds of a file that is downloaded: a menu closed while it was awaited SHALL open again to say why it did not come.
+
+#### Scenario: File refused after its menu is closed
+- **WHEN** an administrator downloads the score reports from "More", closes "More" while the file is awaited, and the assessment platform refuses it
+- **THEN** "More" opens again and says why
 
 #### Scenario: Too many requests of one address
 - **WHEN** a staff member opens the staff interface, or presses a button, while the proxy in front of the assessment platform answers 429, without a problem, to the requests of their address
@@ -22,7 +26,7 @@ When what a screen shows has not come after a second, the staff interface SHALL 
 - **THEN** the screen says it once, however many lists it reads, and keeps what it read last
 
 ### Requirement: Reads sent again
-A read that the assessment platform refuses with 503 and `Retry-After` SHALL be sent again after that time without anyone asking, while the screen says that it is loading, and SHALL be said to have failed once 30 seconds would pass since it was first sent. A change SHALL NOT be sent again without the staff member asking.
+A read, the download of a file included, that the assessment platform refuses with 503 and `Retry-After` SHALL be sent again after that time without anyone asking, while the screen says that it is loading, and SHALL be said to have failed once 30 seconds would pass since it was first sent. A change SHALL NOT be sent again without the staff member asking.
 
 #### Scenario: Results while others are read
 - **WHEN** a staff member opens the results of an examination, and the assessment platform refuses the first read with 503 and `Retry-After: 10`

@@ -27,7 +27,7 @@ flowchart LR
 | Needs | Because |
 |---|---|
 | Linux with Docker and Compose, pnpm, curl, OpenSSL, and a checkout of the release | The images are built from it |
-| 1,894 MiB of memory for the kernel, twice that during an [upgrade](operating.md#an-installation-by-compose), and 1 GiB for the assessment platform, beside PostgreSQL and the LTI tool | Each may have 10,000 candidates waiting ([Capacity](kernel.md#capacity), [Memory](platform.md#memory)) |
+| 2,022 MiB of memory for the kernel, twice that during an [upgrade](operating.md#an-installation-by-compose), and 1 GiB for the assessment platform, beside PostgreSQL and the LTI tool | Each may have 10,000 candidates waiting ([Capacity](kernel.md#capacity), [Memory](platform.md#memory)) |
 | Disk for the databases, for the object store, for 3 GB of PostgreSQL's log, and for the last 2 GB of each service's | A full disk stops PostgreSQL, and with it every save |
 | The names `kernel` and `exams` of a domain, with the LTI tool also `lti`, that lead to the machine, and a certificate for them | Browsers reach it over HTTPS alone |
 
@@ -200,7 +200,7 @@ The kernel's base URL is one for the service that calls it and for the browsers 
 
 ### Keys
 
-A key is 32 random bytes in base64, as `openssl rand -base64 32` prints them. It seals with AES-256-GCM what a service must read back, so that a copy of the database alone tells no secret. The assessment platform and the LTI tool record the first key that their database is given, and refuse to start under another; under another, the kernel starts, and cannot call the CAT engines whose credentials it sealed before.
+A key is 32 random bytes in base64, as `openssl rand -base64 32` prints them. It seals with AES-256-GCM what a service must read back, so that a copy of the database alone tells no secret. A service records the first key that its database is given, and refuses to start under another. The kernel, which needs one for adaptive sections alone, also refuses to start without it while a section it created on a CAT engine has not ended.
 
 ## Databases
 

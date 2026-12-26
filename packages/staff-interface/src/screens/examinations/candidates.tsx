@@ -137,7 +137,6 @@ function Entered({
   readonly list: CandidateList;
   readonly onChanged: () => void;
 }): ReactNode {
-  const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
   const say = useToast();
   const { written } = useScores();
@@ -331,7 +330,7 @@ function Entered({
       {isOpen ? (
         <div className="staff-find">
           <SearchField
-            label={beganEmpty ? strings.findPerson : words.findOrAdd}
+            label={beganEmpty ? words.findPerson : words.findOrAdd}
             sought={sought}
             onSearch={onSearch}
           />
@@ -345,7 +344,7 @@ function Entered({
         </div>
       ) : entries.length < 10 && !isSought ? null : (
         <SearchField
-          label={strings.findPerson}
+          label={words.findPerson}
           sought={sought}
           onSearch={onSearch}
         />
@@ -380,7 +379,7 @@ function Entered({
             label={words.entries}
             pages={pages}
             rowKey={({ id }) => id}
-            emptyText={strings.nobodyFound}
+            emptyText={words.nobodyFound}
           >
             {row}
           </Listing>

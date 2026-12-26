@@ -28,6 +28,7 @@ function titled(id: string, title: string): Test {
     timed_units: [],
     candidate_needs: { parts: [], scores: [] },
     device_check: "none",
+    shows_solutions: false,
   };
 }
 
@@ -37,6 +38,7 @@ const VALUES = { COHORT: { base: { string: "B2" } } };
 /** The creation, by an administrator, of an examination like {@link DRAFT}. */
 const ANOTHER = (
   <NewExamination
+    onMeChanged={() => undefined}
     scopes={["content:read", "examinations:write", "results:release"]}
   />
 );

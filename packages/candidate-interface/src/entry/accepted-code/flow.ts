@@ -361,14 +361,17 @@ async function awaitEntry(
 }
 
 /**
- * Takes the attempt of the admitted entry of `entryToken`, once the player
- * has loaded.
+ * Takes the attempt of the admitted entry of `entryToken`, once the page is
+ * shown and the player has loaded. A tab and its duplicate hold the same entry
+ * token, and each that takes the attempt ends the other's candidate session
+ * token: only the one the candidate sees does.
  */
 async function take(
   way: Way,
   entryToken: string,
   signal: AbortSignal,
 ): Promise<void> {
+  await pause(way, signal, 0);
   const [access, isPlayerLoaded] = await Promise.all([
     way.options.endpoints.attemptAccess(entryToken, signal),
     way.options.loadPlayer(),
@@ -625,16 +628,8 @@ export async function startAttempt(
  */
 export async function retake(way: Way): Promise<void> {
   const entryToken = entryTokenOf(way);
-  if (entryToken === null) {
-    return;
-  }
-  const signal = begin(way);
-  // A tab and its duplicate hold the same entry token, and each that takes
-  // the attempt ends the other's candidate session token: only the one the
-  // candidate sees does.
-  await pause(way, signal, 0);
-  if (!signal.aborted) {
-    await take(way, entryToken, signal);
+  if (entryToken !== null) {
+    await take(way, entryToken, begin(way));
   }
 }
 
@@ -719,9 +714,9 @@ export async function choose(way: Way, chosen: Choice): Promise<void> {
 }
 
 /**
- * Shows the results again, from a review or a report, or because `unopened`
- * could not be opened: on the page of the entry, read again, where it
- * awaits another attempt, whose token the tab then keeps.
+ * Shows the results again, from a review, or because that of `unopened` could
+ * not be opened: on the page of the entry, read again, where it awaits
+ * another attempt, whose token the tab then keeps.
  */
 export async function showResults(
   way: Way,
@@ -748,70 +743,52 @@ export async function showResults(
 }
 
 /**
- * Shows the page `pageOf` gives for what `asked` answers with the entry
- * token of the results shown, once `load` has loaded what shows it; or the
- * results, saying that `unopened`, an attempt or a report by its number,
- * could not be opened.
+ * Opens the review of the attempt `attempt` of the results shown, once the
+ * player has loaded; or shows the results, saying that it could not be opened.
  */
-async function openBeside<Value>(
-  way: Way,
-  unopened: string,
-  asked: (entryToken: string, signal: AbortSignal) => Promise<Answer<Value>>,
-  load: () => Promise<boolean>,
-  pageOf: (value: Value) => View,
-): Promise<void> {
+export async function review(way: Way, attempt: string): Promise<void> {
   if (way.released === undefined) {
     return;
   }
   const { entryToken } = way.released;
+  const { endpoints, loadPlayer } = way.options;
   const signal = begin(way);
   // Pressed again, the control would start anew what is on its way.
   show(way, { page: "reading" });
   const [answer, isLoaded] = await Promise.all([
-    asked(entryToken, signal),
-    load(),
+    endpoints.reviewAccess(entryToken, attempt, signal),
+    loadPlayer(),
   ]);
   if (signal.aborted) {
     return;
   }
   if (answer.ok && isLoaded) {
-    show(way, pageOf(answer.value));
+    show(way, { page: "review", access: answer.value });
   } else if (!answer.ok && answer.status === 401) {
     askAnew(way);
   } else {
-    await showResults(way, unopened, isSuspension(answer));
+    await showResults(way, attempt, isSuspension(answer));
   }
-}
-
-/** Opens the review of the attempt `attempt` of the results shown. */
-export async function review(way: Way, attempt: string): Promise<void> {
-  const { endpoints, loadPlayer } = way.options;
-  await openBeside(
-    way,
-    attempt,
-    (entryToken, signal) => endpoints.reviewAccess(entryToken, attempt, signal),
-    loadPlayer,
-    (access) => ({ page: "review", access }),
-  );
 }
 
 /**
- * The PDF document of the report shown, as `printed` asks for it, or
- * `undefined` where it was not downloaded, which the report's page then says.
+ * Asks for the PDF document of the score report numbered `number` of the
+ * results shown, as `printed` says, while what the page awaits, such as an
+ * admission, goes on; answers `undefined` where the page is left meanwhile.
  */
 export async function downloadReport(
   way: Way,
+  number: string,
   printed: ReportDocumentRequest,
-): Promise<Blob | undefined> {
-  const { released, view } = way;
-  if (released === undefined || view.page !== "report") {
+): Promise<Answer<Blob> | undefined> {
+  const { operation, released } = way;
+  if (released === undefined) {
     return undefined;
   }
-  const signal = begin(way);
-  show(way, { ...view, document: "awaited" });
+  const { signal } = operation;
   const answer = await way.options.endpoints.reportDocument(
     released.entryToken,
-    view.report.number,
+    number,
     printed,
     signal,
   );
@@ -822,20 +799,7 @@ export async function downloadReport(
     askAnew(way);
     return undefined;
   }
-  show(way, { ...view, document: answer.ok ? undefined : "failed" });
-  return answer.ok ? answer.value : undefined;
-}
-
-/** Opens the score report numbered `number` of the results shown. */
-export async function openReport(way: Way, number: string): Promise<void> {
-  const { endpoints, loadReport } = way.options;
-  await openBeside(
-    way,
-    number,
-    (entryToken, signal) => endpoints.report(entryToken, number, signal),
-    loadReport,
-    (report) => ({ page: "report", report, document: undefined }),
-  );
+  return answer;
 }
 
 /** Goes back to the entry page. */

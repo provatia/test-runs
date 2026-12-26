@@ -12,6 +12,7 @@ import {
 } from "./html-subset.js";
 import { Loads } from "./loads.js";
 import type { ResponseDeclaration } from "./response-declaration.js";
+import { loadLaterSharedCss, namesLaterClass } from "./shared-css.js";
 
 /**
  * The namespace of SSML 1.1, whose markup tells speech synthesis how to
@@ -268,6 +269,9 @@ export class Registry {
     // component renders its prompt only once its own code has loaded.
     if (mathml === undefined && holdsMathml(shown)) {
       loads.waitFor(loadMathml);
+    }
+    if (namesLaterClass(shown)) {
+      loads.waitFor(loadLaterSharedCss);
     }
     return {
       content: this.#renderNodes(shown, context),

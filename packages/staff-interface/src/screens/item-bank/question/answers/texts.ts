@@ -1,15 +1,8 @@
 /** What the text of a question, a part, or a passage plays, lacks, and says. */
 import type { Sound } from "@provatia/platform-client";
 
-import {
-  filesIn,
-  hasUndescribed,
-  isBlank,
-  nameOf,
-  playedIn,
-  wordsOf,
-} from "../words.ts";
-import type { Fault, Place } from "./asked.ts";
+import { filesIn, isBlank, nameOf, playedIn, wordsOf } from "../words.ts";
+import { type Fault, heldFaults, type Place } from "./asked.ts";
 
 /** The most characters of a title that is made of a text. */
 const MAX_TITLE = 100;
@@ -74,9 +67,7 @@ export function textFaults(
 ): readonly Fault[] {
   const faults: Fault[] =
     isBlank(text) && !isOptional ? [{ kind: "text", at: place("text") }] : [];
-  if (hasUndescribed(text)) {
-    faults.push({ kind: "description", at: place("text") });
-  }
+  faults.push(...heldFaults(text, place("text")));
   if (playsAgain(text, before)) {
     faults.push({ kind: "playedTwice", at: place("text") });
   }
@@ -89,9 +80,7 @@ export function textFaults(
       if (isBlank(transcript)) {
         faults.push({ kind: "transcript", at });
       }
-      if (hasUndescribed(transcript)) {
-        faults.push({ kind: "description", at });
-      }
+      faults.push(...heldFaults(transcript, at));
     },
   );
   return faults;

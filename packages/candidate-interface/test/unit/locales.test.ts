@@ -35,6 +35,19 @@ test("only the pages that an invigilator serves speak of one", () => {
   expect(strays).toEqual([]);
 });
 
+/** platform/candidate-interface#Whom a candidate is told to ask */
+test("a page that tells the candidate to ask names whoever gave them the access code", () => {
+  const strays = [
+    ...pairs({}, ENGLISH).filter(([, text]) =>
+      /\bask your (?!invigilator)/i.test(text),
+    ),
+    ...pairs({}, INDONESIAN).filter(([, text]) =>
+      /\bminta penyelenggara\b/i.test(text),
+    ),
+  ];
+  expect(strays).toEqual([]);
+});
+
 /** platform/candidate-interface#Start after a withdrawal */
 test("a candidate who was not let in is promised no use of a code that a withdrawal refuses", () => {
   const promises = [ENGLISH, INDONESIAN]

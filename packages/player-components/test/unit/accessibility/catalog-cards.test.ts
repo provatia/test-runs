@@ -515,6 +515,36 @@ test("a glossary entry's control is named by its term, in the content's language
   expect(note?.firstElementChild?.getAttribute("lang")).toBe("en");
 });
 
+/** player/rendering#Term with furigana */
+test.for([
+  [
+    '<span data-catalog-idref="book"><ruby>本<rp>(</rp><rt>ほん</rt><rp>)</rp></ruby></span>',
+    "本(ほん)",
+  ],
+  ['<ruby data-catalog-idref="book">本<rt>ほん</rt></ruby>', "本(ほん)"],
+  ['<ruby>本<rt data-catalog-idref="book">ほん</rt></ruby>', "ほん"],
+  ['<ruby>本<rtc data-catalog-idref="book"><rt>ほん</rt></rtc></ruby>', "ほん"],
+] as const)(
+  "a glossary entry's control names the term %s, each annotation of a ruby in it once",
+  async ([term, name]) => {
+    const item = placeItem(itemMarkup(`<p>これは${term}です。</p>`));
+    item.catalogCards = [
+      {
+        document: { kind: "item" },
+        catalog: "book",
+        card: card(
+          "glossary-on-screen",
+          "<qti-html-content>Pages bound together.</qti-html-content>",
+        ),
+      },
+    ];
+    item.supports = turnedOn(["glossary-on-screen"]);
+    await item.updateComplete;
+    const control = controlOf(item, '[data-support="glossary-on-screen"]');
+    expect(control?.querySelector("bdi")?.textContent).toBe(name);
+  },
+);
+
 test("a glossary entry's control is named by its term alone where another card stands in the element", async () => {
   const item = placeItem(
     itemMarkup(

@@ -13,15 +13,15 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 
 use crate::asset_urls::AssetUrls;
-use crate::attempts::bulk_jobs::BulkJobs;
-use crate::attempts::deadlines::Deadlines;
-use crate::attempts::engine_calls::CatEngineCalls;
+use crate::attempts::background::bulk_jobs::BulkJobs;
+use crate::attempts::background::deadlines::Deadlines;
+use crate::attempts::background::engine_calls::CatEngineCalls;
 use crate::cat_engines::{CatEngines, CredentialKeys};
 use crate::configuration::{Configuration, OperatorCredential};
 use crate::content::cache::ContentCache;
 use crate::content::creation::DocumentTurns;
 use crate::content::packages::PackageTurns;
-use crate::database::{DatabaseListenError, Databases};
+use crate::database::DatabaseListenError;
 use crate::deliveries::ends::DeliveryEnds;
 use crate::queue::{Work, Worker};
 use crate::storage::Storage;
@@ -42,7 +42,6 @@ pub struct Instance {
     asset_urls: AssetUrls,
     /// The instance's cache of the content attempts read.
     content_cache: Arc<ContentCache>,
-    /// The client of CAT engines.
     cat_engines: Arc<CatEngines>,
     /// The keys CAT engine credentials are sealed with, when one is
     /// configured.
@@ -67,10 +66,10 @@ pub struct Instance {
 }
 
 impl Instance {
-    /// An instance serving `databases` with `storage`, as `configuration`
-    /// says, its workers and tasks running. It logs a `warning` when
-    /// `configuration` lets it call CAT engines at insecure and internal
-    /// addresses. It returns once a connection listens for
+    /// An instance serving the databases of `directory` with `storage`, as
+    /// `configuration` says, its workers and tasks running. It logs a
+    /// `warning` when `configuration` lets it call CAT engines at insecure and
+    /// internal addresses. It returns once a connection listens for
     /// notifications on every database, so that a change notified while it
     /// serves wakes the requests waiting for it.
     ///
@@ -79,7 +78,7 @@ impl Instance {
     /// Returns why the client of CAT engines cannot be built, or which
     /// database cannot be listened on, and why.
     pub async fn new(
-        databases: Databases,
+        directory: Directory,
         storage: Storage,
         configuration: &Configuration,
     ) -> Result<Self, InstanceStartError> {
@@ -94,7 +93,9 @@ impl Instance {
                 )],
             );
         }
-        let mut background = databases
+        let directory = Arc::new(directory);
+        let mut background = directory
+            .databases()
             .listen()
             .await
             .map_err(InstanceStartError::Listen)?;
@@ -105,7 +106,8 @@ impl Instance {
             .clone()
             .map(CredentialKeys::new);
         let work = watch::Sender::new(Work::Claim);
-        let workers = databases
+        let workers = directory
+            .databases()
             .all()
             .flat_map(|database| {
                 [
@@ -135,7 +137,6 @@ impl Instance {
                 ]
             })
             .collect();
-        let directory = Arc::new(Directory::new(databases));
         background.extend([
             Background::start(collection::keep_collecting(
                 Arc::clone(&directory),

@@ -1,8 +1,5 @@
 /** Runs a script of `k6/` on the environment, and reads what it measured. */
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir, userInfo } from "node:os";
-import { basename, dirname, join } from "node:path";
 import { text } from "node:stream/consumers";
 
 import { INPUT, type Load } from "../k6/script-input.ts";
@@ -44,29 +41,22 @@ export async function runK6(
   input: unknown,
   seconds: number,
 ): Promise<Metrics> {
-  // Nobody but its owner may open it, so k6 runs as that user.
-  const directory = mkdtempSync(join(tmpdir(), "provatia-k6-"));
-  const { uid, gid } = userInfo();
-  try {
-    writeFileSync(join(directory, basename(INPUT)), JSON.stringify(input));
-    const k6 = spawn(
-      "docker",
-      [
-        ...COMPOSE,
-        ...["run", "--rm", "--no-TTY"],
-        ...["--user", `${String(uid)}:${String(gid)}`],
-        ...["--volume", `${directory}:${dirname(INPUT)}:ro`],
-        ...["k6", "run", "--quiet", `/scripts/${script}`],
-      ],
-      {
-        stdio: ["ignore", "pipe", "inherit"],
-        timeout: (seconds + MARGIN_SECONDS) * 1000,
-      },
-    );
-    return metricsOf(script, await text(k6.stdout));
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  const k6 = spawn(
+    "docker",
+    [
+      ...COMPOSE,
+      ...["run", "--rm", "--no-TTY", "--entrypoint", "sh", "k6", "-c"],
+      // The input holds tokens, so its one file goes with the container.
+      `cat >${INPUT} && exec k6 run --quiet /scripts/${script}`,
+    ],
+    {
+      stdio: ["pipe", "pipe", "inherit"],
+      timeout: (seconds + MARGIN_SECONDS) * 1000,
+    },
+  );
+  // A container that does not take its input ends without its summary.
+  k6.stdin.on("error", () => undefined).end(JSON.stringify(input));
+  return metricsOf(script, await text(k6.stdout));
 }
 
 /** Whether `metrics` are within every threshold of their script. */

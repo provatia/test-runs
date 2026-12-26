@@ -194,13 +194,14 @@ pub(crate) async fn load_open_attempt(
     .await
 }
 
-/// The completion of an attempt: which, by whom, and when the kernel completed
-/// it, the last two where they are known.
+/// The completion of an attempt: which, by whom, and when, the last two where
+/// the kernel said them.
 type CompletedInKernel<'a> = (&'a AttemptId, Option<EventActor>, Option<OffsetDateTime>);
 
-/// Records each of `completions`, and returns the attempts that were open.
-/// What the kernel completed by itself from the end of the examination on,
-/// it completed for that end, and before it for the time of the attempt.
+/// Records each of `completions`, one without a time as of now, and returns the
+/// attempts that were open. What the kernel completed by itself as of the end of
+/// the examination or later, it completed for that end, and as of a moment
+/// before it for the time of the attempt.
 pub(crate) async fn update_completed_at(
     transaction: &mut PgConnection,
     completions: &[CompletedInKernel<'_>],
@@ -218,7 +219,7 @@ pub(crate) async fn update_completed_at(
         .collect();
     let times: Vec<Option<OffsetDateTime>> = completions.iter().map(|(.., at)| *at).collect();
     let completed: Vec<String> = sqlx::query_scalar(
-        "UPDATE entry_attempts AS attempt SET completed_at = now(),
+        "UPDATE entry_attempts AS attempt SET completed_at = coalesce(completion.at, now()),
                 completed_by = CASE completion.actor
                     WHEN 'kernel' THEN CASE WHEN examination.ends_at <= completion.at
                                             THEN 'examination_end' ELSE 'time_limit' END

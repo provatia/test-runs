@@ -86,6 +86,12 @@ impl ReportFonts {
         .unwrap_or_else(|error| std::panic::resume_unwind(error.into_panic()))
     }
 
+    /// Whether they have every letter of `text`.
+    pub(super) fn print(&self, text: &str) -> bool {
+        let line = self.line(text, 1.0, Level::ltr());
+        line.lacking().next().is_none()
+    }
+
     /// The font of `run`.
     pub(super) fn font_of(&self, run: &Run) -> Font {
         self.0[run.face].font.clone()
@@ -309,6 +315,18 @@ pub(super) struct Line {
 }
 
 impl Line {
+    /// Each part of its text that its fonts have no glyph of.
+    pub(super) fn lacking(&self) -> impl Iterator<Item = &str> {
+        self.runs.iter().flat_map(|run| {
+            let absent = GlyphId::new(0);
+            let lacking = run
+                .glyphs
+                .iter()
+                .filter(move |glyph| glyph.glyph_id == absent);
+            lacking.map(|glyph| &run.text[glyph.text_range.clone()])
+        })
+    }
+
     /// Its width, in points.
     pub(super) fn width(&self) -> f32 {
         self.runs.iter().map(|run| run.width).sum()

@@ -67,7 +67,7 @@ async fn queue_erasures(
             .iter()
             .map(|attempt| attempt_uuid(attempt))
             .collect();
-        sqlx::query("UPDATE attempts SET removal = $2 WHERE attempt_id = ANY ($1)")
+        sqlx::query("UPDATE attempts SET removal_job = $2 WHERE attempt_id = ANY ($1)")
             .bind(&ids)
             .bind(job)
             .execute(&mut *transaction)

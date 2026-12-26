@@ -6,6 +6,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::deliveries::members_named;
 use crate::support::documents::timed_planets;
 use crate::support::{CandidateAttempt, Checked, ORIGIN, choice, intervene, seconds_left};
 
@@ -362,6 +363,73 @@ async fn the_keys_of_an_open_delivery_change_and_those_of_a_closed_one_do_not() 
         (closed.status, closed.code()),
         (StatusCode::CONFLICT, json!("delivery_closed"))
     );
+}
+
+/// services/api-conventions#Null for a member that stays
+/// services/api-conventions#Faults within an object and beside it
+#[tokio::test]
+async fn a_change_that_removes_the_keys_or_is_at_fault_beside_them_too_is_refused_and_keeps_them() {
+    let attempt = taken_in_safe_exam_browser().await;
+    let client = &attempt.tenant.client;
+    let path = format!("/v1/deliveries/{}", attempt.delivery);
+    let before = client.get(&path).await.json();
+    for (change, fields) in [
+        (
+            json!({ "safe_exam_browser": null }),
+            vec!["/safe_exam_browser"],
+        ),
+        (
+            json!({ "title": "", "safe_exam_browser": { "config_key": "none" } }),
+            vec!["/title", "/safe_exam_browser/config_key"],
+        ),
+    ] {
+        let refused = client.merge_patch(&path, &change).await;
+        assert_eq!(members_named(&refused), fields, "{change}");
+    }
+    assert_eq!(client.get(&path).await.json(), before);
+}
+
+/// services/api-conventions#One member of an object
+/// services/api-conventions#Object without a member it needs
+#[tokio::test]
+async fn a_change_of_one_key_keeps_the_other_and_a_delivery_without_keys_takes_both() {
+    let attempt = taken_in_safe_exam_browser().await;
+    let client = &attempt.tenant.client;
+    let path = format!("/v1/deliveries/{}", attempt.delivery);
+    let listed = client.get(&path).await.json()["safe_exam_browser"]["browser_exam_keys"].clone();
+    let config_key = json!({ "safe_exam_browser": { "config_key": "e".repeat(64) } });
+
+    let changed = client.merge_patch(&path, &config_key).await;
+    let refused = client
+        .merge_patch(
+            &path,
+            &json!({ "safe_exam_browser": { "config_key": null } }),
+        )
+        .await;
+
+    assert_eq!(changed.status, StatusCode::OK, "{}", changed.text());
+    let both = json!({ "config_key": "e".repeat(64), "browser_exam_keys": listed });
+    assert_eq!(changed.json()["safe_exam_browser"], both);
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        refused.json()["errors"][0]["field"],
+        "/safe_exam_browser/config_key"
+    );
+    assert_eq!(client.get(&path).await.json()["safe_exam_browser"], both);
+
+    let (_, without) = client.deliver_planets().await;
+    let path = format!("/v1/deliveries/{without}");
+    let refused = client.merge_patch(&path, &config_key).await;
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
+    );
+    assert_eq!(
+        refused.json()["errors"][0]["field"],
+        "/safe_exam_browser/browser_exam_keys"
+    );
+    let delivery = client.get(&path).await.json();
+    assert_eq!(delivery.get("safe_exam_browser"), None, "{delivery}");
 }
 
 #[tokio::test]

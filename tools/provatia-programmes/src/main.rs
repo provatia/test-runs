@@ -12,6 +12,7 @@ mod matrix;
 mod maxima;
 mod package;
 mod reported;
+mod runs;
 mod scripts;
 mod sheets;
 mod shown_scores;
@@ -30,11 +31,11 @@ use std::thread;
 use clap::{Parser, Subcommand};
 use provatia_conformance::Verdict;
 use provatia_qti::AssessmentTest;
-use serde::Deserialize;
 
 use crate::authoring::Authoring;
 use crate::sheets::{Demands, Programme};
 use crate::templates::Templates;
+use crate::verdicts::SHARED_PROGRAMME;
 
 /// The tool reports every error as text and exits, so errors stay untyped.
 type Result<T, E = Box<dyn Error>> = std::result::Result<T, E>;
@@ -174,7 +175,7 @@ fn simulation_problems(root: &Path, programme: &Programme) -> Result<Vec<String>
     problems.extend(reported::problems(&path, sheet, &test));
     problems.extend(estimates::problems(&path, sheet));
     problems.extend(shown_scores::problems(
-        &programme.path(verdicts::RUNS),
+        &programme.path(scripts::RUNS),
         &test,
         &scripts.collect::<Vec<_>>(),
     ));
@@ -241,7 +242,8 @@ fn run(browser: Option<&Path>, named: &[String], adapter: &[String]) -> Result<E
             .iter()
             .map(|programme| {
                 scope.spawn(move || {
-                    script_results(root, programme, adapter).map_err(|error| error.to_string())
+                    runs::script_results(root, programme, adapter)
+                        .map_err(|error| error.to_string())
                 })
             })
             .collect();
@@ -257,12 +259,15 @@ fn run(browser: Option<&Path>, named: &[String], adapter: &[String]) -> Result<E
     for (programme, results) in programmes.iter().zip(judged) {
         let mut results = results?;
         if let Some(browser) = browser {
-            results.extend(browser_results(
-                &browser.join(format!("{}.json", programme.name)),
-            )?);
+            results.extend(runs::browser_results(browser, &programme.name)?);
         }
         for (name, result) in &results {
-            println!("{}/{name}: {result:?}", programme.path(verdicts::RUNS));
+            println!("{}/{name}: {result:?}", programme.path(scripts::RUNS));
+        }
+        if let Some(browser) = browser {
+            let shared = runs::browser_results(browser, SHARED_PROGRAMME)?.into_iter();
+            results
+                .extend(shared.map(|(run, result)| (format!("{SHARED_PROGRAMME}/{run}"), result)));
         }
         disagreements.extend(verdicts::disagreements(
             programme,
@@ -271,55 +276,6 @@ fn run(browser: Option<&Path>, named: &[String], adapter: &[String]) -> Result<E
         ));
     }
     Ok(reported(&disagreements, "verdicts not borne out"))
-}
-
-/// The verdict on each script of `programme`, below `root`, by its name, run
-/// in turn on its reference simulation through one `adapter`.
-fn script_results(
-    root: &Path,
-    programme: &Programme,
-    adapter: &[String],
-) -> Result<BTreeMap<String, Verdict>> {
-    let scripts = scripts::read(root, programme)?;
-    let simulation = tempfile::tempdir()?;
-    package::write_simulation(programme, simulation.path())?;
-    let mut paths = Vec::new();
-    for (name, script) in &scripts {
-        let path = simulation.path().join(name);
-        fs::write(&path, script.to_string())?;
-        paths.push(path);
-    }
-    let test = simulation.path().join(package::PACKAGE).join(package::TEST);
-    let verdicts = provatia_conformance::run_scripts(&paths, &test, adapter)
-        .map_err(|error| format!("{}: {error}", programme.path(verdicts::RUNS)))?;
-    Ok(scripts.into_keys().zip(verdicts).collect())
-}
-
-/// The result of a run in a browser.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-enum BrowserResult {
-    Passed,
-    /// With what was seen.
-    Failed(String),
-}
-
-/// The results of the runs in a browser that the file `path` records, none
-/// where it does not exist.
-fn browser_results(path: &Path) -> Result<BTreeMap<String, Verdict>> {
-    if !path.exists() {
-        return Ok(BTreeMap::new());
-    }
-    let recorded: BTreeMap<String, BrowserResult> = serde_json::from_str(&read(path)?)
-        .map_err(|error| format!("{}: {error}", path.display()))?;
-    let results = recorded.into_iter().map(|(run, result)| {
-        let result = match result {
-            BrowserResult::Passed => Verdict::Passed,
-            BrowserResult::Failed(seen) => Verdict::Failed(seen),
-        };
-        (run, result)
-    });
-    Ok(results.collect())
 }
 
 /// The text of the file at `path`, or an error naming the file.

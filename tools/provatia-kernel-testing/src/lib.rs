@@ -377,6 +377,23 @@ pub fn candidate_request(token: &str, method: Method, segments: &[&str]) -> Requ
         .bearer_auth(token)
 }
 
+/// Delivers the latest version of `test` in the tenant of the API credential
+/// `credential`, and returns the delivery's identifier.
+///
+/// # Panics
+///
+/// Panics if the kernel cannot be reached or refuses a request.
+pub async fn deliver(credential: &str, test: &str) -> String {
+    let read = manage_with(credential, Method::GET, &["v1", "content", test]);
+    let version = json(read).await["version"].clone();
+    let delivery = json(
+        manage_with(credential, Method::POST, &["v1", "deliveries"])
+            .json(&json!({ "test": test, "test_version": version })),
+    )
+    .await;
+    delivery["id"].as_str().expect("an identifier").to_owned()
+}
+
 /// The value of the environment variable `name`, which holds `purpose`.
 fn variable(name: &str, purpose: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("set {name} to {purpose}"))
@@ -419,23 +436,6 @@ async fn import_planets(credential: &str) -> String {
         .as_str()
         .expect("the package's test")
         .to_owned()
-}
-
-/// Delivers the latest version of `test` in the tenant of the API credential
-/// `credential`, and returns the delivery's identifier.
-///
-/// # Panics
-///
-/// Panics if the kernel cannot be reached or refuses a request.
-pub async fn deliver(credential: &str, test: &str) -> String {
-    let read = manage_with(credential, Method::GET, &["v1", "content", test]);
-    let version = json(read).await["version"].clone();
-    let delivery = json(
-        manage_with(credential, Method::POST, &["v1", "deliveries"])
-            .json(&json!({ "test": test, "test_version": version })),
-    )
-    .await;
-    delivery["id"].as_str().expect("an identifier").to_owned()
 }
 
 /// A management request for the path `segments`, authenticated with the

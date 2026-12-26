@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { ENGLISH as ACCOUNT } from "../../../src/locales/account/english.ts";
 import { ReadsOfScreen } from "../../../src/api/reads.tsx";
 import { ENGLISH } from "../../../src/locales/english.ts";
 import { OwnSessions } from "../../../src/screens/own-sessions.tsx";
@@ -36,6 +37,6 @@ test("the staff sessions that were not read are asked for again by a button", as
 
   await expect
     .poll(() => host.textContent)
-    .toContain(ENGLISH.ownSessions.current);
+    .toContain(ACCOUNT.ownSessions.current);
   expect(host.querySelector("[role=alert]")).toBeNull();
 });

@@ -8,8 +8,9 @@ What an AI agent needs in this repository beyond [CONTRIBUTING.md](CONTRIBUTING.
 |---|---|---|---|
 | QTI reading, scoring, or packages | `crates/provatia-qti*` | `specs/qti/` | The README of the crate, `conformance/README.md` |
 | What every service does as a process, and what both APIs promise | `crates/provatia-service`, `crates/provatia-api` | `specs/services/` | The README of the crate |
-| The kernel | `crates/provatia-kernel` | `specs/kernel/` | `docs/kernel.md`, `docs/kernel-api/` |
+| The kernel, and its clients in Rust and in TypeScript | `crates/provatia-kernel`, `crates/provatia-kernel-client`, `packages/kernel-client` | `specs/kernel/` | `docs/kernel.md`, `docs/kernel-api/` |
 | What a candidate sees and answers | `packages/player-components`, `packages/attempt-controller`, `packages/player` | `specs/player/` | `docs/player.md` |
+| How every interface looks | `packages/tokens` | `specs/player/design-system` | `docs/interface-design.md` |
 | The LTI tool | `crates/provatia-lti*` | `specs/lti/` | `docs/lti-tool.md` |
 | The assessment platform and its interfaces | `crates/provatia-platform`, `crates/provatia-authoring`, `packages/platform-client`, `packages/staff-interface`, `packages/candidate-interface` | The specs of `platform/` | `docs/platform.md`, `docs/platform-api/` |
 | What an operator installs, configures, and does | `crates/provatia-service`, `installation/`, `Dockerfile` | `specs/services/` | `docs/installing.md`, `docs/operating.md` |
@@ -75,14 +76,13 @@ Generated text has habits that a reader notices. Remove them:
 
 ## Auditing
 
-An audit compares every tracked file with `CONTRIBUTING.md` and the specs, and leaves the repository better and smaller. It goes in four waves, each on the joined state of the one before:
+An audit compares every tracked file with `CONTRIBUTING.md` and the specs, and leaves the repository better and smaller. It goes in three steps, each on the joined state of the one before:
 
-| Wave | Reader | Reads |
+| Step | Reader | Does |
 |---|---|---|
-| 1 | Product, and architecture | Passes 0 and 5 over every package and directory, since they move what the others read |
-| 2 | One for each row of [Finding your way](#finding-your-way), and one for what no row holds, such as the documents of the root, `scripts`, and `.github` | Every file of the row, whole, in every pass. The scoring of QTI, attempts, and access each have two, who do not know of one another |
-| 3 | One for each craft: the OpenSpec documents as one change, assessment and the testing programmes, Rust, TypeScript with React and Lit, CSS and HTML, SQL, interfaces, security and privacy, performance, tests, operation and CI, writing | The whole repository by that craft, with its official guide open |
-| 4 | Some who have mended nothing | What the others call clean, to refute it |
+| 1. Find | One for each craft: product and architecture, the OpenSpec documents as one change, assessment and the testing programmes, SQL, interfaces, security and privacy, performance, tests, operation and CI. The scoring of QTI, attempts, and access each have two, who do not know of one another | Reads the whole repository by that craft, and changes nothing |
+| 2. Mend | One for each row of [Finding your way](#finding-your-way), and one for what no row holds, such as the documents of the root, `scripts`, and `.github` | Mends there what the first step found, what moves files first. Then reads every file of the row, whole, in every pass, with the official guide of its language open |
+| 3. Refute | Some who have mended nothing | What the others call clean, to refute it |
 
 | Pass | Ask | Proof of a finding |
 |---|---|---|

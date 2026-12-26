@@ -368,6 +368,7 @@ async fn a_suspension_of_everyone_holds_a_candidate_on_a_break_until_the_resumpt
         (StatusCode::CONFLICT, json!("attempt_suspended"))
     );
     assert_eq!(first_attempt(&published).await.get("break"), None);
+    // Time that the kernel would count, whose clock the suite cannot move.
     tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     assert_eq!(changed(&published, "resumption").await, json!(3));
 

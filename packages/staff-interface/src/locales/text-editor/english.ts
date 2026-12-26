@@ -38,7 +38,9 @@ export const ENGLISH = {
   deleteTable: "Remove the table",
   languageOfWords: "Language of the selected words",
   languageOfParagraph: "Language of this paragraph",
-  languageOfQuestion: "Same as the question",
+  languageOfText: "Same as the whole text",
+  unreadFormula:
+    "A part of a formula is missing or is not known here. Press the formula to complete it, or take it out.",
   unmarked: "Select words of one paragraph first.",
   leftOut: {
     picture: "The picture was left out. Insert it here from a file of its own.",

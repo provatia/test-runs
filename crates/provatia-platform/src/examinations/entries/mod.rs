@@ -39,23 +39,22 @@ pub(crate) use self::query::{
     list_attempted_by_reference, list_used, unreleased,
 };
 pub(crate) use self::storage::{
-    EntrySettings, count_in_room, end_unanswered_start, list_access_codes, list_by_attempt,
-    list_by_references, list_numbers, list_rooms, list_settings, list_starting,
+    EntrySettings, count_in_room, delete, end_unanswered_start, list_access_codes, list_by_attempt,
+    list_by_references, list_first, list_numbers, list_rooms, list_settings, list_starting,
     list_unanswered_starts, list_unreleased, list_with_open_attempt, load_by_access_code,
     load_by_attempt, load_first_release, load_id_by_candidate, load_releaser, lock,
     lock_by_references, lock_each, lock_existing, lock_in_state, update_additional_seconds,
     update_context_values, update_room, update_rooms, update_settings, update_starting_until,
     update_state, update_stated,
 };
-pub use self::storage::{
-    delete, insert, load, update_access_code, update_numbers, update_released,
-};
+pub use self::storage::{insert, load, update_access_code, update_numbers, update_released};
 
 provatia_api::named_values! {
     /// The state of an entry (`specs/platform/admission` "Entry states").
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum EntryState("a state of an entry", "The state of an entry.") {
-        /// The candidate has not entered their access code.
+        /// The candidate has not entered their access code, or made no attempt
+        /// before their admission ended.
         Absent = "absent",
         /// The candidate waits to be admitted.
         Waiting = "waiting",
@@ -94,7 +93,8 @@ provatia_api::named_values! {
         Writing = "writing",
         /// It is admitted, and has no open attempt.
         NotStarted = "not_started",
-        /// Its candidate has not entered their access code.
+        /// Its candidate has not entered their access code, or made no attempt
+        /// before their admission ended.
         Absent = "absent",
         /// Its candidate was refused, and has made no attempt.
         Refused = "refused",

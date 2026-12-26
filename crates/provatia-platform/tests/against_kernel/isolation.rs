@@ -169,6 +169,7 @@ impl TwoOrganizations {
             ("item_key", "ESSAY".to_owned()),
             ("outcome", "THETA".to_owned()),
             ("version", "1".to_owned()),
+            ("report_number", report_of(&second).await),
         ]);
         theirs.extend(administered(&second, &second_session).await);
         let theirs: HashMap<String, String> = theirs
@@ -314,6 +315,19 @@ impl TwoOrganizations {
             );
         }
     }
+}
+
+/// The number of a score report of the attempt of `second`, issued as the queue
+/// would once its essay and its drawing had their marks.
+async fn report_of(second: &Published) -> String {
+    let database = &second.instance.database;
+    let examination = second.examination.parse().expect("an examination");
+    let organization = second.organization().await;
+    database.issue_reports(organization, examination).await;
+    sqlx::query_scalar("SELECT report_number FROM score_reports")
+        .fetch_one(&database.pool)
+        .await
+        .expect("the report")
 }
 
 /// The identifiers of what the second organisation's administrator, whose

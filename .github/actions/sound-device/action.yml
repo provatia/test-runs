@@ -1,0 +1,9 @@
+name: Give Firefox a sound device
+description: Starts PulseAudio, whose device leads nowhere. Without one Firefox plays no recording, and says `OnMediaSinkAudioError`.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo apt-get install --yes --no-install-recommends pulseaudio
+        pulseaudio --start --exit-idle-time=-1

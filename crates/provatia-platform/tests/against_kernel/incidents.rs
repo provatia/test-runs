@@ -3,6 +3,7 @@
 
 use provatia_platform::access::Role;
 use provatia_platform::id::EntryId;
+use reqwest::header::LOCATION;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -79,6 +80,7 @@ async fn one_admitted(entries: usize) -> (Published, String) {
 
 /// platform/invigilation#Incident recorded by an invigilator
 /// platform/invigilation#Time in the future
+/// services/api-conventions#Location of what a request created
 #[tokio::test]
 async fn an_incident_names_its_recorder_and_the_attempt_open_when_it_occurred() {
     let (published, attempt) = one_admitted(2).await;
@@ -101,7 +103,7 @@ async fn an_incident_names_its_recorder_and_the_attempt_open_when_it_occurred() 
     let future = record(
         &published,
         entry,
-        &json!({ "text": "Nosebleed", "occurred_at": minutes_ago(-5) }),
+        &json!({ "text": "Nosebleed", "occurred_at": before_now(time::Duration::seconds(-90)) }),
     )
     .await;
 
@@ -111,7 +113,11 @@ async fn an_incident_names_its_recorder_and_the_attempt_open_when_it_occurred() 
         "{}",
         recorded.text()
     );
+    let location = recorded.headers()[LOCATION].to_str().expect("a path");
+    let read = published.instance.read(location, &published.session).await;
     let recorded: Value = recorded.json();
+    let recorded_id = recorded["id"].as_str().expect("an identifier");
+    assert!(read.to_string().contains(recorded_id), "{read}");
     let me = published.instance.read("/v1/me", &published.session).await;
     assert_eq!(recorded["text"], "Mobile telephone on the desk");
     let parsed = |time: &Value| {
@@ -135,7 +141,6 @@ async fn an_incident_names_its_recorder_and_the_attempt_open_when_it_occurred() 
             .await
             .expect("the audit records");
     assert_eq!(audited.len(), 3);
-    let recorded_id = recorded["id"].as_str().expect("an identifier");
     assert!(audited.iter().any(|resource| resource == recorded_id));
     let events: Vec<Value> = sqlx::query_scalar(
         "SELECT state FROM events WHERE type = 'incident.recorded' ORDER BY sequence",

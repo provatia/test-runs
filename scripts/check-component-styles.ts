@@ -6,9 +6,10 @@
  *
  * - a value holds a literal of one, a size of text in per cent, or a custom
  *   property that is no semantic or component token;
- * - a custom property is declared, which `@provatia/tokens` alone does;
- * - an outline is drawn, the ring of the focus, which its parts `focus` and
- *   `frame` alone draw, but around the words of a highlight being chosen;
+ * - a custom property is declared, which `@provatia/tokens` alone does, but one
+ *   of its tokens that takes the value of another;
+ * - an outline is drawn, the ring of the focus, which its parts `focus`,
+ *   `frame`, and `cover` alone draw, but around the words of a highlight being chosen;
  * - an element is given a style anywhere else;
  * - a control, a dialog, or a table of the player or of an interface of the
  *   assessment platform wears no part of `@provatia/tokens`, or a `select`
@@ -39,19 +40,22 @@ const COMMENT = /\/\*[\s\S]*?\*\//g;
  * asks for.
  */
 const DOCUMENT_STYLES =
-  /\/(?:shared-css|drawn-mathml|accessibility\/pnp-presentation)\.ts$/;
+  /\/(?:(?:later-)?shared-css|drawn-mathml|accessibility\/pnp-presentation)\.ts$/;
 
 /** A reference to a semantic or component token; its name is the group. */
 const TOKEN = /var\(\s*(--provatia-(?:semantic|component)-[a-z0-9-]+)\s*\)/g;
 
 /** The files that draw the ring of the focus, or one of the same look. */
 const RINGS =
-  /^packages\/(?:tokens\/src\/parts\/(?:focus|frame)\.css|player-components\/src\/highlights\/highlights\.ts)$/;
+  /^packages\/(?:tokens\/src\/parts\/(?:focus|frame|cover)\.css|player-components\/src\/highlights\/highlights\.ts)$/;
 
 /** What one file alone may hold, by the end of its path, and no token gives. */
 const HELD_BY_ONE: readonly (readonly [string, string | RegExp])[] = [
   // The frame is as high as the viewport, by which its content sizes itself.
   ["/portable-custom-interaction.ts", "100vh"],
+  // The headings that stay in sight have three lines at the most, each as high
+  // as the size and the language of its text make it.
+  ["/match-interaction.ts", "3lh"],
   // The form of a mark is at most as high, beside an essay that is higher.
   ["/examinations/examinations.css", "100vh"],
   // What stays in place as a page scrolls is as high as the rows that its words
@@ -144,8 +148,9 @@ export function styleFindings(
         LITERAL.exec(rest)?.[0] ??
         (/^(?:font|font-size|line-height)$/.exec(property) &&
           /(?!0(?:\s|$))[\d.]+%?/.exec(rest)?.[0]);
+      const isToken = tokens.has(property) && rest.trim() === "";
       const message = property.startsWith("--")
-        ? `${property} is declared outside @provatia/tokens`
+        ? !isToken && `${property} is declared outside @provatia/tokens`
         : property === "outline" &&
             value.trim() !== "none" &&
             !RINGS.test(file.path)

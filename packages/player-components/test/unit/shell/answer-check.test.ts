@@ -368,6 +368,84 @@ test("where the end waits for every answer, the page lists those not answered, s
   ]);
 });
 
+/** player/shell#End asked for while a stage is still to come */
+test("where the end waits for every answer and a stage is still to come, the page says that more questions may follow, and leads to them in place of the end", async () => {
+  const check = await placed(ITEMS, ["I2"], { next: true, end_test: false });
+  check.endWaits = true;
+  check.questionsFollow = true;
+  await check.updateComplete;
+  expect([
+    texts(check, "h2"),
+    texts(check, "li"),
+    texts(check, ".actions button"),
+  ]).toEqual([
+    ["More questions may follow"],
+    ["Question 2 flagged Open"],
+    ["Next", "Back to the questions"],
+  ]);
+  const asked: unknown[] = [];
+  check.addEventListener(NavigateEvent.type, ({ move }) => asked.push(move));
+  check.shadowRoot?.querySelector<HTMLElement>('[part="go-on"]')?.click();
+  expect(asked).toEqual([{ move: "next" }]);
+  // One that is listed and not answered comes first.
+  check.answered = ["I1", "I2", "I3"] as ItemKey[];
+  await check.updateComplete;
+  expect(texts(check, "h2")).toEqual(["1 question not answered, 1 flagged"]);
+  expect(texts(check, ".actions button")).toEqual(["Back to the questions"]);
+});
+
+test("where no next question is open while a stage is still to come, the page says from where it is reached, and offers no end that the kernel would refuse", async () => {
+  const check = await placed(ITEMS, [], { next: false, end_test: false });
+  check.endWaits = true;
+  check.questionsFollow = true;
+  await check.updateComplete;
+  expect(texts(check, "h2")).toEqual(["More questions may follow"]);
+  expect(texts(check, "p")[0]).toContain(
+    "open an earlier question and choose “Next” there",
+  );
+  expect(texts(check, ".actions button")).toEqual(["Back to the questions"]);
+});
+
+/** player/shell#Stage still to come where the end waits for nothing */
+test("where a stage is still to come and the end waits for nothing, the page says that more questions may follow, from where they are reached, and that an end leaves them unanswered", async () => {
+  const check = await placed(ITEMS, [], { next: true });
+  check.questionsFollow = true;
+  await check.updateComplete;
+  expect(texts(check, "h2")).toEqual(["More questions may follow"]);
+  expect(texts(check, "p")).toEqual([
+    "If you end now, they stay unanswered, and you cannot change your answers.",
+  ]);
+  expect(texts(check, ".actions button")).toEqual([
+    "End the test",
+    "Back to the questions",
+  ]);
+  check.moves = movesWith({ next: false, previous: true });
+  await check.updateComplete;
+  expect(texts(check, "p")).toEqual([
+    "To see them, open an earlier question and choose “Next” there. If you end now, they stay unanswered, and you cannot change your answers.",
+  ]);
+  // Where another part follows, the page of the test's end says so for sure.
+  check.moves = movesWith({ next: true, end_test_part: true });
+  await check.updateComplete;
+  expect(texts(check, "h2, p")).toEqual([
+    "More questions may follow",
+    "After that, you cannot come back to these questions.",
+  ]);
+  check.shadowRoot?.querySelector<HTMLElement>('[part="to-end-test"]')?.click();
+  await check.updateComplete;
+  expect(texts(check, "h2")).toEqual(["More questions follow"]);
+});
+
+test("where the end waits for every answer and a minimum time alone holds it back, the page offers the end", async () => {
+  const check = await placed(ITEMS, [], { next: true, end_test: false });
+  check.endWaits = true;
+  await check.updateComplete;
+  expect(texts(check, ".actions button")).toEqual([
+    "End the test",
+    "Back to the questions",
+  ]);
+});
+
 /** player/shell#Questions that take no answer any more */
 test("where the end waits for every answer, the page asks for no question that takes none any more, and does not wait for it", async () => {
   const closed = { closed_unanswered: ["I2", "I4"] as ItemKey[] };

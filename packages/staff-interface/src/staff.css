@@ -546,7 +546,10 @@ body,
   z-index: 1;
   inset-block-start: calc(
     var(--staff-sum, 0%) +
-      min(var(--provatia-semantic-space-gap-small), 33% - var(--staff-refusal))
+      min(
+        var(--provatia-semantic-space-gap-small),
+        33% - var(--staff-refusal, 0%)
+      )
   );
 }
 

@@ -225,12 +225,12 @@ impl Organization {
             assert_eq!(recorded.status(), StatusCode::CREATED);
         }
         self.logged(EventType::ResultFinalized).await;
-        self.act(
-            Method::POST,
-            &format!("/v1/responses/{response}/corrections"),
-            Some(json!({ "outcome": "SCORE", "value": corrected, "reason": REASON })),
-        )
-        .await;
+        let correction = json!({ "outcome": "SCORE", "value": corrected, "reason": REASON });
+        let instance = &self.published.instance;
+        let answer = instance
+            .correct(&response, &self.administrator, &correction)
+            .await;
+        assert_eq!(answer.status(), StatusCode::CREATED, "{}", answer.text());
         response
     }
 

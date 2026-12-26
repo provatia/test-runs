@@ -17,24 +17,30 @@ use crate::support::{
     taken_attempt, within,
 };
 
-/// The answer to moving the entry `entry` of `published` to `to` for
-/// `reason`, with the staff session `session`.
+/// The request to move `entry`, as it was read, to `to` for `reason`.
+fn request_to_move(entry: &Value, to: &str, reason: &str) -> Value {
+    json!({
+        "examination": to,
+        "reason": reason,
+        "attempt": entry["attempt"],
+        "attempt_open": entry["attempt_open"],
+    })
+}
+
+/// The answer to moving the entry `entry` of `published`, as it now stands,
+/// to `to` for `reason`, with the staff session `session`.
 pub(crate) async fn move_entry(
     published: &Published,
     session: &str,
     (entry, to): (&str, &str),
     reason: &str,
 ) -> Answer {
+    let path = format!("/v1/examinations/{}/entries/{entry}", published.examination);
+    let read = published.instance.read(&path, &published.session).await;
+    let request = request_to_move(&read, to, reason);
     published
         .instance
-        .post(
-            &format!(
-                "/v1/examinations/{}/entries/{entry}/move",
-                published.examination
-            ),
-            session,
-            &json!({ "examination": to, "reason": reason }),
-        )
+        .post(&format!("{path}/move"), session, &request)
         .await
 }
 
@@ -281,8 +287,10 @@ async fn a_move_is_taken_back_once_the_entry_it_led_to_is_withdrawn() {
             .patch(&path, session, &json!({ "title": title }))
             .await;
         assert_eq!(named.status(), StatusCode::OK, "{}", named.text());
-        let to_there = json!({ "examination": to, "reason": "Power cut" });
-        let moved = act(from, "move", &to_there).await;
+        let (examination, entry) = from;
+        let left = format!("/v1/examinations/{examination}/entries/{entry}");
+        let left = instance.read(&left, session).await;
+        let moved = act(from, "move", &request_to_move(&left, &to, "Power cut")).await;
         let moved = moved.json_with(StatusCode::OK);
         let open = publish(instance, session, &to).await;
         assert_eq!(open.status(), StatusCode::OK, "{}", open.text());
@@ -380,18 +388,17 @@ async fn a_credential_that_writes_examinations_alone_moves_an_entry_whose_attemp
         .platform_credential(&administrator, &["examinations:write"])
         .await;
 
+    let path = format!(
+        "/v1/examinations/{}/entries/{}",
+        published.examination,
+        published.entry()
+    );
+    let read = published.instance.read(&path, &published.session).await;
     let moved = published
         .instance
-        .request(
-            Method::POST,
-            &format!(
-                "/v1/examinations/{}/entries/{}/move",
-                published.examination,
-                published.entry()
-            ),
-        )
+        .request(Method::POST, &format!("{path}/move"))
         .bearer_auth(issued["secret"].as_str().expect("a secret"))
-        .json(&json!({ "examination": make_up, "reason": "Taken ill" }))
+        .json(&request_to_move(&read, &make_up, "Taken ill"))
         .send_checked()
         .await;
 
@@ -548,6 +555,88 @@ async fn a_move_is_refused_for_a_waiting_entry_and_into_an_examination_of_the_re
     assert_eq!(entered_there["data"].as_array().map(Vec::len), Some(1));
     let attempts = published.attempts(None).await;
     assert_eq!(attempts[0], AttemptState::InProgress);
+}
+
+/// platform/entries#Candidate who ends the test before the move
+#[tokio::test]
+async fn an_entry_whose_candidate_has_ended_the_test_since_it_was_read_is_not_moved() {
+    let published = Published::with_entries(1).await;
+    let (instance, session) = (&published.instance, &published.session);
+    let entry = published.entry().to_string();
+    let path = format!("/v1/examinations/{}/entries/{entry}", published.examination);
+    let token = published.started(published.entry()).await;
+    let make_up = make_up(&published).await;
+    let read = instance.read(&path, session).await;
+    let (candidate, attempt) = taken_attempt(&published, &token).await;
+    end(&candidate, &attempt).await;
+    published.completed(1).await;
+
+    let request = request_to_move(&read, &make_up, "Taken ill");
+    let refused = instance
+        .post(&format!("{path}/move"), session, &request)
+        .await;
+
+    let refused = refused.json_with(StatusCode::CONFLICT);
+    assert_eq!(refused["code"], "attempt_changed");
+    assert_eq!(instance.read(&path, session).await["state"], "completed");
+    let there = format!("/v1/examinations/{make_up}/entries");
+    assert_eq!(instance.read(&there, session).await["data"], json!([]));
+
+    // Whoever has read that the test is ended may move it all the same.
+    let moved = move_entry(&published, session, (&entry, &make_up), "Power cut").await;
+    let moved = moved.json_with(StatusCode::OK);
+    assert_eq!(moved["withdrawn"]["attempt"], read["attempt"]);
+}
+
+/// platform/entries#Candidate who begins before the move
+#[tokio::test]
+async fn an_entry_whose_candidate_has_begun_since_it_was_read_is_not_moved() {
+    let published = Published::with_entries(1).await;
+    let (instance, session) = (&published.instance, &published.session);
+    let path = format!(
+        "/v1/examinations/{}/entries/{}",
+        published.examination,
+        published.entry()
+    );
+    let make_up = make_up(&published).await;
+    let read = instance.read(&path, session).await;
+    published.started(published.entry()).await;
+
+    let request = request_to_move(&read, &make_up, "Taken ill");
+    let refused = instance
+        .post(&format!("{path}/move"), session, &request)
+        .await;
+
+    let refused = refused.json_with(StatusCode::CONFLICT);
+    assert_eq!(refused["code"], "attempt_changed");
+    assert_eq!(published.attempts(None).await, [AttemptState::InProgress]);
+}
+
+/// platform/entries#Move that names no attempt
+#[tokio::test]
+async fn a_move_that_names_no_attempt_is_refused() {
+    let published = Published::with_entries(1).await;
+    let make_up = make_up(&published).await;
+    let path = format!(
+        "/v1/examinations/{}/entries/{}/move",
+        published.examination,
+        published.entry()
+    );
+    let request = json!({ "examination": make_up, "reason": "Taken ill" });
+
+    let refused = published
+        .instance
+        .post(&path, &published.session, &request)
+        .await;
+
+    let refused = refused.json_with(StatusCode::UNPROCESSABLE_ENTITY);
+    let fields: Vec<&Value> = refused["errors"]
+        .as_array()
+        .expect("the invalid fields")
+        .iter()
+        .map(|error| &error["field"])
+        .collect();
+    assert_eq!(fields, ["/attempt", "/attempt_open"]);
 }
 
 /// How many entries of `published` are ranked, once the results of `count`

@@ -296,7 +296,7 @@ fn january(now: OffsetDateTime) -> ExaminationSettings {
 /// code returned, and numbered from `count` down in the order of their
 /// references, as a draw may number them. It is stored without the API, whose
 /// publication asks a kernel, which this suite runs without.
-async fn publish(
+pub(crate) async fn publish(
     database: &PlatformDatabase,
     count: usize,
 ) -> (OrganizationId, ExaminationId, Vec<(EntryId, String)>) {

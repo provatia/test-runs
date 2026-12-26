@@ -32,6 +32,41 @@ The library SHALL reject a document that violates a rule of this spec or the QTI
 - **WHEN** a document with 150 elements that each carry an unknown attribute is read
 - **THEN** the library rejects the document, reports the first 100 violations with their locations, and states that 50 more were found
 
+### Requirement: Violation reported alone
+The library SHALL report nothing that is wrong only because of another violation it reports, but that an element lacks the attribute it holds misspelt. Of the elements in one parent it SHALL report as out of place the fewest without which the others stand in order, and SHALL NOT report as lacking what stands there out of order. It SHALL NOT judge what refers to an element that it could not read, to an identifier of two elements, or to a variable by a type that its declaration does not tell.
+
+#### Scenario: Element too many
+- **WHEN** a `table` holds a second `caption` before its rows
+- **THEN** the library rejects the document and reports the second `caption` alone
+
+#### Scenario: Elements in another order
+- **WHEN** an item declares its outcome variable before the two response variables that its interactions are bound to
+- **THEN** the library rejects the item and reports the outcome declaration alone
+
+#### Scenario: Branch without its expression
+- **WHEN** a `qti-response-if` holds a rule and no expression
+- **THEN** the library rejects the item and reports that the `qti-response-if` needs an expression, and nothing of the rule
+
+#### Scenario: Catalog where none may stand
+- **WHEN** the `qti-catalog-info` of an item stands in its item body, where a paragraph refers to one of its catalogs
+- **THEN** the library rejects the item and reports the `qti-catalog-info` alone
+
+#### Scenario: Misspelt base type
+- **WHEN** a response declaration with `base-type="identifer"`, to which a choice interaction is bound, holds a correct response
+- **THEN** the library rejects the item and reports the `base-type` alone
+
+#### Scenario: Rule that sets a score declared an integer
+- **WHEN** an item declares `SCORE` a single integer, and response processing sets it to a float
+- **THEN** the library rejects the item and reports the declaration alone
+
+#### Scenario: Interaction bound to the variable of another
+- **WHEN** a text entry interaction is bound to the response variable of base type identifier that a choice interaction before it is bound to
+- **THEN** the library rejects the item and reports that the variable is bound twice, and nothing of its base type
+
+#### Scenario: Identifier of two sections
+- **WHEN** a section of the second test part has the identifier of one in the first, and a branch rule that targets a later section of its own part
+- **THEN** the library rejects the test and reports the second section's identifier alone
+
 ### Requirement: Document of QTI 2
 The library SHALL refuse a document whose root element is in a namespace of QTI 2, such as `http://www.imsglobal.org/xsd/imsqti_v2p1`, by naming that version.
 
@@ -265,7 +300,11 @@ The library SHALL reject a default value or a correct response of several values
 - **THEN** the library rejects the item, identifying the first two `qti-value` elements and the third `qti-default-value`
 
 ### Requirement: Base type of a declaration
-The library SHALL reject a variable of record cardinality that declares a `base-type`, a `qti-area-mapping` of a response variable whose base type is not point, and a `qti-mapping` of one whose base type is file or duration (QTI 3.0.1 information model, Table 5.34.3: "Variables with record cardinality have no base-type"; section 5.5: "from a source set of point values"; section 5.88: "from a source set of any base-type (except file and duration)").
+The library SHALL reject a variable of record cardinality that declares a `base-type`, any other that declares none and holds a value without its own, a `qti-area-mapping` of a response variable whose base type is not point, and a `qti-mapping` of one whose base type is file or duration (QTI 3.0.1 information model, Table 5.34.3: "Variables with record cardinality have no base-type"; sections 7.46, 5.5: "from a source set of point values", and 5.88: "any base-type (except file and duration)").
+
+#### Scenario: Declaration without its base type
+- **WHEN** a response declaration of multiple cardinality without `base-type` holds a correct response of three values
+- **THEN** the library rejects the item and reports once, at the declaration, that it needs a `base-type`
 
 #### Scenario: Area mapping of identifiers
 - **WHEN** a response variable of base type identifier has a `qti-area-mapping`

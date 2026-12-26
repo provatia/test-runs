@@ -15,7 +15,7 @@
 |---|---|
 | `provatia-player.js` | The entry, which names what the bundle exports |
 | `assets/player-<digest>.js` | The code every attempt runs |
-| `assets/<part>-<digest>.js` | An interaction or a support, loaded when an item or the candidate first uses it, or what no first question needs, loaded once one is shown. The digest names the content, so a server may let browsers keep it |
+| `assets/<part>-<digest>.js` | An interaction, a support, or the classes of the shared vocabulary that few items name, loaded when an item or the candidate first uses it, or what no first question needs, loaded once one is shown. The digest names the content, so a server may let browsers keep it |
 | `assets/late-parts-<digest>.js` | The files each part of several needs, and what loads the part once they have all come |
 | `tokens.css` | The tokens, for a page that shows them without the player |
 | `frame-script-hashes.json` | What a [content security policy](../../docs/player.md#portable-custom-interactions) allows the frame of a portable custom interaction to run |
@@ -71,6 +71,6 @@ They run against a kernel ([Testing](../../docs/testing.md#suites-against-a-kern
 | `pnpm --filter @provatia/player test-kernel` | `test/kernel/`, the player in a page, each test of which also holds every link, form, `target`, and window the player renders to none but a file it saves; `test/resume/`, a page reloaded, closed, or left; `test/motion/`, reduced motion; `test/small-screen/`, where things lie on a phone; `test/example/`, the example page, with what its bundle downloads; and `test/budget/code.spec.ts`, the compressed code a browser loads before the first item, against its budget. `test/small-screen/` and `test/example/` run in WebKit too, the engine of every browser on an iPhone |
 | `pnpm --filter @provatia/player test-budget` | `test/budget/budget.spec.ts`, the times of `specs/player/performance` on its reference device. [Measuring](../../performance/README.md#measuring) runs it, and never CI |
 | `pnpm --filter @provatia/player test-screen-reader` | `test/screen-reader/`, what VoiceOver says ([Screen reader run](../../docs/testing.md#screen-reader-run)). It takes over the Mac it runs on |
-| `pnpm check-bundle-size`, after `pnpm build` | The code of each part loaded later, against its budget |
+| `pnpm check-bundle-size`, after `pnpm build` | The code of each part loaded later, and of all together, against their budgets |
 
 The [gallery of `@provatia/player-components`](../player-components/README.md) shows the complete player from `gallery/player.stories.ts`, whose attempts `gallery/kernel-stand-in.ts` serves, and its tests check its stories with those of the other components.

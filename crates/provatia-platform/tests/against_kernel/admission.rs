@@ -3,6 +3,7 @@
 //! answered at the admission and at the close, the attempt the candidate
 //! starts, and the candidate session token an admitted entry token obtains.
 
+use std::pin::pin;
 use std::time::{Duration, Instant};
 
 use provatia_kernel_client::{AttemptId, AttemptState, CandidateId};
@@ -16,6 +17,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::instance::wait_for_locks;
+use crate::instance::waiting::told_of;
 use crate::support::{
     Published, end, from_now, open_window, pass, taken_attempt, timed_package, within,
 };
@@ -115,13 +117,13 @@ async fn a_waiting_request_returns_at_the_admission() {
     let token = published.enter(entry).await;
     let waiting = published.as_candidate(Method::GET, "/v1/entry?seen=waiting&wait=55", &token);
     let admitting = async {
-        tokio::time::sleep(Duration::from_secs(1)).await;
         let admitted = published.admit(entry).await;
         assert_eq!(admitted.status(), StatusCode::OK);
         Instant::now()
     };
 
-    let (answered, admitted_at) = tokio::join!(waiting, admitting);
+    let pool = &published.instance.database.pool;
+    let (answered, admitted_at) = told_of(pool, waiting, admitting).await;
 
     let returned_at = Instant::now();
     let answered: Value = answered.json();
@@ -149,12 +151,12 @@ async fn a_waiting_request_of_a_completed_entry_returns_at_the_close() {
     .await;
     let waiting = published.as_candidate(Method::GET, "/v1/entry?seen=completed&wait=55", &token);
     let closing = async {
-        tokio::time::sleep(Duration::from_secs(1)).await;
         assert_eq!(published.close().await.status(), StatusCode::OK);
         Instant::now()
     };
 
-    let (answered, closed_at) = tokio::join!(waiting, closing);
+    let pool = &published.instance.database.pool;
+    let (answered, closed_at) = told_of(pool, waiting, closing).await;
 
     let returned_at = Instant::now();
     let answered: Value = answered.json();
@@ -506,18 +508,20 @@ async fn a_suspension_asked_while_a_start_is_recorded_suspends_its_attempt() {
         .await
         .expect("the entry held");
 
-    let (started, suspended, ()) = tokio::join!(
-        published.start(&token),
-        async {
-            wait_for_locks(pool, 1).await;
-            published.act("suspension").await
-        },
-        async {
-            wait_for_locks(pool, 1).await;
-            tokio::time::sleep(Duration::from_secs(2)).await;
-            held.commit().await.expect("the entry let go");
+    let (started, suspended) = tokio::join!(published.start(&token), async {
+        wait_for_locks(pool, 1).await;
+        let mut suspending = pin!(published.act("suspension"));
+        // The suspension is answered beside the start, or waits as it does.
+        let answered = tokio::select! {
+            answered = &mut suspending => Some(answered),
+            () = wait_for_locks(pool, 2) => None,
+        };
+        held.commit().await.expect("the entry let go");
+        match answered {
+            Some(answered) => answered,
+            None => suspending.await,
         }
-    );
+    });
 
     assert_eq!(suspended.status(), StatusCode::OK, "{}", suspended.text());
     assert!(

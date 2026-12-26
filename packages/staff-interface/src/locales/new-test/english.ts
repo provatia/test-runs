@@ -46,6 +46,8 @@ export const ENGLISH = {
       `Parts ${shown(first)} ${last === first + 1 ? "and" : "to"} ${shown(last)}`,
     costs: (points: number) =>
       `a wrong answer costs ${counted(points, "point")}`,
+    eachGives: (least: number, most: number) =>
+      `each option gives ${shown(least)} to ${counted(most, "point")}`,
     points: (given: number, asked: number) =>
       `${shown(given)} of ${counted(asked, "point")}`,
     choose: "Choose",
@@ -59,6 +61,9 @@ export const ENGLISH = {
     theTitle: "the title of the test",
     missing: "Still missing",
     tooMany: "Too many",
+    otherScoring: "With questions that score another way",
+    unknownScoring:
+      "With questions of which it is not known what a wrong answer gives",
     more: (count: number) => `${shown(count)} more`,
     whole: "Everything is there.",
     create: "Create the test",
@@ -77,6 +82,8 @@ export const ENGLISH = {
       points: (count: number) => `${counted(count, "point")} missing`,
       tooManyPoints: (count: number) => `${counted(count, "point")} too many`,
       questions: (count: number) => `${counted(count, "question")} missing`,
+      otherScoring: (count: number) =>
+        `${counted(count, "question")} ${count === 1 ? "scores" : "score"} another way`,
     },
   },
   section: {
@@ -99,6 +106,8 @@ export const ENGLISH = {
     noPoints: "it states no points, so it cannot be counted here",
     otherPoints: (points: number) =>
       `each must give ${counted(points, "point")} here`,
+    scoresOtherwise: (must: string) =>
+      `It scores another way: ${must}. Open it in Questions and change its points, or remove it here.`,
     otherKind: (kinds: string) => `of another kind than the original: ${kinds}`,
     allTaken: (places: number) =>
       places === 1
@@ -119,6 +128,8 @@ export const ENGLISH = {
       `${set} has a question that states no points, so it cannot be counted here.`,
     setOfOtherPoints: (set: string, points: number) =>
       `The questions of ${set} give other points. Here each must give ${counted(points, "point")}.`,
+    setScoredOtherwise: (set: string, must: string) =>
+      `${set} has questions that score another way: ${must}. Open them in Questions and change their points, or choose others.`,
     tooLongSet: (set: string, held: number, free: number) =>
       `${set} holds ${counted(held, "question")}, and ${counted(free, "place")} ${free === 1 ? "is" : "are"} left.`,
   },

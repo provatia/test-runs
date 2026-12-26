@@ -39,7 +39,7 @@ use crate::content::cat_engines::EngineCredentials;
 use crate::database::organization_transaction;
 use crate::id::{EntryId, ExaminationId, OrganizationId, PublicationId, TestId};
 use crate::kernel::{Tenant, TenantError, deliveries_titled};
-use crate::marking::marks::endpoints::is_markable;
+use crate::marking::outcome_values::is_markable;
 use crate::queue::{self, Kind};
 use crate::records::AuditRecord;
 use crate::records::event_type::EventType;

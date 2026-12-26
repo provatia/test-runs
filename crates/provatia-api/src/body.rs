@@ -22,7 +22,8 @@ pub const MAX_PACKAGE_BYTES: usize = 128 * 1024 * 1024;
 
 /// The media type of the body of every `PATCH` request: a JSON merge patch
 /// (RFC 7396), whose members replace those of the resource and whose omitted
-/// members leave the resource's as they are.
+/// members leave the resource's as they are, within an object too
+/// ([`ObjectPatch`](crate::ObjectPatch)).
 pub const MERGE_PATCH: &str = "application/merge-patch+json";
 
 /// The longest the body of an upload or a package may take to arrive, its

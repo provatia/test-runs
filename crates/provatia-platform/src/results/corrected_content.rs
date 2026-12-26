@@ -8,7 +8,7 @@ use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use provatia_api::{Page, PageQuery};
-use provatia_kernel_client::{self as kernel_client, Cursor, ListQuery};
+use provatia_kernel_client::{self as kernel_client, Client, Cursor, ItemId, ListQuery};
 use serde::Serialize;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
@@ -21,7 +21,10 @@ use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::database::organization_transaction;
-use crate::id::ExaminationId;
+use crate::examinations::Examination;
+use crate::id::{ExaminationId, OrganizationId};
+use crate::kernel::descriptions::ItemVersion;
+use crate::marking::corrected_ranges::{self, CorrectedOutcome};
 use crate::state::ApiState;
 
 /// Something corrected since an examination: an item its test presents, or the
@@ -55,6 +58,12 @@ pub(crate) struct CorrectedContent {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     items: Option<usize>,
+    /// How many responses have a score by their marks or a correction outside
+    /// the range that the version gives their outcome, by which a maximum
+    /// mistyped shows. Absent where a rescoring with it would be refused.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false, minimum = 0)]
+    marks_out_of_range: Option<i64>,
     /// What a rescoring with the version would be refused for: empty where
     /// the kernel would accept it.
     differences: Vec<ContentDifference>,
@@ -198,7 +207,7 @@ pub(crate) async fn list(
     let page = page?.0.validate()?;
     let organization = authenticated.organization();
     let read = (examination, Scope::ResultsWrite);
-    let (mut transaction, _, delivery) =
+    let (mut transaction, examination, delivery) =
         published_or_closed(&state, organization, authenticated.actor(), read).await?;
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
@@ -215,6 +224,13 @@ pub(crate) async fn list(
         let version = format!("{}/versions/{}", content.id, content.version);
         [version, content.root.to_string()]
     };
+    let out_of_range = count_out_of_range(
+        &state,
+        &client,
+        (organization, &examination),
+        &corrected.data,
+    )
+    .await?;
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let stored: Vec<String> = corrected.data.iter().flat_map(stored_as).collect();
     let storers = list_storers(&mut transaction, &stored).await?;
@@ -222,7 +238,8 @@ pub(crate) async fn list(
     let data = corrected
         .data
         .into_iter()
-        .map(|content| CorrectedContent {
+        .zip(0..)
+        .map(|(content, place)| CorrectedContent {
             corrected_by: stored_as(&content)
                 .iter()
                 .find_map(|resource| storers.get(resource))
@@ -242,6 +259,10 @@ pub(crate) async fn list(
                 named.collect()
             }),
             items: content.items.map(|items| items.len()),
+            marks_out_of_range: content
+                .differences
+                .is_empty()
+                .then(|| out_of_range.get(&place).copied().unwrap_or(0)),
             differences: content
                 .differences
                 .into_iter()
@@ -258,6 +279,63 @@ pub(crate) async fn list(
             .next_cursor
             .map(|cursor| cursor.as_str().to_owned()),
     }))
+}
+
+/// Of each place of `corrected` whose version a rescoring of `examination`, of
+/// `organization`, could take, how many responses have a score outside the
+/// range that it gives their outcome; nothing of one without.
+async fn count_out_of_range(
+    state: &ApiState,
+    client: &Client,
+    (organization, examination): (OrganizationId, &Examination),
+    corrected: &[kernel_client::CorrectedContent],
+) -> Result<HashMap<i32, i64>, ApiError> {
+    let versions: Vec<(i32, ItemVersion)> = (0..)
+        .zip(corrected)
+        .filter(|(_, content)| content.differences.is_empty())
+        .flat_map(|(place, content)| {
+            let itself = (content.kind == kernel_client::ContentKind::Item)
+                .then(|| (ItemId::from(content.id.to_string()), content.version));
+            let held = content.items.iter().flatten();
+            itself
+                .into_iter()
+                .chain(held.map(|held| (held.item.clone(), held.version)))
+                .map(move |version| (place, version))
+        })
+        .collect();
+    let mut transaction = organization_transaction(state.pool(), organization).await?;
+    let is_marked = corrected_ranges::is_marked(&mut transaction, examination.id).await?;
+    transaction.commit().await?;
+    if versions.is_empty() || !is_marked {
+        return Ok(HashMap::new());
+    }
+    let failed = |error| kernel::failure(&error);
+    let (test, test_version) = examination.settings.tested();
+    let held = client.get_content_as_of(&test, test_version);
+    let held = held.await.map_err(failed)?.items;
+    let of_versions = versions.iter().map(|(_, version)| version.clone());
+    let described = (state.descriptions).of_items(client, organization, of_versions);
+    let described = described.await.map_err(failed)?;
+    let mut outcomes = Vec::new();
+    for (place, version) in &versions {
+        for pinned in held.iter().filter(|pinned| pinned.item == version.0) {
+            outcomes.extend(
+                described[version]
+                    .outcomes
+                    .iter()
+                    .map(|declared| CorrectedOutcome {
+                        place: *place,
+                        reference: &pinned.reference,
+                        declared,
+                    }),
+            );
+        }
+    }
+    let mut transaction = organization_transaction(state.pool(), organization).await?;
+    let marking = (examination.id, examination.settings.marking);
+    let counts = corrected_ranges::count_outside(&mut transaction, marking, &outcomes).await?;
+    transaction.commit().await?;
+    Ok(counts)
 }
 
 /// Of each of `resources`, content versions and roots, that the audit trail

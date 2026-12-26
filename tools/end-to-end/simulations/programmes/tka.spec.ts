@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { enterCode, expectPage, expectResult } from "../../steps/candidate.ts";
 import {
@@ -8,22 +8,23 @@ import {
   releaseOnceScored,
 } from "../../steps/staff.ts";
 import {
-  answer,
   endPartOrTest,
   estimate,
   expectPlace,
   newPage,
   publishExamination,
   questionShown,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { deliveryRuns } from "../steps/delivery.ts";
-import { reportRuns, resultLaterRun, scoresReadRun } from "../steps/results.ts";
+import {
+  printedReportsRun,
+  reportRuns,
+  resultLaterRun,
+  scoresReadRun,
+} from "../steps/results.ts";
 import { detailsRun } from "../steps/question-screen.ts";
-import { Runs } from "../steps/runs.ts";
-import { practiceRuns, roomRuns } from "./tka.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { test } from "../steps/runs.ts";
+import { practiceRuns, takeParts } from "./tka.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -83,8 +84,8 @@ async function takeChosen(
 
 test("a candidate of TKA practises, takes the compulsory subjects and their surveys, ends, and reads the result once released, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("tka");
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "tka",
     test: "TKA",
@@ -119,22 +120,13 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
   // Bahasa Indonesia, 1 point, its survey, Bahasa Inggris, its survey, and
   // Matematika, each numbered on from the questions before it; the
   // examination names no subject Ani chose.
-  let before = 3;
-  for (const [count, answers] of [
+  await takeParts(ani, [
     [30, true],
     [5, true],
     [30, false],
     [5, false],
     [25, false],
-  ] as const) {
-    await expectPlace(ani, before + 1, before + count);
-    before += count;
-    if (answers) {
-      await answer(ani, "A");
-    }
-    await endPartOrTest(ani);
-  }
-  await expectPage(ani, "Done. All your answers are saved.");
+  ]);
 
   await closeExamination(administrator, id);
   await resultLaterRun(runs, ani, codeOf(ANI));
@@ -192,17 +184,13 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
     { page: ani, code: codeOf(ANI), candidate: ANI.name },
     ["report verified by code", "report looked up by number"],
   );
+  await printedReportsRun(runs, administrator, id, [
+    ANI.name,
+    BUDI.name,
+    CITRA.name,
+  ]);
   await deliveryRuns(runs, administrator, id, [
     "report of the examination",
     "items shared with another examination",
   ]);
-  runs.write();
-});
-
-test("the staff of TKA admit its candidates, release the start code, and see who waits, as the rules of its owner ask", async ({
-  browser,
-}) => {
-  const runs = new Runs("tka");
-  await roomRuns(runs, browser, { programme: "tka", test: "TKA" });
-  runs.write();
 });

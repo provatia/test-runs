@@ -1,6 +1,7 @@
 // The host loads the stylesheet of the tokens, which sizes the components.
 import "@provatia/tokens/tokens.css";
 
+import { chromiumProtocol } from "@provatia/browser-testing/chromium-protocol";
 import {
   MODALITIES,
   reach,
@@ -8,7 +9,7 @@ import {
   tapAt,
 } from "@provatia/player-testing/modalities";
 import { expect, test, vi } from "vitest";
-import { cdp, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { labelsOf } from "../../accessibility-tree.ts";
@@ -112,7 +113,7 @@ test("a pointer that went down elsewhere and comes up over the range answers not
     at: Element,
   ) => {
     const { x, y, width, height } = at.getBoundingClientRect();
-    return cdp().send("Input.dispatchMouseEvent", {
+    return chromiumProtocol().send("Input.dispatchMouseEvent", {
       type,
       x: x + width / 2,
       y: y + height / 2,

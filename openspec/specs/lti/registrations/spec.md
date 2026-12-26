@@ -58,14 +58,14 @@ The commands that register a learning platform and that change a registration's 
 - **THEN** the command fails naming these two, says that the credential is another client's and that the tool needs one of a tenant that holds no examinations, and the learning platform is not registered
 
 ### Requirement: Registrations listed
-A command of the tool's executable SHALL print each registration, as a JSON object on a line, with its issuer, client identifier, tenant, endpoints, audience of client assertions, and deployments, each with the number of links bound in it, and nothing of its API credential.
+A command of the tool's executable SHALL print each registration, as a JSON object on a line, with the number by which the log names it, its issuer, client identifier, tenant, endpoints, audience of client assertions, and deployments, each with the number of links bound in it, and nothing of its API credential.
 
 #### Scenario: Registrations listed
 - **WHEN** an operator lists two registrations with the deployments `deployment-1` and `deployment-2` each, and a link is bound in `deployment-1` of the first
-- **THEN** the command prints both with their endpoints, 1 link for that deployment, and 0 for the three others
+- **THEN** the command prints both with their numbers and endpoints, 1 link for that deployment, and 0 for the three others
 
 ### Requirement: Changing and removing a registration
-Commands of the tool's executable SHALL change a registration's deployment identifiers, key set URL, authorisation and token endpoints, audience of client assertions, and API credential, refusing one of another tenant than the registration's, and SHALL remove a registration with everything the tool stores about the learning platform, refusing its messages afterwards. A deployment that a change leaves out SHALL be deleted with the links bound in it, and printed with their number.
+Commands of the tool's executable SHALL change a registration's deployment identifiers, key set URL, authorisation and token endpoints, audience of client assertions, and API credential, refusing one of another tenant than the registration's, and SHALL remove a registration with everything the tool stores about its learning platform, refusing its messages afterwards. A deployment that a change leaves out SHALL be deleted with the links bound in it, and printed with their number.
 
 #### Scenario: Registration changed
 - **WHEN** an operator changes a registration with deployments `deployment-1` and `deployment-2`, and a link bound in `deployment-1`, to deployments `deployment-2` and `deployment-3`, a new token endpoint, and a new API credential of its tenant
@@ -80,8 +80,12 @@ Commands of the tool's executable SHALL change a registration's deployment ident
 - **THEN** the command fails and nothing of the registration changes
 
 #### Scenario: Registration removed
-- **WHEN** an operator removes a registration with a bound link
-- **THEN** a login request from the learning platform is refused, and the tool holds none of its deployments, links, or waiting logins
+- **WHEN** an operator removes a registration with a bound link, beside another registration
+- **THEN** a login request from the learning platform is refused, no table of the tool's database holds a row of the registration, and the other's rows are unchanged
+
+#### Scenario: Registration with many attempts removed
+- **WHEN** an operator removes a registration whose rows take longer to delete than the 30 seconds after which a statement of a request is ended
+- **THEN** the command completes, and nothing of the registration is left
 
 ### Requirement: Binding a resource link by command
 The tool SHALL let an operator bind a resource link, named by its learning platform, deployment, and resource link identifier, to a delivery of the learning platform's tenant, with an attempt limit when the operator gives one, through a command of its executable, SHALL refuse a deployment the registration does not name and a delivery the tenant does not have, and SHALL replace the delivery of a link bound again, keeping its attempt limit unless the operator gives one.

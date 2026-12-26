@@ -1,7 +1,7 @@
 //! Score reports (`specs/platform/score-reports`): a numbered report of
 //! each final released result of an examination whose `score_reports`
 //! holds, signed under the organisation's report key ([`keys`]), which its
-//! candidate downloads and anyone looks up by its number.
+//! candidate and staff download and anyone looks up by its number.
 //!
 //! A change of what a report holds, or of whether one is issued, queues its
 //! entry in `due_reports`, in the change's own transaction: a result's
@@ -18,6 +18,7 @@
 //! `score_reports` and `due_reports`.
 
 pub mod document;
+pub(crate) mod downloads;
 pub(crate) mod endpoints;
 pub mod keys;
 

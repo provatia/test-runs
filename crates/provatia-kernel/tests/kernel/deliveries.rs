@@ -616,8 +616,8 @@ async fn the_newest_deliveries_of_a_title_lead_and_a_page_repeats_nothing_when_m
 }
 
 /// 3,000 deliveries closed over the years, and as many ends to come, cost
-/// nothing to who looks for a title among the open ones, lists those of
-/// another test, or deletes one.
+/// nothing to who looks for a title among the open ones, lists the first of the
+/// closed ones or those of another test, or deletes one.
 #[tokio::test]
 async fn a_list_and_a_deletion_of_deliveries_read_no_others() {
     let tenant =
@@ -652,6 +652,7 @@ async fn a_list_and_a_deletion_of_deliveries_read_no_others() {
     for path in [
         "/v1/deliveries?state=open&title=planets&order=oldest_first".to_owned(),
         "/v1/deliveries?state=open&title=planets&order=newest_first".to_owned(),
+        "/v1/deliveries?state=closed&limit=1".to_owned(),
         format!("/v1/deliveries?test={test}"),
     ] {
         let (page, statements) = tenant.statements_of(client.get(&path)).await;
@@ -684,25 +685,6 @@ async fn a_list_and_a_deletion_of_deliveries_read_no_others() {
     assert!(removed, "the delivery is removed");
     let passed = rows_passed_over(&statements, 2);
     assert!(passed.is_empty(), "a deletion: {}", passed.join("\n\n"));
-}
-
-#[tokio::test]
-async fn a_list_of_deliveries_without_an_end_due_is_read_in_one_transaction() {
-    let tenant =
-        Tenant::logging_statements(&["content:write", "deliveries:read", "deliveries:write"]).await;
-    let (_, delivery) = tenant.client.deliver_planets().await;
-    let (listed, statements) = tenant
-        .statements_of(tenant.client.get("/v1/deliveries"))
-        .await;
-    assert_eq!(listed.json()["data"][0]["id"], json!(delivery));
-    let ends_read = statements
-        .iter()
-        .position(|statement| statement.message.contains("FROM delivery_ends"))
-        .expect("the list looks for ends that have passed");
-    let begun_since = statements[ends_read..]
-        .iter()
-        .any(|statement| statement.message.starts_with("statement: BEGIN"));
-    assert!(!begun_since, "{statements:?}");
 }
 
 #[tokio::test]

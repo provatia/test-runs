@@ -12,134 +12,6 @@ use crate::layout::Group;
 /// A blank in a text.
 const BLANK: &str = "____";
 
-/// The words of a passage in a language: its title, its sentences, and the
-/// two sides of the sentence that holds a numbered blank. The reading of a
-/// Japanese word stands after it, as `{word|reading}`.
-struct Words {
-    title: &'static str,
-    paragraph: &'static str,
-    sentences: &'static [&'static str],
-    gapped: [&'static str; 2],
-}
-
-/// The words of a passage in `language`, or in Indonesian where it is none.
-fn words(language: Option<Language>) -> Words {
-    match language {
-        None => Words {
-            title: "Perpustakaan desa",
-            paragraph: "Paragraf",
-            sentences: &[
-                "Perpustakaan desa buka setiap hari kerja mulai pukul delapan pagi.",
-                "Gedungnya kecil, tetapi rak bukunya selalu tertata rapi.",
-                "Banyak anak datang sepulang sekolah untuk membaca bersama.",
-                "Seorang petugas mencatat buku yang dipinjam dan yang kembali.",
-                "Warga boleh meminjam tiga buku selama dua minggu.",
-                "Buku yang rusak diperbaiki oleh para relawan setiap hari Sabtu.",
-                "Tahun lalu, sebuah ruang baca baru dibangun di samping taman.",
-                "Ruang itu diterangi cahaya matahari dari jendela yang lebar.",
-                "Pada sore hari, seorang guru membacakan cerita di sana.",
-                "Karena itu, jumlah pengunjung bertambah dari bulan ke bulan.",
-            ],
-            gapped: ["Setiap pengunjung", "nama di buku tamu."],
-        },
-        Some(Language::English) => Words {
-            title: "The village library",
-            paragraph: "Paragraph",
-            sentences: &[
-                "The village library opens at eight every working day.",
-                "The building is small, but its shelves are always in good order.",
-                "Many children come after school to read with their friends.",
-                "A librarian writes down which books leave and which come back.",
-                "Each family may borrow three books for two weeks.",
-                "Volunteers mend the damaged books on Saturday mornings.",
-                "Last year, a new reading room was built beside the garden.",
-                "Wide windows fill the room with light until the evening.",
-                "In the afternoon, a teacher reads stories aloud there.",
-                "As a result, the number of visitors has grown every month.",
-            ],
-            gapped: ["Every visitor", "a name in the guest book."],
-        },
-        Some(Language::Japanese) => Words {
-            title: "{図書館|としょかん}",
-            paragraph: "だんらく",
-            sentences: &[
-                "{日曜日|にちようび}に {友|とも}だちと {図書館|としょかん}へ {行|い}きました。",
-                "{図書館|としょかん}は {駅|えき}の {前|まえ}に あります。",
-                "わたしは {本|ほん}を {読|よ}みました。",
-                "{友|とも}だちは {手紙|てがみ}を {書|か}きました。",
-                "それから、いっしょに お{茶|ちゃ}を {飲|の}みました。",
-                "とても {楽|たの}しい {一日|いちにち}でした。",
-            ],
-            gapped: ["わたしは", "本を {読|よ}みました。"],
-        },
-        Some(Language::Korean) => Words {
-            title: "도서관",
-            paragraph: "단락",
-            sentences: &[
-                "토요일에 친구와 도서관에 갔습니다.",
-                "도서관은 역 앞에 있습니다.",
-                "저는 책을 두 권 빌렸습니다.",
-                "친구는 편지를 썼습니다.",
-                "그리고 같이 차를 마셨습니다.",
-                "아주 즐거운 하루였습니다.",
-            ],
-            gapped: ["저는", "책을 읽었습니다."],
-        },
-    }
-}
-
-/// `text` with the reading of each Japanese word over it where `furigana`,
-/// and without it otherwise.
-fn with_readings(text: &str, furigana: bool) -> String {
-    let mut written = String::new();
-    for piece in text.split('{') {
-        match piece.split_once('}') {
-            None => written.push_str(piece),
-            Some((word, after)) => {
-                let (word, reading) = word.split_once('|').unwrap_or((word, ""));
-                if furigana {
-                    written.extend(["<ruby>", word, "<rt>", reading, "</rt></ruby>"]);
-                } else {
-                    written.push_str(word);
-                }
-                written.push_str(after);
-            }
-        }
-    }
-    written
-}
-
-/// The start tag of the element `name` in `language`, which is that of the
-/// item where it is none.
-fn in_language(name: &str, language: Option<Language>) -> String {
-    let language = match language {
-        None => return name.to_owned(),
-        Some(Language::English) => "en",
-        Some(Language::Japanese) => "ja",
-        Some(Language::Korean) => "ko",
-    };
-    format!(r#"{name} xml:lang="{language}""#)
-}
-
-/// The sentences of a passage at least `length` words long, or characters
-/// in Japanese and Korean.
-fn sentences(language: Option<Language>, length: usize) -> Vec<&'static str> {
-    let mut reached = 0;
-    let all = words(language).sentences.iter().cycle();
-    all.take_while(|sentence| {
-        let goes_on = reached < length;
-        reached += match language {
-            Some(Language::Japanese | Language::Korean) => {
-                with_readings(sentence, false).chars().count()
-            }
-            None | Some(Language::English) => sentence.split_whitespace().count(),
-        };
-        goes_on
-    })
-    .copied()
-    .collect()
-}
-
 /// The most sentences of a paragraph, where the sheet does not count the
 /// paragraphs, so that a long passage is no single block.
 const PARAGRAPH: usize = 6;
@@ -498,3 +370,131 @@ pub(super) const WRONG_PARTS: [([(&str, &str); 4], &str); 4] = [
         " ten years.",
     ),
 ];
+
+/// The words of a passage in a language: its title, its sentences, and the
+/// two sides of the sentence that holds a numbered blank. The reading of a
+/// Japanese word stands after it, as `{word|reading}`.
+struct Words {
+    title: &'static str,
+    paragraph: &'static str,
+    sentences: &'static [&'static str],
+    gapped: [&'static str; 2],
+}
+
+/// The words of a passage in `language`, or in Indonesian where it is none.
+fn words(language: Option<Language>) -> Words {
+    match language {
+        None => Words {
+            title: "Perpustakaan desa",
+            paragraph: "Paragraf",
+            sentences: &[
+                "Perpustakaan desa buka setiap hari kerja mulai pukul delapan pagi.",
+                "Gedungnya kecil, tetapi rak bukunya selalu tertata rapi.",
+                "Banyak anak datang sepulang sekolah untuk membaca bersama.",
+                "Seorang petugas mencatat buku yang dipinjam dan yang kembali.",
+                "Warga boleh meminjam tiga buku selama dua minggu.",
+                "Buku yang rusak diperbaiki oleh para relawan setiap hari Sabtu.",
+                "Tahun lalu, sebuah ruang baca baru dibangun di samping taman.",
+                "Ruang itu diterangi cahaya matahari dari jendela yang lebar.",
+                "Pada sore hari, seorang guru membacakan cerita di sana.",
+                "Karena itu, jumlah pengunjung bertambah dari bulan ke bulan.",
+            ],
+            gapped: ["Setiap pengunjung", "nama di buku tamu."],
+        },
+        Some(Language::English) => Words {
+            title: "The village library",
+            paragraph: "Paragraph",
+            sentences: &[
+                "The village library opens at eight every working day.",
+                "The building is small, but its shelves are always in good order.",
+                "Many children come after school to read with their friends.",
+                "A librarian writes down which books leave and which come back.",
+                "Each family may borrow three books for two weeks.",
+                "Volunteers mend the damaged books on Saturday mornings.",
+                "Last year, a new reading room was built beside the garden.",
+                "Wide windows fill the room with light until the evening.",
+                "In the afternoon, a teacher reads stories aloud there.",
+                "As a result, the number of visitors has grown every month.",
+            ],
+            gapped: ["Every visitor", "a name in the guest book."],
+        },
+        Some(Language::Japanese) => Words {
+            title: "{図書館|としょかん}",
+            paragraph: "だんらく",
+            sentences: &[
+                "{日曜日|にちようび}に {友|とも}だちと {図書館|としょかん}へ {行|い}きました。",
+                "{図書館|としょかん}は {駅|えき}の {前|まえ}に あります。",
+                "わたしは {本|ほん}を {読|よ}みました。",
+                "{友|とも}だちは {手紙|てがみ}を {書|か}きました。",
+                "それから、いっしょに お{茶|ちゃ}を {飲|の}みました。",
+                "とても {楽|たの}しい {一日|いちにち}でした。",
+            ],
+            gapped: ["わたしは", "本を {読|よ}みました。"],
+        },
+        Some(Language::Korean) => Words {
+            title: "도서관",
+            paragraph: "단락",
+            sentences: &[
+                "토요일에 친구와 도서관에 갔습니다.",
+                "도서관은 역 앞에 있습니다.",
+                "저는 책을 두 권 빌렸습니다.",
+                "친구는 편지를 썼습니다.",
+                "그리고 같이 차를 마셨습니다.",
+                "아주 즐거운 하루였습니다.",
+            ],
+            gapped: ["저는", "책을 읽었습니다."],
+        },
+    }
+}
+
+/// `text` with the reading of each Japanese word over it where `furigana`,
+/// and without it otherwise.
+fn with_readings(text: &str, furigana: bool) -> String {
+    let mut written = String::new();
+    for piece in text.split('{') {
+        match piece.split_once('}') {
+            None => written.push_str(piece),
+            Some((word, after)) => {
+                let (word, reading) = word.split_once('|').unwrap_or((word, ""));
+                if furigana {
+                    written.extend(["<ruby>", word, "<rt>", reading, "</rt></ruby>"]);
+                } else {
+                    written.push_str(word);
+                }
+                written.push_str(after);
+            }
+        }
+    }
+    written
+}
+
+/// The start tag of the element `name` in `language`, which is that of the
+/// item where it is none.
+fn in_language(name: &str, language: Option<Language>) -> String {
+    let language = match language {
+        None => return name.to_owned(),
+        Some(Language::English) => "en",
+        Some(Language::Japanese) => "ja",
+        Some(Language::Korean) => "ko",
+    };
+    format!(r#"{name} xml:lang="{language}""#)
+}
+
+/// The sentences of a passage at least `length` words long, or characters
+/// in Japanese and Korean.
+fn sentences(language: Option<Language>, length: usize) -> Vec<&'static str> {
+    let mut reached = 0;
+    let all = words(language).sentences.iter().cycle();
+    all.take_while(|sentence| {
+        let goes_on = reached < length;
+        reached += match language {
+            Some(Language::Japanese | Language::Korean) => {
+                with_readings(sentence, false).chars().count()
+            }
+            None | Some(Language::English) => sentence.split_whitespace().count(),
+        };
+        goes_on
+    })
+    .copied()
+    .collect()
+}

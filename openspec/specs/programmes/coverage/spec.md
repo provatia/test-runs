@@ -17,6 +17,13 @@ A format sheet SHALL state the edition of its testing programme, the hosts on wh
 - **WHEN** the format sheet of SKD CPNS names `bkn.go.id` and `menpan.go.id` as its owner's hosts, and cites for a value only an article at `news.example`
 - **THEN** the check fails, naming the sheet and the value
 
+### Requirement: Numbers a candidate is told
+Each time, each end of a scale, and each least score of a pass or a level, which a candidate is told as they stand, SHALL stand in what is quoted of the document it cites, a time there in seconds, minutes, or hours, or in the note that says how it follows; 0 needs neither. The check SHALL fail where one stands in none of them, naming it.
+
+#### Scenario: Time copied wrongly
+- **WHEN** the format sheet of JLPT states 2500 seconds for a part, and quotes its owner's "40 min"
+- **THEN** the check fails, naming the part and the 2500
+
 ### Requirement: Format sheet states the tasks
 Where the owner shows the tasks of its testing programme, the format sheet SHALL state them: the kind of each question, the number of its options or gaps, what a candidate is given to answer it, and which questions share a passage, a recording, or a schedule. A sheet that lacks the number of options, the most words, or the seconds of an answer, or the length of a passage, SHALL be refused. The numbers of questions of a section's kinds, and those of its groups, SHALL each add up to the section's.
 
@@ -29,7 +36,7 @@ Where the owner shows the tasks of its testing programme, the format sheet SHALL
 - **THEN** the reference simulation is not written, and the check fails, naming the section
 
 ### Requirement: Maxima follow from the questions
-The maximum that a format sheet states of a section SHALL be the most its questions can give, that of a score the most it can give a candidate who chose all its parts, and that of a total the most its rule can give in each form of the test. A total of every section SHALL have none where candidates choose among them. A table that converts a score SHALL lead from the minimum of its scale to its maximum within those points. The check SHALL fail where a maximum is another, naming both numbers.
+The maximum that a format sheet states of a section SHALL be the most its questions can give, that of a score the most it can give a candidate who chose all its parts, and that of a total the most its rule can give in each form of the test. A total of every section SHALL have none where candidates choose among them. The check SHALL fail where a maximum is another, naming both numbers.
 
 #### Scenario: Number of questions copied wrongly
 - **WHEN** the format sheet of SKD CPNS states 34 questions of TIU, 5 points for a right answer, and a maximum of 175
@@ -42,10 +49,6 @@ The maximum that a format sheet states of a section SHALL be the most its questi
 #### Scenario: Score of a test that routes its candidates
 - **WHEN** the format sheet of TOEFL iBT states 20 points for the first module of Reading, 15 for each of the two that follow it, and a maximum of 50 for Reading
 - **THEN** the check fails, naming the maximum of Reading and the 35 that the first module and the upper second module give
-
-#### Scenario: Table that stops below the top of its scale
-- **WHEN** the format sheet of UKBI Adaptif states a scale of 251 to 800 for its 105 points, and a table whose best row gives 725 from 95 points on
-- **THEN** the check fails, naming the score, its scale, and its points
 
 #### Scenario: Total of chosen subjects
 - **WHEN** the format sheet of TKA states a maximum of 145 for the total of the subjects that a candidate takes
@@ -95,11 +98,19 @@ A value that a sheet has in several places, or that the owner says several testi
 - **THEN** the check fails, naming both places
 
 ### Requirement: Placeholder for a table of scaled scores
-A placeholder for a table of scaled scores of which the owner says nothing further SHALL be the straight line over the scale, in the steps the owner reports.
+A placeholder for a table of scaled scores of which the owner says nothing further SHALL be the straight line over the scale, in the steps the owner reports. Where the owner publishes the scores of some numbers of points, the line SHALL go through them, straight from one to the next. It SHALL rise from the minimum of the scale, at 0 points, to the maximum, at the most, in steps that divide the scale, or the check fails.
 
 #### Scenario: Neighbouring numbers of right answers
 - **WHEN** ETS reports Listening of TOEIC on a scale of 5 to 495 in steps of 5, for 100 questions, and publishes no table, and one candidate answers nine of them right and another ten
 - **THEN** the reference simulation gives the first 50 and the second 55, each the step nearest to the share of the scale that its right answers are of the 100
+
+#### Scenario: Scores published for some numbers of points
+- **WHEN** the IELTS partners publish that 16 of 40 marks in Listening are band 5 and 23 band 6 on average, and no table, and one candidate has 17 marks and another 18
+- **THEN** the reference simulation gives the first band 5 and the second 5.5
+
+#### Scenario: Steps that miss the top of the scale
+- **WHEN** the format sheet of TOEIC states a scale of 5 to 495 for its 100 points, and steps of 20
+- **THEN** the check fails, naming the score, its scale, its points, and the steps
 
 ### Requirement: Scores estimated from placeholders
 A score a candidate reads that is computed from a placeholder SHALL be labelled as the simulation's estimate, in Indonesian and in English, and the check SHALL fail where its label does not say so.
@@ -153,7 +164,7 @@ A demand that Provatia meets only in part, by a decision of `design.md`, SHALL b
 - **THEN** the check fails, naming the demand
 
 ### Requirement: Demands left outside
-A demand that Provatia leaves out by a decision of `design.md`, whether a simulation or the delivery of a real examination makes it, SHALL be recorded in the list of demands as `outside`, with the reason. It SHALL need no run and no verdict, the matrix SHALL show it apart, and it SHALL not keep a testing programme from being named as one Provatia can simulate.
+A demand that Provatia leaves out by a decision of `design.md`, whether a simulation or the delivery of a real examination makes it, SHALL be recorded in the list of demands as `outside`, naming the decision that says why. It SHALL need no run and no verdict, the matrix SHALL show it apart, and it SHALL not keep a testing programme from being named as one Provatia can simulate.
 
 #### Scenario: Delivery without a server
 - **WHEN** the format sheet of TKA names `offline-delivery`, which the list of demands records as `outside` because time and scoring on a device without a server sit where the candidate can change them
@@ -237,8 +248,19 @@ Each demand a sheet names SHALL have, for the reference simulation of that sheet
 - **THEN** the check fails, naming the demand as met
 
 #### Scenario: Demand without a run
-- **WHEN** a sheet names a demand for which its reference simulation has no run
+- **WHEN** a sheet names a demand on which its reference simulation has no verdict, and so no run
 - **THEN** the check fails, naming the reference simulation and the demand
+
+### Requirement: Admission is run once
+A demand on who is admitted, by whom, and with which code asks the same of every testing programme, so one run on the reference simulation of SKD CPNS SHALL show it for all of them. The verdict of another testing programme on it SHALL name that run as one of SKD CPNS, and hold as the run says. The check SHALL fail when such a verdict names a run of its own, and when a verdict on any other demand names one of another testing programme.
+
+#### Scenario: Run of SKD CPNS on admission
+- **WHEN** the verdict `met` of EPS-TOPIK on the demand that a candidate refused at the check cannot start names the run of SKD CPNS that shows it, and that run fails
+- **THEN** the check fails, naming EPS-TOPIK, the demand, and the run
+
+#### Scenario: Run of SKD CPNS on another demand
+- **WHEN** the verdict of TOEFL ITP on the demand that a part ends at its time limit names a run of SKD CPNS
+- **THEN** the check fails, naming TOEFL ITP, the demand, and the run
 
 ### Requirement: Scores are shown above their least
 Each score that the test of a reference simulation sets itself SHALL be expected above its least by a script of that reference simulation. The least is the normal minimum the test declares, or 0 where it declares none.
@@ -290,6 +312,10 @@ Each testing programme SHALL have one or more templates, which the repository ho
 #### Scenario: Part that a template leaves out
 - **WHEN** a reference simulation has a survey without right answers, which its template leaves out
 - **THEN** the matrix names the sections that count for nothing among what the templates leave out, with the reason
+
+#### Scenario: Times that a recording sets
+- **WHEN** a reference simulation keeps each candidate in a question of Listening while its recording of 10 seconds plays twice, and closes the question 7 seconds later
+- **THEN** its template gives the question neither time and keeps that of the test part, and the matrix says so, with the reason
 
 #### Scenario: Something left out without a reason
 - **WHEN** the questions of a section come in another order for each candidate, its template keeps them in theirs, and the matrix does not say so

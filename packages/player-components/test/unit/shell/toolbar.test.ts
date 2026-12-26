@@ -64,9 +64,14 @@ test("the arrow keys, Home, and End move the caret of a text field in the toolba
   await userEvent.keyboard("{ArrowLeft}");
   expect(focusedElement()).toBe(notes);
   expect(notes.selectionStart).toBe(3);
-  await userEvent.keyboard("{Home}");
+  // Left to the field, whose caret Home does not move in every browser.
+  const taken: boolean[] = [];
+  toolbar.addEventListener("keydown", (event) => {
+    taken.push(event.defaultPrevented);
+  });
+  await userEvent.keyboard("{Home}{End}");
   expect(focusedElement()).toBe(notes);
-  expect(notes.selectionStart).toBe(0);
+  expect(taken).toEqual([false, false]);
   tools[0]?.focus();
   await userEvent.keyboard("{ArrowRight}");
   expect(focusedElement()).toBe(notes);

@@ -474,15 +474,7 @@ async fn an_end_section_refused_for_the_retry_period_is_given_up_and_logged() {
         }
         due_now(&database).await;
     }
-    // The first failure was 10 minutes ago, as the clock would have it.
-    sqlx::query(
-        "UPDATE cat_engine_calls
-         SET first_failed_at = $1 - interval '10 minutes', due_at = $1",
-    )
-    .bind(OffsetDateTime::now_utc())
-    .execute(&database)
-    .await
-    .expect("the call is moved back");
+    first_failed_10_minutes_ago(&database).await;
     assert_eq!(
         engine.received_until(Operation::EndSection, 8).await.len(),
         8
@@ -500,15 +492,93 @@ async fn an_end_section_refused_for_the_retry_period_is_given_up_and_logged() {
         8,
         "none is sent after the retry period"
     );
+    let section = engine.received_for(Operation::EndSection)[0]
+        .section
+        .clone();
+    let given_up = given_up(&records);
+    for (member, value) in [
+        ("engine", json!(engine.url().as_str())),
+        ("call", json!("End Section")),
+        ("tenant", json!(kernel.client.tenant())),
+        ("delivery", json!(delivery)),
+        ("engine_section", json!(section.expect("the path names it"))),
+        ("engine_session", json!(null)),
+    ] {
+        assert_eq!(given_up[member], value, "{member}");
+    }
+    assert!(
+        given_up["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("503")),
+        "{given_up}"
+    );
+}
+
+/// Moves the first failure of the ending call of `database` back to 10 minutes
+/// ago, and makes the call due.
+async fn first_failed_10_minutes_ago(database: &PgPool) {
+    sqlx::query(
+        "UPDATE cat_engine_calls
+         SET first_failed_at = $1 - interval '10 minutes', due_at = $1",
+    )
+    .bind(OffsetDateTime::now_utc())
+    .execute(database)
+    .await
+    .expect("the call is moved back");
+}
+
+/// The one record of `records` at the level `error`.
+fn given_up(records: &[Value]) -> &Value {
     let errors: Vec<&Value> = records
         .iter()
         .filter(|record| record["level"] == "error")
         .collect();
     assert_eq!(errors.len(), 1, "{errors:?}");
-    assert_eq!(
-        (&errors[0]["engine"], &errors[0]["call"]),
-        (&json!(engine.url().as_str()), &json!("End Section"))
+    errors[0]
+}
+
+/// The session is one that an engine still holds in a section still in use, so
+/// the record names it beside the section.
+#[tokio::test]
+async fn an_end_session_given_up_is_logged_with_its_session() {
+    let engine = TestCatEngine::start().await;
+    engine.inject_always(
+        Operation::EndSession,
+        Injection::Status(StatusCode::SERVICE_UNAVAILABLE),
     );
+    let mut kernel = CatKernel::start().await;
+    let sections = [adaptive_section("S1", engine.url().as_str(), &["Q1", "Q2"])];
+    let delivery = adaptive_delivery(&kernel.client, &[&engine], &sections).await;
+    let (attempt, _) = kernel
+        .client
+        .start_attempt_with(&delivery, &json!({ "candidate": CANDIDATE }))
+        .await;
+    let database = kernel.database();
+    row_count(&database, "attempt_engine_sessions", |count| *count == 1).await;
+    let terminated = intervene(&kernel.client, &attempt, "termination", None).await;
+    assert_eq!(terminated.status, StatusCode::OK, "{}", terminated.text());
+    failed_ending(&database, 1).await;
+    first_failed_10_minutes_ago(&database).await;
+    assert_eq!(
+        row_count(&database, "cat_engine_calls", |count| *count == 0).await,
+        0,
+        "the call is given up"
+    );
+
+    let records = kernel.stop().await;
+    let ended = engine.received_for(Operation::EndSession)[0].clone();
+    let given_up = given_up(&records);
+    for (member, value) in [
+        ("call", json!("End Session")),
+        ("delivery", json!(delivery)),
+        ("engine_section", json!(ended.section)),
+        (
+            "engine_session",
+            json!(ended.session.expect("the path names it")),
+        ),
+    ] {
+        assert_eq!(given_up[member], value, "{member}");
+    }
 }
 
 /// kernel/adaptive-delivery#End Session failing once

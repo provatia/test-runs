@@ -12,15 +12,13 @@ async function assetUrls(): Promise<{ image: URL; stylesheet: URL }> {
     baseUrl: inject("kernel"),
     candidateSessionToken,
   });
-  const markup = new DOMParser().parseFromString(
-    (await client.item()).markup,
-    "application/xml",
-  );
+  const { markup = "" } = await client.item();
+  const item = new DOMParser().parseFromString(markup, "application/xml");
   // The markup's asset URLs are path-absolute, resolved against the
   // kernel's origin.
   const url = (selector: string, attribute: string) =>
     new URL(
-      markup.querySelector(selector)?.getAttribute(attribute) ?? "",
+      item.querySelector(selector)?.getAttribute(attribute) ?? "",
       inject("kernel"),
     );
   return {

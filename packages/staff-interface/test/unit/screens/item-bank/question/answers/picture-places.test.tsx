@@ -1,9 +1,13 @@
 /** Places on a picture: drawn, moved, sized, named, and given words. */
+import "@provatia/tokens/tokens.css";
+
+import { contrastOf } from "@provatia/browser-testing/contrast";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import { ENGLISH } from "../../../../../../src/locales/question/english.ts";
 import { ENGLISH as TEXT_EDITOR } from "../../../../../../src/locales/text-editor/english.ts";
+import "../../../../../../src/screens/item-bank/question/answers/picture-places.css";
 import {
   answerRequests,
   buttonOf,
@@ -129,6 +133,18 @@ test("a place is added, moved, sized, named, and marked by the keys alone, and i
   await expect.poll(() => location.pathname).toBe("/item-bank/itm_1");
 });
 
+test("the ring around the place that the keyboard is on lies on a band that it stands out from, whatever the picture shows", async () => {
+  const { host } = await openMap("places");
+  await chooseMap(host);
+  buttonOf(host, onPicture.addRectangle).focus();
+  await userEvent.keyboard("{Enter}");
+  await drawn();
+  const [band = "", ring = ""] = [
+    ...placeOn(host, 1).querySelectorAll("[class$=halo], [class$=focus]"),
+  ].map((line) => getComputedStyle(line).stroke);
+  expect(contrastOf(ring, band)).toBeGreaterThanOrEqual(3);
+});
+
 test("a picture described at the moment it is read takes places, and keeps the description", async () => {
   const { host, labelled } = await openMap("places");
   const described = () => labelled(TEXT_EDITOR.describe(1, 1));
@@ -169,14 +185,16 @@ test("a picture chosen while another is on its way is stored after it, and takes
   );
   chooseFile(host.querySelector("#question-picture"), "map.png");
   chooseFile(host.querySelector("#question-picture"), "port.png");
-  await drawn();
-  expect(asked()).toEqual(["/v1/question-files"]);
   await first.give({ root: "root_1", path: "map.png" }, { status: 201 });
   const shown = () => host.querySelector(".staff-picture > img");
   await expect
     .poll(() => shown()?.getAttribute("src"))
     .toBe("/v1/question-files/root_1/port.png");
-  expect(asked()).toContain("/v1/question-files?root=root_1");
+  // The second names the root that the answer to the first gave.
+  expect(asked()).toEqual([
+    "/v1/question-files",
+    "/v1/question-files?root=root_1",
+  ]);
 });
 
 /** platform/staff-interface/questions#Place without dragging */

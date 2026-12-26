@@ -61,6 +61,7 @@ pub(super) async fn apply(
         .collect();
     let finalized = entries::update_finalized_at(&mut transaction, &final_attempts).await?;
     let revised = keep_outcomes(&mut transaction, effects).await?;
+    send_rescored(&mut transaction, effects).await?;
     let resulted: Vec<EntryId> = effects.iter().filter_map(Effect::entry).collect();
     score_reports::queue(&mut transaction, &resulted).await?;
     let mut changed = Vec::new();
@@ -219,11 +220,13 @@ async fn keep_outcomes(
             entry,
             attempt,
             read: kept,
+            ..
         })
         | Effect::Revision(Revision {
             entry,
             attempt,
             read: kept,
+            ..
         }) = effect
         {
             examinations.push(entry.examination);
@@ -232,6 +235,22 @@ async fn keep_outcomes(
     }
     entries::update_outcomes(transaction, &read).await?;
     Ok(examinations)
+}
+
+/// Has the kernel sent again what the responses were given whose items a
+/// rescoring has scored anew in the results among `effects`.
+async fn send_rescored(
+    transaction: &mut PgConnection,
+    effects: &[Effect],
+) -> Result<(), sqlx::Error> {
+    let mut rescored = Vec::new();
+    for effect in effects {
+        if let Effect::Finalization(revision) | Effect::Revision(revision) = effect {
+            let keys = revision.rescored.iter();
+            rescored.extend(keys.map(|key| (&revision.attempt, key.as_str())));
+        }
+    }
+    marking::update_rescored(transaction, &rescored).await
 }
 
 /// The examination of the delivery that a rescoring of has ended, if it is
@@ -307,7 +326,7 @@ async fn complete(
     }
     let ended: Vec<_> = completions
         .iter()
-        .map(|one| (&one.attempt, one.actor, Some(one.occurred_at)))
+        .map(|one| (&one.attempt, one.actor, one.completed_at))
         .collect();
     // An attempt completed before, as one an entry admitted again to start
     // another last started, completes its entry no more.

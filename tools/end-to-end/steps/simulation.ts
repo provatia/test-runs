@@ -32,9 +32,6 @@ import {
 } from "./staff.ts";
 import { writeSimulation } from "./written-simulations.ts";
 
-/** The time zone of the browsers. */
-export const TIME_ZONE = "Asia/Jakarta";
-
 /** The name of the administrator of each examination. */
 export const ADMINISTRATOR = "Rina Halim";
 

@@ -1,9 +1,11 @@
 /**
- * The content the gallery shows of the classes of `shared-css.ts`: a
- * sample of each class it declares, read from its rules, so that the
- * gallery's visual tests show every class the item renderer presents.
+ * The content the gallery shows of the shared CSS classes: a sample of each
+ * class that `later-shared-css.ts` and `FIRST_SHARED_CSS` declare, read from
+ * their rules, so that the gallery's visual tests show every class the item
+ * renderer presents.
  */
-import { INPUT_WIDTHS, SHARED_CSS } from "../src/content/shared-css.ts";
+import { INPUT_WIDTHS, SHARED_CSS } from "../src/content/later-shared-css.ts";
+import { FIRST_SHARED_CSS } from "../src/content/shared-css.ts";
 
 /**
  * The comment that opens each section of `SHARED_CSS`, such as `/* 2.3 Margin
@@ -226,11 +228,10 @@ function classesOf(rules: string): string[] {
 }
 
 /**
- * The classes of each section of `SHARED_CSS`, by the number of the
+ * The classes of each section of the rules `text`, by the number of the
  * section, such as `2.3`.
  */
-function sections(): Map<string, string[]> {
-  const text = SHARED_CSS.cssText;
+function sections(text: string): Map<string, string[]> {
   const headings = [...text.matchAll(SECTION_HEADING)];
   return new Map(
     headings.map((heading, index) => [
@@ -257,13 +258,15 @@ function samplesOf(classes: readonly string[]): string {
 }
 
 /**
- * The samples of the classes of the section `section` of `SHARED_CSS`,
- * such as `2.3`, in the order the module declares them.
+ * The samples of the classes of the section `section` of the shared CSS,
+ * such as `2.3`, in the order the modules declare them.
  */
 export function sharedCssSamples(section: string): string {
-  const classes = sections().get(section);
-  if (classes === undefined) {
-    throw new Error(`shared-css.ts has no section ${section}`);
+  const classes = [SHARED_CSS, FIRST_SHARED_CSS].flatMap(
+    ({ cssText }) => sections(cssText).get(section) ?? [],
+  );
+  if (classes.length === 0) {
+    throw new Error(`the shared CSS has no section ${section}`);
   }
   return samplesOf(classes);
 }

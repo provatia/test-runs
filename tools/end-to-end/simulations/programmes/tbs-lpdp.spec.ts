@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { changeThrough } from "@provatia/platform-testing/staff-screens";
 import { checkAnswers } from "@provatia/player-testing/end-test";
 import { ENGLISH as EXAMINATIONS } from "@provatia/staff-interface/strings/examinations";
@@ -13,9 +13,7 @@ import {
   open,
   option,
   publishExamination,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { admissionRuns, startCodeRun } from "../steps/delivery.ts";
 import {
   answeredRuns,
   detailsRun,
@@ -24,9 +22,7 @@ import {
   timeLeftRun,
 } from "../steps/question-screen.ts";
 import { reportRuns, scoresReadRun, shownScores } from "../steps/results.ts";
-import { Runs } from "../steps/runs.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { test } from "../steps/runs.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -69,8 +65,8 @@ async function endSubtest(page: Page): Promise<void> {
 
 test("a candidate of TBS LPDP takes the three subtests in turn, each held for its least time and begun from its instructions, is paused by an invigilator, ends, and reads the score of each subtest, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("tbs-lpdp");
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "tbs-lpdp",
     test: "TBS LPDP",
@@ -211,17 +207,6 @@ test("a candidate of TBS LPDP takes the three subtests in turn, each held for it
     { page: ani, code: codeOf(ANI), candidate: ANI.name },
     ["report downloaded"],
   );
-  runs.write();
-});
-
-test("a candidate of TBS LPDP is refused at the check, and starts with the token the invigilator gives, as the journey sheet says", async ({
-  browser,
-}) => {
-  const runs = new Runs("tbs-lpdp");
-  const simulation = { programme: "tbs-lpdp", test: "TBS LPDP" };
-  await admissionRuns(runs, browser, simulation);
-  await startCodeRun(runs, browser, simulation);
-  runs.write();
 });
 
 /**
@@ -231,8 +216,8 @@ test("a candidate of TBS LPDP is refused at the check, and starts with the token
  */
 test("a candidate of TBS LPDP who hid the time is warned with a minute left, and sees each second of it", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("tbs-lpdp");
   const { administrator, id, codeOf } = await publishExamination(browser, {
     programme: "tbs-lpdp",
     test: "TBS LPDP",
@@ -280,5 +265,4 @@ test("a candidate of TBS LPDP who hid the time is warned with a minute left, and
       ),
     );
   });
-  runs.write();
 });

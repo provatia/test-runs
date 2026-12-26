@@ -16,10 +16,14 @@ import { DRAFT } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
-/** An examination of 30 entries in "Lab 2" and "Lab 3". */
+/**
+ * An examination of 30 entries in "Lab 2" and "Lab 3", whose page reads
+ * nothing else, since its candidates see no solutions.
+ */
 const IN_ROOMS: ExaminationInFull = {
   ...DRAFT,
   admitted_by: "invigilator",
+  candidates_read: "score",
   results_released: "by_staff",
   entries: 30,
   rooms: [{ name: "Lab 2", entries: 20 }],
@@ -140,6 +144,7 @@ test("an examination leads to its marking and its cohort scores where it has any
   ]);
 });
 
+/** platform/staff-interface/navigation#Examination of one's own with its first room */
 test("someone assigned to the whole examination is offered its settings and its publication", async () => {
   const texts = await offered("draft", assignedTo(null));
 

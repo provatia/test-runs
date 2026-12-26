@@ -943,11 +943,18 @@ test("a list of nobody says that somebody is not found only of a search", async 
   const { host } = showScreen(
     <Everyone id="exm_1" room={undefined} counts={counted(0, 12)} />,
   );
-  await expect.poll(() => host.textContent).toContain(ENGLISH.nobody);
-  expect(host.textContent).not.toContain(ENGLISH.nobodyFound);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(EXAMINATIONS.examinations.nobody);
+  expect(host.textContent).not.toContain(EXAMINATIONS.examinations.nobodyFound);
 
-  await userEvent.type(page.getByLabelText(ENGLISH.findPerson), "Ani");
-  await expect.poll(() => host.textContent).toContain(ENGLISH.nobodyFound);
+  await userEvent.type(
+    page.getByLabelText(EXAMINATIONS.examinations.findPerson),
+    "Ani",
+  );
+  await expect
+    .poll(() => host.textContent)
+    .toContain(EXAMINATIONS.examinations.nobodyFound);
 });
 
 /** platform/staff-interface/invigilation#Candidate paused, found by name */

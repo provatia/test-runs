@@ -37,7 +37,7 @@ flowchart LR
 | Service | Address on the host | Access | Answers with |
 |---|---|---|---|
 | PostgreSQL | `127.0.0.1:5433` | Databases `provatia_kernel` and `provatia_platform`; user `provatia`, password `provatia` | `docker compose --file local-services/compose.yaml exec postgres psql --username=provatia --dbname=provatia_platform --command='SELECT current_database()'` |
-| SeaweedFS | `http://127.0.0.1:8334` (S3) | Any bucket: with no credential configured, every S3 operation is permitted without authentication (SeaweedFS wiki, [S3-Credentials](https://github.com/seaweedfs/seaweedfs/wiki/S3-Credentials)), and the kernel's tests sign their requests with the credential `provatia`, which it serves. The data is in an anonymous volume, which `down` keeps and `down --volumes` deletes ([`docker compose down`](https://docs.docker.com/reference/cli/docker/compose/down/)) | `curl --write-out '%{http_code}\n' --request PUT http://127.0.0.1:8334/provatia` |
+| SeaweedFS | `http://127.0.0.1:8334` (S3) | Any bucket: with no credential configured, every S3 operation is permitted without authentication (SeaweedFS wiki, [S3-Credentials](https://github.com/seaweedfs/seaweedfs/wiki/S3-Credentials)), and the kernel's tests sign their requests with the credential `provatia`, which it serves | `curl --write-out '%{http_code}\n' --request PUT http://127.0.0.1:8334/provatia` |
 
 `postgres-init.sql` and `POSTGRES_INITDB_ARGS` take effect only when the data volume is created, so a change to either needs `down --volumes`.
 

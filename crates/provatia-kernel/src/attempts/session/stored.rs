@@ -13,19 +13,20 @@ use provatia_service::log;
 use serde_json::Value;
 use time::{Duration, OffsetDateTime};
 
-use super::super::breaks::Breaks;
-use super::super::following::{NamedTestPart, PositionChange};
-use super::super::interaction_states::InteractionStates;
-use super::super::plan::{self, DeliveredItem, Rows, stored_index};
-use super::super::rescoring::{LeftOut, Refused};
-use super::super::responded::{ChosenLabels, ItemSet, QuestionsAnswered};
-use super::super::{AttemptState, not_found, rescoring};
 use super::{AttemptSession, ItemRow};
 use crate::api::problem::ApiError;
+use crate::attempts::breaks::Breaks;
+use crate::attempts::interaction_states::InteractionStates;
+use crate::attempts::plan::{self, DeliveredItem, Rows, stored_index};
+use crate::attempts::reevaluation::{self, LeftOut, Refused};
+use crate::attempts::responded::{ChosenLabels, ItemSet, QuestionsAnswered};
+use crate::attempts::status::{NamedTestPart, PositionChange};
+use crate::attempts::{AttemptState, not_found};
 use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
-use crate::content::test_content::{self, Replacements};
-use crate::database::{Opening, Transaction, tenant_snapshot, tenant_transaction};
+use crate::content::test_content::{Replacements, Source};
+use crate::content::tests_at_hand::{Halt, TestsAtHand};
+use crate::database::{Opening, Transaction};
 use crate::deliveries::ReviewPolicy;
 use crate::id::{AttemptId, DeliveryId, ItemId, TenantId, TestId};
 use crate::timestamps::timestamp;
@@ -155,16 +156,16 @@ impl StoredAttempt {
         (tenant, id): (TenantId, AttemptId),
         lock: RecordLock,
     ) -> Result<(Transaction, Self), ApiError> {
-        let (mut transaction, database) = opening.into().begin(tenant).await?;
-        let stored = Self::read(&mut transaction, cache, (tenant, id), lock).await?;
+        let opening = opening.into();
+        let database = opening.database();
+        let mut tests = TestsAtHand::new(cache, tenant);
+        let (mut transaction, stored) = Self::open(opening, &mut tests, id, lock, false).await?;
         if !stored.is_due() {
             return Ok((transaction, stored));
         }
         AttemptSession::lock(&mut transaction, cache, tenant, id, Restore::Ending).await?;
         transaction.commit().await?;
-        let mut transaction = tenant_transaction(database, tenant).await?;
-        let stored = Self::read(&mut transaction, cache, (tenant, id), lock).await?;
-        Ok((transaction, stored))
+        Self::open(Opening::Database(database), &mut tests, id, lock, false).await
     }
 
     /// Opens a snapshot of `tenant` ([`Opening::begin_snapshot`]) for a
@@ -178,27 +179,56 @@ impl StoredAttempt {
         cache: &Arc<ContentCache>,
         (tenant, id): (TenantId, AttemptId),
     ) -> Result<Option<(Transaction, Self)>, ApiError> {
-        let attempt = (tenant, id);
-        let (mut transaction, database) = opening.into().begin_snapshot(tenant).await?;
-        let mut stored = Self::read(&mut transaction, cache, attempt, RecordLock::None).await?;
+        let opening = opening.into();
+        let database = opening.database();
+        let mut tests = TestsAtHand::new(cache, tenant);
+        let lock = RecordLock::None;
+        let (mut transaction, mut stored) = Self::open(opening, &mut tests, id, lock, true).await?;
         if stored.is_due() {
             // The connection returns to the pool before another is taken.
             drop(transaction);
-            drop(Self::begin(database, cache, attempt, RecordLock::None).await?);
-            transaction = tenant_snapshot(database, tenant).await?;
-            stored = Self::read(&mut transaction, cache, attempt, RecordLock::None).await?;
+            drop(Self::begin(database, cache, (tenant, id), lock).await?);
+            let opening = Opening::Database(database);
+            (transaction, stored) = Self::open(opening, &mut tests, id, lock, true).await?;
         }
         Ok((stored.record.state == AttemptState::Completed).then_some((transaction, stored)))
     }
 
-    /// Reads the record of the attempt `id` of `tenant`, locked as `lock`
-    /// says, with its content from `cache`.
+    /// Opens a transaction, or a `snapshot`, and reads the attempt `id` in it
+    /// ([`StoredAttempt::read`]), in another where its test had to be read.
+    async fn open(
+        mut opening: Opening<'_>,
+        tests: &mut TestsAtHand<'_>,
+        id: AttemptId,
+        lock: RecordLock,
+        snapshot: bool,
+    ) -> Result<(Transaction, Self), ApiError> {
+        loop {
+            let (mut transaction, database) = if snapshot {
+                opening.begin_snapshot(tests.tenant).await?
+            } else {
+                opening.begin(tests.tenant).await?
+            };
+            match Self::read(&mut transaction, tests, id, lock).await {
+                Ok(stored) => return Ok((transaction, stored)),
+                Err(halt) => {
+                    // The connection returns to the pool before the wait.
+                    drop(transaction);
+                    tests.read(halt, Source::Apart(database)).await?;
+                }
+            }
+            opening = Opening::Database(database);
+        }
+    }
+
+    /// Reads the record of the attempt `id`, locked as `lock` says, with its
+    /// content, where it is among `tests`.
     pub(super) async fn read(
         transaction: &mut Transaction,
-        cache: &Arc<ContentCache>,
-        (tenant, id): (TenantId, AttemptId),
+        tests: &TestsAtHand<'_>,
+        id: AttemptId,
         lock: RecordLock,
-    ) -> Result<Self, ApiError> {
+    ) -> Result<Self, Halt> {
         let query = match lock {
             RecordLock::Exclusive => concat!(select_record!(), " FOR UPDATE OF attempt"),
             RecordLock::None => select_record!(),
@@ -209,23 +239,22 @@ impl StoredAttempt {
             .await?
             .ok_or_else(|| not_found(id))?;
         let test = (record.test_id, record.test_version);
-        let (replacements, left_out) = rescoring::replacements(
+        let (replacements, left_out) = reevaluation::replacements(
             transaction,
             record.delivery_id,
             (record.pinned_rescoring, record.scored_rescoring),
             &record.refused_rescorings,
         )
         .await?;
-        let content =
-            test_content::replaced(transaction, cache, tenant, test, &replacements).await?;
+        let content = tests.get(test, &replacements)?;
         Ok(Self {
-            tenant,
+            tenant: tests.tenant,
             id,
             record,
             replacements,
             left_out,
             content,
-            cache: Arc::clone(cache),
+            cache: Arc::clone(tests.cache),
         })
     }
 

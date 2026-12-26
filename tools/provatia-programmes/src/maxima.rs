@@ -159,7 +159,7 @@ mod tests {
         let mut format = programme().format;
         let section = &mut format["parts"][0]["sections"][0];
         section["scale"] = cited(json!({ "minimum": 0, "maximum": 9 }));
-        section["conversion"] = cited(json!({ "table": [[50, 9], [0, 0]] }));
+        section["conversion"] = cited(json!({ "roundTo": 1 }));
         assert_eq!(problems_of(&format), Vec::<String>::new());
         format["total"]["of"] = json!(["listening1", "reading1"]);
         assert_eq!(

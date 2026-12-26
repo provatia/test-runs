@@ -10,13 +10,16 @@ use jiff::tz::TimeZone;
 use provatia_api::{Members, member};
 use serde_json::Value;
 use time::OffsetDateTime;
-use utoipa::ToSchema;
+use utoipa::openapi::schema::AllOfBuilder;
+use utoipa::openapi::{Ref, RefOr, Schema};
+use utoipa::{PartialSchema, ToSchema};
 
 use super::strings::Words;
 use crate::api::problem::ApiError;
 use crate::content::test_assembly::qti_document::PASS;
 use crate::decimals::settled;
 use crate::results::candidate::CandidateOutcome;
+use crate::staff::assignments::{InRoom, Room};
 
 /// The most characters of the name of a time zone: the longest of the time
 /// zone database is `America/Argentina/ComodRivadavia`, of 32.
@@ -53,17 +56,20 @@ pub(crate) struct DocumentRequest {
 impl DocumentRequest {
     /// The request `members` hold; any other member is refused.
     pub(crate) fn read(mut members: Members<ApiError>) -> Result<Self, ApiError> {
+        let request = Self::of(&mut members);
+        members.finish(request)
+    }
+
+    /// The request among `members`, if they hold one.
+    fn of(members: &mut Members<ApiError>) -> Option<Self> {
         let language = members.required("language", member::enumerated);
         let time_zone = members.required("time_zone", time_zone);
-        let request = match (language, time_zone) {
-            (Some(language), Some((time_zone, zone))) => Some(Self {
-                language,
-                time_zone,
-                zone,
-            }),
-            _ => None,
-        };
-        members.finish(request)
+        let (time_zone, zone) = time_zone?;
+        Some(Self {
+            language: language?,
+            time_zone,
+            zone,
+        })
     }
 
     /// What the document of a report completed at `completed_at` and issued
@@ -91,6 +97,35 @@ impl DocumentRequest {
         }
     }
 }
+
+/// What staff ask of the document of the reports of an examination: how it is
+/// printed, and the room it is of, or none, where it is of every one.
+#[derive(Debug)]
+pub(crate) struct ReportsRequest {
+    pub(crate) document: DocumentRequest,
+    pub(crate) room: Option<Room>,
+}
+
+impl ReportsRequest {
+    /// The request `members` hold; any other member is refused.
+    pub(crate) fn read(mut members: Members<ApiError>) -> Result<Self, ApiError> {
+        let document = DocumentRequest::of(&mut members);
+        let room = members.optional("room", member::parsed);
+        members.finish(document.map(|document| Self { document, room }))
+    }
+}
+
+impl PartialSchema for ReportsRequest {
+    fn schema() -> RefOr<Schema> {
+        let members = [DocumentRequest::name(), InRoom::name()].map(Ref::from_schema_name);
+        members
+            .into_iter()
+            .fold(AllOfBuilder::new(), AllOfBuilder::item)
+            .into()
+    }
+}
+
+impl ToSchema for ReportsRequest {}
 
 /// Reads the name of a time zone as a browser gives it, and the zone it
 /// names: one of the time zone database that jiff bundles, or, on a device set

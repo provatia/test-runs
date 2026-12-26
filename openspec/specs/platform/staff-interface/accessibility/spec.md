@@ -107,6 +107,28 @@ The staff interface SHALL show every time, and take every time a staff member en
 - **WHEN** an invigilator whose browser's time zone is `Asia/Jakarta` enters 2027-01-11 15:00 as an examination's `opens_at`
 - **THEN** the request carries `2027-01-11T08:00:00Z`, and the page names the time zone `Asia/Jakarta`
 
+### Requirement: Dates entered by their parts
+The staff interface SHALL ask for a date by its day, its month, and its year, and for a time of the day by its hour and its minute, each in a field named in the words of the locale, since a browser writes a date as its own language does, and 01/11 is two dates. One that limits a list, or stands in the sentence of a new examination, SHALL count once it is entered, and one that does not exist SHALL change nothing, which its field SHALL say.
+
+#### Scenario: Date entered in Indonesian
+- **WHEN** a coordinator who reads the interface in Indonesian, in a browser that writes the month first, enters 1 as "Tanggal", 11 as "Bulan", and 2027 as "Tahun" of another day for a new examination
+- **THEN** the examination opens on 1 November 2027
+
+#### Scenario: Date that does not exist
+- **WHEN** an administrator limits the audit trail to 31 November 2026 as its last day
+- **THEN** the trail stays limited as it was, and the field says that the date must exist
+
+#### Scenario: Whole date pasted as a day
+- **WHEN** a coordinator pastes `01/11/2027` in the place of the day of 26 December 2026
+- **THEN** the field holds `01/11/2027` as its day, the examination opens on 26 December 2026 as before, and the field says that the date must exist
+
+### Requirement: Dates that keep an examination from being created
+While the sentence of a new examination holds a date or a time of the day that does not count, the staff interface SHALL create no examination, and SHALL show the field again as it was entered, until it is corrected or something offered is chosen in its place.
+
+#### Scenario: Day that does not exist in a sentence
+- **WHEN** a coordinator enters 31 November 2027 as another day for a new examination, presses beside the menu that asks for it, which closes, and creates the examination
+- **THEN** no examination is created, and the menu is open again at the field, which holds what was entered and says that the date must exist
+
 ### Requirement: Numbers that may be thousands
 The interface SHALL read a point and a comma in a number as the mark before its decimals, and the first of the two in a right answer that holds both as parting its thousands. It SHALL say what a right answer counts as where that may have been meant as thousands. With more than 2 decimals it SHALL take neither points, nor a mark, nor a score that may reach 1,000.
 

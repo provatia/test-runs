@@ -2,8 +2,9 @@
 //!
 //! `provatia-lti-tool serve` serves the tool; `provatia-lti-tool migrate`
 //! applies the schema's migrations; `provatia-lti-tool platform register`,
-//! `list`, `update`, and `remove` register a learning platform, print the
-//! registrations, and change and remove one; `provatia-lti-tool link bind`
+//! `list`, `export`, `update`, and `remove` register a learning platform,
+//! print the registrations, print the links and attempts of one, and change
+//! and remove one; `provatia-lti-tool link bind`
 //! binds a resource link to a delivery; `provatia-lti-tool key rotate`
 //! rotates the signing key, and `provatia-lti-tool replace-key` and
 //! `replace-lost-key` replace the key the tool's secrets are sealed under.
@@ -11,6 +12,7 @@
 //! `docs/installing.md` lists, as `docs/operating.md` the commands.
 
 use std::error::Error;
+use std::io::{self, BufWriter, Write};
 use std::num::NonZeroU32;
 use std::process::ExitCode;
 
@@ -30,7 +32,7 @@ use provatia_lti_tool::registrations::{
 };
 use provatia_lti_tool::signing_keys::{self, NewKey};
 use provatia_lti_tool::state::{StateError, ToolState};
-use provatia_lti_tool::{key_replacement, metrics, score_publication};
+use provatia_lti_tool::{expiry, export, key_replacement, metrics, score_publication};
 use provatia_service::{
     Background, Process, RefusalError, is_web_url_without_user_information, log, read_secret_line,
     refused_if, run_command,
@@ -119,6 +121,18 @@ enum PlatformCommand {
     /// Print each registration, a JSON object on a line, with its deployments
     /// and the number of links bound in each, and without its API credential.
     List,
+    /// Print each link and each attempt of a learning platform's registration,
+    /// a JSON object on a line. An attempt names its learner by the subject
+    /// claim, which is personal data.
+    Export {
+        /// The learning platform's issuer identifier.
+        #[arg(long)]
+        issuer: String,
+        /// The client identifier of the learning platform's registration,
+        /// needed when the issuer has several.
+        #[arg(long)]
+        client_id: Option<String>,
+    },
     /// Change a learning platform's registration: each value given replaces
     /// the stored one, and the others are kept.
     #[command(group(ArgGroup::new("change").required(true).multiple(true)))]
@@ -228,9 +242,10 @@ async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
             .open_sealed(&configuration.database_url, &configuration.secret_keys)
             .await?;
         if configuration.otlp_endpoint.is_some() {
-            background.push(metrics::start_gauges(pool.clone()));
+            background.push(metrics::start_gauge(pool.clone()));
         }
         let login_url = json!(configuration.public_urls.login.as_str());
+        background.push(expiry::start_deletion(pool.clone()));
         let state = ToolState::load(pool, configuration)
             .await
             .map_err(|error| refused_if(|error| matches!(error, StateError::Bundle(_)), error))?;
@@ -271,7 +286,6 @@ async fn manage_platform(
                 platform: Platform {
                     issuer,
                     client_id,
-                    deployment_ids,
                     key_set_url,
                     authorization_url,
                     token_url,
@@ -279,7 +293,8 @@ async fn manage_platform(
                 },
                 api_credential: checked(&configuration.kernel_url, read_api_credential()?).await?,
             };
-            registrations::insert(&pool, &configuration.secret_keys, &registration)
+            let keys = &configuration.secret_keys;
+            registrations::insert(&pool, keys, &registration, &deployment_ids)
                 .await
                 .map_err(registration_failure)?;
             println!("registered");
@@ -288,6 +303,12 @@ async fn manage_platform(
             for registration in registrations::describe(&pool).await? {
                 println!("{registration}");
             }
+        }
+        PlatformCommand::Export { issuer, client_id } => {
+            let registration_id = find_registration(&pool, &issuer, client_id.as_deref()).await?;
+            let mut output = BufWriter::new(io::stdout().lock());
+            export::write(&pool, (registration_id, &issuer), &mut output).await?;
+            output.flush()?;
         }
         PlatformCommand::Update {
             issuer,

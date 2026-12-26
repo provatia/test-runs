@@ -162,7 +162,7 @@ mod tests {
         // The names are built above.
         for statement in [
             format!("CREATE DATABASE {going_on}"),
-            format!("CREATE ROLE {ended}"),
+            format!("CREATE ROLE {ended} LOGIN"),
             format!("CREATE DATABASE {ended} OWNER {ended}"),
         ] {
             sqlx::query(AssertSqlSafe(statement))

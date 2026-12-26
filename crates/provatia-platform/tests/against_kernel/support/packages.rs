@@ -14,12 +14,34 @@ pub(crate) fn essay_package() -> Vec<(String, Vec<u8>)> {
             r#"<qti-assessment-item-ref identifier="DRAWING" href="items/drawing.xml"/>"#,
             "",
         ),
-        (
-            r#"submission-mode="individual">"#,
-            r#"submission-mode="individual">
-    <qti-item-session-control show-solution="true"/>"#,
-        ),
+        SHOW_SOLUTIONS,
     ])
+}
+
+/// As [`essay_package`], whose essay is worth `maximum`, and not 5.
+pub(crate) fn essay_worth(maximum: u32) -> Vec<(String, Vec<u8>)> {
+    with_document(&essay_package(), "items/essay.xml", |essay| {
+        let declared = r#"normal-maximum="5""#;
+        assert!(essay.contains(declared), "the essay holds {declared}");
+        essay.replace(declared, &format!(r#"normal-maximum="{maximum}""#))
+    })
+}
+
+/// What in the document of a test of one part is replaced by what for a
+/// review to show its solutions.
+const SHOW_SOLUTIONS: (&str, &str) = (
+    r#"submission-mode="individual">"#,
+    r#"submission-mode="individual">
+    <qti-item-session-control show-solution="true"/>"#,
+);
+
+/// The files of the planets package, its solutions shown in a review that
+/// shows any.
+pub(crate) fn planets_with_solutions() -> Vec<(String, Vec<u8>)> {
+    let (replaced, replacement) = SHOW_SOLUTIONS;
+    with_test(&provatia_service_testing::content::files(), |test| {
+        test.replace(replaced, replacement)
+    })
 }
 
 /// The files of the examination package, `content/examination`, with the

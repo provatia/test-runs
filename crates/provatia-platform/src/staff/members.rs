@@ -99,17 +99,17 @@ struct UpdateStaffMember {
     /// The email address they sign in with, of at most 254 characters,
     /// unique among the installation's staff members without regard to
     /// case; kept when omitted.
-    #[schema(value_type = Option<String>, max_length = 254, required = false)]
+    #[schema(value_type = Option<String>, nullable = false, max_length = 254, required = false)]
     email_address: Option<EmailAddress>,
     /// Their display name, of 1 to 200 characters; kept when omitted.
-    #[schema(value_type = Option<String>, min_length = 1, max_length = 200, required = false)]
+    #[schema(value_type = Option<String>, nullable = false, min_length = 1, max_length = 200, required = false)]
     display_name: Option<DisplayName>,
     /// Their roles, one or more, each once; kept when omitted.
-    #[schema(value_type = Option<std::collections::BTreeSet<Role>>, min_items = 1, required = false)]
+    #[schema(value_type = Option<std::collections::BTreeSet<Role>>, nullable = false, min_items = 1, required = false)]
     roles: Option<Vec<Role>>,
     /// The examinations, or rooms of them, they are assigned to, up to
     /// 1,000, in the place of theirs; kept when omitted.
-    #[schema(value_type = Option<Vec<Assignment>>, max_items = 1000, required = false)]
+    #[schema(value_type = Option<Vec<Assignment>>, nullable = false, max_items = 1000, required = false)]
     assignments: Option<Vec<(ExaminationId, Option<Room>)>>,
 }
 

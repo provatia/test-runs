@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage } from "../../steps/candidate.ts";
@@ -13,9 +13,7 @@ import {
   publishExamination,
   question,
   through,
-  TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { admissionRuns, identityRuns } from "../steps/delivery.ts";
 import {
   playsOnceRun,
   timeLeftRun,
@@ -29,9 +27,7 @@ import {
   type ShownScore,
   shownScores,
 } from "../steps/results.ts";
-import { Runs } from "../steps/runs.ts";
-
-test.use({ timezoneId: TIME_ZONE });
+import { test } from "../steps/runs.ts";
 
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
@@ -41,11 +37,11 @@ const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 
 test("a candidate of TOEFL iBT takes Reading and Listening in two stages, writes, speaks, and reads each score once it stands, and another cancels their result, as the journey sheet says", async ({
   browser,
+  runs,
 }) => {
-  const runs = new Runs("toefl-ibt");
-  const simulation = { programme: "toefl-ibt", test: "TOEFL iBT" };
   const { administrator, codeOf } = await publishExamination(browser, {
-    ...simulation,
+    programme: "toefl-ibt",
+    test: "TOEFL iBT",
     candidates: [ANI, BUDI],
     mark: MARK,
     atCompletion: true,
@@ -72,10 +68,16 @@ test("a candidate of TOEFL iBT takes Reading and Listening in two stages, writes
   await runs.run("kinds of question", async () => {
     const gaps = ani.getByRole("textbox");
     await expect(gaps).toHaveCount(10);
-    const color = ani.getByRole("textbox", {
-      name: "co, kata 1 dari 10, kurang 2 huruf",
-    });
-    await expect(color).toHaveAttribute("placeholder", "--");
+    const color = ani.getByRole("textbox", { name: "co, kata 1 dari 10" });
+    // The player describes the field by the elements themselves, which leaves
+    // empty the attribute that `toHaveAccessibleDescription` reads.
+    await expect
+      .poll(() =>
+        color.evaluate((field) =>
+          field.ariaDescribedByElements?.map(({ textContent }) => textContent),
+        ),
+      )
+      .toEqual(["2 characters"]);
     await color.fill("ol");
     await expectSaved(ani);
     await open(ani, 11, 20);
@@ -114,7 +116,6 @@ test("a candidate of TOEFL iBT takes Reading and Listening in two stages, writes
     });
     await expectSaved(ani);
   });
-  runs.write();
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
   // Writing and Speaking wait for a marker, and so does the overall band.
@@ -199,9 +200,4 @@ test("a candidate of TOEFL iBT takes Reading and Listening in two stages, writes
     ).toBeVisible();
     await expect(budi.locator(".total")).toHaveCount(0);
   });
-  await admissionRuns(runs, browser, simulation);
-  await identityRuns(runs, browser, simulation, [
-    "photo beside the waiting entry",
-  ]);
-  runs.write();
 });

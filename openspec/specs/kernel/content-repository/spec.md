@@ -153,6 +153,13 @@ The kernel SHALL return, for any content version, the root and path that hold it
 - **WHEN** a client requests the description of an item that declares a scientific calculator and the digital material "Orbital periods"
 - **THEN** the description lists the calculator with its description, and the digital material with its label
 
+### Requirement: Extensions in the documents of a test
+Beside the vendor-defined extensions of the version itself, the description of a test version SHALL list the first one of each item and section document that the version pins, and the description of a section document the first one of each that its references name, with the path and the title of the document that holds it. One is enough to keep the test from a delivery.
+
+#### Scenario: Extension in an item of a test
+- **WHEN** a client requests the description of a test version whose item at `items/q2.xml`, titled "Map", holds two uses of `qti-custom-interaction`
+- **THEN** the description lists the first of them, with the path `items/q2.xml`, the title "Map", and its line and column
+
 ### Requirement: Questions in a test's description
 The description of a test version SHALL give, for each item reference whose item stands for several questions (`specs/kernel/candidate-session` "Questions an item stands for") or for none ("Items that stand for no question" there), how many.
 
@@ -249,6 +256,13 @@ The list of content SHALL give each item the maximum that its latest version dec
 #### Scenario: Item without a maximum
 - **WHEN** a client lists an item whose `SCORE` declares no maximum
 - **THEN** the item is listed without one
+
+### Requirement: Scores of an answer to an item
+The list of content SHALL give each item what one answer to its latest version gives (`specs/qti/content-inspection` "Scores of one answer"), and the description of a version of an item SHALL give what one answer to that version gives.
+
+#### Scenario: Cost that a second version adds
+- **WHEN** the second version of an item differs from the first only in that a wrong answer takes 1 point away, and a client lists content
+- **THEN** the item is listed with what an answer to the second version gives, from -1, and the description of its first version gives it from 0
 
 ### Requirement: Who scores a listed test
 The list of content SHALL give each test who, other than processing, scores an outcome of its latest version or of an item it pins: a person, a machine, both, or nobody.
@@ -493,6 +507,36 @@ A test version, read with the section documents, items, and shared stimuli that 
 #### Scenario: Test of items that take too much memory
 - **WHEN** a client imports a package of a test and three items of 50,000 empty paragraphs each that it refers to, or creates the test beside those items
 - **THEN** the kernel responds with 422 and the code `invalid_content`, naming the test, what it takes, and the limit, and stores nothing of what was sent
+
+### Requirement: Memory of the tests of attempts
+An instance SHALL keep the test versions and shared stimuli that it has read for attempts in the memory that `docs/kernel.md` states, whatever their documents hold. It SHALL read at once those that take at most 128 MiB of memory together, each counted as "Memory of a test" counts it until it is built, and SHALL read one that takes more, as a test with its corrections may, alone. A request for which there is no room SHALL wait, and be refused, as "Waiting for content's turn" says.
+
+#### Scenario: Large tests kept
+- **WHEN** a client creates a delivery of each of three tests that take nearly the 128 MiB that one may
+- **THEN** the instance keeps no more than 128 MiB of them
+
+#### Scenario: Large tests asked for at once
+- **WHEN** clients start at once an attempt of each of those three deliveries
+- **THEN** the kernel starts each, and takes at most 128 MiB more to read their tests
+
+### Requirement: Waiting for the tests of attempts
+A request for an attempt, a start included, SHALL hold neither a connection to the database nor a lock while its test waits for room or is read for another request, and SHALL read it once, also where the instance has no room to keep it. A rescoring or a change of a delivery SHALL read what it needs before it locks the delivery. A reading of at most 16 MiB, as an ordinary test takes, SHALL wait behind at most one of the larger ones that wait.
+
+#### Scenario: Crowd at large tests
+- **WHEN** an instance reads a test that takes all of the 128 MiB, more clients than it has connections to the database start attempts of that test and of another as large, and the candidate of an attempt of a third test saves a response
+- **THEN** the kernel stores the response meanwhile, and starts each of the attempts once its test is read
+
+#### Scenario: Test that there is no room to keep
+- **WHEN** an instance that keeps a test of 96 MiB reads another as large for a start, and has no room to keep it as well
+- **THEN** the start goes on with what was read for it, and does not read the test again
+
+#### Scenario: Ordinary test behind large ones
+- **WHEN** an instance reads a test that takes all of the 128 MiB, two more as large wait for room, and then one that takes 16 MiB does
+- **THEN** it is read once the first of the two has been, before the second
+
+#### Scenario: Delivery whose test is being read
+- **WHEN** a client rescores a delivery, or changes its part schedule, and the instance has yet to read the version that this needs
+- **THEN** the kernel starts an attempt of the delivery meanwhile
 
 ### Requirement: Content that takes too much memory
 The kernel SHALL refuse with 422 and the code `invalid_content` a test, a section document, or an item that takes more than "Memory of a test" allows, when it is sent, alone or in a package, naming the document, what it takes, and the limit, and SHALL store nothing. It SHALL refuse so to describe a section document whose items have grown past the limit since.

@@ -10,19 +10,18 @@ cd "$(dirname "$0")/../.."
 source scripts/lib/services.sh
 
 # The bound of each command of Docker but the images' build.
-COMMAND_SECONDS=120
+COMMAND_TIMEOUT_SECONDS=120
 # The bound of the administrator's first sign-in, which waits up to 10 s for
 # the authenticator's next time step, and of the examination they publish.
-ADMINISTRATOR_SECONDS=120
+ADMINISTRATOR_TIMEOUT_SECONDS=120
 # Its candidates: more than start while the installation is backed up.
 CANDIDATES=600
 # The bound of a command of the script, or of a block of the guide's commands,
 # whose longest waits, for the services of an upgrade, are of 30 and 60 s.
-BLOCK_SECONDS=300
+BLOCK_TIMEOUT_SECONDS=300
 
 work=$(mktemp -d)
 root=$PWD
-learning_platform_pid=
 candidates_pid=
 images=()
 standbys=()
@@ -74,16 +73,19 @@ cleanup() {
   if ((status != 0)); then
     installation logs --no-color --tail 20 >&2 || true
   fi
+  # Before the installation goes, since a command of its script would go on
+  # with it; the candidates at once, who would wait for a last answer.
+  [ -z "$candidates_pid" ] || kill -KILL "$candidates_pid" 2>/dev/null || true
+  stop_started
+  # Told to stop, that script takes back what it did, an upgrade by starting the
+  # earlier services, and keeps its lock until it has ended.
+  flock --timeout 120 "$PROVATIA_INSTALLATION_DIRECTORY" true || true
   if ((${#standbys[@]} != 0)); then
     docker rm --force --volumes "${standbys[@]}" >/dev/null 2>&1 || true
   fi
   installation down --volumes --remove-orphans >/dev/null 2>&1 || true
   mapfile -t named < <(docker image ls --quiet --filter "reference=$COMPOSE_PROJECT_NAME-*")
   docker image rm --force "${named[@]}" "${images[@]}" >/dev/null 2>&1 || true
-  for pid in $learning_platform_pid $candidates_pid; do
-    kill -KILL "$pid" 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true
-  done
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -95,7 +97,7 @@ fail() {
 
 # Runs a command of a service's image, after the options of `run`, if any.
 run_image() {
-  bounded "$COMMAND_SECONDS" installation run --rm --no-deps "$@"
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation run --rm --no-deps "$@"
 }
 
 image_of() {
@@ -108,7 +110,7 @@ refuses() {
   local reason=$1 status=0 before
   shift
   before=$(state)
-  bounded "$BLOCK_SECONDS" operate "$@" >"$work/refusal" 2>&1 || status=$?
+  bounded "$BLOCK_TIMEOUT_SECONDS" operate "$@" >"$work/refusal" 2>&1 || status=$?
   if ((status != 2)) || ! grep --quiet --fixed-strings "$reason" "$work/refusal"; then
     fail "the script answers $1 with status $status, and not that \"$reason\": $(<"$work/refusal")"
   fi
@@ -200,7 +202,7 @@ install_services() {
   [ -z "$(docker image ls --quiet --filter "reference=$COMPOSE_PROJECT_NAME-*")" ] ||
     fail "an image was built for a certificate of another name"
 
-  bounded 3600 operate install "$domain" "$work/live" </dev/null &
+  (trap '' INT; bounded 3600 operate install "$domain" "$work/live") </dev/null &
   installing=$!
   wait_for 60 test -s "$proxied/installation.env"
   refuses "Another command is at work on this installation" install "$domain" "$work/live" </dev/null
@@ -221,8 +223,8 @@ install_services() {
 # services/operations#Kernel run from its image
 deliver_test() {
   local tenant listed
-  tenant=$(bounded "$COMMAND_SECONDS" installation run --rm --no-deps kernel tenant create --name "Example School" </dev/null)
-  credential=$(bounded "$COMMAND_SECONDS" installation run --rm --no-deps kernel credential issue --tenant "$tenant" \
+  tenant=$(bounded "$COMMAND_TIMEOUT_SECONDS" installation run --rm --no-deps kernel tenant create --name "Example School" </dev/null)
+  credential=$(bounded "$COMMAND_TIMEOUT_SECONDS" installation run --rm --no-deps kernel credential issue --tenant "$tenant" \
     "${SCOPES[@]/#/--scope=}" </dev/null)
   listed=$(api --header "Authorization: Bearer $credential" "https://kernel.$domain/v1/content")
   [ "$(jq '.data | length' <<<"$listed")" = 0 ] || fail "a new tenant's content is not empty: $listed"
@@ -254,7 +256,7 @@ PROVATIA_LTI_PUBLIC_URL=$tool
 PROVATIA_PLATFORM_PUBLIC_URL=$platform
 END
   PROVATIA_INSTALLATION_DIRECTORY=$shared
-  bounded "$COMMAND_SECONDS" installation up --detach --remove-orphans </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation up --detach --remove-orphans </dev/null
   wait_for 60 probe --fail "$kernel/health/ready"
 }
 
@@ -269,10 +271,9 @@ launch_learner() {
   target/debug/provatia-test-learning-platform --listen 127.0.0.1:0 --client-id provatia-tool \
     --deployment-id deployment-1 --login-url "${tool}login" --launch-url "${tool}launch" \
     --key-set-url "${tool}jwks" >"$work/learning-platform" &
-  learning_platform_pid=$!
   wait_for 30 grep --quiet '^token URL' "$work/learning-platform"
   issuer=$(sed -n 's/^issuer: //p' "$work/learning-platform")
-  bounded "$BLOCK_SECONDS" follow "### An organisation that has the assessment platform too" 1 </dev/null
+  bounded "$BLOCK_TIMEOUT_SECONDS" follow "### An organisation that has the assessment platform too" 1 </dev/null
   run_image --interactive lti-tool platform register --issuer "$issuer" --client-id provatia-tool \
     --deployment-id deployment-1 --key-set-url "$issuer/jwks" --authorization-url "$issuer/authorize" \
     --token-url "$issuer/token" <"$work/credential.txt"
@@ -311,7 +312,7 @@ sign_administrator_in() {
   refuses "There is an organisation of this name already" new-customer < <(
     echo "example school"
     printf '%s\n' "Example School" "Rina Halim" rina@example.org |
-      bounded "$BLOCK_SECONDS" operate new-customer | tail -n 1 >"$work/invitation"
+      bounded "$BLOCK_TIMEOUT_SECONDS" operate new-customer | tail -n 1 >"$work/invitation"
     printf '%s\n' "Rina Halim" rina@example.org
   )
   invitation=$(<"$work/invitation")
@@ -322,7 +323,7 @@ sign_administrator_in() {
     fail "something is left of an organisation whose administrator was refused"
 
   wait_for 60 probe --fail "${platform}health/ready"
-  PROVATIA_PLATFORM_PUBLIC_URL=$platform bounded "$ADMINISTRATOR_SECONDS" \
+  PROVATIA_PLATFORM_PUBLIC_URL=$platform bounded "$ADMINISTRATOR_TIMEOUT_SECONDS" \
     node installation/test/administrator.ts "$invitation" rina@example.org "$CANDIDATES" </dev/null >"$work/administrator"
   [ "$(head -n 1 "$work/administrator")" = "Rina Halim" ] ||
     fail "the administrator signed in as no staff member of theirs: $(head -n 1 "$work/administrator")"
@@ -337,7 +338,7 @@ sign_administrator_in() {
 cut_backup_off() {
   local pid
   mkdir "$work/cut-off"
-  bounded "$BLOCK_SECONDS" operate backup "$work/cut-off" </dev/null &
+  (trap '' INT; bounded "$BLOCK_TIMEOUT_SECONDS" operate backup "$work/cut-off") </dev/null &
   pid=$!
   wait_for 60 has_unfinished_backup
   kill_tree "$pid"
@@ -347,7 +348,7 @@ cut_backup_off() {
 
   mkdir "$work/failing"
   ln -s "$(type -P false)" "$work/failing/sync"
-  if PATH=$work/failing:$PATH bounded "$BLOCK_SECONDS" operate backup "$work/cut-off" </dev/null; then
+  if PATH=$work/failing:$PATH bounded "$BLOCK_TIMEOUT_SECONDS" operate backup "$work/cut-off" </dev/null; then
     fail "a backup is called written that the disk did not take"
   fi
   [ -z "$(ls "$work/cut-off")" ] || fail "a backup is left that the disk did not take: $(ls "$work/cut-off")"
@@ -382,13 +383,13 @@ restore_backup() {
   ask_database provatia_platform "UPDATE organizations SET examination_retention_days = 30,
     examination_retention_set_at = now() - interval '1 year',
     examination_retention_set_by = (SELECT staff_member_id FROM staff_members LIMIT 1)" >/dev/null
-  bounded "$COMMAND_SECONDS" installation stop lti-tool </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation stop lti-tool </dev/null
   ask_database postgres "DROP DATABASE provatia_lti" >/dev/null
   ask_database postgres "DROP ROLE provatia_lti_registration, provatia_lti_directory, provatia_lti" >/dev/null
   node installation/test/examination-candidates.ts "$platform" start <"$work/access-codes" >"$work/started" &
   candidates_pid=$!
   wait_for 60 test -s "$work/started"
-  bounded "$BLOCK_SECONDS" operate backup "$work/backups" </dev/null
+  bounded "$BLOCK_TIMEOUT_SECONDS" operate backup "$work/backups" </dev/null
   kill -TERM "$candidates_pid"
   wait "$candidates_pid" || fail "a candidate did not start while the installation was backed up"
   candidates_pid=
@@ -401,17 +402,16 @@ restore_backup() {
   printf '#!/bin/sh\n[ "$1" != volume ] || exit 1\nexec "%s" "$@"\n' "$(command -v docker)" >"$work/silent/docker"
   chmod +x "$work/silent/docker"
   # While its services run, the installation is safe behind its ports.
-  bounded "$COMMAND_SECONDS" installation stop </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation stop </dev/null
   held=$(volumes)
-  if PATH=$work/silent:$PATH bounded "$BLOCK_SECONDS" operate restore "$backup" </dev/null; then
+  if PATH=$work/silent:$PATH bounded "$BLOCK_TIMEOUT_SECONDS" operate restore "$backup" </dev/null; then
     fail "a backup was restored where Docker did not say what it holds"
   fi
   [ "$(volumes)" = "$held" ] || fail "the installation was deleted, since Docker did not say that it is there"
 
-  bounded "$COMMAND_SECONDS" installation down --volumes </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation down --volumes </dev/null
   mkfifo "$work/confirmation"
-  bounded 3600 operate restore "$backup" \
-    <"$work/confirmation" >"$work/restoration" &
+  (trap '' INT; bounded 3600 operate restore "$backup") <"$work/confirmation" >"$work/restoration" &
   restoring=$!
   exec 7>"$work/confirmation"
   wait_for 600 grep --quiet "Whatever was ended since is back" "$work/restoration"
@@ -429,7 +429,8 @@ restore_backup() {
   exec 7>&-
   wait "$restoring" || fail "the backup was not restored: $(<"$work/restoration")"
   cat "$work/restoration"
-  bounded "$COMMAND_SECONDS" node installation/test/examination-candidates.ts "$platform" finish <"$work/access-codes"
+  bounded "$COMMAND_TIMEOUT_SECONDS" node installation/test/examination-candidates.ts "$platform" finish \
+    <"$work/access-codes"
   wait_for 60 probe --fail "${tool}health/ready"
   [ "$(ask_database provatia_lti "SELECT count(*) FROM registrations")" = 0 ] ||
     fail "the LTI tool, which the backup does not hold, knows a learning platform"
@@ -452,8 +453,8 @@ stop_during_import() {
   sleep 1
   # The kernel first, since Compose stops what depends on it before it, while
   # the import would go on.
-  bounded "$COMMAND_SECONDS" installation stop kernel </dev/null
-  bounded "$COMMAND_SECONDS" installation stop lti-tool platform </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation stop kernel </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation stop lti-tool platform </dev/null
   wait "$import_pid" || fail "the kernel stopped without an answer to the import in progress"
   containers=$(installation ps --all --quiet kernel lti-tool platform </dev/null)
   for container in $containers; do
@@ -471,7 +472,7 @@ stop_during_import() {
 publish_services() {
   local expected name path status answered containers container
   PROVATIA_INSTALLATION_DIRECTORY=$proxied
-  bounded "$COMMAND_SECONDS" installation up --detach </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation up --detach </dev/null
   wait_behind_proxy kernel lti exams
   for expected in "kernel /v1/content 403" "lti /launch 403" "exams /v1/me 403" "exams /staff/ 301"; do
     read -r name path status <<<"$expected"
@@ -486,7 +487,8 @@ publish_services() {
       "unless-stopped local" ] ||
       fail "Docker does not start $(docker inspect --format '{{.Name}}' "$container") again, or keeps its whole log"
   done
-  bounded "$COMMAND_SECONDS" installation exec --no-TTY proxy curl --silent --show-error --fail --output /dev/null \
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation exec --no-TTY proxy curl --silent --show-error --fail \
+    --output /dev/null \
     --cacert /etc/provatia/certificates/fullchain.pem "https://kernel.$domain/health/ready" </dev/null
 }
 
@@ -497,10 +499,10 @@ publish_services() {
 # platform/operations#Staff of one school
 exceed_bounds() {
   local answered
-  bounded "$COMMAND_SECONDS" node installation/test/proxy-bounds.ts "$PROVATIA_HTTPS_PORT" "$domain" "$certificate" </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" node installation/test/proxy-bounds.ts "$PROVATIA_HTTPS_PORT" "$domain" "$certificate" </dev/null
   # The address that has just sent more sign-ins than its bound has few left.
   # The proxy's own is another, and has all of its 60.
-  answered=$(bounded "$COMMAND_SECONDS" installation exec --no-TTY proxy curl --silent --show-error \
+  answered=$(bounded "$COMMAND_TIMEOUT_SECONDS" installation exec --no-TTY proxy curl --silent --show-error \
     --parallel --parallel-immediate --parallel-max 60 --output /dev/null --write-out '%{http_code}\n' \
     --cacert /etc/provatia/certificates/fullchain.pem --connect-to ::127.0.0.1:8443 \
     --json '{"email_address": "nobody@example.org", "password": "the password of nobody", "code": "000000"}' \
@@ -551,7 +553,7 @@ fails_to_upgrade() {
   shift
   earlier=$(images_running "$@")
   rm -rf "$work/backups"/*
-  bounded "$BLOCK_SECONDS" operate upgrade </dev/null >"$work/upgrade" 2>&1 || status=$?
+  bounded "$BLOCK_TIMEOUT_SECONDS" operate upgrade </dev/null >"$work/upgrade" 2>&1 || status=$?
   cat "$work/upgrade"
   if ((status != 1)) || ! grep --quiet --fixed-strings "$reason" "$work/upgrade"; then
     fail "the upgrade ended with status $status, and did not say that \"$reason\""
@@ -592,7 +594,7 @@ upgrade_during_examination() {
 
   refuses "An upgrade writes a backup beside the last one" upgrade </dev/null
   rm -rf "$work/backups"/*
-  bounded "$BLOCK_SECONDS" operate backup "$work/backups" </dev/null
+  bounded "$BLOCK_TIMEOUT_SECONDS" operate backup "$work/backups" </dev/null
   start_candidates
   release_next kernel 'CMD ["--version"]'
   fails_to_upgrade "The new kernel did not become ready" kernel lti-tool platform
@@ -614,7 +616,7 @@ upgrade_during_examination() {
   release_next lti-tool 'CMD ["serve"]'
   release_next platform 'CMD ["serve"]'
   rm -rf "$work/backups"/*
-  bounded "$BLOCK_SECONDS" operate upgrade </dev/null &
+  (trap '' INT; bounded "$BLOCK_TIMEOUT_SECONDS" operate upgrade) </dev/null &
   pid=$!
   wait_for 120 has_dump_of_platform
   kill_tree "$pid"
@@ -626,7 +628,7 @@ upgrade_during_examination() {
   ask_database provatia "BEGIN; LOCK TABLE _sqlx_migrations; SELECT pg_sleep(10)" >/dev/null &
   pid=$!
   wait_for 10 has_locked_migrations
-  bounded "$COMMAND_SECONDS" installation up --detach --no-deps --no-recreate --scale kernel=2 kernel </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation up --detach --no-deps --no-recreate --scale kernel=2 kernel </dev/null
   stopped=$(installation ps --quiet kernel </dev/null | grep --invert-match "$serving")
   docker stop "$stopped" >/dev/null
   [ "$(docker inspect --format '{{.State.ExitCode}}' "$stopped")" = 0 ] || fail "a kernel told to stop was killed"
@@ -636,15 +638,15 @@ upgrade_during_examination() {
   wait "$pid"
   release_next kernel 'CMD ["serve"]'
   rm -rf "$work/backups"/*
-  bounded "$BLOCK_SECONDS" operate upgrade </dev/null
+  bounded "$BLOCK_TIMEOUT_SECONDS" operate upgrade </dev/null
   runs_newest kernel lti-tool platform
   wait_behind_proxy kernel lti exams
 
   # The image of the earlier release gets its name again, as a build from its
   # checkout gives it.
-  backup=$(echo "$work/backups"/*) bounded "$BLOCK_SECONDS" follow "### An installation by Compose" 2 </dev/null
+  backup=$(echo "$work/backups"/*) bounded "$BLOCK_TIMEOUT_SECONDS" follow "### An installation by Compose" 2 </dev/null
   docker tag "$earlier_platform" "$(image_of platform)"
-  bounded "$COMMAND_SECONDS" installation up --detach --no-deps lti-tool platform </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation up --detach --no-deps lti-tool platform </dev/null
   runs_newest lti-tool platform
   wait_behind_proxy lti exams
 
@@ -671,10 +673,10 @@ platform_database() {
 # platform/operations#Refusal of a service that cannot reach its database
 pause_database() {
   local answered
-  bounded "$COMMAND_SECONDS" installation pause postgres </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation pause postgres </dev/null
   answered=$(through_proxy kernel /v1/content --header "Authorization: Bearer $credential" --output /dev/null \
     --write-out '%{http_code} %{content_type}')
-  bounded "$COMMAND_SECONDS" installation unpause postgres </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation unpause postgres </dev/null
   [ "$answered" = "503 application/problem+json" ] ||
     fail "the proxy passes on the kernel's refusal without its database as $answered"
 }
@@ -695,7 +697,7 @@ on_server() {
   local container commands
   container=$(server "$1")
   commands=$(commands_of "$2" "$3") || return 1
-  bounded "$COMMAND_SECONDS" docker exec --interactive --env address=postgres --env name="$1" \
+  bounded "$COMMAND_TIMEOUT_SECONDS" docker exec --interactive --env address=postgres --env name="$1" \
     --env password="$(sed -n 's/^PROVATIA_POSTGRES_PASSWORD=//p' "$proxied/installation.env")" "$container" bash -euo pipefail <<<"$commands"
 }
 
@@ -757,7 +759,7 @@ lose_database_servers() {
 # languages.
 stop_services() {
   local name answered expected
-  bounded "$COMMAND_SECONDS" installation stop kernel lti-tool platform </dev/null
+  bounded "$COMMAND_TIMEOUT_SECONDS" installation stop kernel lti-tool platform </dev/null
   for name in kernel lti exams; do
     answered=$(through_proxy "$name" / --write-out '%{http_code} %{content_type}')
     # 502 where the address of the stopped service refuses, 504 where nothing

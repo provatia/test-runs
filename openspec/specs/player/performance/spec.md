@@ -7,11 +7,15 @@ Defines how much code the player loads and how quickly it shows an item and resp
 ## Requirements
 
 ### Requirement: Load only what the item needs
-The player SHALL load the code of an interaction, or of the portable custom interaction host, only when the item on screen uses it, and the code of a support only when its behaviour needs code and the attempt's PNP document activates it at initialisation or the candidate turns it on.
+The player SHALL load the code of an interaction, or of the portable custom interaction host, only when the item on screen uses it, the rules of the shared CSS classes, but for those that hide a text or mark a word, only when the content shown names one, and the code of a support only when its behaviour needs code and the attempt's PNP document activates it at initialisation or the candidate turns it on.
 
 #### Scenario: Test with only choice items
 - **WHEN** a candidate completes a test containing only choice interactions
 - **THEN** no code for any other interaction and no portable custom interaction host code was downloaded
+
+#### Scenario: Shared CSS class of a later question
+- **WHEN** a candidate opens a question whose interaction has the class `qti-labels-upper-alpha` and whose text holds a word of the class `qti-underline`, and then one with a paragraph of the class `qti-align-center`
+- **THEN** the word is underlined, and the rules of the other shared CSS classes are downloaded with the second question alone, whose paragraph is centred
 
 #### Scenario: Support not offered
 - **WHEN** a candidate completes a test whose PNP document neither activates nor offers `spoken`
@@ -22,7 +26,7 @@ The player SHALL load the code of an interaction, or of the portable custom inte
 - **THEN** the player loads no code of catalog cards, and shows no control of the glossary once the support is turned off again
 
 ### Requirement: Reference device
-The player's budgets SHALL be measured in Chromium on a machine running no other build, test, or container, with downloads at 1.6 Mbit/s, uploads at 750 kbit/s, 150 ms added to each round trip, and the processor slowed by `Emulation.setCPUThrottlingRate` at `4 × r` ("Calibration rate"): Lighthouse calibrates its fourfold slowdown of a mid-tier mobile device for a desktop of BenchmarkIndex 1500 to 2000 (Lighthouse, `docs/throttling.md`).
+The player's budgets SHALL be measured in Chromium on a machine running no other build, test, or container, with downloads at 1.6 Mbit/s, uploads at 750 kbit/s, 150 ms added to each round trip, and the processor slowed by `Emulation.setCPUThrottlingRate` at `4 × r` ("Calibration rate"): Lighthouse calibrates its fourfold slowdown of a mid-tier mobile device for a desktop of BenchmarkIndex 1500 to 2000 (Lighthouse, `throttling.md`).
 
 #### Scenario: Download on the reference device
 - **WHEN** a page on the reference device downloads a 200,000-byte file

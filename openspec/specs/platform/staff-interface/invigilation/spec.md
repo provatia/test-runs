@@ -64,15 +64,22 @@ The invigilation screen SHALL say in its heading how many need the invigilator, 
 - **THEN** the entry stands as paused, and not with a time left as one who writes has
 
 ### Requirement: Photo beside the waiting entry
-Where the organisation holds photos, the invigilation screen SHALL show, during the window, each waiting entry's photo beside its candidate's name and reference and the controls to admit and to refuse, with a text alternative that names the photo as the candidate's, and SHALL say where an entry has no photo.
+Where the organisation holds photos, the invigilation screen SHALL show, during the window, each waiting entry's photo beside its candidate's name and reference and the controls to admit and to refuse, with a text alternative that names the photo as the candidate's.
 
 #### Scenario: Candidate checked against the photo
 - **WHEN** a candidate waits at 08:03, and the invigilator looks at the invigilation screen in a viewport 360 CSS pixels wide and 640 high
 - **THEN** the entry stands at the head with the candidate's photo, name, and reference, and the controls to admit and to refuse, all in view
 
+### Requirement: Photo that is not beside the waiting entry
+In the place of the photo of a waiting entry the invigilation screen SHALL say where none is held, and SHALL then ask for none. Of one that is held and does not load it SHALL say so in other words, and SHALL offer there to load it again, so that no candidate whose photo is held is taken for one without.
+
 #### Scenario: Entry without a photo
 - **WHEN** a candidate whose record holds no photo waits
-- **THEN** the screen says beside the entry that no photo is held
+- **THEN** the screen says beside the entry that no photo is held, and asks the assessment platform for none
+
+#### Scenario: Photo that does not load
+- **WHEN** a candidate whose record holds a photo waits, the photo does not load, and the invigilator loads it again
+- **THEN** the screen says beside the entry that the photo did not load, and not that none is held, and then shows the photo, which has the focus
 
 ### Requirement: Invigilation screen of one room
 With a room chosen, the invigilation screen SHALL list only that room's entries, and its controls that admit, suspend, resume, or grant time to everyone SHALL act on the entries of that room alone. The tab SHALL keep the room chosen of an examination, as long as an entry is in it. The screen SHALL give the hours of that room, or of the only one a staff member sees, where it has its own.

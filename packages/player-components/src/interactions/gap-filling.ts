@@ -101,7 +101,7 @@ export class GapFilling {
     this.#host.respond(filling.without((pair) => pair === last).response());
     const { name } =
       this.#choices.find(({ identifier }) => identifier === last[0]) ?? gap;
-    this.#host.tell(({ strings }) => strings.gapMatch.takenOut(name));
+    this.#host.tell(({ strings }) => strings.gapMatch.takenOut(name()));
   }
 
   /**

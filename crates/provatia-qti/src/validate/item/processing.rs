@@ -149,6 +149,7 @@ fn standard_template(
                 _ => {}
             }
         }
+        Resolution::Unseen => {}
         _ => report.at(
             at,
             format!(
@@ -176,6 +177,7 @@ fn standard_template(
         match variables.resolve(&Identifier::from_static(name)) {
             // Whether SCORE is a single float is checked with its declaration.
             Resolution::Declared(variable) if variable.kind == VariableKind::Outcome => {}
+            Resolution::Unseen => {}
             _ => report.at(
                 at,
                 format!(

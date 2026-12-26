@@ -177,7 +177,8 @@ test("a Start that was carried out and not answered shows the attempt it began, 
     seen === undefined ? Promise.resolve(ok(TAKING)) : unanswered(),
   );
   endpoints.attemptAccess.mockResolvedValueOnce(ok(ACCESS));
-  await flow.startAttempt();
+  void flow.startAttempt();
+  await settle();
   expect(page()).toBe("attempt");
 });
 

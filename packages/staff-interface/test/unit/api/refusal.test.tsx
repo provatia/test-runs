@@ -5,6 +5,8 @@ import { page, userEvent } from "vitest/browser";
 import { type Refusal, RefusalNotice } from "../../../src/api/refusal.tsx";
 import "../../../src/components/components.css";
 import { ENGLISH } from "../../../src/locales/english.ts";
+import { INDONESIAN } from "../../../src/locales/indonesian.ts";
+import { LocaleContext } from "../../../src/locales/localization.tsx";
 import "../../../src/staff.css";
 import { arrived, drawn, enlargeText, showScreen } from "../../support.tsx";
 
@@ -42,6 +44,69 @@ test("a move to an examination that holds the candidate, and one a colleague mad
     "The candidate was moved to another examination already.",
   ]);
 });
+
+/** The notice, in Indonesian, of a request refused with `problem`. */
+function noticeInIndonesian(problem: object): HTMLElement {
+  return showScreen(
+    <LocaleContext value={{ language: "id", strings: INDONESIAN }}>
+      <RefusalNotice
+        refusal={{
+          ok: false,
+          status: 422,
+          problem: problem as Refusal["problem"],
+        }}
+      />
+    </LocaleContext>,
+  ).host;
+}
+
+/** platform/staff-interface/actions#Candidate deleted since the list was read */
+test.each([
+  ["/candidate_records/3", INDONESIAN.fields["/candidate_records/*"]],
+  ["/group", INDONESIAN.fields["/group"]],
+])(
+  "what is wrong with %s, which no field shows, is said in the language of the interface",
+  (field, said) => {
+    const host = noticeInIndonesian({
+      code: "invalid_request",
+      detail: "a member is invalid",
+      errors: [{ field, detail: "is refused" }],
+    });
+    expect([...host.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
+      INDONESIAN.problems.invalid_request,
+      said,
+    ]);
+    expect(host.textContent).not.toContain("is refused");
+  },
+);
+
+/** platform/staff-interface/actions#Reason in the words of the API */
+test.each([
+  [
+    { code: "content_not_deliverable", detail: "it uses template processing" },
+    INDONESIAN.problems.content_not_deliverable,
+    "it uses template processing",
+  ],
+  [
+    {
+      code: "invalid_request",
+      detail: "a member is invalid",
+      errors: [{ field: "/rules/0", detail: "names no outcome" }],
+    },
+    INDONESIAN.problems.invalid_request,
+    "/rules/0 names no outcome",
+  ],
+])(
+  "a reason only the API words stands in English below what to do with it: %o",
+  (problem, said, reason) => {
+    const host = noticeInIndonesian(problem);
+    const [inEnglish, ...others] = host.querySelectorAll("[lang='en']");
+    expect(others).toEqual([]);
+    expect(inEnglish?.textContent).toBe(reason);
+    inEnglish?.remove();
+    expect(host.textContent).toBe(`${said}${INDONESIAN.technicalDetails}`);
+  },
+);
 
 /** platform/staff-interface/loading#Too many requests of one address */
 test.each([

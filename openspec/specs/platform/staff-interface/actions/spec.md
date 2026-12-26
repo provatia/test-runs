@@ -165,6 +165,10 @@ A change SHALL send only what the staff member changed, on the resource as the s
 - **WHEN** a staff member moves the start of an examination, whose title and start a colleague has changed since the screen was opened, and saves
 - **THEN** the interface shows the colleague's title, keeps the start entered, and says there that it was changed meanwhile, and not at any other field
 
+#### Scenario: Score from elsewhere changed by two people
+- **WHEN** a staff member enters 355 as the "Nilai SKD" of a candidate whose screen shows 350, a colleague has given 450 since it was opened, and the staff member saves
+- **THEN** the interface keeps the 355 and says there that it was changed to 450 meanwhile, and gives 355 once the staff member saves again
+
 #### Scenario: Role taken away meanwhile
 - **WHEN** an administrator changes the name of a staff member on a screen opened before a colleague took a role from them, and saves
 - **THEN** the interface says that the staff member was changed meanwhile, and shows the new name with the roles left by the colleague; once saved again, the staff member has the new name, and not the role
@@ -197,12 +201,12 @@ An admission or a release of several entries SHALL be of those its control count
 - **THEN** the question is still whether to close it, and its confirmation deletes nothing
 
 #### Scenario: Test changed by two authors
-- **WHEN** an author saves a change of a test of which a colleague has saved a version since
-- **THEN** both versions are kept, and the interface says that the author's is the later of two
+- **WHEN** an author saves a change of version 1 of a test of which a colleague has saved version 2
+- **THEN** both are kept, and the page of the test says that the author's is version 3, and leads to version 2
 
 #### Scenario: Change returned to after a colleague's
 - **WHEN** an author leaves the screen of version 1 of a test half changed, a colleague saves version 2, and the author returns and saves
-- **THEN** the screen says that the change began from version 1, and then that the author's version 3 is the later of two
+- **THEN** the screen says that the change began from version 1, and the page of the test then that the author's is version 3, and leads to version 2
 
 ### Requirement: Refusals are shown where they apply
 When the API refuses a request, the staff interface SHALL keep what the staff member entered and SHALL show each reason beside the field it names, or at the head of the form when it names none. The long forms of a question, a passage, a question set, and a test SHALL show the latter beside the button that saves. A problem of one field alone, such as a number that another candidate has, SHALL stand beside that field, which takes the focus.
@@ -229,7 +233,26 @@ When the API refuses a request, the staff interface SHALL keep what the staff me
 
 #### Scenario: Refused package
 - **WHEN** an author imports a package the kernel refuses with 3 diagnostics
-- **THEN** the interface lists the 3 diagnostics, each with its file, line, and column
+- **THEN** the interface says that they are corrected where the package was made, and lists the 3 diagnostics, each with its file, line, and column
+
+#### Scenario: File that is no package
+- **WHEN** an author imports as a package a file that is no ZIP archive
+- **THEN** the interface says that it is no package that can be read, and which file to choose
+
+### Requirement: Language of a refusal
+The staff interface SHALL give the reason of a refusal in its own language. Where it has no words for what a reason names, such as a fault in a package or a feature that candidates cannot be shown, the reason SHALL stand in the API's English below a sentence, in the language of the interface, that says what to do with it.
+
+#### Scenario: Examination in Safe Exam Browser without a key
+- **WHEN** an invigilator who reads the interface in Indonesian publishes an examination that is taken in Safe Exam Browser and lists no Browser Exam Key
+- **THEN** the interface says in Indonesian that the examination needs one, and that it is entered in the settings
+
+#### Scenario: Candidate deleted since the list was read
+- **WHEN** an invigilator who reads the interface in Indonesian adds to a group a candidate whose record an administrator has deleted since the invigilator's list was read
+- **THEN** the interface says in Indonesian that a candidate chosen has been deleted, and to load the page and choose again
+
+#### Scenario: Reason in the words of the API
+- **WHEN** an invigilator who reads the interface in Indonesian publishes an examination whose test uses a feature that the kernel does not deliver
+- **THEN** the interface says in Indonesian that the test cannot be shown to candidates, and whom to send the reason to if it does not help, and gives the reason below in English, which a screen reader is told
 
 ### Requirement: Lists entered from a file
 A screen that takes a list from a file SHALL give an empty one, a workbook whose headings are in the language of the interface, and SHALL take it back filled in, as a workbook or as UTF-8 text whose values commas, semicolons, or tabs part. It SHALL know each column by its heading in either language or by the API's name of it, whatever its case, the spaces around it, and its place, and SHALL say how many rows it would enter before it enters any.

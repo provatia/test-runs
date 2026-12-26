@@ -73,7 +73,6 @@ pub(crate) async fn start() -> Installation {
         platform: Platform {
             issuer: platform.issuer(),
             client_id: CLIENT_ID.to_owned(),
-            deployment_ids: vec![DEPLOYMENT_ID.to_owned()],
             key_set_url: platform.key_set_url(),
             authorization_url: platform.authorization_url(),
             token_url: platform.token_url(),
@@ -267,10 +266,14 @@ async fn launch(
     let Some(login) = login else {
         return (StatusCode::BAD_REQUEST, "no such login".to_owned());
     };
-    match login
+    let launch = login
         .complete(&tool.platform, &response, &tool.key_sets)
         .await
-    {
+        .and_then(|pending| {
+            let is_registered = pending.deployment_id() == DEPLOYMENT_ID;
+            pending.complete(is_registered)
+        });
+    match launch {
         Ok(launch) => {
             tool.launches.lock().expect("the launches").push(launch);
             (StatusCode::OK, "launched".to_owned())

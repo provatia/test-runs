@@ -110,7 +110,7 @@ macro_rules! element {
                         @read_children reporter, children,
                         $($non_empty)? $(in $body)? $(of $left)? $(= $element)?
                     );)*
-                    children.finish(reporter);
+                    children.finish(reporter)?;
                 )?
                 Ok(Self {
                     $($($group: $group?,)? $($field: $field?,)?)+
@@ -218,8 +218,11 @@ macro_rules! element {
         $crate::content::read_left($reporter, $children, $crate::content::ContentModel::$model)
     };
     (@read_children $reporter:ident, $children:ident, non_empty of $model:ident) => {
-        $crate::element::element!(@read_children $reporter, $children, of $model)
-            .and_then(|content| $children.non_empty($reporter, content, "block of content"))
+        $crate::content::read_some_left(
+            $reporter,
+            $children,
+            $crate::content::ContentModel::$model,
+        )
     };
 
     // The children that a field holds, to be written.
@@ -304,16 +307,14 @@ macro_rules! elements {
         impl $crate::element::Child for $type {
             const NAMES: &'static str = $names;
 
-            fn read_next(
+            fn read_child(
                 reporter: &mut $crate::element::read::Reporter,
-                children: &mut $crate::element::read::Children<'_>,
+                child: &$crate::xml::Element,
+                _: &$crate::xml::Element,
             ) -> Option<$crate::element::read::Read<Self>> {
-                Some(match children.next_local()? {
-                    $($name => $crate::element::ElementType::read(
-                        reporter,
-                        children.next_element()?,
-                    )
-                    .map($type::$variant),)+
+                Some(match $crate::element::read::qti_local(&child.name)? {
+                    $($name => $crate::element::ElementType::read(reporter, child)
+                        .map($type::$variant),)+
                     _ => return None,
                 })
             }
@@ -423,11 +424,11 @@ mod tests {
         );
         let expected = [
             "1:1: qti-moon shows the picture of another",
-            "1:1: qti-moon needs at least one qti-crater",
             "2:5: attribute orbit-days of qti-moon is \"long\"; expected a number",
             "2:23: attribute href of qti-moon is \"javascript:orbit()\"; expected a URL whose scheme is not javascript or vbscript",
             "3:3: qti-basin lacks the required attribute width",
             "4:3: qti-crater is not allowed here in qti-moon",
+            "4:25: qti-crater does not allow the attribute name",
         ];
         assert_eq!(refused, Err(expected.join("\n")));
     }

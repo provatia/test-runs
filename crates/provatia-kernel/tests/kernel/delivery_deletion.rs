@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 
 use crate::support::documents::item_package;
 use crate::support::{
-    BACKENDS, CANDIDATE, CandidateAttempt, Tenant, attempt_uuid, lock_table, poll, server_process,
-    waiting_for,
+    BACKENDS, CANDIDATE, CandidateAttempt, Tenant, attempt_uuid, lock_table_against_changes, poll,
+    server_process, waiting_for,
 };
 
 /// The scopes of a client that deletes deliveries and reads them, their
@@ -138,7 +138,7 @@ async fn a_deletion_waits_for_a_start_in_progress_and_is_then_refused() {
     let path = format!("/v1/deliveries/{delivery}");
     let database = tenant.database();
     // The start has read the delivery open once it waits to store its attempt.
-    let mut blocking = lock_table(&database, "attempts").await;
+    let mut blocking = lock_table_against_changes(&database, "attempts").await;
     let holder = server_process(&mut blocking).await;
 
     let start_ended = AtomicBool::new(false);

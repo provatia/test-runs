@@ -5,6 +5,7 @@
  */
 import type { Assembly, QuestionSet } from "@provatia/platform-client";
 
+import { hasUnreadFormula } from "../question/words.ts";
 import {
   enteredNumber,
   enteredPoints,
@@ -319,6 +320,23 @@ export function pointersOf(draft: Draft): ReadonlyMap<string, string> {
         ];
       }),
     ),
+  );
+}
+
+/**
+ * The pointers of the instructions of `draft` that hold a formula that cannot
+ * be read, which the API would store as it is written.
+ */
+export function unreadInstructions(draft: Draft): readonly string[] {
+  const pointers = pointersOf(draft);
+  return [
+    { pointer: "", instructions: draft.instructions },
+    ...draft.sections.map(({ key, instructions }) => ({
+      pointer: pointers.get(key) ?? "",
+      instructions,
+    })),
+  ].flatMap(({ pointer, instructions }) =>
+    hasUnreadFormula(instructions) ? [`${pointer}/instructions`] : [],
   );
 }
 

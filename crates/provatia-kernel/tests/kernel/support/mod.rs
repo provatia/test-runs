@@ -22,7 +22,7 @@ mod tenant;
 pub(crate) use api::{Api, Checked, TenantClient};
 pub(crate) use candidate::{
     CANDIDATE, CandidateAttempt, ORIGIN, SCOPES, choice, float, image_source, intervene,
-    seconds_left, time_left, without_grants, without_status,
+    seconds_left, time_left, unanswered, without_grants, without_status,
 };
 pub(crate) use installation::{
     BACKENDS, Backend, CONFIGURED_OPERATOR_CREDENTIAL, Installation, KernelProcess,
@@ -120,10 +120,29 @@ pub(crate) async fn waiting_for(database: &PgPool, holder: i32, ended: &AtomicBo
 /// so that the kernel's statements that change or lock its rows wait for
 /// the transaction, while those that only read them do not.
 pub(crate) async fn lock_table(database: &PgPool, table: &str) -> Transaction<'static, Postgres> {
+    lock_table_in(database, table, "EXCLUSIVE").await
+}
+
+/// Locks `table` of `database` as [`lock_table`] does, but for the statements
+/// that lock its rows, which do not wait either.
+pub(crate) async fn lock_table_against_changes(
+    database: &PgPool,
+    table: &str,
+) -> Transaction<'static, Postgres> {
+    lock_table_in(database, table, "SHARE").await
+}
+
+/// Locks `table` of `database` in `mode`, one of PostgreSQL's table-level
+/// lock modes.
+async fn lock_table_in(
+    database: &PgPool,
+    table: &str,
+    mode: &str,
+) -> Transaction<'static, Postgres> {
     let mut transaction = database.begin().await.expect("the transaction opens");
     // The table is one of the kernel's, which the test names.
     sqlx::query(sqlx::AssertSqlSafe(format!(
-        "LOCK TABLE {table} IN EXCLUSIVE MODE"
+        "LOCK TABLE {table} IN {mode} MODE"
     )))
     .execute(&mut *transaction)
     .await

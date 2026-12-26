@@ -1,12 +1,17 @@
 /*
- * The ring around what the keyboard is on, round also about a control whose
- * own corners are not. What takes the focus for a screen reader to read it,
- * without a role, is no control.
+ * The ring around what the keyboard is on, round also about a control whose own
+ * corners are not. It lies on a band of the surface's colour, as a line over an
+ * image does, which keeps its contrast on a question to which the content gives
+ * a background. Where the control cannot wear it, the parts `frame` and `cover`
+ * draw it around what stands for the control. What takes the focus for a screen
+ * reader to read it, without a role, is no control.
  */
 :focus-visible {
   outline: var(--provatia-semantic-size-focus-width) solid
     var(--provatia-semantic-color-focus);
   outline-offset: var(--provatia-semantic-size-focus-offset);
+  box-shadow: 0 0 0 var(--provatia-semantic-size-halo-default)
+    var(--provatia-semantic-color-surface-default);
 }
 
 :where(:focus-visible) {
@@ -15,4 +20,5 @@
 
 [tabindex="-1"]:not([role]):focus {
   outline: none;
+  box-shadow: none;
 }

@@ -72,7 +72,7 @@ Every practice demand is met.
 | `minimum-time-of-a-part` | |  | |  | |  | |  | |  | |  | met | |  | |  | |  | |  |
 | `move-on-confirmed-when-unanswered` | |  | |  | met | |  | |  | |  | |  | |  | |  | |  | |  |
 | `multistage-adaptive` | |  | |  | |  | |  | |  | |  | |  | |  | |  | met | |  |
-| `neighbours-see-different-items` | |  | |  | |  | |  | |  | met | |  | |  | |  | |  | |  |
+| `neighbours-see-different-items` | |  | |  | |  | |  | met | | met | met | |  | |  | |  | |  | |
 | `no-links-out-of-attempt` | |  | |  | |  | |  | | met | |  | |  | |  | |  | |  | |
 | `no-rank-when-terminated` | |  | |  | |  | |  | |  | |  | |  | |  | |  | | met | |
 | `no-report-when-terminated` | |  | |  | |  | |  | |  | |  | |  | |  | met | met | | met | |
@@ -97,6 +97,7 @@ Every practice demand is met.
 | `recording-plays-once-by-itself` | |  | |  | |  | | met | |  | |  | |  | | met | met | met | met | |  |
 | `remaining-time-shown` | | met | met | met | met | | met | met | met | | met | met | met | |  | met | | met | met | |  |
 | `report-downloaded-by-candidate` | |  | |  | |  | met | met | met | | met | met | met | |  | met | | met | met | met | |
+| `report-printed-by-staff` | |  | |  | |  | |  | |  | |  | | met | met | |  | |  | |  |
 | `report-verified-by-code` | |  | |  | |  | met | met | met | | met | met | | met | met | |  | met | |  | |
 | `response-marked-by-a-program` | |  | |  | |  | | met | |  | |  | |  | |  | |  | |  | |
 | `result-lookup-by-number` | | met | met | met | |  | |  | |  | |  | | met | met | |  | |  | |  |
@@ -140,16 +141,16 @@ Every practice demand is met.
 
 | Demand | Testing programmes | Why |
 |---|---|---|
-| `biometric-identity` | EPS-TOPIK, IELTS Academic, IELTS for UKVI, IELTS General Training, PPPK, PTE Academic, Seleksi Kedinasan, SKB CPNS, SKD CPNS, TOEFL iBT, TOEIC | The design decision "What Provatia leaves out, and why" leaves out fingerprints and the recognition of faces: an invigilator checks who sits against the photo the organisation holds. |
-| `booked-slot` | UKBI Adaptif | The design decision "What Provatia leaves out, and why" leaves the booking of a session in each owner's portal. |
-| `examiner-interview` | IELTS Academic, IELTS for UKVI, IELTS General Training | The design decision "What Provatia leaves out, and why" leaves out an interview that a person holds in a room: the simulations of IELTS hold no Speaking. |
-| `identity-typed-at-start` | TBS LPDP, TKA, TKA SD/MI and SMP/MTs | The design decision "What Provatia leaves out, and why" leaves out a birth date typed at the start: the platform holds no birth date, and an invigilator checks who sits against the photo. |
-| `in-person-practical` | Seleksi Kedinasan, SKB CPNS | The design decision "What Provatia leaves out, and why" leaves out an interview held by video inside Provatia and a test that a person holds in a room, whose score enters as a context value of the entry. |
-| `offline-delivery` | TKA, TKA SD/MI and SMP/MTs | The design decision "What Provatia leaves out, and why" leaves out delivery without a connection to the installation: its answer key and clock would sit on a machine in the room, where whoever takes or watches the examination can read and change them. |
-| `registration-and-payment` | PTE Academic, UKBI Adaptif | The design decision "What Provatia leaves out, and why" leaves registration, payment, and documents in each owner's portal, from which candidates are imported. |
-| `retake-after-a-wait` | JFT-Basic, UKBI Adaptif | The design decision "What Provatia leaves out, and why" leaves who may register again, and when, to each owner's portal. |
-| `time-held-while-a-question-opens` | TBS LPDP | The design decision "What Provatia leaves out, and why" leaves out a clock that waits for the candidate's browser: whoever holds the browser could hold the time. An invigilator gives a candidate whose connection failed more time. |
-| `video-proctoring-in-provatia` | IELTS for UKVI, SIMAK UI, TBS LPDP | The design decision "What Provatia leaves out, and why" leaves out recordings of the candidate's camera or screen: a programme that proctors at home links a proctoring service of its own. |
+| `biometric-identity` | EPS-TOPIK, IELTS Academic, IELTS for UKVI, IELTS General Training, PPPK, PTE Academic, Seleksi Kedinasan, SKB CPNS, SKD CPNS, TOEFL iBT, TOEIC | The design decision "What Provatia leaves out, and why", under fingerprints and faces. |
+| `booked-slot` | UKBI Adaptif | The design decision "What Provatia leaves out, and why", under booking. |
+| `examiner-interview` | IELTS Academic, IELTS for UKVI, IELTS General Training | The design decision "What Provatia leaves out, and why", under an interview that a person holds. |
+| `identity-typed-at-start` | TBS LPDP, TKA, TKA SD/MI and SMP/MTs | The design decision "What Provatia leaves out, and why", under a birth date typed at the start; the platform holds none to compare it with. |
+| `in-person-practical` | Seleksi Kedinasan, SKB CPNS | The design decision "What Provatia leaves out, and why", under a practical test or an interview that a person holds. |
+| `offline-delivery` | TKA, TKA SD/MI and SMP/MTs | The design decision "What Provatia leaves out, and why", under delivery without a connection. |
+| `registration-and-payment` | PTE Academic, UKBI Adaptif | The design decision "What Provatia leaves out, and why", under registration and payment. |
+| `retake-after-a-wait` | JFT-Basic, UKBI Adaptif | The design decision "What Provatia leaves out, and why", under who may register again. |
+| `time-held-while-a-question-opens` | TBS LPDP | The design decision "What Provatia leaves out, and why", under a clock that stands still. |
+| `video-proctoring-in-provatia` | IELTS for UKVI, SIMAK UI, TBS LPDP | The design decision "What Provatia leaves out, and why", under recordings of the candidate's camera or screen. |
 
 ## Exceptions
 
@@ -200,7 +201,7 @@ Who writes the questions of each reference simulation: `written`, staff write al
 | TKA | 1 | the right column of a statement in qti-correct-response is missing, which a question of the assessment platform states |
 | TKA SD/MI and SMP/MTs | 12 | qti-correct-response is missing, which a question of the assessment platform states |
 | TKA SD/MI and SMP/MTs | 1 | the right column of a statement in qti-correct-response is missing, which a question of the assessment platform states |
-| TOEFL iBT | 3 | placeholder-text of qti-text-entry-interaction is nothing a question of the assessment platform states so; and 1 more |
+| TOEFL iBT | 3 | aria-label of qti-text-entry-interaction is nothing a question of the assessment platform states so |
 | TOEIC | 2 | qti-outcome-declaration PRONUNCIATION is nothing a question of the assessment platform holds there; and 2 more |
 | UTBK SNBT | 2 | qti-correct-response is missing, which a question of the assessment platform states |
 | UTBK SNBT | 1 | the right column of a statement in qti-correct-response is missing, which a question of the assessment platform states |
@@ -214,6 +215,7 @@ Who writes the questions of each reference simulation: `written`, staff write al
 | The choice of parts | SKB CPNS, TKA, TOEIC, UKBI Adaptif | A template is whole for one candidate, and each choice has its own. |
 | The total of every part that a candidate takes | TKA | The total of a template is of its own parts. |
 | The versions of a question, of which each candidate meets one | IELTS Academic, IELTS General Training, TKA SD/MI and SMP/MTs | An author writes a question for every candidate of the test. |
+| The times of a question that its recording sets | EPS-TOPIK | An author's recordings have lengths of their own, and the time of the test part stays. |
 | A score for each trait of a response | PTE Academic, TOEIC | A question of the editor has one score, which its marker gives for the traits together. |
 | A score computed from abilities | TKA, UKBI Adaptif | An author's question has no parameters of item response theory; the score is standardised over the cohort. |
 
@@ -241,18 +243,16 @@ Who writes the questions of each reference simulation: `written`, staff write al
 
 | Testing programme | Values | Why |
 |---|---|---|
-| IELTS Academic | `/parts/1/sections/0/conversion` | The partners publish no table of a test version, only the average marks out of 40 for bands 5 to 8, which "will vary slightly from test version to test version" (SD); the reference simulation's table passes through those averages, 15 marks for band 5, 23 for 6, 30 for 7, and 35 for 8, and runs linearly between them, to 0 at 0 marks and 9 at 40, each band rounded to the nearest half, the half up. |
+| IELTS Academic | `/parts/1/sections/0/conversion`, `/scores/0/conversion` | The partners publish no table of a test version, only the average marks out of 40 for bands 5 to 8, which "will vary slightly from test version to test version" (SD); the reference simulation's line goes through those averages. |
 | IELTS Academic | `/parts/1/sections/0/parallelForms` | The partners say that large item banks keep two test takers from seeing the same questions, and not how large a bank is; the reference simulation holds two versions of each question of Reading, and gives each candidate one of them. |
 | IELTS Academic | `/parts/2/sections/0/conversion` | The partners state that Task 2 counts twice as much as Task 1, and not how the Writing band is rounded; the reference simulation rounds (Task 1 + 2 × Task 2) / 3 to the nearest half band, the half up. |
-| IELTS Academic | `/scores/0/conversion` | The partners publish no table of a test version, only the average marks out of 40 for bands 5 to 8, which "will vary slightly from test version to test version" (SD); the reference simulation's table passes through those averages, 16 marks for band 5, 23 for 6, 30 for 7, and 35 for 8, and runs linearly between them, to 0 at 0 marks and 9 at 40, each band rounded to the nearest half, the half up. |
-| IELTS for UKVI | `/parts/1/sections/0/conversion` | As IELTS Academic at `/parts/1/sections/0/conversion` |
-| IELTS for UKVI | `/parts/2/sections/0/conversion` | The partners publish no table of a test version, only the average marks out of 40 of General Training Reading for bands 4 to 7, which "will vary slightly from test version to test version" (SD); the reference simulation's table passes through those averages, 15 marks for band 4, 23 for 5, 30 for 6, and 35 for 7, and runs linearly between them, to 0 at 0 marks and 9 at 40, each band rounded to the nearest half, the half up. |
+| IELTS for UKVI | `/parts/1/sections/0/conversion`, `/scores/0/conversion` | As IELTS Academic at `/parts/1/sections/0/conversion` |
+| IELTS for UKVI | `/parts/2/sections/0/conversion` | The partners publish no table of a test version, only the average marks out of 40 of General Training Reading for bands 4 to 7, which "will vary slightly from test version to test version" (SD); the reference simulation's line goes through those averages. |
 | IELTS for UKVI | `/parts/3/sections/0/conversion`, `/parts/4/sections/0/conversion` | As IELTS Academic at `/parts/2/sections/0/conversion` |
-| IELTS for UKVI | `/scores/0/conversion` | As IELTS Academic at `/scores/0/conversion` |
 | IELTS General Training | `/parts/1/sections/0/conversion` | As IELTS for UKVI at `/parts/2/sections/0/conversion` |
 | IELTS General Training | `/parts/1/sections/0/parallelForms` | As IELTS Academic at `/parts/1/sections/0/parallelForms` |
 | IELTS General Training | `/parts/2/sections/0/conversion` | As IELTS Academic at `/parts/2/sections/0/conversion` |
-| IELTS General Training | `/scores/0/conversion` | As IELTS Academic at `/scores/0/conversion` |
+| IELTS General Training | `/scores/0/conversion` | As IELTS Academic at `/parts/1/sections/0/conversion` |
 | JFT-Basic | `/parts/0/sections/0/maximum`, `/parts/0/sections/0/scoring`, `/parts/1/sections/0/maximum`, `/parts/1/sections/0/scoring`, `/parts/2/sections/0/maximum`, `/parts/2/sections/0/scoring`, `/parts/3/sections/0/maximum`, `/parts/3/sections/0/scoring`, `/scores/0`, `/scores/0/conversion` | The Japan Foundation scores by equating, and publishes neither the points of a question nor a table from them to its scale; the reference simulation gives each question a point, and places the points on a straight line over the scale. |
 | JLPT | `/parts/0/sections/0/maximum`, `/parts/0/sections/0/scoring`, `/parts/1/sections/0/maximum`, `/parts/1/sections/0/scoring`, `/parts/1/sections/1/maximum`, `/parts/1/sections/1/scoring`, `/parts/2/sections/0/conversion`, `/parts/2/sections/0/maximum`, `/parts/2/sections/0/scoring`, `/scores/0`, `/scores/0/conversion` | The owners score by item response theory and equating, and publish neither the points of a question nor a table from them to the scaled scores; the reference simulation gives each question a point, and places the points on a straight line over the scale. |
 | PTE Academic | `/parts/1/sections/0/maximum`, `/parts/1/sections/0/scoring` | Pearson gives Pronunciation and Oral Fluency 0 to 5 (SG pp. 15 and 16), and says of Content only that its maximum "depends on the length of the question prompt" (SG p. 15); the reference simulation gives it 5 too. |

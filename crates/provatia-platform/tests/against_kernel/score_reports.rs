@@ -12,20 +12,23 @@ use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_platform::configuration;
 use provatia_platform::id::EntryId;
-use provatia_service_testing::{content, http_client};
+use provatia_service_testing::content::{self, edited};
+use provatia_service_testing::http_client;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::{SendChecked, Served, sealing_key};
 use crate::lost_key::run;
+use crate::moves::move_entry;
 use crate::organizations::{rename, the_organization};
+use crate::result_documents::document;
 use crate::score_board::{board, choose, ended};
 use crate::support::{EXECUTABLE, OTHER_KEY};
 use crate::support::{
     Published, SUBJECTS_TAKEN, Unserved, access_codes, chosen_subjects, end, essay_package,
-    every_row, examination_members, open_window, publish, section_scores, taken_attempt, within,
-    write_essay_and_end, written,
+    every_row, examination_members, open_window, publish, section_scores, taken_attempt,
+    the_attempt, within, write_essay_and_end, written,
 };
 
 /// How soon a report is issued or withdrawn: the 60 seconds of
@@ -55,7 +58,6 @@ async fn a_report_and_a_board_give_each_outcome_the_label_of_the_test() {
     let number = issued(&published, &published.session, published.entry()).await;
 
     let (status, looked_up) = look_up(&published, &number).await;
-    let (_, downloaded) = download(&published, &entry_token, &number).await;
     let (_, shown) = board(&published.instance, &published.examination, 1).await;
 
     assert_eq!(status, StatusCode::OK);
@@ -65,7 +67,7 @@ async fn a_report_and_a_board_give_each_outcome_the_label_of_the_test() {
         ("TIU", "Tes Intelegensia Umum"),
         ("TKP", "Tes Karakteristik Pribadi"),
     ];
-    for read in [&looked_up, &downloaded, &shown] {
+    for read in [&looked_up, &shown] {
         let outcomes: Vec<_> = read["outcomes"]
             .as_array()
             .expect("the outcomes")
@@ -80,6 +82,50 @@ async fn a_report_and_a_board_give_each_outcome_the_label_of_the_test() {
             );
         }
     }
+}
+
+/// platform/results#Score named by a whole page of text
+#[tokio::test]
+async fn a_score_named_by_a_whole_page_of_text_is_read_by_its_beginning() {
+    let whole = "a".repeat(5_000);
+    let named = edited(
+        "test.xml",
+        r#"identifier="SCORE" cardinality="single""#,
+        &format!(
+            r#"identifier="SCORE" view="candidate" interpretation="{whole}" cardinality="single""#
+        ),
+    );
+    let published = Published::by_administrator((&named, 1), &with_reports()).await;
+    let entry_token = taken_and_ended(&published, 0).await;
+    let number = issued(&published, &published.session, published.entry()).await;
+    let attempt = the_attempt(&published).await;
+
+    let result = format!("/v1/attempts/{attempt}/result");
+    let staff = published.instance.read(&result, &published.session).await;
+    let candidate: Value = published
+        .as_candidate(Method::GET, "/v1/entry/results", &entry_token)
+        .await
+        .json();
+    let (_, looked_up) = look_up(&published, &number).await;
+    let (_, downloaded) = download(&published, &entry_token, &number).await;
+    let export = format!(
+        "/v1/examinations/{}/results/export?labels=true",
+        published.examination
+    );
+    let exported = published.instance.get(&export, &published.session).await;
+
+    let label = format!("{}…", "a".repeat(199));
+    for outcomes in [
+        &staff["candidate_outcomes"],
+        &candidate["results"][0]["outcomes"],
+        &looked_up["outcomes"],
+        &downloaded["outcomes"],
+    ] {
+        assert_eq!(outcomes[0]["label"], label, "{outcomes}");
+    }
+    assert_eq!(exported.columns([label.as_str()]).len(), 1);
+    let document = document(&published, &published.session, &attempt).await;
+    assert!(document.contains(&format!(r#"interpretation="{whole}""#)));
 }
 
 /// platform/score-reports#Report of the subjects a candidate chose
@@ -224,20 +270,15 @@ fn payload(statement: &str) -> Value {
     .expect("JSON")
 }
 
-/// The answer to the download of `number` with `entry_token`.
-async fn download(published: &Published, entry_token: &str, number: &str) -> (StatusCode, Value) {
-    let answer = published
-        .as_candidate(
-            Method::GET,
-            &format!("/v1/entry/reports/{number}"),
-            entry_token,
-        )
-        .await;
-    let status = answer.status();
-    (
-        status,
-        serde_json::from_str(answer.text()).unwrap_or(Value::Null),
-    )
+/// The signed statement of the issued report `number`, which its document
+/// holds in its QR code
+/// (`packages/candidate-interface/test/pages/report.spec.ts` decodes it).
+async fn statement_of(database: &sqlx::PgPool, number: &str) -> String {
+    sqlx::query_scalar("SELECT statement FROM score_reports WHERE report_number = $1")
+        .bind(number)
+        .fetch_one(database)
+        .await
+        .expect("an issued report")
 }
 
 /// The text of `value`.
@@ -254,22 +295,9 @@ pub(crate) async fn taken_and_ended(published: &Published, position: usize) -> S
     entry_token
 }
 
-/// Asserts that `report`, as its candidate downloads it, carries in its QR
-/// code a statement of what `looked_up` shows, signed by the key of
-/// `keys` it names, which no change of a value keeps valid.
-fn assert_signed(published: &Published, report: &Value, looked_up: &Value, keys: &Value) {
-    assert_eq!(report["outcomes"], looked_up["outcomes"]);
-    assert_eq!(report["statement_in_qr_code"], true);
-    let qr_code = text(&report["qr_code"]);
-    let (page, statement) = qr_code.split_once('#').expect("a fragment");
-    assert_eq!(
-        page,
-        format!(
-            "{}reports/{}",
-            crate::instance::PUBLIC_URL,
-            text(&looked_up["number"])
-        )
-    );
+/// Asserts that `statement` states what `looked_up` shows, signed by the key
+/// of `keys` it names, and that no change of a value keeps it valid.
+fn assert_signed(published: &Published, statement: &str, looked_up: &Value, keys: &Value) {
     assert!(verifies(statement, keys));
     let header: Value = serde_json::from_slice(
         &URL_SAFE_NO_PAD
@@ -344,9 +372,7 @@ async fn assert_key_sealed(published: &Published) {
 /// platform/score-reports#Number of no report
 /// platform/score-reports#Key of the first report
 /// platform/score-reports#Private part
-/// platform/score-reports#Report verified offline
 /// platform/score-reports#Value changed in the statement
-/// platform/score-reports#Report of another entry
 /// platform/score-reports#Candidate record erased
 /// platform/api-conventions#Report keys read without a token
 /// platform/candidates#Erasure of a candidate record
@@ -359,7 +385,6 @@ async fn a_final_released_result_is_a_signed_report_anyone_looks_up_by_its_numbe
     let entry_token = taken_and_ended(&published, 0).await;
     let number = issued(&published, &administrator, entry).await;
     assert_eq!(number.len(), 16);
-    let other_token = published.enter(published.codes[1].0).await;
 
     let typed = format!(
         "{}-{}-{}-{}",
@@ -428,21 +453,8 @@ async fn a_final_released_result_is_a_signed_report_anyone_looks_up_by_its_numbe
     assert!(keys["keys"][0].get("d").is_none());
     assert_eq!(keys["keys"][0]["crv"], "Ed25519");
 
-    let report = download(&published, &entry_token, &number).await;
-    assert_eq!(report.0, StatusCode::OK);
-    assert_eq!(report.1["reference"], reference);
-    assert_eq!(
-        report.1["keys"],
-        format!(
-            "{}v1/report-keys/{}",
-            crate::instance::PUBLIC_URL,
-            published.organization().await
-        )
-    );
-    assert_signed(&published, &report.1, &looked_up, &keys);
-
-    let (status, _) = download(&published, &other_token, &number).await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
+    let statement = statement_of(&published.instance.database.pool, &number).await;
+    assert_signed(&published, &statement, &looked_up, &keys);
 
     assert_key_sealed(&published).await;
 
@@ -523,13 +535,10 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
         .find_map(|item| item["response"].as_str())
         .expect("the response to mark")
         .to_owned();
+    let correction = json!({ "outcome": "SCORE", "value": 3, "reason": "Rubric misread" });
     let corrected = published
         .instance
-        .post(
-            &format!("/v1/responses/{response}/corrections"),
-            &administrator,
-            &json!({ "outcome": "SCORE", "value": 3, "reason": "Rubric misread" }),
-        )
+        .correct(&response, &administrator, &correction)
         .await;
     assert!(corrected.status().is_success(), "{}", corrected.text());
 
@@ -741,14 +750,10 @@ async fn a_rotated_key_signs_after_a_minute_and_a_revoked_one_leaves_its_reports
     let published = Published::by_administrator((&content::files(), 2), &with_reports()).await;
     let administrator = published.session.clone();
     let (first_entry, second_entry) = (published.codes[0].0, published.codes[1].0);
-    let first_token = taken_and_ended(&published, 0).await;
+    let database = &published.instance.database.pool;
+    taken_and_ended(&published, 0).await;
     let first = issued(&published, &administrator, first_entry).await;
-    let (_, before) = download(&published, &first_token, &first).await;
-    let signed_before = text(&before["qr_code"])
-        .split_once('#')
-        .expect("a fragment")
-        .1
-        .to_owned();
+    let signed_before = statement_of(database, &first).await;
     let earlier = key_set(&published).await["keys"][0]["kid"].clone();
 
     let organization = published.organization().await.to_string();
@@ -797,13 +802,7 @@ async fn a_rotated_key_signs_after_a_minute_and_a_revoked_one_leaves_its_reports
         .expect("the keys are older");
     taken_and_ended(&published, 1).await;
     let second = issued(&published, &administrator, second_entry).await;
-    let second_token = published.enter(second_entry).await;
-    let (_, after) = download(&published, &second_token, &second).await;
-    let signed_after = text(&after["qr_code"])
-        .split_once('#')
-        .expect("a fragment")
-        .1
-        .to_owned();
+    let signed_after = statement_of(database, &second).await;
     let header: Value = serde_json::from_slice(
         &URL_SAFE_NO_PAD
             .decode(signed_after.split('.').next().expect("a header"))
@@ -826,13 +825,7 @@ async fn a_rotated_key_signs_after_a_minute_and_a_revoked_one_leaves_its_reports
     assert_eq!(remaining["keys"].as_array().map(Vec::len), Some(1));
     assert_eq!(remaining["keys"][0]["kid"], newer.as_str());
     assert!(!verifies(&signed_before, &remaining));
-    let (_, again) = download(&published, &first_token, &first).await;
-    assert_eq!(again["number"], first.as_str());
-    let signed_again = text(&again["qr_code"])
-        .split_once('#')
-        .expect("a fragment")
-        .1
-        .to_owned();
+    let signed_again = statement_of(database, &first).await;
     assert!(verifies(&signed_again, &remaining));
     assert_eq!(payload(&signed_again), payload(&signed_before));
     let (_, looked_up) = look_up(&published, &first).await;
@@ -844,14 +837,9 @@ async fn a_rotated_key_signs_after_a_minute_and_a_revoked_one_leaves_its_reports
 async fn reports_still_verify_and_the_next_is_signed_by_a_new_key_after_the_key_is_lost() {
     let published = Published::by_administrator((&content::files(), 2), &with_reports()).await;
     let administrator = published.session.clone();
-    let first_token = taken_and_ended(&published, 0).await;
+    taken_and_ended(&published, 0).await;
     let first = issued(&published, &administrator, published.codes[0].0).await;
-    let (_, report) = download(&published, &first_token, &first).await;
-    let signed_before = text(&report["qr_code"])
-        .split_once('#')
-        .expect("a fragment")
-        .1
-        .to_owned();
+    let signed_before = statement_of(&published.instance.database.pool, &first).await;
     let second_token = published.enter(published.codes[1].0).await;
     let (token, attempt) = taken_attempt(&published, &second_token).await;
     let organization = published.organization().await.to_string();
@@ -990,19 +978,10 @@ async fn make_up(published: &Published, members: &Value, position: usize) -> Str
 /// The answer to the move of the entry at `position` of `published` to
 /// `to` for `reason`.
 async fn moved(published: &Published, position: usize, to: &str, reason: &str) -> Value {
-    let moved = published
-        .instance
-        .post(
-            &format!(
-                "/v1/examinations/{}/entries/{}/move",
-                published.examination, published.codes[position].0
-            ),
-            &published.session,
-            &json!({ "examination": to, "reason": reason }),
-        )
-        .await;
-    assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
-    moved.json()
+    let entry = published.codes[position].0.to_string();
+    move_entry(published, &published.session, (&entry, to), reason)
+        .await
+        .json_with(StatusCode::OK)
 }
 
 /// platform/score-reports#Entry moved after its report
