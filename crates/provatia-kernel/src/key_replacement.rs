@@ -17,26 +17,6 @@ use crate::tenancy::{Directory, TenantLookupError, tenants};
 /// The time between two looks at the transactions that are waited for.
 const PAUSE: Duration = Duration::from_secs(1);
 
-/// A table whose column `credentials` holds sealed credentials, with their
-/// delivery and engine.
-#[derive(Clone, Copy)]
-struct Table {
-    name: &'static str,
-    /// The column of a UUID that, with the engine, names a row of a tenant.
-    row: &'static str,
-}
-
-/// The credentials deliveries hold.
-const DELIVERIES: Table = Table {
-    name: "delivery_cat_engines",
-    row: "delivery_id",
-};
-/// The copies that queued calls hold.
-const CALLS: Table = Table {
-    name: "cat_engine_calls",
-    row: "call_id",
-};
-
 /// A replacement that stopped, which another run goes on with.
 #[derive(Debug, Error)]
 pub enum KeyReplacementError {
@@ -72,6 +52,26 @@ pub async fn replace(
     replaced += CALLS.replace(directory, keys, second).await?;
     Ok(replaced)
 }
+
+/// A table whose column `credentials` holds sealed credentials, with their
+/// delivery and engine.
+#[derive(Clone, Copy)]
+struct Table {
+    name: &'static str,
+    /// The column of a UUID that, with the engine, names a row of a tenant.
+    row: &'static str,
+}
+
+/// The credentials deliveries hold.
+const DELIVERIES: Table = Table {
+    name: "delivery_cat_engines",
+    row: "delivery_id",
+};
+/// The copies that queued calls hold.
+const CALLS: Table = Table {
+    name: "cat_engine_calls",
+    row: "call_id",
+};
 
 /// Waits until each transaction of `pool`'s database that has read the
 /// credentials of a delivery has ended: it holds its lock on the table until

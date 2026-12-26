@@ -32,6 +32,10 @@ use provatia_api::parameter;
 /// behind the visibility horizon.
 const HORIZON_RETRY_INTERVAL: Duration = Duration::from_millis(100);
 
+/// The events that one step of a read filtered by type examines, so that no
+/// statement passes over a whole log in search of a rare type.
+const MAX_EXAMINED: i64 = 10_000;
+
 /// Why a position given to read after is refused.
 const NOT_A_POSITION: &str = "is not a position this log returned";
 
@@ -93,7 +97,6 @@ pub(crate) enum EventActor {
 }
 
 impl Credential {
-    /// The credential as the actor of an event.
     #[must_use]
     pub(crate) fn actor(&self) -> EventActor {
         EventActor::Credential {
@@ -125,6 +128,15 @@ impl EventActor {
             _ => None,
         }
     }
+}
+
+/// The kind of an event's actor, as stored beside the credential it names.
+#[derive(Debug, sqlx::Type)]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
+pub(crate) enum ActorKind {
+    Credential,
+    Candidate,
+    Kernel,
 }
 
 /// The resource an event concerns.
@@ -159,14 +171,12 @@ impl Resource {
     }
 }
 
-/// An event to record.
 #[derive(Debug)]
 pub(crate) struct NewEvent {
     /// What it records.
     pub(crate) kind: EventType,
     /// Who caused it.
     pub(crate) actor: EventActor,
-    /// The resource it concerns.
     pub(crate) resource: Resource,
     /// The resource's state after the change, in the form the API serves,
     /// since the log serves every event as it was recorded. It holds no
@@ -305,9 +315,72 @@ pub(crate) struct EventPage {
     data: Vec<Event>,
     /// The position to read after next, that of the last event the read
     /// examined: the last returned when the read returns its `limit`, and
-    /// otherwise the last visible event, whether or not its type was asked
-    /// for.
+    /// otherwise the last visible event, or, with `types`, the 10,000th after
+    /// `after` when more follow, whether or not its type was asked for. It is
+    /// `after` itself when no visible event follows that.
     position: String,
+}
+
+#[utoipa::path(
+    get,
+    path = "/events",
+    operation_id = "list_events",
+    tag = "events",
+    summary = "Read the event log",
+    description = "The tenant's events after a position, in the order they were recorded, none omitted. An event is \
+                   kept for 90 days. With `types`, a read examines at most 10,000 events, and may return none \
+                   while events of those types follow further on: only the position given, answered again, says \
+                   that the log ends there. With `wait`, a read that finds no later event goes on to the log's \
+                   end, and stays open until one is recorded or the wait elapses.",
+    params(EventQuery),
+    responses(
+        (status = 200, description = "The events after the position", body = EventPage),
+        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 410, description = "Events after the position are deleted; `position` is the one to read after once the resources are read again: `position_expired`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A parameter is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        ApiCredentialProblems,
+    ),
+    security(("api_credential" = ["events:read"])),
+)]
+pub(crate) async fn list(
+    credential: Credential,
+    query: Result<Query<EventQuery>, QueryRejection>,
+) -> Result<Json<EventPage>, ApiError> {
+    credential.require(Scope::EventsRead)?;
+    let query = query?.0;
+    let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
+    let key = load_position_key(&mut transaction).await?;
+    let mut read = query.validate(&key)?;
+    let deadline = Instant::now() + read.wait;
+    let waiter = credential
+        .database
+        .waiting()
+        .wait_for(Subject::Events(credential.tenant));
+    loop {
+        let change = waiter.next_change();
+        // The state of each read is freed before the wait, as a candidate's
+        // request for the state frees it.
+        let listed = Box::pin(list_after(transaction, &credential, &key, &read)).await?;
+        if listed.events.is_empty() && !waiter.stopped() {
+            let again = match listed.left {
+                Left::Unexamined => Instant::now(),
+                // It becomes visible when the transactions before it end,
+                // which need not notify this read.
+                Left::Held => deadline.min(Instant::now() + HORIZON_RETRY_INTERVAL),
+                Left::Nothing => deadline,
+            };
+            let _changed = tokio::time::timeout_at(again, change).await;
+            if Instant::now() < deadline {
+                read.after = Some(listed.position);
+                transaction = tenant_transaction(&credential.database, credential.tenant).await?;
+                continue;
+            }
+        }
+        return Ok(Json(EventPage {
+            data: listed.events,
+            position: key.write(listed.position),
+        }));
+    }
 }
 
 /// An event of the log.
@@ -344,68 +417,6 @@ struct EventResource {
     id: Option<String>,
 }
 
-#[utoipa::path(
-    get,
-    path = "/events",
-    operation_id = "list_events",
-    tag = "events",
-    summary = "Read the event log",
-    description = "The tenant's events after a position, in the order they were recorded, none omitted. An event is \
-                   kept for 90 days. With `wait`, a read that finds no later event stays open until one is \
-                   recorded or the wait elapses.",
-    params(EventQuery),
-    responses(
-        (status = 200, description = "The events after the position", body = EventPage),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 410, description = "Events after the position are deleted; `position` is the one to read after once the resources are read again: `position_expired`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A parameter is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ApiCredentialProblems,
-    ),
-    security(("api_credential" = ["events:read"])),
-)]
-pub(crate) async fn list(
-    credential: Credential,
-    query: Result<Query<EventQuery>, QueryRejection>,
-) -> Result<Json<EventPage>, ApiError> {
-    credential.require(Scope::EventsRead)?;
-    let query = query?.0;
-    let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
-    let key = load_position_key(&mut transaction).await?;
-    let mut read = query.validate(&key)?;
-    let deadline = Instant::now() + read.wait;
-    let waiter = credential
-        .database
-        .waiting()
-        .wait_for(Subject::Events(credential.tenant));
-    loop {
-        let change = waiter.next_change();
-        // The state of each read is freed before the wait, as a candidate's
-        // request for the state frees it.
-        let listed = Box::pin(list_after(transaction, &credential, &key, &read)).await?;
-        if listed.events.is_empty() && !waiter.stopped() {
-            // An event committed but still behind the visibility horizon
-            // becomes visible when the transactions before it end, which need
-            // not notify this read: look again shortly. Otherwise wait for a
-            // notification.
-            let again = if listed.pending {
-                deadline.min(Instant::now() + HORIZON_RETRY_INTERVAL)
-            } else {
-                deadline
-            };
-            let _changed = tokio::time::timeout_at(again, change).await;
-            if Instant::now() < deadline {
-                read.after = Some(listed.position);
-                transaction = tenant_transaction(&credential.database, credential.tenant).await?;
-                continue;
-            }
-        }
-        return Ok(Json(EventPage {
-            data: listed.events,
-            position: key.write(listed.position),
-        }));
-    }
-}
-
 /// A validated read.
 struct LogRead {
     after: Option<EventPosition>,
@@ -428,31 +439,46 @@ struct Listed {
     events: Vec<Event>,
     /// The position of the last event examined, as [`EventPage`] gives it.
     position: EventPosition,
-    /// Whether a committed event of the types asked for is still behind the
-    /// visibility horizon.
-    pending: bool,
+    left: Left,
 }
 
-/// The visible events after the read's position. A read filtered by type
-/// that fills less than its limit examined every visible event after its
-/// position, and answers with the last of them, so that the next read
-/// starts after the events whose type was not asked for instead of
-/// examining them again. A position before the last event deleted is
-/// refused, since the events between the two are missing. It ends
-/// `transaction`, whose tenant is the credential's.
+/// What follows the last event that a read examined.
+enum Left {
+    /// Visible events, of any type.
+    Unexamined,
+    /// No visible event, but one of the types asked for that is committed and
+    /// still behind the visibility horizon.
+    Held,
+    Nothing,
+}
+
+/// The visible events after the read's position, of the first
+/// [`MAX_EXAMINED`] when the read is filtered by type. The answer's position
+/// is that of the last event examined, so that the next read starts after
+/// the events whose type was not asked for instead of examining them again.
+/// A position before the last event deleted is refused, since the events
+/// between the two are missing. It ends `transaction`, whose tenant is the
+/// credential's.
 async fn list_after(
     mut transaction: Transaction,
     credential: &Credential,
     key: &EventPositionKey,
     read: &LogRead,
 ) -> Result<Listed, ApiError> {
+    let after = read.after.unwrap_or_default();
     // The horizon is read before the events, since a transaction that records
     // an event below it has ended by then, and read once, so that the events
     // returned and the last examined lie below the same one.
-    let horizon: i64 = sqlx::query_scalar("SELECT provatia_event_horizon()")
-        .fetch_one(&mut *transaction)
-        .await?;
-    let after = read.after.unwrap_or_default();
+    let (horizon, last_of_step): (i64, Option<i64>) = sqlx::query_as(
+        "SELECT provatia_event_horizon(),
+                (SELECT sequence FROM events WHERE $1 AND sequence > $2 ORDER BY sequence OFFSET $3 - 1 LIMIT 1)",
+    )
+    .bind(read.types.is_some())
+    .bind(after.sequence())
+    .bind(MAX_EXAMINED)
+    .fetch_one(&mut *transaction)
+    .await?;
+    let examined_to = last_of_step.map_or(horizon, |last| last.min(horizon));
     let rows: Vec<EventRow> = sqlx::query_as(
         "SELECT sequence, type, occurred_at, actor, credential_id, resource_type, resource_id, state, preview
          FROM events
@@ -461,14 +487,14 @@ async fn list_after(
          LIMIT $4",
     )
     .bind(after.sequence())
-    .bind(horizon)
+    .bind(examined_to)
     .bind(read.types.as_deref())
     .bind(read.limit)
     .fetch_all(&mut *transaction)
     .await?;
     // Read after the events, so that none deleted meanwhile is missing from
     // them unnoticed.
-    let (deleted_to, end, pending): (i64, i64, bool) = sqlx::query_as(
+    let (deleted_to, end, held): (i64, i64, bool) = sqlx::query_as(
         "SELECT events_deleted_to,
                 greatest(events_deleted_to, (SELECT max(sequence) FROM events WHERE sequence <= $1)),
                 EXISTS (SELECT FROM events WHERE sequence > $1 AND ($2::text[] IS NULL OR type = ANY($2)))
@@ -493,7 +519,14 @@ async fn list_after(
     let full = i64::try_from(rows.len()).is_ok_and(|read_rows| read_rows >= read.limit);
     let position = match rows.last() {
         Some(last) if full => EventPosition::stored(last.sequence),
-        _ => end.max(after),
+        _ => end.min(EventPosition::stored(examined_to)).max(after),
+    };
+    let left = if position < end {
+        Left::Unexamined
+    } else if held {
+        Left::Held
+    } else {
+        Left::Nothing
     };
     if position > after {
         record_read(&mut transaction, credential, position).await?;
@@ -506,7 +539,7 @@ async fn list_after(
     Ok(Listed {
         events,
         position,
-        pending,
+        left,
     })
 }
 
@@ -555,7 +588,6 @@ impl ResourceType {
     }
 }
 
-/// An event as stored.
 #[derive(sqlx::FromRow)]
 struct EventRow {
     sequence: i64,
@@ -594,13 +626,4 @@ impl EventRow {
             preview: self.preview,
         })
     }
-}
-
-/// The kind of an event's actor, as stored beside the credential it names.
-#[derive(Debug, sqlx::Type)]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-pub(crate) enum ActorKind {
-    Credential,
-    Candidate,
-    Kernel,
 }
