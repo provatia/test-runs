@@ -28,22 +28,22 @@ flowchart TD
 | XML, ZIP, gzip, and JSON | `quick-xml`, `zip`, `flate2`, `serde`, `serde_json` | `quick-xml` only tokenises and escapes: the reading of QTI is written here. `flate2`, which `zip` already brings, writes the configuration of Safe Exam Browser. `serde_json` has its feature `float_roundtrip`, without which about one float of ten, such as 1 / 11, is read back as the float beside it, so that a score kept in the database is no longer the one computed |
 | API descriptions | `utoipa`, `utoipa-axum` | The router and the description come from one list of handlers, so neither has an endpoint that the other lacks |
 | Signed tokens, in LTI | `jsonwebtoken`, `pem` | `openidconnect` would validate the ID token, and leave what the tool signs, the answers of Deep Linking and its client assertion, to these |
-| Cryptography | `aws-lc-rs`, `sha2`, `hmac`, `argon2`, `getrandom` | `aws-lc-rs` is also the provider of rustls in every binary, so there is one |
+| Cryptography | `aws-lc-rs`, `sha2`, `argon2`, `getrandom` | `aws-lc-rs` is also the provider of rustls in every binary, so there is one |
 | Passwords that are refused as common | [Mark Burnett's ten million](https://github.com/danielmiessler/SecLists/blob/c205c36a445b/Passwords/Common-Credentials/xato-net-10-million-passwords-1000000.txt), in SecLists | The author released them "to the public domain". `common-passwords.txt` holds the 10,908 of them with 15 to 128 characters, most common first, since a password of another length is refused before the list is read. The file read has the SHA-256 digest `424a3e03a17df0a2bc2b3ca749d81b04e79d59cb7aeec8876a5a3f308d0caf51` |
 | Regular expressions of XML Schema | `regex-automata`, `regex-syntax` | Every search takes time linear in its input. The grammar of XML Schema is read here, so no other dialect is accepted |
 | The message and the cause of each error | `thiserror` | A message stands beside the variant it describes. It leaves the types as they are, so a crate can stop using it alone |
 | Caches bounded by the memory they take | `quick_cache` | It weighs each entry |
-| A candidate's photo, read as JPEG or PNG and written as a small JPEG without its metadata | `image`, with its features `jpeg` and `png` alone | Its decoders are written in Rust and refuse an image beyond the limits given before it is decoded |
+| A candidate's photo, read as JPEG or PNG and written as a small JPEG without its metadata | `image`, for JPEG and PNG alone | Its decoders are written in Rust and refuse an image beyond the limits given before it is decoded |
 | A photograph for a question, made smaller while it is decoded | `zune-jpeg`, which `image` brings | `image` decodes a JPEG whole, which took 520 MB for 100 million pixels, and does not pass on its decoder's reduced scales, with which it took 146 MB |
-| The PDF document of a score report | `krilla`, without its default features | It writes tagged PDF, with the structure, the language, and the replacement text a screen reader reads, and embeds of a font only the glyphs drawn, so that a report in Japanese takes kilobytes of a font of 4.5 MB. Its `simple-text` would shape with `rustybuzz`, which [RUSTSEC-2026-0206](https://rustsec.org/advisories/RUSTSEC-2026-0206) marks unmaintained, and returns no widths, which breaking lines needs |
+| The PDF document of a score report | `krilla`, without its default features | It writes tagged PDF, with the structure, the language, and the replacement text a screen reader reads, and embeds of a font only the glyphs drawn, so that a report in Japanese takes kilobytes of a font of 4.5 MB. It writes a document once every page is drawn, which held 16.5 MiB for 300 reports, so those of an examination are written one by one, and [joined](../crates/provatia-platform/src/score_reports/document/joined.rs) as they are sent. Its `simple-text` would shape with `rustybuzz`, which [RUSTSEC-2026-0206](https://rustsec.org/advisories/RUSTSEC-2026-0206) marks unmaintained, and returns no widths, which breaking lines needs |
 | Shaping text, its fonts, and its direction | `harfrust`, `skrifa`, `unicode-bidi` | `harfrust`, the port of HarfBuzz that its project keeps, joins Arabic; 0.8 reads fonts with the `read-fonts` that `krilla` reads them with, so the graph holds one. `skrifa` gives the characters a font has, and `unicode-bidi` orders the runs of a line (UAX #9) |
 | The dates of a score report's document in the reader's time zone | `jiff`, with the time zone database bundled | It reads the time zones of the IANA database by their names, which the release image, built from `scratch`, does not hold as files; `time` names none |
 | The QR code of a score report's document | `qrcode`, without its default features | It encodes at the error correction level asked, as ISO/IEC 18004 defines it, whose tables its source cites, with no dependency of its own |
 | The fonts of a score report's document | [Noto Sans](https://github.com/notofonts/notofonts.github.io/tree/1b7533d520de10deaac4179bd5c4735410868e2f/fonts), Noto Sans Arabic, and [Noto Sans JP and KR](https://github.com/notofonts/noto-cjk/tree/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans), Regular and static, under the SIL Open Font License 1.1, which each project gives as [`fonts/LICENSE`](https://github.com/notofonts/notofonts.github.io/blob/1b7533d520de10deaac4179bd5c4735410868e2f/fonts/LICENSE) and [`Sans/LICENSE`](https://github.com/notofonts/noto-cjk/blob/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/LICENSE) | One family draws Latin, Japanese, Korean, and Arabic alike. A font is no crate, so no licence of `deny.toml` covers it: `crates/provatia-platform/fonts/fetch-fonts.sh` fetches each file at a commit, against its checksum, with the licence of its project. The licence's conditions, as its text states them, are met so: the files are sold by no one (condition 1); the release image holds them unmodified with the licence and their copyright notices, in the licence's file and in each font's own names (2); a subset is a Modified Version, which deletes glyphs, and condition 3 forbids it only a Reserved Font Name, which neither licence declares; and the subsets are within the documents of reports, to which, as documents created using the fonts, condition 5 says the licence does not extend |
 | Comma-separated values that an export writes | `csv` | It writes RFC 4180, quoting a field only when it must. It reads any text without a fault, an unclosed double quote taking the rest of the file into one field, so an import, which names a record against the format, reads with [code of its own](../crates/provatia-platform/src/csv.rs) |
 | Telemetry | The crates of OpenTelemetry | An open protocol, whose receiver the operator chooses |
-| Small forms | `base16ct`, `base64`, `bytes`, `clap`, `data-encoding`, `form_urlencoded`, `futures-util`, `httpdate`, `time`, `unicase`, `unicode-normalization`, `uuid` | Most are already in the graph through the rows above |
-| The base of the release images | `scratch`, with musl linked into the executable | Nothing to patch but the executable and the certificate authorities it carries |
+| Encodings, text, times, identifiers, streams, and the command line | `base16ct`, `base64`, `bytes`, `clap`, `data-encoding`, `form_urlencoded`, `futures-util`, `time`, `unicase`, `unicode-normalization`, `uuid` | Most are already in the graph through the rows above |
+| The base of the release images | None, with musl linked into the executable | Nothing to patch but the executable and the certificate authorities it carries |
 
 ## In the browser
 
@@ -55,14 +55,14 @@ flowchart TD
 | The formulas of a question | `mathlive` to write one, `temml` to convert it | With MathLive a formula is written without knowing LaTeX. The MathML it converts to is not always valid, so Temml converts. The field is drawn in the fonts of MathLive's package, KaTeX's, of Design Science and the Khan Academy, under the SIL Open Font License 1.1, whose notice each font holds. The bundle of the staff interface holds them unmodified, under their own names, with the licence beside them as `katex-fonts-OFL.txt`; each is a file of its own, which a browser fetches when a formula being written needs it |
 | The font of formulas, on a device that has none | [Noto Sans Math](https://github.com/notofonts/notofonts.github.io/tree/1b7533d520de10deaac4179bd5c4735410868e2f/fonts/NotoSansMath), Regular, cut to the characters of formulas, under the SIL Open Font License 1.1 | A root is drawn too small without mathematics tables, and Android brings no font that has them. The licence's conditions are met as for the [fonts of a score report's document](#in-the-services), but that the bundle holds a Modified Version, under the same licence, whose text stands beside it as `formulas-OFL.txt` |
 | Modules of portable custom interactions | `requirejs` | The standard asks for AMD |
-| The QR code of a two-step verification key and of the printed page of a score report | `lean-qr` | No dependency of its own |
+| The QR codes of a two-step verification key and of the access codes on their slips | `lean-qr` | No dependency of its own |
 
 ## To build and to test
 
 | Need | Taken | Because |
 |---|---|---|
 | Packages, builds, formats, and lints | pnpm, Node.js, Vite, TypeScript, ESLint with `typescript-eslint`, Prettier | TypeScript stays at 6.0 until `typescript-eslint` supports 7 |
-| Tests in a browser | Vitest, Playwright, `axe-core` | |
+| Tests in a browser | Vitest, Playwright, `axe-core` | The Chromium that Playwright downloads is Google's Chrome for Testing ([release notes, version 1.57](https://playwright.dev/docs/release-notes#version-157)), which is not open source: its `ABOUT` file names Google's terms of service. It is run, and not distributed |
 | Sequences of steps drawn at random | `fast-check` | It shrinks a failing sequence to its shortest, as `proptest` does for the crates |
 | Galleries of components | Storybook | Built with its telemetry off. The install script of its esbuild only checks a binary, and is not run |
 | Specs and the changes that plan them | `@fission-ai/openspec` | `pnpm check-specs` validates them, with its telemetry and its check for updates off |
@@ -71,6 +71,7 @@ flowchart TD
 | Types of the two APIs | `openapi-typescript` | It declares TypeScript 5 as its peer and works with 6.0, which `pnpm-workspace.yaml` allows |
 | Screen reader runs | `@guidepup/guidepup`, `@guidepup/playwright`, `@guidepup/setup` | It drives VoiceOver with preferences of its own, in place of the user's. The install script of its optional recorder, which downloads ffmpeg, is not run |
 | Tests of the crates, and the tools | `proptest`, `jsonschema`, `tempfile`, `opentelemetry-proto`, `prost`, `peak_alloc`, `hayro-syntax`, `serde_path_to_error` | `jsonschema` brings a crate under MIT-0, which `deny.toml` allows for it alone, since no release contains it. `hayro-syntax`, without its features of images, reads back the documents of score reports, their structure, fonts, and text. `serde_path_to_error`, which `axum` brings, names the place in a format sheet that its types refuse |
+| The QR code of a score report, read by a program that did not draw it | `qr` | No dependency of its own, and it decodes the picture of a code. Chromium has a decoder on macOS and Android alone |
 | Types of libraries that ship none | `@types/node`, `@types/react`, `@types/react-dom`, `@types/k6`, `@types/subset-font` | |
 
 ## To run
@@ -78,8 +79,8 @@ flowchart TD
 | Need | Taken | Because |
 |---|---|---|
 | Database | PostgreSQL 17 or later | The tests run the oldest version supported |
-| Object store in tests | SeaweedFS | MinIO's repository is archived |
-| Load, shared between two kernel instances | k6, nginx | k6 is under AGPL-3.0: it is run, and not distributed. nginx is the proxy of an installation too |
+| Object store in tests | SeaweedFS | MinIO's repository is archived. It is run with its report of statistics off |
+| Load, shared between two kernel instances | k6, nginx | k6 is under AGPL-3.0: it is run, with its usage report off, and not distributed. nginx is the proxy of an installation too |
 | Containers | Docker with Compose | Podman reads the same files |
 | CI | The workflow format of GitHub Actions | Forgejo runs it on a server of one's own |
 | Checks | `cargo-deny`, gitleaks, ShellCheck, `xmllint` | Each is run, and not distributed |

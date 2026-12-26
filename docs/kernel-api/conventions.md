@@ -129,8 +129,8 @@ A JSON request body is an object. A request with faults is refused with an entry
 The body of a `PATCH` is a JSON merge patch (RFC 7396):
 
 - It is sent as `application/merge-patch+json`; another media type is refused with `unsupported_media_type`, and the header `Accept-Patch` names this one.
-- A member it gives replaces the resource's, and a member it omits stays.
-- A member set to `null` is removed where the resource can be without it, as a delivery can be without `ends_at`, and is refused with `invalid_request` otherwise.
+- A member it gives replaces the resource's, and a member it omits stays. So does each member of an object, such as the `config_key` of a delivery's `safe_exam_browser`; a list is replaced whole.
+- A member set to `null` is removed where the [description](#description) takes `null` for it, as for a delivery's `ends_at`. Elsewhere `null` is refused with `invalid_request`, as for its `safe_exam_browser`, whose keys stay.
 
 A list answers with its resources in `data`:
 
@@ -140,7 +140,7 @@ A list answers with its resources in `data`:
 
 ## Changes
 
-A change is made on the resource as it was read (RFC 9110, section 13.1.1). A `GET` of a resource that a `PATCH` changes, and the `PATCH`, answer with an `ETag`, the entity tag of what a change of it changes, and a `PATCH` sends it back as `If-Match`. A change of a resource changed since it was read, as when another client changed it first, is refused with 412 and `precondition_failed`, and changes nothing: read the resource again, and change that. A change without `If-Match` is refused with 428 and `precondition_required`. What the kernel changes of itself, such as a delivery's `state` at its close, changes no tag, and `If-Match: *` makes the change whatever the resource holds now:
+A change is made on the resource as it was read (RFC 9110, section 13.1.1). A `GET` of a resource that a `PATCH` changes, and the `PATCH`, answer with an `ETag`, the entity tag of what a change of it changes, and a `PATCH` sends it back as `If-Match`. A change of a resource changed since it was read, as when another client changed it first, is refused with 412 and `precondition_failed`, and changes nothing: read the resource again, and change that. A change without `If-Match` is refused with 428 and `precondition_required`; only [scores](results.md#external-scores) are taken with or without it. What the kernel changes of itself, such as a delivery's `state` at its close, changes no tag, and `If-Match: *` makes the change whatever the resource holds now:
 
 ```sh
 read=$(tag_of "$PROVATIA_URL/v1/deliveries/$delivery")
@@ -318,7 +318,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 409 | `answer_final` | The delivery makes the first option chosen the answer, and the item's answer is final, so it changes no more |
 | 409 | `move_not_available` | The move goes where the test part does not let the candidate go |
 | 409 | `minimum_time_not_elapsed` | The move or the end leaves a timed unit before its minimum time has passed; `seconds_until_allowed` gives the seconds, to the millisecond, until it has |
-| 409 | `items_unanswered` | The delivery's end waits for every answer, and questions the candidate can still answer are not answered; `unanswered_items` gives the numbers of those within their reach |
+| 409 | `items_unanswered` | The delivery's end waits for every answer, and questions the candidate can still answer are not answered; `detail` names those within their reach |
 | 409 | `simultaneous_submission` | The test part submits its items together when it ends, so an item is not submitted on its own |
 | 409 | `comment_not_allowed` | The item's session control allows no comment |
 | 409 | `attempt_not_completed` | The attempt is not completed, so it has no review |
@@ -338,7 +338,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 428 | `precondition_required` | A [change](#changes) without `If-Match` |
 | 500 | `internal_error` | The kernel failed; the request may be repeated |
 | 502 | `cat_engine_failed` | A CAT engine or its token endpoint could not be reached, or did not accept a call; the request may be repeated |
-| 503 | `temporarily_unavailable` | An asset upload, a package import, or a candidate file did not record what it stored within 15 minutes of writing it ([Kernel](../kernel.md#object-store)), the instance was at work on the packages, the documents, or the adaptive sections of other requests for 10 s, the bytes of an asset upload were being deleted with a root that lost its content, the object store did not answer, or the database did not answer within the [times](../kernel.md#limits) the kernel guide gives, ended the connection, or failed the request's transaction to end a deadlock. The request may be repeated, to the same instance or to another, after the seconds of its `Retry-After`: 10 after work on other requests' content, and 1 otherwise |
+| 503 | `temporarily_unavailable` | An asset upload, a package import, or a candidate file did not record what it stored within 15 minutes of writing it ([Kernel](../kernel.md#object-store)), the instance was at work on the packages, the documents, the tests, or the adaptive sections of other requests for 10 s, the bytes of an asset upload were being deleted with a root that lost its content, the object store did not answer, or the database did not answer within the [times](../kernel.md#limits) the kernel guide gives, ended the connection, or failed the request's transaction to end a deadlock. The request may be repeated, to the same instance or to another, after the seconds of its `Retry-After`: 10 after work on other requests' content, and 1 otherwise |
 
 ## Answers in a browser
 

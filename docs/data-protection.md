@@ -31,8 +31,10 @@ Row-level security keeps tenants apart, and does not keep out whoever reads the 
 | Marks, comments, which a candidate reads where the examination shows them, and the reason of a correction | Personal | Assessment platform, and the kernel as external scores without the comment and the reason | The same |
 | Score reports, each with the name, the reference, and the scores it shows | Personal | Assessment platform | The same, or the report is withdrawn, which leaves its number and its times |
 | Email address and name of a staff member | Personal | Assessment platform | An administrator [removes them](platform-api/staff.md#removing-a-name) after the staff member left, or the [organisation is removed](operating.md#commands) |
+| The roles and the language of a staff member, and the examinations and rooms they are assigned to | Personal | Assessment platform | The organisation is removed, or the examination deleted |
 | The name in a signature of an [examination's report](platform-api/invigilation.md#report-of-an-examination) | Personal | Assessment platform | The examination is deleted, or the organisation removed |
-| The browser a staff member signed in with, and when they last used it | Personal | Assessment platform | The staff session ends, or within 15 minutes of its expiry |
+| The browser a staff member signed in with, and when they last used it | Personal | Assessment platform | The staff session ends, or within 1 hour of its expiry |
+| How many sign-ins of a staff member failed in a row, counted for each browser they signed in with and once for all others | Personal | Assessment platform | A sign-in succeeds or is reset, or 90 days have passed since that browser signed in |
 | The audit trail, which names staff members and candidate records by identifier | Personal | Assessment platform | The organisation is removed |
 | Events, which name the same by identifier | Personal | Kernel and assessment platform | 90 days have passed |
 | The subject claim of a learner | Personal | LTI tool | The kernel erases the candidate, or the registration is removed ([Scores](lti-tool.md#scores)) |
@@ -66,7 +68,7 @@ The kernel keeps an answer as it was last saved, and, where a question takes sev
 
 ## Keys and secrets
 
-NIST SP 800-57 Part 1 Revision 5, table 1, suggests that a key which encrypts data or authenticates, or a private key which signs, is used for a year or two. Replace each at the latest then, and at once when somebody who should not has read it, or somebody who had it leaves:
+NIST SP 800-57 Part 1 Revision 5, table 1, suggests that a private key which signs is used for one to three years, and a key which encrypts data or authenticates for two at most. Replace each after two years at the latest, and at once when somebody who should not has read it, or somebody who had it leaves:
 
 | Key or secret | Held by | Replaced with |
 |---|---|---|
@@ -80,6 +82,7 @@ NIST SP 800-57 Part 1 Revision 5, table 1, suggests that a key which encrypts da
 | A platform credential | The one client it was issued to | A second one, and the first is [revoked](platform-api/platform-credentials.md) |
 | The passwords of the database users, the credential of the bucket | The service that connects | The database's and the store's own commands, and a start of each instance |
 
+- The first three seal with AES-256-GCM, and the platform's also gives the digest of an access code, with HMAC-SHA-256. The LTI tool signs with RSA keys of 3,072 bits, and an organisation with Ed25519. Of the three credentials, the service that compares one keeps the SHA-256 digest.
 - A key is of one installation: a test installation has its own.
 - Whoever can start an instance can read its environment. Give that to as few people as can take turns. On several machines, have the secrets put there by the secret store of the platform the services run on, such as that of the orchestrator or a vault. On [one machine](installing.md#on-one-machine) they stand in `/etc/provatia/installation.env`, which its owner alone can read, as they could be read from Docker there. Keep the copy of that file in a vault.
 - A key is made by a machine, by the commands the guides name, and never typed or sent by mail.
@@ -89,7 +92,7 @@ NIST SP 800-57 Part 1 Revision 5, table 1, suggests that a key which encrypts da
 
 | Secret | In | Because |
 |---|---|---|
-| The key that signs a tenant's asset URLs, and the key that hides its event positions | The kernel's database | Whoever reads them there reads the content and the events beside them |
+| The key that signs a tenant's asset URLs with HMAC-SHA-256, and the key that hides its event positions | The kernel's database | Whoever reads them there reads the questions and the events beside them. The first also opens the pictures and recordings of those questions, which the object store holds, and no file of a candidate |
 
 A position of the event log is one block of AES-256, equal for equal positions, since a client compares it. It hides from a tenant how many events the others record, and is no secret.
 
@@ -139,7 +142,7 @@ An organisation that buys a hosted Provatia asks these questions. The last colum
 | How much is lost with a server, and when is it back? | Depends on [how it is installed](installing.md#how-much-is-lost-with-the-primary): with two standbys, no answer that a candidate saw as saved; with one, what it lacked; on one machine, everything since the last [backup](operating.md#backup). With a standby, candidates saved again within 11 seconds of the operator's command in a trial. Answers not yet acknowledged wait on the candidates' devices | Standbys: …<br>Backed up every: …<br>Back within: … |
 | How long do people we erased stay in backups? | Erases them from the databases and the object store, not from backups, and says how to [erase them again](operating.md#what-was-ended-since-a-backup) after one is restored | Backups are kept for: … |
 | How many candidates at once? | Measured for one instance ([Capacity](kernel.md#capacity)) | On this installation: … |
-| What do we get when we leave? | Writes everything to files, the questions as QTI packages ([Taking data out](platform-api/data-export.md#an-organisation)), and [deletes the rest](operating.md#removing-an-organisation) | Given within: …<br>Deleted within: …, and from backups within: … |
+| What do we get when we leave? | Writes everything to files, the questions as QTI packages ([Taking data out](platform-api/data-export.md#an-organisation)), and [deletes the rest](operating.md#removing-an-organisation). For a learning platform, the operator [writes the tests, the attempts, and their results to files, and deletes the rest](lti-tool.md#a-learning-platform-that-leaves) | Given within: …<br>Deleted within: …, and from backups within: … |
 | What are we billed for? | Tells the operator [the attempts started in a month, and the bytes stored](operating.md#what-an-organisation-uses). The organisation finds the attempts in its [tables of results](platform-api/results.md#exporting-the-results) | Counted: … |
 | Which phones and browsers? | Those of [Player](player.md) | |
 | Who helps us on the evening of a test? | Has a [guide for staff](staff-guide.md) in English and [Indonesian](staff-guide.id.md) | Hours: …<br>Reached at: … |

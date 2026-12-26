@@ -133,6 +133,14 @@ While an engine fails, or answers with a stage the section cannot take, the atte
 
 A delivery is not created while an engine of its sections fails; the request may be repeated.
 
+When an engine's owner replaces the secret, or the kernel's operator has [lost the key](../operating.md#losing-a-key) that seals it, a [change](#updating-a-delivery) of the delivery, open or closed, gives the credentials of all its engines anew. The kernel stores them once each token endpoint has granted an access token, and refuses them otherwise as at the creation. What failed with the earlier ones is then sent again at once, so that an attempt that waits goes on:
+
+```sh
+change "$PROVATIA_URL/v1/deliveries/$adaptive_id" \
+  --data "{\"cat_engine_credentials\": [{\"engine\": \"$engine\", \"client_id\": \"test-cat-client\", \"client_secret\": \"s3cr3t+key/9\", \"token_endpoint\": \"${engine}token\"}]}" \
+  | jq --exit-status --arg engine "$engine" '.cat_engines == [$engine]' >/dev/null
+```
+
 When an attempt leaves an adaptive section, or is completed or erased inside one, the kernel ends its engine session on the engine, and it ends each section on its engine once the delivery is closed and has no open attempt left, or is deleted, retrying each for 10 minutes; neither changes an attempt, a result, or the delivery.
 
 ```sh
@@ -169,7 +177,7 @@ A list with a state or an order other than these, or a `test` that is not a test
 
 ## Updating a delivery
 
-`PATCH /v1/deliveries/<delivery>` changes the title, the review policy, the end, the [schedule of test parts](#the-schedule-of-test-parts), the keys of Safe Exam Browser, or several of them, and answers `200 OK` with the delivery. Its body is a JSON merge patch, as [API conventions](conventions.md#representation) gives, so a member the body omits keeps its value, made on the delivery as it was read ([Changes](conventions.md#changes)):
+`PATCH /v1/deliveries/<delivery>` changes the title, the review policy, the end, the [schedule of test parts](#the-schedule-of-test-parts), the keys of Safe Exam Browser, the [credentials of the CAT engines](#adaptive-sections), or several of them, and answers `200 OK` with the delivery. Its body is a JSON merge patch, as [API conventions](conventions.md#representation) gives, so a member the body omits keeps its value, made on the delivery as it was read ([Changes](conventions.md#changes)):
 
 ```sh
 change "$PROVATIA_URL/v1/deliveries/$resit_id" \
@@ -188,7 +196,7 @@ change "$PROVATIA_URL/v1/deliveries/$resit_id" \
   --data "{\"ends_at\": \"$ends_at\"}" | jq --exit-status --arg ends_at "$ends_at" '.ends_at == $ends_at' >/dev/null
 ```
 
-`safe_exam_browser` replaces both keys of an open delivery at once, as when the candidates run a new version of the browser; the keys of a closed delivery, as its end, do not change, which `delivery_closed` refuses. Nothing else of a delivery changes: a body naming any other member, such as `test_version`, is refused with `invalid_request`, which names it. Each change is recorded by a `delivery.updated` [event](events.md); a request that changes nothing records none.
+`safe_exam_browser` changes the keys of an open delivery, one or both, as when the candidates run a new version of the browser, for which `{"safe_exam_browser": {"browser_exam_keys": ["…"]}}` lists the keys from then on; the keys of a closed delivery, as its end, do not change, which `delivery_closed` refuses. Nothing else of a delivery changes: a body naming any other member, such as `test_version`, is refused with `invalid_request`, which names it. Each change is recorded by a `delivery.updated` [event](events.md), credentials given anew included, which the event leaves out; a request that changes nothing records none.
 
 ## Closing a delivery
 
@@ -245,7 +253,6 @@ The answer is `202 Accepted` with the delivery:
 | Member | Holds |
 |---|---|
 | `replacements` | The latest version put in the place of each item's |
-| `annulled_items` | The items annulled, each until a later rescoring with it takes the place of that |
 | `scored_test_version` | The version of the test whose scoring a rescoring put in place; absent until one did |
 | `accepted_rescorings` | What every rescoring was asked for with, in order, by which a client whose request was not answered finds whether it took effect |
 | `rescoring` | Until the rescoring ends, the completed attempts re-evaluated, `attempts_rescored`; skipped, `attempts_skipped`; and left, `attempts_remaining` |
@@ -258,6 +265,7 @@ In the background, the responses to the item in every completed attempt are scor
 - A templated item is scored by the values its candidate was shown, also where the version draws from another range, or draws one value more.
 - A value supplied for a context variable of the delivered item stands; every other context variable takes the default of the version.
 - An item that the version cannot score is left out: it keeps its score, and its result names the version and the reason in [`left_out`](results.md). The attempt's other items are scored again.
+- An [external score](results.md#external-scores) outside the range that the version gives its outcome, such as 8 where it allows 5, is let go: the outcome awaits another, and the result is not final until it has one.
 - An attempt whose stored state cannot be used is skipped, keeps its result, and is logged for the operator.
 - A rescoring asked for while one runs starts the count again, and every attempt is scored against both.
 - `delivery.rescored` records the end, with the attempts skipped.
@@ -266,7 +274,6 @@ In the background, the responses to the item in every completed attempt are scor
 |---|---|---|
 | `several_adaptive_attempts` | The version is adaptive, and the candidate made more than one attempt, or took a hint that counts as none: the score builds on each, and only the responses of the last are kept | A version that is not adaptive, from the last responses |
 | `other_values` | The version would have shown the candidate another question: another printed number, template block, or choice, such as where another rule computes a number the item prints | A version that leaves what the item shows as it was, and corrects its answer key or response processing |
-| `score_out_of_range` | An [external scorer](results.md#external-scores) gave a score outside the `normal-minimum` and `normal-maximum` of the version, such as 8 where it allows 5 | A version whose range holds the score; or, once the score is given anew within the range, a further version |
 
 An attempt open at the rescoring is still presented the version it started with, and is scored against the replacement when it completes; an attempt started afterwards is presented and scored with the replacement. With a version of the test, an open attempt likewise runs with the scoring it started with until it completes, and every candidate is shown the delivered version. Each item of a result names both: `delivered_version`, the version the candidate was shown, and `scored_version`, the version whose processing gave its outcomes. The result names as `scored_test_version` the version of the test that scored it.
 
