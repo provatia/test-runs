@@ -51,7 +51,6 @@ A fault within a member is named by its place, such as `/part_schedule/1/opens_a
 The resit opens a day after the run, for two hours, and ends half an hour after it closes:
 
 ```sh
-at() { jq --null-input --raw-output "now + $1 | floor | todate"; }
 resit=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations" --json "{
   \"title\": \"Mars, resit\", \"test\": \"$test\", \"test_version\": $test_version,
   \"opens_at\": \"$(at 86400)\", \"closes_at\": \"$(at 93600)\", \"ends_at\": \"$(at 95400)\",
@@ -159,7 +158,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries" --json "{\"group\"
 
 With `take_along_from`, another examination, each entry added states what the entry there of the same candidate record does, as one [moved](#moving-an-entry) does, so that whoever was absent begins the make-up examination with the time and the subjects that are theirs. `left_out` names what the test here does not take, such as `{"field": "/additional_seconds/P1", "entries": 2}`; with `"preview": true` the answer says so with nobody entered. A test that has to be read for this while the kernel does not answer is refused with 503.
 
-`GET /v1/examinations/{examination}/entries`, with `examinations:read`, lists the entries a page at a time, limited to those in a `state`, and to those not withdrawn that hold no score for the outcome `without_outcome`, when they are given, each with its candidate record, its state, its `entry_number` once the examination is published, the number of attempts it has made, `attempt_count`, whether one is open, and with the candidate's name and reference when the request also has `candidates:read`:
+`GET /v1/examinations/{examination}/entries`, with `examinations:read`, lists the entries a page at a time, limited to those in a `state`, to those not withdrawn that hold no score for the outcome `without_outcome`, and, to a request that also has `candidates:read`, to the candidate of a `reference`, whose case counts, when they are given, each with its candidate record, its state, its `entry_number` once the examination is published, the number of attempts it has made, `attempt_count`, whether one is open, and with the candidate's name and reference when the request also has `candidates:read`:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries?state=absent" | jq '[.data[] | {name, reference, state}]'
@@ -193,7 +192,7 @@ staff --request DELETE "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries/$m
 
 ### From a list
 
-`POST /v1/examinations/{examination}/entries/import`, with `examinations:write` and `candidates:write`, takes a list of 1 to 1,000 candidates by their `reference`. It enters who is not entered, creates the candidate record of a reference without one, which then needs a `name`, and gives each entry the [`room`](#rooms), the [`context_values`](#context-of-the-attempts), and the [scores from elsewhere](results.md#scores-from-elsewhere), `outcomes`, that the list states. A list with a score needs `results:write` too. What a candidate's object leaves out stays as it is, so the same list again changes nothing, and a list may hold one corrected score alone. With `"preview": true` nothing is taken, and `changes` holds each entry the list would change, as it is now:
+`POST /v1/examinations/{examination}/entries/import`, with `examinations:write` and `candidates:write`, takes a list of 1 to 1,000 candidates by their `reference`. It enters who is not entered, creates the candidate record of a reference without one, which then needs a `name`, and gives each entry the [`room`](#rooms), the [`context_values`](#context-of-the-attempts), and the [scores from elsewhere](results.md#scores-from-elsewhere), `outcomes`, that the list states. A list with a score needs `results:write` too. What a candidate's object leaves out stays as it is, so the same list again changes nothing, and a list may hold one corrected score alone. An entry that was [withdrawn](#withdrawal) stays so, which `withdrawn` counts. With `"preview": true` nothing is taken, and `changes` holds each entry the list would change, as it is now:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries/import" --json '{
@@ -210,6 +209,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries/import" --json '{
   "entered": 1,
   "registered": 1,
   "unchanged": 0,
+  "withdrawn": 0,
   "released": 0,
   "changes": [{ "reference": "2027-0041", "room": null, "context_values": {}, "outcomes": {} }]
 }
@@ -310,7 +310,7 @@ A delivery the kernel refuses leaves the examination a draft, and the refusal ho
 
 ## Access codes
 
-`GET /v1/examinations/{examination}/access-codes`, with `examinations:write`, discloses the access code of each entry of a published or closed examination that is not withdrawn, with its `entry_number` and its `entry_url`, a page at a time in the order of the entries, and records each disclosure. The `entry_url` is the address of the [candidate interface](../platform.md#pages) that enters with that code by itself, and takes it out of the address; a printed slip holds it as a QR code. A request that also has `candidates:read` receives each candidate's name and reference; one without receives the codes with the entry numbers alone, as a room that names no candidate hands them out. To one that has `admission:write`, `has_photo` says whose slip may hold a [photo](candidates.md#photos):
+`GET /v1/examinations/{examination}/access-codes`, with `examinations:write`, discloses the access code of each entry of a published or closed examination that is not withdrawn, with its `entry_number` and its `entry_url`, a page at a time in the order of the entries, and records each disclosure. The `entry_url` is the address of the [candidate interface](../platform.md#pages) that enters with that code by itself, and takes it out of the address; a printed slip holds it as a QR code. A request that also has `candidates:read` receives each candidate's name and reference; one without receives the codes with the entry numbers alone, as a room that names no candidate hands them out. To one that has `admission:write`, `has_photo` says whose slip may hold a [photo](candidates.md#photos). A `reference` limits them to one candidate, for a request that has `candidates:read`, as [a shop](selling.md) asks for the link of one buyer:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes" | jq '.data[] | del(.entry)'
@@ -321,7 +321,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes" | jq '.data[]
 { "entry_number": 73104, "room": null, "name": "Budi Santoso", "reference": "2027-0042", "access_code": "B8T3RZ6PV0CJ", "entry_url": "http://127.0.0.1:8082/candidate/#...", "has_photo": false }
 ```
 
-`POST /v1/examinations/{examination}/entries/{entry}/access-code`, with `examinations:write`, gives an entry of a published or closed examination a new access code, as when another candidate has seen the one it had, which is refused from then on as `unknown_access_code`. Whoever entered with that one is out too, unless an attempt of the entry is open: every [entry token](admission.md#entry-tokens) of the entry ends, and an entry that waited or was admitted is `absent`, or `completed` after an attempt. The answer discloses the new code, once for an idempotency key, and the audit trail holds `entry.replace_access_code`, with the event `entry.refused` where the entry waited or was admitted:
+`POST /v1/examinations/{examination}/entries/{entry}/access-code`, with `examinations:write`, gives an entry of a published or closed examination a new access code, as when another candidate has seen the one it had, which is refused from then on as `unknown_access_code`. Whoever entered with that one is out too, unless an attempt of the entry is open: every [entry token](admission.md#entry-tokens) of the entry ends, and an entry that waited or was admitted is `absent`, or `completed` after an attempt. The answer discloses the new code with its `entry_url`, once for an idempotency key, and the audit trail holds `entry.replace_access_code`, with the event `entry.refused` where the entry waited or was admitted:
 
 ```sh
 seen=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes" | jq --raw-output '.data[0].entry')

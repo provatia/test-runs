@@ -50,6 +50,17 @@ async fn answer(
         .await
 }
 
+/// Whether `operation` changes nothing: a GET, or a POST that asks for score
+/// reports as a document in a language.
+fn only_reads(operation: &StaffOperation) -> bool {
+    operation.method == Method::GET
+        || matches!(
+            operation.template.as_str(),
+            "/v1/examinations/{examination}/results/reports"
+                | "/v1/reports/{report_number}/document"
+        )
+}
+
 /// What an answer tells of the resource: its status and, for a refusal,
 /// its problem code and the fields it names, without the details, which
 /// may quote the identifier.
@@ -276,12 +287,19 @@ impl TwoOrganizations {
 
     /// Fails unless each of `operations` finds the second organisation's
     /// resources for its own administrator, as a handler that acts for no
-    /// organisation, finding nothing, would not; what they read comes first,
-    /// and the close, which ends the examination the others act on, and then
-    /// the erasure of the candidate record, which deletes its entry, and the
-    /// deletion of the group, and the end of the staff session itself, last.
-    /// The attempt has no outcome a CAT engine
-    /// sets: `left_out_outcomes` gives one of its own organisation's.
+    /// organisation, finding nothing, would not. Each comes before those that
+    /// take away what it acts on:
+    ///
+    /// 1. what only reads, a score report among it, which the withdrawal of
+    ///    its entry withdraws;
+    /// 2. the other changes;
+    /// 3. the close of the examination;
+    /// 4. the erasure of the candidate record, with its entry, and the deletion
+    ///    of the group;
+    /// 5. the end of the staff session itself.
+    ///
+    /// The attempt has no outcome a CAT engine sets: `left_out_outcomes` gives
+    /// one of its own organisation's.
     async fn assert_found_by_their_own(&self, operations: &[StaffOperation]) {
         let mut operations: Vec<&StaffOperation> = operations
             .iter()
@@ -294,7 +312,7 @@ impl TwoOrganizations {
                     && ["/v1/candidate-records/{record}", "/v1/groups/{group}"]
                         .contains(&operation.template.as_str()),
                 operation.template.ends_with("/close"),
-                operation.method != Method::GET,
+                !only_reads(operation),
             )
         });
         for operation in operations {

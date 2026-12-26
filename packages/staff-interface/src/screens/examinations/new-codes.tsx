@@ -18,7 +18,6 @@ import { examinationsStrings } from "../../locales/part-strings.ts";
 import { ActionLink } from "../../navigation/routing.tsx";
 import { hoursOf } from "./rooms/rooms.ts";
 import {
-  entryAddress,
   handedOut,
   holderOf,
   Slips,
@@ -37,18 +36,10 @@ function codeOf(
   added: Entry,
   known: Named | undefined,
 ): readonly DisclosedAccessCode[] {
-  const { id, access_code: code } = added;
-  return code === undefined
+  const { id, access_code: code, entry_url: link } = added;
+  return code === undefined || link === undefined
     ? []
-    : [
-        {
-          ...known,
-          ...added,
-          entry: id,
-          access_code: code,
-          entry_url: `${entryAddress()}#${code}`,
-        },
-      ];
+    : [{ ...known, ...added, entry: id, access_code: code, entry_url: link }];
 }
 
 /** The codes of the entries `added` to `examination`. */
