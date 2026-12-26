@@ -89,7 +89,7 @@ change "$PROVATIA_PLATFORM_URL/v1/organization" --data '{"photo_retention_days":
 { "photo_retention_days": 365 }
 ```
 
-`PUT /v1/candidate-records/{record}/photo`, with `candidates:write`, takes a JPEG or a PNG of at most 10 MiB and 10,000 pixels on a side, as `image/jpeg` or `image/png`, and answers with the record, whose `has_photo` is then true. It stores, in the place of an earlier photo, a JPEG of at most 400 pixels on its longer side, turned as the file's orientation says, and holding none of the file's metadata, such as where it was taken, sealed under the key of `PROVATIA_PLATFORM_SECRET_KEY`. Another file is refused with 422 and `invalid_request`, naming `photo`, and the record keeps its earlier photo; in an organisation that holds no photos, the request is refused with 409 and `photos_off`:
+`PUT /v1/candidate-records/{record}/photo`, with `candidates:write`, takes a JPEG or a PNG of at most 10 MiB and 10,000 pixels on a side, as `image/jpeg` or `image/png`, and answers with the record, whose `has_photo` is then true. It stores, in the place of an earlier photo, whoever stored that, a JPEG of at most 400 pixels on its longer side, turned as the file's orientation says, and holding none of the file's metadata, such as where it was taken, sealed under the key of `PROVATIA_PLATFORM_SECRET_KEY`. Another file is refused with 422 and `invalid_request`, naming `photo`, and the record keeps its earlier photo; in an organisation that holds no photos, the request is refused with 409 and `photos_off`:
 
 ```sh
 citra_id=$(jq --raw-output '.id' <<<"$citra")
