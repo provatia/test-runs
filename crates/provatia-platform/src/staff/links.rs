@@ -84,17 +84,32 @@ pub(super) async fn issue_invitations(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     staff_members: &[StaffMemberId],
-) -> Result<Vec<(StaffMemberId, String, OffsetDateTime)>, sqlx::Error> {
+) -> Result<Vec<(StaffMemberId, String)>, sqlx::Error> {
     let links: Vec<_> = staff_members
         .iter()
         .map(|staff_member| (*staff_member, new_secret(organization)))
         .collect();
-    let expiries = insert_each(transaction, organization, &links, LinkKind::Invitation).await?;
-    Ok(links
-        .into_iter()
-        .zip(expiries)
-        .map(|((staff_member, secret), expires_at)| (staff_member, secret, expires_at))
-        .collect())
+    insert_each(transaction, organization, &links, LinkKind::Invitation).await?;
+    Ok(links)
+}
+
+/// Those of `staff_members`, of the organisation `transaction` acts for, who
+/// have not enrolled, each with when their sign-in link expires, if they have
+/// one that works.
+pub(super) async fn list_not_enrolled(
+    transaction: &mut PgConnection,
+    staff_members: &[StaffMemberId],
+) -> Result<Vec<(StaffMemberId, Option<OffsetDateTime>)>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT member.staff_member_id, link.expires_at
+         FROM staff_members AS member
+         LEFT JOIN sign_in_links AS link
+           ON link.staff_member_id = member.staff_member_id AND link.expires_at > now()
+         WHERE member.staff_member_id = ANY($1) AND member.totp_secret IS NULL",
+    )
+    .bind(staff_members)
+    .fetch_all(transaction)
+    .await
 }
 
 /// Takes back the sign-in links of those of `staff_members`, of the
@@ -384,13 +399,13 @@ async fn issue(
 
 /// Inserts `links`, each a staff member of the organisation `organization`,
 /// which `transaction` acts for, with the secret of their sign-in link of
-/// the kind `kind`, and returns when each expires, which is one moment.
+/// the kind `kind`.
 async fn insert_each(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     links: &[(StaffMemberId, String)],
     kind: LinkKind,
-) -> Result<Vec<OffsetDateTime>, sqlx::Error> {
+) -> Result<(), sqlx::Error> {
     let staff_members: Vec<StaffMemberId> = links.iter().map(|(member, _)| *member).collect();
     let digests: Vec<_> = links
         .iter()
@@ -411,10 +426,11 @@ async fn insert_each(
     .bind(&digests)
     .fetch_all(&mut *transaction)
     .await?;
+    // One moment, as they are issued in one transaction.
     if let Some(expires_at) = expiries.first() {
         queue::insert(transaction, Kind::ExpiredRecords, *expires_at).await?;
     }
-    Ok(expiries)
+    Ok(())
 }
 
 /// The link of `secret` on the staff interface at `public_url`: its page

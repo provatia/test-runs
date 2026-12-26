@@ -37,7 +37,8 @@ use crate::state::ApiState;
 #[derive(Debug, Serialize, ToSchema)]
 struct Happening {
     /// When, by the clock of the assessment platform, or of the kernel for
-    /// what its activity trail records.
+    /// what its activity trail records: two that are less apart than the
+    /// clocks are may stand in either order.
     #[serde(with = "time::serde::rfc3339")]
     occurred_at: OffsetDateTime,
     /// What: `entry.waiting` for an access code that made the entry wait,
@@ -46,9 +47,11 @@ struct Happening {
     /// kernel's activity trail, such as `item_viewed`.
     #[serde(rename = "type")]
     kind: String,
-    /// Who: the identifier of a staff member or of a platform credential,
-    /// `candidate`, `assessment_platform`, or `kernel`, as when a time limit
-    /// elapses.
+    /// Who: the identifier of a staff member or of a platform credential;
+    /// `candidate`, also for the admission in an examination that admits
+    /// automatically; `assessment_platform` for what it did by itself, such
+    /// as a refusal at the end of admission or a termination by the close; or
+    /// `kernel`, as when a time limit elapses.
     actor: String,
     /// The attempt it concerns, in the kernel, if one.
     #[serde(skip_serializing_if = "Option::is_none")]

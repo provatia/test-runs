@@ -23,9 +23,9 @@ use super::{Entry, EntryQuery, EntryState};
 use crate::access::Scope;
 use crate::admission::unanswered_starts;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, authorize, authorized, change, preview};
+use crate::api::change::{Access, Changed, authorize, authorized, change_from_list};
 use crate::api::path_id::PathId;
-use crate::api::problem::{ApiError, ENTRY_OR_ROOM_NOT_ASSIGNED, KernelProblems};
+use crate::api::problem::{ApiError, KernelProblems};
 use crate::candidates::endpoints::require_records;
 use crate::candidates::{
     self, CandidateName, CandidateRecord, CandidateReference, NewCandidateRecord,
@@ -198,18 +198,20 @@ fn refuse(faults: Vec<InvalidField>) -> Result<(), ApiError> {
                    elsewhere that the list states for it, as a change of that entry does. What the list leaves out \
                    stays as it is. A list with a fault is refused whole. The access codes of those it enters are read \
                    as those of the others are. The results of completed attempts are computed again within a minute, \
-                   or as soon as the kernel answers. The same list again changes nothing. It needs `candidates:write` \
-                   besides, and `results:write` where it states a score.",
+                   or as soon as the kernel answers. The same list again changes nothing.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     request_body(content = CandidateList, content_type = "application/json"),
     responses(
         (status = 200, description = "What the list did, or would do", body = TakenList),
-        (status = 403, description = ENTRY_OR_ROOM_NOT_ASSIGNED),
-        (status = 409, description = "The examination is closed, and the list enters a candidate or changes a room or a value of a context variable: `examination_closed`; or another request created a candidate record with a reference of the list meanwhile: `reference_in_use`, which may be repeated"),
+        (status = 403, description = "the staff session or the platform credential lacks `candidates:write` or `entries:write`, or, to give a score, `results:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms, or the room that the request gives an entry without one: `not_assigned`"),
+        (status = 409, description = "The examination is closed, and the list enters a candidate or changes a room or a value of a context variable: `examination_closed`"),
         (status = 422, description = "The list names a reference twice, a candidate by another name than their candidate record holds, or one without a candidate record by none, or gives a value that a change of the entry is refused for, one of a context variable once an attempt of the entry has started included, each named by its place, such as `/candidates/2/outcomes/SKD`; or it replaces a score of an entry whose results are released, and states no reason: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`"),
         KernelProblems,
     ),
-    security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
+    security(
+        ("staff_session" = ["candidates:write", "entries:write"]),
+        ("platform_credential" = ["candidates:write", "entries:write"]),
+    ),
 )]
 pub(crate) async fn import(
     State(state): State<ApiState>,
@@ -226,16 +228,16 @@ pub(crate) async fn import(
         .iter()
         .any(|listed| listed.outcomes.is_some());
     let gives_values = (list.candidates.iter()).any(|listed| listed.context_values.is_some());
+    authorize(state.pool(), organization, actor, Scope::CandidatesWrite).await?;
+    if gives_scores {
+        authorize(state.pool(), organization, actor, Scope::ResultsWrite).await?;
+    }
     let (mut transaction, _) =
         authorized(state.pool(), organization, actor, Scope::EntriesWrite).await?;
     let read = examinations::load(&mut transaction, examination)
         .await?
         .ok_or_else(|| unknown(examination))?;
     transaction.commit().await?;
-    authorize(state.pool(), organization, actor, Scope::CandidatesWrite).await?;
-    if gives_scores {
-        authorize(state.pool(), organization, actor, Scope::ResultsWrite).await?;
-    }
     if gives_values {
         let references = list.references();
         let listed = (state.tenant(organization))
@@ -266,11 +268,16 @@ pub(crate) async fn import(
         .await
     };
     let access = Access::Scope(Scope::EntriesWrite);
-    if list.preview == Some(true) {
-        preview(&state.database, organization, actor, access, work).await
-    } else {
-        change(&state.database, organization, actor, access, work).await
-    }
+    let is_preview = list.preview == Some(true);
+    change_from_list(
+        &state.database,
+        organization,
+        actor,
+        access,
+        is_preview,
+        work,
+    )
+    .await
 }
 
 impl CandidateList {

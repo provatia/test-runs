@@ -78,7 +78,6 @@ pub(crate) struct HoldingSet {
     ),
     responses(
         (status = 200, description = "A page of the content objects that hold it", body = Page<ReferringContent>),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),

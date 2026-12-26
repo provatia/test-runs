@@ -23,7 +23,7 @@ use super::groups::{self, GroupName, Member};
 use super::{CandidateName, CandidateReference, NewCandidateRecord};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, authorize, change, preview};
+use crate::api::change::{Access, Changed, authorize, change_from_list};
 use crate::api::problem::{ApiError, RECORD_NOT_ASSIGNED};
 use crate::database::Database;
 use crate::id::{CandidateRecordId, GroupId, OrganizationId};
@@ -149,7 +149,9 @@ pub(crate) struct ImportQuery {
     #[param(value_type = Option<bool>, nullable = false)]
     preview: Option<String>,
     /// With `true`, a candidate record whose row gives another name takes it.
-    /// With `false`, or when omitted, such a row is refused.
+    /// With `false`, or when omitted, such a row is refused, since its
+    /// reference may be somebody else's, as where each year's candidates are
+    /// numbered from 001.
     #[param(value_type = Option<bool>, nullable = false)]
     replace_names: Option<String>,
 }
@@ -191,11 +193,11 @@ pub(crate) struct ImportedCandidateRecords {
                    row's name. A row that is invalid leaves every record as it was. A repeat of the request finds \
                    each record as its row gives it, and changes nothing.",
     params(ImportQuery),
-    request_body(content = String, content_type = "text/csv", description = "Comma-separated values in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together"),
+    request_body(content = String, content_type = "text/csv", description = "Comma-separated values (RFC 4180) in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together"),
     responses(
         (status = 200, description = "What the import did with the rows, or would do", body = ImportedCandidateRecords),
+        (status = 400, description = "The query cannot be decoded, or the file cannot be received whole or is not UTF-8: `malformed_request`"),
         (status = 403, description = RECORD_NOT_ASSIGNED),
-        (status = 409, description = "Another request created a candidate record with a reference of the file meanwhile: `reference_in_use`, or a group with a name of it: `group_name_in_use`; the request may be repeated"),
         (status = 413, description = "The file is longer than 2 MiB: `body_too_large`"),
         (status = 415, description = "The body is not `text/csv`: `unsupported_media_type`"),
         (status = 422, description = "`preview` or `replace_names` is neither `true` nor `false`, the first line does not name the columns, or rows are invalid, which `errors` names, the row that passes the groups of a file among them: `invalid_request`; or the file holds more than 10,000 rows: `too_many_rows`"),
@@ -222,11 +224,7 @@ pub(crate) async fn import(
     let apply = async |transaction: &mut PgConnection| {
         apply(transaction, (organization, actor), &rows, replaces_names).await
     };
-    if is_preview {
-        preview(&database, organization, actor, access, apply).await
-    } else {
-        change(&database, organization, actor, access, apply).await
-    }
+    change_from_list(&database, organization, actor, access, is_preview, apply).await
 }
 
 /// Gives the candidate records of the organisation `organization`, which

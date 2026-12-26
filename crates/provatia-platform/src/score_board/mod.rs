@@ -361,7 +361,6 @@ impl Board {
     responses(
         (status = 200, description = "The page of the board", body = BoardView),
         (status = 404, description = "No published or closed examination with the identifier has its score board on: `not_found`"),
-        (status = 422, description = "The page is not a number of 1 or more: `invalid_request`"),
         KernelProblems,
     ),
 )]

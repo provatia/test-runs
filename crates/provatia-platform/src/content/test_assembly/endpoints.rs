@@ -97,7 +97,6 @@ pub(crate) struct TestFilter {
     params(TestFilter, PageQuery),
     responses(
         (status = 200, description = "A page of the tests", body = Page<Test>),
-        (status = 422, description = "The title holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(
@@ -158,7 +157,6 @@ pub(crate) async fn list(
     responses(
         (status = 200, description = "The test, with the number of its latest version, and the title and the outline of the version named", body = Test),
         (status = 404, description = "No test of the item bank has the identifier, or it has no such version: `not_found`"),
-        (status = 422, description = "The version is no whole number from 1: `invalid_request`"),
         KernelProblems,
     ),
     security(
