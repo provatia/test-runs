@@ -89,7 +89,7 @@ flowchart LR
 | `programmes/` | The testing programmes that Provatia simulates: what their owners publish, and the demands it makes |
 | `performance/` | The command that measures the budgets, the environments it measures them on, and the last results |
 | `installation/` | The script that installs and keeps the three services on one machine, its Compose files, and its test |
-| `local-services/` | The Compose file and configuration of the local services |
+| `local-services/` | The Compose file of the local services |
 | `scripts/` | Checks of the whole repository, the local start, and the release build |
 | `patches/` | What pnpm changes in an npm package it installs, until a release of the package has it |
 | `Dockerfile` | The release container images of the kernel, of the LTI tool, and of the assessment platform, with the allow-list of their build context, `Dockerfile.dockerignore` |
