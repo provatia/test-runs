@@ -17,8 +17,8 @@ use std::panic::AssertUnwindSafe;
 use futures_util::FutureExt;
 use provatia_api::fingerprint;
 use provatia_kernel_client::{
-    AttemptId, Client, Cursor, Delivery, DeliveryQuery, HttpClient, KernelUrl, OutcomeScore, Page,
-    ProblemCode, RequestError, SupplyScores, TestId,
+    AttemptId, Client, Cursor, Delivery, DeliveryQuery, HttpClient, KernelUrl, Page, ProblemCode,
+    RequestError, SuppliedScore, SupplyScores, TestId,
 };
 use provatia_service::log;
 use provatia_service::sealing::SealingKeys;
@@ -295,13 +295,13 @@ pub(crate) async fn supply_scores(
     attempt: &AttemptId,
     cause: &[u8],
     (by, why): (&str, Option<&str>),
-    scores: &[OutcomeScore<'_>],
+    scores: &[SuppliedScore],
 ) -> Result<(), RequestError> {
     for scores in scores.chunks(SCORES_A_REQUEST) {
         let supplied = SupplyScores {
-            scorer: by,
-            explanation: why,
-            scores,
+            scorer: by.to_owned(),
+            explanation: why.map(str::to_owned),
+            scores: scores.to_vec(),
         };
         let written = serde_json::to_vec(&supplied).expect("scores are written as JSON");
         let parts = [attempt.as_str().as_bytes(), cause, &written];

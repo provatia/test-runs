@@ -22,7 +22,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use provatia_api::InvalidField;
 use provatia_kernel_client::{
-    Client, ContentQuery, DeliveryQuery, Problem, ProblemCode, RequestError, ResourceId,
+    Client, ContentId, ContentQuery, DeliveryQuery, Problem, ProblemCode, RequestError,
 };
 use serde_json::json;
 use sqlx::PgConnection;
@@ -66,7 +66,7 @@ pub(crate) enum Deleted {
 pub async fn insert_deletion(
     transaction: &mut PgConnection,
     organization: OrganizationId,
-    content: &ResourceId,
+    content: &ContentId,
     actor: StaffActor,
 ) -> Result<(), sqlx::Error> {
     let asked_at: OffsetDateTime = sqlx::query_scalar(
@@ -153,7 +153,7 @@ pub(crate) async fn load_due(
 /// answer or refuses for another reason than a reference.
 pub(crate) async fn delete(
     tenant: &Tenant,
-    (kind, content): (ContentKind, &ResourceId),
+    (kind, content): (ContentKind, &ContentId),
 ) -> Result<Deleted, TenantError> {
     let client = tenant.client().await?;
     let Err(error) = client.delete_content(content).await else {
@@ -197,7 +197,7 @@ pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
             .await
         })
         .await?;
-    let due = due.into_iter().map(ResourceId::from);
+    let due = due.into_iter().map(ContentId::from);
     tenant
         .each(Kind::ContentDeletions, due, ToString::to_string, settle)
         .await
@@ -206,7 +206,7 @@ pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
 /// Settles the deletion of `content`: recorded with who asked for it when the
 /// kernel holds the content object no more, and dropped when it does, since
 /// the request was answered with a failure and changed nothing.
-async fn settle(tenant: &Tenant, content: &ResourceId) -> Result<(), TenantError> {
+async fn settle(tenant: &Tenant, content: &ContentId) -> Result<(), TenantError> {
     let Some(kind) = ContentKind::of(content) else {
         return Ok(());
     };
@@ -225,7 +225,7 @@ async fn settle(tenant: &Tenant, content: &ResourceId) -> Result<(), TenantError
 /// of it goes with it.
 async fn record(
     tenant: &Tenant,
-    (kind, content): (ContentKind, &ResourceId),
+    (kind, content): (ContentKind, &ContentId),
 ) -> Result<(), sqlx::Error> {
     let mut transaction = tenant.begin().await?;
     if let Some(actor) = delete_deletion(&mut transaction, content).await? {
@@ -255,7 +255,7 @@ async fn record(
 
 /// Drops the deletion of `content`, of `tenant`, which the kernel did not
 /// carry out.
-async fn drop_deletion(tenant: &Tenant, content: &ResourceId) -> Result<(), sqlx::Error> {
+async fn drop_deletion(tenant: &Tenant, content: &ContentId) -> Result<(), sqlx::Error> {
     let mut transaction = tenant.begin().await?;
     delete_deletion(&mut transaction, content).await?;
     transaction.commit().await
@@ -265,7 +265,7 @@ async fn drop_deletion(tenant: &Tenant, content: &ResourceId) -> Result<(), sqlx
 /// it, or `None` when it is settled already.
 async fn delete_deletion(
     transaction: &mut PgConnection,
-    content: &ResourceId,
+    content: &ContentId,
 ) -> Result<Option<StaffActor>, sqlx::Error> {
     sqlx::query_as("DELETE FROM content_deletions WHERE content_id = $1 RETURNING actor, actor_id")
         .bind(content.as_str())
@@ -362,7 +362,7 @@ pub(crate) async fn delete_content(
 /// named besides.
 async fn referencing(
     client: &Client,
-    (kind, content): (ContentKind, &ResourceId),
+    (kind, content): (ContentKind, &ContentId),
     problem: &Problem,
 ) -> Result<(ReferencedBy, Vec<PreviewId>), RequestError> {
     let mut open = Vec::new();

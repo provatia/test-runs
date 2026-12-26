@@ -14,7 +14,7 @@ use axum::extract::State;
 use provatia_api::{InvalidField, Members, RequestError, fingerprint};
 use provatia_kernel_client::{
     CatEngineCredentials, Client, ContentDescription, CreateDelivery, DeliveryId, ProblemCode,
-    ReviewPolicy, SafeExamBrowserKeys, ScheduledPart as Delivered,
+    ReviewPolicy, SafeExamBrowser,
 };
 use provatia_service::sealing::SealingKeys;
 use sqlx::PgConnection;
@@ -202,57 +202,41 @@ impl PublishExamination {
     }
 }
 
-/// What the request that creates an examination's delivery holds besides
-/// the examination's own values, as the kernel names them.
-struct DeliveryParts {
-    test: provatia_kernel_client::TestId,
-    title: String,
-    part_schedule: Vec<Delivered>,
-    keys: Option<SafeExamBrowserKeys>,
-}
-
 impl Examination {
-    /// The parts of the request that creates this examination's delivery,
-    /// with the keys of `configuration`, its configuration of Safe Exam
-    /// Browser.
-    fn delivery_parts(&self, configuration: Option<&Configuration>) -> DeliveryParts {
-        DeliveryParts {
-            test: provatia_kernel_client::TestId::from(self.settings.test.to_string()),
-            title: self.id.to_string(),
-            part_schedule: self
-                .settings
-                .part_schedule
-                .iter()
-                .map(ScheduledPart::delivered)
-                .collect(),
-            keys: configuration.map(|configuration| SafeExamBrowserKeys {
-                config_key: configuration.config_key(),
-                browser_exam_keys: self.settings.browser_exam_keys.clone(),
-            }),
-        }
-    }
-
-    /// The request that creates this examination's delivery, with `parts`
-    /// and the credentials of its CAT engines, titled with its identifier.
-    fn delivery_request<'a>(
+    /// The request that creates this examination's delivery, titled with its
+    /// identifier, with the keys of `configuration`, its configuration of Safe
+    /// Exam Browser, and the `credentials` of its CAT engines.
+    fn delivery_request(
         &self,
-        parts: &'a DeliveryParts,
-        credentials: &'a [CatEngineCredentials],
-    ) -> CreateDelivery<'a> {
+        configuration: Option<&Configuration>,
+        credentials: &[CatEngineCredentials],
+    ) -> CreateDelivery {
+        let settings = &self.settings;
+        let test_version =
+            u32::try_from(settings.test_version).expect("a test version is positive");
         CreateDelivery {
-            test: &parts.test,
-            test_version: u32::try_from(self.settings.test_version)
-                .expect("a test version is positive"),
-            title: Some(&parts.title),
-            review_policy: ReviewPolicy::None,
-            ends_at: self.settings.window.ends_at(),
-            end_waits_for_answers: self.settings.end_waits_for_answers,
-            answers_final_when_chosen: self.settings.answers_final_when_chosen,
-            time_warning_minutes: Some(self.settings.time_warning_minutes),
-            break_seconds: self.settings.break_minutes.map(|minutes| 60 * minutes),
-            safe_exam_browser: parts.keys.as_ref(),
-            part_schedule: &parts.part_schedule,
-            cat_engine_credentials: credentials,
+            title: Some(self.id.to_string()),
+            review_policy: Some(ReviewPolicy::None),
+            ends_at: settings.window.ends_at(),
+            end_waits_for_answers: Some(settings.end_waits_for_answers),
+            answers_final_when_chosen: Some(settings.answers_final_when_chosen),
+            time_warning_minutes: Some(settings.time_warning_minutes.unsigned_abs()),
+            break_seconds: settings
+                .break_minutes
+                .map(|minutes| 60 * minutes.unsigned_abs()),
+            safe_exam_browser: configuration.map(|configuration| SafeExamBrowser {
+                config_key: configuration.config_key(),
+                browser_exam_keys: settings.browser_exam_keys.clone(),
+            }),
+            part_schedule: Some(
+                settings
+                    .part_schedule
+                    .iter()
+                    .map(ScheduledPart::delivered)
+                    .collect(),
+            ),
+            cat_engine_credentials: Some(credentials.to_vec()),
+            ..CreateDelivery::of(&settings.test.to_string().into(), test_version)
         }
     }
 }
@@ -262,11 +246,7 @@ impl Examination {
 /// `key`, since it may hold a CAT engine's secret. A publication repeated
 /// after a failure creates the delivery once, and one repeated after the
 /// draft or the credentials changed creates another.
-fn delivery_key(
-    key: &SealingKeys,
-    examination: ExaminationId,
-    request: &CreateDelivery<'_>,
-) -> String {
+fn delivery_key(key: &SealingKeys, examination: ExaminationId, request: &CreateDelivery) -> String {
     let body = serde_json::to_vec(request).expect("a request to the kernel is written as JSON");
     let digest = key.digest(&[b"delivery".as_slice(), &body].concat());
     format!("{examination}-{}", base16ct::lower::encode_string(&digest))
@@ -377,8 +357,7 @@ pub(crate) async fn publish(
     let test = draft.settings.test;
     let publication = insert(&mut transaction, organization, examination, test).await?;
     transaction.commit().await?;
-    let parts = draft.delivery_parts(configuration.as_ref());
-    let request = draft.delivery_request(&parts, &credentials);
+    let request = draft.delivery_request(configuration.as_ref(), &credentials);
     let key_asked = delivery_key(&state.secret_keys, examination, &request);
     let created = (&client, organization, publication);
     let delivery = create_delivery(&state, created, &request, &key_asked).await?;
@@ -401,8 +380,7 @@ pub(crate) async fn publish(
             let configuration = password.as_deref().map(|password| {
                 safe_exam_browser::configuration_of(&state, &examination, &described, password)
             });
-            let parts = examination.delivery_parts(configuration.as_ref());
-            let request = examination.delivery_request(&parts, &credentials);
+            let request = examination.delivery_request(configuration.as_ref(), &credentials);
             if delivery_key(&state.secret_keys, examination.id, &request) != key_asked {
                 return Err(changed_meanwhile(examination.id));
             }
@@ -459,6 +437,7 @@ async fn refuse_unfit(
     let pinned = pinned.await.map_err(failed)?.items;
     let pinned = pinned
         .into_iter()
+        .flatten()
         .map(|pinned| (pinned.item, pinned.version));
     let items = state.descriptions.of_items(client, organization, pinned);
     let items = items.await.map_err(failed)?;
@@ -543,7 +522,7 @@ fn refuse_unpublishable(examination: &Examination) -> Result<(), ApiError> {
 async fn create_delivery(
     state: &ApiState,
     (client, organization, publication): (&Client, OrganizationId, PublicationId),
-    request: &CreateDelivery<'_>,
+    request: &CreateDelivery,
     key: &str,
 ) -> Result<DeliveryId, ApiError> {
     let created = client.create_delivery(request, key).await;
@@ -607,6 +586,7 @@ pub(crate) async fn issue_codes(
 
 #[cfg(test)]
 mod tests {
+    use provatia_kernel_client::Secret;
     use provatia_service::sealing::{KEY_BYTES, SealingKey};
     use time::macros::datetime;
     use uuid::Uuid;
@@ -647,8 +627,7 @@ mod tests {
         configuration: Option<&Configuration>,
         credentials: &[CatEngineCredentials],
     ) -> String {
-        let parts = examination.delivery_parts(configuration);
-        let request = examination.delivery_request(&parts, credentials);
+        let request = examination.delivery_request(configuration, credentials);
         delivery_key(key, examination.id, &request)
     }
 
@@ -659,7 +638,7 @@ mod tests {
         let engine = |secret: &str| CatEngineCredentials {
             engine: "https://engine.example/".to_owned(),
             client_id: "provatia-kernel".to_owned(),
-            client_secret: secret.to_owned(),
+            client_secret: Secret(secret.to_owned()),
             token_endpoint: "https://engine.example/token".to_owned(),
         };
         let url = |url: &str| reqwest::Url::parse(url).expect("a URL");

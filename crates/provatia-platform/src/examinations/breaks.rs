@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use futures_util::TryStreamExt as _;
-use provatia_kernel_client::{ContentDescription, QtiIdentifier, TimeLimits};
+use provatia_kernel_client::{ContentDescription, TimeLimitsSeconds};
 use provatia_qti::pnp::{AdditionalTime, PnpDocument};
 use serde::Serialize;
 use sqlx::PgConnection;
@@ -97,9 +97,9 @@ pub(crate) fn maximum_time(
     additional: Option<AdditionalTime>,
 ) -> Option<Duration> {
     let structure = described.structure.as_ref()?;
-    let maximum = |unit: &QtiIdentifier, limits: &TimeLimits| {
+    let maximum = |unit: &str, limits: &TimeLimitsSeconds| {
         let maximum = Duration::try_from_secs_f64(limits.maximum_seconds?).ok()?;
-        match (seconds.get(unit.as_str()), additional) {
+        match (seconds.get(unit), additional) {
             (Some(added), _) => Some(maximum.saturating_add(Duration::from_secs((*added).into()))),
             (None, Some(additional)) => additional.adjust(maximum),
             (None, None) => Some(maximum),
@@ -109,7 +109,7 @@ pub(crate) fn maximum_time(
     let parts = structure
         .parts
         .iter()
-        .map(|part| maximum(&part.identifier, &part.time_limits))
+        .map(|part| maximum(part.identifier.as_str(), &part.time_limits))
         .try_fold(Duration::ZERO, |sum, part| Some(sum.saturating_add(part?)));
     [test, parts].into_iter().flatten().min()
 }

@@ -1,6 +1,7 @@
 # The build context of Dockerfile, the repository's root, holds only what
 # the images need: the workspace's manifests and the Rust crates, which
 # cargo reads to build the executables, the migrations among them; the
+# description of the kernel's API, which the build of its client reads; the
 # stylesheets of the parts, which the LTI tool's pages wear; the built
 # player bundle, which the LTI tool serves; the built bundles of the
 # assessment platform's two interfaces, which it serves; and the licence,
@@ -16,6 +17,7 @@
 !LICENSE
 !scripts/crate-notices.sh
 !crates/
+!docs/kernel-api/openapi.json
 crates/provatia-platform/fonts/fetched/*.partial
 crates/provatia-platform/fonts/fetched/NotoSansMath-Regular.ttf
 !tools/provatia-*/

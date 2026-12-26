@@ -2,7 +2,7 @@
 //! next version, which differs in the places named alone, what an exchange
 //! refuses, and the tests whose questions cannot be exchanged.
 
-use provatia_kernel_client::{ItemToPlace, ResourceId, SectionToPlace, TestId};
+use provatia_kernel_client::{ContentId, ItemToPlace, SectionToPlace, TestId};
 use provatia_kernel_testing::IssuedCredential;
 use provatia_platform::access::Role;
 use provatia_test_cat_engine::TestCatEngine;
@@ -620,7 +620,7 @@ async fn with_section_of_a_package(credential: &IssuedCredential) -> String {
         r#"<qti-assessment-section {QTI} identifier="SECTION" title="Brought" visible="true"><qti-assessment-item-ref identifier="I1" href="item.xml"/></qti-assessment-section>"#
     );
     for (path, document) in [("item.xml", item), ("section.xml", section)] {
-        let stored = kernel.create_content::<ResourceId>((&root, path), document, path);
+        let stored = kernel.create_content::<ContentId>((&root, path), document, path);
         stored.await.expect("the document is stored");
     }
     let test = format!(

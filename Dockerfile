@@ -11,6 +11,7 @@ WORKDIR /src
 # change of an interface compiles no crate again.
 COPY Cargo.toml Cargo.lock LICENSE ./
 COPY crates crates
+COPY docs/kernel-api/openapi.json docs/kernel-api/openapi.json
 COPY packages/tokens packages/tokens
 COPY scripts scripts
 COPY tools tools
