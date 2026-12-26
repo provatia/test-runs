@@ -123,11 +123,15 @@ The player SHALL say, visibly and to assistive technology, when 60 seconds of th
 - **THEN** the player says that the break is over and that the time runs, with the time left in the test, and shows the question once the candidate presses the control that returns
 
 ### Requirement: Save state is visible
-The player SHALL show, in words, whether the candidate's answers are being saved, are held on the device without a connection, are saved, or are not saved, and SHALL say that they are saved only while the kernel has recorded every one. It SHALL show an answer as being saved from the first key of a text, though "What is typed is given once for a pause" of `specs/player/rendering` gives it to the attempt controller later.
+The player SHALL show, in words, whether the candidate's answers are being saved, are held on the device without a connection, are saved, or are not saved, and SHALL say that they are saved only while the kernel has recorded every one. It SHALL show an answer as being saved from the first key of a text, though "What is typed is given once for a pause" of `specs/player/rendering` gives it to the attempt controller later, and from the start of a recording.
 
 #### Scenario: Save state while the candidate types
 - **WHEN** a candidate types a word into a text field
 - **THEN** the player shows at once that the response is being saved, and that it is saved once the kernel has recorded it
+
+#### Scenario: Save state while the candidate speaks
+- **WHEN** a candidate records a spoken answer
+- **THEN** the player shows from the start of the recording that the response is being saved, and that it is saved once the kernel has recorded it
 
 #### Scenario: Save state without a connection
 - **WHEN** a candidate answers a question while the kernel answers no request, and the connection returns
@@ -167,6 +171,10 @@ The player SHALL give the attempt controller every answer an interaction reports
 - **WHEN** the attempt ends while the last change to a question gets no answer, the candidate closes the page, and opens the attempt again
 - **THEN** the player tells the candidate that their last change to a question was not saved because the test had ended
 
+#### Scenario: Question answered on another device since
+- **WHEN** a candidate goes back to a computer that could not send an answer to a question, after another answer to it was saved from a second
+- **THEN** the player tells them, by the number of the question, that their last change to it was not saved because the question was also answered elsewhere, and that what was saved there is kept
+
 #### Scenario: File read as the candidate answers beside it
 - **WHEN** a candidate chooses a file, and types an answer beside it that the kernel records while the device still reads the file
 - **THEN** the player shows that an answer is being saved until the kernel has recorded the file too
@@ -183,7 +191,7 @@ Where the kernel names the constraint a refused response or submission breaks, t
 - **THEN** the player shows "Choose two answers" beside the interaction, which assistive technology reads as the interaction's description
 
 ### Requirement: Leaving with a held response
-The player SHALL ask for confirmation before the page is left while a response to any item, the items left included, is held and not saved, or a text being typed is not given to the attempt controller.
+The player SHALL ask for confirmation before the page is left while a response to any item, the items left included, is held and not saved, or a text being typed or a recording under way is not given to the attempt controller.
 
 #### Scenario: Leaving with unsaved responses
 - **WHEN** a candidate tries to leave the page while a response is held and not saved
@@ -195,6 +203,10 @@ The player SHALL ask for confirmation before the page is left while a response t
 
 #### Scenario: Leaving while typing
 - **WHEN** a candidate tries to leave the page within a second of the last key
+- **THEN** the browser asks for confirmation before leaving
+
+#### Scenario: Leaving while recording
+- **WHEN** a candidate tries to leave the page while the recording interaction records them
 - **THEN** the browser asks for confirmation before leaving
 
 ### Requirement: Answers that could not be sent
@@ -209,7 +221,7 @@ Of each question with an answer that an intermediary refused, the player SHALL t
 - **THEN** the player names question 2 and "About you"
 
 ### Requirement: Notices
-The player SHALL tell the candidate when the connection has been lost for 3 seconds, what becomes of their answers meanwhile, and when it returns and every answer is saved, and each time the delivery's warning minutes come to remain in a time limit shown, and that every saved answer is kept when the time of the attempt is up, promising nothing of one that is not saved. Each SHALL be a notice that needs no dismissal and is announced to assistive technology.
+The player SHALL tell the candidate when the connection has been lost for 3 seconds, what becomes of their answers meanwhile, and when it returns and every answer is saved, and what remains, to the second, each time the delivery's warning minutes come to remain in a time limit shown, and that every saved answer is kept when the time of the attempt is up, promising nothing of one that is not saved. Each SHALL be a notice that needs no dismissal and is announced to assistive technology.
 
 #### Scenario: Five minutes remaining
 - **WHEN** the kernel gives 5 warning minutes and 5 minutes remain in the current time limit
@@ -222,6 +234,10 @@ The player SHALL tell the candidate when the connection has been lost for 3 seco
 #### Scenario: Entering with less than five minutes
 - **WHEN** the kernel gives 5 warning minutes and a candidate enters a section whose time limit is 2 minutes
 - **THEN** the candidate is told that 2 minutes are left for it
+
+#### Scenario: Entering with less than a minute
+- **WHEN** a candidate opens an attempt again with 12 seconds left
+- **THEN** the candidate is told that 12 seconds are left, and no longer once 6 are
 
 #### Scenario: Connection lost and back
 - **WHEN** the attempt controller's requests fail for lack of a connection and later succeed
@@ -402,7 +418,7 @@ The title of a question and that of a passage SHALL reach the candidate nowhere,
 
 #### Scenario: Title that tells the answer
 - **WHEN** question 1 is titled "Answer: Phobos" and its passage "Text on Phobos", and a candidate opens it with 5 seconds left for it, opens the list, lets the time run out, and ends and reviews the attempt
-- **THEN** the player says "1 minute left for question 1." and then that the time for question 1 is up, and neither title is in the page or its accessibility tree at any time
+- **THEN** the player says "5 seconds left for question 1." and then that the time for question 1 is up, and neither title is in the page or its accessibility tree at any time
 
 ### Requirement: Item of no question
 Where the kernel says that an item stands for no question (`specs/kernel/candidate-session` "Items that stand for no question"), the player SHALL name it by its title wherever it names a question by its number, SHALL count it nowhere, and SHALL say of it neither that it is answered nor that it is not.

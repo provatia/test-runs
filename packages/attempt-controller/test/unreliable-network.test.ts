@@ -4,6 +4,8 @@ import { expect, inject, test, vi } from "vitest";
 import type {
   AttemptId,
   ItemKey,
+  QtiValue,
+  ResponseId,
   SavedResponses,
 } from "@provatia/kernel-client";
 import {
@@ -12,16 +14,16 @@ import {
   type Refusal,
   type Snapshot,
 } from "../src/index.ts";
-import { identifier, RecordingKernel } from "./recording-kernel.ts";
 import { takeWholePauses } from "./retries.ts";
 import {
   ATTEMPT,
   CANDIDATE_SESSION_TOKEN,
   FIRST_ITEM,
   RESPONSE,
+  ScriptedKernel,
   SECOND_ITEM,
 } from "./scripted-kernel.ts";
-import { type Fate, UnreliableNetwork } from "./unreliable-network.ts";
+import { type Fate, PROMPT, UnreliableNetwork } from "./unreliable-network.ts";
 
 takeWholePauses();
 
@@ -32,6 +34,7 @@ const testInNode = test.runIf(inject("environment") === "node");
 /** What the candidate, another page, or a client does, or time that passes. */
 type Step =
   | "answer"
+  | "answer the other"
   | "answer elsewhere"
   | "next"
   | "previous"
@@ -41,18 +44,25 @@ type Step =
   | "take the break back"
   | "return"
   | "open again"
+  | "reconnect"
   | "suspend"
   | "resume"
   | "terminate"
+  | "time ends"
   | number;
 
 const steps = fc.array(
   fc.oneof(
-    { weight: 6, arbitrary: fc.constant<Step>("answer") },
-    { weight: 4, arbitrary: fc.constantFrom<Step[]>(10, 500, 1500, 40_000) },
+    { weight: 4, arbitrary: fc.constant<Step>("answer") },
+    { weight: 2, arbitrary: fc.constant<Step>("answer the other") },
+    {
+      weight: 4,
+      arbitrary: fc.constantFrom<Step[]>(10, 500, 1500, 12_000, 40_000),
+    },
     {
       weight: 6,
       arbitrary: fc.constantFrom<Step[]>(
+        "answer elsewhere",
         "answer elsewhere",
         "next",
         "previous",
@@ -60,6 +70,7 @@ const steps = fc.array(
         "take a break",
         "take the break back",
         "return",
+        "reconnect",
         "open again",
         "open again",
       ),
@@ -72,6 +83,8 @@ const steps = fc.array(
         "resume",
         "end",
         "terminate",
+        "time ends",
+        "time ends",
       ),
     },
   ),
@@ -90,22 +103,56 @@ const fates: fc.Arbitrary<Fate[]> = fc.array(
   { maxLength: 24 },
 );
 
+/** The responses each of the two items declares. */
+const OTHER = "OTHER" as ResponseId;
+const RESPONSES = [RESPONSE, OTHER];
+
+/** The header in which a request says when it was sent. */
+const SENT_AT = "Sent-At";
+
+/** The response whose value is the identifier `value`. */
+function identifier(value: string): QtiValue {
+  return { base: { identifier: value } };
+}
+
 /** The identifier `value`, a response of the stand-in, holds. */
-function valueOf(value: unknown): string {
-  return String((value as ReturnType<typeof identifier>).base?.identifier);
+function valueOf(value: QtiValue | undefined): string {
+  return String(
+    value !== undefined && "base" in value && value.base?.["identifier"],
+  );
+}
+
+/** An answer the candidate gave on this device. */
+interface Given {
+  readonly value: string;
+  readonly at: number;
+  /** The value the kernel had last told the device of. */
+  readonly known: string | undefined;
+}
+
+/** A response to an item, as the candidate and the kernel have it. */
+interface Answered {
+  readonly item: ItemKey;
+  readonly response: ResponseId;
+  /** What the candidate gave on this device, in order. */
+  readonly given: Given[];
+  /** The value in the kernel's last answer about the item. */
+  told?: string;
 }
 
 /** An attempt at a kernel, and the pages the candidate opens it in. */
 class Candidate {
   /** Whether the candidate answers in portable custom interactions. */
   readonly isPortable: boolean;
-  readonly kernel: RecordingKernel;
+  readonly kernel = new ScriptedKernel(RESPONSES);
   readonly network: UnreliableNetwork;
-  /** The values given, in order, by the item each was given to. */
-  readonly given = new Map([
-    [FIRST_ITEM, [] as string[]],
-    [SECOND_ITEM, [] as string[]],
-  ]);
+  readonly answers: readonly Answered[] = [FIRST_ITEM, SECOND_ITEM].flatMap(
+    (item) => RESPONSES.map((response) => ({ item, response, given: [] })),
+  );
+  /** When the candidate gave each value on another device. */
+  readonly elsewhere = new Map<string, number>();
+  /** When the request was sent by which the kernel recorded each value. */
+  readonly sentAt = new Map<string, number>();
   /** How many moves the candidate asked for. */
   asked = 0;
   /** How many breaks the candidate asked for. */
@@ -123,8 +170,6 @@ class Candidate {
    * answered the save.
    */
   readonly unnamed = new Set<Refusal>();
-  /** The value each item had in the kernel's last answer about it. */
-  readonly told = new Map<ItemKey, string>();
   readonly #store = memoryStore();
   #page = new AbortController();
   #controller: AttemptController | undefined;
@@ -136,11 +181,13 @@ class Candidate {
     refused: readonly string[] = [],
   ) {
     this.isPortable = isPortable;
-    this.kernel = new RecordingKernel(isPortable, refused);
-    this.network = new UnreliableNetwork(
-      (request) => this.kernel.answer(request),
-      fates,
-    );
+    this.kernel.isPortable = isPortable;
+    this.kernel.refuses = (value) => refused.includes(valueOf(value));
+    this.kernel.takesItemsLeft = true;
+    this.kernel.endsWaits = true;
+    this.kernel.secondsOfBreaks = 3600;
+    this.kernel.assetValidSeconds = 100_000;
+    this.network = new UnreliableNetwork(this.#answerRequest, fates);
   }
 
   get snapshot(): Snapshot | undefined {
@@ -197,11 +244,19 @@ class Candidate {
     const ignore = () => undefined;
     switch (step) {
       case "answer":
-        this.#answer();
+        this.#answer(RESPONSE);
         break;
-      case "answer elsewhere":
-        this.kernel.answerElsewhere(this.#value());
+      case "answer the other":
+        this.#answer(OTHER);
         break;
+      case "answer elsewhere": {
+        const value = this.#value();
+        this.elsewhere.set(value, Date.now());
+        this.kernel.answerElsewhere(identifier(value), {
+          state: this.isPortable ? value : undefined,
+        });
+        break;
+      }
       case "next":
       case "previous":
         this.asked += 1;
@@ -237,42 +292,75 @@ class Candidate {
       case "open again":
         this.open();
         break;
+      case "reconnect":
+        controller?.reconnect();
+        break;
       case "suspend":
-        this.kernel.change("suspended");
+        this.kernel.suspend();
         break;
       case "resume":
-        this.kernel.change("in_progress");
+        this.kernel.resume();
         break;
       case "terminate":
-        this.kernel.change("completed");
+        this.kernel.terminate();
+        break;
+      case "time ends":
+        this.kernel.endTime();
         break;
     }
     await vi.advanceTimersByTimeAsync(0);
   }
 
-  /** Asks the network, and notes the response a page is told of. */
-  readonly #fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-    const answer = await this.network.fetch(input, init);
-    const told = (await answer.clone().json()) as Partial<SavedResponses>;
-    if (told.item !== undefined && told.responses !== undefined) {
-      this.told.set(told.item, valueOf(told.responses[RESPONSE]));
+  /** Answers for the kernel, and notes when what it records was sent. */
+  readonly #answerRequest: typeof fetch = async (input, init) => {
+    const answer = await this.kernel.fetch(input, init);
+    const sentAt = Number(new Headers(init?.headers).get(SENT_AT));
+    for (const { responses } of this.kernel.applied) {
+      for (const value of Object.values(responses).map(valueOf)) {
+        this.sentAt.set(value, this.sentAt.get(value) ?? sentAt);
+      }
     }
     return answer;
   };
+
+  /** Asks the network, and notes the responses a page is told of. */
+  readonly #fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const headers = new Headers(init?.headers);
+    headers.set(SENT_AT, String(Date.now()));
+    const answer = await this.network.fetch(input, { ...init, headers });
+    const told = (await answer.clone().json()) as Partial<SavedResponses>;
+    for (const response of told.responses === undefined ? [] : RESPONSES) {
+      this.#answered(told.item, response).told = valueOf(
+        told.responses?.[response],
+      );
+    }
+    return answer;
+  };
+
+  #answered(item: ItemKey | undefined, response: ResponseId): Answered {
+    const answered = this.answers.find(
+      (other) => other.item === item && other.response === response,
+    );
+    if (answered === undefined) {
+      throw new Error(`no item on screen declares ${response}`);
+    }
+    return answered;
+  }
 
   #value(): string {
     this.#count += 1;
     return `answer-${this.#count}`;
   }
 
-  #answer(): void {
+  #answer(response: ResponseId): void {
     const item = this.snapshot?.item?.item;
     if (item !== undefined && this.snapshot?.state === "in_progress") {
       const value = this.#value();
-      this.given.get(item)?.push(value);
+      const { given, told } = this.#answered(item, response);
+      given.push({ value, at: Date.now(), known: told });
       this.#controller?.respond(
         item,
-        RESPONSE,
+        response,
         identifier(value),
         this.isPortable ? value : undefined,
       );
@@ -285,15 +373,16 @@ class Candidate {
       expect(item).toBeUndefined();
     }
     for (const refusal of refusals) {
-      const value = valueOf(refusal.value);
-      if (value === "undefined") {
+      if (refusal.value === undefined) {
         this.unnamed.add(refusal);
       } else {
-        this.refused.add(value);
+        this.refused.add(valueOf(refusal.value));
       }
     }
-    if (item !== undefined && saves[RESPONSE] === "saved") {
-      this.saved.add(valueOf(responses[RESPONSE]));
+    for (const response of item === undefined ? [] : RESPONSES) {
+      if (saves[response] === "saved") {
+        this.saved.add(valueOf(responses[response]));
+      }
     }
   }
 }
@@ -305,52 +394,73 @@ function check({
   asked,
   breaksAsked,
   submissions,
-  given,
+  answers,
+  elsewhere,
+  sentAt,
   refused,
   saved,
   unnamed,
-  told,
   snapshot,
 }: Candidate): void {
   expect(snapshot).toMatchObject({ state: kernel.state, isHolding: false });
-  const applied = kernel.applied.map(({ value }) => value);
+  const applied = kernel.applied.flatMap(({ responses }) =>
+    Object.values(responses).map(valueOf),
+  );
   expect(new Set(applied).size).toBe(applied.length);
-  for (const [item, values] of given) {
-    const recorded = kernel.applied
-      .filter((response) => response.item === item)
-      .map(({ value }) => value)
-      .filter((value) => values.includes(value));
-    expect(recorded).toEqual(
-      values.filter((value) => recorded.includes(value)),
+  for (const { item, response, given, told } of answers) {
+    const values = given.map(({ value }) => value);
+    const recorded = kernel.applied.flatMap(({ item: of, responses }) =>
+      of === item && response in responses ? valueOf(responses[response]) : [],
     );
-    if (kernel.state !== "completed") {
-      expect(recorded.at(-1)).toBe(
-        values.findLast((value) => kernel.takes(value)),
-      );
+    const own = recorded.filter((value) => values.includes(value));
+    expect(own).toEqual(values.filter((value) => own.includes(value)));
+    // One that waited takes the place of none given later on another device.
+    for (const { value, at } of given) {
+      const before = recorded.slice(0, Math.max(recorded.indexOf(value), 0));
+      if (before.some((other) => (elsewhere.get(other) ?? at) > at)) {
+        expect((sentAt.get(value) ?? Infinity) - at).toBeLessThanOrEqual(
+          10_000,
+        );
+      }
+    }
+    // The last is recorded, but where the device did not know of one given on
+    // another.
+    const taken = values.findLast(
+      (value) => !kernel.refuses(identifier(value)),
+    );
+    if (!kernel.isClosed(item) && own.at(-1) !== taken) {
+      const kept = recorded.at(-1) ?? "none";
+      expect([...elsewhere.keys()]).toContain(kept);
+      const waiting = given.slice(values.indexOf(own.at(-1) ?? "none") + 1);
+      expect(waiting.some(({ known }) => known !== kept)).toBe(true);
     }
     // The candidate was told where the kernel lacks the last, if not what it
     // was.
     const last = values.at(-1);
-    if (last !== undefined && last !== recorded.at(-1)) {
+    if (last !== undefined && last !== own.at(-1)) {
       expect(
         refused.has(last) ||
-          [...unnamed].some((refusal) => refusal.item === item),
+          [...unnamed].some(
+            (refusal) => refusal.item === item && refusal.response === response,
+          ),
       ).toBe(true);
+    }
+    if (
+      item === snapshot?.item?.item &&
+      snapshot.saves[response] !== "refused"
+    ) {
+      const shown = valueOf(snapshot.responses[response]);
+      expect(shown).toBe(told);
+      expect(snapshot.states[response]).toBe(
+        isPortable && shown !== "undefined" ? shown : undefined,
+      );
     }
   }
   expect(applied).toEqual(expect.arrayContaining([...saved]));
   expect(kernel.submissions.size).toBeLessThanOrEqual(submissions.asked);
   expect(kernel.submissions.size).toBeGreaterThanOrEqual(submissions.made);
   expect(kernel.moves.size).toBeLessThanOrEqual(asked);
-  expect(kernel.breaks.size).toBeLessThanOrEqual(breaksAsked);
-  const item = snapshot?.item?.item;
-  if (item !== undefined && snapshot?.saves[RESPONSE] !== "refused") {
-    const shown = valueOf(snapshot?.responses[RESPONSE]);
-    expect(shown).toBe(told.get(item));
-    if (isPortable && shown !== "undefined") {
-      expect(snapshot?.states).toEqual({ [RESPONSE]: shown });
-    }
-  }
+  expect(kernel.breaks.length).toBeLessThanOrEqual(breaksAsked);
 }
 
 /** player/attempt-controller#Answer changed on another device */
@@ -358,13 +468,12 @@ testInNode(
   "a save acknowledged with a later answer of another device shows that answer",
   async () => {
     vi.useFakeTimers();
-    const prompt = { there: 0, again: undefined, back: 0 };
     // The session, the item, the waiting request, and the save.
     const candidate = new Candidate([
-      prompt,
-      prompt,
-      prompt,
-      { ...prompt, back: undefined },
+      PROMPT,
+      PROMPT,
+      PROMPT,
+      { ...PROMPT, back: undefined },
     ]);
     try {
       candidate.open();
@@ -388,10 +497,9 @@ testInNode(
   "a save of a portable custom interaction acknowledged with a later answer shows that answer with its state",
   async () => {
     vi.useFakeTimers();
-    const prompt = { there: 0, again: undefined, back: 0 };
     // The session, the item, the waiting request, and the save.
     const candidate = new Candidate(
-      [prompt, prompt, prompt, { ...prompt, back: undefined }],
+      [PROMPT, PROMPT, PROMPT, { ...PROMPT, back: undefined }],
       true,
     );
     try {
@@ -417,11 +525,10 @@ testInNode(
   "an answer that the end of the attempt overtakes is told of once the attempt is opened again, and not kept",
   async () => {
     vi.useFakeTimers();
-    const prompt = { there: 0, again: undefined, back: 0 };
-    const lost = { ...prompt, there: undefined };
+    const lost = { ...PROMPT, there: undefined };
     // The session, the item, the waiting request, which tells of the end,
     // and the save, then the review and the save again.
-    const candidate = new Candidate([prompt, prompt, prompt, lost, lost, lost]);
+    const candidate = new Candidate([PROMPT, PROMPT, PROMPT, lost, lost, lost]);
     try {
       candidate.open();
       await candidate.take(10);
@@ -433,13 +540,13 @@ testInNode(
         state: "completed",
         isHolding: true,
       });
-      expect(await candidate.held()).toEqual([{ base: null }]);
+      expect(await candidate.held()).toEqual([undefined]);
       candidate.open();
       await candidate.take(40_000);
       expect(candidate.snapshot).toMatchObject({
         state: "completed",
         hasRefused: true,
-        refusals: [{ item: FIRST_ITEM, value: { base: null } }],
+        refusals: [{ item: FIRST_ITEM, value: undefined }],
       });
       expect(await candidate.held()).toEqual([]);
     } finally {
@@ -453,13 +560,12 @@ testInNode(
   "a submission that is lost before another page changes the item is refused, and shows that change",
   async () => {
     vi.useFakeTimers();
-    const prompt = { there: 0, again: undefined, back: 0 };
     // The session, the item, the waiting request, and the submission.
     const candidate = new Candidate([
-      prompt,
-      prompt,
-      prompt,
-      { ...prompt, there: undefined },
+      PROMPT,
+      PROMPT,
+      PROMPT,
+      { ...PROMPT, there: undefined },
     ]);
     try {
       candidate.open();
@@ -469,9 +575,9 @@ testInNode(
       await candidate.take(40_000);
       expect(candidate.submissions).toEqual({ asked: 1, made: 0 });
       expect(candidate.kernel.submissions.size).toBe(0);
-      expect(candidate.snapshot?.responses).toEqual({
-        [RESPONSE]: identifier("answer-1"),
-      });
+      expect(candidate.snapshot?.responses[RESPONSE]).toEqual(
+        identifier("answer-1"),
+      );
       await candidate.take("submit");
       await candidate.take(10);
       expect(candidate.submissions.made).toBe(1);
@@ -506,9 +612,10 @@ testInNode(
               await candidate.take(step);
             }
             candidate.network.recover();
-            candidate.kernel.change("in_progress");
+            candidate.kernel.resume();
             // Past the longest delay, timeout, and pause.
             await vi.advanceTimersByTimeAsync(300_000);
+            expect(candidate.snapshot?.state).toBe(candidate.kernel.state);
             if (candidate.hasTakenBreakBack) {
               expect(candidate.kernel.isOnBreak).toBe(false);
             }
@@ -522,7 +629,18 @@ testInNode(
           }
         },
       ),
-      { numRuns: inject("sequences") },
+      {
+        numRuns: inject("sequences"),
+        examples: [
+          // The answer to the break arrives once a client has ended it.
+          [
+            [10, "take a break", "end", "answer"],
+            [PROMPT, PROMPT, { ...PROMPT, back: 2000 }],
+            false,
+            [],
+          ],
+        ],
+      },
     );
   },
 );

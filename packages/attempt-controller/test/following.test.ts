@@ -1,4 +1,8 @@
-import { ProblemError } from "@provatia/kernel-client";
+import {
+  MAX_WAIT_SECONDS,
+  ProblemError,
+  REQUEST_TIMEOUT_MILLISECONDS,
+} from "@provatia/kernel-client";
 import { MAX_WAIT_MILLISECONDS } from "@provatia/kernel-testing/waits";
 import { expect, test, vi } from "vitest";
 
@@ -14,6 +18,8 @@ import {
   RESPONSE,
   ScriptedKernel,
   SECOND_ITEM,
+  stateRequests,
+  warmUp,
 } from "./scripted-kernel.ts";
 
 takeWholePauses();
@@ -110,6 +116,118 @@ test("a move of another connection that the answer to a save tells of first is a
   }
 });
 
+/** player/attempt-controller#Connection back shortly before the time ends */
+test("an answer held as the connection returns 12 seconds before the time ends, of which the device says nothing, is saved in time", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.remainingTimes = warmUp(60);
+  const controller = await kernel.open(storeForEnvironment("back-in-time"));
+  try {
+    await pass(5000);
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await pass(43_000);
+    kernel.online = true;
+    kernel.remainingTimes = warmUp(12);
+    await pass(11_000);
+    expect(controller.snapshot.saves).toEqual({ [RESPONSE]: "saved" });
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Connection back while nothing is sent */
+test("the connection is known to be back by the first request for the state that is answered, which does not wait", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.endsWaits = true;
+  const controller = await kernel.open(storeForEnvironment("back-unsaid"));
+  try {
+    kernel.online = false;
+    // The request on its way is answered, and the next is lost.
+    await pass(MAX_WAIT_SECONDS * 1000);
+    expect(controller.snapshot.isConnected).toBe(false);
+    await pass(20_000);
+    kernel.online = true;
+    // The pause by then.
+    await pass(16_000);
+    expect(controller.snapshot.isConnected).toBe(true);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Item whose time ended without a connection */
+test("the answer that tells of the next item, as the connection returns, sends the save held before it at once", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.endsWaits = true;
+  const controller = await kernel.open(storeForEnvironment("back-moved-on"));
+  try {
+    // The waiting request ends while the save's sixth pause, of 30 s, runs.
+    await pass(15_000);
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await pass(38_000);
+    kernel.online = true;
+    kernel.move(SECOND_ITEM, "time_limit_elapsed");
+    await pass(1000);
+    expect(controller.snapshot).toMatchObject({
+      item: { item: SECOND_ITEM },
+      isHolding: false,
+    });
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Save that hangs as the connection returns */
+test("a save that hangs on a connection from before it was lost is sent again as soon as another request is answered", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.endsWaits = true;
+  const controller = await kernel.open(storeForEnvironment("save-hangs"));
+  try {
+    await pass((MAX_WAIT_SECONDS - 10) * 1000);
+    kernel.hold();
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await kernel.receiving(1);
+    // The first stays held.
+    kernel.hold();
+    kernel.release();
+    kernel.online = false;
+    await pass(10_000);
+    expect(controller.snapshot.isConnected).toBe(false);
+    kernel.online = true;
+    await pass(1000);
+    expect(controller.snapshot.saves).toEqual({ [RESPONSE]: "saved" });
+    expect(kernel.received).toHaveLength(2);
+    expect(new Set(kernel.received.map(({ save }) => save)).size).toBe(1);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Waiting request from before the connection was lost */
+test("once a save is answered after the connection was lost, the waiting request, which may hang, gives way to one that asks at once", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("wait-hangs"));
+  try {
+    kernel.hold();
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await pass(REQUEST_TIMEOUT_MILLISECONDS);
+    expect(controller.snapshot.isConnected).toBe(false);
+    expect(stateRequests(kernel)).toEqual({ atOnce: 0, waiting: 1 });
+    kernel.release();
+    await pass(1000);
+    expect(controller.snapshot.saves).toEqual({ [RESPONSE]: "saved" });
+    expect(stateRequests(kernel)).toEqual({ atOnce: 1, waiting: 2 });
+  } finally {
+    controller.close();
+  }
+});
+
 test("an attempt another connection moves and then ends is shown as completed, with no failure", async () => {
   const kernel = new ScriptedKernel();
   const controller = await kernel.open(storeForEnvironment("ended-elsewhere"));
@@ -173,7 +291,11 @@ test("the position the kernel moves the candidate to when a section's time ends 
     );
     expect(moved.positionChange).toBe("time_limit_elapsed");
     expect(moved.responses).toEqual({ RESPONSE: { base: null } });
-    expect(moved.refusals).toMatchObject([
+    const { refusals } = await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.refusals.length > 0,
+    );
+    expect(refusals).toMatchObject([
       {
         item: FIRST_ITEM,
         response: RESPONSE,
@@ -181,6 +303,23 @@ test("the position the kernel moves the candidate to when a section's time ends 
         problem: { code: "item_not_open" },
       },
     ]);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Time that ends while an answer hangs */
+test("the item that the kernel moves the candidate to is shown while the save of an answer given before hangs", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("save-hanging"));
+  try {
+    await expect.poll(() => kernel.waitingRequests).toBe(1);
+    kernel.hold();
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await kernel.receiving(1);
+    kernel.move(SECOND_ITEM, "time_limit_elapsed");
+    await firstSnapshot(controller, ({ item }) => item?.item === SECOND_ITEM);
+    expect(controller.snapshot.isHolding).toBe(true);
   } finally {
     controller.close();
   }

@@ -205,11 +205,15 @@ The attempt controller SHALL take the state of a portable custom interaction wit
 - **THEN** the answer stays held, and the attempt opened again sends it
 
 ### Requirement: Time that ends while a file is sent
-The attempt controller SHALL show the item that the kernel moves the candidate to without waiting for a file being sent, and SHALL send the file no more once its item takes no answer: what comes after it would wait for minutes, while the time of the next question runs. It SHALL then ask the kernel whether the file was recorded, and expose the refusal where it was not.
+The attempt controller SHALL show the item that the kernel moves the candidate to without waiting for a file that it sends or holds, and SHALL send none any more whose item takes no answer: what comes after it would wait for minutes, while the time of the next question runs. It SHALL then ask the kernel whether the file was recorded, and expose the refusal where it was not.
 
 #### Scenario: Question whose time ends while its file is sent
 - **WHEN** the time of a question ends while a file given to it is being sent
 - **THEN** the attempt controller shows the next question at once, ends the upload, exposes the kernel's refusal of the file, and sends the answers to the next question
+
+#### Scenario: Files that wait as the time ends
+- **WHEN** the time of a question ends while two files given to it wait behind an answer being sent
+- **THEN** the attempt controller shows the next question at once, sends neither file, and exposes the kernel's refusal of each
 
 ### Requirement: File given again
 The attempt controller SHALL end the upload of a file once the candidate has given its response again, with another file or none, and SHALL go on at once with what was given after it: a file takes minutes over a slow connection, for which every later answer, a move, and the end would wait.
@@ -281,6 +285,13 @@ Where the answer to a failed request carries a `Retry-After` the page may read, 
 - **WHEN** the kernel answers a save with 503 `temporarily_unavailable` and `Retry-After: 10`
 - **THEN** the attempt controller exposes that the kernel cannot take it for now, sends the save again more than 10.5 seconds later, and at most 11, and exposes it no more once the save is saved
 
+### Requirement: Pauses before the time ends
+While a time limit or the delivery's end is ahead, the attempt controller SHALL draw each pause, with the time of a `Retry-After`, from a ceiling of at most half the time left until the first of them, or 1 second, so that an answer still held as the connection returns is sent before the time ends.
+
+#### Scenario: Connection back shortly before the time ends
+- **WHEN** a candidate answers without a connection, which returns 12 seconds before the item's time ends, and the device says nothing of it
+- **THEN** the attempt controller sends the answer before the time ends
+
 ### Requirement: Tenant suspended during an attempt
 While the operator suspends the tenant, for which the kernel refuses every request with `tenant_suspended`, the attempt controller SHALL hold the responses given, SHALL send each request again as "Pauses between retries" states, and SHALL expose that the tenant is suspended, and no refusal.
 
@@ -289,11 +300,31 @@ While the operator suspends the tenant, for which the kernel refuses every reque
 - **THEN** the attempt controller reports the response as held and the tenant as suspended, and the response as saved within a minute of the reinstatement
 
 ### Requirement: Pauses end when the connection returns
-Once the connection was lost and one request is answered, or the host says that the device is online, the attempt controller SHALL end the pauses of the others.
+Once the connection was lost and one request is answered, or the host says that the device is online, the attempt controller SHALL end the pauses of the others, and SHALL give up and send again those on their way, which may hang on a connection that is gone, but for the transfer of a file. After a request for the state that failed or was given up, it SHALL send one that the kernel answers at once, as that alone tells that the connection is back.
 
 #### Scenario: Connection back
 - **WHEN** a save waits 4 seconds to be sent again and the waiting request is answered first
 - **THEN** the attempt controller sends the save at once
+
+#### Scenario: Connection back while nothing is sent
+- **WHEN** the waiting request gets no answer, the connection returns, and nothing happens in the attempt
+- **THEN** the attempt controller exposes the connection as the next request is answered, and not only at the end of its wait
+
+#### Scenario: Item whose time ended without a connection
+- **WHEN** an item's time ends while the connection is lost and an answer to it is held, and the first request answered once it returns reports the next item
+- **THEN** the attempt controller sends the answer at once, and shows the next item
+
+#### Scenario: Save that hangs as the connection returns
+- **WHEN** a save is on its way as the connection is lost, gets no answer, and another request is answered
+- **THEN** the attempt controller sends the save again at once, under its save identifier
+
+#### Scenario: Waiting request from before the connection was lost
+- **WHEN** a save gets no answer, is sent again, and is saved, while a waiting request from before is on its way
+- **THEN** the attempt controller gives the waiting request up, and asks at once where the attempt stands
+
+#### Scenario: File on its way as the page is shown again
+- **WHEN** a file is on its way as the page is shown again
+- **THEN** the attempt controller goes on sending it, and does not begin it anew
 
 ### Requirement: Refused responses are reported
 When the kernel refuses a held response, the attempt controller SHALL remove it from the device and SHALL expose the refusal and its reason, unless the candidate has given the response again since.
@@ -342,7 +373,7 @@ Of a response the kernel has neither acknowledged nor refused once the attempt c
 
 #### Scenario: Page closed before the end was answered
 - **WHEN** the attempt controller learns that the attempt has ended while the save of a response gets no answer, the page is closed, and the attempt is opened again
-- **THEN** the device holds no response, and the attempt controller exposes the kernel's refusal of the save, with its item and a NULL value, and then holds nothing of it
+- **THEN** the device holds no response, and the attempt controller exposes the kernel's refusal of the save, with its item and no value, and then holds nothing of it
 
 ### Requirement: Responses leave a browser the attempt has left
 The attempt controller SHALL remove every response the device holds when its host says that the attempt continues in another browser (`specs/platform/candidate-interface` "Attempt continued in another browser"), from which they can no longer be sent.
@@ -359,11 +390,62 @@ On opening an attempt that is already open, the attempt controller SHALL expose 
 - **THEN** the attempt controller exposes the same item with the saved response
 
 #### Scenario: Held response over the kernel's
-- **WHEN** the kernel recorded choice `A` for the item on screen, the device still holds choice `B` for it, and the attempt is opened again
+- **WHEN** the kernel recorded choice `A` for the item on screen, the device still holds choice `B`, given after it, and the attempt is opened again
 - **THEN** the attempt controller exposes choice `B` as held and sends it to the kernel
 
+### Requirement: Answer overtaken elsewhere
+A response that the device has held for more than 10 seconds, or since an earlier page, SHALL NOT take the place of one given elsewhere since, on another device or in another page. The attempt controller SHALL drop it, expose the one the kernel has recorded, and expose the one dropped among the refusals, without a problem. Of two given on one device, the one given last SHALL be recorded. A response that the candidate gives after that SHALL take the place of either.
+
+#### Scenario: Back at the first computer
+- **WHEN** the first computer loses its connection and holds two versions of an answer, the candidate goes on at a second, where the kernel records another answer to the same question, and the attempt is opened again on the first
+- **THEN** the attempt controller sends neither version, exposes the answer of the second computer, and exposes the later version among the refusals, without a problem
+
+#### Scenario: Back at the first computer, at another question
+- **WHEN** a candidate answers a question on the second computer that the first still holds an answer to, goes on to the next, and opens the attempt again on the first
+- **THEN** the attempt controller drops the answer held to the question before, and exposes it among the refusals
+
+#### Scenario: Question left unanswered on the second computer
+- **WHEN** a candidate answers one part of a question on the first computer without a connection, answers only another part on the second, and opens the attempt again on the first
+- **THEN** the kernel records the answer held, and keeps the other
+
+#### Scenario: Page left open without a connection
+- **WHEN** a page is left open without a connection for 11 seconds after an answer, the kernel records another answer to the same question from a second device meanwhile, the candidate changes the answer in the page, and its connection returns
+- **THEN** the attempt controller drops both versions of the page, and exposes the answer of the second device
+
+#### Scenario: Answer given just now
+- **WHEN** a candidate answers a question in a page that knows nothing of an answer another device has given to it
+- **THEN** the kernel records the answer of the page, which was given last
+
+#### Scenario: Acknowledgement lost before a later answer
+- **WHEN** the kernel records an answer whose acknowledgement is lost, and the candidate gives another in the same page that waits for the connection for 11 seconds, or until the attempt is opened again
+- **THEN** the kernel records the later answer too
+
+#### Scenario: Hesitation between two answers
+- **WHEN** the first computer holds choice `B` and then `C` of one question, both given without a connection, and the candidate selects `B` on a second
+- **THEN** the attempt controller drops both, and `B` stays recorded
+
+#### Scenario: Same answer on both devices
+- **WHEN** the first computer holds the answer that the kernel has recorded from a second
+- **THEN** the attempt controller exposes no refusal
+
+#### Scenario: File of the same name on both devices
+- **WHEN** the first computer holds a file that it could not send, and the kernel has recorded one of the same name and media type from a second
+- **THEN** the attempt controller drops the file held, and exposes that among the refusals
+
+#### Scenario: Portable custom interaction answered on both devices
+- **WHEN** the first computer holds the response and the state of a portable custom interaction, and the kernel has recorded others from a second
+- **THEN** the attempt controller exposes the response of the second computer together with its state
+
+#### Scenario: Answers of two open pages of one device
+- **WHEN** a candidate answers one question in two open pages of one device without a connection, one after the other, and it returns after 12 seconds, to either page first
+- **THEN** the kernel has the answer given last once both pages are connected
+
+#### Scenario: Another response of the item changed on another device
+- **WHEN** another device answers one part of the question on screen, and the candidate answers another part in the page
+- **THEN** the attempt controller exposes both answers once the kernel has recorded the second
+
 ### Requirement: Kernel authority
-While the attempt is open, the attempt controller SHALL keep a waiting request for the attempt's state open, and SHALL adopt the kernel's state, position, item, and timers wherever they differ from its own.
+While the attempt is open, the attempt controller SHALL keep a waiting request for the attempt's state open, whatever else it sends or holds, and SHALL adopt the kernel's state, position, item, and timers wherever they differ from its own.
 
 #### Scenario: Section ended by the kernel
 - **WHEN** the kernel reports that the current section has ended while the candidate was typing
@@ -373,16 +455,32 @@ While the attempt is open, the attempt controller SHALL keep a waiting request f
 - **WHEN** the time of the item on screen, in a part navigated in nonlinear mode, ends without the candidate's position changing
 - **THEN** the attempt controller exposes the item closed
 
+#### Scenario: Time that ends while an answer hangs
+- **WHEN** the time of an item ends while the save of an answer to it is on its way and gets no answer
+- **THEN** the attempt controller exposes the next item at once
+
+#### Scenario: Break that ends while an answer waits for it
+- **WHEN** the kernel moves the candidate on as their break starts, an answer given before waits for the end of the break, and the break reaches its limit
+- **THEN** the attempt controller exposes the next item and the break as over, and sends the answer
+
 #### Scenario: Suspension by a client
 - **WHEN** a client suspends the attempt
 - **THEN** the attempt controller exposes the attempt as suspended without any action by the candidate
 
 ### Requirement: Timers between responses
-Between responses from the kernel, the attempt controller SHALL count each active timer, and the time until the delivery's end where the kernel reports one, down by the device's clock, and SHALL set each to the remaining time of every response the kernel sends.
+The attempt controller SHALL count each active timer, and the time until the delivery's end, down by the device's clock from what a response of the kernel reports. A later response under the same version of the attempt SHALL only lower a timer: one that reports more took longer to arrive, and time that is granted raises the version. The time until the delivery's end, which no version tells of, SHALL go up only by more than the 30 seconds after which a request is given up.
 
 #### Scenario: Countdown corrected by the kernel
-- **WHEN** the kernel reports 120 seconds remaining, 30 seconds pass with no response from the kernel, and the kernel's next response reports 95 seconds remaining
-- **THEN** the attempt controller exposes 90 seconds remaining before that response and 95 seconds once it arrives
+- **WHEN** the kernel reports 120 seconds remaining, 30 seconds pass with no response from the kernel, and the kernel's next response reports 85 seconds remaining
+- **THEN** the attempt controller exposes 90 seconds remaining before that response and 85 seconds once it arrives
+
+#### Scenario: Answer that took long to arrive
+- **WHEN** the kernel reports 50 seconds remaining, the acknowledgement of a save given at once takes 8 seconds to arrive, and a client then grants 600 seconds
+- **THEN** the attempt controller exposes 42 seconds remaining as the acknowledgement arrives, and the time granted once the kernel reports it
+
+#### Scenario: Delivery put off
+- **WHEN** the kernel reports 1,200 seconds until the delivery's end, 10 seconds pass, a response reports 1,199, and the next, once a client has put the end off by 5 minutes, 1,490
+- **THEN** the attempt controller exposes 1,190 seconds until the end with the first response, and 1,490 with the second
 
 #### Scenario: Time until the delivery's end
 - **WHEN** the kernel reports 1,200 seconds until the delivery's end and 60 seconds pass with no response from the kernel
@@ -393,7 +491,7 @@ Between responses from the kernel, the attempt controller SHALL count each activ
 - **THEN** the attempt controller exposes none
 
 ### Requirement: Asset URLs renewed before expiry
-While an item is on screen, the attempt controller SHALL retrieve it again once half the time its asset URLs remain valid has passed, counted from the arrival of the item view, SHALL send a failed retrieval again as "Pauses between retries" states, and SHALL expose the new URLs.
+While an item is on screen, the attempt controller SHALL retrieve it again once half the time its asset URLs remain valid has passed, counted from the arrival of the item view, or as the attempt goes on where it is suspended then. It SHALL send a failed retrieval again as "Pauses between retries" states, and SHALL expose the new URLs.
 
 #### Scenario: Item on screen until half its asset URLs' time has passed
 - **WHEN** an item view states that its asset URLs remain valid for 3,600 seconds, and the item stays on screen for 1,800 seconds after the view arrived
@@ -402,6 +500,10 @@ While an item is on screen, the attempt controller SHALL retrieve it again once 
 #### Scenario: Answers given meanwhile
 - **WHEN** an item view states that its asset URLs remain valid for 3,600 seconds, and a response to the item is saved 1,000 seconds after the view arrived
 - **THEN** the attempt controller retrieves the item again 1,800 seconds after the view arrived
+
+#### Scenario: Suspended as the asset URLs are to be renewed
+- **WHEN** a client suspends the attempt for an hour, in which half the time that the item's asset URLs remain valid passes
+- **THEN** the attempt controller retrieves the item again as the attempt resumes, and does not ask for it before
 
 #### Scenario: Device clock behind the kernel's
 - **WHEN** the device's clock is 10 minutes behind the kernel's and an item view states that its asset URLs remain valid for 600 seconds
@@ -480,8 +582,16 @@ The attempt controller SHALL expose whether the candidate may take a break, the 
 - **THEN** the attempt controller exposes the break as asked for and not started, with the time running, and starts it once the kernel answers
 
 #### Scenario: Break given up
-- **WHEN** a candidate asks for a break while the kernel answers no request, and takes the request back before it does
-- **THEN** no break starts once the kernel answers, and one that the kernel had started, its answer lost, ends as the attempt controller learns of it
+- **WHEN** a candidate asks for a break and takes that back before an answer comes, once or twice
+- **THEN** no break starts once the kernel answers, one that it had started already ends as the attempt controller learns of it, and the item stays exposed throughout
+
+#### Scenario: Answer acknowledged once a break has started
+- **WHEN** the acknowledgement of an answer is lost, a break starts by another page, and the kernel acknowledges the answer sent again before the attempt controller has learnt of the break otherwise
+- **THEN** the attempt controller exposes the break, the answer as saved, and no item
+
+#### Scenario: Answer to the break that comes after the return
+- **WHEN** the answer to the request for a break arrives after the candidate has asked to return from it
+- **THEN** the attempt controller exposes the break as over, and sends the answers given since
 
 #### Scenario: Suspended before the break starts
 - **WHEN** a client suspends the attempt after a candidate has asked for a break and before it starts, and resumes it later

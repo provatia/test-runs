@@ -3,6 +3,7 @@ import {
   WAIT_MARGIN_MILLISECONDS,
 } from "./request-times.js";
 import { safeExamBrowserHeaders } from "./safe-exam-browser.js";
+import { jsonText } from "./values.js";
 import {
   asksForLater,
   kernelProblem,
@@ -155,18 +156,9 @@ interface KernelRequest {
   readonly timeoutMilliseconds?: number;
 }
 
-/**
- * `value` as the JSON body of a request. Half a surrogate pair and U+0000, one
- * of which text copied from elsewhere may hold, go as U+FFFD: the kernel
- * refuses a body with either, and so each later version of an answer with it.
- */
+/** `value` as the JSON body of a request. */
 function jsonContent(value: unknown): Content {
-  const body = JSON.stringify(value, (_name, held: unknown) =>
-    typeof held === "string"
-      ? held.toWellFormed().replaceAll("\0", "\ufffd")
-      : held,
-  );
-  return { type: "application/json", body };
+  return { type: "application/json", body: jsonText(value) };
 }
 
 /**
@@ -249,6 +241,10 @@ async function exchange<T>(
       }
     }
     throw new UnexpectedResponseError(response.status, contentType, retryAfter);
+  } catch (error) {
+    // Chromium ends an answer given up in its midst as a lost connection.
+    giveUp.signal.throwIfAborted();
+    throw error;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", abort);

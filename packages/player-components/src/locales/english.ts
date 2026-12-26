@@ -1,6 +1,6 @@
 import type { ResponseConstraint } from "@provatia/kernel-client";
 
-import type { Locale, QuestionNumbers, TimeUnit } from "./locale.js";
+import type { Locale, QuestionNumbers } from "./locale.js";
 
 /** `count` things, each named `one`: "1 minute", "2 minutes". */
 export function counted(count: number, one: string): string {
@@ -77,13 +77,13 @@ export const ENGLISH_STRINGS = {
     online: "You are back online, and everything is saved.",
     /** The connection is back, and the kernel lacks an answer. */
     onlineUnsaved: "You are back online.",
-    minutesLeft: (minutes: number) =>
-      `${counted(minutes, "minute")} left. When the time is up, you need not press anything: every saved answer is kept.`,
+    /** `time` is a duration in the words of the language, here and below. */
+    timeLeft: (time: string) =>
+      `${time} left. When the time is up, you need not press anything: every saved answer is kept.`,
     /** Names a question within a sentence, by its numbers. */
     question: (place: QuestionNumbers) => numbered("question", place),
     /** `units` names parts of the test, or a question, here and below. */
-    minutesLeftFor: (minutes: number, units: string) =>
-      `${counted(minutes, "minute")} left for ${units}.`,
+    timeLeftFor: (time: string, units: string) => `${time} left for ${units}.`,
     ended: (units: string) =>
       `The time for ${units} is up. What you had saved there is kept.`,
     unsaved: {
@@ -91,6 +91,8 @@ export const ENGLISH_STRINGS = {
         `Your last change to ${question(place)} was not saved, because the question had already closed. What was saved before is kept.`,
       ended: (place?: QuestionNumbers | string) =>
         `Your last change to ${question(place)} arrived after the end, and was not saved. What was saved before is kept.`,
+      elsewhere: (place?: QuestionNumbers | string) =>
+        `Your last change to ${question(place)} was not saved, because the question was also answered on another device or in another window. What was saved there is kept.`,
       other: (place?: QuestionNumbers | string) =>
         `Your last change to ${question(place)} was not saved. Give it again.`,
       comment: (place?: QuestionNumbers | string) =>
@@ -99,12 +101,12 @@ export const ENGLISH_STRINGS = {
     invalid:
       "This answer needs a change before you go on. What to change stands beside it.",
     held: "You cannot go on yet. Answer this question first.",
-    endAfterMinimumTime: (count: number, unit: TimeUnit) =>
-      `You can end the test in ${counted(count, unit)}, not before. Until then, you can go on with your answers.`,
-    partAfterMinimumTime: (count: number, unit: TimeUnit) =>
-      `You can go to the next part in ${counted(count, unit)}, not before. Until then, you can go on with your answers.`,
-    moveAfterMinimumTime: (count: number, unit: TimeUnit) =>
-      `You can go on in ${counted(count, unit)}, not before.`,
+    endAfterMinimumTime: (time: string) =>
+      `You can end the test in ${time}, not before. Until then, you can go on with your answers.`,
+    partAfterMinimumTime: (time: string) =>
+      `You can go to the next part in ${time}, not before. Until then, you can go on with your answers.`,
+    moveAfterMinimumTime: (time: string) =>
+      `You can go on in ${time}, not before.`,
     /** Once the minimum time has passed. */
     endAllowed: "You can end the test now.",
     partAllowed: "You can go to the next part now.",

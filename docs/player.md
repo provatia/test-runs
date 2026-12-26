@@ -26,7 +26,7 @@ flowchart LR
 | `token` | The candidate session token of [starting an attempt](kernel-api/attempts.md) |
 | The bundle | Built by `pnpm build` into `packages/player/dist/bundle/`, and served whole from one directory, as `provatia-player.js` loads the code of each interaction from beside it when an item first uses it |
 | The browser | Chrome or Edge from 135, Firefox from 136, or Safari from 16.4, the first that let a control name itself by an element outside its shadow root (`ariaLabelledByElements`) |
-| A content security policy | None is needed to run the player. One whose `style-src`, `img-src`, `media-src`, and `font-src` name the kernel and the page's own origin alone also stops a stylesheet uploaded outside a package from loading something from another site, which the player cannot see. One that restricts styles allows the inline `<style data-provatia-tokens>` the player adds, by `'unsafe-inline'` or its hash, or the page links `tokens.css` itself; one that restricts scripts or frames allows what [Portable custom interactions](#portable-custom-interactions) lists |
+| A content security policy | None is needed to run the player. One whose `style-src`, `img-src`, `media-src`, and `font-src` name the kernel and the page's own origin alone also stops a stylesheet uploaded outside a package from loading something from another site, which the player cannot see. One that restricts styles allows inline ones (`'unsafe-inline'`), which show the highlights; one that restricts scripts or frames allows what [Portable custom interactions](#portable-custom-interactions) lists |
 | Safe Exam Browser | Nothing of the page: where the browser's JavaScript API is present, each request to the kernel carries what it gives, with the address the page was loaded from ([Safe Exam Browser](kernel-api/candidate.md#safe-exam-browser)) |
 
 A page with no build of its own reaches everything below from the bundle, which exports what `@provatia/player-components` and `@provatia/attempt-controller` do. It never loads those packages beside the bundle: the components would be defined twice.
@@ -59,11 +59,11 @@ stateDiagram-v2
 
 | When | The answer |
 |---|---|
-| The connection drops, the kernel does not answer or fails, or a proxy asks for later with 408 or 429 | Stays held, and is sent again after 1 to 30 seconds under the same identifier, so that it counts once. A `Retry-After`, which every 503 of the kernel carries, is waited for first, up to 60 seconds, and after a 429 or a 503 the candidate is told that the test is busy for a moment; a proxy on another origin than the page's names it in `Access-Control-Expose-Headers` |
+| The connection drops, the kernel does not answer or fails, or a proxy asks for later with 408 or 429 | Stays held, and is sent again under the same identifier, so that it counts once: after 1 to 30 seconds, or at most half the time left to the next time limit, and as soon as another request is answered. A `Retry-After`, which every 503 of the kernel carries, is waited for first, up to 60 seconds, and after a 429 or a 503 the candidate is told that the test is busy for a moment; a proxy on another origin than the page's names it in `Access-Control-Expose-Headers` |
 | The candidate changes it before it is saved | Is sent in its newest version; the one before goes only where that is refused |
 | The page reloads or closes, or the browser dies | Is sent as the attempt opens on the same device; text typed in the last 5 seconds before a crash is lost |
-| Two pages of one device show the attempt | Is held in one store, and sent by the page it was given in. One that is saved removes those given before it, whichever page held them, and of those still held when both are closed, the one given last is sent. While both are open, the one that arrives last wins |
-| Another device answers the same item meanwhile | Wins if it arrives last: the kernel cannot tell which the candidate gave last |
+| Two pages of one device show the attempt | Is held in one store, and sent by the page it was given in. One that is saved removes those given before it, whichever page held them, and of those still held when both are closed, the one given last is sent. While both are open, the one given last wins, or of two given within 10 seconds the one that arrives last |
+| Another device answers the same question while this one holds an answer to it | Gives way to the other's, and the player says which question it was. One given in the last 10 seconds takes the place of the other's, as does every later one |
 | The candidate types on after Next, until the kernel answers, or until the attempt has ended | Is sent for the question left. Where that question or the attempt has closed, the kernel refuses it, and the player says which question and why |
 | The candidate presses Next, or ends, without a connection | Is sent first, also one given while they wait. Then the question opens, or the attempt ends, with no second press |
 | A file is still being read as the kernel takes its question away | Is lost, and the end of the attempt promises nothing of it |
@@ -82,7 +82,7 @@ What the candidate reads of it is one of these, and "Saved" only once the kernel
 
 | Shown | While |
 |---|---|
-| Saving | An answer is typed, or on its way |
+| Saving | An answer is typed or recorded, or on its way |
 | On this device | One is held there, and there is no connection |
 | Saved | The kernel has recorded every one |
 | Not saved | The kernel or a proxy refused one, or the device could not hold one that is still to be sent |
@@ -128,6 +128,7 @@ The kernel decides every one of them, and the player follows with a request that
 | For 500 milliseconds after the player moves the focus by itself to what a second press would undo, remove, or answer with, as to the next pair once one is undone or to a masked choice once revealed, Enter, the space bar, and a tap at the same place do nothing there, nor does the second click of a double click; nor do they after a press that plays, pauses, or rewinds media, clears an answer, or submits an item | The second of two presses would otherwise undo that pair too, choose what nobody has read, or use up a play. The browser counts the clicks of a mouse by the time the person has set, while WebKit on iOS counts every tap as a first one. A range and a canvas are answered as a button or a finger goes down, before the click, so what goes down does nothing either. Any other key ends it. A control that moves a choice up, and a highlight just made, whose note the next Enter opens, take each press |
 | A lost connection is told after 3 seconds, and so is a move that is not answered yet | Most are back before the candidate could do anything |
 | A page shown again asks the kernel for the time left | The clock of a phone may stand still while it sleeps |
+| The time left goes up only where time is granted | An answer of the kernel that a stalled network brings late reports more than there is |
 | A hidden page keeps its waiting request, one a minute | A suspension, the end of a break, and that of the attempt stand there as the candidate comes back |
 | Code of a question that did not load is told in its place, with "Try again" | The question would otherwise be missing without a word |
 | Code loaded later that has several files runs once links have brought them all, and a page that builds the player itself does the same or shows such a question in Safari only once it loads anew | WebKit, measured in 27.2, asks again for a module whose `import()` failed, but keeps the failure of one that it imports |
@@ -178,7 +179,7 @@ Setting a semantic token changes every component that uses its role. Each varian
 | Dark | prefers a dark scheme | `data-provatia-variant="dark"` |
 | High contrast | asks for more contrast, whatever the scheme | `data-provatia-variant="high-contrast"` |
 
-A theme sets its tokens in the same selectors and order as the default one, which the player adds at the start of the page's head:
+A theme sets its tokens in the same selectors and order as the default one, which the player adds in a layer, so that any rule outside of one overrides it:
 
 ```css
 :root {
@@ -201,6 +202,7 @@ A theme sets its tokens in the same selectors and order as the default one, whic
 
 - A theme that sets only `:root` replaces the dark and high-contrast values too, as its rule comes last.
 - An element that names a variant declares its colours again, so it takes no value of `:root`.
+- The candidate's supports name a variant on the player. Where it stands in a shadow root, which no rule of the page reaches, your theme's rules for the variants stand there too.
 - A picture of the content stands on `--provatia-semantic-color-surface-picture`, white in each variant, unless a stylesheet of the content gives it another ground.
 - The default theme meets the contrast WCAG 2.2 asks for, which a theme of your own has to keep.
 
@@ -260,7 +262,7 @@ The player is made of these and no others. `packages/player/test/kernel/host-she
 | Element | Dispatches |
 |---|---|
 | `<provatia-player>` | [Its events](../packages/player/README.md#exports) |
-| `<provatia-item>` | `provatia-response-changed`, without a `value` where a portable custom interaction gives its state alone, `provatia-response-delayed` as typing begins, `provatia-response-kept` where the change it told of does not come, `provatia-media-played`, `provatia-submit-item`, `provatia-retrieve-file` for the bytes of a drawing recorded before, `provatia-highlight-text`, `provatia-change-highlight`, `provatia-rendering-failed` |
+| `<provatia-item>` | `provatia-response-changed`, without a `value` where a portable custom interaction gives its state alone, `provatia-response-delayed` as typing or a recording begins, `provatia-response-kept` where the change it told of does not come, `provatia-media-played`, `provatia-submit-item`, `provatia-retrieve-file` for the bytes of a drawing recorded before, `provatia-highlight-text`, `provatia-change-highlight`, `provatia-rendering-failed` |
 | `<provatia-navigation>` | `provatia-navigate`, `provatia-check-answers` for the page before the end |
 | `<provatia-progress>` | The same, and `provatia-flag-item` |
 | `<provatia-answer-check>` | `provatia-navigate`, `provatia-end-test` |
@@ -273,7 +275,7 @@ The player is made of these and no others. `packages/player/test/kernel/host-she
 
 Inside the item renderer, each interaction has a component: `<provatia-associate-interaction>`, `<provatia-choice-interaction>`, `<provatia-drawing-interaction>`, `<provatia-end-attempt-interaction>`, `<provatia-extended-text-interaction>`, `<provatia-gap-match-interaction>`, `<provatia-graphic-associate-interaction>`, `<provatia-graphic-gap-match-interaction>`, `<provatia-graphic-order-interaction>`, `<provatia-hotspot-interaction>`, `<provatia-hottext-interaction>`, `<provatia-inline-choice-interaction>`, `<provatia-match-interaction>`, `<provatia-media-interaction>`, `<provatia-order-interaction>`, `<provatia-portable-custom-interaction>`, `<provatia-position-object-interaction>`, `<provatia-recording-interaction>`, `<provatia-select-point-interaction>`, `<provatia-slider-interaction>`, `<provatia-text-entry-interaction>`, and `<provatia-upload-interaction>`.
 
-A page that uses `<provatia-item>` alone gives it the snapshot's `highlights`, calls its `highlight()` from a control of its own, and awaits its `readResponses()` before it leaves an item, so that text just typed is reported, and calls its `loadAgain()` once the connection is back, for files and code that did not load, as it calls that of `<provatia-modal-feedback>`, `<provatia-test-feedback>`, and `<provatia-review>`.
+A page that uses `<provatia-item>` alone gives it the snapshot's `highlights`, and as its `secondsLeft` a function that returns the controller's, by which a recording ends before the time does. It calls its `highlight()` from a control of its own, and awaits its `readResponses()` before it leaves an item, so that text just typed is reported, and calls its `loadAgain()` once the connection is back, for files and code that did not load, as it calls that of `<provatia-modal-feedback>`, `<provatia-test-feedback>`, and `<provatia-review>`.
 
 Where such a page keeps a bar of its own in sight above the question, it states the bar's height as `--provatia-component-item-covered-top` on `<provatia-item>` or around it, by which the headings of a [table of statements](#how-interactions-behave) stay in sight below the bar. `<provatia-player>` states that of its own bar, beside the `scroll-padding-top` of the page.
 
@@ -548,7 +550,9 @@ stateDiagram-v2
   preparing --> recording: preparation ends
   preparing --> refused: microphone unplugged
   preparing --> empty: the recorder does not start
-  recording --> recorded: response time ends, the item is left,<br/>the test ends, a break is confirmed, or the microphone is unplugged
+  preparing --> unrecorded: no time is left to record
+  unrecorded --> recording: time is granted
+  recording --> recorded: response time ends, a time limit nears,<br/>the item is left, the test ends, a break is confirmed,<br/>or the microphone is unplugged
   recording --> empty: ends by itself, or the candidate ends it,<br/>with nothing recorded
   recording --> asking: a time limit, a break, or a suspension<br/>stops it with nothing recorded
   empty --> asking: Ask again
@@ -561,8 +565,9 @@ stateDiagram-v2
 | The microphone | Asked for through a frame of the page's origin that holds no content and runs no script, to which `allow="microphone"` delegates it. A frame of the content has an opaque origin, to which no browser grants a microphone. A page that sets a permissions policy allows `microphone=(self)` |
 | What is heard first | Where a media interaction of the item starts by itself, the preparation starts once it has played to its end, with the plays that `loop` adds up to `max-plays`; or once it has stood still for 20 seconds, as where it does not load or is paused, so that no candidate waits for ever. The time limits run on meanwhile |
 | The times | Multiplied by the `time-multiplier` of the PNP document's additional testing time; additional minutes leave them as stated |
+| A time limit that ends first | Ends the recording as early as the kernel needs to have it in time: 3 seconds, and as long as an upload of 750 kbit/s takes, which is 5 seconds before for 45 seconds of speech and 21 for 7 minutes. The interaction says and counts the seconds that are left to speak. A time limit that leaves the whole response time is that much longer than the preparation and the response |
 | What is said | Each phase once, as it starts, through a status; the time left shows in a timer, which a screen reader reads when asked |
-| The recording | AAC in MP4 where the browser records it, otherwise Opus in WebM, at 32 kbit/s; in memory alone while it is made, since one kept on the device would forbid a second try, and leave the voice of its candidate on a shared computer. A reload loses it, after which the interaction says so and starts again; once it has ended, it is held on the device as any answer until the kernel has it. One that holds nothing, as where its recorder was stopped within its first 0.1 seconds, is no answer |
+| The recording | AAC in MP4 where the browser records it, otherwise Opus in WebM, at 32 kbit/s; in memory alone while it is made, since one kept on the device would forbid a second try, and leave the voice of its candidate on a shared computer. A reload, which the browser asks to confirm, loses it, after which the interaction says so and starts again; once it has ended, it is held on the device as any answer until the kernel has it. One that holds nothing, as where its recorder was stopped within its first 0.1 seconds, is no answer |
 | Leaving the item, or ending the test | Stops the recording and gives what was recorded before the kernel is asked, which takes none for a closed item; left before it records, or during a break then, the preparation starts again |
 
 [`content/moons/`](../content/moons/) is a package with such an interaction, which a test of `@provatia/player` answers against a kernel:
@@ -591,6 +596,7 @@ A question is loaded as the candidate comes to it, and takes the place of the on
 
 | Fact | Source |
 |---|---|
+| The browsers that word a duration (`Intl.DurationFormat`), from Chrome 129, Firefox 136, and Safari 16.4 | MDN, [`Intl.DurationFormat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DurationFormat#browser_compatibility) |
 | The browsers that have `ariaLabelledByElements` | MDN, [`Element.ariaLabelledByElements`](https://developer.mozilla.org/en-US/docs/Web/API/Element/ariaLabelledByElements#browser_compatibility) |
 | When a browser asks before a page is left | HTML Living Standard, 7.4.2.4, Preventing navigation |
 | A page reads `Retry-After` of another origin only where the response exposes it | Fetch Standard, "CORS-safelisted response-header name" |
@@ -634,4 +640,5 @@ A question is loaded as the candidate comes to it, and takes the place of the on
 | A recording made in Chrome on Linux, which records no AAC | Is Opus in WebM, which Safari plays from 17.4 alone |
 | The page is reloaded during a break | Media that played as it began starts at its beginning, and its play stays counted |
 | The page of a recording interaction is closed or reloaded while it records | The recording is lost, and the candidate records again |
+| The kernel does not tell of the time limit of a section whose `visible` is false | A recording that it cuts short comes after it, and is refused unless the section allows late submission |
 | Firefox before 142 and Safari before 17 have no `getComposedRanges`, and give the selection inside a shadow root as the document's, which a browser may give at the item's element | Text selected there may not be highlighted, and the keyboard's way from "Highlight" highlights it |

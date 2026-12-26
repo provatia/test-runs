@@ -38,15 +38,22 @@ export type NamedTestPart = NonNullable<
 >[number];
 
 /**
- * A response the kernel refused, and why.
+ * A response the kernel refused, and why, or one that was not sent, as the
+ * candidate had given another elsewhere since.
  */
 export interface Refusal {
   readonly item: ItemKey;
   readonly response: ResponseId;
-  /** The response, unless a state was sent alone. */
+  /**
+   * The response; `undefined` where a state was sent alone, or where the device
+   * no longer held it once the attempt had ended.
+   */
   readonly value: QtiValue | undefined;
-  /** The kernel's problem document, whose `detail` states the reason. */
-  readonly problem: Problem;
+  /**
+   * The kernel's problem document, whose `detail` states the reason;
+   * `undefined` for a response that was not sent.
+   */
+  readonly problem: Problem | undefined;
 }
 
 /**
@@ -221,7 +228,8 @@ export interface Snapshot {
   readonly hasRefused: boolean;
   /**
    * The responses the kernel refused that the candidate had not given again by
-   * then, in the order it refused them.
+   * then, and those that gave way to one given on another device or in another
+   * page since, in that order.
    */
   readonly refusals: readonly Refusal[];
   /**
@@ -252,10 +260,9 @@ export interface Snapshot {
    * status 401 is the kernel's refusal of the candidate session token, which a
    * new candidate session token from the launching client resolves. Any other
    * `ProblemError` is the kernel's refusal of the waiting request for the
-   * attempt's state, or of the item at the position it reported, after which
-   * the controller no longer follows the attempt, of the item on screen
-   * retrieved again before its asset URLs expire, or of the review of the
-   * completed attempt. An `UnexpectedResponseError` is an intermediary's
+   * attempt's state, after which the controller no longer follows the attempt,
+   * of the item at the candidate's position, or of the review of the completed
+   * attempt. An `UnexpectedResponseError` is an intermediary's
    * refusal of a save, as of a proxy that takes no upload of a file's size,
    * which stays held. An `UnreadableSavesError` reports saves on the device
    * that the store cannot read. Any other error is a failure of the store,

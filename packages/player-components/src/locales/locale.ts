@@ -22,9 +22,6 @@ export interface QuestionNumbers {
   readonly last: number;
 }
 
-/** A unit in which the player says how long the candidate waits. */
-export type TimeUnit = "minute" | "second";
-
 /**
  * The name of each support that has a `<provatia-support-toggle>` or a catalog
  * card, as a noun: that of the toggle, and of the note in which the item

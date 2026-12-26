@@ -651,7 +651,7 @@ test("a move that a minimum time holds back leaves the question on screen, told 
   await press(player, '[part="next"]');
   await expect
     .poll(() => textOf(player, '[role="status"] [data-notice="minimum-time"]'))
-    .toBe(STRINGS.notices.moveAfterMinimumTime(45, "second"));
+    .toBe(STRINGS.notices.moveAfterMinimumTime("45 seconds"));
   expect(noticesOf(player)).not.toContain(STRINGS.notices.held);
   await expectQuestion(player, "Which planet is known as the red planet?");
 });
@@ -679,7 +679,7 @@ test("a next part that a minimum time holds back keeps the candidate on the page
   await press(player, '[part="end-test-part"]');
   await expect
     .poll(() => textOf(player, '[role="status"] [data-notice="minimum-time"]'))
-    .toBe(STRINGS.notices.partAfterMinimumTime(45, "second"));
+    .toBe(STRINGS.notices.partAfterMinimumTime("45 seconds"));
   expect(page.checkVisibility()).toBe(true);
 });
 
@@ -751,7 +751,7 @@ test("an end that a minimum time holds back keeps the candidate on the page befo
   (await whenShown(page, '[part="end-test"]')).click();
   await expect
     .poll(() => textOf(player, '[role="status"] [data-notice="minimum-time"]'))
-    .toBe(STRINGS.notices.endAfterMinimumTime(20, "minute"));
+    .toBe(STRINGS.notices.endAfterMinimumTime("20 minutes"));
   expect(page.checkVisibility()).toBe(true);
   expect(findThroughShadowRoots(page, '[part="end-test"]')).toBeDefined();
   const client = await candidateClient(candidateSessionToken);
