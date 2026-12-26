@@ -465,6 +465,48 @@ async fn a_change_of_one_need_keeps_the_others() {
     }
 }
 
+/// platform/candidates#More languages than a change states
+#[tokio::test]
+async fn a_need_is_changed_beside_more_languages_than_a_change_states() {
+    let languages = [
+        "id", "en", "jv", "su", "ms", "ar", "zh", "ja", "ko", "fr", "de", "es", "pt", "it", "nl",
+        "ru", "hi", "bn", "ta", "th", "vi", "tl",
+    ];
+    let elements = languages
+        .map(|language| format!(r#"<language-of-interface xml:lang="{language}"/>"#))
+        .concat();
+    let document = format!(
+        r#"<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0">{elements}</access-for-all-pnp>"#
+    );
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    let created = instance
+        .post(
+            "/v1/candidate-records",
+            &session,
+            &json!({ "name": "Budi Santoso", "reference": "2027-0042", "pnp_document": document }),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
+    let path = format!(
+        "/v1/candidate-records/{}",
+        created["id"].as_str().expect("an identifier")
+    );
+
+    let changed = instance
+        .patch(
+            &path,
+            &session,
+            &json!({ "access_needs": { "breaks": true } }),
+        )
+        .await
+        .json_with(StatusCode::OK);
+
+    assert_eq!(
+        changed["access_needs"],
+        needs(json!({ "breaks": true, "interface_languages": languages }))
+    );
+}
+
 /// platform/candidates#Time of another kind
 #[tokio::test]
 async fn a_time_takes_the_member_of_its_kind_alone_and_another_kind_takes_its_place() {

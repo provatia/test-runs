@@ -66,7 +66,11 @@ export interface Shown {
   readonly then?: Step;
 }
 
-/** The states of a screen, by the names of their screenshots. */
+/**
+ * The states of a screen, by the names of their screenshots. The first is
+ * taken on a phone too, so it is one that shows what a phone lays out
+ * otherwise.
+ */
 type States = Readonly<Record<string, Shown>>;
 
 const press =
@@ -537,6 +541,7 @@ export function screens(
             not_started: 0,
             completed: 0,
             absent: 0,
+            still_to_come: 0,
             refused: 0,
             withdrawn: 0,
             examination_suspended: false,
@@ -1251,6 +1256,7 @@ export function screens(
       },
     },
     "/item-bank/:content/revision": {
+      "assembly, of a test": { at: `${AT.test}/revision` },
       "questions, exchanged": {
         at: `${AT.test}/revision`,
         answers: IMPORTED,
@@ -1359,7 +1365,6 @@ export function screens(
       },
       "passage, changed": { at: `${AT.passage}/revision` },
       "question set, changed": { at: `${AT.questionSet}/revision` },
-      "assembly, of a test": { at: `${AT.test}/revision` },
       "assembly, its settings": {
         at: `${AT.test}/revision`,
         answers: {

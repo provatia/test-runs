@@ -208,19 +208,17 @@ export const ENGLISH = {
     putInNewTest: "Put it in a new test",
     useInExamination: "Use it in an examination",
     export: "Export",
-    structure: "Parts and sections",
     testTimeLimit: "Time limit of the test",
     leastTime: (time: string) => `at least ${time}`,
-    noTimeLimit: "None of its own",
+    noTimeLimit: "None",
     partHeading: (number: number, part: string) =>
       `Part ${String(number)}: ${part}`,
     navigation: "How a candidate moves",
     timeLimit: "Time limit",
-    sectionsOf: (part: string) => `Sections of ${part}`,
     section: "Section",
-    within: "Within",
     presented: (presented: number, held: number) =>
-      `${String(presented)} of ${String(held)}, chosen at random`,
+      `${shown(presented)} of ${shown(held)}, chosen at random`,
+    atMost: (held: number) => `up to ${shown(held)}`,
     cannotRun:
       "Part of this was written for another system, and Provatia cannot run it. It is kept, and exported as it is, but it has no preview, and an examination with it cannot be published.",
     extensions: {

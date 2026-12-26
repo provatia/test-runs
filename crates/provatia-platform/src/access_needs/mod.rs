@@ -146,12 +146,14 @@ pub(crate) struct AccessNeeds {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) more_time: Option<MoreTime>,
-    /// Whether the candidate may take breaks.
+    /// Whether the candidate may take breaks, for as long as the
+    /// `break_minutes` of the examination allow.
     pub(crate) breaks: bool,
     /// The languages of the interface, as BCP 47 tags, the first the player
-    /// has being the one it shows.
+    /// has being the one it shows. A change states at most 20, and a PNP
+    /// document may name more.
     #[serde(serialize_with = "tags")]
-    #[schema(value_type = Vec<String>, max_items = 20)]
+    #[schema(value_type = Vec<String>)]
     pub(crate) interface_languages: Vec<Language>,
     /// The supports that are on from the start, none of them among those
     /// offered.

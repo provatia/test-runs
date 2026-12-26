@@ -27,7 +27,6 @@ import { changesWhole, coversWhole, type Reach } from "./reach.ts";
 import { hoursOf, reportOf, roomsOf } from "./rooms/rooms.ts";
 import { SharedNotice } from "./shared-items.tsx";
 import {
-  awaitsCodes,
   FOLLOWED_AFTER_MILLISECONDS,
   needsNobody,
   shownOpening,
@@ -90,7 +89,7 @@ function NextStep({
         ? step(words.codesReady(entries), "/access-codes", words.shareCodes)
         : null;
     case "running":
-      if (enters && awaitsCodes(examination)) {
+      if (enters && !examination.codes_used) {
         return step(
           words.codesUnused(entries),
           "/access-codes",
@@ -140,7 +139,7 @@ function NextStep({
 /** The most of the absent who are named. */
 const NAMED = 10;
 
-/** Who was absent from `examination`, and the way to enter them in another. */
+/** Who did not take `examination`, and the way to enter them in another. */
 function Absent({
   examination,
   me,
@@ -150,14 +149,18 @@ function Absent({
 }): ReactNode {
   const words = examinationsStrings.useStrings().absences;
   const list = new Intl.ListFormat(useLanguage());
-  const { id, entries_absent: count } = examination;
+  const { id, entries_not_taken: count } = examination;
   const reads = me.scopes.includes("candidates:read");
-  const { value } = useLoaded<ListPage<Entry>>(
+  const those = (state: Entry["state"]) =>
     reads
-      ? `/v1/examinations/${id}/entries?state=absent&limit=${String(NAMED)}`
-      : undefined,
-  );
-  const names = value?.data.map(nameOf) ?? [];
+      ? `/v1/examinations/${id}/entries?state=${state}&limit=${String(NAMED)}`
+      : undefined;
+  const { value: neverCame } = useLoaded<ListPage<Entry>>(those("absent"));
+  const { value: notAdmitted } = useLoaded<ListPage<Entry>>(those("refused"));
+  const names =
+    neverCame === undefined || notAdmitted === undefined
+      ? []
+      : [...neverCame.data, ...notAdmitted.data].slice(0, NAMED).map(nameOf);
   return (
     <div className="staff-step">
       <p className="staff-said">{words.count(count)}</p>
@@ -300,7 +303,7 @@ export function ExaminationScreen({
     closes_at: closes,
     deletes_at: deletesAt,
     entries,
-    entries_absent: absent,
+    entries_not_taken: absent,
     responses_to_mark: toMark = 0,
     cohort_scores: scores = [],
   } = value;

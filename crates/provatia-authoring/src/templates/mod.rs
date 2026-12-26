@@ -22,13 +22,7 @@ provatia_api::named_values! {
     /// What the tests of a group of templates are for, in the order they are
     /// offered.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum TemplateGroup(
-        "a group of templates",
-        "What a template's test is for: `civil_service`, the civil service and its colleges; \
-         `higher_education`, entry to university; `school`, the end of a school level; \
-         `school_subject`, one subject of it that a candidate chooses; `english`, \
-         `japanese_and_korean`, and `indonesian`, proficiency in a language."
-    ) {
+    pub enum TemplateGroup("a group of templates", "What a template's test is for.") {
         /// The civil service and its colleges.
         CivilService = "civil_service",
         /// Entry to university.

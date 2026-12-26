@@ -175,12 +175,11 @@ pub(crate) async fn enter(
     } else {
         load_last_completed(transaction, &locked).await?
     };
-    let terminated = last.as_ref().is_some_and(|last| last.terminated);
     // `specs/platform/results-release` "Result read before the close".
     let read_before_close = examination.settings.results_released == ResultsReleased::AtCompletion
         && results_readable(&locked, &examination)
         && !locked.open_attempt
-        && (terminated || locked.attempts >= i64::from(examination.settings.attempt_limit));
+        && attempts_left(&examination, &locked, last.as_ref()) == 0;
     let choosing = result_choice(last.as_ref(), &examination) == Some(ResultChoice::Open);
     let window = examination.settings.window_in(locked.room.as_deref());
     let waiting = examination.state == ExaminationState::Published
@@ -191,7 +190,7 @@ pub(crate) async fn enter(
         if examination.read_at < window.opens_at() {
             return Err(EntryError::NotOpen(window.opens_at(), locked.room));
         }
-        if terminated {
+        if last.is_some_and(|last| last.terminated) {
             return Err(EntryError::Terminated);
         }
         if locked.attempts >= i64::from(examination.settings.attempt_limit) {
@@ -238,10 +237,9 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum ResultChoice(
         "a state of a result's choice",
-        "Where the choice to keep or cancel the result of the entry's last completed attempt \
-         stands: open until its candidate chooses or the examination closes, which keeps it."
+        "Where the choice to keep or cancel the result of the entry's last completed attempt stands."
     ) {
-        /// The candidate may keep or cancel it.
+        /// The candidate may keep or cancel it until the examination closes.
         Open = "open",
         /// It is kept, by the candidate or by the close.
         Kept = "kept",
@@ -302,7 +300,8 @@ pub(crate) struct Followed {
     /// entry without one waits for its candidate to start it.
     pub(crate) attempt_open: bool,
     /// How the entry's last attempt ended, once the state is `completed`,
-    /// where it is known.
+    /// where it is known. An examination may be `closed` before that: a
+    /// page that waits for it asks on while `attempt_open` is true.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) attempt_end: Option<AttemptEnd>,
@@ -522,9 +521,23 @@ fn interface_languages(document: Option<&PnpDocument>) -> Vec<String> {
 }
 
 /// Whether `examination` admits `entry` to no new attempt.
-pub(crate) fn admission_closed(examination: &Examination, entry: &Entry) -> bool {
+fn admission_closed(examination: &Examination, entry: &Entry) -> bool {
     let window = examination.settings.window_in(entry.room.as_deref());
     examination.state == ExaminationState::Closed || window.closes_at() <= examination.read_at
+}
+
+/// How many attempts more `entry`, of `examination`, may start, whose last
+/// completed attempt is `last`: none once staff terminated that one
+/// (`specs/platform/admission` "No attempt after a termination").
+pub(crate) fn attempts_left(
+    examination: &Examination,
+    entry: &Entry,
+    last: Option<&AdmittedAttempt>,
+) -> i64 {
+    if admission_closed(examination, entry) || last.is_some_and(|last| last.terminated) {
+        return 0;
+    }
+    (i64::from(examination.settings.attempt_limit) - entry.attempts).max(0)
 }
 
 /// What the candidate reads of `entry`, of `examination`, with `token`,

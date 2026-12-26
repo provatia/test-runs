@@ -49,7 +49,7 @@ import {
   type ObservedRoom,
   useObservedRoom,
 } from "./observation.ts";
-import { StartCodePanel } from "./start-code.tsx";
+import { isUnreleased, StartCodePanel, useStartCode } from "./start-code.tsx";
 import { useUnitNames } from "./units.ts";
 import { WrittenDown } from "./written-down.tsx";
 
@@ -148,6 +148,8 @@ function Room({
     writing,
     on_break: onBreak,
     suspended: paused,
+    not_started: notStarted,
+    still_to_come: toCome,
     examination_suspended: isPaused,
   } = counts;
   const unitName = useUnitNames(examination, counts.timed_units.length > 1);
@@ -157,6 +159,12 @@ function Room({
   const needing = counts.waiting + (areAllPaused ? 0 : paused);
   const total = everyoneIn(counts);
   const needs = useMemo(() => [...suspended, ...waiting], [suspended, waiting]);
+  const asksForCode = isOpen && examination.start_code_minutes !== undefined;
+  const startCode = useStartCode(id, asksForCode);
+  const mayRelease = scopes.includes("coordination:write");
+  /** Whether nothing but the start code keeps those admitted from writing. */
+  const isCodeAwaited =
+    notStarted > 0 && needing === 0 && !isPaused && isUnreleased(startCode);
   /** Whether anybody waits, may be paused, or is paused, and the whole is. */
   const standing = [counts.waiting, pausable, paused, isPaused]
     .map(Boolean)
@@ -225,7 +233,6 @@ function Room({
     abilities.isIntervening && coversWhole(me, examination);
   const haveAllFinished =
     counts.completed > 0 && counts.completed + counts.withdrawn === total;
-  const [highlighted, rest] = words.needYou(needing);
   const longest = counts.longest_remaining_seconds ?? 0;
   // Who has no assignment here is shown nobody.
   const isUnassigned = isOpen && total === 0 && examination.entries > 0;
@@ -243,7 +250,46 @@ function Room({
     isOpen &&
     inView !== undefined &&
     Date.parse(hours.closes_at) <= Date.now() &&
-    needing + pausable + paused + counts.not_started === 0;
+    needing + pausable + paused + notStarted === 0;
+  /** Who needs the invigilator, or else who has not begun. */
+  const heading = (): ReactNode => {
+    if (!isOpen || isAwaited) {
+      return words.title;
+    }
+    if (isUnassigned) {
+      return words.nobodyYours;
+    }
+    const needed =
+      needing > 0
+        ? words.needYou(needing)
+        : isCodeAwaited && mayRelease
+          ? words.startCode.awaitedBy(notStarted)
+          : undefined;
+    if (needed !== undefined) {
+      const [highlighted, rest] = needed;
+      return (
+        <>
+          <Highlight>{highlighted}</Highlight> {rest}
+        </>
+      );
+    }
+    if (isCodeAwaited) {
+      return words.startCode.notReleased;
+    }
+    if (areAllPaused) {
+      return words.allPaused(paused);
+    }
+    if (isRoomOver || haveAllFinished) {
+      return words.allFinished;
+    }
+    if (isPaused) {
+      return words.wholePaused;
+    }
+    if (toCome > 0) {
+      return words.stillToCome(toCome);
+    }
+    return notStarted > 0 ? words.notStarted(notStarted) : words.allIsWell;
+  };
   const parent = { to: `/examinations/${id}`, title: examination.title };
   const choice =
     examination.rooms.length === 0 ? null : (
@@ -271,29 +317,7 @@ function Room({
   return (
     <Page
       title={words.title}
-      heading={
-        !isOpen || isAwaited ? (
-          words.title
-        ) : isUnassigned ? (
-          words.nobodyYours
-        ) : isRoomOver ? (
-          words.allFinished
-        ) : needing === 0 ? (
-          areAllPaused ? (
-            words.allPaused(paused)
-          ) : haveAllFinished ? (
-            words.allFinished
-          ) : isPaused ? (
-            words.wholePaused
-          ) : (
-            words.allIsWell
-          )
-        ) : (
-          <>
-            <Highlight>{highlighted}</Highlight> {rest}
-          </>
-        )
-      }
+      heading={heading()}
       parent={parent}
       lead={
         // That the room is over is said as it comes; the counts, which change
@@ -419,10 +443,12 @@ function Room({
           )}
         </Notice>
       ) : null}
-      {isOpen && examination.start_code_minutes !== undefined ? (
+      {asksForCode ? (
         <StartCodePanel
           id={id}
-          mayRelease={scopes.includes("coordination:write")}
+          read={startCode}
+          mayRelease={mayRelease}
+          isAwaited={isCodeAwaited}
         />
       ) : null}
       {isOpen ? (

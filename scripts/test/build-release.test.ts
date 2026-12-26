@@ -29,8 +29,7 @@ test("the archive of each npm package holds what its build writes", () => {
 /** What stands in for each command of a build, in shell. */
 const COMMANDS = {
   rustc: "echo host",
-  cargo: `[ "$1" = build ] || { echo 'a v1.2.3 (/a)|Apache-2.0'; exit; }
-mkdir -p target/release
+  cargo: `mkdir -p target/release
 for name in kernel lti-tool platform; do echo >"target/release/provatia-$name"; done`,
   docker: `[ "$1" = buildx ] || { echo linux/amd64; exit; }
 for word; do case $word in type=oci,dest=*) echo >"\${word#*dest=}" ;; esac; done`,
@@ -55,7 +54,7 @@ function repository(commands: Partial<typeof COMMANDS>): string {
     "deny.toml": '"host"\n',
     LICENSE: "",
     "packages/a/package.json": '{ "version": "1.2.3" }\n',
-    "scripts/crate-notices.sh": "",
+    "scripts/executable-notices.sh": `mkdir -p "$2" && echo >"$2/$1.cdx.json"\n`,
     ...Object.fromEntries(
       Object.entries({ ...COMMANDS, ...commands }).map(([name, script]) => [
         `commands/${name}`,

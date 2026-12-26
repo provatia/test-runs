@@ -3,21 +3,12 @@
 
 use std::fmt::Display;
 
-use time::Duration;
-
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
 use crate::api::problem::ApiError;
-use crate::database::read_time;
 use crate::records::{self, AuditRecord};
 use crate::state::ApiState;
-
-/// How long a record stands for each answer with the same version to its
-/// actor: a page asks for a question twice, and a marker takes many responses
-/// to one. Of two answers at the same moment neither sees the record of the
-/// other, and each leaves its own.
-const STANDS_FOR: Duration = Duration::HOUR;
 
 /// The record of a reading of version `version` of `content`.
 pub(super) fn record_of(content: &impl Display, version: u32) -> AuditRecord {
@@ -44,9 +35,8 @@ pub(crate) async fn record(
         actor,
         Access::Scope(scope),
         async |transaction| {
-            let since = read_time(&mut *transaction).await? - STANDS_FOR;
-            let stands = records::is_recorded_since(transaction, actor, &record, since).await?;
-            Ok(Changed::recorded_if(!stands, (), record))
+            let is_recorded = records::is_recorded_already(transaction, actor, &record).await?;
+            Ok(Changed::recorded_if(!is_recorded, (), record))
         },
     )
     .await
