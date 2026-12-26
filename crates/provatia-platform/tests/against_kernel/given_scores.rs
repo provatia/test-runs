@@ -8,12 +8,12 @@ use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::instance::{Answer, Instance, SendChecked};
+use crate::instance::{Answer, Instance};
 use crate::release_at_completion::{answer, read_results, started};
 use crate::support::{
     Published, Unserved, end, examination_of, examination_with_entries, import_package,
-    open_window, organization_of, publish, second_stage_package, signed_in, the_attempt, within,
-    work_due,
+    open_window, organization_of, publish, second_stage_package, send_lacking_scores, signed_in,
+    the_attempt, within, work_due,
 };
 
 /// An examination of a second stage with one entry, conducted by an
@@ -41,18 +41,18 @@ async fn taken(published: &Published) -> String {
     entry_token
 }
 
-/// The answer to `session` giving the entry at `entry` the score `outcome`,
-/// as `given` states it.
+/// The answer to `session` giving the entry at `entry`, as it is read now, the
+/// score `outcome`, as `given` states it.
 pub(crate) async fn give(
     instance: &Instance,
     session: &str,
     (entry, outcome): (&str, &str),
     given: Value,
 ) -> Answer {
+    let tag = instance.tag_of(entry, session).await;
+    let path = format!("{entry}/outcomes/{outcome}");
     instance
-        .with_session(Method::PUT, &format!("{entry}/outcomes/{outcome}"), session)
-        .json(&given)
-        .send_checked()
+        .replace_score((Method::PUT, &path), session, tag.as_deref(), &given)
         .await
 }
 
@@ -165,6 +165,64 @@ async fn a_score_given_after_the_test_completes_the_result_and_another_with_its_
     assert_eq!(told["engine_outcomes"], json!([]));
 }
 
+/// platform/results#Two people give an entry one score
+/// platform/results#Score of a program that has not read the entry
+/// platform/results#Score sent again after a lost answer
+#[tokio::test]
+async fn a_score_given_on_an_entry_read_before_another_gave_it_one_is_refused() {
+    let (instance, rina, _) = signed_in(&[Role::Administrator]).await;
+    let examination = examination_with_entries(
+        &instance,
+        &rina,
+        (&second_stage_package(), 1),
+        &open_window(),
+    )
+    .await;
+    let organization = organization_of(&instance).await;
+    let budi = instance
+        .staff_session(organization, "budi@example.org", &[Role::Administrator])
+        .await;
+    let entries = format!("/v1/examinations/{examination}/entries");
+    let listed = instance.read(&entries, &rina).await;
+    let entry = format!(
+        "{entries}/{}",
+        listed["data"][0]["id"].as_str().expect("an entry")
+    );
+    let path = format!("{entry}/outcomes/SKD");
+    let send = async |session: &str, tag: Option<&str>, value: u16| {
+        let request = (Method::PUT, path.as_str());
+        let answer = instance
+            .replace_score(request, session, tag, &json!({ "value": value }))
+            .await;
+        let problem = answer.json::<Value>()["code"].clone();
+        let held = instance.read(&entry, session).await["outcomes"]["SKD"].clone();
+        (answer.status().as_u16(), problem, held)
+    };
+    assert_eq!(
+        send(&rina, Some("*"), 350).await,
+        (200, Value::Null, json!(350.0))
+    );
+
+    let read = instance.tag_of(&entry, &rina).await;
+    let first = send(&rina, read.as_deref(), 450).await;
+    let second = send(&budi, read.as_deref(), 355).await;
+    let again = send(&rina, read.as_deref(), 450).await;
+    let without = send(&budi, None, 398).await;
+    let whatever = send(&budi, Some("*"), 398).await;
+
+    assert_eq!(first, (200, Value::Null, json!(450.0)));
+    assert_eq!(second, (412, json!("precondition_failed"), json!(450.0)));
+    assert_eq!(again, (200, Value::Null, json!(450.0)));
+    assert_eq!(without, (428, json!("precondition_required"), json!(450.0)));
+    assert_eq!(whatever, (200, Value::Null, json!(398.0)));
+    let given: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM audit_records WHERE action = 'outcome.supply'")
+            .fetch_one(&instance.database.pool)
+            .await
+            .expect("the audit trail");
+    assert_eq!(given, 3);
+}
+
 /// platform/entries#Corrected list after the release
 #[tokio::test]
 async fn a_list_corrects_a_released_result_for_its_one_reason() {
@@ -232,6 +290,32 @@ async fn a_score_given_while_the_kernel_is_gone_completes_the_result_once_it_ans
         .await
         .expect("the score is due");
     work_due(&published.instance, "given_scores").await;
+    within(Duration::from_secs(60), async || {
+        result(&published).await == ("final".to_owned(), Some(28.455))
+    })
+    .await;
+}
+
+/// The entry holds the score as sent, which a kernel restored alone to before
+/// it took it lacks.
+#[tokio::test]
+async fn a_score_from_elsewhere_that_a_kernel_restored_alone_lacks_is_sent_again() {
+    let proxy = RecordingProxy::start().await;
+    let published = second_stage(proxy.url().as_str()).await;
+    taken(&published).await;
+    // The instance keeps what the test needs.
+    published.read().await;
+    proxy.stop_after("/never", 0);
+    let given = give_skd(&published, json!({ "value": 350 })).await;
+    proxy.restart();
+    assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
+    sqlx::query("UPDATE entries SET outcomes_due_at = NULL")
+        .execute(&published.instance.database.pool)
+        .await
+        .expect("the platform takes the score for sent");
+
+    send_lacking_scores(&published.instance).await;
+
     within(Duration::from_secs(60), async || {
         result(&published).await == ("final".to_owned(), Some(28.455))
     })
