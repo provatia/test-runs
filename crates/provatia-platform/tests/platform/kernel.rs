@@ -15,6 +15,7 @@ use axum::routing::{any, delete, get, post};
 use axum::{Json, Router};
 use futures_util::{Stream, StreamExt, stream};
 use provatia_kernel_client::{ApiCredential, AttemptId, Client, DeliveryId, KernelUrl};
+use provatia_kernel_testing::answer;
 use provatia_platform::access::Role;
 use provatia_platform::admission;
 use provatia_platform::content::deletion;
@@ -138,15 +139,13 @@ async fn an_entry_keeps_the_attempt_the_kernel_started_last() {
 
 /// [`ATTEMPT`] as the kernel answers it, in `state`.
 fn attempt_in(state: &str) -> Value {
-    json!({
-        "id": ATTEMPT,
-        "candidate": "1",
-        "state": state,
-        "created_at": "2027-01-11T08:00:00Z",
-        "items_presented": 1,
-        "items_responded": 0,
-        "remaining_times": [],
-    })
+    answer(
+        "Attempt",
+        json!({
+            "id": ATTEMPT, "candidate": "1", "state": state, "items_presented": 1,
+            "created_at": "2027-01-11T08:00:00Z",
+        }),
+    )
 }
 
 /// The problem code of `answer`, a refusal.
@@ -261,20 +260,19 @@ async fn an_admission_while_the_kernel_accepts_no_connection_is_made_and_its_sta
 /// examination and of the attempt, and their export, from a kernel that says
 /// it cut short `sections`.
 async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
-    let result = json!({
-        "attempt": ATTEMPT, "delivery": DELIVERY, "scored_test_version": 1, "status": "final",
-        "revision": 1,
-        "reason": "completion", "revised_at": "2027-01-11T09:00:00Z",
-        "completed_at": "2027-01-11T09:00:00Z", "test_outcomes": {}, "awaiting_scores": [],
-        "items": [], "sections_cut_short": sections,
-    });
+    let result = answer(
+        "AttemptResult",
+        json!({
+            "attempt": ATTEMPT, "delivery": DELIVERY, "status": "final",
+            "revised_at": "2027-01-11T09:00:00Z", "completed_at": "2027-01-11T09:00:00Z",
+            "items": [], "sections_cut_short": sections,
+        }),
+    );
     let listed = json!({ "data": [&result], "next_cursor": null });
-    let description = json!({
-        "title": "Adaptive", "qti_identifier": "adaptive", "path": "test.xml",
-        "root": "rot_01m92px12qfcma3avvey6jgs5a", "interactions": [], "context_variables": [],
-        "adaptive_sections": [{ "identifier": "S1" }],
-        "features": [], "items": [], "vendor_extensions": [], "outcomes": [], "plays_sound": false,
-    });
+    let description = answer(
+        "ContentDescription",
+        json!({ "title": "Adaptive", "adaptive_sections": [{ "identifier": "S1" }] }),
+    );
     let answered = |body: Value| get(async move || Json(body));
     let app = Router::new()
         .route(
@@ -563,29 +561,18 @@ async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waitin
 async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
     let revoked = delete(async || StatusCode::NO_CONTENT);
     let result = async || {
-        Json(json!({
-            "attempt": ATTEMPT,
-            "delivery": DELIVERY,
-            "scored_test_version": 1,
-            "status": "pending_external_scoring",
-            "revision": 1,
-            "reason": "completion",
-            "revised_at": "2027-01-11T09:00:00Z",
-            "completed_at": "2027-01-11T09:00:00Z",
-            "test_outcomes": {},
-            "items": [{
-                "key": "ESSAY",
-                "item": ITEM,
-                "delivered_version": 1,
-                "scored_version": 1,
-                "outcomes": {},
-                "awaiting_scores": ["SCORE"],
-                "unsettled_outcomes": ["SCORE"],
-                "responses": { "RESPONSE": { "base": { "string": "x".repeat(4 * 1024 * 1024) } } },
-                "comment": null,
-                "duration": 42.5,
-            }],
-        }))
+        let essay = json!({
+            "key": "ESSAY", "item": ITEM,
+            "awaiting_scores": ["SCORE"], "unsettled_outcomes": ["SCORE"],
+            "responses": { "RESPONSE": { "base": { "string": "x".repeat(4 * 1024 * 1024) } } },
+        });
+        Json(answer(
+            "AttemptResult",
+            json!({
+                "attempt": ATTEMPT, "delivery": DELIVERY, "revised_at": "2027-01-11T09:00:00Z",
+                "completed_at": "2027-01-11T09:00:00Z", "items": [essay],
+            }),
+        ))
     };
     let description = async || {
         let outcome = |identifier: String, scorer: Option<&str>| {
@@ -594,12 +581,10 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
         };
         let mut outcomes = vec![outcome("SCORE".to_owned(), Some("human"))];
         outcomes.extend((0..15_000).map(|number| outcome(format!("PART_{number}"), None)));
-        Json(json!({
-            "title": "Red planet, essay", "qti_identifier": "essay", "path": "essay.xml",
-            "root": "rot_01m92px12qfcma3avvey6jgs5a", "interactions": [], "context_variables": [], "adaptive_sections": [],
-            "features": [], "items": [], "vendor_extensions": [], "plays_sound": false,
-            "outcomes": outcomes,
-        }))
+        Json(answer(
+            "ContentDescription",
+            json!({ "title": "Red planet, essay", "outcomes": outcomes }),
+        ))
     };
     let app = Router::new()
         .route(
@@ -700,15 +685,10 @@ async fn work_due_ends_with_the_first_resource_once_the_kernel_is_out_of_reach()
 #[tokio::test]
 async fn a_deletion_of_content_the_kernel_refuses_is_not_kept() {
     let item = "itm_00000000000000000000000001";
-    let held = json!({
-        "id": item,
-        "qti_identifier": "q1",
-        "title": "Moons",
-        "version": 1,
-        "root": "rot_00000000000000000000000001",
-        "path": "items/q1.xml",
-        "created_at": "2026-12-05T09:05:37Z",
-    });
+    let held = answer(
+        "ContentObject",
+        json!({ "id": item, "kind": "item", "title": "Moons" }),
+    );
     let content =
         get(async || Json(held)).delete(async || refusal(StatusCode::FORBIDDEN, "missing_scope"));
     let app = Router::new()

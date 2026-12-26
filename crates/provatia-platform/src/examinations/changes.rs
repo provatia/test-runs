@@ -18,8 +18,7 @@ use axum::extract::State;
 use provatia_api::{InvalidField, MergePatch, RequestError, json_pointer, member};
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
-    ANY_TAG, Client, Delivery, DeliveryEnd, DeliveryId, ProblemCode, SafeExamBrowserKeys,
-    UpdateDelivery,
+    ANY_TAG, Client, Delivery, DeliveryId, ProblemCode, UpdateDelivery, UpdateSafeExamBrowser,
 };
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
@@ -57,7 +56,7 @@ use crate::content::deletion;
 use crate::content::test_templates::made_tests;
 use crate::database::organization_transaction;
 use crate::id::{ExaminationId, KernelRequestId, OrganizationId, TestId};
-use crate::kernel::{Tenant, TenantError};
+use crate::kernel::{Tenant, TenantError, unless_empty};
 use crate::marking::settings::{self, SettingsChange, SettingsError};
 use crate::queue::Kind;
 use crate::records::event_type::EventType;
@@ -111,7 +110,7 @@ pub(crate) struct ExaminationChange {
     /// no earlier than `closes_at`, or `null` for no end, of a draft or a
     /// published examination.
     #[schema(value_type = Option<String>, format = DateTime)]
-    pub(crate) ends_at: Option<DeliveryEnd>,
+    pub(crate) ends_at: Option<member::Change<OffsetDateTime>>,
     /// The attempts each entry may make, from 1 to 10, of a draft.
     #[schema(minimum = 1, maximum = 10, nullable = false)]
     pub(crate) attempt_limit: Option<i32>,
@@ -256,9 +255,7 @@ impl ExaminationChange {
             test_version: members.optional("test_version", member::positive_integer),
             opens_at: members.optional("opens_at", member::rfc3339_time),
             closes_at: members.optional("closes_at", member::rfc3339_time),
-            ends_at: members
-                .optional("ends_at", member::removable(member::rfc3339_time))
-                .map(|ends_at| end(ends_at.into_value())),
+            ends_at: members.optional("ends_at", member::removable(member::rfc3339_time)),
             attempt_limit: members.optional("attempt_limit", attempt_limit),
             marking: settings::read_change(&mut members),
             candidates_read: members.optional("candidates_read", member::enumerated),
@@ -340,8 +337,7 @@ impl ExaminationSettings {
             change.opens_at.unwrap_or(self.window.opens_at()),
             change.closes_at.unwrap_or(self.window.closes_at()),
             match change.ends_at {
-                Some(DeliveryEnd::At(ends_at)) => Some(ends_at),
-                Some(DeliveryEnd::Removed) => None,
+                Some(ends_at) => ends_at.into_value(),
                 None => self.window.ends_at(),
             },
         )?;
@@ -461,7 +457,7 @@ async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantEr
         };
         if read.settings.changed_by(&change).is_err() {
             let update = UpdateDelivery {
-                ends_at: Some(end(read.settings.window.ends_at())),
+                ends_at: Some(read.settings.window.ends_at()),
                 ..UpdateDelivery::default()
             };
             client
@@ -516,12 +512,9 @@ fn scheduled(delivery: &Delivery) -> Vec<ScheduledPart> {
         .collect()
 }
 
-/// The end `ends_at` states, as a change of a delivery gives it.
-const fn end(ends_at: Option<OffsetDateTime>) -> DeliveryEnd {
-    match ends_at {
-        Some(ends_at) => DeliveryEnd::At(ends_at),
-        None => DeliveryEnd::Removed,
-    }
+/// The end `ends_at` states, as a change gives it.
+fn end(ends_at: Option<OffsetDateTime>) -> member::Change<OffsetDateTime> {
+    ends_at.map_or(member::Change::Removed, member::Change::To)
 }
 
 #[utoipa::path(
@@ -786,24 +779,18 @@ async fn update_delivery(
     examination: &Examination,
     change: &ExaminationChange,
 ) -> Result<(), provatia_kernel_client::RequestError> {
-    let schedule: Vec<_> = change
-        .part_schedule
-        .iter()
-        .flatten()
-        .map(ScheduledPart::delivered)
-        .collect();
-    let keys = change
-        .browser_exam_keys
-        .as_ref()
-        .zip(examination.config_key.as_ref())
-        .map(|(keys, config_key)| SafeExamBrowserKeys {
-            config_key: config_key.clone(),
-            browser_exam_keys: keys.clone(),
-        });
+    let schedule = change.part_schedule.iter().flatten();
     let update = UpdateDelivery {
-        ends_at: change.ends_at,
-        part_schedule: (!schedule.is_empty()).then_some(schedule.as_slice()),
-        safe_exam_browser: keys.as_ref(),
+        ends_at: change.ends_at.map(member::Change::into_value),
+        part_schedule: unless_empty(schedule.map(ScheduledPart::delivered)),
+        safe_exam_browser: examination
+            .config_key
+            .as_ref()
+            .and(change.browser_exam_keys.clone())
+            .map(|keys| UpdateSafeExamBrowser {
+                browser_exam_keys: Some(keys),
+                ..UpdateSafeExamBrowser::default()
+            }),
         ..UpdateDelivery::default()
     };
     client

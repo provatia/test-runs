@@ -26,7 +26,7 @@ pub(crate) mod topics;
 
 use std::str::FromStr;
 
-use provatia_kernel_client::{Client, ContentQuery, ResourceId};
+use provatia_kernel_client::{Client, ContentId, ContentQuery};
 
 use crate::api::kernel;
 use crate::api::problem::ApiError;
@@ -49,7 +49,7 @@ provatia_api::named_values! {
 impl ContentKind {
     /// The kind of the content object `content`, which the prefix of its
     /// identifier names, or `None` for an identifier of none.
-    pub(crate) fn of(content: &ResourceId) -> Option<Self> {
+    pub(crate) fn of(content: &ContentId) -> Option<Self> {
         match content.as_str().split_once('_')?.0 {
             "itm" => Some(Self::Item),
             "tst" => Some(Self::Test),
@@ -69,15 +69,13 @@ impl ContentKind {
         }
     }
 
-    /// The kind the kernel's client names `kind`, or `None` for one a later
-    /// kernel added.
-    pub(crate) const fn of_kernel(kind: provatia_kernel_client::ContentKind) -> Option<Self> {
+    /// The kind the kernel's client names `kind`.
+    pub(crate) const fn of_kernel(kind: provatia_kernel_client::ContentKind) -> Self {
         match kind {
-            provatia_kernel_client::ContentKind::Item => Some(Self::Item),
-            provatia_kernel_client::ContentKind::Test => Some(Self::Test),
-            provatia_kernel_client::ContentKind::Section => Some(Self::Section),
-            provatia_kernel_client::ContentKind::Stimulus => Some(Self::Stimulus),
-            _ => None,
+            provatia_kernel_client::ContentKind::Item => Self::Item,
+            provatia_kernel_client::ContentKind::Test => Self::Test,
+            provatia_kernel_client::ContentKind::Section => Self::Section,
+            provatia_kernel_client::ContentKind::Stimulus => Self::Stimulus,
         }
     }
 }

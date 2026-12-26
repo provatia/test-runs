@@ -349,7 +349,7 @@ The player keeps what a page reload or a lost connection needs in a [store of it
 
 ## Description
 
-`GET /v1/openapi.json` serves, without authentication, the OpenAPI 3.1 description of the API, committed as [`openapi.json`](openapi.json). The router and the description are built from one list of handlers, so an endpoint is served exactly when it is described; [Generated files](../testing.md#generated-files) gives the command that regenerates the committed copy.
+`GET /v1/openapi.json` serves, without authentication, the OpenAPI 3.1 description of the API, committed as [`openapi.json`](openapi.json). The router and the description are built from one list of handlers, so an endpoint is served exactly when it is described; [Generated files](../testing.md#generated-files) gives the command that regenerates the committed copy. The types of `@provatia/kernel-client` and of the Rust crate `provatia-kernel-client` are generated from it when they are built.
 
 | Construct | Description |
 |---|---|

@@ -11,7 +11,7 @@ use axum::extract::{Query, State};
 use provatia_api::{Members, Page, PageQuery, member};
 use provatia_authoring::questions::texts::Text;
 use provatia_authoring::templates::{self, TemplateId};
-use provatia_kernel_client::{Client, Cursor, ProblemCode, ResourceId, TestQuery};
+use provatia_kernel_client::{Client, ContentId, Cursor, ProblemCode, TestQuery};
 use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -198,7 +198,7 @@ async fn read(
 ) -> Result<Test, ApiError> {
     let not_found = || ApiError::not_found(format!("no test is {test}"));
     let held = client
-        .get_content(&ResourceId::from(test.to_string()))
+        .get_content(&ContentId::from(test.to_string()))
         .await
         .map_err(|error| match error.problem() {
             Some(problem) if problem.code == ProblemCode::NotFound => not_found(),

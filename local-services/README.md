@@ -42,6 +42,8 @@ flowchart LR
 
 PostgreSQL does not wait for the disk (`fsync=off`), since each test creates and drops a database, and each drop would wait until all the tests' writes had reached it. A crash of the host may therefore lose every local database: nothing kept there may be the only copy, and no installation may copy the setting. After such a crash, recreate them with `down --volumes`.
 
+It hashes a password in one round (`scram_iterations=1`) in place of 4,096, which a client repeats at each connection. In a build without optimisation these took 0.08 of the 0.09 seconds of a processor that a command of the kernel used, and 11 of the 59 that 34 tests of the LTI tool did. No installation may copy this setting either: the rounds slow down whoever guesses a password from a stolen hash.
+
 PostgreSQL keeps the last hour of its log.
 
 ## Edited migrations

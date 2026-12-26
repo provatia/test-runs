@@ -2,12 +2,13 @@
 //! before the release, and then what the examination lets its candidates
 //! read, the score alone or with a review of their attempts.
 
-use provatia_kernel_client::{AttemptId, OutcomeScore, QtiValue, SupplyScores};
+use provatia_kernel_client::AttemptId;
 use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::Answer;
+use crate::result_of_attempt::score;
 use crate::support::{
     Published, SUBJECTS_TAKEN, chosen_subjects, end, examination_package, section_scores,
     taken_attempt, three_final,
@@ -136,23 +137,7 @@ async fn a_released_candidate_reads_the_title_the_completion_and_the_score_of_it
     );
 
     let attempt = AttemptId::from(text(result, "attempt").to_owned());
-    published
-        .kernel
-        .supply_external_scores(
-            &attempt,
-            &SupplyScores {
-                scorer: "stf_01m9tjr2q8e4yv5s0w7n3xkc6b",
-                explanation: None,
-                scores: &[OutcomeScore {
-                    key: Some("ESSAY"),
-                    outcome: "SCORE",
-                    value: &QtiValue(json!({ "base": { "float": 5.0 } })),
-                }],
-            },
-            "correction",
-        )
-        .await
-        .expect("the kernel takes the corrected score");
+    score(&published, &attempt, "ESSAY", 5.0).await;
     let corrected = results(&published, &token).await;
     assert_eq!(
         corrected["results"][0]["outcomes"][0]["value"],
