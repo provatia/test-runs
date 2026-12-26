@@ -57,6 +57,12 @@ impl Repeats {
     }
 }
 
+/// Whether `request` has the effect of one when it is sent again, as its
+/// method (RFC 9110, section 9.2.2) or its `Idempotency-Key` says.
+pub(super) fn is_idempotent(request: &Request) -> bool {
+    request.method().is_idempotent() || request.headers().contains_key(IDEMPOTENCY_KEY)
+}
+
 /// The time the `Retry-After` of `response` asks the client to wait, in the
 /// seconds that the kernel writes; none when it holds no such number.
 fn retry_after(response: &Response) -> Duration {
@@ -65,12 +71,6 @@ fn retry_after(response: &Response) -> Duration {
         .get(RETRY_AFTER)
         .and_then(|value| value.to_str().ok()?.parse().ok())
         .map_or(Duration::ZERO, Duration::from_secs)
-}
-
-/// Whether `request` has the effect of one when it is sent again, as its
-/// method (RFC 9110, section 9.2.2) or its `Idempotency-Key` says.
-pub(super) fn is_idempotent(request: &Request) -> bool {
-    request.method().is_idempotent() || request.headers().contains_key(IDEMPOTENCY_KEY)
 }
 
 /// A number drawn from 0 to below 1.

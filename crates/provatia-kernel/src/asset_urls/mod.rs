@@ -10,6 +10,7 @@
 pub mod grant;
 mod range;
 
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 use axum::Extension;
@@ -233,6 +234,25 @@ pub(crate) fn root_url(signed_grant: &str, root: RootId) -> String {
     format!("/v1/assets/{signed_grant}/{root}/")
 }
 
+/// The URL of the asset at `path` below `root_url`, the URL of its root. Each
+/// octet of the path but those of `/` and of the unreserved characters is
+/// percent-encoded (RFC 3986, section 2.3): a file's name may hold a `#`, a
+/// `?`, or a `%`, which a URL reads otherwise, and a space or a comma, which
+/// may end a URL in a `srcset`.
+#[must_use]
+pub(crate) fn url(root_url: &str, path: &str) -> String {
+    let mut url = root_url.to_owned();
+    for octet in path.bytes() {
+        if octet.is_ascii_alphanumeric() || b"/-._~".contains(&octet) {
+            url.push(char::from(octet));
+        } else {
+            // Writing to a string never fails.
+            let _ = write!(url, "%{octet:02X}");
+        }
+    }
+    url
+}
+
 /// The asset key of `tenant`, whose data `database` holds, as the
 /// instance keeps it.
 async fn asset_key(
@@ -265,7 +285,7 @@ async fn load_delivered(
         "SELECT (SELECT state FROM tenants) AS tenant_state,
                 a.digest, a.object_id, a.media_type, a.size, d.test_id, d.test_version
          FROM assets a CROSS JOIN deliveries d
-         WHERE a.root_id = $2 AND a.path = $3 AND d.delivery_id = $1 AND d.removal IS NULL",
+         WHERE a.root_id = $2 AND a.path = $3 AND d.delivery_id = $1 AND d.removal_job IS NULL",
     )
     .bind(delivery.uuid())
     .bind(root.uuid())

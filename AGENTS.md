@@ -8,8 +8,9 @@ What an AI agent needs in this repository beyond [CONTRIBUTING.md](CONTRIBUTING.
 |---|---|---|---|
 | QTI reading, scoring, or packages | `crates/provatia-qti*` | `specs/qti/` | The README of the crate, `conformance/README.md` |
 | What every service does as a process, and what both APIs promise | `crates/provatia-service`, `crates/provatia-api` | `specs/services/` | The README of the crate |
-| The kernel | `crates/provatia-kernel` | `specs/kernel/` | `docs/kernel.md`, `docs/kernel-api/` |
+| The kernel, and its clients in Rust and in TypeScript | `crates/provatia-kernel`, `crates/provatia-kernel-client`, `packages/kernel-client` | `specs/kernel/` | `docs/kernel.md`, `docs/kernel-api/` |
 | What a candidate sees and answers | `packages/player-components`, `packages/attempt-controller`, `packages/player` | `specs/player/` | `docs/player.md` |
+| How every interface looks | `packages/tokens` | `specs/player/design-system` | `docs/interface-design.md` |
 | The LTI tool | `crates/provatia-lti*` | `specs/lti/` | `docs/lti-tool.md` |
 | The assessment platform and its interfaces | `crates/provatia-platform`, `crates/provatia-authoring`, `packages/platform-client`, `packages/staff-interface`, `packages/candidate-interface` | The specs of `platform/` | `docs/platform.md`, `docs/platform-api/` |
 | What an operator installs, configures, and does | `crates/provatia-service`, `installation/`, `Dockerfile` | `specs/services/` | `docs/installing.md`, `docs/operating.md` |

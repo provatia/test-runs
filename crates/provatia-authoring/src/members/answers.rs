@@ -211,27 +211,25 @@ pub(super) fn typed_answer<E: From<RequestError>>(members: &mut Members<E>) -> O
                 member::line(value, MAX_ACCEPTED_CHARACTERS).map(|text| evenly_spaced(&text))
             };
             let texts = accepted(members, text, |text| case_folded(text));
-            texts.map(in_both_forms).map(Accepted::Text)
+            texts.map(with_typed_forms).map(Accepted::Text)
         }
         None => members.optional("accepted", |_| Ok(())).and(None),
     }
 }
 
-/// `texts`, and after them the other form of each that holds an apostrophe,
-/// unless they have it, up to as many as may be accepted: a word processor
-/// writes a curly one, and a candidate's keyboard types a straight one.
-fn in_both_forms(mut texts: Vec<String>) -> Vec<String> {
-    const CURLY: [char; 2] = ['‘', '’'];
+/// `texts`, and after them each as a keyboard types its apostrophes, straight
+/// or curly, and its dashes, unless they have it, up to as many as may be
+/// accepted. A word processor writes others.
+fn with_typed_forms(mut texts: Vec<String>) -> Vec<String> {
+    const DASHES: [char; 5] = ['\u{2010}', '\u{2011}', '–', '—', '−'];
     for index in 0..texts.len() {
-        let straight = texts[index].replace(CURLY, "'");
+        let straight = texts[index].replace(['‘', '’'], "'").replace(DASHES, "-");
         let curly = straight.replace('\'', "’");
-        let reads_same =
-            |text: &String| case_folded(&text.replace(CURLY, "'")) == case_folded(&straight);
-        let mut same = texts.iter().filter(|text| reads_same(text));
-        let has_curly = same.clone().any(|text| !text.contains('\''));
-        let has_straight = same.any(|text| !text.contains(CURLY));
-        texts.extend((!has_straight).then_some(straight));
-        texts.extend((!has_curly).then_some(curly));
+        for typed in [straight, curly] {
+            if !(texts.iter()).any(|text| case_folded(text) == case_folded(&typed)) {
+                texts.push(typed);
+            }
+        }
     }
     texts.truncate(MAX_ANSWERS);
     texts

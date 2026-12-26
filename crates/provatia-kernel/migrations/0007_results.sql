@@ -34,7 +34,8 @@ CREATE TABLE result_revisions (
     revision   integer     NOT NULL CHECK (revision > 0),
     -- Why the revision was made.
     reason     text        NOT NULL
-               CHECK (reason IN ('completion', 'external_score', 'external_score_corrected', 'rescored')),
+               CHECK (reason IN
+                      ('completion', 'external_score', 'external_score_corrected', 'rescored')),
     -- The result's status as of the revision.
     status     text        NOT NULL CHECK (status IN ('pending_external_scoring', 'final')),
     -- The content in its stored form, `src/attempts/result/stored.rs`, which
