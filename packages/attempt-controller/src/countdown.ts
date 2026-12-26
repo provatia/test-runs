@@ -67,6 +67,25 @@ export class Countdown {
   }
 
   /**
+   * The seconds until the first timer or the delivery's end reaches zero now,
+   * `Infinity` while the kernel reports neither.
+   */
+  get secondsLeft(): number {
+    return Math.min(
+      ...this.timers.map(({ seconds }) => seconds),
+      this.untilDeliveryEnd ?? Infinity,
+    );
+  }
+
+  /**
+   * The seconds until the next of the times that count now reaches zero,
+   * `Infinity` while none counts.
+   */
+  get untilNextZero(): number {
+    return Math.min(...this.#counting);
+  }
+
+  /**
    * The seconds until the awaited test part opens now, not below zero, or
    * `undefined` while the kernel reports none.
    */
@@ -141,6 +160,16 @@ export class Countdown {
     return (performance.now() - this.#reportedAt) / 1000;
   }
 
+  /** The seconds left now of each time above zero that counts. */
+  get #counting(): readonly number[] {
+    return [
+      ...(this.#isRunning ? this.timers.map(({ seconds }) => seconds) : []),
+      this.untilDeliveryEnd ?? 0,
+      this.untilOpening ?? 0,
+      (this.#isOnBreak ? this.leftForBreaks : 0) ?? 0,
+    ].filter((seconds) => seconds > 0);
+  }
+
   /**
    * Schedules the next call of the listener for when the first time above
    * zero that counts reaches a whole second.
@@ -148,15 +177,7 @@ export class Countdown {
   #schedule(): void {
     clearTimeout(this.#tick);
     this.#tick = undefined;
-    if (this.#isStopped) {
-      return;
-    }
-    const counting = [
-      ...(this.#isRunning ? this.timers.map(({ seconds }) => seconds) : []),
-      this.untilDeliveryEnd ?? 0,
-      this.untilOpening ?? 0,
-      (this.#isOnBreak ? this.leftForBreaks : 0) ?? 0,
-    ].filter((seconds) => seconds > 0);
+    const counting = this.#isStopped ? [] : this.#counting;
     if (counting.length === 0) {
       return;
     }

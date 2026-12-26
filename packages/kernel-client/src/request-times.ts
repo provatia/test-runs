@@ -20,7 +20,7 @@ export const REQUEST_TIMEOUT_MILLISECONDS = 30_000;
  */
 export const WAIT_MARGIN_MILLISECONDS = 10_000;
 
-/** The ceiling of the pause after a request failed once. */
+/** The ceiling of the pause after a request failed once, and the lowest. */
 const FIRST_CEILING_MILLISECONDS = 1000;
 
 /** The highest ceiling of the pause, however often the request failed. */
@@ -31,12 +31,22 @@ const MAX_CEILING_MILLISECONDS = 30_000;
  * in a row, at least once, is sent again. It is drawn at random from above
  * half a ceiling up to it, so that pages whose requests failed together send
  * them again apart; the ceiling doubles with each failure, from 1 to 30
- * seconds.
+ * seconds. The time that the last answer's `Retry-After` gives comes before
+ * it. Together they are drawn from a ceiling of half of `secondsLeft`, the
+ * time until what the request has to come before, where that is less.
  */
-export function pauseBeforeRetry(failures: number): number {
+export function pauseBeforeRetry(
+  failures: number,
+  retryAfterSeconds = 0,
+  secondsLeft = Infinity,
+): number {
+  const share = 1 - Math.random() / 2;
   const ceiling = Math.min(
     FIRST_CEILING_MILLISECONDS * 2 ** (failures - 1),
     MAX_CEILING_MILLISECONDS,
   );
-  return ceiling * (1 - Math.random() / 2);
+  return Math.min(
+    retryAfterSeconds * 1000 + ceiling * share,
+    Math.max((secondsLeft * 1000) / 2, FIRST_CEILING_MILLISECONDS) * share,
+  );
 }

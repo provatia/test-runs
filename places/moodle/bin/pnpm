@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# The bundles are in the images already.
+[[ " $* " != *" --dir "* ]] || exit 0
+PATH=${PATH#*:} exec pnpm "$@"
