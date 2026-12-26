@@ -134,8 +134,9 @@ fn given(field: &str) -> Option<&str> {
 #[into_params(parameter_in = Query)]
 pub(crate) struct ImportQuery {
     /// With `true`, each staff member of the file who has not enrolled
-    /// receives an invitation link, in place of any sign-in link of theirs.
-    /// With `false`, or when omitted, only one the import creates does.
+    /// receives an invitation link, in place of any sign-in link of theirs
+    /// and of a password set through it. With `false`, or when omitted, only
+    /// one the import creates does.
     #[param(value_type = Option<bool>, nullable = false)]
     new_links: Option<String>,
 }
@@ -149,7 +150,8 @@ pub(crate) struct ImportQuery {
     description = "Creates a staff member for each email address of a file that no staff member has, and adds the \
                    assignment of each row to those its staff member holds: rows with one address, compared without \
                    regard to case, are one staff member. A row that is invalid leaves everything as it was, as \
-                   does one whose name or roles are not those its staff member has: an import changes neither. \
+                   does one whose name or roles are not those its staff member has, since an import changes \
+                   neither, and one whose address a deactivated staff member has, or another organisation's. \
                    Returns the invitation links it issued, which no other response discloses. A repeat creates \
                    nobody and changes nothing more, but for the links that `new_links` asks for.",
     params(ImportQuery),

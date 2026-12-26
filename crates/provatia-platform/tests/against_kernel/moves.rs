@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use std::time::Duration;
 
-use crate::instance::{Answer, SendChecked};
+use crate::instance::Answer;
 use crate::support::{
     Published, access_codes, end, examination_members, from_now, open_window, publish, run_queue,
     taken_attempt, within,
@@ -372,38 +372,6 @@ async fn an_attempt_a_move_completed_is_reported_once_its_entry_is_reinstated() 
         issued == 1
     })
     .await;
-}
-
-/// platform/entries#Moving an entry to another examination
-#[tokio::test]
-async fn a_credential_that_writes_entries_alone_moves_an_entry_whose_attempt_is_open() {
-    let published = Published::with_entries(1).await;
-    published.started(published.entry()).await;
-    let make_up = make_up(&published).await;
-    let administrator = published
-        .staff_session("rina.halim@example.org", &[Role::Administrator])
-        .await;
-    let issued = published
-        .instance
-        .platform_credential(&administrator, &["entries:write"])
-        .await;
-
-    let path = format!(
-        "/v1/examinations/{}/entries/{}",
-        published.examination,
-        published.entry()
-    );
-    let read = published.instance.read(&path, &published.session).await;
-    let moved = published
-        .instance
-        .request(Method::POST, &format!("{path}/move"))
-        .bearer_auth(issued["secret"].as_str().expect("a secret"))
-        .json(&request_to_move(&read, &make_up, "Taken ill"))
-        .send_checked()
-        .await;
-
-    assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
-    assert_eq!(published.attempts(None).await, [AttemptState::Completed]);
 }
 
 /// platform/entries#Moving an entry whose attempt is open

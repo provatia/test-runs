@@ -348,8 +348,9 @@ impl fmt::Debug for Confirm {
     description = "Confirms who the staff member of the request's staff session is, given their password and the \
                    one-time password of the current time step or the one before, later than the last one accepted. \
                    For 10 minutes the staff session then makes the requests that need a confirmation, as it does \
-                   for 10 minutes after its sign-in. A wrong password and a wrong code are refused alike, are \
-                   counted with the failed sign-ins, and are refused while sign-ins are.",
+                   for 10 minutes after its sign-in. It goes on with another cookie, and a request still under way \
+                   with the former one, such as another tab's, is refused with 401. A wrong password and a wrong \
+                   code are refused alike, are counted with the failed sign-ins, and are refused while sign-ins are.",
     request_body(content = Confirm, content_type = "application/json"),
     responses(
         (status = 204, description = "The staff member confirmed who they are", headers(("Set-Cookie" = String, description = "The staff session's cookie from now on; the former one ends"))),

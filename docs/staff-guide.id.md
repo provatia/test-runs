@@ -126,7 +126,7 @@ Setiap tautan berlaku 72 jam. Bila dibagikan bertahap, masukkan hanya orang untu
 
 ### Mengubah nama, alamat, atau peran
 
-Buka halaman orangnya. Di **Nama, alamat, dan tugas**, ubah yang perlu, lalu tekan **Simpan**. **Alamat email** lain mengeluarkan orangnya di semua tempat, dan tautan undangan atau atur ulang yang belum dipakai tidak berlaku lagi: [atur ulang akunnya](#mengatur-ulang-akun) untuk mendapat yang lain. Organisasi selalu punya setidaknya satu administrator: "Ini administrator terakhir. Jadikan orang lain administrator dulu."
+Buka halaman orangnya. Di **Nama, alamat, dan tugas**, ubah yang perlu, lalu tekan **Simpan**. **Alamat email** lain mengeluarkan orangnya di semua tempat, dan tautan undangan atau atur ulang yang belum dipakai tidak berlaku lagi: [atur ulang akunnya](#mengatur-ulang-akun) untuk mendapat yang lain. Lakukan juga kalau tautannya terkirim ke alamat yang salah: penerimanya mungkin sudah membuat kata sandi dengan tautan itu, yang berlaku sampai akunnya diatur ulang. Organisasi selalu punya setidaknya satu administrator: "Ini administrator terakhir. Jadikan orang lain administrator dulu."
 
 ### Menugaskan ke ujian atau ruang
 
@@ -417,7 +417,7 @@ Pengawas, koordinator, dan administrator. **Ujian** mencantumkannya di **Sekaran
 ### Membuat ujian
 
 1. Di **Ujian**, tekan **Ujian baru**, atau tombol N.
-2. Lengkapi kalimat "Ujikan … kepada …, … pukul …, selama … . Yang dilihat peserta setelah dirilis: … ." Tekan **tes apa** lalu pilih tesnya. Tekan **siapa** lalu centang satu grup atau lebih, atau tekan **Pilih semua … grup**. Bila grupnya sepuluh atau lebih, **Cari nama grup** menampilkan yang Anda maksud, misalnya "XII-". Atau tekan **Pilih nanti**. Hari, jam, lama, dan yang dilihat peserta sudah terisi; tekan salah satunya untuk mengubah. Sebagai ganti lama, **Sampai akhir tanggal** menerima hari terakhir, misalnya untuk tes latihan yang dibuka berbulan-bulan.
+2. Lengkapi kalimat "Ujikan … kepada …, … pukul …, selama … . Yang dilihat peserta setelah dirilis: … ." Tekan **tes apa** lalu pilih tesnya. Tekan **siapa** lalu centang satu grup atau lebih, atau tekan **Pilih semua … grup**. Bila grupnya sepuluh atau lebih, **Cari nama grup** menampilkan yang Anda maksud, misalnya "XII-". Atau tekan **Pilih nanti**. Hari, jam, lama, dan yang dilihat peserta sudah terisi; tekan salah satunya untuk mengubah. Untuk ujian yang langsung dibuka, pilih hari ini sebagai harinya, dan **Sekarang** sebagai jamnya. Sebagai ganti lama, **Sampai akhir tanggal** menerima hari terakhir, misalnya untuk tes latihan yang dibuka berbulan-bulan.
 3. **Pengaturan lain** memuat sisanya, kecuali skor kohort; kebanyakan ujian tidak memerlukannya. Lihat [Pengaturan ujian](#pengaturan-ujian).
 4. Tekan **Buat ujian**. Halaman ujiannya terbuka, "Belum terbit, jadi belum ada yang bisa masuk."
 
@@ -526,9 +526,9 @@ Peserta yang memakai perangkat sendiri memerlukan Chrome atau Edge 135, Firefox 
 
 ## Pengawasan
 
-Pengawas, koordinator, dan administrator, setelah ujian terbit. Di halaman ujian, tekan **Awasi ujiannya**. Layar ini mengikuti ujian dengan sendirinya.
+Pengawas, koordinator, dan administrator, setelah ujian terbit. Di halaman ujian, tekan **Awasi ujiannya**, atau buka **Pengawasan**. Layar ini mengikuti ujian dengan sendirinya.
 
-Judulnya menyebut siapa yang memerlukan Anda: "… orang menunggu Anda", atau **Semua berjalan baik**, atau **Semua sudah selesai**. Bila peserta punya ruang, pilih ruang Anda di **Ruang**.
+Judulnya menyebut siapa yang memerlukan Anda: "… orang menunggu Anda". Bila tidak ada, judulnya menyebut berapa yang belum datang, atau belum mulai, lalu **Semua berjalan baik**, dan terakhir **Semua sudah selesai**. Bila peserta punya ruang, pilih ruang Anda di **Ruang**.
 
 ### Menerima peserta
 
