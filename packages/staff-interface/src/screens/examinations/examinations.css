@@ -119,13 +119,34 @@
   }
 }
 
-/* The choices of a popover, and one of one's own under them. */
+/* The choices of a popover, and one of one's own under them. Of more than it
+   has room for, half of one shows that the list goes on. */
 .staff-options {
-  max-height: var(--provatia-semantic-size-column);
+  max-height: calc(
+    7.5 *
+      max(
+        var(--provatia-semantic-size-target),
+        var(--provatia-semantic-font-size-body) *
+          var(--provatia-semantic-font-line-height-body) + 2 *
+          var(--provatia-semantic-space-gap-small) + 2 *
+          var(--provatia-semantic-size-border-default)
+      )
+  );
   margin: 0;
   padding: 0;
   overflow-y: auto;
   list-style-type: none;
+}
+
+/* Choices of a word, as many beside each other as fit. */
+.staff-options-row {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(calc(6 * var(--provatia-semantic-font-size-body)), 1fr)
+  );
+  width: var(--provatia-semantic-size-column);
+  max-width: 100%;
 }
 
 .staff-options .provatia-button {

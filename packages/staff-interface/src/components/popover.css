@@ -12,8 +12,10 @@
     calc(100% - 2 * var(--provatia-semantic-space-inset-control))
   );
   /* A form taller than the screen scrolls within it, its last field and
-     its button reachable. */
-  max-block-size: calc(100% - 2 * var(--provatia-semantic-space-gap-small));
+     its button reachable. The bound is the same wherever it stands: a browser
+     tries each place anew at every change of what it holds, and one without a
+     bound would take it back to its top. */
+  max-block-size: calc(100dvh - 2 * var(--provatia-semantic-space-gap-small));
   overflow-y: auto;
   padding: var(--provatia-semantic-space-gap-small);
   font-size: var(--provatia-semantic-font-size-body);
@@ -28,7 +30,6 @@
 @supports (position-area: block-end) {
   .provatia-popover {
     inset: auto;
-    max-block-size: none;
     margin: 0;
     margin-block: var(--provatia-semantic-space-gap-small);
     position-area: block-end span-inline-end;
@@ -44,13 +45,11 @@
 @position-try --provatia-beside {
   margin: var(--provatia-semantic-space-gap-small);
   position-area: span-all inline-end;
-  max-block-size: calc(100% - 2 * var(--provatia-semantic-space-gap-small));
 }
 
 @position-try --provatia-over {
   margin: var(--provatia-semantic-space-gap-small);
   position-area: span-all;
-  max-block-size: calc(100% - 2 * var(--provatia-semantic-space-gap-small));
 }
 
 /* What it offers in a list; a button under a form stands in line with that. */

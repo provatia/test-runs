@@ -7,7 +7,7 @@ use sqlx::PgPool;
 
 use super::object_requests::ObjectRequests;
 use super::statements::in_tenant_transactions;
-use super::{Backend, Installation, OperatorClient, TenantClient};
+use super::{Backend, Installation, TenantClient};
 
 /// A tenant of a served installation of its own, and a client of the
 /// installation's API with an API credential of the tenant.
@@ -199,11 +199,6 @@ impl Tenant {
             .statements_of(self.installation.database(&DatabaseName::main()), operation)
             .await;
         (returned, in_tenant_transactions(statements))
-    }
-
-    /// A client of the operator endpoints of the tenant's installation.
-    pub(crate) async fn operator(&self) -> OperatorClient {
-        OperatorClient::new(self.server.url()).await
     }
 
     /// A client of the tenant, authenticated with another credential, of

@@ -31,7 +31,7 @@ stateDiagram-v2
 - **THEN** the attempt is `suspended` until a client resumes it
 
 ### Requirement: Starting an attempt
-The kernel SHALL start an attempt in an open delivery for a candidate identifier the client supplies, returning the attempt and a candidate session token. A candidate SHALL have at most one open attempt in a delivery: for a candidate who has one, in an open or a closed delivery, the kernel SHALL return that attempt in its current state with a new candidate session token, ignoring every member of the request but the candidate.
+The kernel SHALL start an attempt in an open delivery for a candidate identifier the client supplies, returning the attempt and a candidate session token. A candidate SHALL have at most one open attempt in a delivery: for a candidate who has one, in an open or a closed delivery, the kernel SHALL return that attempt in its current state with a new candidate session token. It SHALL then check the request as it would the start of that attempt, and take nothing from it but the candidate.
 
 #### Scenario: New attempt
 - **WHEN** a client starts an attempt for a candidate with no open attempt in an open delivery
@@ -48,6 +48,10 @@ The kernel SHALL start an attempt in an open delivery for a candidate identifier
 #### Scenario: Different PNP document for an open attempt
 - **WHEN** a candidate's open attempt was started without a PNP document and a client starts an attempt for the candidate in the same delivery with a PNP document that activates `magnification`
 - **THEN** the kernel returns the open attempt without a PNP document
+
+#### Scenario: Start repeated after a rescoring
+- **WHEN** a candidate's open attempt was started with a value of the context variable `COHORT`, a rescoring puts in the place of the item that declares it a version that does not, and a client sends the start again
+- **THEN** the kernel returns the open attempt
 
 #### Scenario: Two starts at once
 - **WHEN** two clients start an attempt for the same candidate in the same delivery at the same moment
@@ -68,7 +72,7 @@ The kernel SHALL identify a candidate only by an opaque identifier chosen by the
 - **THEN** the attempt starts without any candidate registration step
 
 ### Requirement: Context for the attempt
-The kernel SHALL accept, with the request that starts an attempt, an environment identifier and values for the context variables the test's items declare, and SHALL make them, with the test's QTI identifier and the candidate identifier, the context of every item session of the attempt.
+The kernel SHALL accept, with the request that starts an attempt, an environment identifier and values for the context variables the test or its items declare, and SHALL make them, with the test's QTI identifier and the candidate identifier, the context of every item session of the attempt. It SHALL refuse with 422, naming each, a value that not every declaration of its variable takes, one of a variable without a declaration, and one of `QTI_CONTEXT`.
 
 #### Scenario: Environment identifier
 - **WHEN** an attempt is started with the environment identifier `lab-3` and an item's response processing reads `QTI_CONTEXT.environmentIdentifier`
@@ -77,6 +81,10 @@ The kernel SHALL accept, with the request that starts an attempt, an environment
 #### Scenario: Declared context variable
 - **WHEN** an attempt is started with the value `"B2"` for the context variable `COHORT` that an item declares, and the item's response processing reads `COHORT`
 - **THEN** it obtains `"B2"`
+
+#### Scenario: Context values that no declaration takes
+- **WHEN** a client starts an attempt with an integer for `COHORT`, which an item declares as a string, a value of `QTI_CONTEXT`, and one of `REGION`, which nothing declares, for a candidate without an open attempt, and again once the candidate has one
+- **THEN** the kernel refuses both requests, naming the three, and starts no attempt
 
 ### Requirement: Issuing candidate session tokens
 The kernel SHALL issue a new candidate session token for any attempt, open or completed, at a client's request. A candidate session token issued earlier for the attempt SHALL stay valid until it expires, unless the request asks the kernel to revoke the earlier ones, in which case the new candidate session token SHALL be the only one of the attempt the kernel accepts.

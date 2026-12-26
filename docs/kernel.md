@@ -4,7 +4,7 @@ How the kernel works, the binary `provatia-kernel`, for whoever builds on it or 
 
 ```mermaid
 flowchart LR
-  clients["Clients, operators, and candidates' browsers"] --> instances["Kernel instances, each serving any request"]
+  clients["Clients and candidates' browsers"] --> instances["Kernel instances, each serving any request"]
   instances --> main[("main: tenant directory, leases, and tenants")]
   instances --> further[("Further databases, for tenants")]
   instances --> store[("Object store: assets and candidate files")]
@@ -26,6 +26,30 @@ Three layers keep tenants apart, and each has tests that fail without it:
 | The policies | Row-level security, forced on every table that names a tenant, shows a transaction only the rows of the tenant it acts for, so a query without a condition on the tenant answers `not_found` for another's |
 | The roles | A transaction takes a role that may do only its work, as `provatia_tenant` for a tenant's data and `provatia_directory` for the directory |
 
+A tenant has one client that starts attempts, since whoever holds a second API credential with `attempts:write` starts attempts in every delivery of the tenant, those of the other client included. While one is neither revoked nor expired, `credential issue` refuses another and names the first: create a tenant for the new client. To replace the credential of the client there is, issue the second with `--even-if-another-starts-attempts`, and revoke the first once the client has it.
+
+### What a tenant uses
+
+`provatia-kernel tenant usage --tenant <tenant> --month 2026-11` prints what a tenant used in a month in UTC, by which to bill it:
+
+```json
+{ "month": "2026-11", "attempts_started": 1204, "stored_bytes": 734003200 }
+```
+
+| Member | Counts |
+|---|---|
+| `attempts_started` | The attempts that started in the month, previews left out. One whose candidate was erased or whose delivery was deleted since still counts |
+| `stored_bytes` | The bytes of the content and the candidate files stored now, whatever the month. An asset in several packages counts once. Responses, activity trails, results, and what the database adds to a row are left out |
+
+- Read each month soon after it ends, and keep the answer. It can be read until its first day lies 89 days back, as `2026-11` until the end of 29 January 2027, since the events it is counted by are [kept for 90 days](kernel-api/events.md#how-long-events-are-kept).
+- To bill by the bytes of a whole month, read them each day.
+
+### Suspending a tenant
+
+`provatia-kernel tenant suspend --tenant <tenant>` suspends a tenant, and `tenant reinstate` ends the suspension. Its data is kept meanwhile, and a request with a valid API credential, candidate session token, or asset URL of it is answered with `403` and `tenant_suspended`. Every instance refuses the requests it receives once the command has ended; one received before, such as a read that waits for an event, is answered. The suspension stops no time and no work asked for before: an attempt whose time ends is completed, a delivery closes at its `ends_at`, and an erasure is carried out.
+
+The state is stored on the tenant's database, where each request finds it, and in the tenant directory on `main`, which `tenant list` shows. When a database fails between the two, the command fails, and the tenant may be shown as `active` while its requests are refused, never as `suspended` while they are accepted. Give the command again to complete it.
+
 ### Deleting a tenant
 
 `provatia-kernel tenant delete --tenant <tenant>` deletes a tenant for good. While a delivery of it is open or an attempt not completed, it refuses, with exit status 2 and how many there are; `--even-if-open` deletes those too.
@@ -37,7 +61,7 @@ flowchart LR
   objects --> entry["Replace its entry in the directory by its identifier"]
 ```
 
-- Read [what the tenant used](kernel-api/operator.md#reading-the-use-of-a-tenant) first, where you bill by it: the deletion takes the events and files it is counted by.
+- Read [what the tenant used](#what-a-tenant-uses) first, where you bill by it: the deletion takes the events and files it is counted by.
 - An interrupted deletion leaves the tenant listed as `deleting`; the same command goes on with it. A tenant already deleted is left as it is, with exit status 0.
 - A request that outlasts the deletion may still write an object. The [collection](#collection) removes it, knowing the tenant's identifier as a deleted one's.
 - Calls to CAT engines not yet sent are dropped, so an engine is not told that the sections of an open delivery ended. Close the deliveries first, and wait until their attempts are completed.
@@ -53,6 +77,7 @@ The object store holds what is too large for a row. An object is written before 
 | An asset's bytes, once for all assets of the tenant that share them | `tenants/<tenant>/objects/<SHA-256 digest>/<object>` |
 | An upload, until its digest is known | `tenants/<tenant>/uploads/<upload>` |
 | A candidate file | `tenants/<tenant>/attempts/<attempt>/files/<file>` |
+| An empty one that the first instance stores, by which every later one [knows the store](operating.md#health) | `installations/<installation>` |
 
 ### Collection
 
@@ -327,7 +352,8 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 
 | Size | At most |
 |---|---|
-| A package, and one an export writes | 128 MiB; its files uncompressed, 100 MB each and 500 MB together |
+| A package | 128 MiB; its files uncompressed, 100 MB each and 500 MB together |
+| An export | 1,000 item versions; its files uncompressed, 128 MiB together, and its package, 128 MiB |
 | Packages an instance works on at once | 1; a further request waits, and an instance holds at most 256 MiB of packages, those it receives and the exports it sends included. An import goes on when its client leaves, and a repeat with the same idempotency key is answered with what it stored |
 | The documents of a package, read | 256 MiB of memory less the length of the package, or of the files of an export ([below](#the-memory-of-a-packages-documents)) |
 | A QTI document, with what it includes | 100,000 elements and attributes; the largest of the conformance fixtures has 4,602. 1,000 references to assets and stimuli, each image of a `srcset` counted. 2 MiB when it is sent alone |
@@ -342,7 +368,6 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | A page of results | 8 MiB, or one result of more |
 | An asset | 100 MB |
 | Items placed when a root is created, and sections | 1,000 of each |
-| Item versions of an export | 100 |
 | A file of an adaptive section | 16 MiB |
 | The files of adaptive sections that an instance sends CAT engines at once | 48 MiB, those of one section at least; a further section waits, and after 10 seconds its delivery is refused with 503 and `Retry-After` |
 | The module resolution files that an item created through the API names, together | 1 MiB |

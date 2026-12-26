@@ -28,7 +28,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../../support.tsx";
-import { choose } from "../support.ts";
+import { choose, EMPTY_ROOM } from "../support.ts";
 
 /** Shows or hides the page, as the browser does as its tab is left. */
 function turn(visibilityState: "visible" | "hidden"): void {
@@ -43,19 +43,7 @@ function staff(scopes: readonly Scope[]) {
 
 /** The counts of a room of `waiting` who wait and `writing` who write. */
 function counted(waiting: number, writing = 0, onBreak = 0): ObservationCounts {
-  return {
-    waiting,
-    suspended: 0,
-    on_break: onBreak,
-    writing,
-    not_started: 0,
-    absent: 0,
-    refused: 0,
-    completed: 0,
-    withdrawn: 0,
-    examination_suspended: false,
-    timed_units: [],
-  };
+  return { ...EMPTY_ROOM, waiting, writing, on_break: onBreak };
 }
 
 /** What the API answers to `path` of a room in which `waiting` wait. */
@@ -364,7 +352,13 @@ test("whoever watches over one room reads its hours, and then where its report i
     vi.useRealTimers();
   });
   for (const [hour, room, counts, heading, link] of [
-    [13, "Bandung 2", { ...counted(0), absent: 20 }, words.allIsWell, null],
+    [
+      13,
+      "Bandung 2",
+      { ...counted(0), absent: 20, still_to_come: 20 },
+      words.stillToCome(20),
+      null,
+    ],
     [
       16,
       "Bandung 2",
@@ -425,6 +419,45 @@ test("whoever watches over one room reads its hours, and then where its report i
     show(null);
   }
 });
+
+/**
+ * platform/staff-interface/invigilation#Room that fills
+ * platform/staff-interface/invigilation#Room whose hours are later
+ */
+test.each([
+  ["whoever is not here yet", { absent: 2, still_to_come: 1 }, "stillToCome"],
+  ["whoever has not started", { absent: 1, not_started: 1 }, "notStarted"],
+  [
+    "whoever is not here yet before whoever has not started",
+    { absent: 1, still_to_come: 1, not_started: 3 },
+    "stillToCome",
+  ],
+  ["nobody whose room opens later", { absent: 40 }, undefined],
+] as const)(
+  "where nobody needs the invigilator, the heading names %s",
+  async (_, standing, named) => {
+    const words = EXAMINATIONS.invigilation;
+    answerRequests((path) =>
+      path === "/v1/examinations/exm_1"
+        ? { id: "exm_1", title: "Mars", state: "published", rooms: [] }
+        : path.includes("/observation/counts")
+          ? { ...counted(0, 28), ...standing }
+          : { data: [] },
+    );
+    const { host } = showScreen(
+      <Invigilation
+        id="exm_1"
+        me={staff(["invigilation:read"])}
+        arePhotosHeld={false}
+      />,
+    );
+    await expect
+      .poll(() => host.querySelector("h1")?.textContent)
+      .toBe(named === undefined ? words.allIsWell : words[named](1));
+    // Highlighted is only what needs the invigilator.
+    expect(host.querySelector("h1 mark")).toBeNull();
+  },
+);
 
 /** platform/staff-interface/loading#Connection lost while a screen follows */
 test("a connection lost while the room is watched is said once, over those read last", async () => {
@@ -882,6 +915,27 @@ const INVIGILATION = (
     arePhotosHeld={false}
   />
 );
+
+/** platform/staff-interface/accessibility#Ten rooms */
+test("the rooms to look at stand by their names, a number in one by its value", async () => {
+  answerRequests((path) =>
+    path === "/v1/examinations/exm_1"
+      ? {
+          id: "exm_1",
+          title: "Planets",
+          state: "published",
+          rooms: ["Lab 1", "Lab 10", "Lab 2"].map((name) => ({
+            name,
+            entries: 20,
+          })),
+        }
+      : room([])(path),
+  );
+  const { host } = showScreen(INVIGILATION);
+  await expect
+    .poll(() => [...host.querySelectorAll("option")].map(({ value }) => value))
+    .toEqual(["", "Lab 1", "Lab 2", "Lab 10"]);
+});
 
 /** platform/staff-interface/invigilation#Room chosen on a slow connection */
 test("nothing is done with the room before while the one chosen is awaited, and nothing of it stays once that is refused", async () => {

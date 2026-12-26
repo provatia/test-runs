@@ -4,6 +4,7 @@ import type {
   ExaminationInFull,
   ListedExamination,
   Me,
+  ObservationCounts,
 } from "@provatia/platform-client";
 import { onTestFinished, vi } from "vitest";
 
@@ -54,6 +55,22 @@ export const DRAFT: ExaminationInFull = {
   entries_waiting: 0,
   replacements: [],
   rooms: [],
+};
+
+/** The counts of a room in which nobody is. */
+export const EMPTY_ROOM: ObservationCounts = {
+  waiting: 0,
+  suspended: 0,
+  on_break: 0,
+  writing: 0,
+  not_started: 0,
+  absent: 0,
+  still_to_come: 0,
+  refused: 0,
+  completed: 0,
+  withdrawn: 0,
+  examination_suspended: false,
+  timed_units: [],
 };
 
 /** A coordinator, of an organisation that holds no photos. */

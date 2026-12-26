@@ -126,7 +126,7 @@ Each link works for 72 hours. When you hand them out in stages, enter only those
 
 ### Change a name, an address, or roles
 
-Open the person. Under **Name, address, and roles**, change what you need, and press **Save**. Another **Email address** signs them out everywhere, and an invitation or reset link they have not used stops working: [reset their sign-in](#reset-a-sign-in) for another. An organisation keeps one administrator at least: "This is the last administrator. Make someone else one first."
+Open the person. Under **Name, address, and roles**, change what you need, and press **Save**. Another **Email address** signs them out everywhere, and an invitation or reset link they have not used stops working: [reset their sign-in](#reset-a-sign-in) for another. Do so too when a link went to a wrong address: whoever got it may have set a password with it, which works until then. An organisation keeps one administrator at least: "This is the last administrator. Make someone else one first."
 
 ### Assign to an examination or a room
 
@@ -417,7 +417,7 @@ Invigilators, coordinators, and administrators. **Examinations** lists them unde
 ### Create it
 
 1. In **Examinations**, press **New examination**, or the key N.
-2. Complete the sentence "Give … to …, … at …, for … . Once released, they see … ." Press **which test** and choose the test. Press **whom** and tick one group or several, or press **Choose later**. The day, the time, the length, and what candidates see are filled in; press one to change it. In place of a length, **Until the end of** takes a last day, as for a practice test open for months.
+2. Complete the sentence "Give … to …, … at …, for … . Once released, they see … ." Press **which test** and choose the test. Press **whom** and tick one group or several, or press **Choose all … groups**. Of ten groups or more, **Find a group by name** shows the ones you mean, such as "XII-". Or press **Choose later**. The day, the time, the length, and what candidates see are filled in; press one to change it. For an examination that opens at once, choose today as its day, and **Now** as its time. In place of a length, **Until the end of** takes a last day, as for a practice test open for months.
 3. **More settings** holds the rest, but for cohort scores; most examinations need none of it. See [Settings](#settings).
 4. Press **Create the examination**. Its page opens, "Not published, so nobody can enter."
 
@@ -526,9 +526,9 @@ Candidates who use a device of their own need Chrome or Edge 135, Firefox 136, S
 
 ## Invigilation
 
-Invigilators, coordinators, and administrators, once the examination is published. On its page, press **Watch over it**. The screen follows the examination by itself.
+Invigilators, coordinators, and administrators, once the examination is published. On its page, press **Watch over it**, or open **Invigilation**. The screen follows the examination by itself.
 
-The heading says who needs you: "… people need you", or **All is well**, or **Everyone has finished**. Where the candidates have rooms, choose yours under **Room**.
+The heading says who needs you: "… people need you". Where nobody does, it says how many are not here yet, or have not started yet, then **All is well**, and at the end **Everyone has finished**. Where the candidates have rooms, choose yours under **Room**.
 
 ### Admit candidates
 

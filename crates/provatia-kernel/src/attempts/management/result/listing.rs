@@ -1,6 +1,5 @@
 //! Listing the results of a delivery, as a scoring or reporting tool reads
-//! them, filtered by candidate, attempt, and status, previews left out
-//! unless asked for.
+//! them, filtered by candidate, attempt, and status, previews left out.
 
 use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};

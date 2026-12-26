@@ -79,11 +79,27 @@ No control of the staff interface SHALL lie over a part of another, in a viewpor
 - **THEN** the refusal stays in view on at most a third of the screen, and each control that takes the focus stands below it, and below the sum of a new test where there is one
 
 ### Requirement: Menus seen whole
-What a button opens over the page SHALL be seen whole wherever the window is as high as it is, and SHALL scroll within the window otherwise.
+What a button opens over the page SHALL be seen whole wherever the window is as high as it is, and SHALL scroll within the window otherwise. It SHALL stay where it is while something is chosen in it, which the button says once it is closed. A list in it that goes on SHALL end within one of its lines, so that it is seen to. The focus SHALL begin at what is chosen in it, or else at the first it offers.
 
 #### Scenario: Menu near the end of the screen
 - **WHEN** an author opens the menu of a button that stands 480 pixels below the top of a window 600 pixels high, and the menu is 236 pixels high
 - **THEN** each of its entries is seen without scrolling
+
+#### Scenario: Classes ticked one after another
+- **WHEN** a coordinator ticks X-1, X-2, and X-3 where they choose whom an examination is for
+- **THEN** after each tick the box of X-9 stands where it stood, and the sentence names the three once the choice is closed
+
+#### Scenario: Class ticked at the end of a long list
+- **WHEN** a coordinator scrolls to the last of 24 classes, more than the window has room for, and ticks it
+- **THEN** its box stands where it stood
+
+#### Scenario: Hour that is chosen already
+- **WHEN** a coordinator opens the choice of the time with the keyboard, where 08:00 is chosen and 07:00 stands before it
+- **THEN** the focus is on 08:00, so that Enter leaves the time as it is
+
+#### Scenario: Tests beyond the foot of a list
+- **WHEN** a coordinator chooses the test of an examination among ten
+- **THEN** the list ends in the middle of the eighth
 
 ### Requirement: Localisation
 The staff interface SHALL take every interface string from a locale, SHALL provide English and Indonesian locales, and SHALL use the locale the staff member chose, which it keeps with the staff member, and otherwise the first language of the browser for which a locale exists, and otherwise English. Its own words inside a question, a passage, or an answer SHALL state its language, as WCAG 2.2 success criterion 3.1.2 Language of Parts requires.
@@ -100,6 +116,25 @@ The staff interface SHALL take every interface string from a locale, SHALL provi
 - **WHEN** a marker whose interface is English takes a response to a question in Indonesian with a rubric for scorers
 - **THEN** a screen reader is told that "Marking guide" is English, and that the rubric is Indonesian
 
+### Requirement: Names in order
+Where the staff interface lists things to be found by their names or numbers, as groups, topics, the rooms that open together, the staff members of a room, and access codes, it SHALL order them by the alphabet of its language, and each number in them by its value.
+
+#### Scenario: Ten classes
+- **WHEN** an administrator opens the groups, of which the assessment platform lists "X-1", "X-10", and "X-2", and then chooses whom a new examination is for
+- **THEN** both show "X-1", "X-2", and "X-10", and the examination's candidates stand in that order of their groups
+
+#### Scenario: Ten rooms
+- **WHEN** an invigilator chooses among the rooms "Lab 1", "Lab 10", and "Lab 2" the one that the invigilation screen shows
+- **THEN** "Lab 2" stands before "Lab 10"
+
+#### Scenario: Candidates numbered from 1
+- **WHEN** an invigilator prints the access codes of the candidates 10, 100, and 9
+- **THEN** the slip of 9 comes first, then that of 10, then that of 100
+
+#### Scenario: Staff to choose from
+- **WHEN** an administrator opens the page of a room, for whose staff "Joko", "Citra", and "Ani" were added in that order
+- **THEN** they may tick "Ani", "Citra", and "Joko", in that order
+
 ### Requirement: Times in the browser's time zone
 The staff interface SHALL show every time, and take every time a staff member enters, in the time zone of the browser, SHALL name that time zone on each screen of a staff session, and SHALL send times to the API in UTC.
 
@@ -108,11 +143,15 @@ The staff interface SHALL show every time, and take every time a staff member en
 - **THEN** the request carries `2027-01-11T08:00:00Z`, and the page names the time zone `Asia/Jakarta`
 
 ### Requirement: Dates entered by their parts
-The staff interface SHALL ask for a date by its day, its month, and its year, and for a time of the day by its hour and its minute, each in a field named in the words of the locale, since a browser writes a date as its own language does, and 01/11 is two dates. One that limits a list, or stands in the sentence of a new examination, SHALL count once it is entered, and one that does not exist SHALL change nothing, which its field SHALL say.
+The staff interface SHALL ask for a date by its day, its month, and its year, and for a time by its hour and its minute, each in a field named in the words of the locale, since a browser writes a date as its own language does, and 01/11 is two dates. What is typed into a pressed field SHALL replace what it held. One that limits a list, or stands in the sentence of a new examination, SHALL count once it is entered, and one that does not exist SHALL change nothing, which its field SHALL say.
 
 #### Scenario: Date entered in Indonesian
 - **WHEN** a coordinator who reads the interface in Indonesian, in a browser that writes the month first, enters 1 as "Tanggal", 11 as "Bulan", and 2027 as "Tahun" of another day for a new examination
 - **THEN** the examination opens on 1 November 2027
+
+#### Scenario: Hour typed over another
+- **WHEN** a coordinator presses the field of the hour, which holds 08, and types 20
+- **THEN** the hour is 20
 
 #### Scenario: Date that does not exist
 - **WHEN** an administrator limits the audit trail to 31 November 2026 as its last day

@@ -9,12 +9,11 @@ import {
   Fragment,
   type ReactNode,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
 
-import { useEvery, usePages } from "../../api/lists.ts";
+import { type Every, useEvery, usePages } from "../../api/lists.ts";
 import { ReadInPlace } from "../../api/reads.tsx";
 import {
   type Act,
@@ -23,6 +22,7 @@ import {
   Popover,
 } from "../../components/index.ts";
 import { CommittedField } from "../../forms/committed-field.tsx";
+import { byName } from "../../language/by-name.ts";
 import { SearchField } from "../../lists/search-field.tsx";
 import { useSteady } from "../../lists/steady.tsx";
 import { useLanguage } from "../../locales/localization.tsx";
@@ -40,6 +40,7 @@ import {
   type WallClock,
   wallClockOf,
 } from "../../time/wall-clock.ts";
+import { holding } from "./filtered.ts";
 import { READS, type Settings } from "./settings/settings.ts";
 
 /** The hours most examinations start at. */
@@ -59,6 +60,13 @@ const DAYS = 7;
  * which then stays as its opening is moved.
  */
 const LONGEST_MINUTES = 480;
+
+/**
+ * The most groups that the sentence and the title of an examination name; of
+ * more, the sentence says how many. Chosen so that the classes of one teacher
+ * are named.
+ */
+export const GROUPS_NAMED = 5;
 
 /** The date `clock` shows, as a date field has it. */
 function dateOf({ year, month, day }: WallClock): string {
@@ -90,12 +98,15 @@ interface Option<Value> {
 /** The choice of one of `options`, in a popover. */
 export function Options<Value>({
   options,
+  isRow = false,
   isAwaitingOthers = false,
   staysOpen = isAwaitingOthers,
   isChosen,
   onChoose,
 }: {
   readonly options: readonly Option<Value>[];
+  /** Whether they stand beside each other, as many as fit. */
+  readonly isRow?: boolean;
   /** Whether other options are awaited, and none of these is chosen. */
   readonly isAwaitingOthers?: boolean;
   /** Whether a choice leaves the popover open, which has more to say. */
@@ -107,7 +118,7 @@ export function Options<Value>({
   return (
     <ul
       ref={list}
-      className="staff-options"
+      className={isRow ? "staff-options staff-options-row" : "staff-options"}
       onClickCapture={leaveOut}
       aria-busy={isAwaitingOthers}
       data-stays-open={staysOpen || undefined}
@@ -231,27 +242,41 @@ export function TestChoice({
   );
 }
 
-/** What `children` makes of the groups, once every one is read. */
+/** The name of a group. */
+const nameOf = ({ name }: Group) => name;
+
+/** Every group. */
+const useGroups = () => useEvery<Group>("/v1/groups", { isAside: true });
+
+/**
+ * What `children` makes of the groups by their names, once all are read, or of
+ * those that a part of a name finds.
+ */
 function EveryGroup({
+  every: { entries: groups, isRead, refusal, retry },
   children,
 }: {
+  readonly every: Every<Group>;
   readonly children: (groups: readonly Group[]) => ReactNode;
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
-  const {
-    entries: groups,
-    isRead,
-    refusal,
-    retry,
-  } = useEvery<Group>("/v1/groups", { isAside: true });
+  const language = useLanguage();
+  const [sought, setSought] = useState("");
+  const found = byName(holding(groups, nameOf, sought), nameOf, language);
   return (
     <>
       <ReadInPlace isAwaited={!isRead} refusal={refusal} onRetry={retry} />
-      {!isRead ? null : groups.length === 0 ? (
-        <p>{words.noGroup}</p>
-      ) : (
-        children(groups)
+      {groups.length < 10 ? null : (
+        <SearchField label={words.findGroup} onSearch={setSought} />
       )}
+      <p role="status">
+        {!isRead || found.length > 0
+          ? null
+          : groups.length === 0
+            ? words.noGroup
+            : words.noSuchGroup}
+      </p>
+      {!isRead || found.length === 0 ? null : children(found)}
     </>
   );
 }
@@ -266,7 +291,7 @@ export function GroupChoice({
   readonly staysOpen: boolean;
 }): ReactNode {
   return (
-    <EveryGroup>
+    <EveryGroup every={useGroups()}>
       {(groups) => (
         <Options
           options={groups.map((group) => ({ value: group, label: group.name }))}
@@ -278,29 +303,52 @@ export function GroupChoice({
   );
 }
 
-/** The choice of one or more groups, of which `takers` are chosen. */
+/** The choice of one or more of `every` group, of which `takers` are chosen. */
 function GroupsChoice({
+  every,
   takers,
   onChoose,
 }: {
+  readonly every: Every<Group>;
   readonly takers: Takers | undefined;
   readonly onChoose: (takers: Takers | undefined) => void;
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
+  const language = useLanguage();
+  const chosen = groupsOf(takers);
   return (
-    <EveryGroup>
-      {(groups) => (
-        <CheckboxGroup
-          label={words.whom}
-          isLabelHidden
-          options={groups.map(({ id, name }) => ({ value: id, label: name }))}
-          value={groupsOf(takers).map(({ id }) => id)}
-          onChange={(ids) => {
-            const ticked = groups.filter(({ id }) => ids.includes(id));
-            onChoose(ticked.length === 0 ? undefined : ticked);
-          }}
-        />
-      )}
+    <EveryGroup every={every}>
+      {(groups) => {
+        /** Has `ticked` chosen of those shown, and of the others who was. */
+        const choose = (ticked: readonly Group[]) => {
+          const shown = new Set(groups.map(({ id }) => id));
+          const all = [...chosen.filter(({ id }) => !shown.has(id)), ...ticked];
+          onChoose(
+            all.length === 0 ? undefined : byName(all, nameOf, language),
+          );
+        };
+        return (
+          <>
+            {groups.length === 1 ? null : (
+              <Button variant="text" onPress={() => choose(groups)}>
+                {words.allGroups(groups.length)}
+              </Button>
+            )}
+            <CheckboxGroup
+              label={words.whom}
+              isLabelHidden
+              options={groups.map(({ id, name }) => ({
+                value: id,
+                label: name,
+              }))}
+              value={chosen.map(({ id }) => id)}
+              onChange={(ids) => {
+                choose(groups.filter(({ id }) => ids.includes(id)));
+              }}
+            />
+          </>
+        );
+      }}
     </EveryGroup>
   );
 }
@@ -323,21 +371,25 @@ export function Sentence({
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   const language = useLanguage();
-  const names = new Intl.ListFormat(language);
+  // Read with the sentence, so that they are there as their choice opens, and
+  // the first of it has the focus.
+  const groups = useGroups();
   const zone = localTimeZone();
   const { opensAt, closesAt } = settings;
   const clock = wallClockOf(opensAt, zone);
   const minutes =
     (Date.parse(closesAt) - Date.parse(opensAt)) / MINUTE_MILLISECONDS;
-  const days = useMemo(() => {
-    const { year, month, day } = wallClockOf(new Date().toISOString(), zone);
-    // By the calendar, since a day on which a clock changes has 23 hours or 25.
-    return Array.from({ length: DAYS }, (_, index) =>
-      new Date(Date.UTC(year, month - 1, day + index))
-        .toISOString()
-        .slice(0, 10),
-    );
-  }, [zone]);
+  const present = () => wallClockOf(new Date().toISOString(), zone);
+  const now = present();
+  // By the calendar, since a day on which a clock changes has 23 hours or 25.
+  const days = Array.from({ length: DAYS }, (_, index) =>
+    new Date(Date.UTC(now.year, now.month - 1, now.day + index))
+      .toISOString()
+      .slice(0, 10),
+  );
+  const [today] = days;
+  const isToday = dateOf(clock) === today;
+  const hours = isToday ? HOURS.filter((hour) => hour > now.hour) : HOURS;
   const isUntil = minutes > LONGEST_MINUTES;
   const last = (length: number, from = opensAt) => {
     onChange({
@@ -357,6 +409,12 @@ export function Sentence({
     } else {
       last(isUntil ? LONGEST_MINUTES : minutes, opens);
     }
+  };
+  /** Opens it on `day`, at once where that is today and its time has passed. */
+  const openOn = (day: string) => {
+    const opens = instantOf({ ...clock, ...dayOf(day) }, zone);
+    const hasPassed = opens !== undefined && Date.parse(opens) < Date.now();
+    open(day === today && hasPassed ? present() : dayOf(day));
   };
   // How often something offered was chosen in each blank with a field, which
   // then holds that, in the place of what was entered in it and refused.
@@ -385,10 +443,12 @@ export function Sentence({
             ? words.whom
             : takers === "later"
               ? words.laterChosen
-              : names.format(takers.map(({ name }) => name))
+              : takers.length > GROUPS_NAMED
+                ? words.groupCount(takers.length)
+                : new Intl.ListFormat(language).format(takers.map(nameOf))
         }
       >
-        <GroupsChoice takers={takers} onChoose={onTakers} />
+        <GroupsChoice every={groups} takers={takers} onChoose={onTakers} />
         <Button variant="text" onPress={() => onTakers("later")}>
           {words.later}
         </Button>
@@ -404,7 +464,7 @@ export function Sentence({
           isChosen={(day) => day === dateOf(clock)}
           onChoose={(day) => {
             chosenIn("day");
-            open(dayOf(day));
+            openOn(day);
           }}
         />
         <Another
@@ -412,21 +472,25 @@ export function Sentence({
           alone="date"
           label={words.anotherDay}
           value={dateOf(clock)}
-          onCommit={(entered) => open(dayOf(entered))}
+          onCommit={openOn}
         />
       </Popover>
     ),
     time: (
       <Popover look="blank" label={shownClock(opensAt, language)}>
-        <Options
-          options={HOURS.map((hour) => ({
-            value: hour,
-            label: shownClock(at({ hour, minute: 0 }), language),
-          }))}
+        <Options<number | "now">
+          isRow
+          options={[
+            ...(isToday ? [{ value: "now" as const, label: words.now }] : []),
+            ...hours.map((hour) => ({
+              value: hour,
+              label: shownClock(at({ hour, minute: 0 }), language),
+            })),
+          ]}
           isChosen={(hour) => hour === clock.hour && clock.minute === 0}
           onChoose={(hour) => {
             chosenIn("time");
-            open({ hour, minute: 0 });
+            open(hour === "now" ? present() : { hour, minute: 0 });
           }}
         />
         <Another

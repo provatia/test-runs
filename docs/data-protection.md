@@ -23,14 +23,14 @@ Row-level security keeps tenants apart, and does not keep out whoever reads the 
 | A candidate's identifier and PNP document, which may tell of a disability | Personal | Kernel | The same |
 | What a CAT engine is sent: the PNP document of an attempt, and the results of the items its section presented | Personal | The engine | As agreed with whoever runs it |
 | What a [marking program](#a-marking-program) fetches: the answers that await a mark, the recording of a voice among them | Personal | The program, and each service it calls | As the organisation agrees with whoever runs them |
-| Name, reference, PNP document, and groups of a candidate | Personal | Assessment platform | The [candidate is erased](platform-api/candidates.md#erasing-a-candidate-record), or the last examination of a candidate in no group is deleted by its [retention](platform-api/examinations.md#retention-of-closed-examinations) |
+| Name, reference, PNP document, and groups of a candidate | Personal | Assessment platform | The [candidate is erased](staff-guide.md#candidates), or the last examination of a candidate in no group is deleted by its [retention](platform-api/examinations.md#retention-of-closed-examinations) |
 | The identifier an erased candidate has in the kernel | Personal | Assessment platform | The kernel reports its data removed |
-| A candidate's photo | Personal | Assessment platform | The candidate is erased, or the retention the organisation sets has passed ([Photos](platform-api/candidates.md#photos)) |
+| A candidate's photo | Personal | Assessment platform | The candidate is erased, or the [days the organisation sets](staff-guide.md#other-settings) have passed |
 | Entries, with their rooms, context values, additional time, times, scores from elsewhere with the reason of a change, scores copied to rank them, ranks, the scores and the ranks before the last rescoring, and breaks | Personal | Assessment platform | The candidate is erased, the entry deleted, or the examination deleted, by a staff member or once the retention the organisation gives closed examinations has passed |
 | Incidents, interventions, and the reason of a move, a withdrawal, or a reinstatement, which may tell of an illness or a fraud | Personal | Assessment platform | The same |
 | Marks, comments, which a candidate reads where the examination shows them, and the reason of a correction | Personal | Assessment platform, and the kernel as external scores without the comment and the reason | The same |
 | Score reports, each with the name, the reference, and the scores it shows | Personal | Assessment platform | The same, or the report is withdrawn, which leaves its number and its times |
-| Email address and name of a staff member | Personal | Assessment platform | An administrator [removes them](platform-api/staff.md#removing-a-name) after the staff member left, or the [organisation is removed](operating.md#commands) |
+| Email address and name of a staff member | Personal | Assessment platform | An administrator [removes them](staff-guide.md#remove-the-name-of-someone-who-left) after the staff member left, or the [organisation is removed](operating.md#commands) |
 | The roles and the language of a staff member, and the examinations and rooms they are assigned to | Personal | Assessment platform | The organisation is removed, or the examination deleted |
 | The name in a signature of an [examination's report](platform-api/invigilation.md#report-of-an-examination) | Personal | Assessment platform | The examination is deleted, or the organisation removed |
 | The browser a staff member signed in with, and when they last used it | Personal | Assessment platform | The staff session ends, or within 1 hour of its expiry |
@@ -77,12 +77,12 @@ NIST SP 800-57 Part 1 Revision 5, table 1, suggests that a private key which sig
 | `PROVATIA_LTI_SECRET_KEY` | The LTI tool's instances, and one copy kept apart from the backups | [`provatia-lti-tool replace-key`](operating.md#replacing-a-key) |
 | The LTI tool's signing keys | The tool's database, sealed | [`provatia-lti-tool key rotate`](lti-tool.md#signing-keys) |
 | An organisation's report key | The assessment platform's database, sealed | [`organization rotate-report-key`](operating.md#commands) |
-| The operator credential | The kernel's instances and the control plane | A new value of `PROVATIA_OPERATOR_CREDENTIAL`, and a start of each instance |
-| An API credential | The one client it was issued to | A second one, issued with an expiry time; then the first is [revoked](kernel-api/operator.md) |
-| A platform credential | The one client it was issued to | A second one, and the first is [revoked](platform-api/platform-credentials.md) |
+| An API credential | The one client it was issued to | A second one, issued with an expiry time; then the first is [revoked](operating.md#of-the-kernel) |
+| A platform credential | The one client it was issued to | A second one, and the first is [revoked](staff-guide.md#other-settings) |
 | The passwords of the database users, the credential of the bucket | The service that connects | The database's and the store's own commands, and a start of each instance |
+| The key of the [certificate](installing.md#the-certificate) | The proxy, from `/etc/provatia/certificates` | Each renewal, which makes another. At once with `installation/installation.sh compose exec certificate certbot renew --force-renewal` |
 
-- The first three seal with AES-256-GCM, and the platform's also gives the digest of an access code, with HMAC-SHA-256. The LTI tool signs with RSA keys of 3,072 bits, and an organisation with Ed25519. Of the three credentials, the service that compares one keeps the SHA-256 digest.
+- The first three seal with AES-256-GCM, and the platform's also gives the digest of an access code, with HMAC-SHA-256. The LTI tool signs with RSA keys of 3,072 bits, and an organisation with Ed25519. Of an API credential and a platform credential, the service that compares it keeps the SHA-256 digest.
 - A key is of one installation: a test installation has its own.
 - Whoever can start an instance can read its environment. Give that to as few people as can take turns. On several machines, have the secrets put there by the secret store of the platform the services run on, such as that of the orchestrator or a vault. On [one machine](installing.md#on-one-machine) they stand in `/etc/provatia/installation.env`, which its owner alone can read, as they could be read from Docker there. Keep the copy of that file in a vault.
 - A key is made by a machine, by the commands the guides name, and never typed or sent by mail.
@@ -124,7 +124,7 @@ An answer may still tell whose it is, by what it says or by the voice that says 
 
 - it has an agreement with whoever runs them, which says for how long they keep an answer and that they use it for nothing else;
 - it tells its candidates, before they answer, that a program marks them and who receives their answers;
-- it has their copies deleted when a [candidate is erased](platform-api/candidates.md#erasing-a-candidate-record) or an examination deleted, by a staff member or by its [retention](platform-api/examinations.md#retention-of-closed-examinations), since neither reaches a copy outside Provatia;
+- it has their copies deleted when a [candidate is erased](staff-guide.md#candidates) or an examination deleted, by a staff member or by its [retention](platform-api/examinations.md#retention-of-closed-examinations), since neither reaches a copy outside Provatia;
 - it has a person judge the answer again when a candidate objects to a score that a program alone gave: an administrator, whose role holds `results:write`, opens the candidate's result, before its release as well as after, and [corrects the score](staff-guide.md#correct-a-score) with a reason where the program was wrong. Provatia records a correction, and not that a score was looked at and found right, so the organisation notes that itself.
 
 ## What an operator tells its customers

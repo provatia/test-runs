@@ -146,7 +146,7 @@ Instances of two consecutive releases SHALL serve the same attempts interchangea
 - **THEN** the command removes it, the earlier kernel serves, and the candidates go on answering
 
 ### Requirement: Readiness of the kernel
-An instance SHALL serve only once each of its databases and its object store has answered it, and SHALL end and say why when one does not, so that an upgrade to an instance with a wrong address leaves the earlier ones serving.
+An instance SHALL serve only once each of its databases has answered it, and its object store holds the object named after the installation, which the first instance stored and a copy of the store brings along. It SHALL end and say why otherwise, so that an instance with a wrong address, or on a host where the shared directory is not mounted, leaves the others serving. One that serves SHALL write nothing to a directory that has lost that object.
 
 #### Scenario: Object store unreachable
 - **WHEN** an instance starts, and nothing answers at the address of its object store
@@ -159,6 +159,18 @@ An instance SHALL serve only once each of its databases and its object store has
 #### Scenario: Database missing
 - **WHEN** an instance starts, and the server of its database answers and has no database of the configured name
 - **THEN** it ends with status 1 and names the database
+
+#### Scenario: Directory not mounted
+- **WHEN** an instance starts on a second host, whose directory for the object store is there, and empty, since nothing is mounted on it
+- **THEN** it ends with status 1, names the directory and the object that it lacks, and stores nothing there
+
+#### Scenario: Directory no longer mounted
+- **WHEN** the directory of the object store is unmounted while an instance serves, and an asset is uploaded
+- **THEN** the upload is answered 503 with `temporarily_unavailable`, and nothing is stored under the mount point; once the directory is mounted again, the instance stores the asset
+
+#### Scenario: First instances of an installation
+- **WHEN** three instances of a new installation start at once, with one object store
+- **THEN** each serves, and the store holds one object named after the installation
 
 ### Requirement: Loss of the object store
 The loss of the object store SHALL take no instance out of service ("Health reporting" in `specs/services/operations`), and a candidate SHALL go on answering. A request that reads or stores an asset or a file SHALL be refused with 503 and `temporarily_unavailable`: within 10 seconds when the store does not begin to answer a read, within 11 minutes when it falls silent as it takes a candidate's file, and within 3 minutes otherwise, so that an import soon leaves its turn to the next.
@@ -176,7 +188,7 @@ The loss of the object store SHALL take no instance out of service ("Health repo
 - **THEN** the kernel gives the request up after 2 minutes, and answers 503 with `temporarily_unavailable`
 
 ### Requirement: Logs and telemetry contents
-Logs, metrics, and traces SHALL NOT contain a request's path, which can hold a signed grant; an API credential's secret or the operator credential; a candidate session token; CAT engine credentials; a candidate identifier; a candidate's responses, comments, or files; a PNP document; or content bodies.
+Logs, metrics, and traces SHALL NOT contain a request's path, which can hold a signed grant; an API credential's secret; a candidate session token; CAT engine credentials; a candidate identifier; a candidate's responses, comments, or files; a PNP document; or content bodies.
 
 #### Scenario: Authenticated request
 - **WHEN** an authenticated request is processed
@@ -189,10 +201,6 @@ Logs, metrics, and traces SHALL NOT contain a request's path, which can hold a s
 #### Scenario: Start with a PNP document
 - **WHEN** a client starts an attempt with a PNP document that activates `spoken` at initialisation
 - **THEN** neither the log records nor the trace of the request contain any part of the PNP document
-
-#### Scenario: Operator request
-- **WHEN** a client creates a tenant, and issues it an API credential, through the operator API
-- **THEN** the log record of the second request holds the tenant identifier, and neither request's record or trace contains the operator credential
 
 ### Requirement: Operational metrics
 The kernel SHALL report request rate, errors, and latency per operation; attempts in progress; overdue attempts, whose deadline, such as the end of a maximum time or of a break, has passed and is not yet applied; failed CAT engine calls; and for each active tenant whose event log a client follows, the largest lag of such a client: the seconds since the first event was recorded that an API credential neither revoked nor expired has not read, and 0 once each has read all.
@@ -244,19 +252,15 @@ The kernel SHALL report the failures of background work by its queue: those of a
 - **THEN** the metric of failures counts the one for the queue `attempt_deadlines` and the other for `bulk_jobs`
 
 ### Requirement: Operator command line
-Every operation of the operator API but the reading of one tenant or one credential, which the lists hold, SHALL also be available as a command of the kernel's executable, run on the host without an operator credential.
+The kernel's executable SHALL provide commands, run on the host, that create, list, suspend, reinstate, and delete tenants, read the use of each, and issue, list, and revoke their API credentials. No endpoint of the HTTP API SHALL do any of it.
 
 #### Scenario: Bootstrapping a tenant
 - **WHEN** an operator creates a tenant and issues an API credential for it from the command line
 - **THEN** that API credential authenticates requests to the HTTP API for that tenant
 
 #### Scenario: Tenants listed from the command line
-- **WHEN** an operator lists the tenants of an installation with two databases from the command line
-- **THEN** the command prints what the operator endpoint answers for the same request
-
-#### Scenario: Tenant suspended from the command line
-- **WHEN** an operator suspends a tenant from the command line, and then reinstates it
-- **THEN** every instance refuses the tenant's requests once the command has exited, and accepts them again once it is reinstated
+- **WHEN** an operator creates two tenants, each on a database of its own, suspends one, and lists the tenants
+- **THEN** the command prints both, oldest first, each with its identifier, name, database, and state
 
 ### Requirement: Loss of the key of CAT engine credentials
 The kernel SHALL record, at the operator's command `provatia-kernel replace-lost-key`, the key of `PROVATIA_CAT_CREDENTIAL_KEY` in the place of one that is lost, SHALL print how many CAT engines need their credentials anew, with the tenant, the delivery, and the engine reference of each, and SHALL then start with the new key. An engine whose sections of the delivery have all ended, or whose delivery was deleted, needs none.

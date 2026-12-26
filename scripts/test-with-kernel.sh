@@ -83,16 +83,21 @@ work=$(mktemp -d)
 mkdir "$work/objects"
 export PROVATIA_URL=http://127.0.0.1:$port
 export PROVATIA_TEST_DATABASE_URL=$server/postgres
-PROVATIA_OPERATOR_CREDENTIAL=$(secret)
 PROVATIA_LTI_DATABASE_URL=$(database_url lti)
 PROVATIA_PLATFORM_DATABASE_URL=$(database_url platform)
-export PROVATIA_OPERATOR_CREDENTIAL PROVATIA_LTI_DATABASE_URL PROVATIA_PLATFORM_DATABASE_URL
+export PROVATIA_LTI_DATABASE_URL PROVATIA_PLATFORM_DATABASE_URL
 
 # The kernel, which alone is told where its database and its objects are: the
-# suites, and the services they start, have its HTTP API.
-kernel=(env "PROVATIA_DATABASE_URL=$(database_url kernel)" "PROVATIA_OBJECT_STORE_URL=file://$work/objects"
-  "PROVATIA_LISTEN_ADDRESS=127.0.0.1:$port" PROVATIA_ALLOW_INSECURE_CAT_ENGINES=true
-  "PROVATIA_CAT_CREDENTIAL_KEY=$(sealing_key)" target/debug/provatia-kernel)
+# suites, and the services they start, have its HTTP API, and this program,
+# which runs a command of it as its operator does.
+export PROVATIA_KERNEL_COMMAND=$work/kernel
+cat >"$PROVATIA_KERNEL_COMMAND" <<SH
+#!/bin/sh
+exec env "PROVATIA_DATABASE_URL=$(database_url kernel)" "PROVATIA_OBJECT_STORE_URL=file://$work/objects" \\
+  "PROVATIA_LISTEN_ADDRESS=127.0.0.1:$port" PROVATIA_ALLOW_INSECURE_CAT_ENGINES=true \\
+  "PROVATIA_CAT_CREDENTIAL_KEY=$(sealing_key)" "$PWD/target/debug/provatia-kernel" "\$@"
+SH
+chmod +x "$PROVATIA_KERNEL_COMMAND"
 
 # psql on that PostgreSQL, which runs what its input holds.
 psql_session() {
@@ -170,9 +175,9 @@ cargo build --locked --package provatia-kernel --package provatia-lti-tool --pac
   --package provatia-test-cat-engine --package provatia-test-learning-platform --package provatia-programmes \
   --package provatia-runtime-adapter
 create_databases
-tenant=$("${kernel[@]}" tenant create --name "Example School")
-PROVATIA_CREDENTIAL=$("${kernel[@]}" credential issue --tenant "$tenant" "${SCOPES[@]/#/--scope=}")
-"${kernel[@]}" serve >"$work/kernel.log" &
+tenant=$("$PROVATIA_KERNEL_COMMAND" tenant create --name "Example School")
+PROVATIA_CREDENTIAL=$("$PROVATIA_KERNEL_COMMAND" credential issue --tenant "$tenant" "${SCOPES[@]/#/--scope=}")
+"$PROVATIA_KERNEL_COMMAND" serve >"$work/kernel.log" &
 target/debug/provatia-test-cat-engine --listen 127.0.0.1:0 >"$work/engine" &
 wait_for 60 probe --fail "$PROVATIA_URL/health/ready"
 wait_for 60 grep --quiet "^engine URL: " "$work/engine"

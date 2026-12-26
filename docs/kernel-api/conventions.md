@@ -16,13 +16,12 @@ A path names an act on a resource by a noun, the one the specs call the act by, 
 |---|---|
 | Suspending an attempt | `POST /v1/attempts/{attempt}/suspension` |
 | Closing a delivery | `POST /v1/deliveries/{delivery}/close` |
-| Revoking an API credential | `POST /v1/tenants/{tenant}/credentials/{credential}/revocation` |
 
 A path parameter is named for what it holds, in both APIs: `{content}` a content object's identifier, as in `/v1/content/{content}`, and `{item_key}` an item's key within an attempt, as in `/v1/attempts/{attempt}/items/{item_key}/responses`. A verb whose noun is another word, such as `suspend`, names no path. A resource is created by a `POST` to its collection, the plural its other paths name it by, such as `POST /v1/deliveries`. Its answer, `201 Created`, names in `Location` the path at which a `GET` reads what it created, where there is one, such as `Location: /v1/deliveries/<delivery>`; without it, RFC 9110, section 15.3.2, takes the collection to be what was created. `pnpm check-api-conventions` refuses a description that breaks these rules.
 
 ## Secrets and scopes
 
-A management request carries an API credential, a candidate request a candidate session token, and an [operator request](operator.md) the operator credential, as a bearer token:
+A management request carries an API credential, and a candidate request a candidate session token, as a bearer token:
 
 ```http
 Authorization: Bearer pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_<64 hexadecimal digits>
@@ -32,12 +31,11 @@ Authorization: Bearer pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_<64 hexadecimal digits>
 |---|---|---|---|
 | API credential | `pvk_`, the tenant's identifier, `_`, and 32 random bytes in hexadecimal | Its SHA-256 digest, so it is shown once, when issued | Until it is revoked or, when issued with an expiry time, until then |
 | Candidate session token | The tenant's identifier, `_`, and 32 random bytes in hexadecimal | Its SHA-256 digest | 12 hours from issue, without an inactivity limit, since a candidate who reads or is offline sends no request; it authorises the candidate operations of one attempt ([Attempts](attempts.md#candidate-session-tokens)) |
-| Operator credential | Set by `PROVATIA_OPERATOR_CREDENTIAL` ([Configuration](../installing.md#configuration)) | Its SHA-256 digest, in the memory of each kernel instance | Until the configuration changes |
 | Asset URL grant | [Assets](assets.md#asset-urls) | Not stored; the signature is checked with a key the kernel keeps for each tenant | Its window and the next ([Assets](assets.md#validity-and-caching)) |
 
-An operator issues, lists, and revokes API credentials through the [operator endpoints](operator.md) or with `provatia-kernel credential` ([Commands](../operating.md#commands)); a secret begins with its tenant's identifier for the reason [Tenants](../kernel.md#tenants) gives.
+An operator issues, lists, and revokes API credentials with `provatia-kernel credential` ([Commands](../operating.md#of-the-kernel)); a secret begins with its tenant's identifier for the reason [Tenants](../kernel.md#tenants) gives.
 
-A request whose secret is missing, unknown, revoked, or expired is refused with `401` and `unauthenticated`. The response's `WWW-Authenticate` header holds the challenge RFC 9110, section 15.5.2, requires: the `Bearer` scheme of RFC 6750 with a realm naming the secret the endpoint takes, `api_credential`, `candidate_session_token`, or `operator_credential`, and, when the request carried a bearer token, the error `invalid_token` (RFC 6750, section 3.1):
+A request whose secret is missing, unknown, revoked, or expired is refused with `401` and `unauthenticated`. The response's `WWW-Authenticate` header holds the challenge RFC 9110, section 15.5.2, requires: the `Bearer` scheme of RFC 6750 with a realm naming the secret the endpoint takes, `api_credential` or `candidate_session_token`, and, when the request carried a bearer token, the error `invalid_token` (RFC 6750, section 3.1):
 
 ```http
 WWW-Authenticate: Bearer realm="api_credential", error="invalid_token"
@@ -186,17 +184,14 @@ refused 422 invalid_request "$PROVATIA_URL/v1/content?kind=item&limit=101" --hea
 
 ## Idempotency
 
-A management or operator request that creates a resource, acts on one, or issues a candidate session token or an API credential may carry an `Idempotency-Key` header of 1 to 255 visible ASCII characters. The keys of each tenant, and the operator's, are kept apart, so one key may serve each. Repeated with the same key and the same request within 24 hours, it creates nothing new but a candidate session token, acts on nothing, and is answered with the resource the first request created or acted on:
+A management request that creates a resource, acts on one, or issues a candidate session token may carry an `Idempotency-Key` header of 1 to 255 visible ASCII characters. The keys of each tenant are kept apart, so one key may serve each. Repeated with the same key and the same request within 24 hours, it creates nothing new but a candidate session token, acts on nothing, and is answered with the resource the first request created or acted on:
 
 | First request | Repeat |
 |---|---|
 | Created a resource, `201` | `201`, the same resource, a content object as of the version the first request stored, or `404` with `not_found` when it was deleted since |
 | Started an attempt | `200`, the same attempt, with a new candidate session token, or `404` with `not_found` once its candidate is erased; once the erasure's data is removed the key is forgotten, and a repeat starts anew |
 | Issued a candidate session token | `201`, a new candidate session token |
-| Issued an API credential | `201`, the same API credential, without its secret |
-| Revoked an API credential | `200`, the API credential in its current state |
-| Suspended or reinstated a tenant | `200`, the tenant in its current state |
-| Closed a delivery | `200`, the delivery in its current state, or `404` with `not_found` when it was deleted since |
+| Closed or rescored a delivery | `200`, or `202` for a rescoring, the delivery in its current state, or `404` with `not_found` when it was deleted since |
 | Suspended, resumed, granted time to, or terminated an attempt | `200`, the attempt in its current state |
 | Supplied external scores | `200`, the result as of its current revision |
 | Erased a candidate | `202`, the same erasure; once its data is removed the key is forgotten, and a repeat erases anew |
@@ -292,18 +287,16 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 400 | `malformed_request` | The path, query, or JSON body cannot be decoded |
 | 401 | `unauthenticated` | No credential, or one that is unknown, revoked, or expired; `WWW-Authenticate` holds the challenge |
 | 403 | `missing_scope` | The credential lacks the scope the operation needs, which `detail` and `WWW-Authenticate` name |
-| 403 | `tenant_suspended` | The tenant of the valid API credential or candidate session token is [suspended](operator.md#suspending-and-reinstating-a-tenant); `WWW-Authenticate` holds the challenge, without an error |
+| 403 | `tenant_suspended` | The tenant of the valid API credential or candidate session token is [suspended](../kernel.md#suspending-a-tenant); `WWW-Authenticate` holds the challenge, without an error |
 | 403 | `grant_expired` | An asset URL has expired; a newly retrieved item carries a valid one |
 | 403 | `safe_exam_browser_required` | The attempt is open in a delivery taken in Safe Exam Browser, and the candidate's request carries not the hashes of its keys; an attempt in progress is suspended ([Safe Exam Browser](candidate.md#safe-exam-browser)) |
 | 403 | `breaks_not_granted` | The PNP document of the attempt grants its candidate no [breaks](candidate.md#taking-a-break) |
 | 404 | `not_found` | No endpoint or resource at the path, or an identifier of another type, whose expected type `detail` states |
 | 405 | `method_not_allowed` | No endpoint at the path takes the method; `Allow` names those that one takes |
-| 409 | `tenant_deleting` | The tenant is [being deleted](operator.md#suspending-and-reinstating-a-tenant), so it is neither suspended nor reinstated, and its use is not read |
-| 409 | `another_starts_attempts` | Another API credential of the tenant, which `detail` names, [starts attempts](operator.md#issuing-an-api-credential) already |
 | 409 | `path_in_use` | The path of the root already holds another content object or an asset |
 | 409 | `qti_identifier_in_use` | Content of the same kind already has the QTI identifier |
 | 409 | `content_in_use` | A delivery, a test version, or the latest version of other content references the content to delete, which `referenced_by` lists, or a delivery whose removal is in progress does |
-| 409 | `delivery_closed` | The delivery is closed, so it starts no new attempt, and its end and its keys of Safe Exam Browser do not change |
+| 409 | `delivery_closed` | The delivery is closed, so it starts no new attempt, and its end and its keys of Safe Exam Browser do not change; or the last of its [scheduled test parts](deliveries.md#the-schedule-of-test-parts) has closed, so it starts none either |
 | 409 | `delivery_in_use` | An attempt of the delivery is open, so the delivery is not deleted |
 | 409 | `attempt_started` | An attempt of the delivery has started, so the schedule of its test parts does not change |
 | 409 | `attempt_not_in_progress` | The attempt is completed |

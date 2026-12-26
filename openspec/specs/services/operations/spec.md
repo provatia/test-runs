@@ -91,7 +91,7 @@ Each service SHALL apply the migrations of its schema through its command `migra
 - **THEN** the command exits with status 2, naming `SQL_ASCII` and `ENCODING 'UTF8'`, and no database holds a table
 
 ### Requirement: Installation by one command
-One command SHALL install PostgreSQL, the kernel, the assessment platform, and the proxy on a host with Docker, given a domain and the directory of its certificate. It SHALL make every secret itself, keep them in one file that only its owner can read, and print none. It SHALL end once the platform answers at its public address. Where an installation exists it SHALL change nothing, and say so.
+One command SHALL install PostgreSQL, the kernel, the assessment platform, and the proxy on a host with Docker, given a domain. It SHALL make every secret itself, keep them in one file that only its owner can read, and print none. It SHALL end once the platform answers at its public address. Where an installation exists it SHALL change nothing, and say so.
 
 #### Scenario: New host
 - **WHEN** an operator gives the command on a host to which the names `kernel` and `exams` of the domain lead
@@ -101,9 +101,24 @@ One command SHALL install PostgreSQL, the kernel, the assessment platform, and t
 - **WHEN** the operator gives it again
 - **THEN** the command refuses with status 2, and the file of the secrets and every container are as they were
 
-#### Scenario: Certificate of another name
-- **WHEN** the certificate does not cover `kernel.<domain>` or `exams.<domain>`, or the key beside it is another's
-- **THEN** the command says so with status 2, before it builds anything
+### Requirement: Certificate of an installation
+An installation SHALL obtain the certificate of its names from an authority that speaks ACME (RFC 8555), Let's Encrypt by default, before it builds anything, and SHALL renew it by itself from two thirds of its time on, trying twice a day, unless the operator brings one. The proxy SHALL serve a certificate within 2 minutes after its files changed, whoever changed them, without a command and without failing a request, and go on with the one before while the key is another's.
+
+#### Scenario: Name that leads elsewhere
+- **WHEN** an operator installs for a domain whose names do not lead to the host
+- **THEN** the command says of each name what the authority met, and ends with status 1 before it builds anything, and no container and no secret is left
+
+#### Scenario: Certificate that is due
+- **WHEN** the certificate is due, on a host that has started again, while candidates answer
+- **THEN** the proxy serves another that covers the same names, and no request of a candidate to the kernel fails
+
+#### Scenario: Certificate that cannot serve
+- **WHEN** the certificate that an operator brings does not cover `kernel.<domain>` or `exams.<domain>`, has expired, or lies beside the key of another
+- **THEN** the command says which with status 2, before it builds anything
+
+#### Scenario: Certificate replaced by hand
+- **WHEN** an operator puts a certificate in the place of the one served, and its key a minute later
+- **THEN** the proxy serves the one before until the key is there, its log says why, and then it serves the new one
 
 ### Requirement: Installation without the LTI tool
 An installation SHALL run without the LTI tool, and ask for none of its settings. One command SHALL add it to a running installation without interrupting an attempt.
@@ -146,8 +161,12 @@ One command SHALL write the databases of an installation as of one moment, and t
 One command SHALL restore a backup on a host that has the file of the secrets of its time, and build there what that file describes. It SHALL refuse where the kernel has a tenant, and change nothing where it cannot find out. Before any service starts it SHALL move on the positions of the events of the kernel and of the platform, put off the deletion of closed examinations, name what has to be ended again, and wait for the operator to confirm.
 
 #### Scenario: Restoration on a new host
-- **WHEN** an operator restores a backup on a host with nothing but a copy of the file of the secrets and the certificate, and the backup holds an organisation that set a retention of 30 days a year ago
+- **WHEN** an operator restores a backup on a host to which the names of the domain lead, with nothing but a copy of the file of the secrets, and the backup holds an organisation that set a retention of 30 days a year ago
 - **THEN** no service runs until the operator confirms, no closed examination is deleted within 7 days, and each event recorded from then on has a higher position than any that a client can have read
+
+#### Scenario: Restoration for practice
+- **WHEN** an operator restores a backup on a host to which the names do not lead, with a copy of the file of the secrets and of the certificate
+- **THEN** the command goes on with that certificate, and asks no authority
 
 #### Scenario: Backup from before the LTI tool
 - **WHEN** an operator restores a backup that was written before the LTI tool was added, with the file of the secrets as it was after
@@ -235,6 +254,13 @@ An instance SHALL await `SIGINT` and `SIGTERM` from its first step on, since the
 #### Scenario: Termination while it starts
 - **WHEN** a termination signal reaches an instance of any service that waits for its database as it starts
 - **THEN** it exits with status 0 within 5 seconds, before it would give the database up, and its log holds `stopped` and no `listening`
+
+### Requirement: Limit of open files
+An instance SHALL raise the soft limit of open files of its process to the hard limit as it starts, since each connection takes a file, each waiting candidate a connection, and Docker Engine 29 starts a container with a soft limit of 1,024 (its release notes).
+
+#### Scenario: More waiting clients than the soft limit
+- **WHEN** an instance is started with a soft limit of 128 open files and a higher hard limit, and 200 clients wait on it, each on a connection of its own
+- **THEN** it answers the request of another client
 
 ### Requirement: Slow request heads
 A service SHALL close a connection that has not sent the whole head of a request within 30 seconds of starting to read it, the wait of an idle connection for its next request included, so that clients sending their heads slowly hold no connections for long.

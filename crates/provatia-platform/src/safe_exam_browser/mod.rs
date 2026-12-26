@@ -15,9 +15,10 @@ use provatia_api::InvalidField;
 use provatia_api::safe_exam_browser::{MAX_BROWSER_EXAM_KEYS, key};
 use provatia_authoring::QuestionKind;
 use provatia_kernel_client::ContentDescription;
+use provatia_qti::InteractionKind;
 use serde_json::Value;
 
-use self::configuration::Configuration;
+use self::configuration::{Configuration, Needs};
 use crate::examinations::{DeviceCheck, Examination};
 use crate::state::{ApiState, PublicUrl};
 
@@ -71,8 +72,9 @@ impl<S: Send + Sync> FromRequestParts<S> for Hashes {
 
 /// The configuration of `examination`, whose test `described` describes,
 /// for the candidate interface and the kernel of `state`, which is quit with
-/// `quit_password` and allows the microphone where the device check records
-/// the candidate's voice or the test records a spoken answer.
+/// `quit_password`. It allows the microphone where the device check records
+/// the candidate's voice or the test records a spoken answer, and files where
+/// the test asks for one.
 pub(crate) fn configuration_of(
     state: &ApiState,
     examination: &Examination,
@@ -80,12 +82,17 @@ pub(crate) fn configuration_of(
     quit_password: &str,
 ) -> Configuration {
     let candidate_interface = PublicUrl::from_ref(state).candidate_interface();
+    let interactions = &described.interactions;
+    let upload = InteractionKind::Upload.token();
     Configuration::new(
         examination.id,
         (&candidate_interface, state.kernel.url().as_url()),
         quit_password,
-        examination.settings.device_check == DeviceCheck::SoundAndMicrophone
-            || QuestionKind::of_content(&described.interactions).contains(&QuestionKind::Spoken),
+        Needs {
+            microphone: examination.settings.device_check == DeviceCheck::SoundAndMicrophone
+                || QuestionKind::of_content(interactions).contains(&QuestionKind::Spoken),
+            files: interactions.iter().any(|interaction| interaction == upload),
+        },
     )
 }
 

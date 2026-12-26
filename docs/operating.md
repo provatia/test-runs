@@ -41,16 +41,16 @@ All but the last two refuse a database that does not fit the release, naming the
 
 ### Of the kernel
 
-Each can be repeated. But for `tenant delete`, which has no endpoint, they act as the [operator endpoints](kernel-api/operator.md) of the same names, without the operator credential.
+No endpoint does what these do, so a program that signs customers up, or bills them, runs them too. Given again, `tenant create` and `credential issue` create another, and the others change nothing. When one of the two fails, `tenant list` or `credential list` tells whether it was carried out; revoke a credential whose secret nobody saw.
 
 | Command | Does |
 |---|---|
 | `tenant create --name <name> [--database <database>]` | Creates a tenant on a configured database, `main` by default, and prints its identifier |
 | `tenant list` | Prints each tenant |
-| `tenant suspend --tenant <tenant>`, `tenant reinstate --tenant <tenant>` | Suspends a tenant, whose requests every instance then refuses, or ends its suspension, and prints it |
-| `tenant usage --tenant <tenant> --month <month>` | Prints how many attempts of a tenant started in a month, such as `2026-11`, and how many bytes it stores now ([Reading the use of a tenant](kernel-api/operator.md#reading-the-use-of-a-tenant)) |
+| `tenant suspend --tenant <tenant>`, `tenant reinstate --tenant <tenant>` | [Suspends a tenant](kernel.md#suspending-a-tenant), whose requests every instance then refuses, or ends its suspension, and prints it |
+| `tenant usage --tenant <tenant> --month <month>` | Prints how many attempts of a tenant started in a month, such as `2026-11`, and how many bytes it stores now ([What a tenant uses](kernel.md#what-a-tenant-uses)) |
 | `tenant delete --tenant <tenant> [--even-if-open]` | [Deletes a tenant](kernel.md#deleting-a-tenant) with everything the kernel holds of it, and logs how much |
-| `credential issue --tenant <tenant> --scope <scope>... [--expires-at <time>] [--even-if-another-starts-attempts]` | Issues an API credential, and prints its secret, which is shown only then. A second one with `attempts:write` is [refused](kernel-api/operator.md#issuing-an-api-credential), unless the last option says that it replaces the first |
+| `credential issue --tenant <tenant> --scope <scope>... [--expires-at <time>] [--even-if-another-starts-attempts]` | Issues an API credential, and prints its secret, which is shown only then. A second one with `attempts:write` is [refused](kernel.md#tenants), unless the last option says that it replaces the first |
 | `credential list --tenant <tenant>` | Prints each API credential, without its secret |
 | `credential revoke --tenant <tenant> --credential <credential>` | Revokes an API credential, and prints it |
 
@@ -89,11 +89,11 @@ An organisation is bound to one tenant of the kernel, and a tenant to one organi
 
 ### What an organisation uses
 
-`tenant usage` tells [how many attempts started in a month, and how many bytes are stored](kernel-api/operator.md#reading-the-use-of-a-tenant), of the tenant that `organization list` prints with each organisation. Nothing the platform itself holds is in those bytes, such as the photos of candidates.
+`tenant usage` tells [how many attempts started in a month, and how many bytes are stored](kernel.md#what-a-tenant-uses), of the tenant that `organization list` prints with each organisation. Nothing the platform itself holds is in those bytes, such as the photos of candidates.
 
 ### Suspending an organisation
 
-To stop serving an organisation, as one that does not pay or does harm, [suspend its tenant](kernel-api/operator.md#suspending-and-reinstating-a-tenant) in the kernel, and reinstate it to go on. The platform has no suspension of its own:
+To stop serving an organisation, as one that does not pay or does harm, [suspend its tenant](kernel.md#suspending-a-tenant) in the kernel, and reinstate it to go on. The platform has no suspension of its own:
 
 | Meanwhile | Is |
 |---|---|
@@ -115,7 +115,7 @@ The removal and the deletion stay apart because each has a database of its own, 
 
 ### Recovering a staff member's sign-in
 
-An administrator resets the sign-in of a staff member who lost their authenticator or their password ([Staff members](platform-api/staff.md#staff-members)). When no administrator of an organisation can sign in, the operator resets one's:
+An administrator resets the sign-in of a staff member who lost their authenticator or their password ([Reset a sign-in](staff-guide.md#reset-a-sign-in)). When no administrator of an organisation can sign in, the operator resets one's:
 
 ```sh
 installation/installation.sh compose run --rm --no-deps platform staff reset --email-address rina@example.org
@@ -138,7 +138,7 @@ Two endpoints of each service take no credential:
 | Assessment platform | Its database. Staff members still sign in while the kernel cannot be reached |
 | LTI tool | Its database, and the signing key in it |
 
-An instance of the kernel starts only once every database and the object store have answered it, and ends with the reason otherwise, so that an upgrade to a wrong address stops at the first new instance.
+An instance of the kernel starts only once every database has answered it, and it has found the installation's object store, by an empty object `installations/<identifier>` that the first instance stored there. It ends with the reason otherwise, so that a wrong address, or a host whose shared directory is not mounted, stops at the first new instance. Where every object is lost, and no copy of them is left, store an empty object at the key that the reason names, and the kernel goes on without them.
 
 ## Stopping
 
@@ -217,7 +217,7 @@ WantedBy=timers.target
 
 ### Restoring a backup
 
-A machine that takes the place of a lost one has what [every installation needs](installing.md#what-it-needs), a processor of the same architecture, a checkout of the release that was backed up or a later one, and, in `/etc/provatia`, the copy of `installation.env` and the certificate as `certificates/fullchain.pem` and `certificates/privkey.pem`. Then:
+A machine that takes the place of a lost one has what [every installation needs](installing.md#what-it-needs), the domain's names included, a processor of the same architecture, a checkout of the release that was backed up or a later one, and, in `/etc/provatia`, the copy of `installation.env`. Where the names lead to another machine, as when you restore for practice, no [certificate](installing.md#the-certificate) is issued: put a copy of that machine's there, or one of your own, as `certificates/fullchain.pem` and `certificates/privkey.pem`. Then:
 
 ```sh
 installation/installation.sh restore /var/backups/provatia/2027-01-11T0215
@@ -229,7 +229,7 @@ It refuses where the kernel holds a tenant. Otherwise it does this, in this orde
 2. It moves the positions of the events on, in the databases of the kernel and of the assessment platform: `SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq`. Clients may have read events that were recorded after the backup and are gone. Those recorded from now on follow every position a client stored, so none is missed.
 3. It puts off the deletion of closed examinations, in the database of the assessment platform: `UPDATE organizations SET examination_retention_set_at = now() WHERE examination_retention_set_at IS NOT NULL`. An instance that starts deletes each whose [retention](platform-api/examinations.md#retention-of-closed-examinations) has passed, by the retention as it was at the backup, though an administrator took it away since. After this, nothing is deleted for 7 days, in which the administrators look at theirs.
 4. It extracts the objects with their owner, the user 10001 of the image. An instance reads files of another owner, and stays ready, but answers 500 to every upload.
-5. It gives the LTI tool a role and a database where the tool was added after the backup, runs `migrate` of each service, and waits. Once you have ended again what follows, press Enter, and the services start.
+5. It gives the LTI tool a role and a database where the tool was added after the backup, runs `migrate` of each service, and waits. Once you have done what [the next section](#what-was-ended-since-a-backup) asks, press Enter, and the services start.
 
 After a loss of power half-way, delete what was restored with `installation/installation.sh compose down --volumes`, and give the command again.
 
@@ -243,13 +243,25 @@ Whatever was ended since the backup is in force again after the restoration, and
 | The assessment platform | The organisations that were removed, the report keys that were revoked, and the sign-ins of administrators that were [reset](#recovering-a-staff-members-sign-in) |
 | The LTI tool | The registrations that were removed, and the [signing key](lti-tool.md#signing-keys) that was rotated. Once the services answer, the learners that were [erased](lti-tool.md#erasing-a-learner) |
 
-What others ended, no log of yours names. Tell them the moment of the backup as soon as the services answer:
+What others ended, they end again. Tell them the moment of the backup before you start the services, since examinations and attempts go on from then:
 
 | Who | Ends again |
 |---|---|
-| The administrators of each organisation, first: who gets in | The staff members deactivated, the roles and assignments taken away, the email addresses changed, the sign-ins reset, the platform credentials revoked, the access codes replaced, and the entries withdrawn. Whoever has joined since is reset too, since their invitation is good again, and whoever has changed their password since changes it again |
-| The same, then: what is seen and kept | The score boards turned off, the candidate records erased, the photos removed, and the names of those who left |
-| Each other client of the kernel | The candidates it [erased](kernel-api/attempts.md#erasing-a-candidate) |
+| The administrators of each organisation, first: what runs by itself | The examinations closed by hand, what was changed of others, such as their times, and the attempts suspended or terminated. Where a terminated attempt is not open again, it has ended by itself, with a score report and a rank, or is gone, and the access code starts another: that entry is [withdrawn](platform-api/examinations.md#withdrawal) |
+| The same, then: who gets in | The staff members deactivated, the roles and assignments taken away, the email addresses changed, the sign-ins reset, the platform credentials revoked, the access codes replaced, and the entries withdrawn or moved. Whoever has joined since is reset too, since their invitation is good again, and whoever has changed their password since changes it again |
+| The same, last: what is seen and kept | The score boards and score reports turned off, what candidates read of their results where it was narrowed, the examinations and content deleted, the candidate records erased, the photos removed, the names of those who left, and the days for which examinations and photos are kept. A candidate who [cancelled a result](platform-api/results.md#cancelling-a-result) cancels it again before the close, which keeps it otherwise |
+| Each other client of the kernel | The deliveries it closed or deleted, the attempts it suspended or terminated, and the candidates it [erased](kernel-api/attempts.md#erasing-a-candidate) |
+
+The restored databases name none of it. It can still be read here:
+
+| In | Stands |
+|---|---|
+| The [audit trail](platform-api/audit.md) of the installation that you replace, while it answers | All that staff did, with who did it and when. Let the administrators read it from the moment of the backup on before you delete that installation |
+| The printed [report](platform-api/invigilation.md#report-of-an-examination) of an examination | Who was suspended, terminated, moved, or withdrawn |
+| The log of the assessment platform, where you [send it on](#logs-and-telemetry) | When each request came, with its `route`, such as `/v1/examinations/{examination}/close`, and its `actor`, the staff member to ask |
+| The [events](platform-api/events.md) that another system has read | Which examinations were closed, changed, or deleted, which entries withdrawn or moved, which attempts suspended, and which candidates erased. A termination reads as any completion |
+
+Of a lost machine whose log and events nobody else has, paper is all that is left: the administrators ask their staff.
 
 ### One database alone
 
@@ -381,8 +393,8 @@ A secret sealed under a lost key opens under no other. The service goes on witho
 | | A staff member's two-step verification secret | The staff member cannot sign in | The operator, with `staff reset` for one administrator of each organisation, who resets the others |
 | | An entry's access code | The code admits no one, and cannot be shown | An invigilator, who [replaces](platform-api/examinations.md#access-codes) it |
 | | An organisation's report key | No report of the organisation is issued; those issued still verify, since the key set holds public parts alone | The operator, with `organization rotate-report-key` |
-| | A candidate's photo | The record is shown without it | A staff member, who [stores](platform-api/candidates.md#photos) it again |
-| | The secret of a start code | The code reads as not released, and no candidate starts with one | A coordinator, whose next [release](platform-api/admission.md#start-codes) draws another |
+| | A candidate's photo | The record is shown without it | A staff member, who [stores](staff-guide.md#candidates) it again |
+| | The secret of a start code | The code reads as not released, and no candidate starts with one | A coordinator, whose next [release](staff-guide.md#start-code) draws another |
 | | The quit password of a draft taken in Safe Exam Browser | None is needed yet | The next read of it, or of the draft's [configuration](platform-api/examinations.md#safe-exam-browser), draws another, so staff open the configuration on the reference computer again, and list the keys it computes |
 | | The quit password of a published examination | It cannot be read, and the browser is left by the quit link alone | Nothing, since the published configuration holds its SHA-256: an invigilator [moves](platform-api/examinations.md#moving-an-entry) the entries to another examination |
 
@@ -481,6 +493,8 @@ An installation by Compose keeps the last 20 files of 100 MB of each service's r
 
 No record, metric, or trace holds a request's path, a secret, a token, a candidate's name or identifier, responses, comments, files, or PNP document, or content.
 
+Of any service, an `error` that ends with `Too many open files` means that its connections, each an open file, have reached the hard limit that its process was started with. Give its container a higher one, as `--ulimit nofile=65536` does for `docker run`, or [run another instance](#scaling).
+
 Of the kernel, `an ending call to a CAT engine failed for its retry period, and is no longer sent` means that the engine still holds what its `call` was to end: for End Section the section `engine_section`, and for End Session the session `engine_session` alone, whose section others may still be in. No attempt uses it any more, no result waits for it, and Provatia does not try again: give what the record names to whoever runs the engine, who ends it there.
 
 What some records of the assessment platform mean:
@@ -541,6 +555,7 @@ Thresholds to begin with, for the installation to adjust to what it sees. Of the
 | Measure | Rises when | Alarm at, because | Do |
 |---|---|---|---|
 | Failed requests of `https://exams.<domain>/health/ready` and `https://kernel.<domain>/health/ready` | Nobody can enter, or nobody can save: the machine, its network, its certificate, or a service is away | 2 in a row, a minute apart. An [upgrade](#an-installation-by-compose) stops the platform for less | See [Health](#health) |
+| The age of the certificate of `exams.<domain>` | It is not renewed | 10 days before its end, when `openssl s_client -connect exams.<domain>:443 </dev/null \| openssl x509 -noout -checkend 864000` fails. One of 45 days, as Let's Encrypt [issues](https://letsencrypt.org/2025/12/02/from-90-to-45.html) from February 2028 on, is renewed 15 days before | Read `installation/installation.sh compose logs certificate`, end the cause that it names, and have it ask again with `installation/installation.sh compose restart certificate`. [One of your own](installing.md#the-certificate) is replaced by you |
 | The disk used | Everything is written to it, and PostgreSQL stops when it is full | Less free than twice what the day with the most candidates took, which the disk before it and after it tells | Make room, or a larger disk, before the next examination |
 | The age of the newest [backup](#a-plan-for-backups) | The nightly command fails | Above 26 hours | Read `journalctl --unit provatia-backup`. Where the disk is full, remove the oldest, or give them a larger one: the nights to come do neither |
 
