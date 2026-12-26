@@ -12,8 +12,8 @@ export interface Faults {
 
 /**
  * What `faults` tell the fields in `words`; `undefined` while nothing was
- * looked for. A description that is missing is said by the text that has the
- * picture.
+ * looked for. A description that is missing, and a formula that cannot be read,
+ * are said by the text that has the picture or the formula.
  */
 export function faultsIn(
   faults: readonly Fault[] | undefined,
@@ -21,7 +21,9 @@ export function faultsIn(
 ): Faults {
   const byPlace = new Map(
     faults?.flatMap(({ kind, at }) =>
-      kind === "description" ? [] : [[at, rules[kind]] as const],
+      kind === "description" || kind === "formula"
+        ? []
+        : [[at, rules[kind]] as const],
     ),
   );
   return {

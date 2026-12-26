@@ -281,7 +281,7 @@ export function screens(
       ...Object.fromEntries(
         ABSENT.map((entry, index) => [
           `POST /v1${AT.open}/entries/${entry.id}/move`,
-          { added: addedAnew(entry, index) },
+          { added: addedAnew(entry, index), left_out: leftOut },
         ]),
       ),
     },
@@ -572,6 +572,7 @@ export function screens(
           [`POST /v1${AT.practice}/entries`]: { added: [], left_out: [] },
           [`POST /v1${AT.entry.replace("invigilation", "entries")}/move`]: {
             added: addedAnew(ABSENT[2], 0),
+            left_out: [],
           },
         },
         then: each(

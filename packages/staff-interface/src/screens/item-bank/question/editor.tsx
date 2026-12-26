@@ -26,6 +26,7 @@ import {
   useQuery,
 } from "../../../navigation/routing.tsx";
 import { useToast } from "../../../toast.tsx";
+import { savedPage } from "../saved-page.ts";
 import { fileUnder } from "../topic.tsx";
 import { type Kind, PLAIN_KINDS } from "./answers/asked.ts";
 import { withKind } from "./answers/kind-change.ts";
@@ -176,11 +177,7 @@ function QuestionEditor({
       topic.trim() === filed || (await fileUnder(saving, id, topic));
     rememberLanguage(language);
     say(isFiled ? words.saved : words.savedWithoutTopic);
-    navigate(
-      changed === undefined || version === changed.version + 1
-        ? `/item-bank/${id}`
-        : `/item-bank/${id}?changed=${String(changed.version)}`,
-    );
+    navigate(savedPage(id, version, changed?.version));
   };
 
   const fields = (
