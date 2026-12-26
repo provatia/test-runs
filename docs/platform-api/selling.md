@@ -1,10 +1,10 @@
 # Selling a tryout
 
-How a shop gives each buyer their way into an examination from a system of its own, with a [platform credential](platform-credentials.md): two requests for a sale, and two for a refund. The buyer needs no account, and the shop stores nothing of what is answered here.
+How a shop gives each buyer their way into an examination from a system of its own, with a [platform credential](conventions.md#secrets): two requests for a sale, and two for a refund. The buyer needs no account, and the shop stores nothing of what is answered here.
 
 ## The tryout
 
-Staff create the examination in the staff interface, where the address of its page holds its identifier, or as here. One to practise with [admits automatically](admission.md#automatic-admission), so that a buyer begins when they choose, and [releases each result](results.md#release-at-completion) as its attempt is completed.
+Staff create the examination in the staff interface, where the address of its page holds its identifier, or as here. One to practise with admits automatically, so that a buyer begins when they choose, and [releases each result](results.md#release-at-completion) as its attempt is completed.
 
 The shop sells it from its publication until `closes_at`, 30 days from now, after which nobody begins. It goes by that time rather than by a refusal, since a list is taken until the examination [closes](examinations.md#closing-an-examination), which it does once no attempt is open, or at `ends_at`, a day later, at the latest:
 
@@ -26,7 +26,7 @@ staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$tryout/publication
 { "state": "published" }
 ```
 
-An administrator issues the shop's credential. It changes, closes, and deletes no examination, but it enters and withdraws candidates in every one and reads every candidate record of the organisation, so its secret stays on the shop's server, and stands in no page and no app:
+An administrator issues the shop's credential. It changes, closes, and deletes no examination, but it enters and withdraws candidates in every one, reads the link by which each of them enters, and reads every candidate record of the organisation. So its secret stays on the shop's server, and stands in no page and no app:
 
 ```sh
 shop_secret=$(staff "$PROVATIA_PLATFORM_URL/v1/platform-credentials" --json '{
@@ -63,9 +63,9 @@ The buyer follows `entry_url`, on any device, and is in. Whoever else has it ent
 | `withdrawn` 1, and no access code is returned | The customer's money was returned before | [Reinstates](#a-refund) the entry |
 | 409 and `reference_in_use` | A new customer was entered in another tryout at the same moment | Sends the list again |
 | 409 and `examination_closed` | The examination is closed | Sells it no more |
-| 422 and `invalid_request`, naming `/candidates/0/name` | The customer bought before under another name, unless the name is outside its [bounds](candidates.md#creating-a-candidate-record) | Leaves out the `name`, which keeps the one before, or [changes](candidates.md#changing-a-name-or-a-reference) it |
+| 422 and `invalid_request`, naming `/candidates/0/name` | The customer bought before under another name, unless the name is outside its bounds | Leaves out the `name`, which keeps the one before, or changes it, with `PATCH /v1/candidate-records/{record}` |
 
-The number is one of the customer rather than of the order, so that staff read [every result](results.md#results-of-a-candidate-record) of one customer together. Its case counts: `aB3` and `AB3` are two customers. An email address would stand in every list and on every slip, and a telephone number is [refused](candidates.md#creating-a-candidate-record) with its `+`.
+The number is one of the customer rather than of the order, so that staff read [every result](results.md#results-of-a-candidate-record) of one customer together. Its case counts: `aB3` and `AB3` are two customers. An email address would stand in every list and on every slip, and a telephone number is [refused](conventions.md#representation) with its `+`.
 
 ## A refund
 
@@ -85,4 +85,4 @@ shop --request POST "$bought/reinstatement" | jq '{state}'
 { "state": "absent" }
 ```
 
-An administrator [erases](candidates.md#erasing-a-candidate-record) a customer who asks to be forgotten, with everything they bought.
+An administrator [erases](../staff-guide.md#candidates) a customer who asks to be forgotten, with everything they bought.

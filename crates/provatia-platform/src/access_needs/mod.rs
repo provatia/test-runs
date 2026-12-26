@@ -146,7 +146,8 @@ pub(crate) struct AccessNeeds {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) more_time: Option<MoreTime>,
-    /// Whether the candidate may take breaks.
+    /// Whether the candidate may take breaks, for as long as the
+    /// `break_minutes` of the examination allow.
     pub(crate) breaks: bool,
     /// The languages of the interface, as BCP 47 tags, the first the player
     /// has being the one it shows.

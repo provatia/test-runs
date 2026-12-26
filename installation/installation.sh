@@ -15,7 +15,7 @@ source "$root/scripts/lib/services.sh"
 usage() {
   cat >&2 <<END
 installation/installation.sh <command>
-  install <domain> <certificate directory>   installs what serves at exams.<domain>
+  install <domain> [<certificate directory>] installs what serves at exams.<domain>
   new-customer                               asks for an organisation, and creates it
   backup <directory>                         writes a backup into it
   restore <backup>                           installs with what a backup holds
@@ -50,6 +50,20 @@ fail() {
   exit 1
 }
 
+# Prints where this machine lists the authorities that it trusts, to which an
+# institution adds its own. The services trust the same.
+authorities() {
+  local list
+  for list in "${SSL_CERT_FILE:-}" /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt \
+    /etc/ssl/ca-bundle.pem; do
+    if [ -r "$list" ]; then
+      echo "$list"
+      return
+    fi
+  done
+  return 1
+}
+
 # Takes in what the installation is made with. A file of the operator's own
 # that adds to Compose's stands there, as COMPOSE_FILE=$COMPOSE_FILE:<path>.
 read_settings() {
@@ -57,6 +71,13 @@ read_settings() {
   COMPOSE_FILE=$root/installation/compose.yaml:$root/installation/compose.proxy.yaml
   # shellcheck disable=SC1090 # The file is the installation's.
   source "$settings"
+  # The certificate's container writes as who owns the directory, and can
+  # then read what is there.
+  [ -d "$PROVATIA_CERTIFICATE_DIRECTORY" ] || mkdir -m 700 "$PROVATIA_CERTIFICATE_DIRECTORY"
+  # shellcheck disable=SC2034 # The next function exports it.
+  PROVATIA_CERTIFICATE_OWNER=$(stat -c %u:%g "$PROVATIA_CERTIFICATE_DIRECTORY")
+  # shellcheck disable=SC2034 # The next function exports it.
+  PROVATIA_AUTHORITIES=$(authorities) || true
 }
 
 # Compose finds the settings in its environment. No other program that this
@@ -81,8 +102,10 @@ query() {
     --no-align --set=ON_ERROR_STOP=1 "$@"
 }
 
-has_lti_tool() {
-  [ "${COMPOSE_PROFILES:-}" = lti-tool ]
+# Whether the installation has what a profile of its Compose files adds:
+# lti-tool, or certificate, which obtains its certificate and renews it.
+has() {
+  [[ ,${COMPOSE_PROFILES:-}, == *,$1,* ]]
 }
 
 # Holds the installation until this script has ended, however it ends: a
@@ -96,19 +119,59 @@ lock() {
   [ ! -r "$settings" ] || read_settings
 }
 
-# Refuses a certificate that does not cover the names given of the domain.
-check_certificate() {
-  local from=$1 name
+# Prints why the certificate in a directory cannot serve the names given of
+# the domain, and nothing where it can.
+fault_of_certificate() {
+  local from=$1 name said
   shift
-  [ -r "$from/fullchain.pem" ] && [ -r "$from/privkey.pem" ] ||
-    refuse "There is no fullchain.pem and privkey.pem to read in $from. Nothing was changed."
-  [ "$(openssl x509 -in "$from/fullchain.pem" -noout -pubkey)" = \
-    "$(openssl pkey -in "$from/privkey.pem" -passin pass: -pubout)" ] ||
-    refuse "The key in $from is not the certificate's. Nothing was changed."
-  for name in "$@"; do
-    [[ $(openssl x509 -in "$from/fullchain.pem" -noout -checkhost "$name.$PROVATIA_DOMAIN") == *"does match"* ]] ||
-      refuse "The certificate in $from does not cover $name.$PROVATIA_DOMAIN. Nothing was changed."
-  done
+  if [ ! -r "$from/fullchain.pem" ] || [ ! -r "$from/privkey.pem" ]; then
+    echo "There is no fullchain.pem and privkey.pem to read in $from."
+  elif [ "$(openssl x509 -in "$from/fullchain.pem" -noout -pubkey)" != \
+    "$(openssl pkey -in "$from/privkey.pem" -passin pass: -pubout)" ]; then
+    echo "The key in $from is not the certificate's."
+  elif ! openssl x509 -in "$from/fullchain.pem" -noout -checkend 0 >/dev/null; then
+    echo "The certificate in $from has expired."
+  elif ! said=$(openssl verify -CAfile "$(authorities)" -untrusted "$from/fullchain.pem" "$from/fullchain.pem" 2>&1); then
+    echo "This machine does not trust the certificate in $from: $(sed -n '/^error/ { s/.* lookup: *//p; q; }' <<<"$said")."
+  elif [[ $(openssl x509 -in "$from/fullchain.pem" -noout -ext subjectAltName 2>&1) != *DNS:* ]]; then
+    echo "The certificate in $from has no subject alternative name, and browsers read no other."
+  else
+    for name in "$@"; do
+      [[ $(openssl x509 -in "$from/fullchain.pem" -noout -checkhost "$name.$PROVATIA_DOMAIN") == *"does match"* ]] ||
+        echo "The certificate in $from does not cover $name.$PROVATIA_DOMAIN."
+    done
+  fi
+}
+
+check_certificate() {
+  local fault
+  fault=$(fault_of_certificate "$@")
+  [ -z "$fault" ] || refuse "$fault Nothing was changed."
+}
+
+# Has the certificate's container obtain the certificate, by the arguments
+# given to Compose, and says why where the authority issues none.
+obtain_certificate() {
+  local said
+  echo "Obtaining the certificate."
+  said=$(installation "$@" once </dev/null 2>&1) || {
+    echo "$said" >&2
+    return 1
+  }
+}
+
+# The same where the proxy does not run, which passes the authority's
+# question at port 80 on otherwise. Says too why what was issued cannot serve
+# the names given of the domain.
+obtain_first_certificate() {
+  local fault
+  obtain_certificate run --rm --no-deps --no-TTY --publish "0.0.0.0:${PROVATIA_HTTP_PORT:-80}:8080" certificate ||
+    return 1
+  fault=$(fault_of_certificate "$PROVATIA_CERTIFICATE_DIRECTORY" "$@")
+  [ -z "$fault" ] || {
+    echo "$fault" >&2
+    return 1
+  }
 }
 
 # Refuses a machine that lacks what this script gives its work to.
@@ -117,6 +180,8 @@ check_tools() {
   for tool in docker pnpm curl openssl flock; do
     command -v "$tool" >/dev/null || refuse "$(id -un) has no $tool to run. Nothing was changed."
   done
+  authorities >/dev/null ||
+    refuse "This machine has no list of the authorities it trusts, which the package ca-certificates holds. Nothing was changed."
   { docker compose version && docker info; } >/dev/null ||
     refuse "Docker with Compose does not answer. Nothing was changed."
 }
@@ -162,9 +227,18 @@ migrate() {
   done
 }
 
-# Waits until a service answers at its public address.
+# Waits until a service answers at its public address, asked with the options
+# of curl after it.
 answers() {
-  wait_for 60 probe --fail "${1%/}/health/ready" 2>/dev/null
+  local url=${1%/}
+  shift
+  wait_for 60 probe --fail "$@" "$url/health/ready" 2>/dev/null
+}
+
+# The same of this machine, whichever its name leads to: a backup is restored
+# for practice beside the installation that goes on.
+answers_here() {
+  answers "$1" --connect-to ":443:127.0.0.1:${PROVATIA_HTTPS_PORT:-443}"
 }
 
 # Waits until browsers reach the installation.
@@ -172,7 +246,7 @@ wait_until_reached() {
   local url
   for url in "$PROVATIA_KERNEL_PUBLIC_URL" "${PROVATIA_PLATFORM_PUBLIC_URL%/}"; do
     answers "$url" ||
-      fail "The services are started, but $url does not answer from this machine. See that its name leads here, that the certificate has not expired, and that nothing keeps ports 80 and 443 closed."
+      fail "The services are started, but $url does not answer from this machine. See that its name leads here, and that nothing keeps ports 80 and 443 closed."
   done
 }
 
@@ -185,21 +259,17 @@ remove_installation() {
 }
 
 install_provatia() {
-  (($# == 2)) || usage
+  (($# == 1 || $# == 2)) || usage
   PROVATIA_DOMAIN=$1
   check_tools
   mkdir -p "$directory"
   lock
   [ ! -e "$settings" ] || refuse "There is an installation already, with its secrets in $settings. Nothing was changed."
   check_ports
-  check_certificate "$2" kernel exams
+  (($# == 1)) || check_certificate "$2" kernel exams
   ! has_volumes ||
     refuse "Docker holds the volumes of an installation whose secrets are not in $settings. Nothing was changed."
 
-  mkdir -p "$directory/certificates"
-  chmod 700 "$directory/certificates"
-  # The files themselves, which certbot's directory only links to.
-  [ "$2" -ef "$directory/certificates" ] || cp "$2/fullchain.pem" "$2/privkey.pem" "$directory/certificates/"
   (umask 077 && cat >"$settings") <<END
 # What this installation is made with, read as a shell reads it by
 # installation/installation.sh. Whoever reads it reads everything.
@@ -211,9 +281,17 @@ PROVATIA_POSTGRES_PASSWORD=$(secret)
 PROVATIA_KERNEL_DATABASE_PASSWORD=$(secret)
 PROVATIA_PLATFORM_DATABASE_PASSWORD=$(secret)
 PROVATIA_PLATFORM_SECRET_KEY=$(sealing_key)
+COMPOSE_PROFILES=$( (($# == 2)) || echo certificate)
 END
   read_settings
   undo=remove_installation
+  if has certificate; then
+    obtain_first_certificate kernel exams ||
+      fail "No certificate was issued that can serve, for the reason above. Nothing is left of the installation."
+  elif ! [ "$2" -ef "$PROVATIA_CERTIFICATE_DIRECTORY" ]; then
+    # The files themselves, in place of the links that certbot leaves.
+    cp --remove-destination "$2/fullchain.pem" "$2/privkey.pem" "$PROVATIA_CERTIFICATE_DIRECTORY/"
+  fi
   build || fail "The images were not built. Nothing is left of the installation."
   { installation up --detach --wait postgres && migrate kernel platform && installation up --detach; } ||
     fail "The services did not start. Nothing is left of the installation."
@@ -364,7 +442,7 @@ SQL
 }
 
 restore() {
-  local from held year month day time services=(kernel platform) names=(kernel exams)
+  local from held year month day time name services=(kernel platform) names=(kernel exams)
   (($# == 1)) || usage
   from=$(cd "$1" 2>/dev/null && pwd) || refuse "There is no backup $1. Nothing was changed."
   [[ $(basename "$from") =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2})([0-9]{2})$ ]] ||
@@ -374,8 +452,8 @@ restore() {
     <<<"January February March April May June July August September October November December")
   check_tools
   lock
-  ! has_lti_tool || services+=(lti-tool) names+=(lti)
-  check_certificate "$PROVATIA_CERTIFICATE_DIRECTORY" "${names[@]}"
+  ! has lti-tool || services+=(lti-tool) names+=(lti)
+  has certificate || check_certificate "$PROVATIA_CERTIFICATE_DIRECTORY" "${names[@]}"
   if has_volumes; then
     held=$(tenants) ||
       fail "The databases on this machine do not start, and may hold organisations. Nothing was changed. This deletes them: installation/installation.sh compose down --volumes"
@@ -387,18 +465,25 @@ restore() {
 
   undo=remove_volumes
   remove_volumes
+  # One that was copied here serves where the names lead to another machine.
+  [ -z "$(fault_of_certificate "$PROVATIA_CERTIFICATE_DIRECTORY" "${names[@]}")" ] ||
+    obtain_first_certificate "${names[@]}" ||
+    fail "No certificate was issued that can serve, for the reason above. Nothing is restored."
   build || fail "The images were not built. Nothing is restored."
   # A backup from before the LTI tool was added has no database of it.
-  { put_back "$from" && { ! has_lti_tool || create_lti_database; } && migrate "${services[@]}"; } ||
+  { put_back "$from" && { ! has lti-tool || create_lti_database; } && migrate "${services[@]}"; } ||
     fail "The backup was not restored. Nothing of it is left here."
   undo=
   echo "The databases and the files are as they stood on $day $month $year at $time."
-  echo "Whatever was ended since is back: suspended or deleted organisations, revoked credentials, sign-ins that were reset, erased candidates. End again first what you ended; docs/operating.md#what-was-ended-since-a-backup names the commands, and what the administrators end once the services answer."
+  echo "Whatever was ended since is back: examinations that were closed, attempts that were stopped, organisations, credentials, and sign-ins. Before you start the services, end again what you ended, and tell the administrators of each organisation what they end first: docs/operating.md#what-was-ended-since-a-backup."
   read -r -p "Press Enter to start the services: " ||
     fail "The services are not started. This starts them: installation/installation.sh compose up --detach"
   installation up --detach
-  wait_until_reached
-  echo "${PROVATIA_PLATFORM_PUBLIC_URL%/} answers."
+  for name in "${names[@]}"; do
+    answers_here "https://$name.$PROVATIA_DOMAIN" ||
+      fail "The services are started, but $name.$PROVATIA_DOMAIN does not answer on this machine."
+  done
+  echo "The services answer on this machine. Browsers reach them once the names of $PROVATIA_DOMAIN lead here."
 }
 
 # What an upgrade goes back to: the containers of the kernel that run, and for
@@ -493,7 +578,7 @@ upgrade_others() {
   installation up --detach
   find_services || fail "The proxy does not run."
   wait_for 60 is_ready platform:8082 2>/dev/null || fail "The new platform did not become ready."
-  ! has_lti_tool || wait_for 60 is_ready lti-tool:8081 2>/dev/null || fail "The new LTI tool did not become ready."
+  ! has lti-tool || wait_for 60 is_ready lti-tool:8081 2>/dev/null || fail "The new LTI tool did not become ready."
   undo=
   echo "The platform: stopped for $((SECONDS - began)) s, then started again. Attempts went on meanwhile."
 }
@@ -503,7 +588,7 @@ upgrade() {
   lock
   into=$(readlink "$directory/backups") && [ -d "$into" ] ||
     refuse "An upgrade writes a backup beside the last one, and there is none. Nothing was changed. First: installation/installation.sh backup <directory>"
-  ! has_lti_tool || others+=(lti-tool)
+  ! has lti-tool || others+=(lti-tool)
   kernels=$(installation ps --quiet kernel)
   [ -n "$kernels" ] || refuse "The kernel does not run. Nothing was changed."
   kernel_image=$(image_of kernel)
@@ -515,17 +600,25 @@ upgrade() {
   build || fail "The new release was not built."
   upgrade_kernel
   upgrade_others
-  answers "$url" || fail "The new release is started, but $url does not answer from this machine."
+  answers_here "$url" || fail "The new release is started, but $url does not answer on this machine."
   echo "$url answers with the new release."
 }
 
 # Each step can be given again, so that a run which was cut off is made whole
 # by the next: the tool counts as added once its profile is in the settings.
 add_lti_tool() {
-  local url
+  local url profiles services=(lti-tool)
   lock
-  ! has_lti_tool || refuse "This installation has the LTI tool already. Nothing was changed."
-  check_certificate "$PROVATIA_CERTIFICATE_DIRECTORY" lti
+  ! has lti-tool || refuse "This installation has the LTI tool already. Nothing was changed."
+  profiles=${COMPOSE_PROFILES:+$COMPOSE_PROFILES,}lti-tool
+  if has certificate; then
+    obtain_certificate exec --no-TTY --env COMPOSE_PROFILES="$profiles" certificate /etc/nginx/certificate.sh ||
+      fail "No certificate was issued for lti.$PROVATIA_DOMAIN, for the reason above. The installation goes on without the LTI tool."
+    # Started anew it asks for this name too, which it would drop otherwise.
+    services+=(certificate)
+  else
+    check_certificate "$PROVATIA_CERTIFICATE_DIRECTORY" lti
+  fi
   if [ -z "${PROVATIA_LTI_SECRET_KEY:-}" ]; then
     cat >>"$settings" <<END
 PROVATIA_LTI_PUBLIC_URL=https://lti.$PROVATIA_DOMAIN/
@@ -534,13 +627,13 @@ PROVATIA_LTI_SECRET_KEY=$(sealing_key)
 END
     read_settings
   fi
-  COMPOSE_PROFILES=lti-tool
+  COMPOSE_PROFILES=$profiles
   build lti-tool || fail "The images were not built. The installation goes on without the LTI tool."
-  { create_lti_database && migrate lti-tool && installation up --detach --no-deps lti-tool && find_services; } ||
+  { create_lti_database && migrate lti-tool && installation up --detach --no-deps "${services[@]}" && find_services; } ||
     fail "The LTI tool did not start. The installation goes on without it."
   url=${PROVATIA_LTI_PUBLIC_URL%/}
   answers "$url" || fail "The LTI tool is started, but $url does not answer from this machine."
-  echo "COMPOSE_PROFILES=lti-tool" >>"$settings"
+  echo "COMPOSE_PROFILES=$profiles" >>"$settings"
   echo "The LTI tool is started. A learning platform registers it with what $url/configuration holds."
   echo "Two of its secrets are in $settings now: renew the copy that you keep."
 }

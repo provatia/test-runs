@@ -801,8 +801,8 @@ impl<P: Following> AttemptSession<P> {
     }
 
     /// The key of the item the candidate is at, which an attempt in
-    /// progress has unless it awaits a stage, which is refused
-    /// (`awaiting_stage`).
+    /// progress has unless it awaits a stage or the opening of a test part,
+    /// which is refused (`awaiting_stage`, `awaiting_opening`).
     pub(super) fn current_key(&self) -> Result<ItemKey, ApiError> {
         match self.session.state() {
             TestState::AwaitingStage => return Err(awaiting_stage()),
@@ -817,8 +817,8 @@ impl<P: Following> AttemptSession<P> {
         })
     }
 
-    /// The plan index of the item the candidate is at, which an attempt in
-    /// progress always has.
+    /// The plan index of the item the candidate is at, refused as
+    /// [`Self::current_key`] refuses it.
     pub(super) fn current_index(&self) -> Result<usize, ApiError> {
         let key = self.current_key()?;
         self.index_of(&key).ok_or_else(|| {

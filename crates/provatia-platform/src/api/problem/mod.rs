@@ -845,13 +845,16 @@ pub(crate) enum ProblemEntry {
         /// What is wrong with it.
         detail: String,
     },
-    /// A row of an imported file of comma-separated values.
+    /// A row of an imported file of comma-separated values. One against the
+    /// format, as with a double quote that nothing closes, is the last named,
+    /// since where the next row starts is unknown.
     Row {
         /// The number of the row, counted from 1 after the line that names
         /// the columns.
         #[schema(minimum = 1)]
         row: usize,
-        /// The name of the column at fault, absent for the row as a whole.
+        /// The name of the column at fault, absent for the row as a whole,
+        /// as for one with another number of fields.
         #[serde(skip_serializing_if = "Option::is_none")]
         #[schema(value_type = Option<String>, nullable = false)]
         column_name: Option<&'static str>,
