@@ -249,6 +249,10 @@ async function exchange<T>(
       }
     }
     throw new UnexpectedResponseError(response.status, contentType, retryAfter);
+  } catch (error) {
+    // Chromium ends an answer given up in its midst as a lost connection.
+    giveUp.signal.throwIfAborted();
+    throw error;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", abort);

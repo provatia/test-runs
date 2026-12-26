@@ -97,16 +97,6 @@ const UNSEEN_SUPPORTS: ReadonlySet<string> = new Set([
   "additional-testing-time",
 ]);
 
-/** The whole seconds until the first time limit of `snapshot` ends. */
-function secondsLeft(snapshot: Snapshot): number {
-  return Math.ceil(
-    Math.min(
-      ...snapshot.timers.map(({ seconds }) => seconds),
-      snapshot.untilDeliveryEnd ?? Infinity,
-    ),
-  );
-}
-
 /**
  * The complete player: runs the attempt a candidate session token is for,
  * from the kernel at `base-url`, in any web page, assembled from the
@@ -255,6 +245,8 @@ export class ProvatiaPlayer extends LitElement {
    * is then neither held by the controller nor saved.
    */
   readonly #delaying = new Set<EventTarget | undefined>();
+  /** The last of the `LAST_SECONDS` in which it had the responses reported. */
+  #readAt: number | undefined;
   /** How often an interaction gave an answer that cannot be read. */
   #unread = 0;
   /** The item the candidate was kept at once, to read that. */
@@ -437,6 +429,9 @@ export class ProvatiaPlayer extends LitElement {
 
   /** Whether an interaction of the item on screen records the candidate. */
   readonly #isRecording = () => this.#itemRenderer()?.isRecording === true;
+
+  /** The seconds left now until the first time limit ends. */
+  readonly #secondsLeft = () => this.#controller?.secondsLeft ?? Infinity;
 
   /**
    * Asks the browser to confirm leaving the page: a `beforeunload` event
@@ -817,8 +812,9 @@ export class ProvatiaPlayer extends LitElement {
     ) {
       this.#fail(snapshot.failure);
     }
-    const seconds = secondsLeft(snapshot);
-    if (seconds <= LAST_SECONDS && seconds !== secondsLeft(previous)) {
+    const seconds = Math.ceil(this.#secondsLeft());
+    if (seconds <= LAST_SECONDS && seconds !== this.#readAt) {
+      this.#readAt = seconds;
       // A report reaches the controller by its event, and so does a comment.
       void this.#itemRenderer()?.readResponses();
       this.#commentField()?.save();
@@ -1626,6 +1622,7 @@ export class ProvatiaPlayer extends LitElement {
                   .catalogCards=${item?.catalog_cards ?? []}
                   .portableCustomInteractions=${item?.portable_custom_interactions ?? []}
                   .status=${item?.item_state ?? "interacting"}
+                  .secondsLeft=${this.#secondsLeft}
                   .finalOnceChosen=${item?.answer_final_once_chosen ?? false}
                   .answered=${item !== undefined && answered.includes(item.item)}
                   .registry=${this.registry}

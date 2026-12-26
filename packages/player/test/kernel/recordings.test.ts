@@ -41,6 +41,7 @@ import {
   placePlayer,
   recordASecond,
   recordRequests,
+  textOf,
 } from "./placed-player.ts";
 
 /** How many sequences run, and how many of them at a time. */
@@ -376,6 +377,42 @@ function recordNothingOnce(): void {
     });
   onTestFinished(() => starting.mockRestore());
 }
+
+/**
+ * player/rendering#Time limit while recording
+ * player/shell#Save state while the candidate speaks
+ * player/shell#Leaving while recording
+ */
+test(
+  "a recording that the time of its question cuts short is shown as being saved from its start, as which the page is left only once confirmed, and saved before that time ends",
+  { timeout: LIMIT_TEST_MILLISECONDS },
+  async () => {
+    const { attempt, candidateSessionToken } =
+      await commands.startTimedQuestion("max-time", 8, "spoken");
+    const element = placePlayer(candidateSessionToken);
+    await whenShown(element, '[data-phase="recording"]');
+    const state = () => textOf(element, '[part="status"]');
+    await expect.poll(state).toBe(ENGLISH.strings.save.saving);
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+    await whenShown(element, '[data-phase="recorded"]');
+    await expect.poll(state).toBe(ENGLISH.strings.save.saved);
+    expect(textOf(element, '[slot="prompt"]')).toBe("Describe your town.");
+    await expect
+      .poll(() => textOf(element, '[slot="prompt"]'), {
+        timeout: LIMIT_WAIT_MILLISECONDS,
+      })
+      .toBe("Which planet is the largest?");
+    await terminateAttempt(attempt);
+    const { items } = (await attemptResult(attempt)) as {
+      items: { key: string; responses: { RESPONSE?: unknown } }[];
+    };
+    expect(items.find(({ key }) => key === "I1")?.responses.RESPONSE).toEqual({
+      base: { file: expect.anything() as unknown },
+    });
+  },
+);
 
 /** player/rendering#Break as the recording starts */
 test("a recording that a break ends before it holds anything is no answer lost, and is made on return", async () => {
