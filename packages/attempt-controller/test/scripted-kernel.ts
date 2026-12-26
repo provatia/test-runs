@@ -1179,3 +1179,10 @@ export function warmUp(seconds: number): RemainingTime[] {
 export function itemRetrievals(kernel: ScriptedKernel): number {
   return kernel.routes.filter((route) => route.endsWith("/item")).length;
 }
+
+/** How many requests for the state reached `kernel`, by whether they wait. */
+export function stateRequests(kernel: ScriptedKernel) {
+  const { routes, waitingRequests: waiting } = kernel;
+  const all = routes.filter((route) => route.endsWith("/state")).length;
+  return { atOnce: all - waiting, waiting };
+}

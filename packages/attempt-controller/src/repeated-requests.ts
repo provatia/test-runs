@@ -95,6 +95,11 @@ export function isRefusedRetrieval(error: unknown): boolean {
   );
 }
 
+/** Whether `error` says that the signal of a request was aborted. */
+function isAborted(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
+
 /** What came of the latest request sent. */
 export type RequestOutcome =
   /** An answer, other than those below. */
@@ -108,49 +113,64 @@ export type RequestOutcome =
 
 /**
  * Sends requests again until each is answered, after the pause of
- * `pauseBeforeRetry`. A `Retry-After`, the kernel's or an intermediary's,
- * comes before that pause, so that those told the same time send apart too.
+ * `pauseBeforeRetry`.
  */
 export class RepeatedRequests {
   /** Aborted as the controller is closed. */
   readonly #closing: AbortSignal;
   /** Told as what came of a request differs from what came of the last. */
   readonly #onOutcome: (outcome: RequestOutcome) => void;
-  /** Ends the pauses under way. */
+  /** The seconds until the next time limit ends, `Infinity` without one. */
+  readonly #secondsLeft: () => number;
   #resuming = new AbortController();
   #outcome: RequestOutcome = "answered";
 
   constructor(
     closing: AbortSignal,
     onOutcome: (outcome: RequestOutcome) => void,
+    secondsLeft = () => Infinity,
   ) {
     this.#closing = closing;
     this.#onOutcome = onOutcome;
+    this.#secondsLeft = secondsLeft;
+    closing.addEventListener("abort", () => this.#resuming.abort());
   }
 
   /**
-   * The result of `request`, which is given `ending`, once it succeeds.
-   * Rejects with an error that `isRefused` holds of, but for the refusal of a
-   * suspended tenant's requests, and with a {@link ControllerClosedError}
-   * once the controller is closed, or `ending` is aborted, by which a request
-   * is given up before.
+   * Aborted at the next {@link resume}, and as the controller is closed: a
+   * request given it is given up then, and sent again at once.
+   */
+  get resuming(): AbortSignal {
+    return this.#resuming.signal;
+  }
+
+  /**
+   * The result of `request`, which is given `ending`, or {@link resuming}
+   * where there is none, once it succeeds. Rejects with an error that
+   * `isRefused` holds of, but for the refusal of a suspended tenant's
+   * requests, and with a {@link ControllerClosedError} once the controller is
+   * closed, or `ending` is aborted, by which a request is given up before.
    */
   async send<T>(
     request: (signal: AbortSignal) => Promise<T>,
     isRefused: (error: unknown) => boolean,
-    ending = this.#closing,
+    ending?: AbortSignal,
   ): Promise<T> {
-    const isEnded = () => this.#closing.aborted || ending.aborted;
+    const isEnded = () => this.#closing.aborted || ending?.aborted === true;
     let failures = 0;
     let retryAfter: number;
     while (!isEnded()) {
+      const { resuming } = this;
       try {
-        const result = await request(ending);
+        const result = await request(ending ?? resuming);
         this.#showOutcome("answered");
         return result;
       } catch (error) {
         if (isEnded()) {
           break;
+        }
+        if (resuming.aborted && isAborted(error)) {
+          continue;
         }
         const isAnswered =
           error instanceof ProblemError ||
@@ -173,35 +193,34 @@ export class RepeatedRequests {
           : 0;
       }
       failures += 1;
-      await pause(retryAfter * 1000 + pauseBeforeRetry(failures), [
-        this.#closing,
-        ending,
-        this.#resuming.signal,
-      ]);
+      await pause(
+        pauseBeforeRetry(failures, retryAfter, this.#secondsLeft()),
+        ending === undefined ? [this.resuming] : [this.resuming, ending],
+      );
     }
     throw new ControllerClosedError();
   }
 
   /**
-   * Ends the pauses under way: as the attempt resumes, whose suspension may
-   * be what the requests were refused for, or as the connection may be back.
+   * Sends again at once what waits to be sent again: as the attempt resumes,
+   * whose suspension may be what the requests were refused for, or as the
+   * connection may be back, on which a request from before may hang.
    */
   resume(): void {
     this.#resuming.abort();
-    this.#resuming = new AbortController();
+    if (!this.#closing.aborted) {
+      this.#resuming = new AbortController();
+    }
   }
 
   /** Resolves at the next {@link resume}, or as the controller is closed. */
   resumed(): Promise<void> {
-    return pause(MAX_TIMER_MILLISECONDS, [
-      this.#closing,
-      this.#resuming.signal,
-    ]);
+    return pause(MAX_TIMER_MILLISECONDS, [this.resuming]);
   }
 
   /**
    * Notes what came of a request. The first answer after the connection
-   * was lost ends the pauses of the others.
+   * was lost has the others sent again.
    */
   #showOutcome(outcome: RequestOutcome): void {
     const before = this.#outcome;
