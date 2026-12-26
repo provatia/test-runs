@@ -123,11 +123,15 @@ The player SHALL say, visibly and to assistive technology, when 60 seconds of th
 - **THEN** the player says that the break is over and that the time runs, with the time left in the test, and shows the question once the candidate presses the control that returns
 
 ### Requirement: Save state is visible
-The player SHALL show, in words, whether the candidate's answers are being saved, are held on the device without a connection, are saved, or are not saved, and SHALL say that they are saved only while the kernel has recorded every one. It SHALL show an answer as being saved from the first key of a text, though "What is typed is given once for a pause" of `specs/player/rendering` gives it to the attempt controller later.
+The player SHALL show, in words, whether the candidate's answers are being saved, are held on the device without a connection, are saved, or are not saved, and SHALL say that they are saved only while the kernel has recorded every one. It SHALL show an answer as being saved from the first key of a text, though "What is typed is given once for a pause" of `specs/player/rendering` gives it to the attempt controller later, and from the start of a recording.
 
 #### Scenario: Save state while the candidate types
 - **WHEN** a candidate types a word into a text field
 - **THEN** the player shows at once that the response is being saved, and that it is saved once the kernel has recorded it
+
+#### Scenario: Save state while the candidate speaks
+- **WHEN** a candidate records a spoken answer
+- **THEN** the player shows from the start of the recording that the response is being saved, and that it is saved once the kernel has recorded it
 
 #### Scenario: Save state without a connection
 - **WHEN** a candidate answers a question while the kernel answers no request, and the connection returns
@@ -183,7 +187,7 @@ Where the kernel names the constraint a refused response or submission breaks, t
 - **THEN** the player shows "Choose two answers" beside the interaction, which assistive technology reads as the interaction's description
 
 ### Requirement: Leaving with a held response
-The player SHALL ask for confirmation before the page is left while a response to any item, the items left included, is held and not saved, or a text being typed is not given to the attempt controller.
+The player SHALL ask for confirmation before the page is left while a response to any item, the items left included, is held and not saved, or a text being typed or a recording under way is not given to the attempt controller.
 
 #### Scenario: Leaving with unsaved responses
 - **WHEN** a candidate tries to leave the page while a response is held and not saved
@@ -195,6 +199,10 @@ The player SHALL ask for confirmation before the page is left while a response t
 
 #### Scenario: Leaving while typing
 - **WHEN** a candidate tries to leave the page within a second of the last key
+- **THEN** the browser asks for confirmation before leaving
+
+#### Scenario: Leaving while recording
+- **WHEN** a candidate tries to leave the page while the recording interaction records them
 - **THEN** the browser asks for confirmation before leaving
 
 ### Requirement: Answers that could not be sent

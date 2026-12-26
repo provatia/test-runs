@@ -15,6 +15,7 @@ import {
   RESPONSE,
   ScriptedKernel,
   SECOND_ITEM,
+  stateRequests,
 } from "./scripted-kernel.ts";
 
 takeWholePauses();
@@ -122,6 +123,39 @@ test("an answer to another question does not end the upload of a file", async ()
       [REPORT]: { base: { file: { name: "report.pdf" } } },
       [RESPONSE]: CHOICE_B,
     });
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#File on its way as the page is shown again */
+test("a file on its way to the kernel, or from it, as the page is shown again goes on, and is not sent from its start again", async () => {
+  const kernel = new ScriptedKernel([REPORT]);
+  const controller = await kernel.open(storeForEnvironment("file-goes-on"));
+  try {
+    kernel.hold();
+    controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF);
+    await expect.poll(() => kernel.uploads).toHaveLength(1);
+    controller.reconnect();
+    await expect.poll(() => stateRequests(kernel).waiting).toBe(2);
+    kernel.release();
+    await firstSnapshot(controller, ({ isHolding }) => !isHolding);
+    expect(kernel.uploads).toHaveLength(1);
+
+    const shown = Promise.withResolvers<undefined>();
+    const send = kernel.fetch;
+    vi.spyOn(kernel, "fetch").mockImplementation(async (input, init) => {
+      const answer = await send(input, init);
+      await shown.promise;
+      init?.signal?.throwIfAborted();
+      return answer;
+    });
+    const bytes = controller.file(FILE);
+    await expect.poll(() => downloads(kernel)).toBe(1);
+    controller.reconnect();
+    shown.resolve(undefined);
+    await bytes;
+    expect(downloads(kernel)).toBe(1);
   } finally {
     controller.close();
   }

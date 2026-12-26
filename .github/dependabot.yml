@@ -5,31 +5,25 @@ updates:
   - package-ecosystem: cargo
     directory: /
     schedule: { interval: weekly }
-    open-pull-requests-limit: 0
     groups: { compatible: { update-types: [minor, patch] } }
   - package-ecosystem: rust-toolchain
     directory: /
     schedule: { interval: weekly }
-    open-pull-requests-limit: 0
     groups: { compatible: { update-types: [minor, patch] } }
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
-    open-pull-requests-limit: 0
     groups: { compatible: { update-types: [minor, patch] } }
   - package-ecosystem: docker
     directories: [/, /scripts/gallery-image]
     schedule: { interval: weekly }
-    open-pull-requests-limit: 0
     groups: { compatible: { update-types: [minor, patch] } }
   - package-ecosystem: docker-compose
     directories:
       [/installation, /local-services, /performance/environment, /scripts]
     schedule: { interval: weekly }
-    open-pull-requests-limit: 0
     groups: { compatible: { update-types: [minor, patch] } }
   - package-ecosystem: github-actions
     directories: [/, /.github/actions/*]
     schedule: { interval: weekly }
-    open-pull-requests-limit: 0
     groups: { compatible: { update-types: [minor, patch] } }

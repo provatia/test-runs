@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Docker of a run that has the images of the installation from an earlier
+# one: it builds none of them again.
+if [ "${1:-}" = compose ] && [ "${2:-}" = build ]; then
+  echo "the images of the run $BUILD serve" >&2
+  exit 0
+fi
+exec /usr/bin/docker "$@"

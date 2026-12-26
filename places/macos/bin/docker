@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Stands in for Docker, which a machine of macOS lacks: the command that
+# `docker compose … exec … postgres <command>` runs in the container goes to
+# the PostgreSQL of this machine.
+while [ $# -gt 0 ] && [ "$1" != postgres ]; do shift; done
+[ $# -gt 1 ] || exit 0
+shift
+PGHOST=127.0.0.1 PGPORT=5433 PGPASSWORD=provatia exec "$@"
