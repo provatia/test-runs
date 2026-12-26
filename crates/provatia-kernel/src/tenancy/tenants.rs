@@ -137,10 +137,10 @@ pub async fn create(
     database_name: &DatabaseName,
 ) -> Result<TenantId, TenantProvisionError> {
     let database = directory
-        .databases
+        .databases()
         .named(database_name)
         .ok_or_else(|| TenantProvisionError::UnknownDatabase(database_name.clone()))?;
-    let entry = directory_transaction(directory.databases.directory()).await?;
+    let entry = directory_transaction(directory.databases().directory()).await?;
     let tenant = insert(entry, TenantId::generate(), name, (database_name, database)).await?;
     Ok(tenant.id)
 }
@@ -156,7 +156,7 @@ pub async fn list(
     after: Option<Uuid>,
     count: i64,
 ) -> Result<Vec<Tenant>, sqlx::Error> {
-    let mut transaction = directory_transaction(directory.databases.directory()).await?;
+    let mut transaction = directory_transaction(directory.databases().directory()).await?;
     let tenants = sqlx::query_as(concat!(
         "SELECT ",
         tenant_columns!(),
@@ -177,7 +177,7 @@ pub async fn list(
 ///
 /// Returns the database's error.
 pub(crate) async fn list_identifiers(directory: &Directory) -> Result<Vec<Uuid>, sqlx::Error> {
-    let mut transaction = directory_transaction(directory.databases.directory()).await?;
+    let mut transaction = directory_transaction(directory.databases().directory()).await?;
     let tenants = sqlx::query_scalar("SELECT tenant_id FROM tenant_directory")
         .fetch_all(&mut *transaction)
         .await?;
@@ -191,7 +191,7 @@ pub(crate) async fn list_identifiers(directory: &Directory) -> Result<Vec<Uuid>,
 ///
 /// Fails when the directory has no such tenant, or the database fails.
 pub async fn get(directory: &Directory, id: TenantId) -> Result<Tenant, TenantError> {
-    let mut transaction = directory_transaction(directory.databases.directory()).await?;
+    let mut transaction = directory_transaction(directory.databases().directory()).await?;
     let tenant = load(&mut transaction, id)
         .await?
         .ok_or(TenantError::UnknownTenant(id))?;
@@ -213,62 +213,8 @@ pub async fn set_state(
     id: TenantId,
     state: TenantState,
 ) -> Result<Tenant, TenantError> {
-    let entry = directory_transaction(directory.databases.directory()).await?;
+    let entry = directory_transaction(directory.databases().directory()).await?;
     update_state(directory, entry, id, Some(state)).await
-}
-
-/// A request to create a tenant.
-#[derive(Debug, ToSchema)]
-struct CreateTenant {
-    /// The tenant's name, of 1 to 255 characters.
-    #[schema(value_type = String, min_length = 1, max_length = 255)]
-    name: TenantName,
-    /// The configured database to hold the tenant's data, such as `main`.
-    #[schema(value_type = String)]
-    database: DatabaseName,
-}
-
-impl CreateTenant {
-    /// The request, and the configured database it names.
-    fn read(
-        body: Result<Members, ApiError>,
-        directory: &Directory,
-    ) -> Result<(Self, Database), ApiError> {
-        let mut members = body?;
-        let name = members.required("name", |value| {
-            value
-                .as_str()
-                .unwrap_or_default()
-                .parse::<TenantName>()
-                .map_err(|error| error.reason)
-        });
-        let database = members.required("database", |value| {
-            value
-                .as_str()
-                .and_then(|name| name.parse::<DatabaseName>().ok())
-                .and_then(|name| Some((directory.databases.named(&name)?.clone(), name)))
-                .ok_or_else(|| {
-                    format!(
-                        "must be the name of a configured database: {}",
-                        directory
-                            .databases
-                            .names()
-                            .map(DatabaseName::as_str)
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    )
-                })
-        });
-        members.finish(name.zip(database).map(|(name, (database, database_name))| {
-            (
-                Self {
-                    name,
-                    database: database_name,
-                },
-                database,
-            )
-        }))
-    }
 }
 
 #[utoipa::path(
@@ -451,6 +397,28 @@ pub(super) async fn load(
     .await
 }
 
+/// The key that signs the asset URL grants of the transaction's tenant.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub(crate) async fn load_asset_key(transaction: &mut Transaction) -> Result<Vec<u8>, sqlx::Error> {
+    sqlx::query_scalar("SELECT asset_key FROM tenants")
+        .fetch_one(&mut **transaction)
+        .await
+}
+
+/// The key that encrypts the event positions of the transaction's tenant.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub(crate) async fn load_event_key(transaction: &mut Transaction) -> Result<Vec<u8>, sqlx::Error> {
+    sqlx::query_scalar("SELECT event_key FROM tenants")
+        .fetch_one(&mut **transaction)
+        .await
+}
+
 /// The problem of a tenant that the directory does not hold.
 pub(super) fn not_found(id: TenantId) -> ApiError {
     ApiError::not_found(format!("no tenant {id}"))
@@ -513,6 +481,73 @@ impl TenantError {
     }
 }
 
+/// The problem of `error`, of a request to the operator endpoints.
+pub(super) fn problem(error: TenantError) -> ApiError {
+    match error {
+        TenantError::UnknownTenant(id) => not_found(id),
+        TenantError::Deleting(id) => ApiError::new(
+            Code::TenantDeleting,
+            format!("the tenant {id} is being deleted"),
+        ),
+        TenantError::Lookup(error) => error.into(),
+        TenantError::Database(error) => error.into(),
+    }
+}
+
+/// A request to create a tenant.
+#[derive(Debug, ToSchema)]
+struct CreateTenant {
+    /// The tenant's name, of 1 to 255 characters.
+    #[schema(value_type = String, min_length = 1, max_length = 255)]
+    name: TenantName,
+    /// The configured database to hold the tenant's data, such as `main`.
+    #[schema(value_type = String)]
+    database: DatabaseName,
+}
+
+impl CreateTenant {
+    /// The request, and the configured database it names.
+    fn read(
+        body: Result<Members, ApiError>,
+        directory: &Directory,
+    ) -> Result<(Self, Database), ApiError> {
+        let mut members = body?;
+        let name = members.required("name", |value| {
+            value
+                .as_str()
+                .unwrap_or_default()
+                .parse::<TenantName>()
+                .map_err(|error| error.reason)
+        });
+        let database = members.required("database", |value| {
+            value
+                .as_str()
+                .and_then(|name| name.parse::<DatabaseName>().ok())
+                .and_then(|name| Some((directory.databases().named(&name)?.clone(), name)))
+                .ok_or_else(|| {
+                    format!(
+                        "must be the name of a configured database: {}",
+                        directory
+                            .databases()
+                            .names()
+                            .map(DatabaseName::as_str)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                })
+        });
+        members.finish(name.zip(database).map(|(name, (database, database_name))| {
+            (
+                Self {
+                    name,
+                    database: database_name,
+                },
+                database,
+            )
+        }))
+    }
+}
+
 /// Creates the tenant `request` asks for, whose data `database` holds, unless
 /// the request repeats one with its idempotency key, and returns the tenant.
 async fn provision(
@@ -521,7 +556,7 @@ async fn provision(
     request: &CreateTenant,
     database: &Database,
 ) -> Result<Tenant, ApiError> {
-    let mut entry = directory_transaction(directory.databases.directory()).await?;
+    let mut entry = directory_transaction(directory.databases().directory()).await?;
     let fingerprint = fingerprint(
         "create tenant",
         &[
@@ -561,7 +596,7 @@ async fn change_state(
     // Two databases commit, so a client that leaves between them does not
     // keep the second from its commit.
     uninterrupted(async move {
-        let mut entry = directory_transaction(directory.databases.directory()).await?;
+        let mut entry = directory_transaction(directory.databases().directory()).await?;
         let state = match idempotency_key
             .claim_for_operator(&mut entry, &fingerprint, id.uuid())
             .await?
@@ -625,19 +660,6 @@ async fn update_state(
         transaction.commit().await?;
     }
     Ok(tenant)
-}
-
-/// The problem of `error`, of a request to the operator endpoints.
-pub(super) fn problem(error: TenantError) -> ApiError {
-    match error {
-        TenantError::UnknownTenant(id) => not_found(id),
-        TenantError::Deleting(id) => ApiError::new(
-            Code::TenantDeleting,
-            format!("the tenant {id} is being deleted"),
-        ),
-        TenantError::Lookup(error) => error.into(),
-        TenantError::Database(error) => error.into(),
-    }
 }
 
 /// Creates the tenant `id`, named `name`, on `database`, configured as

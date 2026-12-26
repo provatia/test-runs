@@ -1,8 +1,9 @@
 //! The turns by which an instance works on one package at a time, and on one
-//! document sent alone, and the room it has for the bodies of those that wait
-//! and for the files it sends CAT engines, so that content takes a stated
-//! memory however many requests carry it. A request that waits too long for
-//! either is refused, since its client may have left it waiting.
+//! document sent alone, and the room it has for the bodies of those that wait,
+//! for the files it sends CAT engines, and for the tests it reads, so that
+//! content takes a stated memory however many requests carry or need it. A
+//! request that waits too long for either is refused, since its client may
+//! have left it waiting.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -21,12 +22,12 @@ const MAX_WAIT: Duration = Duration::from_secs(10);
 #[derive(Debug, Clone)]
 pub(crate) struct Turns {
     turn: Arc<Mutex<()>>,
-    /// The bytes of bodies the instance holds at once, waiting or worked on.
+    /// The bytes the instance holds at once, waiting or worked on.
     room: Arc<Semaphore>,
 }
 
 impl Turns {
-    /// Turns whose work holds at most `max_held_bytes` of bodies.
+    /// Turns whose work holds at most `max_held_bytes`.
     pub(crate) fn new(max_held_bytes: usize) -> Self {
         Self {
             turn: Arc::default(),
@@ -46,6 +47,24 @@ impl Turns {
         let room = Arc::clone(&self.room).acquire_many_owned(permits);
         // The semaphore is never closed.
         within_max_wait(room).await?.map_err(|_| busy())
+    }
+
+    /// [`Turns::room_for`], one at a time of those that ask so, the others
+    /// waiting for their turn to: whoever asks for room alone waits behind one
+    /// of them at most.
+    ///
+    /// # Errors
+    ///
+    /// Refuses the request once it has waited [`MAX_WAIT`] in all.
+    pub(crate) async fn room_in_turn(
+        &self,
+        length: usize,
+    ) -> Result<OwnedSemaphorePermit, ApiError> {
+        within_max_wait(async {
+            let _turn = self.turn.lock().await;
+            self.room_for(length).await
+        })
+        .await?
     }
 
     /// The turn, which the work keeps until it has ended.
@@ -84,6 +103,7 @@ mod tests {
     use super::*;
 
     /// kernel/content-repository#Room that does not come
+    /// kernel/results#Rescoring that finds no room
     #[tokio::test(start_paused = true)]
     async fn a_request_waits_ten_seconds_for_room_or_its_turn_and_is_then_refused() {
         let turns = Turns::new(4);
@@ -91,9 +111,10 @@ mod tests {
         let turn = turns.take().await.expect("the turn is free");
 
         let started = Instant::now();
-        let refused = turns.room_for(4).await;
+        let refused = turns.room_for(4).await.expect_err("no room");
         assert_eq!(started.elapsed(), MAX_WAIT);
-        let response = refused.expect_err("no room").into_response();
+        assert!(refused.may_pass(), "a background worker tries again");
+        let response = refused.into_response();
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(response.headers()[header::RETRY_AFTER], "10");
         assert!(turns.take().await.is_err());

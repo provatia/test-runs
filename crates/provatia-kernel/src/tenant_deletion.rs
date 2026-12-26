@@ -13,7 +13,7 @@ use sqlx::AssertSqlSafe;
 use thiserror::Error;
 use uuid::Uuid;
 
-use crate::attempts::removal;
+use crate::attempts::background::removal;
 use crate::database::{Database, Transaction, directory_transaction, tenant_transaction};
 use crate::deliveries;
 use crate::id::{AttemptId, DeliveryId, TenantId};
@@ -33,63 +33,6 @@ const ROWS_AT_ONCE: i64 = 100;
 /// request accepted before the tenant was marked may add rows to a table
 /// already gone through, and none is accepted after.
 const MAX_PASSES: usize = 10;
-
-/// A table whose rows are deleted in the order of its key's first column
-/// after the tenant, from the least value of the column's type on.
-#[derive(Debug)]
-struct Table {
-    name: &'static str,
-    key: &'static str,
-    /// The type of the key, and its least value.
-    from: (&'static str, &'static str),
-}
-
-/// A [`Table`] keyed by a UUID.
-const fn by_uuid(name: &'static str, key: &'static str) -> Table {
-    Table {
-        name,
-        key,
-        from: ("uuid", "00000000-0000-0000-0000-000000000000"),
-    }
-}
-
-/// The queues of background work, deleted first, so that no worker goes on
-/// with what is being deleted.
-const QUEUES: [Table; 4] = [
-    by_uuid("bulk_jobs", "job_id"),
-    by_uuid("cat_engine_calls", "call_id"),
-    by_uuid("attempt_deadlines", "attempt_id"),
-    by_uuid("delivery_ends", "delivery_id"),
-];
-
-/// The tables left once the attempts and the deliveries are deleted, each
-/// before those its rows reference.
-const TABLES: [Table; 16] = [
-    Table {
-        name: "idempotency_keys",
-        key: "key",
-        from: ("text", ""),
-    },
-    by_uuid("event_reads", "credential_id"),
-    Table {
-        name: "events",
-        key: "sequence",
-        from: ("bigint", "0"),
-    },
-    by_uuid("package_imports", "root_id"),
-    by_uuid("item_modules", "item_id"),
-    by_uuid("test_version_items", "test_id"),
-    by_uuid("test_version_documents", "test_id"),
-    by_uuid("content_references", "content_id"),
-    by_uuid("parts", "root_id"),
-    by_uuid("root_paths", "root_id"),
-    by_uuid("assets", "asset_id"),
-    by_uuid("content_versions", "content_id"),
-    by_uuid("content_objects", "content_id"),
-    by_uuid("topics", "topic_id"),
-    by_uuid("content_roots", "root_id"),
-    by_uuid("api_credentials", "credential_id"),
-];
 
 /// Deletes `tenant` with everything the kernel holds of it, or completes a
 /// deletion that was interrupted; a tenant already deleted is left as it is.
@@ -198,6 +141,62 @@ impl TenantDeletionError {
     }
 }
 
+/// A table whose rows are deleted in the order of its key's first column
+/// after the tenant, from the least value of the column's type on.
+#[derive(Debug)]
+struct Table {
+    name: &'static str,
+    key: &'static str,
+    /// The type of the key, and its least value.
+    from: (&'static str, &'static str),
+}
+
+const fn by_uuid(name: &'static str, key: &'static str) -> Table {
+    Table {
+        name,
+        key,
+        from: ("uuid", "00000000-0000-0000-0000-000000000000"),
+    }
+}
+
+/// The queues of background work, deleted first, so that no worker goes on
+/// with what is being deleted.
+const QUEUES: [Table; 4] = [
+    by_uuid("bulk_jobs", "job_id"),
+    by_uuid("cat_engine_calls", "call_id"),
+    by_uuid("attempt_deadlines", "attempt_id"),
+    by_uuid("delivery_ends", "delivery_id"),
+];
+
+/// The tables left once the attempts and the deliveries are deleted, each
+/// before those its rows reference.
+const TABLES: [Table; 16] = [
+    Table {
+        name: "idempotency_keys",
+        key: "key",
+        from: ("text", ""),
+    },
+    by_uuid("event_reads", "credential_id"),
+    Table {
+        name: "events",
+        key: "sequence",
+        from: ("bigint", "0"),
+    },
+    by_uuid("package_imports", "root_id"),
+    by_uuid("item_modules", "item_id"),
+    by_uuid("test_version_items", "test_id"),
+    by_uuid("test_version_documents", "test_id"),
+    by_uuid("content_references", "content_id"),
+    by_uuid("parts", "root_id"),
+    by_uuid("root_paths", "root_id"),
+    by_uuid("assets", "asset_id"),
+    by_uuid("content_versions", "content_id"),
+    by_uuid("content_objects", "content_id"),
+    by_uuid("topics", "topic_id"),
+    by_uuid("content_roots", "root_id"),
+    by_uuid("api_credentials", "credential_id"),
+];
+
 /// Marks `tenant` as being deleted, on `database`, its own, from when on its
 /// requests are refused, and then in the tenant directory. Unless
 /// `even_if_open`, one with an open delivery or an attempt not completed is
@@ -240,8 +239,8 @@ async fn mark(
 /// attempt not completed.
 async fn refuse_open(transaction: &mut Transaction) -> Result<(), TenantDeletionError> {
     let (deliveries, attempts): (i64, i64) = sqlx::query_as(
-        "SELECT (SELECT count(*) FROM deliveries WHERE state = 'open' AND removal IS NULL),
-                (SELECT count(*) FROM attempts WHERE state <> 'completed' AND removal IS NULL)",
+        "SELECT (SELECT count(*) FROM deliveries WHERE state = 'open' AND removal_job IS NULL),
+                (SELECT count(*) FROM open_attempts)",
     )
     .fetch_one(&mut **transaction)
     .await?;

@@ -4,10 +4,12 @@
 //! The queue `delivery_ends` holds a row for each end the kernel has not
 //! applied. A worker of any instance applies it once it has passed, and so
 //! does a request that reads or changes the delivery after it, so that no
-//! request finds the delivery open after its end. Applying an end makes
-//! the deadline of each open attempt of the delivery due at `ends_at`, and
-//! the deadline worker then completes each attempt, as restoring an
-//! attempt after its delivery's end does whatever restores it.
+//! request finds the delivery open after its end; a list, whose page may hold
+//! none of those that end, tells a delivery closed by its `ends_at` and
+//! applies nothing. Applying an end makes the deadline of each open attempt of
+//! the delivery due at `ends_at`, and the deadline worker then completes each
+//! attempt, as restoring an attempt after its delivery's end does whatever
+//! restores it.
 
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -117,25 +119,55 @@ pub(crate) async fn begin_request(
     Ok((transaction, passed))
 }
 
-/// Opens a transaction of `tenant` for a list of its deliveries, once the end
-/// of each of them that has passed is applied. Each commits in a transaction of
-/// its own, as that of [`begin_request`] does, so that no list holds one
-/// delivery while it waits for the next.
-pub(crate) async fn begin_list(
-    database: &Database,
+/// The deliveries of the transaction's tenant whose end has passed and is not
+/// applied, or `None` where there are none, as at most times.
+pub(super) async fn list_passed(
+    transaction: &mut Transaction,
+) -> Result<Option<Vec<Uuid>>, sqlx::Error> {
+    sqlx::query_scalar("SELECT array_agg(delivery_id) FROM delivery_ends WHERE due_at <= now()")
+        .fetch_one(&mut **transaction)
+        .await
+}
+
+/// Ends the adaptive sections of the delivery `id` of `tenant` at their CAT
+/// engines once the delivery is closed and no attempt of it is open, unless
+/// they were ended before. The delivery's row is locked FOR SHARE until the
+/// transaction ends, which a closing's update of the row waits for, and which
+/// waits for it (PostgreSQL, "Row-Level Locks"): of a closing and the
+/// completion of the delivery's last open attempt, the second to lock the row
+/// sees the first. Of two completions, which share that lock, the second to
+/// lock the sections still to end sees the first.
+pub(crate) async fn end_sections_if_finished(
+    transaction: &mut Transaction,
     tenant: TenantId,
-) -> Result<Transaction, ApiError> {
-    let mut transaction = tenant_transaction(database, tenant).await?;
-    let due: Vec<Uuid> =
-        sqlx::query_scalar("SELECT delivery_id FROM delivery_ends WHERE due_at <= now()")
-            .fetch_all(&mut *transaction)
+    id: DeliveryId,
+) -> Result<(), sqlx::Error> {
+    let closed: Option<bool> =
+        sqlx::query_scalar("SELECT state = $2 FROM deliveries WHERE delivery_id = $1 FOR SHARE")
+            .bind(id.uuid())
+            .bind(DeliveryState::Closed)
+            .fetch_optional(&mut **transaction)
             .await?;
-    for delivery in due {
-        apply(&mut transaction, tenant, DeliveryId::from(delivery)).await?;
-        transaction.commit().await?;
-        transaction = tenant_transaction(database, tenant).await?;
+    if closed != Some(true) || !sections::lock_unended(transaction, id).await? {
+        return Ok(());
     }
-    Ok(transaction)
+    // A statement after the locks reads what committed while it waited
+    // (PostgreSQL, "Read Committed Isolation Level").
+    if !has_open_attempt(transaction, id).await? {
+        sections::end(transaction, tenant, id).await?;
+    }
+    Ok(())
+}
+
+/// Whether an attempt of the delivery `id` is open.
+pub(super) async fn has_open_attempt(
+    transaction: &mut Transaction,
+    id: DeliveryId,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT FROM open_attempts WHERE delivery_id = $1)")
+        .bind(id.uuid())
+        .fetch_one(&mut **transaction)
+        .await
 }
 
 /// Applies the end of the delivery `id` of `tenant` if it has passed and is
@@ -185,12 +217,11 @@ async fn apply(
             },
         )
         .await?;
-        sections::end_if_finished(transaction, tenant, id).await?;
+        end_sections_if_finished(transaction, tenant, id).await?;
     }
     sqlx::query(
         "INSERT INTO attempt_deadlines (tenant_id, attempt_id, due_at)
-         SELECT tenant_id, attempt_id, $2 FROM attempts
-         WHERE delivery_id = $1 AND state <> 'completed' AND removal IS NULL
+         SELECT tenant_id, attempt_id, $2 FROM open_attempts WHERE delivery_id = $1
          ON CONFLICT (tenant_id, attempt_id)
          DO UPDATE SET due_at = excluded.due_at, claimed_until = NULL",
     )
