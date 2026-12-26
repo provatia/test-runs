@@ -1,0 +1,1 @@
+pnpm exec bash capacity/find.sh 51960743796 saves:plans,locks,locks-18 starts:first+media:plays,recordings ends:places+alarms:alarms
