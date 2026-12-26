@@ -1,8 +1,9 @@
 //! The turns by which an instance works on one package at a time, and on one
-//! document sent alone, and the room it has for the bodies of those that wait
-//! and for the files it sends CAT engines, so that content takes a stated
-//! memory however many requests carry it. A request that waits too long for
-//! either is refused, since its client may have left it waiting.
+//! document sent alone, and the room it has for the bodies of those that wait,
+//! for the files it sends CAT engines, and for the tests it reads, so that
+//! content takes a stated memory however many requests carry or need it. A
+//! request that waits too long for either is refused, since its client may
+//! have left it waiting.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -21,12 +22,12 @@ const MAX_WAIT: Duration = Duration::from_secs(10);
 #[derive(Debug, Clone)]
 pub(crate) struct Turns {
     turn: Arc<Mutex<()>>,
-    /// The bytes of bodies the instance holds at once, waiting or worked on.
+    /// The bytes the instance holds at once, waiting or worked on.
     room: Arc<Semaphore>,
 }
 
 impl Turns {
-    /// Turns whose work holds at most `max_held_bytes` of bodies.
+    /// Turns whose work holds at most `max_held_bytes`.
     pub(crate) fn new(max_held_bytes: usize) -> Self {
         Self {
             turn: Arc::default(),

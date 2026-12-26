@@ -40,7 +40,6 @@ fn variables(keys: &[u8]) -> Vec<(&'static str, String)> {
         .collect()
 }
 
-/// A kernel of `installation` with `keys`.
 async fn kernel(installation: &Installation, keys: &[u8]) -> KernelProcess {
     let variables = variables(keys);
     let variables: Vec<(&str, &str)> = variables
@@ -50,7 +49,6 @@ async fn kernel(installation: &Installation, keys: &[u8]) -> KernelProcess {
     installation.spawn(&variables).await
 }
 
-/// A client of `kernel` with `credential`.
 async fn client(kernel: &KernelProcess, credential: &str) -> TenantClient {
     TenantClient::new(&kernel.url, credential.to_owned()).await
 }

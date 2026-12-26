@@ -825,6 +825,40 @@ async fn an_answer_that_earns_every_point_is_right_in_another_spelling() {
     assert_eq!(answers[0].get("chosen_labels"), None);
 }
 
+/// kernel/results#Trial question that counts for nothing
+#[tokio::test]
+async fn an_answer_to_a_question_worth_no_points_is_right_only_when_it_matches() {
+    let keys = ["right", "wrong", "unopened"];
+    let members = keys.map(|key| item_ref(key, &format!("{key}.xml")));
+    let mut resources = vec![(
+        TEST_TYPE,
+        "test.xml".to_owned(),
+        test("trial", &members.concat()),
+    )];
+    resources.extend(keys.map(|key| (ITEM_TYPE, format!("{key}.xml"), labelled_choice(key, 0))));
+    let attempt = CandidateAttempt::start_of_package(&package(&resources)).await;
+    attempt.item().await;
+    attempt.save("right", "save-1", 0, "Mars").await;
+    attempt.move_from("right", "next").await;
+    attempt.save("wrong", "save-2", 0, "Venus").await;
+    attempt.end().await;
+
+    let answers = answers(&attempt).await;
+
+    let told = |answer: &Value| {
+        ["key", "opened", "maximum_score", "correct"].map(|member| answer[member].clone())
+    };
+    let answers = answers.as_array().expect("the answers");
+    assert_eq!(
+        json!(answers.iter().map(told).collect::<Vec<_>>()),
+        json!([
+            ["right", true, 0.0, true],
+            ["wrong", true, 0.0, false],
+            ["unopened", false, 0.0, false],
+        ])
+    );
+}
+
 /// kernel/results#Answer that a person marks
 #[tokio::test]
 async fn an_answer_that_a_person_marks_is_right_or_not_once_it_has_its_score() {
