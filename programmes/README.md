@@ -203,17 +203,20 @@ A template departs from the test of the reference simulation in this:
 | A page of instructions | Kept in its place, with its least time, as a section of 0 questions; the page is the same in every template |
 | Another section that does not count, such as practice or a survey | Left out |
 | `parallelForms` | One version of each question |
+| `questionMinimumTime`, and the `questionTimeLimit` beside it | Left out, since both rest on the length of the simulation's recording; the time of the part stays |
 | The items of a section | None; where each question has a weight or a time of its own, a reference for each, whose `href` names no file |
 | A score, a level, or a label a candidate reads, of a section left out | Left out, and so is a total that combines nothing kept; a total of every section is of those kept |
 | A cohort score by `irt_2pl` | `standardised`, since an author's questions carry no parameters |
 
-`cargo test --package provatia-programmes` fills each template with the questions of the reference simulation and takes it beside that, input by input, as every script of the programme says. A template gives each score that a script states of the parts it has; what the templates leave out stands in the coverage matrix, with the reason.
+`cargo test --package provatia-programmes` fills each template with the questions of the reference simulation and takes it beside that, without the times of a question that a template leaves out, input by input, as every script of the programme says. A template gives each score that a script states of the parts it has; what the templates leave out stands in the coverage matrix, with the reason.
 
 ## What the owners' material did not show
 
 | Testing programme | Not read | Why |
 |---|---|---|
 | SKD CPNS, SKB CPNS, Seleksi Kedinasan, and PPPK | The decrees and regulations of Kementerian PANRB on `data-jdih.menpan.go.id`, on 25 December 2026 | The ministry's name servers know no such host. The Internet Archive's copies of the decrees on CPNS and on Seleksi Kedinasan, of 16 December and 13 October 2026, hold each quote; of the others it has none |
+| SKD CPNS, SKB CPNS, Seleksi Kedinasan, and PPPK | The pages of `menpan.go.id`, again on 25 and 26 December 2026 | Read on 22 December; on these two days it answered no request. The Internet Archive's copies of the pages on CAT and on the thresholds of PPPK bear their quotes; of the announcements of the CPNS schedule of 2026 and of PPPK in Yogyakarta it has none |
+| SKD CPNS, SKB CPNS, and Seleksi Kedinasan | From how many questions those of a candidate are drawn | The ministry's page on CAT gives each candidate other questions than their neighbour, and no document read says how many there are; the simulation gives every candidate the same ones, each in an order of their own |
 | SKD CPNS | BKN's CAT simulation, `https://cat.bkn.go.id/simulasi` | It asks for an account and a captcha |
 | SKD CPNS | The FAQ of SSCASN, `https://sscasn.bkn.go.id/faq` | Its page is drawn by a script and served no text |
 | SKD CPNS | BKN's videos of the technical briefing and of the live score | Videos were not watched |

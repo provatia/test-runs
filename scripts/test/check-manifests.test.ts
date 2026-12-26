@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 
-import { importFindings, versionFindings } from "../check-manifests.ts";
+import {
+  cratesOf,
+  importFindings,
+  pageFindings,
+  versionFindings,
+} from "../check-manifests.ts";
 
 const ROOT = { path: "package.json", name: "provatia" };
 const PLAYER = {
@@ -89,4 +94,40 @@ test("the catalog holds the versions that several manifests name, and no other",
       message: "no other manifest names alone, so its version belongs here",
     },
   ]);
+});
+
+test("the crates taken from others are those of the workspace's table without a path", () => {
+  const manifest = `[workspace.package]
+version = "0.0.0"
+
+[workspace.dependencies]
+one = "1.0.0"
+own = { path = "crates/own" }
+two_three = { version = "1.0.0", default-features = false }
+
+[profile.release]
+lto = "fat"
+`;
+
+  expect(cratesOf(manifest)).toEqual(["one", "two_three"]);
+});
+
+test("the page of the dependencies names what the manifests take, and no other", () => {
+  const text = `| Need | Taken | Because |
+|---|---|---|
+| A | \`taken\`, \`gone\`, [a text](a/LICENSE) | \`reason\` |
+| Stories | Family | |
+
+## To run
+
+| B | \`run\` | |
+`;
+  const dependencies = ["taken", "@family/of-two", "family_one", "stories-x"];
+
+  expect(pageFindings({ path: "page.md", text }, dependencies)).toEqual([
+    { place: "page.md:3", message: "no manifest names gone" },
+  ]);
+  expect(
+    pageFindings({ path: "page.md", text }, [...dependencies, "gone", "left"]),
+  ).toEqual([{ place: "page.md", message: "no row names left" }]);
 });

@@ -1,0 +1,87 @@
+{
+  "title": "A candidate whose attempt has the seed 2 meets TWK-02 first, TIU-13 after TIU-01, and TKP-06 after TKP-01, as the questions of each section of SKD are given in an order of each attempt's own",
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 2
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "SKD",
+            "item": "TWK-02"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:10+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TIU-01"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "SKD",
+            "item": "TIU-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "SKD",
+            "item": "TIU-13"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:20+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TKP-01"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "SKD",
+            "item": "TKP-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:25+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "SKD",
+            "item": "TKP-06"
+          }
+        }
+      }
+    }
+  ]
+}

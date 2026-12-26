@@ -1369,18 +1369,7 @@
               "note": "The samples of KA45 give a question of one answer the options A to E; KA1 frames the same three forms for the programmes of SMK/MAK."
             },
             { "$ref": "#/parts/0/sections/0/questionKinds/1" },
-            {
-              "interaction": "match",
-              "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
+            { "$ref": "#/parts/0/sections/0/questionKinds/2" }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": { "$ref": "#/parts/1/sections/0/maximum" }

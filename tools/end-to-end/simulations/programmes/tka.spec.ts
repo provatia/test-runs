@@ -8,7 +8,6 @@ import {
   releaseOnceScored,
 } from "../../steps/staff.ts";
 import {
-  answer,
   endPartOrTest,
   estimate,
   expectPlace,
@@ -21,7 +20,7 @@ import { deliveryRuns } from "../steps/delivery.ts";
 import { reportRuns, resultLaterRun, scoresReadRun } from "../steps/results.ts";
 import { detailsRun } from "../steps/question-screen.ts";
 import { Runs } from "../steps/runs.ts";
-import { practiceRuns, roomRuns } from "./tka.ts";
+import { practiceRuns, roomRuns, takeParts } from "./tka.ts";
 
 test.use({ timezoneId: TIME_ZONE });
 
@@ -119,22 +118,13 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
   // Bahasa Indonesia, 1 point, its survey, Bahasa Inggris, its survey, and
   // Matematika, each numbered on from the questions before it; the
   // examination names no subject Ani chose.
-  let before = 3;
-  for (const [count, answers] of [
+  await takeParts(ani, [
     [30, true],
     [5, true],
     [30, false],
     [5, false],
     [25, false],
-  ] as const) {
-    await expectPlace(ani, before + 1, before + count);
-    before += count;
-    if (answers) {
-      await answer(ani, "A");
-    }
-    await endPartOrTest(ani);
-  }
-  await expectPage(ani, "Done. All your answers are saved.");
+  ]);
 
   await closeExamination(administrator, id);
   await resultLaterRun(runs, ani, codeOf(ANI));

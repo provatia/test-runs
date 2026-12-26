@@ -25,6 +25,7 @@ import {
   importCandidates,
   signInStaff,
 } from "../../steps/staff.ts";
+import { keyShown, optionOf } from "./question-screen.ts";
 import type { Runs } from "./runs.ts";
 
 /**
@@ -190,8 +191,8 @@ export async function cutRun(
     const page = await newPage(browser);
     await enterCode(page, codeOf(candidate));
     await page.getByRole("button", { name: "Start" }).click();
-    // The best option of the first question is A, of the second B.
-    for (const best of "ABC".slice(0, candidate.count)) {
+    for (let count = 0; count < candidate.count; count += 1) {
+      const best = optionOf(await keyShown(page));
       await answer(page, best);
       await page.locator('[part="next"]').click();
       await expect(option(page, best)).not.toBeChecked();
@@ -276,26 +277,42 @@ export async function admissionRuns(
 }
 
 /**
+ * An examination of a reference simulation with the settings given, published
+ * to one candidate, Dewi Lestari, whose names `mark` sets apart from those of
+ * another run.
+ */
+export async function examinationOfDewi(
+  browser: Browser,
+  settings: Omit<
+    Parameters<typeof publishExamination>[1],
+    "candidates" | "mark"
+  >,
+) {
+  const mark = crypto.randomUUID().slice(0, 8);
+  const dewi = { name: "Dewi Lestari", reference: `${mark}-1` };
+  const examination = await publishExamination(browser, {
+    ...settings,
+    candidates: [dewi],
+    mark,
+  });
+  return { ...examination, dewi, mark };
+}
+
+/**
  * The run "start code": an examination of the reference simulation
- * `programme`, whose test is `test`, asks for a start code that changes
- * every 15 minutes, and is admitted by an invigilator; a candidate enters
- * their code and is admitted, and Start without the code starts nothing;
- * the administrator, who may coordinate, releases the code on the
- * invigilation screen, and the candidate types the code shown there and
- * starts.
+ * `simulation` asks for a start code that changes every 15 minutes, and is
+ * admitted by an invigilator; a candidate enters their code and is admitted,
+ * and Start without the code starts nothing; the administrator, who may
+ * coordinate, releases the code on the invigilation screen, and the candidate
+ * types the code shown there and starts.
  */
 export async function startCodeRun(
   runs: Runs,
   browser: Browser,
-  { programme, test }: { readonly programme: string; readonly test: string },
+  simulation: { readonly programme: string; readonly test: string },
 ): Promise<void> {
-  const mark = crypto.randomUUID().slice(0, 8);
-  const dewi = { name: "Dewi Lestari", reference: `${mark}-1` };
-  const { administrator, id, codeOf } = await publishExamination(browser, {
-    programme,
-    test,
-    candidates: [dewi],
-    mark,
+  const { administrator, id, codeOf, dewi } = await examinationOfDewi(browser, {
+    ...simulation,
     admitsByCode: false,
     startCodeMinutes: 15,
   });
@@ -326,27 +343,22 @@ export async function startCodeRun(
 
 /**
  * The runs "coordinator apart from invigilator" and "moved to another
- * examination": an examination of the reference simulation `programme`,
- * whose test is `test`, asks for a start code; its invigilator reads that a
- * coordinator releases it, is offered no release, and is refused one, and
- * reads the code once its coordinator has released it. A candidate starts
- * with the code, is taken ill, and is moved with the reason to a second
- * examination of the test, where they have a new access code and no attempt.
+ * examination": an examination of the reference simulation `simulation` asks
+ * for a start code; its invigilator reads that a coordinator releases it, is
+ * offered no release, and is refused one, and reads the code once its
+ * coordinator has released it. A candidate starts with the code, is taken ill,
+ * and is moved with the reason to a second examination of the test, where they
+ * have a new access code and no attempt.
  */
 export async function roomStaffRuns(
   runs: Runs,
   browser: Browser,
-  { programme, test }: { readonly programme: string; readonly test: string },
+  simulation: { readonly programme: string; readonly test: string },
 ): Promise<void> {
-  const mark = crypto.randomUUID().slice(0, 8);
-  const dewi = { name: "Dewi Lestari", reference: `${mark}-1` };
-  const { administrator, id, codeOf } = await publishExamination(browser, {
-    programme,
-    test,
-    candidates: [dewi],
-    mark,
-    startCodeMinutes: 15,
-  });
+  const { administrator, id, codeOf, dewi, mark } = await examinationOfDewi(
+    browser,
+    { ...simulation, startCodeMinutes: 15 },
+  );
   // The make-up examination has a candidate of its own before the move.
   const group = `Make-up ${mark}`;
   await importCandidates(
@@ -354,10 +366,10 @@ export async function roomStaffRuns(
     [{ name: "Eko Prasetyo", reference: `${mark}-2` }],
     group,
   );
-  const makeUpTitle = `${test}, ${mark}, make-up`;
+  const makeUpTitle = `${simulation.test}, ${mark}, make-up`;
   const makeUp = await createExamination(administrator, {
     title: makeUpTitle,
-    test,
+    test: simulation.test,
     group,
   });
   const [coordinator, invigilator] = await signInStaff(
@@ -478,25 +490,20 @@ async function giveRoom(
 
 /**
  * The runs of `names` on a candidate's identity: an examination of the
- * reference simulation `programme`, whose test is `test`, admits by an
- * invigilator; its administrator turns photos on, stores the photo of its
- * candidate Dewi, and gives her entry the room "Lab 2"; she enters her code
- * and waits, and her photo stands beside her entry on the invigilation
- * screen, and on her slip with her room.
+ * reference simulation `simulation` admits by an invigilator; its
+ * administrator turns photos on, stores the photo of its candidate Dewi, and
+ * gives her entry the room "Lab 2"; she enters her code and waits, and her
+ * photo stands beside her entry on the invigilation screen, and on her slip
+ * with her room.
  */
 export async function identityRuns(
   runs: Runs,
   browser: Browser,
-  { programme, test }: { readonly programme: string; readonly test: string },
+  simulation: { readonly programme: string; readonly test: string },
   names: readonly IdentityRun[],
 ): Promise<void> {
-  const mark = crypto.randomUUID().slice(0, 8);
-  const dewi = { name: "Dewi Lestari", reference: `${mark}-1` };
-  const { administrator, id, codeOf } = await publishExamination(browser, {
-    programme,
-    test,
-    candidates: [dewi],
-    mark,
+  const { administrator, id, codeOf, dewi } = await examinationOfDewi(browser, {
+    ...simulation,
     admitsByCode: false,
   });
   await administrator.goto("/settings");
