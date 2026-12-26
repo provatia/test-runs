@@ -20,7 +20,7 @@ The grant, `<tenant>.<delivery>.<hour>.<signature>`, gives access to the assets 
 | Its own, and the next | Valid, so an item carries URLs that stay valid for one hour to two |
 | Any later | Refused with `403` and `grant_expired`; retrieving the item again gives a valid URL |
 
-An asset URL of a suspended tenant is refused with `403` and `tenant_suspended` within its validity too, as a request with the tenant's API credential is ([Operator endpoints](operator.md#suspending-and-reinstating-a-tenant)).
+An asset URL of a suspended tenant is refused with `403` and `tenant_suspended` within its validity too, as a request with the tenant's API credential is ([Suspending a tenant](../kernel.md#suspending-a-tenant)).
 
 An item view states in `asset_urls_valid_seconds` how many seconds after the response its URLs remain valid, so no clock of the candidate's device is compared with the kernel's; the player retrieves the item on screen again before they expire ([`@provatia/attempt-controller`](../../packages/attempt-controller/README.md#how-it-works)).
 
