@@ -1,0 +1,17 @@
+failed=0
+try() { echo "=== $*"; "$@" || { failed=1; echo "=== failed: $*"; }; }
+cargo run --quiet --locked --package provatia-platform -- openapi > docs/platform-api/openapi.json || exit 1
+pnpm --filter @provatia/platform-client build || exit 1
+try pnpm --filter @provatia/staff-interface check-types
+try pnpm exec prettier --check .
+export NODE_OPTIONS=--max-old-space-size=6144
+try pnpm exec eslint packages/staff-interface packages/platform-client
+try pnpm --filter @provatia/staff-interface test
+try pnpm check-specs
+try pnpm check-scenario-coverage
+try pnpm check-documents
+try pnpm check-doc-examples
+try pnpm check-api-conventions
+try pnpm check-component-styles
+try pnpm check-unused
+exit $failed
