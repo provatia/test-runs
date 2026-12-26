@@ -1,7 +1,7 @@
 //! Helpers of the kernel's tests: installations with databases of their
-//! own, clients of their API and of its operator endpoints, a candidate's
-//! attempt, the statements PostgreSQL logs, the migration check, and a
-//! kernel process beside a stand-in telemetry collector.
+//! own, clients of their API, a candidate's attempt, the statements
+//! PostgreSQL logs, the migration check, and a kernel process beside a
+//! stand-in telemetry collector.
 
 pub(crate) mod adaptive;
 mod api;
@@ -13,7 +13,6 @@ pub(crate) mod migrations;
 mod object_requests;
 mod observed;
 pub(crate) mod operations;
-mod operator;
 pub(crate) mod scanned;
 pub(crate) mod sensitive;
 mod statements;
@@ -25,11 +24,9 @@ pub(crate) use candidate::{
     seconds_left, time_left, unanswered, without_grants, without_status,
 };
 pub(crate) use installation::{
-    BACKENDS, Backend, CONFIGURED_OPERATOR_CREDENTIAL, Installation, KernelProcess,
-    kernel_binary_command, test_s3_endpoint,
+    BACKENDS, Backend, Installation, KernelProcess, kernel_binary_command, test_s3_endpoint,
 };
 pub(crate) use observed::ObservedKernel;
-pub(crate) use operator::OperatorClient;
 pub(crate) use statements::{
     assert_acting_for, assert_constant, pages_read, reads_attempt_state, rows_passed_over,
 };

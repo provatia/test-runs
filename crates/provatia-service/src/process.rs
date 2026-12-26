@@ -5,6 +5,7 @@ use std::io;
 use std::net::SocketAddr;
 
 use axum::{Router, middleware};
+use nix::sys::resource::{Resource, getrlimit, setrlimit};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use thiserror::Error;
@@ -80,10 +81,11 @@ pub struct Process {
 }
 
 impl Process {
-    /// Awaits `SIGINT` and `SIGTERM` from now on, reads and sends trace
-    /// contexts, and exports traces and metrics as the service `name` to the
-    /// collector at `otlp_endpoint`, if one is given. The first step of a
-    /// service: what comes before can be neither stopped nor measured.
+    /// Awaits `SIGINT` and `SIGTERM` from now on, takes as many open files
+    /// as the host allows, reads and sends trace contexts, and exports traces
+    /// and metrics as the service `name` to the collector at `otlp_endpoint`,
+    /// if one is given. The first step of a service: what comes before can be
+    /// neither stopped nor measured.
     ///
     /// # Errors
     ///
@@ -93,6 +95,12 @@ impl Process {
         otlp_endpoint: Option<&str>,
     ) -> Result<Self, ProcessStartError> {
         let signals = Signals::new().map_err(ProcessStartError::Signals)?;
+        if let Err(error) = raise_limit_of_open_files() {
+            log::error(
+                "the limit of open files cannot be raised",
+                [("error", json!(log::chain(&error)))],
+            );
+        }
         let telemetry = otlp_endpoint
             .map(|endpoint| Telemetry::start(endpoint, name))
             .transpose()?;
@@ -161,6 +169,15 @@ impl Process {
         }
         Ok(())
     }
+}
+
+/// Raises the soft limit of open files to the hard one. Each connection is an
+/// open file, and so is each candidate who waits for an event of their
+/// attempt; Docker Engine 29 starts a container at a soft limit of 1,024 (its
+/// release notes), and a pod has no field to set one.
+fn raise_limit_of_open_files() -> nix::Result<()> {
+    let (_, hard_limit) = getrlimit(Resource::RLIMIT_NOFILE)?;
+    setrlimit(Resource::RLIMIT_NOFILE, hard_limit, hard_limit)
 }
 
 /// A process that cannot start.
