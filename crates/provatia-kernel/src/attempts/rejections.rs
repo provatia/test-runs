@@ -92,6 +92,44 @@ pub(super) fn input_rejected(input: Input<'_>, rejection: &TestInputError) -> Ap
     }
 }
 
+/// The problem of a change to an item that is not presented, or is closed.
+pub(super) fn item_not_open(key: &ItemKey) -> ApiError {
+    ApiError::new(
+        Code::ItemNotOpen,
+        format!("the item {key} is not presented, or is closed"),
+    )
+}
+
+/// The problem of a change to a completed attempt.
+pub(super) fn completed() -> ApiError {
+    ApiError::new(Code::AttemptNotInProgress, "the attempt is completed")
+}
+
+/// The problem of a request for the item of an attempt that awaits a stage.
+pub(super) fn awaiting_stage() -> ApiError {
+    ApiError::new(
+        Code::AwaitingStage,
+        "the attempt awaits the next stage of an adaptive section, so it presents no item until the stage arrives",
+    )
+}
+
+/// The problem of a request for the item of an attempt that awaits the
+/// opening of a test part.
+pub(super) fn awaiting_opening() -> ApiError {
+    ApiError::new(
+        Code::AwaitingOpening,
+        "the attempt awaits the opening of a test part, so it presents no item until the part opens",
+    )
+}
+
+/// The problem of a change to a suspended attempt.
+pub(super) fn suspended() -> ApiError {
+    ApiError::new(
+        Code::AttemptSuspended,
+        "the attempt is suspended, so it accepts no change until it is resumed",
+    )
+}
+
 /// The entries naming each response a save's `error` refuses, or `None`
 /// when it refuses none.
 fn refused_entries(error: &ItemInputError) -> Option<Vec<Invalid>> {
@@ -152,44 +190,6 @@ fn broken_entry(broken: &BrokenConstraint) -> Invalid {
         broken.variable.as_str(),
         Some(constraint),
         broken.to_string(),
-    )
-}
-
-/// The problem of a change to an item that is not presented, or is closed.
-pub(super) fn item_not_open(key: &ItemKey) -> ApiError {
-    ApiError::new(
-        Code::ItemNotOpen,
-        format!("the item {key} is not presented, or is closed"),
-    )
-}
-
-/// The problem of a change to a completed attempt.
-pub(super) fn completed() -> ApiError {
-    ApiError::new(Code::AttemptNotInProgress, "the attempt is completed")
-}
-
-/// The problem of a request for the item of an attempt that awaits a stage.
-pub(super) fn awaiting_stage() -> ApiError {
-    ApiError::new(
-        Code::AwaitingStage,
-        "the attempt awaits the next stage of an adaptive section, so it presents no item until the stage arrives",
-    )
-}
-
-/// The problem of a request for the item of an attempt that awaits the
-/// opening of a test part.
-pub(super) fn awaiting_opening() -> ApiError {
-    ApiError::new(
-        Code::AwaitingOpening,
-        "the attempt awaits the opening of a test part, so it presents no item until the part opens",
-    )
-}
-
-/// The problem of a change to a suspended attempt.
-pub(super) fn suspended() -> ApiError {
-    ApiError::new(
-        Code::AttemptSuspended,
-        "the attempt is suspended, so it accepts no change until it is resumed",
     )
 }
 
