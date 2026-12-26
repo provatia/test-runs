@@ -68,6 +68,7 @@
       </qti-simple-match-set>
     </qti-match-interaction>
     <qti-gap-match-interaction response-identifier="GAPS" shuffle="true" max-associations="1">
+      <qti-prompt>Complete the sentence.</qti-prompt>
       <qti-gap-text identifier="GapOne" match-max="1">one</qti-gap-text>
       <qti-gap-text identifier="GapTwo" match-max="1">two</qti-gap-text>
       <qti-gap-text identifier="GapThree" match-max="1">three</qti-gap-text>

@@ -20,13 +20,19 @@ import {
   textsOf,
 } from "./answers/parts.ts";
 import { rightAnswers } from "./answers/right-answers.ts";
-import { hasWords, soundsOf, textFaults, titleFor } from "./answers/texts.ts";
+import {
+  hasWords,
+  soundsOf,
+  statedSounds,
+  textFaults,
+  titleFor,
+} from "./answers/texts.ts";
 import { nameAtHead } from "./files.tsx";
 import {
   hasUndescribed,
   isBlank,
+  markedPlacesOf,
   markupIn,
-  placesOf,
   rootOf,
   saysAsTitle,
 } from "./words.ts";
@@ -122,7 +128,7 @@ function namesIn(question: Question): readonly string[] {
       if (member === "id") {
         names.push(value);
       } else if (member === "text") {
-        names.push(...placesOf(value, "word").map(({ id }) => id));
+        names.push(...markedPlacesOf(value, "word").map(({ id }) => id));
       }
     }
     return value;
@@ -311,7 +317,7 @@ export function questionOf(draft: Draft): Question | undefined {
   const questions = questionsIn(draft);
   const title = draft.title ?? madeTitle(draft);
   const sounds = textsOf(draft).flatMap((each) =>
-    soundsOf(each.text, each.sounds),
+    statedSounds(each.text, each.sounds),
   );
   const question = {
     ...(title === undefined ? {} : { title }),

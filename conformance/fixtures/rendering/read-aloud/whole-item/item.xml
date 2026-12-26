@@ -6,6 +6,7 @@
   <qti-item-body>
     <p>Mars has two moons.</p>
     <p data-qti-suppress-tts="computer-read-aloud">Neither moon is round.</p>
+    <p>Its diameter in kilometres is <math xmlns="http://www.w3.org/1998/Math/MathML"><mn>6779</mn></math>.</p>
     <qti-choice-interaction response-identifier="MOON" max-choices="1">
       <qti-prompt>Which moon is larger?</qti-prompt>
       <qti-simple-choice identifier="P">Phobos</qti-simple-choice>

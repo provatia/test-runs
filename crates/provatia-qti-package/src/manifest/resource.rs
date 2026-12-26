@@ -104,10 +104,7 @@ impl Resource {
         .map(|file| ResourceFile::read(file, base.as_ref(), problems))
         .collect();
         if files.is_empty() {
-            problems.push(Diagnostic::new(
-                element.position,
-                format!("{} lacks its file", element.qualified),
-            ));
+            problems.push(element.missing_child("file"));
         }
         let dependencies: Vec<Option<Identifier>> = std::iter::from_fn(|| {
             children.next_if(|child| child.name.is(Some(MANIFEST_NAMESPACE), "dependency"))

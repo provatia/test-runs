@@ -22,6 +22,6 @@
 | `src/interpretations.rs` | The check that the interpretation record holds what fixtures, sources, and documents name, and nothing that none relies on |
 | `src/runner/` | Running a fixture (`mod.rs`) through an adapter (`adapter.rs`), reading the cardinality of the variables its documents declare (`declarations.rs`), comparing what the implementation reports with what the fixture expects (`matching/`, with the JSON binding of values in `value.rs`), and the [conformance report](../../conformance/README.md#conformance-report) of a run or of a player's verdicts (`report.rs`) |
 | `src/xsd.rs` | The elements and attributes a schema document declares |
-| `src/coverage.rs` | The check that a fixture or a [coverage exclusion](../../conformance/README.md#coverage-exclusions) stands for each of them |
+| `src/coverage.rs` | The check that a fixture or a [coverage exclusion](../../conformance/README.md#coverage-exclusions) stands for each of them, and for each feature the guide leaves elective |
 | `src/model.rs` | The check that `provatia-qti` reads each of them, by probing it with a document of each |
 | `src/test_material.rs` | Test material: the suite's README, for the provenance tests, a sample runtime fixture, and the temporary directories the tests write files in |

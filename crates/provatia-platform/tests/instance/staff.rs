@@ -1,6 +1,7 @@
 //! Staff members of the tests: invited, enrolled through their sign-in
 //! link, and signed in, with the requests a test makes for them.
 
+use std::fmt::Display;
 use std::time::Duration;
 
 use data_encoding::BASE32_NOPAD;
@@ -10,7 +11,7 @@ use provatia_platform::id::OrganizationId;
 use provatia_platform::records::{self, Actor, AuditRecord};
 use provatia_platform::staff::totp::{self, DIGITS, STEP_SECONDS, TotpSecret};
 use provatia_platform::staff::{self, NewStaffMember};
-use provatia_service_testing::http_client;
+use provatia_service_testing::{database_now, http_client};
 use reqwest::header::{COOKIE, ETAG, IF_MATCH, ORIGIN, SET_COOKIE};
 use reqwest::{Method, RequestBuilder, StatusCode};
 use serde::Serialize;
@@ -26,7 +27,10 @@ use super::staff_operations::with_body;
 pub(crate) const PASSWORD: &str = "lima belas huruf saja";
 
 /// The name of the staff session cookie.
-const SESSION_COOKIE: &str = "__Host-provatia-staff-session";
+pub(crate) const SESSION_COOKIE: &str = "__Host-provatia-staff-session";
+
+/// The name of the device cookie.
+pub(crate) const DEVICE_COOKIE: &str = "__Host-provatia-device";
 
 /// A staff member enrolled in two-step verification.
 #[derive(Debug)]
@@ -41,11 +45,6 @@ pub(crate) struct Enrolled {
 
 impl Enrolled {
     /// The code of the time step `steps_back` steps before the current one.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `steps_back` is more steps than have passed since 1970.
-    #[must_use]
     pub(crate) fn code(&self, steps_back: u64) -> String {
         let step = totp::step_at(provatia_service_testing::seconds_since_epoch()) - steps_back;
         format!("{:06}", self.totp_secret.code(step, DIGITS))
@@ -56,11 +55,6 @@ impl Instance {
     /// Creates a staff member with `email_address` and `roles` in
     /// `organization`, as the operator's command creates one, and returns
     /// their invitation's secret.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the email address or the display name is refused, or the
-    /// staff member cannot be stored.
     pub(crate) async fn invite(
         &self,
         organization: OrganizationId,
@@ -100,10 +94,6 @@ impl Instance {
     /// sign-in link `secret`, as if 5 minutes ago: the time step of the
     /// code that confirmed the enrolment is moved back, so that a sign-in
     /// may use the code of the current step or of the one before.
-    ///
-    /// # Panics
-    ///
-    /// Panics if a request of the enrolment is refused.
     pub(crate) async fn enroll(&self, secret: &str, email_address: &str) -> Enrolled {
         assert_eq!(
             self.set_password(secret, PASSWORD).await.status(),
@@ -111,9 +101,13 @@ impl Instance {
         );
         let enrollment: Value = self.start_enrollment(secret).await.json();
         let totp_secret = disclosed(&enrollment);
-        let confirmed = self
-            .confirm_enrollment(secret, &code_now(&totp_secret))
-            .await;
+        // The instance counts time steps by its database's clock.
+        let now = database_now(&self.database.pool).await.unix_timestamp();
+        let code = code_at(
+            &totp_secret,
+            now.try_into().expect("a time after the epoch"),
+        );
+        let confirmed = self.confirm_enrollment(secret, &code).await;
         assert_eq!(confirmed.status(), StatusCode::NO_CONTENT);
         sqlx::query(
             "UPDATE staff_members SET totp_last_step = totp_last_step - 10 WHERE email_address = $1",
@@ -131,10 +125,6 @@ impl Instance {
 
     /// A staff session of a staff member with `email_address` and `roles`
     /// in `organization`, invited and enrolled for the test.
-    ///
-    /// # Panics
-    ///
-    /// Panics if a step of the invitation or the enrolment fails.
     pub(crate) async fn staff_session(
         &self,
         organization: OrganizationId,
@@ -147,10 +137,6 @@ impl Instance {
 
     /// The answer to a request with the sign-in link `secret` to the
     /// endpoint `path`, with `body`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the instance does not answer.
     pub(crate) async fn use_link(&self, secret: &str, path: &str, body: &Value) -> Answer {
         http_client()
             .post(self.url().join(path).expect("a path"))
@@ -188,10 +174,6 @@ impl Instance {
     }
 
     /// The answer to a sign-in with `email_address`, `password`, and `code`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the instance does not answer.
     pub(crate) async fn sign_in(&self, email_address: &str, password: &str, code: &str) -> Answer {
         http_client()
             .post(self.url().join("/v1/sign-in").expect("a path"))
@@ -202,10 +184,6 @@ impl Instance {
 
     /// A staff session of `enrolled`, signed in with the code of the
     /// current time step.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the sign-in is refused.
     pub(crate) async fn signed_in(&self, enrolled: &Enrolled) -> String {
         let answer = self
             .sign_in(&enrolled.email_address, PASSWORD, &enrolled.code(0))
@@ -215,10 +193,6 @@ impl Instance {
     }
 
     /// A request with `method` to `path`, with no credential.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `path` does not join the instance's URL.
     pub(crate) fn request(&self, method: Method, path: &str) -> RequestBuilder {
         http_client().request(method, self.url().join(path).expect("a path"))
     }
@@ -317,13 +291,31 @@ impl Instance {
             .await
     }
 
+    /// The answer to the signature of the report of `examination`, or of its
+    /// room `room`, with the staff session `session`, as a `GET` of it with
+    /// the session reads it now.
+    pub(crate) async fn sign_report(
+        &self,
+        examination: impl Display,
+        session: &str,
+        room: Option<&str>,
+    ) -> Answer {
+        let report = format!("/v1/examinations/{examination}/report");
+        let of_room = room.map(|room| format!("?room={}", room.replace(' ', "%20")));
+        let read = format!("{report}{}", of_room.unwrap_or_default());
+        let mut request = self.with_session(Method::POST, &format!("{report}/signatures"), session);
+        if let Some(tag) = self.tag_of(&read, session).await {
+            request = request.header(IF_MATCH, tag);
+        }
+        let stated = room.map(|room| json!({ "room": room }));
+        with_body(request, &Method::POST, stated.as_ref())
+            .send_checked()
+            .await
+    }
+
     /// The answer to the issue of a platform credential with `scopes` by the
     /// administrator's staff session `administrator`: its `secret`, and the
     /// `platform_credential`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the platform does not issue it.
     pub(crate) async fn platform_credential(&self, administrator: &str, scopes: &[&str]) -> Value {
         let issued = self
             .with_session(Method::POST, "/v1/platform-credentials", administrator)
@@ -336,10 +328,6 @@ impl Instance {
 
     /// A request with `method` to `path` with the staff session `session`,
     /// whose `Origin` header is `origin`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `path` does not join the instance's URL.
     pub(crate) fn request_from_origin(
         &self,
         method: Method,
@@ -355,11 +343,6 @@ impl Instance {
 
 /// The two-step verification secret an enrolment disclosed, in Base32
 /// without padding (RFC 4648, section 6).
-///
-/// # Panics
-///
-/// Panics if the enrolment holds no secret of 160 bits in Base32.
-#[must_use]
 pub(crate) fn disclosed(enrollment: &Value) -> TotpSecret {
     let secret = enrollment["secret"].as_str().expect("the secret");
     let bytes = BASE32_NOPAD
@@ -369,26 +352,27 @@ pub(crate) fn disclosed(enrollment: &Value) -> TotpSecret {
 }
 
 /// The code `secret` gives now.
-#[must_use]
 pub(crate) fn code_now(secret: &TotpSecret) -> String {
-    let step = totp::step_at(provatia_service_testing::seconds_since_epoch());
-    format!("{:06}", secret.code(step, DIGITS))
+    code_at(secret, provatia_service_testing::seconds_since_epoch())
+}
+
+/// The code `secret` gives at `time`, in seconds since the epoch.
+fn code_at(secret: &TotpSecret, time: u64) -> String {
+    format!("{:06}", secret.code(totp::step_at(time), DIGITS))
+}
+
+/// The value of the cookie `name` an answer sets.
+pub(crate) fn cookie_of(answer: &Answer, name: &str) -> String {
+    let cookies = answer.headers().get_all(SET_COOKIE).iter();
+    cookies
+        .filter_map(|cookie| cookie.to_str().ok()?.split(';').next()?.split_once('='))
+        .find_map(|(given, value)| (given == name).then(|| value.to_owned()))
+        .expect("the cookie")
 }
 
 /// The secret of the staff session a sign-in's answer sets in its cookie.
-///
-/// # Panics
-///
-/// Panics if the answer sets no cookie.
-#[must_use]
 pub(crate) fn session_of(answer: &Answer) -> String {
-    let cookie = answer.headers()[SET_COOKIE].to_str().expect("a cookie");
-    let (_, value) = cookie
-        .split(';')
-        .next()
-        .and_then(|pair| pair.split_once('='))
-        .expect("a cookie's name and value");
-    value.to_owned()
+    cookie_of(answer, SESSION_COOKIE)
 }
 
 /// Waits for the next time step when fewer than 3 seconds of the current

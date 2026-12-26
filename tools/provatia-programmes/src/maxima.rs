@@ -9,7 +9,6 @@ use provatia_qti::decimal;
 use crate::Result;
 use crate::cited::Cited;
 use crate::format_sheet::{FormatSheet, Positive, Scale, Total, TotalRule};
-use crate::templates::total_of_choices;
 
 /// Each maximum of `sheet`, at `path`, that differs from what its questions
 /// give: that of a section, that of a score for a candidate who chose all its
@@ -40,14 +39,15 @@ pub(crate) fn problems(path: &str, sheet: &FormatSheet) -> Result<Vec<String>> {
         maxima.push((format!("/scores/{place}/maximum"), score.maximum, most));
         added.insert(&score.identifier, on(score.scale.as_ref(), most));
     }
-    if let Some(total) = &sheet.total {
-        let mut of_total = |most| maxima.push(("/total/maximum".to_owned(), total.maximum, most));
+    if let Some(total) = &sheet.total
+        && let Some(stated) = total.maximum
+    {
+        let mut of_total = |most| maxima.push(("/total/maximum".to_owned(), stated, most));
         if let Some(forms) = &total.of {
             for form in forms {
                 of_total(by_its_rule(total, form.len(), together(form, &added))?);
             }
-        } else if !total_of_choices(sheet) {
-            // Of choices, the sheet does not say how many a candidate takes.
+        } else {
             let sections = sheet.parts.iter().flat_map(|part| &part.sections);
             let counted = sections.filter(|section| section.counted());
             of_total(together(
@@ -175,19 +175,20 @@ mod tests {
         format["scores"] = cited(
             json!([{ "identifier": "BOTH", "sections": ["listening1", "reading1"], "maximum": 99 }]),
         );
-        format["total"]["maximum"] = json!(49);
+        let total = format["total"].as_object_mut().expect("the total");
+        total.remove("maximum");
         let score = "format.json: /scores/0/maximum: is 99, and its questions give 100 at most";
         assert_eq!(problems_of(&format), [score]);
-        for (of, most) in [
-            (json!(["BOTH"]), 100),
-            (json!([["listening1"], ["reading1"]]), 50),
-        ] {
-            format["total"]["of"] = of;
-            let total = format!(
-                "format.json: /total/maximum: is 49, and its questions give {most} at most"
-            );
-            assert_eq!(problems_of(&format), [score, &total]);
-        }
+        format["total"]["maximum"] = json!(49);
+        format["total"]["of"] = json!([["listening1"], ["BOTH"]]);
+        assert_eq!(
+            problems_of(&format),
+            [
+                score,
+                "format.json: /total/maximum: is 49, and its questions give 50 at most",
+                "format.json: /total/maximum: is 49, and its questions give 100 at most",
+            ]
+        );
     }
 
     #[test]

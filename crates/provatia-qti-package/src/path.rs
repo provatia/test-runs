@@ -4,11 +4,7 @@
 use std::borrow::{Borrow, Cow};
 use std::fmt::{self, Write as _};
 
-use provatia_qti::xml::Element;
-use provatia_qti::{
-    CappedList, Diagnostic, DocumentError, MAX_DIAGNOSTICS_REPORTED, excerpt,
-    visit_asset_references,
-};
+use provatia_qti::xml::is_char;
 use unicode_normalization::UnicodeNormalization;
 
 /// The maximum length of an entry's name, and of the path an `href` resolves
@@ -29,6 +25,14 @@ impl PackagePath {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// The package path that an `href` written in this file refers to, as
+    /// [`resolve_href`] finds it for a file named by its text, which it has
+    /// to normalise each time.
+    #[must_use]
+    pub fn resolve(&self, href: &str) -> Option<PackagePath> {
+        Base::of(self).resolve(href)
     }
 }
 
@@ -66,24 +70,24 @@ impl Borrow<str> for PackagePath {
 /// ```
 #[must_use]
 pub fn resolve_href(base: &str, href: &str) -> Option<PackagePath> {
-    Base::of(&package_path(base)?).resolve(href)
+    package_path(base)?.resolve(href)
 }
 
 /// The package path a name denotes, with `.` segments and empty segments
 /// removed, or `None` for a name that is absolute or climbs above the root
 /// with `..`, by which a file extracted from the package would lie outside
 /// it ("Unsafe archives are rejected", `qti/content-packages`), or that holds
-/// a `:`, a `\`, or an ASCII control character, or is longer than 1,024
-/// bytes ("Entry names a file system may refuse").
+/// a `:`, a `\`, an ASCII control character, U+FFFE, or U+FFFF, or is longer
+/// than 1,024 bytes ("Entry names a file system may refuse").
 #[must_use]
 pub fn package_path(name: &str) -> Option<PackagePath> {
-    path_of(&entry_path(name)?)
+    path_of(entry_path(name)?)
 }
 
 /// What an `href` resolves against: a directory of the package, given as
-/// its path without a `/` at its end, empty for the root. It is the
-/// directory of the file the `href` is written in, or the one an `xml:base`
-/// names (XML Base, section 4.2).
+/// its path in Normalization Form C without a `/` at its end, empty for the
+/// root. It is the directory of the file the `href` is written in, or the one
+/// an `xml:base` names (XML Base, section 4.2).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Base(String);
 
@@ -124,7 +128,7 @@ impl Base {
     /// when it is an absolute URL or an absolute path, leaves the package, or
     /// resolves to a path that is too long.
     pub(crate) fn resolve(&self, href: &str) -> Option<PackagePath> {
-        path_of(&joined(
+        path_of(joined(
             &self.0,
             relative_path(href)?.split('/').map(decoded),
         )?)
@@ -151,17 +155,18 @@ impl Base {
 
 /// Whether a file system may refuse `name` ("Entry names a file system may
 /// refuse", `qti/content-packages`): it is longer than [`MAX_PATH_BYTES`], as
-/// written or in Normalization Form C, or holds a `:`, a `\`, or a control
-/// character of ASCII, C0 or DEL. A Windows file system reads a `:` as a
-/// drive or a stream of another file, and a `\` as a separator, which ZIP
-/// writes `/` (PKWARE APPNOTE, section 4.4.17.1), and refuses a name holding
-/// a C0 control.
+/// written or in Normalization Form C, or holds a `:`, a `\`, a control
+/// character of ASCII, C0 or DEL, or a character that XML has none of. A
+/// Windows file system reads a `:` as a drive or a stream of another file,
+/// and a `\` as a separator, which ZIP writes `/` (PKWARE APPNOTE, section
+/// 4.4.17.1), and refuses a name holding a C0 control. That of macOS refuses
+/// U+FFFE and U+FFFF, by which no manifest could name a file either.
 pub(crate) fn is_unportable(name: &str) -> bool {
     name.len() > MAX_PATH_BYTES
         || name.nfc().map(char::len_utf8).sum::<usize>() > MAX_PATH_BYTES
-        || name
-            .chars()
-            .any(|character| matches!(character, ':' | '\\') || character.is_ascii_control())
+        || name.chars().any(|character| {
+            matches!(character, ':' | '\\') || character.is_ascii_control() || !is_char(character)
+        })
 }
 
 /// `url` as the basic URL parser of the WHATWG URL Standard reads it:
@@ -188,52 +193,6 @@ pub(crate) fn is_absolute_url(reference: &str) -> bool {
             })
     });
     has_scheme || reference.starts_with("//")
-}
-
-/// Checks that `document`, a QTI document as a tree, names each of its
-/// assets as a file, and none by an absolute URL, as a package must
-/// (`specs/qti/content-packages` "Assets are files of the package"). A module
-/// location is no such reference: one that is an absolute URL counts as
-/// absent.
-///
-/// ```
-/// use provatia_qti::xml;
-/// use provatia_qti_package::require_asset_files;
-///
-/// let body = |src: &str| {
-///     format!(
-///         r#"<qti-item-body xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">
-///   <img src="{src}" alt="Mars"/>
-/// </qti-item-body>"#
-///     )
-/// };
-/// assert!(require_asset_files(&xml::parse(&body("images/mars.png"))?).is_ok());
-/// let error = require_asset_files(&xml::parse(&body("//other.example/mars.png"))?).unwrap_err();
-/// let diagnostic = &error.diagnostics()[0];
-/// assert_eq!(diagnostic.position().line(), 2);
-/// assert!(diagnostic.message().contains("//other.example/mars.png"));
-/// # Ok::<(), provatia_qti::DocumentError>(())
-/// ```
-///
-/// # Errors
-///
-/// Returns a diagnostic for each absolute URL, where it is written.
-pub fn require_asset_files(document: &Element) -> Result<(), DocumentError> {
-    let mut external = CappedList::new(MAX_DIAGNOSTICS_REPORTED);
-    visit_asset_references(document, &mut |position, reference| {
-        if is_absolute_url(reference) {
-            let url = excerpt(reference);
-            external.push(Diagnostic::new(
-                position,
-                format!("the asset {url} is named by an absolute URL, and must be a file named from the document"),
-            ));
-        }
-    });
-    if external.is_empty() {
-        Ok(())
-    } else {
-        Err(DocumentError::new(external))
-    }
 }
 
 /// Whether `name`, the name of an archive entry that is a directory, stays
@@ -322,10 +281,11 @@ fn percent_decoded(segment: &str) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
-/// The path of `directory` followed by `segments`, without `.` and empty
-/// segments, each `..` removing the segment before it; `None` when a segment
-/// is `None`, `..` climbs above the root, or the path is longer than
-/// [`MAX_PATH_BYTES`].
+/// The path of `directory` followed by `segments`, each put in Normalization
+/// Form C, in which `directory` is, and which joins nothing across a `/`;
+/// without `.` and empty segments, each `..` removing the segment before it;
+/// `None` when a segment is `None`, `..` climbs above the root, or the path is
+/// longer than [`MAX_PATH_BYTES`].
 fn joined<'s>(
     directory: &str,
     segments: impl Iterator<Item = Option<Cow<'s, str>>>,
@@ -340,7 +300,7 @@ fn joined<'s>(
                 if !path.is_empty() {
                     path.push('/');
                 }
-                path.push_str(segment);
+                path.extend(segment.nfc());
             }
         }
     }
@@ -352,14 +312,12 @@ fn parent(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(directory, _)| directory)
 }
 
-/// The package path `path` is in Normalization Form C, or `None` for the
-/// root, which is no file, and for one longer than [`MAX_PATH_BYTES`] in
-/// that form, which may be longer than `path` is.
-fn path_of(path: &str) -> Option<PackagePath> {
-    let path: String = path.nfc().collect();
-    (1..=MAX_PATH_BYTES)
-        .contains(&path.len())
-        .then_some(PackagePath(path))
+/// The package path that `path`, which [`joined`] made, is, or `None` for the
+/// root, which is no file. A package holds one for each reference, so it
+/// takes no more than its length.
+fn path_of(mut path: String) -> Option<PackagePath> {
+    path.shrink_to_fit();
+    (!path.is_empty()).then_some(PackagePath(path))
 }
 
 #[cfg(test)]
@@ -418,7 +376,12 @@ mod tests {
 
     #[test]
     fn an_href_resolves_to_no_path_a_file_system_may_refuse() {
-        for href in ["ratio%201%3A2.png", "line%0Afeed.png", "line\nfeed.png"] {
+        for href in [
+            "ratio%201%3A2.png",
+            "line%0Afeed.png",
+            "line\nfeed.png",
+            "mars%EF%BF%BF.png",
+        ] {
             assert_eq!(resolved("item.xml", href), None, "{href:?}");
         }
     }

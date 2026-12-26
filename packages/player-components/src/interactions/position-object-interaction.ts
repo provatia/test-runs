@@ -12,6 +12,7 @@ import {
   imageOf,
   imageSize,
   type ImageSize,
+  pictureBox,
   type Point,
   pointAt,
 } from "./graphic.js";
@@ -185,7 +186,7 @@ class ProvatiaPositionObjectInteraction extends PointInteraction {
     ) {
       return;
     }
-    const box = object.getBoundingClientRect();
+    const box = pictureBox(object);
     const anchor = this.#anchorOf(size);
     // From the point of the object grabbed to its anchor, in the units of
     // the object, which the stage draws it in.
@@ -194,12 +195,11 @@ class ProvatiaPositionObjectInteraction extends PointInteraction {
       y: anchor.y - ((event.clientY - box.top) * size.height) / box.height,
     };
     const anchorAt = (at: { x: number; y: number }) => {
-      const overlay = this.renderRoot.querySelector(".overlay");
+      const shown = this.imageBox();
       const stage = this.size;
-      if (overlay === null || stage === undefined) {
+      if (shown === undefined || stage === undefined) {
         return undefined;
       }
-      const shown = overlay.getBoundingClientRect();
       const point = pointAt(
         at.x + (offset.x * shown.width) / stage.width,
         at.y + (offset.y * shown.height) / stage.height,

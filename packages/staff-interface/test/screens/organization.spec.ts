@@ -51,7 +51,6 @@ test("an invigilator on a phone compares who waits with the photo stored for the
   page,
   baseURL,
 }) => {
-  test.setTimeout(120_000);
   await page.goto("/settings");
   await page.getByRole("link", { name: SETTINGS.photos.title }).click();
   await page

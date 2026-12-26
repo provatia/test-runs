@@ -7,6 +7,7 @@ mod adaptive_failures;
 mod adaptive_restarts;
 mod adaptive_sections;
 mod adaptive_sequences;
+mod annulment;
 mod api;
 mod assets;
 mod attempt_model;

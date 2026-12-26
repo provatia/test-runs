@@ -58,11 +58,8 @@ const HEADING: f32 = 22.0;
 const SUBHEADING: f32 = 13.0;
 const BODY: f32 = 11.0;
 const SMALL: f32 = 10.0;
-/// What each try makes the text smaller by, and the tries, after which the
-/// page holds 38 % of the text's first size; the strings of each language
-/// and the bounds of a report's values keep the page within them.
+/// What each try makes the text smaller by, until the page holds it.
 const SHRINK: f32 = 0.85;
-const MAX_SHRINKS: i32 = 6;
 
 /// The report a document is drawn of.
 #[derive(Debug)]
@@ -115,18 +112,16 @@ pub(crate) fn render(
 }
 
 /// The blocks of the document of `report`, their text made smaller until
-/// they end within the page's margin, [`MAX_SHRINKS`] times at most.
+/// they end within the page's margin, as the QR code alone does.
 fn laid_out(fonts: &ReportFonts, report: &Report<'_>, request: &Printed) -> Vec<Block> {
     let mut scale = 1.0;
-    let mut blocks = compose(fonts, report, request, scale);
-    for _ in 0..MAX_SHRINKS {
+    loop {
+        let blocks = compose(fonts, report, request, scale);
         if bottom(&blocks) <= PAGE_HEIGHT - MARGIN {
-            break;
+            return blocks;
         }
         scale *= SHRINK;
-        blocks = compose(fonts, report, request, scale);
     }
-    blocks
 }
 
 /// A part of the page, laid out.
@@ -240,7 +235,7 @@ fn compose(fonts: &ReportFonts, report: &Report<'_>, request: &Printed, scale: f
             .iter()
             .map(|outcome| {
                 (
-                    outcome.label.as_deref().unwrap_or(strings.score),
+                    request.label_of(outcome),
                     request.value_of(outcome),
                     outcome.label.is_some(),
                     false,

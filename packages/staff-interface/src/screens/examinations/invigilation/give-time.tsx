@@ -1,10 +1,9 @@
 /**
  * Giving more time to a candidate, or to everyone who writes: the minutes,
- * in one press, and the part of the test they are added to where more than
- * the whole of it has a limit. Time given is not taken back, so each choice
- * names how much it is.
+ * in one press, and what they are added to where the time of several units of
+ * the test runs. Time given is not taken back, so each choice names how much
+ * it is.
  */
-import type { ObservedEntry } from "@provatia/platform-client";
 import { type ReactNode, useId, useState } from "react";
 
 import { type Act, Button, Select } from "../../../components/index.ts";
@@ -17,35 +16,29 @@ import { MINUTE_SECONDS } from "../../../time/units.ts";
 /** The minutes offered. */
 const MINUTES = [5, 10, 15, 30];
 
-/** The timed units active in the attempts of `entries`, each once. */
-export function timedUnits(
-  entries: readonly ObservedEntry[],
-): readonly string[] {
-  return [
-    ...new Set(
-      entries.flatMap(
-        ({ attempt }) =>
-          attempt?.remaining_times.map(({ identifier }) => identifier) ?? [],
-      ),
-    ),
-  ];
-}
-
 /** The choice, in a popover, whose request `onGive` is given. */
 export function TimeChoice({
   label,
   units,
+  unitName,
   onGive,
 }: {
   /** To whom the time is given, as `More time for Citra`. */
   readonly label: string;
+  /**
+   * The QTI identifiers of the units whose time runs, one at least: the whole
+   * test first, where it has a limit.
+   */
   readonly units: readonly string[];
-  readonly onGive: Act<[body: object, minutes: number | string]>;
+  readonly unitName: (identifier: string) => string;
+  /** Is given what to ask for, and how much time that is, in words. */
+  readonly onGive: Act<[body: object, time: string]>;
 }): ReactNode {
   const words = examinationsStrings.useStrings().invigilation;
   const language = useLanguage();
   const id = useId();
-  const [unit, setUnit] = useState("");
+  const [chosen, setChosen] = useState("");
+  const unit = units.includes(chosen) ? chosen : (units[0] ?? "");
   const [other, setOther] = useState("");
   const give = (minutes: number | string) => {
     onGive(
@@ -53,9 +46,9 @@ export function TimeChoice({
         // What is no number is sent as entered, for the API to refuse.
         seconds:
           typeof minutes === "number" ? minutes * MINUTE_SECONDS : minutes,
-        ...(unit === "" ? {} : { unit }),
+        unit,
       },
-      minutes,
+      typeof minutes === "number" ? shownMinutes(minutes, language) : minutes,
     );
   };
   return (
@@ -93,11 +86,11 @@ export function TimeChoice({
         <Select<string>
           label={words.unit}
           value={unit}
-          options={[
-            { value: "", label: words.wholeTest },
-            ...units.map((each) => ({ value: each, label: each })),
-          ]}
-          onChange={setUnit}
+          options={units.map((each) => ({
+            value: each,
+            label: unitName(each),
+          }))}
+          onChange={setChosen}
         />
       )}
     </>

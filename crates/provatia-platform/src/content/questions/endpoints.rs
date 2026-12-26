@@ -20,6 +20,7 @@ use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::api::{Created, created, kernel};
 use crate::content::readings;
+use crate::content::storing::earlier;
 use crate::id::{ItemId, RootId, StimulusId};
 use crate::state::ApiState;
 
@@ -122,7 +123,7 @@ pub(crate) async fn create(
     let asked = requests::new_question(&mut members);
     let asked = members.finish(asked)?;
     let created_question =
-        if let Some((item, version)) = storing::earlier(&state, organization, &once).await? {
+        if let Some((item, version)) = earlier(&state, organization, &once).await? {
             stored(&client, read(&client, item, Some(version)).await?).await?
         } else {
             let (root, reference) = passages::place(&client, &asked, "").await?;
@@ -187,24 +188,23 @@ pub(crate) async fn change(
         version,
         mut question,
     } = members.finish(asked)?;
-    let changed =
-        if let Some((item, version)) = storing::earlier(&state, organization, &once).await? {
-            stored(&client, read(&client, item, Some(version)).await?).await?
-        } else {
-            let (_, place, before) = read(&client, item, Some(version)).await?;
-            question.common.passage = before.common.passage;
-            let (version, place) = storing::store(
-                (&state, &client),
-                &authenticated,
-                &once,
-                (
-                    Written::Question(&question),
-                    Target::NextVersion(item, place),
-                ),
-            )
-            .await?;
-            stored(&client, (version, place, question)).await?
-        };
+    let changed = if let Some((item, version)) = earlier(&state, organization, &once).await? {
+        stored(&client, read(&client, item, Some(version)).await?).await?
+    } else {
+        let (_, place, before) = read(&client, item, Some(version)).await?;
+        question.common.passage = before.common.passage;
+        let (version, place) = storing::store(
+            (&state, &client),
+            &authenticated,
+            &once,
+            (
+                Written::Question(&question),
+                Target::NextVersion(item, place),
+            ),
+        )
+        .await?;
+        stored(&client, (version, place, question)).await?
+    };
     let location = format!("/v1/content/{}/versions/{}", changed.id, changed.version);
     Ok(created(location, changed))
 }

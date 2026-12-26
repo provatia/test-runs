@@ -8,6 +8,7 @@ import {
   buttonOf,
   drawn,
   press,
+  refused,
   settle,
   showScreen,
 } from "../../../support.tsx";
@@ -31,18 +32,21 @@ const ASSEMBLY = { title: "Biology", score_scale: "points", parts: [] };
 /**
  * The page of the draft as who holds `scopes` sees it, whose test's latest
  * version is `latest`, assembled from `assembly`; and what it sends. The first
- * answer to a change of `lost` never arrives.
+ * answer to a change of `lost` never arrives, and where it is published
+ * `meanwhile`, a change of the draft is refused.
  */
 function shown({
   scopes = ["examinations:write", "content:read", "content:write"],
   latest = 1,
   assembly = ASSEMBLY,
   lost,
+  meanwhile = false,
 }: {
   readonly scopes?: readonly Scope[];
   readonly latest?: number;
   readonly assembly?: object;
   readonly lost?: string;
+  readonly meanwhile?: boolean;
 }) {
   const path = window.location.pathname;
   onTestFinished(() => {
@@ -62,9 +66,15 @@ function shown({
         return Response.error();
       }
       isGiven = asked === "/v1/examinations/exm_1";
+      if (isGiven && meanwhile) {
+        return refused(409, "examination_published");
+      }
     }
     if (asked === "/v1/tests/tst_1/versions") {
       return { id: "tst_1", version: 2, assembly };
+    }
+    if (isGiven && meanwhile) {
+      return { ...UNEQUAL, state: "published" };
     }
     return isGiven ? { ...DRAFT, test_version: 2 } : UNEQUAL;
   });
@@ -135,6 +145,19 @@ test.each(["/v1/tests/tst_1/versions", "/v1/examinations/exm_1"])(
     expect(paths).toHaveLength(3);
   },
 );
+
+/** platform/staff-interface/actions#Draft published before its papers are made even */
+test("the page of a draft that a colleague has published meanwhile says why its papers were not made even", async () => {
+  const { host } = shown({ meanwhile: true });
+  await expect.poll(() => host.textContent).toContain(WORDS.even);
+
+  press(buttonOf(host, WORDS.even));
+
+  await expect.poll(() => host.textContent).not.toContain(WORDS.even);
+  expect(host.querySelector("[role=alert]")?.textContent).toBe(
+    ENGLISH.problems.examination_published,
+  );
+});
 
 test("who writes no content is told of the points, and offered nothing", async () => {
   const { host } = shown({ scopes: ["examinations:write"] });

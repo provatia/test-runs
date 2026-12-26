@@ -37,6 +37,7 @@ export const PAIRING_STYLES = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--provatia-semantic-space-gap-small);
+    background: var(--provatia-semantic-color-surface-default);
   }
   .side {
     padding-block: var(--provatia-semantic-space-gap-small);

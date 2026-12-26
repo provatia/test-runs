@@ -7,7 +7,7 @@ import type { CandidateEntry } from "@provatia/platform-client";
 import { ATTEMPT_STRINGS } from "../../locales/attempt.ts";
 import type { Language } from "../../locales/locale.ts";
 import { shownSoon } from "../pages.ts";
-import type { ViewOf } from "../views.ts";
+import { entryOf, type ViewOf } from "../views.ts";
 
 /** `seconds` in minutes, such as "112.5 minutes", as `language` writes them. */
 function shownMinutes(seconds: number, language: Language): string {
@@ -80,6 +80,18 @@ export function aboutTime(
 }
 
 /**
+ * Whether the end page offers to leave Safe Exam Browser: once no result is
+ * left to choose, since the end of an attempt leaves none of its answers to
+ * be saved (`specs/platform/safe-exam-browser` "Quit link").
+ */
+export function mayLeave({ entry, result, choice }: ViewOf<"end">): boolean {
+  const isChoiceAhead =
+    choice !== undefined ||
+    (result === "awaited" && entryOf(entry)?.candidates_may_cancel === true);
+  return entry?.safe_exam_browser === true && !isChoiceAhead;
+}
+
+/**
  * What follows the attempt of `view`, beside its result: when and where the
  * candidate reads what is not there yet, and whether another attempt is left.
  */
@@ -89,7 +101,7 @@ export function whatFollows(
 ): readonly string[] {
   const words = ATTEMPT_STRINGS[language];
   const read = entry?.candidates_read;
-  const known = entry === undefined || "ended" in entry ? undefined : entry;
+  const known = entryOf(entry);
   const isAhead = (instant: string) => Date.parse(instant) > Date.now();
   const closes =
     known !== undefined && isAhead(known.examination_closes_at)

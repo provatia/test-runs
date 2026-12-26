@@ -17,6 +17,7 @@ import { type ReactNode, useEffect } from "react";
 import { ReadsOfScreen } from "../api/reads.tsx";
 import { MeContext } from "../api/staff-session.ts";
 import { Icon } from "../components/icon.tsx";
+import { measuredAs } from "../in-place.ts";
 import { shownLanguage } from "../language/language.ts";
 import type { Language } from "../locales/locale.ts";
 import { useStrings } from "../locales/localization.tsx";
@@ -78,50 +79,6 @@ function NotFound(): ReactNode {
   );
 }
 
-/** Loads the screens of each area, with the strings it alone shows. */
-const AREA_SCREENS: {
-  readonly [Area in AreaPath]: (
-    language: Language,
-  ) => Promise<Screens<PathsOf<Area>>>;
-} = {
-  "/examinations": async (language) => {
-    const [{ examinationsScreens }] = await Promise.all([
-      import("./examinations/index.tsx"),
-      examinationsStrings.load(language),
-      candidatesStrings.load(language),
-      listEntryStrings.load(language),
-      accessNeedsStrings.load(language),
-    ]);
-    return examinationsScreens;
-  },
-  "/item-bank": async (language) => {
-    const [{ itemBankScreens }] = await Promise.all([
-      import("./item-bank/index.tsx"),
-      itemBankStrings.load(language),
-    ]);
-    return itemBankScreens;
-  },
-  "/candidates": async (language) => {
-    const [{ candidatesScreens }] = await Promise.all([
-      import("./candidates/index.tsx"),
-      candidatesStrings.load(language),
-      listEntryStrings.load(language),
-      // A candidate's results are shown as those of an examination are.
-      examinationsStrings.load(language),
-      accessNeedsStrings.load(language),
-    ]);
-    return candidatesScreens;
-  },
-  "/settings": async (language) => {
-    const [{ settingsScreens }] = await Promise.all([
-      import("./settings/index.tsx"),
-      settingsStrings.load(language),
-      listEntryStrings.load(language),
-    ]);
-    return settingsScreens;
-  },
-};
-
 /** The screen an area is asked for, with what it is given. */
 interface AreaScreen {
   readonly screen: ScreenPath;
@@ -130,14 +87,24 @@ interface AreaScreen {
   readonly onMeChanged: (me: Me) => void;
 }
 
-/** The part that shows the screens `load` loads. */
-function areaPart(
-  load: (language: Language) => Promise<Readonly<Record<string, unknown>>>,
+/**
+ * The part that shows the screens of `Area`, which `load` loads, with the
+ * `strings` that not every screen shows.
+ */
+function areaPart<Area extends AreaPath>(
+  load: () => Promise<Screens<PathsOf<Area>>>,
+  ...strings: {
+    readonly load: (language: Language) => Promise<unknown>;
+  }[]
 ): Part<AreaScreen> {
   return part(async (language) => {
+    const [loaded] = await Promise.all([
+      load(),
+      ...strings.map((each) => each.load(language)),
+    ]);
     // The table gives each path the parameters its screen takes, which the
     // type of one of many paths cannot say.
-    const screens = (await load(language)) as Readonly<
+    const screens = loaded as Readonly<
       Record<
         string,
         (
@@ -156,24 +123,48 @@ function areaPart(
  * Each area, loaded when a screen of it is first shown, or when its link is
  * pointed at or focused.
  */
-const AREA_PARTS = Object.fromEntries(
-  Object.entries(AREA_SCREENS).map(([path, load]) => [path, areaPart(load)]),
-) as Readonly<Record<AreaPath, Part<AreaScreen>>>;
+const AREA_PARTS: Readonly<Record<AreaPath, Part<AreaScreen>>> = {
+  "/examinations": areaPart<"/examinations">(
+    async () => (await import("./examinations/index.tsx")).examinationsScreens,
+    examinationsStrings,
+    candidatesStrings,
+    listEntryStrings,
+    accessNeedsStrings,
+  ),
+  "/item-bank": areaPart<"/item-bank">(
+    async () => (await import("./item-bank/index.tsx")).itemBankScreens,
+    itemBankStrings,
+  ),
+  "/candidates": areaPart<"/candidates">(
+    async () => (await import("./candidates/index.tsx")).candidatesScreens,
+    candidatesStrings,
+    listEntryStrings,
+    // A candidate's results are shown as those of an examination are.
+    examinationsStrings,
+    accessNeedsStrings,
+  ),
+  "/settings": areaPart<"/settings">(
+    async () => (await import("./settings/index.tsx")).settingsScreens,
+    settingsStrings,
+    listEntryStrings,
+  ),
+};
 
 /** The path of the screen `me` is shown at `address`. */
 function shownPath(me: Me, address: string): string {
   return address === "/" ? (areasOf(me)[0]?.path ?? ACCOUNT_PATH) : address;
 }
 
+/** The area of `me` whose screen is at `path`, if one is. */
+function areaAt(me: Me, path: string): AreaPath | undefined {
+  return areasOf(me).find((each) => `${path}/`.startsWith(`${each.path}/`))
+    ?.path;
+}
+
 /** The part that shows `path` to `me`, if one does. */
 function partAt(me: Me, path: string): Part<never> | undefined {
-  if (path === ACCOUNT_PATH) {
-    return Account;
-  }
-  const area = areasOf(me).find(
-    (each) => path === each.path || path.startsWith(`${each.path}/`),
-  );
-  return area === undefined ? undefined : AREA_PARTS[area.path];
+  const area = areaAt(me, path);
+  return path === ACCOUNT_PATH ? Account : area && AREA_PARTS[area];
 }
 
 /**
@@ -200,6 +191,8 @@ interface AccountProps {
   readonly onSignedOut: () => void;
 }
 
+const barRef = measuredAs("--staff-bar");
+
 /** The shell of `me`'s staff session. */
 export function Shell({
   me,
@@ -217,10 +210,8 @@ export function Shell({
     [me],
   );
   const found = screenAt(path);
-  const area = areas.find(
-    (each) => path === each.path || path.startsWith(`${each.path}/`),
-  );
-  const Area = area === undefined ? undefined : AREA_PARTS[area.path];
+  const area = areaAt(me, path);
+  const Area = area && AREA_PARTS[area];
   const isBare =
     found !== undefined && WITHOUT_NAVIGATION.includes(found.screen);
 
@@ -236,11 +227,11 @@ export function Shell({
             />
           </Link>
           {areas.length < 2 || isBare ? null : (
-            <nav aria-label={strings.shell.navigation}>
+            <nav ref={barRef} aria-label={strings.shell.navigation}>
               <ul>
                 {areas.map((each) => (
                   <li key={each.name}>
-                    <Link to={each.path} isCurrent={each === area}>
+                    <Link to={each.path} isCurrent={each.path === area}>
                       <Icon path={AREA_ICONS[each.name]} />
                       {strings.areas[each.name]}
                     </Link>

@@ -48,11 +48,6 @@ import {
   stateAccessNeeds,
 } from "../steps/staff.ts";
 
-/** The time zone of the browsers. */
-const TIME_ZONE = "Asia/Jakarta";
-
-test.use({ timezoneId: TIME_ZONE });
-
 /** What sets this run's names apart from those of another. */
 const MARK = crypto.randomUUID().slice(0, 8);
 
@@ -130,7 +125,7 @@ async function giveToClass(
   await reach(page, page.getByRole("checkbox", { name: group, exact: true }));
   await page.keyboard.press("Space");
   await page.keyboard.press("Escape");
-  await openNow(page, TIME_ZONE);
+  await openNow(page);
   await press(page, "button", EXAMINATIONS.examinations.submitCreate);
   await expect(heading).toHaveText(`${title}, ${group}`);
   const examination = new URL(page.url()).pathname;
@@ -395,7 +390,6 @@ test("an examination is held by its staff and taken by 3 candidates through both
     title,
     test: planets,
     group,
-    timeZone: TIME_ZONE,
     breakMinutes: 10,
   });
   const codes = await publish(invigilator, 3);

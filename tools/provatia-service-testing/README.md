@@ -4,7 +4,7 @@
 
 | Helper | Is |
 |---|---|
-| `TestDatabase` | A PostgreSQL database of the test's own, dropped with it, or by the next run where its process was killed, on the server of [Configuration](../../docs/testing.md#configuration); its dump; its copy, restored from one; its connections ended and refused; one whose owner is no superuser, as an installation has it; and one whose clock is off the server's |
+| `TestDatabase` | A PostgreSQL database of the test's own, dropped with it, or by the next run where its process was killed, on the server of [Configuration](../../docs/testing.md#configuration); its dump; its copy, restored from one; its connections ended and refused; one whose owner is no superuser, as an installation has it; one of another encoding; and one whose clock is off the server's |
 | `server_url` | The URL of that server's own database, for a test that needs no table |
 | `StatementLog` | The statements that a database is sent, so that a test counts them |
 | `foreign_keys_without_an_index` | The foreign keys for which a deletion reads the whole table |

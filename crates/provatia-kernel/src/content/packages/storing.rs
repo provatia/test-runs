@@ -13,7 +13,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::batches;
-use super::reading::{PackagedDocument, ReadPackage};
+use super::reading::{PackagedDocument, Reached, ReadPackage};
 use crate::api::blocking;
 use crate::api::problem::ApiError;
 use crate::content::assets::{self, NewAsset};
@@ -22,8 +22,7 @@ use crate::content::roots::PathHolder;
 use crate::content::versions::{self, NewObject, NewVersion, NumberedVersion};
 use crate::content::{Location, modules, parts, roots, section_files, test_content, topics};
 use crate::database::Transaction;
-use crate::database::locks::{self, LockKey, LockMode};
-use crate::id::{AssetId, ContentId, ContentKind, ItemId, RootId, TenantId, TestId};
+use crate::id::{AssetId, ContentId, ItemId, RootId, TenantId, TestId};
 use crate::storage::AssetObject;
 
 /// The bytes of the rows that one statement of an import stores: 8 MiB, or
@@ -98,58 +97,33 @@ impl Storing {
     }
 
     /// The content object and the number of the version that each of
-    /// `documents` is stored as: the next version of the object of its kind
-    /// with its QTI identifier, or the first of a new object, which is
-    /// stored.
+    /// `documents` is stored as, in their order: the next version of the
+    /// object of its kind with its QTI identifier, or the first of a new
+    /// object, which is stored.
     async fn number_documents(
         &self,
         transaction: &mut Transaction,
         documents: &[PackagedDocument],
-    ) -> Result<Vec<(Uuid, i32)>, ApiError> {
-        // Imports that version the same content objects take their QTI
-        // identifiers together, which orders them, so that two of them
-        // cannot each wait for the other.
-        let identifiers: Vec<LockKey<'_>> = documents
-            .iter()
-            .map(|document| {
-                LockKey::QtiIdentifier(self.tenant, document.kind.noun(), &document.qti_identifier)
-            })
-            .collect();
-        locks::lock(transaction, &identifiers, LockMode::Exclusive).await?;
-        let declared: Vec<(ContentKind, &Identifier)> = documents
-            .iter()
-            .map(|document| (document.kind, &document.qti_identifier))
-            .collect();
-        let found = versions::list_by_qti_identifiers(transaction, &declared).await?;
-        let ids: Vec<Uuid> = found.values().copied().collect();
-        locks::lock_content_objects(transaction, &ids, LockMode::Shared).await?;
-        // An object a deletion removed before it was locked has no version,
-        // and is created anew.
-        let numbers = versions::take_numbers(transaction, &ids).await?;
-        let mut new = Vec::new();
-        let mut versions = Vec::with_capacity(documents.len());
-        for document in documents {
-            let declared = (document.kind.noun(), document.qti_identifier.to_string());
-            let next = found
-                .get(&declared)
-                .and_then(|id| Some((*id, *numbers.get(id)?)));
-            versions.push(next.unwrap_or_else(|| {
-                let id = ContentId::generate(document.kind);
-                new.push(NewObject {
-                    id,
-                    qti_identifier: &document.qti_identifier,
-                    title: &document.title,
-                    item: document.item.as_ref(),
-                });
-                (id.uuid, 1)
-            }));
-        }
+    ) -> Result<Vec<(Uuid, i32)>, sqlx::Error> {
+        let objects = documents.iter().map(|document| NewObject {
+            id: ContentId::generate(document.kind),
+            qti_identifier: &document.qti_identifier,
+            title: &document.title,
+            item: document.item.as_ref(),
+        });
+        let mut objects: Vec<(usize, NewObject<'_>)> = objects.enumerate().collect();
+        // Every import takes its objects in this order, so that two of the
+        // same objects cannot each wait for the other.
+        objects.sort_unstable_by_key(|(_, object)| (object.id.kind, object.qti_identifier));
+        let (places, objects): (Vec<usize>, Vec<NewObject<'_>>) = objects.into_iter().unzip();
         let text =
             |object: &NewObject<'_>| object.qti_identifier.as_str().len() + object.title.len();
-        for batch in statements(&new, text) {
-            versions::insert_objects(transaction, self.tenant, batch).await?;
+        let mut stored = Vec::with_capacity(objects.len());
+        for batch in statements(&objects, text) {
+            stored.extend(versions::store_objects(transaction, self.tenant, batch).await?);
         }
-        Ok(versions)
+        let versions: BTreeMap<usize, (Uuid, i32)> = places.into_iter().zip(stored).collect();
+        Ok(versions.into_values().collect())
     }
 
     /// Stores the parts of the package `read`, whose paths the root holds.
@@ -205,6 +179,7 @@ impl Storing {
                         item: document.item.clone(),
                         scorers: document.scorers.clone(),
                         document: text,
+                        measure: document.measure,
                         references: references(&read.package, &document.path),
                         imported: true,
                     },
@@ -354,44 +329,23 @@ fn test_pins(
     packaged: &PackagedTest,
     stored: &BTreeMap<PackagePath, (Uuid, i32)>,
 ) -> Result<Pins, ApiError> {
-    let mut item_paths: Vec<(&Identifier, &PackagePath)> = packaged.item_paths.iter().collect();
-    let mut documents = BTreeMap::new();
-    let mut met = BTreeSet::new();
-    let mut pending: Vec<&PackagePath> = packaged.section_paths.values().collect();
-    while let Some(path) = pending.pop() {
-        if !met.insert(path) {
-            continue;
-        }
-        let section = package
-            .sections()
-            .get(path)
-            .ok_or_else(|| unresolved("section", path))?;
-        documents.insert(path.as_str().to_owned(), stored_version(stored, path)?);
-        item_paths.extend(&section.item_paths);
-        pending.extend(section.section_paths.values());
-    }
-    let mut pins = Pins::default();
-    for (reference, path) in item_paths {
+    let reached = Reached::from(package, &packaged.item_paths, &packaged.section_paths);
+    let documents = reached.stimuli(package).into_iter().chain(reached.sections);
+    let items = reached.items.into_iter().map(|(reference, path)| {
         let (item, version) = stored_version(stored, path)?;
         let pinned = PinnedItem {
             reference: reference.clone(),
             item: ItemId::from(item),
             version,
         };
-        pins.items.push((path.as_str().to_owned(), pinned));
-        let packaged = package
-            .items()
-            .get(path)
-            .ok_or_else(|| unresolved("item", path))?;
-        for stimulus in packaged.stimulus_paths.values() {
-            documents.insert(
-                stimulus.as_str().to_owned(),
-                stored_version(stored, stimulus)?,
-            );
-        }
-    }
-    pins.documents = documents;
-    Ok(pins)
+        Ok((path.as_str().to_owned(), pinned))
+    });
+    let documents =
+        documents.map(|path| Ok((path.as_str().to_owned(), stored_version(stored, path)?)));
+    Ok(Pins {
+        items: items.collect::<Result<_, ApiError>>()?,
+        documents: documents.collect::<Result<_, ApiError>>()?,
+    })
 }
 
 /// The paths of the content that the document of `package` at `path` refers
@@ -418,19 +372,12 @@ fn stored_version(
     stored: &BTreeMap<PackagePath, (Uuid, i32)>,
     path: &PackagePath,
 ) -> Result<(Uuid, i32), ApiError> {
-    stored
-        .get(path)
-        .copied()
-        .ok_or_else(|| unresolved("document", path))
-}
-
-/// The failure of a reference of a package that reading resolved to the
-/// `kind` at `path`, which the package does not hold.
-fn unresolved(kind: &str, path: &PackagePath) -> ApiError {
-    ApiError::internal(
-        "a reference of a package that reading resolved names nothing the package holds",
-        [("kind", json!(kind)), ("path", json!(path.as_str()))],
-    )
+    stored.get(path).copied().ok_or_else(|| {
+        ApiError::internal(
+            "a reference of a package that reading resolved names nothing the package holds",
+            [("path", json!(path.as_str()))],
+        )
+    })
 }
 
 /// The text of each of `documents`, files of a package by their paths, which

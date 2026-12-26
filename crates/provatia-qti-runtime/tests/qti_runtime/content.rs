@@ -228,47 +228,23 @@ fn a_test_session_gives_its_items_its_context_and_takes_only_declared_variables(
     );
 }
 
-/// A percentage of an area is of the image its response is given on, whose
-/// size its file gives.
+/// A percentage of an area is of the image that takes the points of its
+/// response, whose size its file gives.
 #[test]
 fn an_area_in_percentages_needs_the_image_file_of_its_graphic_interaction() {
-    let image = r#"<img src="mars.png" alt="Mars"/>"#;
-    let spot = r#"<qti-hotspot-choice identifier="H" shape="circle" coords="1,1,1"/>"#;
-    let associable =
-        r#"<qti-associable-hotspot identifier="H" shape="circle" coords="1,1,1" match-max="1"/>"#;
-    let gap = r#"<qti-gap-text identifier="G" match-max="1">Olympus</qti-gap-text>"#;
-    for (kind, cardinality, base_type, held) in [
-        ("hotspot", "single", "identifier", spot.to_owned()),
-        ("select-point", "multiple", "point", String::new()),
-        ("graphic-order", "ordered", "identifier", spot.to_owned()),
-        ("graphic-associate", "single", "pair", associable.to_owned()),
+    for (kind, body) in [
         (
-            "graphic-gap-match",
-            "multiple",
-            "directedPair",
-            format!("{gap}{associable}"),
+            "select-point",
+            r#"<qti-select-point-interaction response-identifier="RESPONSE" max-choices="1"><img src="mars.png" alt="Mars"/></qti-select-point-interaction>"#,
         ),
         (
             "position-object",
-            "single",
-            "point",
-            r#"<img src="rover.png" alt="A rover"/>"#.to_owned(),
+            r#"<qti-position-object-stage><img src="mars.png" alt="Mars"/><qti-position-object-interaction response-identifier="RESPONSE" max-choices="1"><img src="rover.png" alt="A rover"/></qti-position-object-interaction></qti-position-object-stage>"#,
         ),
     ] {
-        let interaction = |held: &str| {
-            format!(
-                r#"<qti-{kind}-interaction response-identifier="RESPONSE">{held}</qti-{kind}-interaction>"#
-            )
-        };
-        let body = if kind == "position-object" {
-            let stage = image.to_owned() + &interaction(&held);
-            format!("<qti-position-object-stage>{stage}</qti-position-object-stage>")
-        } else {
-            interaction(&(image.to_owned() + &held))
-        };
         let item = AssessmentItem::read(&format!(
             r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="area" title="Mars" time-dependent="false">
-                 <qti-response-declaration identifier="RESPONSE" cardinality="{cardinality}" base-type="{base_type}"/>
+                 <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point"/>
                  <qti-item-body><p><img src="olympus.png" alt="Olympus Mons"/></p>{body}</qti-item-body>
                  <qti-response-processing><qti-response-condition><qti-response-if>
                    <qti-inside shape="rect" coords="0,0,50%,50%"><qti-variable identifier="RESPONSE"/></qti-inside>
@@ -293,4 +269,33 @@ fn an_area_in_percentages_needs_the_image_file_of_its_graphic_interaction() {
         );
         ItemContent::with_images(item, &sized).unwrap_or_else(|error| panic!("{kind}: {error}"));
     }
+}
+
+#[test]
+fn an_item_says_what_the_automata_of_its_patterns_take() {
+    let bytes = |patterns: &[&str]| {
+        let rules = patterns.iter().map(|pattern| {
+            format!(
+                r#"<qti-set-outcome-value identifier="NAMED"><qti-pattern-match pattern="{pattern}"><qti-variable identifier="RESPONSE"/></qti-pattern-match></qti-set-outcome-value>"#
+            )
+        });
+        let item = AssessmentItem::read(&format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="name" title="Name" time-dependent="false">
+                 <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
+                 <qti-outcome-declaration identifier="NAMED" cardinality="single" base-type="boolean"/>
+                 <qti-template-declaration identifier="MASK" cardinality="single" base-type="string"/>
+                 <qti-item-body><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body>
+                 <qti-response-processing>{}</qti-response-processing>
+               </qti-assessment-item>"#,
+            rules.collect::<String>()
+        ))
+        .expect("the item reads");
+        ItemContent::new(item)
+            .expect("the runtime runs the item")
+            .pattern_bytes()
+    };
+    let one = bytes(&[r"\p{L}{1,20}"]);
+    assert!(one > 250_000, "{one}");
+    assert_eq!(bytes(&[r"\p{L}{1,20}", "{MASK}", r"\p{L}{1,20}"]), 2 * one);
+    assert_eq!(bytes(&["{MASK}"]), 0);
 }

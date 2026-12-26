@@ -392,7 +392,7 @@ fn a_submission_that_stopped_counts_only_where_the_outcomes_build_on_it() {
 
 /// The test of interpretation INT-054 of the conformance suite.
 #[test]
-fn text_mappings_areas_and_searches_take_work_by_their_size() {
+fn text_attributes_mappings_areas_and_searches_take_work_by_their_size() {
     let corners: Vec<String> = (0..100).map(|x| format!("{x},{}", x * x)).collect();
     let corners = corners.join(",");
     let entries: Vec<String> = (0..100)
@@ -408,6 +408,13 @@ fn text_mappings_areas_and_searches_take_work_by_their_size() {
     let area_mapped = r#"<qti-map-response-point identifier="SPOT"/>"#.to_owned();
     let inside = format!(
         r#"<qti-inside shape="poly" coords="{corners}"><qti-base-value base-type="point">50 60</qti-base-value></qti-inside>"#
+    );
+    // An attribute that names a text reads it, and finds no number there.
+    let numbered = format!(
+        r#"<qti-is-null><qti-index n="RESPONSE"><qti-ordered>{one}</qti-ordered></qti-index></qti-is-null>"#
+    );
+    let tolerated = format!(
+        r#"<qti-is-null><qti-equal tolerance-mode="absolute" tolerance="TYPED">{one}{one}</qti-equal></qti-is-null>"#
     );
     let searched = |whole, part| {
         format!(
@@ -427,6 +434,10 @@ fn text_mappings_areas_and_searches_take_work_by_their_size() {
         (repeated(65_536, &area_mapped), false),
         (repeated(1_000, &inside), true),
         (repeated(65_536, &inside), false),
+        (repeated(1_000, &numbered), true),
+        (repeated(65_536, &numbered), false),
+        (repeated(1_000, &tolerated), true),
+        (repeated(65_536, &tolerated), false),
         (searched(1_000, 1_000), true),
         (searched(3_000, 2_000), false),
     ] {
@@ -441,9 +452,11 @@ fn text_mappings_areas_and_searches_take_work_by_their_size() {
                    <qti-default-value><qti-value>50 60</qti-value></qti-default-value>
                    <qti-area-mapping><qti-area-map-entry shape="poly" coords="{corners}" mapped-value="1"/></qti-area-mapping>
                  </qti-response-declaration>
+                 <qti-outcome-declaration identifier="TYPED" cardinality="single" base-type="string"/>
                  <qti-outcome-declaration identifier="EMPTY" cardinality="single" base-type="boolean"/>
                  <qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body>
                  <qti-response-processing>
+                   <qti-set-outcome-value identifier="TYPED">{string}</qti-set-outcome-value>
                    <qti-set-outcome-value identifier="EMPTY"><qti-is-null>{expression}</qti-is-null></qti-set-outcome-value>
                  </qti-response-processing>
                </qti-assessment-item>"#

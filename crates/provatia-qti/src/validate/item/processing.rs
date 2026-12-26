@@ -554,11 +554,11 @@ mod tests {
             ),
             [
                 "11:46: qti-inside has the coordinates 0,0,50%,50% in percentages, which no image \
-                 anchors: a percentage is of the image of the graphic interaction the area's \
-                 variable is bound to (interpretation INT-091)",
+                 anchors: a percentage is of the image on which a candidate gives the points of \
+                 the area's variable (interpretation INT-091)",
                 "11:181: qti-map-response-point maps LOOSE, whose area mapping holds an area in \
-                 percentages, which no image anchors: a percentage is of the image of the \
-                 graphic interaction the area's variable is bound to (interpretation INT-091)",
+                 percentages, which no image anchors: a percentage is of the image on which a \
+                 candidate gives the points of the area's variable (interpretation INT-091)",
             ]
         );
         let template = "  <qti-response-processing template=\"https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response_point\"/>";
@@ -570,8 +570,8 @@ mod tests {
             ),
             [
                 "8:3: the map_response_point template maps RESPONSE, whose area mapping holds an \
-                 area in percentages, which no image anchors: a percentage is of the image of the \
-                 graphic interaction the area's variable is bound to (interpretation INT-091)"
+                 area in percentages, which no image anchors: a percentage is of the image on which a \
+                 candidate gives the points of the area's variable (interpretation INT-091)"
             ]
         );
         AssessmentItem::read(&item_document(&declarations, body, template))
@@ -580,39 +580,15 @@ mod tests {
 
     /// The test of interpretation INT-091 of the conformance suite.
     #[test]
-    fn the_image_of_each_graphic_interaction_anchors_percentages() {
-        let image = "<img src=\"m.png\" alt=\"m\"/>";
-        let choice = "<qti-hotspot-choice identifier=\"H\" shape=\"circle\" coords=\"1,1,1\"/>";
-        let associable = "<qti-associable-hotspot identifier=\"H\" shape=\"circle\" coords=\"1,1,1\" match-max=\"1\"/>";
-        let gap = "<qti-gap-text identifier=\"A\" match-max=\"1\">a</qti-gap-text>";
-        let cases = [
-            ("single", "identifier", "hotspot", choice.to_owned()),
-            ("ordered", "identifier", "graphic-order", choice.to_owned()),
-            ("single", "pair", "graphic-associate", associable.to_owned()),
-            (
-                "multiple",
-                "directedPair",
-                "graphic-gap-match",
-                format!("{gap}{associable}"),
-            ),
-            ("multiple", "point", "select-point", String::new()),
-            ("single", "point", "position-object", image.to_owned()),
-        ];
-        for (cardinality, base_type, kind, content) in cases {
-            let name = format!("qti-{kind}-interaction");
-            let body = if kind == "position-object" {
-                format!(
-                    "<qti-position-object-stage>{image}<{name} response-identifier=\"R\">{content}</{name}></qti-position-object-stage>"
-                )
-            } else {
-                format!("<{name} response-identifier=\"R\">{image}{content}</{name}>")
-            };
-            let declarations = format!(
-                "  <qti-response-declaration identifier=\"R\" cardinality=\"{cardinality}\" base-type=\"{base_type}\"/>"
-            );
-            let rules = "  <qti-response-processing><qti-response-condition><qti-response-if><qti-inside shape=\"rect\" coords=\"0,0,50%,50%\"><qti-variable identifier=\"R\"/></qti-inside><qti-exit-response/></qti-response-if></qti-response-condition></qti-response-processing>";
-            AssessmentItem::read(&item_document(&declarations, &body, rules))
-                .unwrap_or_else(|error| panic!("{name}: {error}"));
+    fn the_image_that_takes_the_points_of_a_response_anchors_percentages() {
+        const DECLARATION: &str = "  <qti-response-declaration identifier=\"R\" cardinality=\"single\" base-type=\"point\"/>";
+        const RULES: &str = "  <qti-response-processing><qti-response-condition><qti-response-if><qti-inside shape=\"rect\" coords=\"0,0,50%,50%\"><qti-variable identifier=\"R\"/></qti-inside><qti-exit-response/></qti-response-if></qti-response-condition></qti-response-processing>";
+        for body in [
+            "<qti-select-point-interaction response-identifier=\"R\" max-choices=\"1\"><img src=\"m.png\" alt=\"m\"/></qti-select-point-interaction>",
+            "<qti-position-object-stage><img src=\"m.png\" alt=\"m\"/><qti-position-object-interaction response-identifier=\"R\" max-choices=\"1\"><img src=\"o.png\" alt=\"o\"/></qti-position-object-interaction></qti-position-object-stage>",
+        ] {
+            AssessmentItem::read(&item_document(DECLARATION, body, RULES))
+                .unwrap_or_else(|error| panic!("{body}: {error}"));
         }
     }
 
@@ -630,7 +606,7 @@ mod tests {
             )
         };
         let processing = format!(
-            "<qti-response-processing><qti-set-outcome-value identifier=\"ANY\"><qti-multiple>\n{}</qti-multiple></qti-set-outcome-value></qti-response-processing>",
+            "<qti-response-processing><qti-set-outcome-value identifier=\"ANY\"><qti-custom-operator class=\"org.example.Any\">\n{}</qti-custom-operator></qti-set-outcome-value></qti-response-processing>",
             [
                 rounded("rounding-mode=\"significantFigures\" figures=\"1\""),
                 rounded("rounding-mode=\"significantFigures\" figures=\"0\""),

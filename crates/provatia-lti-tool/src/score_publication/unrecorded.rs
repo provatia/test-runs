@@ -9,8 +9,8 @@ use provatia_kernel_client::{
 };
 use sqlx::PgPool;
 
-use super::queue::ResultRevision;
-use super::{ATTEMPTS_AT_ONCE, FollowError};
+use super::results::ResultRevision;
+use super::{FollowError, REQUESTS_AT_ONCE};
 use crate::id::RegistrationId;
 use crate::launch::starts::{self, Start, StartId, StartedAttempt, Starts};
 
@@ -42,7 +42,7 @@ pub(super) async fn of_events(
     let unrecorded = starts::load_unrecorded(pool, registration_id, named).await?;
     let candidates: Vec<Option<CandidateId>> = stream::iter(unrecorded)
         .map(async |attempt| candidate_of(kernel, &attempt).await)
-        .buffered(ATTEMPTS_AT_ONCE)
+        .buffered(REQUESTS_AT_ONCE)
         .try_collect()
         .await?;
     let candidates: Vec<CandidateId> = candidates.into_iter().flatten().collect();
@@ -72,7 +72,7 @@ pub(super) async fn of_launches_cut_off(
     }
     let results: Vec<Option<ResultRevision>> = stream::iter(started)
         .map(async |(attempt, _)| ResultRevision::load(kernel, &attempt).await)
-        .buffered(ATTEMPTS_AT_ONCE)
+        .buffered(REQUESTS_AT_ONCE)
         .try_collect()
         .await?;
     let results = results.into_iter().flatten().collect();
@@ -93,7 +93,7 @@ pub(super) async fn of_starts(
             let attempts = attempts_of(kernel, &start).await?;
             Ok::<_, RequestError>((start, attempts))
         })
-        .buffered(ATTEMPTS_AT_ONCE)
+        .buffered(REQUESTS_AT_ONCE)
         .try_collect()
         .await?;
     let named: Vec<&str> = listed

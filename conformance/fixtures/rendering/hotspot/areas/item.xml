@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-hotspot-areas" title="Shapes" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"/>
+  <qti-item-body>
+    <qti-hotspot-interaction response-identifier="RESPONSE" max-choices="0">
+      <qti-prompt>Select every shape.</qti-prompt>
+      <img src="shapes.svg" alt="Two rectangles, a circle, an ellipse, and a trapezium" width="400" height="200"/>
+      <qti-hotspot-choice identifier="Rectangle" shape="rect" coords="20,20,120,60" hotspot-label="The upper rectangle"/>
+      <qti-hotspot-choice identifier="Circle" shape="circle" coords="110,100,30" hotspot-label="The circle"/>
+      <qti-hotspot-choice identifier="Ellipse" shape="ellipse" coords="250,100,60,20" hotspot-label="The ellipse"/>
+      <qti-hotspot-choice identifier="Trapezium" shape="poly" coords="320,130,360,130,390,190,290,190,320,130" hotspot-label="The trapezium"/>
+      <qti-hotspot-choice identifier="Share" shape="rect" coords="5%,70%,25%,95%" hotspot-label="The lower rectangle"/>
+    </qti-hotspot-interaction>
+  </qti-item-body>
+</qti-assessment-item>

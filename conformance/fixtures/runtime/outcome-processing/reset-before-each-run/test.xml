@@ -7,6 +7,8 @@
       <qti-value>10</qti-value>
     </qti-default-value>
   </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="ATTEMPTS" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="STATUS" cardinality="single" base-type="identifier"/>
   <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
     <qti-assessment-section identifier="S1" title="S1" visible="true">
       <qti-assessment-item-ref identifier="I1" href="item.xml">
@@ -21,5 +23,7 @@
         <qti-base-value base-type="integer">1</qti-base-value>
       </qti-sum>
     </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ATTEMPTS"><qti-variable identifier="I1.numAttempts"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="STATUS"><qti-variable identifier="I1.completionStatus"/></qti-set-outcome-value>
   </qti-outcome-processing>
 </qti-assessment-test>

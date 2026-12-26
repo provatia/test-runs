@@ -33,7 +33,6 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   create_passage: "/item-bank/passages/new",
   create_question_set: "/item-bank/question-sets/new",
   get_question_set: "/item-bank/:content",
-  list_question_set_items: "/item-bank/:content",
   change_question_set: "/item-bank/:content/revision",
   get_passage: "/item-bank/:content",
   change_passage: "/item-bank/:content/revision",
@@ -41,6 +40,7 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   update_content: "/item-bank/:content",
   list_content_references: "/item-bank/:content",
   list_content_examinations: "/item-bank/:content",
+  get_annulment: "/item-bank/:content",
   describe_content_version: "/item-bank/:content",
   get_content_version: "/item-bank/:content",
   delete_content: "/item-bank/:content",
@@ -51,7 +51,6 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   make_test_from_template: "/item-bank/templates/:template",
   assemble_test: "/item-bank/assembly",
   get_assembly: "/item-bank/:content",
-  list_assembly_items: "/item-bank/:content/revision",
   revise_test: "/item-bank/:content/revision",
   list_test_questions: "/item-bank/:content",
   exchange_questions: "/item-bank/:content/revision",
@@ -148,6 +147,8 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   correct_score: "/examinations/:examination/results/:attempt/:scored",
   list_corrected_content: "/examinations/:examination/results/rescoring",
   rescore_examination: "/examinations/:examination/results/rescoring",
+  list_rescoring_changes:
+    "/examinations/:examination/results/rescoring/changes",
   compute_cohort_scores: "/examinations/:examination/cohort-scores",
 
   // The organisation.

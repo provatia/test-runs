@@ -22,7 +22,7 @@ A platform credential and an entry token SHALL be accepted only in the `Authoriz
 
 #### Scenario: Platform credential in the query
 - **WHEN** a request carries a platform credential in a query parameter and no `Authorization` header
-- **THEN** the assessment platform refuses with 401
+- **THEN** the assessment platform refuses with 422, naming the parameter
 
 ### Requirement: Bodies without an account
 Signing in, choosing a password or confirming a code through a sign-in link, and entering an access code SHALL take a body of at most 16 KiB, and refuse a longer one with 413 and `body_too_large`, so that nobody without an account or an entry takes the memory of those who have one.
@@ -39,7 +39,7 @@ The assessment platform SHALL refuse with 422, naming the member or the paramete
 - **THEN** the mark is recorded with the comment as given
 
 ### Requirement: One spelling of names
-The assessment platform SHALL hold a candidate's name and reference, the name of a group, a room, and the email address of a staff member in Unicode Normalization Form C, and count their characters in it. It SHALL take white space and characters without a width off the ends of these and of every other name and title, and refuse one of nothing else. A text that limits a list of candidate records, entries, or results SHALL be read so too, so that two texts that show the same letters name the same.
+The assessment platform SHALL hold a candidate's name and reference, the name of a group, a room, and the display name and the email address of a staff member in Unicode Normalization Form C, count their characters in it, and read a text that limits a list by one of them so too, so that two texts that show the same letters name the same. It SHALL take white space and characters without a width off the ends of these and of every other name and title, and refuse one of nothing else.
 
 #### Scenario: Group named with a combining accent
 - **WHEN** a group is named `Café` with the `é` as one code point, and a second is created with the `é` as `e` and a combining acute accent
@@ -49,6 +49,10 @@ The assessment platform SHALL hold a candidate's name and reference, the name of
 - **WHEN** an invigilator is assigned to the room `Salón 1` with the `ó` as one code point, and an administrator gives an entry the room with the `ó` as `o` and a combining acute accent
 - **THEN** the invigilator lists the entry, and the entries of the room written in either way hold it
 
+#### Scenario: Staff member's name in a file of another system
+- **WHEN** an organisation has the staff member "Renée", the first `é` as one code point, and an administrator imports a row of theirs with the `é` as `e` and a combining acute accent
+- **THEN** the row is accepted as theirs, and a list limited to either spelling holds them
+
 #### Scenario: Blank beside a reference in a list
 - **WHEN** an organisation holds `C-1`, and an administrator imports a list whose row holds `C-1` with a space behind it, and the same name and group with a U+200B behind them
 - **THEN** no candidate record and no group is created
@@ -56,6 +60,13 @@ The assessment platform SHALL hold a candidate's name and reference, the name of
 #### Scenario: Group whose name shows nothing
 - **WHEN** a staff member creates a group named by three spaces, and another named by U+200B
 - **THEN** the assessment platform refuses both with 422, naming `/name`
+
+### Requirement: Comparison without regard to case
+Where the assessment platform compares names, references, or email addresses without regard to case, it SHALL do so for the letters of every alphabet, whatever the locale of its database.
+
+#### Scenario: Capital letters outside ASCII
+- **WHEN** in a database of the locale `C` an administrator creates a staff member with the email address `RENÉE@example.org` while another has `renée@example.org`, and lists the staff members that start with `RENÉE`
+- **THEN** the creation is refused with 409 and the code `email_address_in_use`, and the list holds the other
 
 ### Requirement: Resources named in one request
 The assessment platform SHALL refuse with 422, naming the member, a request that names more than 1,000 candidate records to enter in an examination or to add to a group, or more than 1,000 entries to admit or to release, and an export that names more than 100 item versions, the kernel's bound.

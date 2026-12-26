@@ -6,6 +6,7 @@ use provatia_qti::{
     AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest, CappedList, Diagnostic,
     DocumentError, Identifier, OutcomeDeclaration, ResponseProcessing,
 };
+use provatia_qti_package::reading_bytes;
 
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::id::ContentKind;
@@ -22,6 +23,27 @@ pub(super) enum Document {
     Section(AssessmentSection),
     /// A shared stimulus.
     Stimulus(AssessmentStimulus),
+}
+
+/// What a document takes with its parts in place, in bytes.
+#[derive(Debug, Clone, Copy, sqlx::FromRow)]
+pub(super) struct Measure {
+    /// The memory that it takes once read.
+    #[sqlx(try_from = "i64")]
+    pub(super) memory: u64,
+    /// The length of its text.
+    #[sqlx(try_from = "i64")]
+    pub(super) text_bytes: u64,
+}
+
+impl Measure {
+    /// What the document `xml` takes.
+    pub(super) fn of(xml: &str) -> Self {
+        Self {
+            memory: reading_bytes(xml),
+            text_bytes: u64::try_from(xml.len()).unwrap_or(u64::MAX),
+        }
+    }
 }
 
 impl Document {
@@ -82,6 +104,16 @@ impl Document {
             Self::Section(section) => &section.title,
             Self::Stimulus(stimulus) => &stimulus.title,
         }
+    }
+
+    /// What it takes.
+    pub(super) fn measure(&self) -> Measure {
+        Measure::of(&match self {
+            Self::Item(item) => item.to_xml(),
+            Self::Test(test) => test.to_xml(),
+            Self::Section(section) => section.to_xml(),
+            Self::Stimulus(stimulus) => stimulus.to_xml(),
+        })
     }
 
     /// The outcome variables it declares, as an item and a test do.
@@ -174,15 +206,21 @@ taken_from_documents! {
 /// The problem of a document that does not read as content: each violation
 /// at its line and column.
 pub(super) fn invalid(diagnostics: DocumentError) -> ApiError {
-    let omitted = diagnostics.omitted();
-    ApiError::new(
-        Code::InvalidContent,
+    refused(
         "the document is not valid QTI 3.0.1; errors lists each violation",
+        diagnostics,
     )
-    .with_errors(diagnostics.into_iter().map(|diagnostic| Invalid::Content {
-        line: diagnostic.position().line(),
-        column: diagnostic.position().column(),
-        detail: diagnostic.message().to_owned(),
-    }))
-    .with_omitted(omitted)
+}
+
+/// The refusal of a document for the reason `detail`, with each of
+/// `diagnostics` at its line and column.
+pub(super) fn refused(detail: &str, diagnostics: DocumentError) -> ApiError {
+    let omitted = diagnostics.omitted();
+    ApiError::new(Code::InvalidContent, detail)
+        .with_errors(diagnostics.into_iter().map(|diagnostic| Invalid::Content {
+            line: diagnostic.position().line(),
+            column: diagnostic.position().column(),
+            detail: diagnostic.message().to_owned(),
+        }))
+        .with_omitted(omitted)
 }

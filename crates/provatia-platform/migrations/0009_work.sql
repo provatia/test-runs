@@ -14,9 +14,9 @@ CREATE TABLE queued_work (
     kind            text        NOT NULL CHECK (kind IN (
                                     'expired_records', 'previews', 'erasures', 'content_deletions',
                                     'closes', 'deletions', 'ends', 'interventions', 'rescorings',
-                                    'marks', 'corrections', 'publications',
+                                    'marks', 'publications',
                                     'unconfirmed_records', 'given_scores', 'cohort_scores',
-                                    'releases', 'reports', 'ranks', 'photos')),
+                                    'releases', 'reports', 'ranks', 'right_answers', 'photos')),
     due_at          timestamptz NOT NULL,
     claimed_until   timestamptz,
     failures        integer     NOT NULL DEFAULT 0 CHECK (failures >= 0),
@@ -69,5 +69,5 @@ CREATE INDEX idempotency_keys_age ON idempotency_keys (organization_id, created_
 
 CALL provatia_isolate('idempotency_keys');
 
-GRANT SELECT, INSERT, UPDATE (resource), DELETE ON idempotency_keys
+GRANT SELECT, INSERT, UPDATE (request_hash, resource, created_at), DELETE ON idempotency_keys
     TO provatia_platform_organization;

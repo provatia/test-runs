@@ -26,13 +26,16 @@ beforeAll(async () => {
   await commands.standIn();
 });
 
+/** The document given to the frame that `item` shows its interaction in. */
+function documentOf(item: HTMLElement): Document {
+  return new DOMParser().parseFromString(frameOf(item).srcdoc, "text/html");
+}
+
 test("the frame allows scripts alone, and its policy limits what it loads to the delivery's assets", async () => {
   const item = placePortableItem(itemMarkup("api"), portableInteraction("api"));
   await item.updateComplete;
-  const frame = frameOf(item);
-  expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
-  const policy = new DOMParser()
-    .parseFromString(frame.srcdoc, "text/html")
+  expect(frameOf(item).getAttribute("sandbox")).toBe("allow-scripts");
+  const policy = documentOf(item)
     .querySelector('meta[http-equiv="Content-Security-Policy"]')
     ?.getAttribute("content");
   const prefix = new URL(assetUrl("")).href.replace(/[^/]+\/$/, "");
@@ -46,6 +49,26 @@ test("the frame allows scripts alone, and its policy limits what it loads to the
     `connect-src ${prefix}`,
   ]);
 });
+
+/** player/portable-custom-interactions#Language that the item alone states */
+test.each([
+  ["the item alone states", 'xml:lang="ar"', "", "ar"],
+  ["the body states, over the item's", 'xml:lang="id"', 'xml:lang="ar"', "ar"],
+  ["the page states, where the item states none", "", "", "en"],
+])(
+  "the frame's document is in the language that %s, and runs as the body does",
+  async (_, ofItem, ofBody, language) => {
+    const item = placePortableItem(
+      itemMarkup("api")
+        .replace(" title=", ` ${ofItem} title=`)
+        .replace("<qti-item-body", `<qti-item-body dir="rtl" ${ofBody}`),
+      portableInteraction("api"),
+    );
+    await item.updateComplete;
+    const { lang, dir } = documentOf(item).documentElement;
+    expect({ lang, dir }).toEqual({ lang: language, dir: "rtl" });
+  },
+);
 
 test("the first module loads from its primary location", async () => {
   const before = (await commands.recordedRequests()).length;

@@ -1,0 +1,549 @@
+//! What a rescoring changed, compared with what stood when it was asked for,
+//! in examinations whose results are stored without a kernel.
+
+use provatia_kernel_client::AttemptId;
+use provatia_platform::access::Role;
+use provatia_platform::cohort_scoring;
+use provatia_platform::database::organization_transaction;
+use provatia_platform::id::{EntryId, ExaminationId, ItemId, OrganizationId};
+use provatia_platform::marking::{self, NewResponse};
+use provatia_platform::records::Actor;
+use provatia_platform::results::ranks;
+use provatia_platform::results::rescoring_changes;
+use provatia_platform::results::rescorings::{self, Replacement};
+use reqwest::{Method, StatusCode};
+use serde_json::json;
+use sqlx::PgPool;
+use time::OffsetDateTime;
+use uuid::Uuid;
+
+use crate::instance::{Instance, PlatformDatabase};
+use crate::support::{KERNEL, published_on, rank_by_scores};
+
+/// A closed examination that ranks its entries, 2027-0042 and on, by their
+/// scores, which a rescoring changes.
+struct Ranked {
+    instance: Instance,
+    organization: OrganizationId,
+    examination: ExaminationId,
+    entries: Vec<EntryId>,
+}
+
+/// A row of the changes: the candidate's reference, the score before and
+/// after, and the rank before and after.
+type Change = (String, Option<f64>, Option<f64>, Option<i32>, Option<i32>);
+
+impl Ranked {
+    /// The examination, whose four entries have `scores`, ranked.
+    async fn with(scores: [f64; 4]) -> Self {
+        Self::on(Instance::start(KERNEL).await, &scores).await
+    }
+
+    /// The examination on `instance`, with an entry for each of `scores`.
+    async fn on(instance: Instance, scores: &[f64]) -> Self {
+        let (instance, organization, examination, entries) =
+            published_on(instance, scores.len()).await;
+        rank_by_scores(&instance.database.pool, &entries, scores).await;
+        let ranked = Self {
+            instance,
+            organization,
+            examination,
+            entries: entries.into_iter().map(|(entry, _)| entry).collect(),
+        };
+        ranked.run("UPDATE examinations SET state = 'closed'").await;
+        ranked.rank().await;
+        ranked
+    }
+
+    fn pool(&self) -> &PgPool {
+        &self.instance.database.pool
+    }
+
+    async fn run(&self, statement: &'static str) {
+        sqlx::query(statement)
+            .execute(self.pool())
+            .await
+            .expect("the statement runs");
+    }
+
+    /// Gives the result of the entry at `position` the score `score`, or, with
+    /// none, stops its processing, as a rescoring may.
+    async fn score(&self, position: usize, score: Option<f64>) {
+        sqlx::query(
+            "UPDATE entry_attempts
+             SET numeric_outcomes = jsonb_build_object('SCORE', coalesce($2, 0)),
+                 finalized_at = CASE WHEN $2 IS NOT NULL THEN now() END,
+                 processing_stopped = $2 IS NULL
+             WHERE entry_id = $1",
+        )
+        .bind(self.entries[position].uuid())
+        .bind(score)
+        .execute(self.pool())
+        .await
+        .expect("the score is given");
+    }
+
+    /// Computes the ranks as the results stand.
+    async fn rank(&self) {
+        let mut transaction = organization_transaction(self.pool(), self.organization)
+            .await
+            .expect("a transaction");
+        ranks::make_due(&mut transaction, &[self.examination])
+            .await
+            .expect("the ranks are due");
+        transaction.commit().await.expect("they stay due");
+        let later = OffsetDateTime::now_utc() + time::Duration::MINUTE;
+        ranks::compute_due(self.pool(), self.organization, later)
+            .await
+            .expect("the ranks are computed");
+    }
+
+    /// Asks for the rescoring `number`, with version 2 of an item.
+    async fn ask(&self, number: u128) {
+        let mut transaction = organization_transaction(self.pool(), self.organization)
+            .await
+            .expect("a transaction");
+        rescorings::insert(
+            &mut transaction,
+            self.organization,
+            self.examination,
+            (
+                Replacement::Item {
+                    item: ItemId::from(Uuid::from_u128(number)),
+                    version: 2,
+                },
+                None,
+            ),
+            Actor::StaffMember(Uuid::from_u128(7).into()),
+            &format!("rescoring {number}"),
+        )
+        .await
+        .expect("the rescoring is stored");
+        transaction.commit().await.expect("it stays");
+    }
+
+    /// Ends the rescorings asked for, as the follower does.
+    async fn end(&self) {
+        self.rank().await;
+        let mut transaction = organization_transaction(self.pool(), self.organization)
+            .await
+            .expect("a transaction");
+        cohort_scoring::make_due(&mut transaction, &[self.examination])
+            .await
+            .expect("the cohort scores are due");
+        rescoring_changes::end(&mut transaction, self.examination, &["SCORE".to_owned()])
+            .await
+            .expect("the results are compared");
+        transaction.commit().await.expect("the changes stay");
+    }
+
+    /// States a cohort score, and an essay whose mark its computation awaits,
+    /// so that none asks the kernel.
+    async fn await_a_mark(&self) {
+        let scores = json!([{ "method": "standardised", "source": "SCORE", "target": "SCALED",
+            "mean": 500, "standard_deviation": 100 }]);
+        sqlx::query("UPDATE examinations SET cohort_scores = $1")
+            .bind(&scores)
+            .execute(self.pool())
+            .await
+            .expect("the cohort score is stated");
+        let essay = NewResponse {
+            examination: self.examination,
+            entry: self.entries[0],
+            attempt: &AttemptId::from("att_essay".to_owned()),
+            key: "ESSAY",
+            title: "Red planet, essay",
+            number: None,
+            outcomes: &["SCORE".to_owned()],
+        };
+        let mut transaction = organization_transaction(self.pool(), self.organization)
+            .await
+            .expect("a transaction");
+        marking::insert(&mut transaction, self.organization, &[essay])
+            .await
+            .expect("the essay to mark");
+        transaction.commit().await.expect("it stays");
+    }
+
+    /// Makes the computation of the cohort scores that is due, which ends as
+    /// it finds the mark awaited.
+    async fn compute_cohort_scores(&self) {
+        let database = &self.instance.database;
+        let tenant = database.tenant(self.organization, KERNEL).await;
+        cohort_scoring::compute_due(&tenant)
+            .await
+            .expect("the kernel is not asked");
+    }
+
+    /// The changes, in their order.
+    async fn changes(&self) -> Vec<Change> {
+        sqlx::query_as(
+            "SELECT record.reference, (scores_before -> 'SCORE')::float8,
+                    (scores_after -> 'SCORE')::float8, rank_before, rank_after
+             FROM rescoring_changes
+             JOIN entries USING (organization_id, entry_id)
+             JOIN candidate_records AS record USING (organization_id, candidate_record_id)
+             ORDER BY position",
+        )
+        .fetch_all(self.pool())
+        .await
+        .expect("the changes")
+    }
+
+    /// How many rescorings are named as the last that ended, and how many
+    /// scores and ranks they changed.
+    async fn counted(&self) -> Option<(i32, i32, i32)> {
+        sqlx::query_as(
+            "SELECT cardinality(rescorings), scores_changed, ranks_changed
+             FROM rescoring_comparisons WHERE ended_at IS NOT NULL AND to_compare IS NULL",
+        )
+        .fetch_optional(self.pool())
+        .await
+        .expect("the comparison")
+    }
+
+    /// How many rows are kept of what stood before a rescoring, and of what one
+    /// changed.
+    async fn kept(&self) -> (i64, i64) {
+        sqlx::query_as(
+            "SELECT (SELECT count(*) FROM results_before_rescoring),
+                    (SELECT count(*) FROM rescoring_changes)",
+        )
+        .fetch_one(self.pool())
+        .await
+        .expect("the rows")
+    }
+}
+
+/// The change of the candidate `reference`.
+fn change(
+    reference: &str,
+    scores: (Option<f64>, Option<f64>),
+    ranks: (Option<i32>, Option<i32>),
+) -> Change {
+    (reference.to_owned(), scores.0, scores.1, ranks.0, ranks.1)
+}
+
+/// platform/rescoring#Scores and ranks before and after
+#[tokio::test]
+async fn a_rescoring_lists_each_score_and_rank_it_changed_from_the_greatest_gain_on() {
+    let ranked = Ranked::with([4.0, 3.0, 3.0, 3.0]).await;
+    ranked.ask(1).await;
+    ranked.score(1, Some(4.0)).await;
+    ranked.score(3, Some(2.0)).await;
+    // 4.2 and 4.199999999999999 are one score, and so are these.
+    ranked.score(0, Some(4.000_000_000_000_001)).await;
+
+    ranked.end().await;
+
+    assert_eq!(
+        ranked.changes().await,
+        [
+            change("2027-0043", (Some(3.0), Some(4.0)), (Some(2), Some(1))),
+            change("2027-0044", (Some(3.0), Some(3.0)), (Some(2), Some(3))),
+            change("2027-0045", (Some(3.0), Some(2.0)), (Some(2), Some(4))),
+        ]
+    );
+    assert_eq!(ranked.counted().await, Some((1, 2, 3)));
+    assert_eq!(ranked.kept().await, (0, 3), "what stood before is dropped");
+}
+
+/// platform/rescoring#Score taken by a rescoring
+/// platform/rescoring#Mark given while a rescoring runs
+#[tokio::test]
+async fn a_result_without_a_score_any_more_comes_first_and_one_marked_meanwhile_is_left_out() {
+    let ranked = Ranked::with([4.0, 3.0, 3.0, 3.0]).await;
+    ranked
+        .run("UPDATE entry_attempts SET finalized_at = NULL WHERE attempt_id LIKE '%003'")
+        .await;
+    ranked.rank().await;
+    ranked.ask(1).await;
+    ranked.score(2, None).await;
+    ranked.score(3, Some(1.0)).await;
+
+    ranked.end().await;
+
+    let taken = change("2027-0044", (Some(3.0), None), (Some(2), None));
+    assert_eq!(ranked.changes().await, [taken]);
+    ranked.ask(2).await;
+    ranked.score(2, Some(5.0)).await;
+    ranked.end().await;
+    assert_eq!(
+        ranked.changes().await,
+        [
+            change("2027-0044", (None, Some(5.0)), (None, Some(1))),
+            change("2027-0042", (Some(4.0), Some(4.0)), (Some(1), Some(2))),
+            change("2027-0043", (Some(3.0), Some(3.0)), (Some(2), Some(3))),
+            change("2027-0045", (Some(1.0), Some(1.0)), (Some(3), Some(4))),
+        ],
+        "a later rescoring gives the score back"
+    );
+}
+
+/// platform/rescoring#Second rescoring before the first has ended
+#[tokio::test]
+async fn two_rescorings_of_which_one_begins_before_the_other_ends_are_compared_as_one() {
+    let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
+    ranked.ask(1).await;
+    ranked.score(3, Some(2.0)).await;
+    ranked.rank().await;
+    ranked.ask(2).await;
+    ranked.score(3, Some(3.0)).await;
+    let both = [
+        change("2027-0045", (Some(1.0), Some(3.0)), (Some(4), Some(2))),
+        change("2027-0044", (Some(2.0), Some(2.0)), (Some(3), Some(4))),
+    ];
+
+    ranked.end().await;
+
+    assert_eq!(ranked.changes().await, both);
+    assert_eq!(ranked.counted().await, Some((2, 1, 2)));
+    // The kernel says of each that it has ended where the second began after
+    // the end of the first, which the assessment platform had not read.
+    ranked.score(0, Some(5.0)).await;
+    ranked.end().await;
+    assert_eq!(ranked.counted().await, Some((2, 2, 2)));
+    ranked.ask(3).await;
+    ranked.end().await;
+    assert_eq!(ranked.changes().await, []);
+    assert_eq!(ranked.counted().await, Some((1, 0, 0)));
+    ranked.ask(1).await;
+    ranked.ask(3).await;
+    assert_eq!(ranked.kept().await, (0, 0), "a repeat copies nothing");
+}
+
+/// A request the kernel refused leaves no rescoring behind.
+///
+/// platform/rescoring#Refused rescoring after one that ended
+#[tokio::test]
+async fn a_refused_rescoring_leaves_the_changes_of_the_last_and_the_next_compares_with_its_own_start()
+ {
+    let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
+    ranked.ask(1).await;
+    ranked.score(3, Some(5.0)).await;
+    ranked.end().await;
+    let first = ranked.changes().await;
+    assert_eq!(first.len(), 4);
+    ranked
+        .run("UPDATE rescorings SET recorded_at = now()")
+        .await;
+
+    ranked.ask(2).await;
+    ranked
+        .run("DELETE FROM rescorings WHERE recorded_at IS NULL")
+        .await;
+
+    assert_eq!(ranked.changes().await, first);
+    assert_eq!(ranked.counted().await, Some((1, 1, 4)));
+    // A mark corrected since is no change of the rescoring after it.
+    ranked.score(0, Some(4.5)).await;
+    ranked.ask(3).await;
+    ranked.score(1, Some(3.5)).await;
+    ranked.end().await;
+    let next = change("2027-0043", (Some(3.0), Some(3.5)), (Some(3), Some(3)));
+    assert_eq!(ranked.changes().await, [next]);
+}
+
+#[tokio::test]
+async fn nothing_is_said_of_a_rescoring_that_another_client_of_the_kernel_asked_for() {
+    let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
+    ranked.ask(1).await;
+    ranked.score(3, Some(5.0)).await;
+    ranked.end().await;
+    assert_eq!(ranked.counted().await, Some((1, 1, 4)));
+
+    ranked.score(3, Some(1.0)).await;
+    ranked.end().await;
+
+    assert_eq!(ranked.counted().await, None);
+    assert_eq!(ranked.kept().await, (0, 0));
+}
+
+/// The first computation after the end finds an essay to mark, and the next
+/// has no cohort scores to compute any more.
+///
+/// platform/rescoring#Cohort scores that await a mark
+#[tokio::test]
+async fn a_rescoring_is_compared_though_no_cohort_scores_are_computed_after_it() {
+    let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
+    ranked.await_a_mark().await;
+    ranked.ask(1).await;
+    ranked.score(3, Some(5.0)).await;
+    ranked.end().await;
+    assert_eq!(ranked.counted().await, None);
+    ranked.compute_cohort_scores().await;
+    assert_eq!(ranked.counted().await, Some((1, 1, 4)));
+
+    ranked.ask(2).await;
+    ranked.score(3, Some(1.0)).await;
+    ranked.score(2, Some(1.5)).await;
+    ranked.end().await;
+    assert_eq!(ranked.counted().await, None);
+    // As a change of the settings does, for which the kernel is asked.
+    ranked
+        .run("UPDATE examinations SET cohort_scores = '[]'")
+        .await;
+    let mut transaction = organization_transaction(ranked.pool(), ranked.organization)
+        .await
+        .expect("a transaction");
+    cohort_scoring::restart(&mut transaction, ranked.examination)
+        .await
+        .expect("no computation is to come");
+    transaction.commit().await.expect("the changes stay");
+    assert_eq!(ranked.counted().await, Some((1, 2, 4)));
+}
+
+/// platform/rescoring#Second rescoring before the cohort scores are computed
+#[tokio::test]
+async fn a_rescoring_asked_for_before_the_cohort_scores_are_computed_is_compared_with_the_first() {
+    let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
+    ranked.await_a_mark().await;
+    ranked.ask(1).await;
+    ranked.score(3, Some(5.0)).await;
+    ranked.end().await;
+    ranked.ask(2).await;
+    ranked
+        .run("UPDATE rescorings SET recorded_at = now()")
+        .await;
+    ranked.compute_cohort_scores().await;
+    assert_eq!(ranked.counted().await, None, "the second runs");
+
+    ranked.score(2, Some(6.0)).await;
+    ranked.end().await;
+    ranked.compute_cohort_scores().await;
+
+    assert_eq!(
+        ranked.changes().await,
+        [
+            change("2027-0044", (Some(2.0), Some(6.0)), (Some(3), Some(1))),
+            change("2027-0045", (Some(1.0), Some(5.0)), (Some(4), Some(2))),
+            change("2027-0042", (Some(4.0), Some(4.0)), (Some(1), Some(3))),
+            change("2027-0043", (Some(3.0), Some(3.0)), (Some(2), Some(4))),
+        ]
+    );
+    assert_eq!(ranked.counted().await, Some((2, 2, 4)));
+}
+
+/// platform/rescoring#Refused rescoring before the cohort scores are computed
+#[tokio::test]
+async fn a_rescoring_that_the_kernel_has_not_accepted_holds_no_comparison_back() {
+    let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
+    ranked.await_a_mark().await;
+    ranked.ask(1).await;
+    ranked
+        .run("UPDATE rescorings SET recorded_at = now()")
+        .await;
+    ranked.score(3, Some(5.0)).await;
+    ranked.end().await;
+    ranked.ask(2).await;
+
+    ranked.compute_cohort_scores().await;
+
+    assert_eq!(ranked.counted().await, Some((1, 1, 4)));
+    ranked
+        .run("DELETE FROM rescorings WHERE recorded_at IS NULL")
+        .await;
+    assert_eq!(ranked.counted().await, Some((1, 1, 4)));
+    ranked.ask(3).await;
+    ranked.end().await;
+    ranked.compute_cohort_scores().await;
+    assert_eq!(ranked.changes().await, [], "compared with its own start");
+    assert_eq!(ranked.counted().await, Some((1, 0, 0)));
+}
+
+/// One candidate is erased and one withdrawn, before the end of a second
+/// rescoring and after the end of the first, and the examination deleted.
+///
+/// platform/rescoring#Candidates gone since
+#[tokio::test]
+async fn what_is_kept_of_a_candidate_goes_with_their_erasure_and_withdrawal_and_the_examination() {
+    let ranked = Ranked::with([4.0, 3.0, 2.0, 1.0]).await;
+    let session = ranked
+        .instance
+        .staff_session(
+            ranked.organization,
+            "ani@example.org",
+            &[Role::Administrator],
+        )
+        .await;
+    ranked.ask(1).await;
+    ranked.score(3, Some(5.0)).await;
+    ranked.end().await;
+    ranked.ask(2).await;
+    assert_eq!(ranked.kept().await, (4, 4));
+
+    let record: Uuid =
+        sqlx::query_scalar("SELECT candidate_record_id FROM entries WHERE entry_id = $1")
+            .bind(ranked.entries[0].uuid())
+            .fetch_one(ranked.pool())
+            .await
+            .expect("the candidate record");
+    let record = provatia_platform::id::CandidateRecordId::from(record);
+    let erased = ranked
+        .instance
+        .with_session(
+            Method::DELETE,
+            &format!("/v1/candidate-records/{record}"),
+            &session,
+        )
+        .send()
+        .await
+        .expect("an answer");
+    assert_eq!(erased.status(), StatusCode::ACCEPTED);
+    let withdrawal = format!(
+        "/v1/examinations/{}/entries/{}/withdrawal",
+        ranked.examination, ranked.entries[1]
+    );
+    let reason = json!({ "reason": "Registered twice" });
+    let withdrawn = ranked.instance.post(&withdrawal, &session, &reason).await;
+    assert_eq!(withdrawn.status(), StatusCode::OK, "{}", withdrawn.text());
+
+    assert_eq!(ranked.kept().await, (2, 2));
+    let left: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT entry_id FROM results_before_rescoring UNION SELECT entry_id FROM rescoring_changes
+         ORDER BY entry_id",
+    )
+    .fetch_all(ranked.pool())
+    .await
+    .expect("the entries kept");
+    let mut others: Vec<Uuid> = ranked.entries[2..]
+        .iter()
+        .map(|entry| entry.uuid())
+        .collect();
+    others.sort_unstable();
+    assert_eq!(left, others);
+    ranked.end().await;
+    // The candidate with 2 points moves up from the fourth rank to the second.
+    assert_eq!(ranked.counted().await, Some((1, 0, 1)));
+    ranked.ask(3).await;
+    ranked.run("DELETE FROM examinations").await;
+    assert_eq!(ranked.kept().await, (0, 0));
+}
+
+/// The copy of what stands, and its comparison with what every entry got.
+#[tokio::test]
+async fn a_rescoring_is_compared_in_the_same_statements_for_4_results_as_for_100() {
+    let mut sent = Vec::new();
+    for entries in [4_u8, 100] {
+        let instance = Instance::on(PlatformDatabase::create_logged().await, KERNEL).await;
+        let scores: Vec<f64> = (0..entries).map(f64::from).collect();
+        let ranked = Ranked::on(instance, &scores).await;
+        let database = &ranked.instance.database;
+        let ((), asked) = Box::pin(database.statements_of(ranked.ask(1))).await;
+        ranked
+            .run(
+                "UPDATE entry_attempts SET numeric_outcomes = jsonb_build_object(
+                     'SCORE', 200 - (numeric_outcomes -> 'SCORE')::float8)",
+            )
+            .await;
+        let ((), ended) = Box::pin(database.statements_of(ranked.end())).await;
+        let changed = i32::from(entries);
+        assert_eq!(
+            ranked.counted().await,
+            Some((1, changed, changed)),
+            "each score, and with it each rank"
+        );
+        sent.push((asked, ended));
+    }
+    assert_eq!(sent[0], sent[1]);
+}

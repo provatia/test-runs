@@ -1,6 +1,7 @@
 export { loadFormulaFont } from "@provatia/tokens/formula-font";
 
 import { MATHML_NAMESPACE } from "./content-document.js";
+import { fenced } from "./fences.js";
 import { heldFor } from "./response-values.js";
 
 /**
@@ -65,29 +66,6 @@ function operator(text: string, role: "fence" | "separator"): Element {
 }
 
 /**
- * The content of `rendered`, the rendering of the `mfenced` `source`, between
- * its fences and with its separators: the expanded form that MathML 3, section
- * 3.3.8, gives the element, which MathML Core leaves out and browsers no longer
- * draw (https://www.w3.org/TR/MathML3/chapter3.html#presm.mfenced).
- */
-function fenced(source: Element, rendered: Element): Node[] {
-  const separators = Array.from(
-    (source.getAttribute("separators") ?? ",").replaceAll(/\s/g, ""),
-  );
-  const parts = [...rendered.children].flatMap((part, index) => {
-    const separator = separators[index - 1] ?? separators.at(-1);
-    return index === 0 || separator === undefined
-      ? [part]
-      : [operator(separator, "separator"), part];
-  });
-  return [
-    operator(source.getAttribute("open") ?? "(", "fence"),
-    ...parts,
-    operator(source.getAttribute("close") ?? ")", "fence"),
-  ];
-}
-
-/**
  * A MathML element of the page for the MathML element `source` of content,
  * holding `content`, its rendered content, and carrying the attributes of
  * MathML Core it allows, in no namespace, and `xml:lang` as `lang`.
@@ -103,7 +81,7 @@ export function mathElement(
   );
   element.append(content);
   if (isFenced) {
-    element.replaceChildren(...fenced(source, element));
+    element.replaceChildren(...fenced(source, [...element.children], operator));
   }
   const allowed = heldFor(ELEMENT_ATTRIBUTES, source.localName);
   for (const attribute of source.attributes) {

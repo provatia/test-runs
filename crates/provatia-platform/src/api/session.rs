@@ -114,11 +114,11 @@ pub(crate) fn set_cookie(secret: &str) -> String {
     )
 }
 
-/// The `Set-Cookie` value that gives the browser the device cookie of
-/// `secret`, for as long as it is valid.
-pub(crate) fn set_device_cookie(secret: &str) -> String {
+/// The `Set-Cookie` value that gives the browser the device cookies `held`,
+/// for as long as the last of them is valid.
+pub(crate) fn set_device_cookie(held: &str) -> String {
     format!(
-        "{DEVICE_COOKIE_NAME}={secret}; Max-Age={}; Path=/; Secure; HttpOnly; SameSite=Strict",
+        "{DEVICE_COOKIE_NAME}={held}; Max-Age={}; Path=/; Secure; HttpOnly; SameSite=Strict",
         device_cookies::LIFETIME.as_secs()
     )
 }

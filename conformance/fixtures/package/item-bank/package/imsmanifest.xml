@@ -11,9 +11,11 @@
   <resources>
     <resource identifier="ceres" type="imsqti_item_xmlv3p0" href="items/ceres.xml">
       <file href="items/ceres.xml"/>
+      <file href="styles/bank.css"/>
     </resource>
     <resource identifier="vesta" type="imsqti_item_xmlv3p0" href="items/vesta.xml">
       <file href="items/vesta.xml"/>
+      <file href="styles/bank.css"/>
     </resource>
   </resources>
 </manifest>

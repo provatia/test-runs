@@ -21,12 +21,14 @@ import {
   answerRequests,
   buttonOf,
   drawn,
+  heldAnswer,
   press,
   refuseRequests,
   settle,
   shownButton,
   showScreen,
 } from "../../../../support.tsx";
+import { choose } from "../support.ts";
 
 /** Shows or hides the page, as the browser does as its tab is left. */
 function turn(visibilityState: "visible" | "hidden"): void {
@@ -51,6 +53,7 @@ function counted(waiting: number, writing = 0, onBreak = 0): ObservationCounts {
     refused: 0,
     completed: 0,
     withdrawn: 0,
+    examination_suspended: false,
     timed_units: [],
   };
 }
@@ -92,8 +95,10 @@ test("an observation is read every 2 seconds while the page is shown, not while 
   }
   const { host } = showScreen(<Follower />);
   await expect.poll(() => host.textContent).toBe("1");
+  await vi.advanceTimersByTimeAsync(1500);
+  await drawn();
   expect(requests()).toHaveLength(2);
-  await vi.advanceTimersByTimeAsync(2000);
+  await vi.advanceTimersByTimeAsync(500);
   await expect.poll(() => requests().length).toBe(4);
 
   turn("hidden");
@@ -128,6 +133,41 @@ test("an entry of which nothing changed stays the same object from one reading t
   const [first, second] = readings;
   expect(second?.[0]).toBe(first?.[0]);
   expect(second?.[1]?.waiting_began_at).toBe("2027-01-11T08:05:00Z");
+});
+
+/** platform/staff-interface/invigilation#Candidate who waits on */
+test("the minutes of who waits go on, though nothing else of them changes", async () => {
+  vi.useFakeTimers({
+    toFake: ["Date", "setTimeout", "clearTimeout"],
+    now: new Date("2027-01-11T08:00:05Z"),
+  });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const waiting = [
+    { ...entry("Ani"), waiting_began_at: "2027-01-11T08:00:00Z" },
+  ];
+  answerRequests((path) =>
+    path === "/v1/examinations/exm_1"
+      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+      : path.startsWith("/v1/examinations/exm_1/incidents")
+        ? { data: [] }
+        : room(waiting)(path),
+  );
+  const { host } = showScreen(
+    <Invigilation
+      id="exm_1"
+      me={staff(["invigilation:read"])}
+      arePhotosHeld={false}
+    />,
+  );
+  const words = EXAMINATIONS.invigilation;
+  await expect.poll(() => host.textContent).toContain(words.justCame);
+
+  vi.setSystemTime(new Date("2027-01-11T08:07:05Z"));
+  await vi.advanceTimersByTimeAsync(2_000);
+
+  await expect.poll(() => host.textContent).toContain(words.waits("7 minutes"));
 });
 
 /**
@@ -186,6 +226,68 @@ test("pausing everyone reaches the room and not those counted, and says how many
     .poll(() => document.body.textContent)
     .toContain(words.pausedCount(3));
   expect(sent).toEqual([["/v1/examinations/exm_1/suspension", undefined]]);
+});
+
+/**
+ * platform/staff-interface/invigilation#Attempts resumed one by one
+ * platform/staff-interface/invigilation#Invigilator of one room of a paused examination
+ */
+test("while the whole examination is paused, the room says that nobody can start, and who may resumes it in every room", async () => {
+  onTestFinished(() => sessionStorage.clear());
+  const sent: [string, string | undefined][] = [];
+  let isPaused = true;
+  answerRequests((path, body) => {
+    if (path.endsWith("/resumption")) {
+      sent.push([path, body]);
+      isPaused = false;
+      return { changed: 0, not_changed: [] };
+    }
+    return path === "/v1/examinations/exm_1"
+      ? {
+          id: "exm_1",
+          title: "Planets",
+          state: "published",
+          entries: 28,
+          rooms: ["Lab 2", "Lab 3"].map((name) => ({ name, entries: 14 })),
+        }
+      : path.includes("/observation/counts")
+        ? { ...counted(0, 14), examination_suspended: isPaused }
+        : { data: [] };
+  });
+  const words = EXAMINATIONS.invigilation;
+  /** The screen of who is assigned to `room`, or to every one. */
+  const shownTo = (room: string | null) =>
+    showScreen(
+      <Toasts>
+        <Invigilation
+          id="exm_1"
+          me={{
+            ...staff(["invigilation:read", "invigilation:write"]),
+            assignments: [{ examination: "exm_1", room }],
+          }}
+          arePhotosHeld={false}
+        />
+      </Toasts>,
+    );
+  const headingOf = (host: HTMLElement) =>
+    host.querySelector("h1")?.textContent;
+
+  const bound = shownTo("Lab 2");
+  await expect.poll(() => headingOf(bound.host)).toBe(words.wholePaused);
+  expect(bound.host.textContent).toContain(words.nobodyStarts);
+  expect(bound.host.textContent).toContain(words.whoResumesWhole);
+  expect(bound.host.textContent).not.toContain(words.resumeWhole);
+  bound.show(null);
+
+  const { host } = shownTo(null);
+  await expect.poll(() => headingOf(host)).toBe(words.wholePaused);
+  choose(host, words.room, "Lab 2");
+  press(await shownButton(host, words.resumeWhole));
+
+  await expect.poll(() => headingOf(host)).toBe(words.allIsWell);
+  expect(sent).toEqual([["/v1/examinations/exm_1/resumption", undefined]]);
+  expect(host.textContent).not.toContain(words.nobodyStarts);
+  expect(document.body.textContent).toContain(words.wholeResumed);
 });
 
 /** platform/staff-interface/invigilation#Incident of a colleague */
@@ -377,6 +479,25 @@ function onBreak(name: string, minutes: number): ObservedEntry {
   };
 }
 
+/** An entry whose attempt is in `state`, with 20 minutes left. */
+function taking(
+  name: string,
+  state: "in_progress" | "suspended",
+): ObservedEntry {
+  return {
+    ...entry(name),
+    state: "admitted",
+    attempt: {
+      id: "att_1",
+      state,
+      items_presented: 3,
+      items_responded: 2,
+      remaining_times: [{ identifier: "test", seconds: 1200 }],
+      seconds_left: 1200,
+    },
+  };
+}
+
 /** platform/staff-interface/invigilation#Break seen as it starts */
 test("a break started while the room is shown is seen within 5 seconds, needs nobody, and is not resumed with everyone", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -413,6 +534,173 @@ test("a break started while the room is shown is seen within 5 seconds, needs no
     .poll(() => document.body.textContent)
     .toContain(words.pauseEveryone(1));
   expect(document.body.textContent).not.toContain(words.resumeEveryone(1));
+});
+
+/** platform/staff-interface/invigilation#Action whose answer is lost */
+test.each([
+  {
+    what: "a pause of everyone",
+    screen: Invigilation,
+    pressed: async (host: HTMLElement) => {
+      (await shownButton(host, EXAMINATIONS.invigilation.wholeRoom)).click();
+      return shownButton(host, EXAMINATIONS.invigilation.pauseEveryone(2));
+    },
+    seen: EXAMINATIONS.invigilation.allPaused(2),
+  },
+  {
+    what: "a pause of a candidate",
+    screen: InvigilatedEntry,
+    pressed: async (host: HTMLElement) =>
+      shownButton(host, EXAMINATIONS.invigilation.pause),
+    seen: "Paused",
+  },
+  {
+    what: "a resumption of the whole examination",
+    screen: Invigilation,
+    isSuspended: true,
+    pressed: async (host: HTMLElement) =>
+      shownButton(host, EXAMINATIONS.invigilation.resumeWhole),
+    seen: EXAMINATIONS.invigilation.allIsWell,
+  },
+])(
+  "$what whose answer was lost is not said to have failed once it is seen",
+  async ({ screen: Screen, isSuspended = false, pressed, seen }) => {
+    /** Whether the readings show it yet. */
+    let isDone = false;
+    answerRequests((path) => {
+      if (path.endsWith("/suspension") || path.endsWith("/resumption")) {
+        throw new TypeError("Failed to fetch");
+      }
+      const isHeld = isDone && !isSuspended;
+      return path === "/v1/examinations/exm_1"
+        ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+        : path.endsWith("/counts")
+          ? {
+              ...counted(0, isHeld ? 0 : 2),
+              suspended: isHeld ? 2 : 0,
+              examination_suspended: isSuspended && !isDone,
+            }
+          : path.endsWith("/ent_1/observation")
+            ? taking("Ani", isHeld ? "suspended" : "in_progress")
+            : path.endsWith("/record")
+              ? { happenings: [] }
+              : { data: [] };
+    });
+    const { host } = showScreen(
+      <Screen
+        id="exm_1"
+        entry="ent_1"
+        me={staff(["invigilation:read", "invigilation:write"])}
+        arePhotosHeld={false}
+      />,
+    );
+    const refusal = () => host.querySelector("[role=alert]");
+    (await pressed(host)).click();
+    await expect.poll(refusal).not.toBeNull();
+    expect(host.textContent).not.toContain(seen);
+
+    isDone = true;
+    await expect.poll(refusal, { timeout: 4000 }).toBeNull();
+    expect(host.textContent).toContain(seen);
+  },
+);
+
+/** platform/staff-interface/invigilation#Everyone paused beside one who was paused before */
+test.each([
+  { before: { suspended: 1 }, isOffered: false },
+  { before: { on_break: 1 }, isOffered: false },
+  { before: {}, isOffered: true },
+])(
+  "the pause of everyone where $before stood before is offered to be taken back: $isOffered",
+  async ({ before, isOffered }) => {
+    answerRequests((path) =>
+      path === "/v1/examinations/exm_1"
+        ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+        : path.endsWith("/counts")
+          ? { ...counted(0, 2), ...before }
+          : path.endsWith("/suspension")
+            ? { changed: 2, not_changed: [] }
+            : { data: [] },
+    );
+    const words = EXAMINATIONS.invigilation;
+    const { host } = showScreen(
+      <Toasts>
+        <Invigilation
+          id="exm_1"
+          me={staff(["invigilation:read", "invigilation:write"])}
+          arePhotosHeld={false}
+        />
+      </Toasts>,
+    );
+    (await shownButton(host, words.wholeRoom)).click();
+    (
+      await shownButton(host, words.pauseEveryone(2 + (before.on_break ?? 0)))
+    ).click();
+    await expect.poll(() => host.textContent).toContain(words.pausedCount(2));
+    expect(host.textContent.includes(ENGLISH.undo)).toBe(isOffered);
+  },
+);
+
+/** platform/staff-interface/invigilation#Everyone paused beside one who was paused before */
+test.each([
+  { who: "on a break", observed: onBreak("Ani", 4), isOffered: false },
+  {
+    who: "who writes",
+    observed: taking("Ani", "in_progress"),
+    isOffered: true,
+  },
+])(
+  "the pause of a candidate $who is offered to be taken back: $isOffered",
+  async ({ observed, isOffered }) => {
+    answerRequests((path) =>
+      path === "/v1/examinations/exm_1"
+        ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+        : path.endsWith("/record")
+          ? { happenings: [] }
+          : path.endsWith("/suspension")
+            ? {}
+            : observed,
+    );
+    const { host } = showScreen(
+      <Toasts>
+        <InvigilatedEntry
+          id="exm_1"
+          entry="ent_Ani"
+          me={staff(["invigilation:read", "invigilation:write"])}
+        />
+      </Toasts>,
+    );
+    (await shownButton(host, EXAMINATIONS.invigilation.pause)).click();
+    await expect
+      .poll(() => host.textContent)
+      .toContain(EXAMINATIONS.invigilation.pausedOne("Ani"));
+    expect(host.textContent.includes(ENGLISH.undo)).toBe(isOffered);
+  },
+);
+
+test("one person is not spoken of as everyone where the whole room is paused and resumed", async () => {
+  answerRequests((path) =>
+    path === "/v1/examinations/exm_1"
+      ? { id: "exm_1", title: "Planets", state: "published", rooms: [] }
+      : path.includes("/observation/counts")
+        ? { ...counted(0, 1), suspended: 1 }
+        : path.endsWith("/resumption")
+          ? { changed: 1, not_changed: [] }
+          : { data: [] },
+  );
+  const { host } = showScreen(
+    <Toasts>
+      <Invigilation
+        id="exm_1"
+        me={staff(["invigilation:read", "invigilation:write"])}
+        arePhotosHeld={false}
+      />
+    </Toasts>,
+  );
+  (await shownButton(host, EXAMINATIONS.invigilation.wholeRoom)).click();
+  expect(await shownButton(host, "Pause 1 person")).toBeDefined();
+  (await shownButton(host, "Resume 1 person who is paused")).click();
+  await expect.poll(() => host.textContent).toContain("1 goes on.");
 });
 
 /** platform/staff-interface/invigilation#Break ended or held by the invigilator */
@@ -542,12 +830,7 @@ test("the room chosen is still chosen after a look at a candidate, and at anothe
   const { host, show } = showScreen(invigilation);
   const chosen = () => host.querySelector("select")?.value;
   await expect.poll(chosen).toBe("");
-  const select = host.querySelector("select");
-  if (select === null) {
-    throw new Error("no room is chosen here");
-  }
-  select.value = "Lab 2";
-  select.dispatchEvent(new Event("change", { bubbles: true }));
+  choose(host, EXAMINATIONS.invigilation.room, "Lab 2");
   await expect.poll(chosen).toBe("Lab 2");
 
   show(null);
@@ -558,6 +841,98 @@ test("the room chosen is still chosen after a look at a candidate, and at anothe
   rooms = [{ name: "Lab 3", entries: 20 }];
   show(invigilation);
   await expect.poll(chosen).toBe("");
+});
+
+/**
+ * Answers for an examination in which Ani waits in "Lab 2", since before Budi
+ * did in "Lab 3", and with what `ofLab3` gives, if anything, for "Lab 3".
+ */
+function answerForTwoRooms(ofLab3?: () => unknown): void {
+  onTestFinished(() => sessionStorage.clear());
+  const ani = { ...entry("Ani"), room: "Lab 2" };
+  const budi = {
+    ...entry("Budi"),
+    room: "Lab 3",
+    waiting_began_at: "2027-01-11T08:04:00Z",
+  };
+  answerRequests((path) =>
+    path === "/v1/examinations/exm_1"
+      ? {
+          id: "exm_1",
+          title: "Planets",
+          state: "published",
+          rooms: [
+            { name: "Lab 2", entries: 20 },
+            { name: "Lab 3", entries: 20 },
+          ],
+        }
+      : path.startsWith("/v1/examinations/exm_1/incidents")
+        ? { data: [] }
+        : path.includes("Lab+3")
+          ? (ofLab3?.() ?? room([budi], 7)(path))
+          : room(path.includes("Lab+2") ? [ani] : [ani, budi], 12)(path),
+  );
+}
+
+/** The screen of an invigilator who may do what one may. */
+const INVIGILATION = (
+  <Invigilation
+    id="exm_1"
+    me={staff(["invigilation:read", "invigilation:write", "admission:write"])}
+    arePhotosHeld={false}
+  />
+);
+
+/** platform/staff-interface/invigilation#Room chosen on a slow connection */
+test("nothing is done with the room before while the one chosen is awaited, and nothing of it stays once that is refused", async () => {
+  const lab3 = heldAnswer();
+  answerForTwoRooms(() => lab3.answer.then((answer) => answer.clone()));
+  const { host } = showScreen(INVIGILATION);
+  const words = EXAMINATIONS.invigilation;
+  await shownButton(host, words.wholeRoom);
+  choose(host, words.room, "Lab 2");
+  await expect.poll(() => host.textContent).not.toContain("Budi");
+
+  choose(host, words.room, "Lab 3");
+  await expect
+    .poll(() => host.querySelector("h1")?.textContent)
+    .toBe(words.title);
+  const admission = () =>
+    host.querySelector(`[aria-label^="${words.admit} Ani"]`);
+  expect(admission()?.closest("[inert]")).not.toBeNull();
+  expect(host.textContent).not.toContain(words.wholeRoom);
+
+  await lab3.give(
+    { status: 503, code: "temporarily_unavailable", detail: "busy" },
+    { status: 503, headers: { "Content-Type": "application/problem+json" } },
+  );
+  await expect.poll(admission).toBeNull();
+  expect(host.textContent).toContain(ENGLISH.problems.temporarily_unavailable);
+
+  choose(host, words.room, "");
+  await expect.poll(admission).not.toBeNull();
+});
+
+/** platform/staff-interface/invigilation#Every room chosen again */
+test("who has waited in another room stands where they waited, and is not said to have come", async () => {
+  answerForTwoRooms();
+  const { host } = showScreen(INVIGILATION);
+  const words = EXAMINATIONS.invigilation;
+  const queue = () =>
+    [...host.querySelectorAll(".staff-needs a")].map(
+      ({ textContent }) => textContent,
+    );
+  const said = () =>
+    [...host.querySelectorAll("[role=status]")].map(
+      ({ textContent }) => textContent,
+    );
+  await expect.poll(queue).toEqual(["Ani", "Budi"]);
+  choose(host, words.room, "Lab 3");
+  await expect.poll(queue).toEqual(["Budi"]);
+
+  choose(host, words.room, "");
+  await expect.poll(queue).toEqual(["Ani", "Budi"]);
+  expect(said().join(" ")).not.toContain("Ani");
 });
 
 /** platform/staff-interface/loading#Nobody stands so */
@@ -574,25 +949,6 @@ test("a list of nobody says that somebody is not found only of a search", async 
   await userEvent.type(page.getByLabelText(ENGLISH.findPerson), "Ani");
   await expect.poll(() => host.textContent).toContain(ENGLISH.nobodyFound);
 });
-
-/** An entry whose attempt is in `state`, with 20 minutes left. */
-function taking(
-  name: string,
-  state: "in_progress" | "suspended",
-): ObservedEntry {
-  return {
-    ...entry(name),
-    state: "admitted",
-    attempt: {
-      id: "att_1",
-      state,
-      items_presented: 3,
-      items_responded: 2,
-      remaining_times: [{ identifier: "test", seconds: 1200 }],
-      seconds_left: 1200,
-    },
-  };
-}
 
 /** platform/staff-interface/invigilation#Candidate paused, found by name */
 test("a candidate who is paused is said to be so among everyone, in the place of the time left", async () => {
@@ -688,4 +1044,28 @@ test("the second press of two on Pause does not resume the candidate", async () 
       return sent;
     })
     .toEqual(["suspension", "resumption"]);
+});
+
+test("the page of a paused candidate who waits at another computer fills one button, to admit them", async () => {
+  answerRequests((path) =>
+    path.endsWith("/observation")
+      ? { ...taking("Ani", "suspended"), state: "waiting" }
+      : path.endsWith("/record")
+        ? { happenings: [] }
+        : { id: "exm_1", title: "Planets", state: "published", rooms: [] },
+  );
+  const { host } = showScreen(
+    <InvigilatedEntry
+      id="exm_1"
+      entry="ent_Ani"
+      me={staff(["invigilation:write", "admission:write"])}
+    />,
+  );
+  const words = EXAMINATIONS.invigilation;
+  await shownButton(host, words.resume);
+  expect(
+    [...host.querySelectorAll('[data-variant="primary"]')].map(
+      ({ textContent }) => textContent,
+    ),
+  ).toEqual([words.admit]);
 });

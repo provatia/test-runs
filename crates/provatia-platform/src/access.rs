@@ -9,12 +9,12 @@ provatia_api::named_values! {
     pub enum Scope("a scope", "A scope of a staff session or a platform credential.") {
         /// Reading, listing, exporting, and previewing content.
         ContentRead = "content:read",
-        /// Importing packages, assembling tests, and deleting content.
+        /// Importing, writing, classifying, assembling, and deleting content.
         ContentWrite = "content:write",
         /// Reading and listing candidate records and groups.
         CandidatesRead = "candidates:read",
         /// Creating, changing, and importing candidate records, and changing
-        /// groups.
+        /// and deleting groups.
         CandidatesWrite = "candidates:write",
         /// Reading and listing examinations and their entries.
         ExaminationsRead = "examinations:read",
@@ -25,8 +25,9 @@ provatia_api::named_values! {
         AdmissionWrite = "admission:write",
         /// Observing attempts, and reading incidents and records of entries.
         InvigilationRead = "invigilation:read",
-        /// Suspending, resuming, granting time, terminating, and recording
-        /// incidents.
+        /// Suspending, resuming, granting time, terminating, recording
+        /// incidents, reading the quit password of Safe Exam Browser, and
+        /// signing reports.
         InvigilationWrite = "invigilation:write",
         /// Releasing an examination's start code.
         CoordinationWrite = "coordination:write",
@@ -37,8 +38,7 @@ provatia_api::named_values! {
         MarksWrite = "marks:write",
         /// Reading and exporting results.
         ResultsRead = "results:read",
-        /// Releasing results, and stating what candidates are shown without a
-        /// release.
+        /// Releasing results, and what else the access spec lists for it.
         ResultsRelease = "results:release",
         /// Correcting a score, giving an outcome, rescoring, and computing
         /// cohort scores again.
@@ -91,16 +91,11 @@ impl Role {
     }
 }
 
-/// The scopes of the invigilator.
-const INVIGILATION: [Scope; 7] = [
-    Scope::CandidatesRead,
-    Scope::CandidatesWrite,
-    Scope::ExaminationsRead,
-    Scope::ExaminationsWrite,
-    Scope::AdmissionWrite,
-    Scope::InvigilationRead,
-    Scope::InvigilationWrite,
-];
+/// The scopes of the invigilator: the coordinator's but the last.
+const INVIGILATION: [Scope; 7] = {
+    let [invigilation @ .., _] = COORDINATION;
+    invigilation
+};
 
 /// The scopes of the coordinator: the invigilator's, and releasing start
 /// codes.
@@ -128,33 +123,36 @@ pub(crate) fn scopes_of(roles: &[Role]) -> Vec<Scope> {
 mod tests {
     use super::*;
 
+    /// As the tables of `specs/platform/access` "Roles" and of the guide say:
+    /// `tests/platform/roles.rs` takes the scopes of a role from here.
     #[test]
-    fn each_role_gives_the_scopes_of_its_row() {
-        assert_eq!(scopes_of(&[Role::Administrator]), Scope::ALL);
-        assert_eq!(scopes_of(&[Role::Marker]), [Scope::MarksWrite]);
+    fn each_role_gives_the_scopes_of_its_row_and_no_other() {
+        for tables in [
+            include_str!("../../../openspec/specs/platform/access/spec.md"),
+            include_str!("../../../docs/platform-api/conventions.md"),
+        ] {
+            let stated = |role: Role| -> Vec<&str> {
+                let row = tables
+                    .lines()
+                    .filter_map(|line| line.strip_prefix("| ")?.split_once(" | "))
+                    .find(|(name, _)| name.to_lowercase() == role.name());
+                let (_, scopes) = row.expect("a row of the role");
+                scopes.split('`').skip(1).step_by(2).collect()
+            };
+            for role in Role::ALL {
+                let expected = match role {
+                    Role::Administrator => Scope::ALL.map(Scope::name).to_vec(),
+                    // Its row names the scopes it shares by the other role.
+                    Role::Coordinator => [stated(Role::Invigilator), stated(role)].concat(),
+                    _ => stated(role),
+                };
+                let given: Vec<&str> = role.scopes().iter().map(|scope| scope.name()).collect();
+                assert_eq!(given, expected, "{role:?}");
+            }
+        }
         assert_eq!(
-            scopes_of(&[Role::Author, Role::Marker]),
+            scopes_of(&[Role::Marker, Role::Author]),
             [Scope::ContentRead, Scope::ContentWrite, Scope::MarksWrite]
         );
-        assert!(!scopes_of(&[Role::Invigilator]).contains(&Scope::ResultsRead));
-        assert!(!scopes_of(&[Role::Invigilator]).contains(&Scope::CoordinationWrite));
-        assert_eq!(
-            scopes_of(&[Role::Coordinator]),
-            [&INVIGILATION[..], &[Scope::CoordinationWrite]].concat()
-        );
-        assert!(!scopes_of(&[Role::Marker]).contains(&Scope::CandidatesWrite));
-        assert_eq!(
-            scopes_of(&[Role::Results]),
-            [
-                Scope::ExaminationsRead,
-                Scope::MarksRead,
-                Scope::ResultsRead,
-                Scope::ResultsRelease
-            ]
-        );
-        for role in Role::ALL {
-            assert_eq!(role.name().parse(), Ok(role));
-        }
-        assert!("proctor".parse::<Role>().is_err());
     }
 }

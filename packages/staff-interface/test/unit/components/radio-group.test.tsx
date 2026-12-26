@@ -7,42 +7,48 @@ import "../../../src/components/components.css";
 import { RadioGroup } from "../../../src/components/radio-group.tsx";
 import { showScreen } from "../../support.tsx";
 
-/** How an examination settles two marks that differ. */
-type Resolution = "higher" | "lower" | "mean";
+/** What candidates try before they start. */
+type DeviceCheck = "none" | "sound" | "sound_and_microphone";
 
-/** The choices of a resolution, as a page gives them in its locale. */
-const OPTIONS: readonly { value: Resolution; label: string }[] = [
-  { value: "higher", label: "The higher" },
-  { value: "lower", label: "The lower" },
-  { value: "mean", label: "The mean" },
+/** The choices of a device check, as a page gives them in its locale. */
+const OPTIONS: readonly { value: DeviceCheck; label: string }[] = [
+  { value: "none", label: "None" },
+  { value: "sound", label: "Sound" },
+  { value: "sound_and_microphone", label: "Sound and microphone" },
 ];
 
 test("one stop of the Tab key reaches the group, and the arrow keys choose in it", async () => {
-  const given: Resolution[] = [];
-  function Marking() {
-    const [resolution, setResolution] = useState<Resolution>();
+  const given: DeviceCheck[] = [];
+  function Admission() {
+    const [check, setCheck] = useState<DeviceCheck>();
     return (
       <>
         <RadioGroup
-          label="Score of two marks that differ"
+          label="Device check before Start"
           options={OPTIONS}
-          value={resolution}
+          value={check}
           onChange={(chosen) => {
             given.push(chosen);
-            setResolution(chosen);
+            setCheck(chosen);
           }}
         />
         <button type="button">Save</button>
       </>
     );
   }
-  const { host } = showScreen(<Marking />);
+  const { host } = showScreen(<Admission />);
   const radios = [...host.querySelectorAll("input")];
   expect(radios.map((radio) => radio.checked)).toEqual([false, false, false]);
   await userEvent.keyboard("{Tab}");
   expect(document.activeElement).toBe(radios[0]);
   await userEvent.keyboard(" {ArrowDown}{ArrowDown}{ArrowDown}{ArrowUp}");
-  expect(given).toEqual(["higher", "lower", "mean", "higher", "mean"]);
+  expect(given).toEqual([
+    "none",
+    "sound",
+    "sound_and_microphone",
+    "none",
+    "sound_and_microphone",
+  ]);
   expect(radios.map((radio) => radio.checked)).toEqual([false, false, true]);
   await userEvent.keyboard("{Tab}");
   expect(document.activeElement?.textContent).toBe("Save");
@@ -51,22 +57,22 @@ test("one stop of the Tab key reaches the group, and the arrow keys choose in it
 test("the group is named by its label, and each choice is described by the group's error", () => {
   const { host } = showScreen(
     <RadioGroup
-      label="Score of two marks that differ"
+      label="Device check before Start"
       options={OPTIONS}
       value={undefined}
-      errorMessage="Choose how two marks that differ are resolved."
+      errorMessage="Choose what candidates try."
     />,
   );
   const group = host.querySelector('[role="radiogroup"]');
   expect(
     document.getElementById(group?.getAttribute("aria-labelledby") ?? "")
       ?.textContent,
-  ).toBe("Score of two marks that differ");
+  ).toBe("Device check before Start");
   expect(group?.getAttribute("aria-invalid")).toBe("true");
   for (const radio of host.querySelectorAll("input")) {
     const described = radio.getAttribute("aria-describedby") ?? "";
     expect(document.getElementById(described)?.textContent).toBe(
-      "Choose how two marks that differ are resolved.",
+      "Choose what candidates try.",
     );
   }
 });
@@ -75,31 +81,29 @@ test("choices whose labels take several lines stand apart, and one of one line i
   const { host } = showScreen(
     <div style={{ width: "120px" }}>
       <RadioGroup
-        label="Score of two marks that differ"
+        label="Device check before Start"
         options={[
+          { value: "sound", label: "Sound: they hear a sample sound" },
           {
-            value: "higher",
-            label: "The higher of the marks that two markers gave",
+            value: "sound_and_microphone",
+            label:
+              "Sound and microphone: they also record their voice and hear it played back",
           },
-          {
-            value: "lower",
-            label: "The lower of the marks that two markers gave",
-          },
-          { value: "mean", label: "The mean" },
+          { value: "none", label: "None" },
         ]}
-        value="mean"
+        value="none"
       />
     </div>,
   );
-  const [higher, lower, mean] = [
+  const [sound, microphone, none] = [
     ...host.querySelectorAll(".provatia-choice"),
   ].map((choice) => ({
     choice: choice.getBoundingClientRect(),
     text: choice.querySelector("span")?.getBoundingClientRect(),
   }));
-  expect(higher?.text?.height).toBeGreaterThan(44);
+  expect(sound?.text?.height).toBeGreaterThan(44);
   expect(
-    (lower?.text?.top ?? 0) - (higher?.text?.bottom ?? 0),
+    (microphone?.text?.top ?? 0) - (sound?.text?.bottom ?? 0),
   ).toBeGreaterThanOrEqual(8);
-  expect(mean?.choice.height).toBe(44);
+  expect(none?.choice.height).toBe(44);
 });

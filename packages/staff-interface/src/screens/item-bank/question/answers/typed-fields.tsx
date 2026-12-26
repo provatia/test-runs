@@ -1,11 +1,11 @@
 /** The answers accepted of what candidates type. */
+import { directionOf } from "@provatia/player-components/direction";
 import type { ReactNode } from "react";
 
 import { Button, RadioGroup, TextField } from "../../../../components/index.ts";
 import { AddButtons } from "../../../../forms/add-buttons.tsx";
 import { useRemoval } from "../../../../forms/form.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
-import { directionOf } from "../text/direction.ts";
 import type { Asked } from "./asked.ts";
 import type { AnswersProps } from "./props.ts";
 import { MAX_ACCEPTED, maybeThousands } from "./typed.ts";

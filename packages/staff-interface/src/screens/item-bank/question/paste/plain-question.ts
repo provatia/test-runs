@@ -16,7 +16,7 @@ import { wholeText } from "../words.ts";
 export const PICTURE = /\[(?:picture|gambar) (\d+)\]/gi;
 
 /** A picture that came with a text. */
-export interface Picture {
+export interface PastedPicture {
   /** What it shows, empty where it only decorates, `null` until it is said. */
   readonly alt: string | null;
   /** The name of its file beside the questions, once that is stored. */
@@ -24,7 +24,9 @@ export interface Picture {
 }
 
 /** The pictures of a text, by their numbers. */
-export type Pictures = Readonly<Record<string, Picture | undefined>>;
+export type PastedPictures = Readonly<
+  Record<string, PastedPicture | undefined>
+>;
 
 /** The class by which a choice shows each kind of letters. */
 const LABELS = {
@@ -76,12 +78,12 @@ function escaped(text: string): string {
 }
 
 /** Whether `text` shows nothing. */
-export function isBlank(text: string): boolean {
+export function isEmptyText(text: string): boolean {
   return escaped(text) === "";
 }
 
 /** The markup of `text`, in which each of `pictures` that it names stands. */
-function markupOf(text: string, pictures: Pictures): string {
+function markupOf(text: string, pictures: PastedPictures): string {
   return escaped(text).replaceAll(PICTURE, (mark, number: string) => {
     const { file, alt } = pictures[number] ?? {};
     return file === undefined
@@ -91,18 +93,18 @@ function markupOf(text: string, pictures: Pictures): string {
 }
 
 /** The markup of `text`, each line of which is a paragraph. */
-export function paragraphsOf(text: string, pictures: Pictures): string {
+export function paragraphsOf(text: string, pictures: PastedPictures): string {
   return text
     .split("\n")
-    .filter((line) => !isBlank(line))
+    .filter((line) => !isEmptyText(line))
     .map((line) => `<p>${markupOf(line, pictures)}</p>`)
     .join("");
 }
 
 /** What a question says, or else what one of its pictures shows. */
-export function nameOf(
+export function titleOf(
   { text, options }: PlainQuestion,
-  pictures: Pictures,
+  pictures: PastedPictures,
 ): string {
   const said = titleFor(
     paragraphsOf(text, pictures),
@@ -112,7 +114,7 @@ export function nameOf(
 }
 
 /** The numbers of the pictures of a question, in their order. */
-export function picturesOf({
+export function numbersOfPictures({
   text,
   options,
   guide = "",
@@ -143,7 +145,10 @@ export function lettersOf(text: string): string {
  * something names the options, as in the item that the platform writes of it.
  * The field of an essay is left out, which would say that there is no answer.
  */
-export function askedOf(plain: PlainQuestion, pictures: Pictures): string {
+export function askedOf(
+  plain: PlainQuestion,
+  pictures: PastedPictures,
+): string {
   const { text, options, labels } = plain;
   if (isEssay(plain)) {
     return paragraphsOf(text, pictures);
@@ -177,14 +182,14 @@ export function bestOf(options: readonly PlainOption[]): string | undefined {
 /** The question in `language` that `plain`, which is answered, states. */
 export function questionOf(
   plain: PlainQuestion,
-  pictures: Pictures,
+  pictures: PastedPictures,
   language: string,
 ): Question {
   const { text, options, labels, right = "" } = plain;
   const { guide = "", explanation = "" } = plain;
   const asked = paragraphsOf(text, pictures);
   const choices = options
-    .filter((option) => !isBlank(option.text))
+    .filter((option) => !isEmptyText(option.text))
     .map(({ id, text: option, points }) => ({
       id,
       text: markupOf(option, pictures),
@@ -201,10 +206,10 @@ export function questionOf(
     ...(isEssay(plain)
       ? {
           kind: "essay",
-          ...(!isBlank(guide) && { guide: paragraphsOf(guide, pictures) }),
+          ...(!isEmptyText(guide) && { guide: paragraphsOf(guide, pictures) }),
         }
       : { kind: "one_answer", options: choices, look: { labels }, right }),
-    ...(!isBlank(explanation) && {
+    ...(!isEmptyText(explanation) && {
       explanation: paragraphsOf(explanation, pictures),
     }),
   };

@@ -9,6 +9,7 @@ use provatia_service_testing::content;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use crate::candidate_exports::{document, exported};
 use crate::instance::wait_for_locks;
 use crate::release_at_completion::{answer, read_results};
 use crate::rescoring::rescore_with;
@@ -279,6 +280,8 @@ fn placed(rank: &Value) -> Value {
 /// candidate chose, 15 seconds and less after the ranks were computed.
 ///
 /// platform/rescoring#Results read as a rescoring ends
+/// platform/rescoring#Scores and ranks before and after
+/// platform/candidates#Candidate whose rank a rescoring changed
 #[tokio::test]
 async fn the_ranks_are_those_of_the_new_scores_as_soon_as_a_rescoring_has_ended() {
     let mut members = open_window();
@@ -308,7 +311,85 @@ async fn the_ranks_are_those_of_the_new_scores_as_soon_as_a_rescoring_has_ended(
     };
     let ranked = [json!([1.0, 1]), json!([0.0, 2]), json!([0.0, 2])];
     assert_eq!(read().await, ranked);
-    let corrected = files
+
+    let examination = format!("/v1/examinations/{}", published.examination);
+    let never = published
+        .instance
+        .read(&examination, &published.session)
+        .await;
+    assert!(never.get("last_rescoring").is_none(), "{never}");
+
+    let corrected = with_another_key(files);
+    rescore_with(&published, &published.session, &corrected, "red-planet").await;
+
+    let ranked = [json!([0.0, 2]), json!([1.0, 1]), json!([0.0, 2])];
+    assert_eq!(read().await, ranked);
+    let rescored = published
+        .instance
+        .read(&examination, &published.session)
+        .await;
+    let last = &rescored["last_rescoring"];
+    assert_eq!(
+        json!([last["scores_changed"], last["ranks_changed"]]),
+        json!([2, 2])
+    );
+    let with = &last["rescored_with"][0];
+    assert_eq!(
+        json!([with["kind"], with["title"], with["version"]]),
+        json!(["item", "Red planet", 2])
+    );
+    let asker = published.instance.read("/v1/me", &published.session).await;
+    assert_eq!(with["asked_by"], asker["display_name"]);
+    let changes = published
+        .instance
+        .read(
+            &format!("{examination}/rescoring/changes"),
+            &published.session,
+        )
+        .await;
+    let entries = published.entries().await;
+    let change = |position: usize, scores: [f64; 2], ranks: [u32; 2]| {
+        let entry = &entries[position];
+        json!([
+            entry["id"],
+            entry["name"],
+            entry["reference"],
+            [{
+                "identifier": "SCORE",
+                "before": { "base": { "float": scores[0] } },
+                "after": { "base": { "float": scores[1] } },
+            }],
+            { "before": ranks[0], "after": ranks[1] },
+        ])
+    };
+    let read: Vec<Value> = changes["data"]
+        .as_array()
+        .expect("the changes")
+        .iter()
+        .map(|row| {
+            json!([
+                row["entry"],
+                row["name"],
+                row["reference"],
+                row["scores"],
+                row["rank"]
+            ])
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [change(1, [0.0, 1.0], [2, 1]), change(0, [1.0, 0.0], [1, 2])]
+    );
+    let released = published.release(&published.session, None).await;
+    assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
+    let held = held_of(&published, &entries).await;
+    assert_eq!(held, [json!([2, 1]), json!([1, 2]), json!([2, null])]);
+}
+
+/// The planets package `files` with the choice A as the right one of its first
+/// question.
+fn with_another_key(files: Vec<(String, Vec<u8>)>) -> Vec<(String, Vec<u8>)> {
+    files
         .into_iter()
         .map(|(path, bytes)| {
             if path != "items/item-1.xml" {
@@ -319,12 +400,23 @@ async fn the_ranks_are_those_of_the_new_scores_as_soon_as_a_rescoring_has_ended(
             assert!(item.contains(key), "the item holds {key}");
             (path, item.replace(key, "ChoiceA</qti-value>").into_bytes())
         })
-        .collect::<Vec<_>>();
+        .collect()
+}
 
-    rescore_with(&published, &published.session, &corrected, "red-planet").await;
-
-    let ranked = [json!([0.0, 2]), json!([1.0, 1]), json!([0.0, 2])];
-    assert_eq!(read().await, ranked);
+/// The rank of each of `entries`, and the one before the last rescoring, in
+/// the copy of what is held of its candidate.
+async fn held_of(published: &Published, entries: &[Value]) -> Vec<Value> {
+    let mut held = Vec::new();
+    for entry in entries {
+        let record = entry["candidate_record"].as_str().expect("a record");
+        let copy = exported(published, &published.session, record).await;
+        let entered = &document(&copy)["examinations"][0];
+        held.push(json!([
+            entered["rank"]["rank"],
+            entered["rank_before_rescoring"]
+        ]));
+    }
+    held
 }
 
 /// The first candidate is terminated, the second ends their attempt, and the
@@ -370,9 +462,10 @@ async fn a_terminated_attempt_has_no_rank_and_no_row_of_the_board_and_one_a_clos
             .await
             .json();
         assert!(results["results"][0]["outcomes"].is_array(), "{results}");
-        told.push(results["rank_given_at"].is_string());
+        assert_eq!(results["rank_to_come"], false, "{results}");
+        told.push(["rank", "rank_given_at"].map(|member| results.get(member).is_some()));
     }
-    assert_eq!(told, [false, true]);
+    assert_eq!(told, [[false, false], [true, true]]);
 
     assert_eq!(published.close().await.status(), StatusCode::OK);
     published.completed(3).await;

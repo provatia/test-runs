@@ -1,5 +1,5 @@
 {
-  "title": "The line reader highlights the line of the choice the candidate moves it to, in the highlight colour the PNP document gives, and leaves the line it was on before",
+  "title": "The line reader highlights the line of the choice the candidate moves it to, in the highlight colour the PNP document gives, and no other line, that it was on before included",
   "features": ["A-27", "Q-2"],
   "sources": [
     {
@@ -22,24 +22,28 @@
     {
       "type": "read",
       "interaction": "RESPONSE",
-      "choice": "ChoiceB"
+      "choice": "ChoiceC"
     },
     {
       "type": "read",
       "interaction": "RESPONSE",
-      "choice": "ChoiceC"
+      "choice": "ChoiceB"
     }
   ],
   "expect": {
     "shown": [
       {
-        "text": "Earth",
+        "text": "Venus",
         "highlight": "rgb(255, 255, 0)"
       }
     ],
     "hidden": [
       {
-        "text": "Venus",
+        "text": "Mercury",
+        "highlight": "rgb(255, 255, 0)"
+      },
+      {
+        "text": "Earth",
         "highlight": "rgb(255, 255, 0)"
       }
     ]

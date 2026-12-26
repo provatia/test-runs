@@ -20,8 +20,8 @@ use utoipa::ToSchema;
 use super::qti_document::{PASS, SCORE};
 use super::storing::{Target, assemble};
 use super::{
-    AssembledVersion, Assembly, AssemblyItem, AssemblyPart, AssemblySection, ExplanationsShown,
-    NavigationMode, PartSection, Rules, ScoreScale, ScoresShown, SetInTest, ShownEach,
+    AssembledVersion, Assembly, AssemblyPart, AssemblySection, ExplanationsShown, NavigationMode,
+    PartSection, Rules, ScoreScale, ScoresShown, SetInTest, ShownEach,
 };
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -30,15 +30,15 @@ use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::api::{Created, created, filter_text, kernel};
-use crate::content::endpoints::{Content, latest_of, version};
+use crate::content::endpoints::version;
 use crate::content::outlines::{self, Outline, TestVersion};
+use crate::content::placing::{MAX_ITEMS, MAX_SECTIONS, NamedItem};
+use crate::content::previews;
 use crate::content::questions::endpoints::VersionQuery;
-use crate::content::test_storing::{MAX_ITEMS, MAX_SECTIONS};
 use crate::content::test_templates::made_tests;
-use crate::content::{ContentKind, previews};
 use crate::database::organization_transaction;
 use crate::decimals::of_hundredths;
-use crate::id::{ItemId, OrganizationId, SectionId, TestId};
+use crate::id::{OrganizationId, SectionId, TestId};
 use crate::state::ApiState;
 
 /// The characters the title of a test, a test part, or a section holds at
@@ -48,9 +48,6 @@ const MAX_TITLE_CHARACTERS: usize = 200;
 /// The characters of the label by which candidates read a score at most.
 const MAX_LABEL_CHARACTERS: usize = 100;
 
-/// The test parts of an assembly at most.
-const MAX_PARTS: usize = 50;
-
 /// The seconds of a time limit at most, a day.
 const MAX_TIME_LIMIT_SECONDS: i32 = 86_400;
 
@@ -58,13 +55,14 @@ const MAX_TIME_LIMIT_SECONDS: i32 = 86_400;
 const MAX_TRIES: i32 = 100;
 
 /// A test of the item bank, as an examination offers it, with the outline of
-/// a version: the latest, unless the request names another.
+/// a version: the latest, unless the request names or creates another.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct Test {
     /// Its identifier in the kernel.
     #[schema(value_type = TestId)]
     pub(in crate::content) id: String,
-    /// The number of its latest version, its versions being numbered from 1.
+    /// The number of its latest version, its versions being numbered from 1;
+    /// in the answer to a request that created a version, the number of that.
     #[schema(minimum = 1)]
     version: u32,
     /// The identifier of the template it was made from, which a later release
@@ -94,9 +92,8 @@ pub(crate) struct TestFilter {
     tag = "content",
     summary = "List the tests an examination may offer",
     description = "The tests of the item bank by identifier, title, and version, newest first, a page at a time, also \
-                   for who creates examinations and need not read content, each with the outcome variables its \
-                   latest version declares at test level, its test parts and sections, and whether it declares \
-                   context variables.",
+                   for who creates examinations and need not read content, each with the outline of its latest \
+                   version.",
     params(TestFilter, PageQuery),
     responses(
         (status = 200, description = "A page of the tests", body = Page<Test>),
@@ -190,9 +187,9 @@ pub(crate) async fn get(
 const TESTS_READ: [Scope; 2] = [Scope::ExaminationsWrite, Scope::ContentRead];
 
 /// The test `test` of `organization`, read with `client`, with the outline of
-/// `version`, or of its latest; 404 for one the item bank does not hold, the
-/// test of a preview, or a version the test has not.
-pub(in crate::content) async fn read(
+/// `version`, or of its latest; 404 for one the item bank does not hold, or a
+/// version the test has not.
+async fn read(
     state: &ApiState,
     client: &Client,
     organization: OrganizationId,
@@ -207,9 +204,6 @@ pub(in crate::content) async fn read(
             Some(problem) if problem.code == ProblemCode::NotFound => not_found(),
             _ => kernel::failure(&error),
         })?;
-    if previews::is_name(&held.qti_identifier) {
-        return Err(not_found());
-    }
     let outline_of = version.unwrap_or(held.version);
     if outline_of > held.version {
         return Err(ApiError::not_found(format!(
@@ -225,6 +219,17 @@ pub(in crate::content) async fn read(
         .await?
         .pop()
         .ok_or_else(not_found)
+}
+
+/// The test as of `version`, which a request created and is answered with,
+/// though a colleague may have created a later one since.
+pub(in crate::content) async fn created_version(
+    (state, client): (&ApiState, &Client),
+    organization: OrganizationId,
+    (test, version): (TestId, u32),
+) -> Result<Test, ApiError> {
+    let read = read(state, client, organization, test, Some(version)).await?;
+    Ok(Test { version, ..read })
 }
 
 /// A test as the kernel lists it.
@@ -350,7 +355,7 @@ impl From<(TestId, AssembledVersion)> for AssembledTest {
     params(IdempotencyKey),
     request_body(content = AssembleTest, content_type = "application/json"),
     responses(
-        (status = 201, description = "The test, at version 1, or the one the first request with the idempotency key assembled, as of its latest version; `GET /v1/tests/{test}/assembly` reads what it was assembled from", body = Test, headers(("Location" = String, description = "The path of the test"))),
+        (status = 201, description = "The test, at version 1, or the one the first request with the idempotency key assembled; `GET /v1/tests/{test}/assembly` reads what it was assembled from", body = Test, headers(("Location" = String, description = "The path of the test"))),
         (status = 404, description = "The test an earlier request with the idempotency key assembled was deleted since: `not_found`"),
         (status = 409, description = "Another test of the item bank has the QTI identifier: `qti_identifier_in_use`"),
         (status = 422, description = "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the test: `invalid_content`"),
@@ -374,8 +379,8 @@ pub(crate) async fn create(
     } = AssembleTest::read(members)?;
     let target = Target::New(qti_identifier);
     let asked = (&state, &client);
-    let (test, _) = assemble(asked, &authenticated, &once, target, assembly).await?;
-    let test = read(&state, &client, organization, test, None).await?;
+    let assembled = assemble(asked, &authenticated, &once, target, assembly).await?;
+    let test = created_version(asked, organization, assembled).await?;
     Ok(created(format!("/v1/tests/{}", test.id), test))
 }
 
@@ -412,54 +417,6 @@ pub(crate) async fn get_assembly(
     Ok(Json((test, assembled).into()))
 }
 
-/// What an assembly names, as the item bank lists it.
-#[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct ItemsOfAssembly {
-    /// Each item the assembly names, once, in its order, as of its latest
-    /// version.
-    items: Vec<Content>,
-    /// Each question set it names, likewise.
-    question_sets: Vec<Content>,
-}
-
-#[utoipa::path(
-    get,
-    path = "/tests/{test}/assembly/items",
-    operation_id = "list_assembly_items",
-    tag = "content",
-    summary = "List the items and the question sets of an assembled test",
-    description = "Each item and each question set that the latest assembly of a test names, with its title, its \
-                   QTI identifier, and the number of its latest version, whichever version the assembly takes: at \
-                   most the 1,000 an assembly holds.",
-    params(("test" = TestId, Path, description = "The test's identifier in the kernel")),
-    responses(
-        (status = 200, description = "The items and the question sets", body = ItemsOfAssembly),
-        (status = 409, description = "The test was imported or made from a template, so it has no assembly: `test_not_assembled`"),
-        KernelProblems,
-    ),
-    security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
-)]
-pub(crate) async fn list_assembly_items(
-    State(state): State<ApiState>,
-    authenticated: Authenticated,
-    PathId(test): PathId<TestId>,
-) -> Result<Json<ItemsOfAssembly>, ApiError> {
-    let organization = authenticated.organization();
-    let actor = authenticated.actor();
-    let client = kernel::authorized(&state, organization, actor, Scope::ContentRead).await?;
-    let assembled = latest(&state, organization, test).await?;
-    let items = assembled.assembly.items();
-    let items = items.map(|item| item.item.to_string());
-    let items = latest_of(&client, ContentKind::Item, items).await?;
-    let sets = assembled.assembly.question_sets();
-    let sets = sets.map(|set| set.question_set.to_string());
-    let question_sets = latest_of(&client, ContentKind::Section, sets).await?;
-    Ok(Json(ItemsOfAssembly {
-        items,
-        question_sets,
-    }))
-}
-
 #[utoipa::path(
     post,
     path = "/tests/{test}/versions",
@@ -475,7 +432,7 @@ pub(crate) async fn list_assembly_items(
     ),
     request_body(content = Assembly, content_type = "application/json"),
     responses(
-        (status = 201, description = "The test, as of its latest version, the one created by this request or the first with the idempotency key unless another was created since", body = Test, headers(("Location" = String, description = "The path of the version created"))),
+        (status = 201, description = "The test as of the version, or of the one the first request with the idempotency key created", body = Test, headers(("Location" = String, description = "The path of the version created"))),
         (status = 409, description = "The test was imported or made from a template, not assembled: `test_not_assembled`"),
         (status = 422, description = "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the test: `invalid_content`"),
         KernelProblems,
@@ -506,11 +463,9 @@ pub(crate) async fn revise(
     let target = Target::NextVersion(test, qti_identifier);
     let asked = (&state, &client);
     let (test, version) = assemble(asked, &authenticated, &once, target, assembly).await?;
+    let revised = created_version(asked, organization, (test, version)).await?;
     let location = format!("/v1/content/{test}/versions/{version}");
-    Ok(created(
-        location,
-        read(&state, &client, organization, test, None).await?,
-    ))
+    Ok(created(location, revised))
 }
 
 /// The latest version assembled of `test`, of `organization`.
@@ -581,7 +536,7 @@ fn assembly(members: &mut Members<ApiError>) -> Option<Assembly> {
         of_hundredths(value)
     });
     let mut named = Named::default();
-    let parts = members.required_each("parts", 1..=MAX_PARTS, |entry| {
+    let parts = members.required_each("parts", 1..=MAX_SECTIONS, |entry| {
         part(entry, &mut named, explanations_shown)
     });
     let sections = parts
@@ -620,10 +575,8 @@ fn assembly(members: &mut Members<ApiError>) -> Option<Assembly> {
         scores_shown,
         parts: parts?,
     };
-    match (assembly.has_pass_mark() || states_pass_score, labels_pass) {
-        (true, false) => members.fault("pass_label", "is required with a pass_score"),
-        (false, true) => members.fault("pass_label", "is given with a pass_score alone"),
-        (true, true) | (false, false) => {}
+    if labels_pass && !(assembly.has_pass_mark() || states_pass_score) {
+        members.fault("pass_label", "is given with a pass_score alone");
     }
     Some(assembly)
 }
@@ -722,11 +675,7 @@ fn section(
     let time_limit_seconds = entry.optional("time_limit_seconds", time_limit);
     let instructions = entry.optional("instructions", instructions);
     let pass_score = entry.optional("pass_score", of_hundredths);
-    let items = entry.required_each("items", 1.., |entry| {
-        let item = entry.required("item", member::identifier::<ItemId>);
-        let version = entry.optional("version", version);
-        item.map(|item| AssemblyItem { item, version })
-    });
+    let items = entry.required_each("items", 1.., NamedItem::read);
     let shuffle = entry.optional("shuffle", member::boolean);
     let held = items.as_ref().map_or(MAX_ITEMS, Vec::len);
     let select = entry.optional("select", |value| {

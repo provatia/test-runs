@@ -3,10 +3,11 @@
 
 use std::str::FromStr;
 
-use provatia_api::InvalidField;
 use provatia_api::text::{TextError, bounded};
+use provatia_api::{InvalidField, member};
 use provatia_authoring::{CohortScore, Method};
 use serde::Serialize;
+use serde_json::Value;
 
 use super::context::ContextValues;
 use super::part_schedule::ScheduledPart;
@@ -20,33 +21,31 @@ use crate::marking::settings::{MarkingSettings, StatedSettings};
 /// The characters an examination's title holds at most.
 pub(crate) const MAX_TITLE_CHARACTERS: usize = 200;
 
-/// The attempts an examination's attempt limit allows at least.
-pub(super) const MIN_ATTEMPT_LIMIT: i32 = 1;
-
-/// The attempts an examination's attempt limit allows at most.
-pub(super) const MAX_ATTEMPT_LIMIT: i32 = 10;
-
-/// The bounds of the minutes before the end of a time limit at which a
-/// candidate is warned (`specs/platform/attempt-settings` "Time warning
-/// minutes").
-pub(super) const MIN_WARNING_MINUTES: i32 = 1;
-
-/// See [`MIN_WARNING_MINUTES`].
-pub(super) const MAX_WARNING_MINUTES: i32 = 60;
-
-/// The most minutes the breaks of one attempt may be limited to, a day, as
-/// the kernel limits the `break_seconds` of a delivery.
-pub(super) const MAX_BREAK_MINUTES: i32 = 1_440;
-
-/// The bounds of the minutes after which an examination's start code changes
-/// (`specs/platform/admission` "Start code setting").
-pub(super) const MIN_START_CODE_MINUTES: i32 = 5;
-
-/// See [`MIN_START_CODE_MINUTES`].
-pub(super) const MAX_START_CODE_MINUTES: i32 = 120;
-
 /// The warning minutes of an examination that states none.
 const DEFAULT_WARNING_MINUTES: i32 = 5;
+
+/// Reads a member that must be an attempt limit.
+pub(super) fn attempt_limit(value: &Value) -> Result<i32, String> {
+    member::integer_within(value, 1..=10)
+}
+
+/// Reads the minutes before the end of a time limit at which a candidate is
+/// warned (`specs/platform/attempt-settings` "Time warning minutes").
+pub(super) fn warning_minutes(value: &Value) -> Result<i32, String> {
+    member::integer_within(value, 1..=60)
+}
+
+/// Reads the minutes that the breaks of one attempt may take together, at
+/// most a day, as the kernel limits the `break_seconds` of a delivery.
+pub(super) fn break_minutes(value: &Value) -> Result<i32, String> {
+    member::integer_within(value, 0..=1_440)
+}
+
+/// Reads the minutes after which an examination's start code changes
+/// (`specs/platform/admission` "Start code setting").
+pub(super) fn start_code_minutes(value: &Value) -> Result<i32, String> {
+    member::integer_within(value, 5..=120)
+}
 
 /// An examination's title: 1 to 200 characters, none a control character.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::Type)]

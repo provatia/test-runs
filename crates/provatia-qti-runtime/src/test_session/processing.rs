@@ -65,7 +65,8 @@ impl TestSession {
             .filter(|(_, instance)| instance.session.is_none())
             .filter_map(|(&position, instance)| {
                 let place = self.place_at(content, position)?;
-                Some((position, self.derived_session(content, place, instance)))
+                let session = self.derived_session(content, place, (position, instance));
+                Some((position, session))
             })
             .collect();
         let positions = derived.iter().map(|(position, _)| *position).collect();
@@ -212,7 +213,11 @@ fn add(
             Rule::LookupOutcomeValue {
                 identifier: declaration.identifier.clone(),
                 expression: expression(&lookup.expression)?,
-                table: LookupTable::of(declaration).map_err(TestSupportError::OutcomeProcessing)?,
+                table: scope
+                    .tables
+                    .lookups
+                    .of(declaration, LookupTable::of)
+                    .map_err(TestSupportError::OutcomeProcessing)?,
             }
         }
         OutcomeRule::ExitTest => Rule::Exit,

@@ -1,10 +1,13 @@
 import { expect, type Page, type Response, test } from "@playwright/test";
 import { expectFrameKept } from "@provatia/browser-testing/another-origin";
-import { CandidateClient } from "@provatia/kernel-client";
-import { kernelUrl } from "@provatia/kernel-testing/environment";
 import { FRAME_SCRIPT_HASHES } from "@provatia/player-components/frame-script-hashes";
 
-import { learningPlatformUrl, PORTABLE_RESOURCE_LINK } from "./addresses.ts";
+import {
+  begin,
+  newLearner,
+  PORTABLE_RESOURCE_LINK,
+} from "./learning-platform.ts";
+import { playerClient } from "./player-page.ts";
 
 /** The directives of the content security policy `policy`, by name. */
 function directives(policy: string): Map<string, string[]> {
@@ -19,13 +22,11 @@ function directives(policy: string): Map<string, string[]> {
 
 /** Launches in `page` the test of a portable custom interaction. */
 async function launchPortable(page: Page): Promise<void> {
-  const launch = new URL("/launch", learningPlatformUrl());
-  launch.search = new URLSearchParams([
-    ["user", `learner-${crypto.randomUUID()}`],
-    ["link", PORTABLE_RESOURCE_LINK],
-    ["role", "Learner"],
-  ]).toString();
-  await page.goto(launch.href);
+  await begin(page, "/launch", {
+    user: newLearner(),
+    link: PORTABLE_RESOURCE_LINK,
+    role: "Learner",
+  });
 }
 
 /** player/portable-custom-interactions#Frame sent to another site */
@@ -63,24 +64,14 @@ test("a portable custom interaction runs in the LTI tool's player page, whose po
     expect.stringMatching(/\/v1\/assets\/$/u),
   ]);
 
-  const token = await page.locator("provatia-player").getAttribute("token");
-  if (token === null) {
-    throw new Error("the player page holds no candidate session token");
-  }
-  const client = await CandidateClient.connect({
-    baseUrl: kernelUrl(),
-    candidateSessionToken: token,
-  });
+  const client = await playerClient(page);
   await expect
-    .poll(
-      async () => {
-        const item = await client.item();
-        return [
-          item.responses["RESPONSE" as keyof typeof item.responses],
-          item.portable_custom_interactions[0]?.state,
-        ];
-      },
-      { timeout: 30_000 },
-    )
+    .poll(async () => {
+      const item = await client.item();
+      return [
+        item.responses["RESPONSE" as keyof typeof item.responses],
+        item.portable_custom_interactions[0]?.state,
+      ];
+    })
     .toEqual([{ base: { integer: 2 } }, "2"]);
 });

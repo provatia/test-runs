@@ -7,8 +7,8 @@ import {
   slide,
   tapAt,
 } from "@provatia/player-testing/modalities";
-import { expect, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { expect, test, vi } from "vitest";
+import { cdp, userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { labelsOf } from "../../accessibility-tree.ts";
@@ -104,6 +104,32 @@ test("with no response, the range is announced as no answer, and Home at the low
   }
 });
 
+/** player/rendering#Pointer released over a slider */
+test("a pointer that went down elsewhere and comes up over the range answers nothing", async () => {
+  const { component, range, reported } = await placeRange(MOONS);
+  const send = (
+    type: "mousePressed" | "mouseMoved" | "mouseReleased",
+    at: Element,
+  ) => {
+    const { x, y, width, height } = at.getBoundingClientRect();
+    return cdp().send("Input.dispatchMouseEvent", {
+      type,
+      x: x + width / 2,
+      y: y + height / 2,
+      button: "left",
+      buttons: type === "mouseReleased" ? 0 : 1,
+      clickCount: 1,
+    });
+  };
+  const released = vi.fn();
+  range.addEventListener("pointerup", released);
+  await send("mousePressed", partOf(component, "#prompt", "prompt"));
+  await send("mouseMoved", range);
+  await send("mouseReleased", range);
+  expect(released).toHaveBeenCalledOnce();
+  expect(reported).toEqual(new Map());
+});
+
 /** The labels of the scale of `component`, in the order of the page. */
 function scaleOf(component: Element): (string | undefined)[] {
   return [
@@ -181,9 +207,10 @@ test("the scale names both ends where a sum of steps such as 0.1 falls short of 
   expect(scaleOf(upright.component)).toEqual(["10", "8", "4", "0"]);
   expect(placeOfEight(upright.component, upright.range)).toBeCloseTo(0.8, 2);
   // Its scale stretches nothing.
-  expect(upright.range.offsetHeight).toBe(
-    partOf(upright.component, ".range", "range").offsetHeight,
+  const { range: plain } = await placeRange(
+    slider('lower-bound="0" upper-bound="10" step="4" orientation="vertical"'),
   );
+  expect(upright.range.offsetHeight).toBe(plain.offsetHeight);
 });
 
 /** player/rendering#Slider with more steps than its scale has room for */

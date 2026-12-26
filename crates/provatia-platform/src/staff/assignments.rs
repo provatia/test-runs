@@ -323,8 +323,37 @@ pub(crate) async fn coverage(
     actor: Actor,
     examination: ExaminationId,
 ) -> Result<Coverage, sqlx::Error> {
+    let (assigned, with_rooms) = load_assigned(transaction, actor, examination).await?;
+    Ok(if with_rooms {
+        assigned
+    } else {
+        Coverage::Every
+    })
+}
+
+/// The rooms that `actor` gives an entry without one in the examination
+/// `examination`: what [`coverage`] is once an entry has a room, so that
+/// nobody shuts themselves out by giving the first
+/// (`specs/platform/assignments` "Room given within the assignments").
+pub(crate) async fn rooms_to_give(
+    transaction: &mut PgConnection,
+    actor: Actor,
+    examination: ExaminationId,
+) -> Result<Coverage, sqlx::Error> {
+    let (assigned, _) = load_assigned(transaction, actor, examination).await?;
+    Ok(assigned)
+}
+
+/// What `actor` is assigned to in the examination `examination`, every entry
+/// when assignments do not bind them, and whether one of its entries has a
+/// room.
+async fn load_assigned(
+    transaction: &mut PgConnection,
+    actor: Actor,
+    examination: ExaminationId,
+) -> Result<(Coverage, bool), sqlx::Error> {
     let Actor::StaffMember(staff_member) = actor else {
-        return Ok(Coverage::Every);
+        return Ok((Coverage::Every, false));
     };
     let (bound, with_rooms, rooms): (bool, bool, Vec<String>) = sqlx::query_as(concat!(
         "SELECT ",
@@ -337,13 +366,12 @@ pub(crate) async fn coverage(
     .bind(examination)
     .fetch_one(transaction)
     .await?;
-    Ok(
-        if !bound || !with_rooms || rooms.iter().any(String::is_empty) {
-            Coverage::Every
-        } else {
-            Coverage::Rooms(rooms)
-        },
-    )
+    let assigned = if !bound || rooms.iter().any(String::is_empty) {
+        Coverage::Every
+    } else {
+        Coverage::Rooms(rooms)
+    };
+    Ok((assigned, with_rooms))
 }
 
 /// Refuses `actor` the entry `entry` when no assignment of theirs covers
@@ -415,6 +443,30 @@ pub(crate) async fn authorize_whole(
             "the operation reaches every room of the examination, and no assignment of the \
              staff member covers them all",
         ))
+    }
+}
+
+/// Refuses `actor`, whose assignments cover `entry`, to give it `room` where
+/// it has none and they are not assigned to that room, and to take its room
+/// away with `None` where [`require_another_room`] refuses it. An entry with
+/// a room may go to any other (`specs/platform/assignments` "Room given within
+/// the assignments").
+///
+/// # Errors
+///
+/// Returns 403 and `not_assigned`, or the database's error.
+pub(crate) async fn require_room(
+    transaction: &mut PgConnection,
+    actor: Actor,
+    entry: &Entry,
+    room: Option<&Room>,
+) -> Result<(), ApiError> {
+    match room {
+        None => require_another_room(transaction, actor, entry).await,
+        Some(room) if entry.room.is_none() => rooms_to_give(transaction, actor, entry.examination)
+            .await?
+            .require(Some(room.as_str())),
+        Some(_) => Ok(()),
     }
 }
 

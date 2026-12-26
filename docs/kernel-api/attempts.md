@@ -77,7 +77,7 @@ A list shows an attempt whose time is up as it was until the kernel has complete
 
 | Member | Holds |
 |---|---|
-| `position` | The key of the item the candidate is at, as the [item view](candidate.md#the-current-item) gives it, while the attempt is open |
+| `position` | The key of the item the candidate is at, as the [item view](candidate.md#the-current-item) gives it, while the attempt is open and awaits neither a stage nor the opening of a test part |
 | `remaining_times` | The time left in each active timed unit, in the order and with the `unit`, `identifier`, `title`, and `seconds` the candidate is told ([The attempt in every response](candidate.md#the-attempt-in-every-response)), and also for a section whose `visible` is false, which the candidate is not told of, since time is granted to any unit |
 | `items_presented` | The items presented to the candidate so far |
 | `items_responded` | The items whose session holds a response the candidate gave by a save, an upload, a play, or an end-attempt interaction: a response variable with a value other than NULL, its default only once the candidate has saved it. An item whose response is cleared no longer counts. Whether an item was skipped is another question, which QTI 3.0.1 answers by the value alone (information model, section 7.19.6, `allow-skipping`): where skipping is not allowed, a default is refused though the candidate chose it |
@@ -112,7 +112,7 @@ A client that resumes an attempt whose candidate is on a [break](candidate.md#ta
 
 ## Granting time
 
-A client adds time to the maximum time of one timed unit of an open attempt, suspended or not, naming the unit by its QTI identifier: the test, a test part, a section, or an item reference with a maximum time:
+A client adds time to the maximum time of one timed unit of an open attempt, suspended or not, naming the unit by its QTI identifier: the test, a test part, a section, or an item reference with a maximum time, or both where the test shares its identifier with one of these:
 
 ```http
 POST /v1/attempts/att_01m92qk88xekcvsskd1yrmwf1d/time
@@ -237,7 +237,7 @@ api "$PROVATIA_URL/v1/attempts/$proctored/trail" --header "Authorization: Bearer
 |---|---|
 | `item_viewed` | The candidate retrieves an item, or moves to one |
 | `response_saved` | A save of responses, a play of media, a file, or a comment is applied; a repeated one is not recorded again |
-| `item_submitted` | An item is submitted |
+| `item_submitted` | An item is submitted: by the candidate, by their move to the next item, or by an answer that is final once chosen, at the revision of its save |
 | `navigated` | The candidate moves, or the end of their item's time moves them on, the actor then being the kernel; `item` is the item moved to |
 | `suspended`, `resumed` | A client suspends or resumes the attempt, the kernel suspends it at a candidate request from outside [Safe Exam Browser](candidate.md#safe-exam-browser), or a [break](candidate.md#taking-a-break) starts or ends. A suspension that gave a `reason` carries it. Both entries of a break carry the `reason` `break`: the first, of the candidate, names the `item` they were at, and the actor of the second is who ended it, the candidate, a client, or the kernel at the limit. A client's suspension that takes a break over is one entry `suspended`, which ends the break |
 | `time_granted` | A client grants `seconds` to the timed unit `unit` |
@@ -248,7 +248,7 @@ api "$PROVATIA_URL/v1/attempts/$proctored/trail" --header "Authorization: Bearer
 | `delivery_ended` | The [end of the delivery](deliveries.md#the-end-of-a-delivery) completes the attempt |
 | `attempt_completed` | The attempt is completed, by the candidate, the client that terminated it, or the kernel when the test's time elapsed or the delivery ended |
 
-An entry's actor has the form of an [event's](events.md#event-types): the candidate, a client with the API credential named, or the kernel. An entry names the item it concerns by its key, as the [item view](candidate.md#the-current-item) gives it. It is appended in the transaction of the change it records, with the kernel's time of that change and the revision the change gave the item session. The trail holds no response: the responses are in the item sessions. It is kept as long as the attempt.
+An entry's actor has the form of an [event's](events.md#event-types): the candidate, a client with the API credential named, or the kernel. An entry names the item it concerns by its key, as the [item view](candidate.md#the-current-item) gives it. It is appended in the transaction of the change it records, with the kernel's time of that change and the revision the change gave the item session. What time alone brings about, the end of a timed unit, of a break, or of the delivery, bears the moment it came, also where the kernel, stopped or behind, applied it later. The trail holds no response: the responses are in the item sessions. It is kept as long as the attempt.
 
 ## Erasing a candidate
 

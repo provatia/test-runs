@@ -44,6 +44,10 @@ export const INTERACTION_STYLES: CSSResultGroup = [
       font-weight: var(--provatia-semantic-font-weight-strong);
       line-height: var(--provatia-semantic-font-line-height-question);
     }
+    /* With room for its vowel marks. */
+    ::slotted([slot="prompt"]:lang(ar)) {
+      line-height: var(--provatia-semantic-font-line-height-arabic);
+    }
     .clear {
       margin-block-start: var(--provatia-semantic-space-gap-small);
     }
@@ -53,7 +57,21 @@ export const INTERACTION_STYLES: CSSResultGroup = [
     ::slotted([slot="messages"]) {
       display: block;
       margin-block-start: var(--provatia-semantic-space-gap-small);
+    }
+    /* Text in a colour of the theme stands on the theme's background too,
+       since the content may bring a dark one. */
+    [role="alert"],
+    ::slotted([slot="messages"]) {
+      background: var(--provatia-semantic-color-surface-default);
       color: var(--provatia-semantic-color-status-error);
+    }
+    .provatia-button[data-variant="text"] {
+      background: var(--provatia-semantic-color-surface-default);
+    }
+    @media (hover: hover) {
+      .provatia-button[data-variant="text"]:hover {
+        background: var(--provatia-semantic-color-surface-sunken);
+      }
     }
     .told {
       position: absolute;

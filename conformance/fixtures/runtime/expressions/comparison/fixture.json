@@ -1,5 +1,5 @@
 {
-  "title": "Numbers compare whatever their base types, and are equal exactly or within an absolute or a relative tolerance, of one number for both sides or one for each, whose ends count unless the item leaves them out; around a negative number a relative range runs from its lesser end to its greater",
+  "title": "Numbers compare by their value, whatever their base types and their number of digits, and are equal exactly or within an absolute or a relative tolerance, of one number for both sides or one for each, whose ends count unless the item leaves them out; around a negative number a relative range runs from its lesser end to its greater",
   "features": ["I-9a"],
   "sources": [
     {

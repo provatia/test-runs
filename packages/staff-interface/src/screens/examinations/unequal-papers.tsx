@@ -11,8 +11,7 @@ import type {
 } from "@provatia/platform-client";
 import { type ReactNode, useRef } from "react";
 
-import { type Read, useOperation } from "../../api/operation.ts";
-import { RefusalNotice } from "../../api/refusal.tsx";
+import type { Operation, Read } from "../../api/operation.ts";
 import { Button } from "../../components/index.ts";
 import { UnequalPapers } from "../../forms/unequal-papers.tsx";
 import { useStrings } from "../../locales/localization.tsx";
@@ -28,26 +27,29 @@ import { useNavigate } from "../../navigation/routing.tsx";
 export function UnequalPapersNotice({
   examination,
   read,
+  evening,
   evens,
   onEvened,
 }: {
   readonly examination: ExaminationInFull;
   readonly read: Read;
+  /** Evens them, and is held by the page, which this notice may leave. */
+  readonly evening: Operation;
   readonly evens: boolean;
   /** Is told once the draft offers the version scored out of 100. */
   readonly onEvened: () => void;
 }): ReactNode {
   const { unequalPapers: words } = useStrings();
-  const evening = useOperation();
   const navigate = useNavigate();
   // What the presses before have done, from which the next goes on: one that
   // began again would take the version stored for that of a colleague.
-  const { current: begun } = useRef<{ body?: object; version?: number }>({});
+  const done = useRef<{ body?: object; version?: number }>({});
   const { id, test, test_version: offered, paper_points: points } = examination;
   if (points === undefined) {
     return null;
   }
   const even = async () => {
+    const { current: begun } = done;
     if (begun.body === undefined) {
       const held = await evening.send<AssembledTest>(
         "GET",
@@ -90,7 +92,6 @@ export function UnequalPapersNotice({
   return (
     <UnequalPapers points={points}>
       {evens ? <Button onPress={even}>{words.even}</Button> : null}
-      <RefusalNotice refusal={evening.refusal} />
     </UnequalPapers>
   );
 }

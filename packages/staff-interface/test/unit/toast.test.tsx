@@ -12,6 +12,7 @@ import {
   buttonOf,
   drawn,
   heldAnswer,
+  refused,
   showScreen,
 } from "../support.tsx";
 
@@ -153,6 +154,39 @@ test("what was done is said no longer once the next operation is refused, for th
   buttonOf(host, "Save and remove").click();
   await drawn();
   expect(host.textContent).toContain("Ani is out of the group.");
+});
+
+/** platform/staff-interface/actions#Candidate taken off a draft by mistake */
+test("what several requests did, of which one was refused, is said over what was said before them", async () => {
+  answerRequests((path) =>
+    path === "/v1/time" ? refused(422, "invalid_request") : {},
+  );
+  function Candidate(): ReactNode {
+    const say = useToast();
+    const { send } = useOperation();
+    const enter = async () => {
+      await send("PATCH", "/v1/time");
+      await send("PUT", "/v1/score");
+      say("Ani is entered without their time.");
+    };
+    return (
+      <>
+        <button onClick={() => say("Ani is out.")}>Remove</button>
+        <button onClick={() => void enter()}>Enter again</button>
+      </>
+    );
+  }
+  const { host } = showScreen(
+    <Toasts>
+      <Candidate />
+    </Toasts>,
+  );
+  buttonOf(host, "Remove").click();
+  await drawn();
+  buttonOf(host, "Enter again").click();
+  await expect
+    .poll(() => host.querySelector("[role=status]")?.textContent)
+    .toBe("Ani is entered without their time.");
 });
 
 test("what was done is said no longer once a question says what it lacks", async () => {

@@ -221,6 +221,24 @@ test("a text in Arabic runs from right to left, and what stands around it does n
   expect(getComputedStyle(line.field).direction).toBe("rtl");
 });
 
+/** platform/staff-interface/questions#Sound in an Arabic question */
+test("what the editor calls a part of a text is in the interface's language, in a text of another", () => {
+  const { field } = show(
+    '<div class="qti-layout-row">ما هو؟</div><audio src="a.mp3"></audio><video src="b.mp4"></video>',
+    { language: "ar" },
+  );
+  expect(
+    [...field.querySelectorAll("small")].map(({ lang, textContent }) => [
+      lang,
+      textContent,
+    ]),
+  ).toEqual([
+    ["en", ENGLISH.kept],
+    ["en", ENGLISH.sound],
+    ["en", ENGLISH.video],
+  ]);
+});
+
 /** platform/staff-interface/questions#Language that only a school knows */
 test("a text in a language of private use is written from left to right, and its words are marked", async () => {
   const { field, made, host } = show("<p>Kala mai</p>", {
@@ -601,6 +619,18 @@ test("a formula given up leaves the text as it was", async () => {
   expect(document.activeElement).toBe(field);
 });
 
+/** platform/staff-interface/questions#Menu left open over a text */
+test("the Escape key in a text closes the menu that stands over it", async () => {
+  const { host, field } = show("<p>Half</p>");
+  const menu = () => host.querySelector(":popover-open");
+  buttonOf(host, ENGLISH.insert).click();
+  await expect.poll(menu).not.toBeNull();
+  field.focus();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(menu).toBeNull();
+  expect(document.activeElement).toBe(field);
+});
+
 test("a formula of another program loses its links and scripts, and says that it is replaced", async () => {
   const { host, field, value } = show();
   field.focus();
@@ -863,6 +893,69 @@ test("a gap keeps the markup of its words, is led to with the button that made i
   expect(value()).toBe(text);
 });
 
+test("the button leads to a marked word that is chosen whole, though part of it is bold", async () => {
+  const { host, field, value, sought } = show(
+    '<p><span id="w1">pla<strong>net</strong></span></p>',
+    { marks: "word" },
+  );
+  await moveCursor(field, SELECT_ALL);
+  press(buttonOf(host, MARK));
+  expect(sought).toEqual(["w1"]);
+  expect(value()).toContain('id="w1"');
+});
+
+test("the button leads to a marked word from its start, from within it, and from its end", async () => {
+  const text = '<p><span id="w1">red</span></p>';
+  for (const keys of ["{Home}", "{Home}{ArrowRight}", "{End}"]) {
+    const { host, field, value, sought } = show(text, { marks: "word" });
+    await moveCursor(field, keys);
+    press(buttonOf(host, MARK));
+    expect(sought, keys).toEqual(["w1"]);
+    expect(value()).toBe(text);
+  }
+});
+
+test("a gap is made where no word stands, and a word is marked only where one does", async () => {
+  for (const [marks, count, said] of [
+    ["gap", 1, ""],
+    ["word", 0, ENGLISH.unmarked],
+  ] as const) {
+    const { host, field, made } = show("", { marks });
+    await moveCursor(field, "{Home}");
+    press(buttonOf(host, MARK));
+    await drawn();
+    expect(made.map(({ words }) => words)).toEqual(Array(count).fill(""));
+    expect(host.querySelector("[role=status]")?.textContent).toBe(said);
+  }
+});
+
+test("the words of a gap leave out a gap among them", async () => {
+  const { host, field, made } = show('<p>red <span id="g1"/> dust</p>', {
+    marks: "gap",
+  });
+  await moveCursor(field, SELECT_ALL);
+  press(buttonOf(host, MARK));
+  expect(made.map(({ words }) => words)).toEqual(["red  dust"]);
+});
+
+test("the button marks a word that is written in or chosen beside one that is marked", async () => {
+  const { host, field, value, sought } = show(
+    '<p>one <span id="w1">two</span> three</p>',
+    { marks: "word" },
+  );
+  // The end of a word is in it.
+  await moveCursor(field, "{Home}{ArrowRight}{ArrowRight}{ArrowRight}");
+  press(buttonOf(host, MARK));
+  expect(value()).toMatch(/^<p><span id="[^"]+">one<\/span> <span id="w1">two/);
+  await moveCursor(
+    field,
+    "{End}{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift}",
+  );
+  press(buttonOf(host, MARK));
+  expect(value()).toMatch(/two<\/span> <span id="[^"]+">three<\/span><\/p>$/);
+  expect(sought).not.toContain("w1");
+});
+
 test("words of two paragraphs are no place, which is said until something is chosen", async () => {
   const { host, field, value } = show("<p>one</p><p>two</p>", {
     marks: "word",
@@ -921,6 +1014,19 @@ test("copied words keep their help in their text and leave it in another, and a 
   other.field.focus();
   act("paste", other.field);
   await expect.poll(other.value).toBe("<p>Mars</p>");
+});
+
+test("words marked across what becomes two paragraphs stay marked in the first alone", async () => {
+  const { field, value } = show(
+    '<p>Mars is <span id="w1">very red</span>.</p>',
+    { marks: "word" },
+  );
+  await choose(field, 8, 8);
+  await moveCursor(field, "{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .poll(value)
+    .toBe('<p>Mars is <span id="w1">very</span></p><p> red.</p>');
 });
 
 test("what another program names a span by is no place of the text", async () => {

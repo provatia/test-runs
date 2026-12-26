@@ -6,6 +6,8 @@ export const INDONESIAN: typeof ENGLISH = {
   staffMembers: {
     title: "Staf",
     purpose: "Siapa yang bekerja di sini, dan apa tugasnya.",
+    startsWith: "Cari awal nama atau alamat",
+    noMatch: "Tidak ada nama atau alamat yang diawali ini.",
     add: "Tambah orang",
     addTitle: (name) => `Tambah ${name}?`,
     changeTitle: (name) => `Ubah ${name}?`,
@@ -71,6 +73,7 @@ export const INDONESIAN: typeof ENGLISH = {
     deactivated: (name) => `${name} tidak bisa masuk lagi.`,
     activateExplanation: "Mereka tidak bisa masuk.",
     activate: "Aktifkan",
+    activateTitle: (name) => `Aktifkan ${name}?`,
     activated: (name) => `${name} bisa masuk lagi.`,
     removeNameExplanation:
       "Nama dan alamat emailnya bisa dihapus untuk selamanya, bila tidak ada lagi yang perlu tahu siapa orang ini.",
@@ -94,10 +97,10 @@ export const INDONESIAN: typeof ENGLISH = {
     wholeExamination: "Semua ruang",
     otherRoom: "Ruang lain",
     otherRoomRule:
-      "Masukkan ruang 1 sampai 100 karakter, atau pilih semua ruang di atas.",
+      "Isi ruang 1 sampai 100 karakter, atau pilih semua ruang di atas.",
     assign: "Tugaskan",
     examinationRule: "Pilih ujian organisasi ini.",
-    roomRule: "Masukkan ruang 1 sampai 100 karakter, atau kosongkan.",
+    roomRule: "Isi ruang 1 sampai 100 karakter, atau kosongkan.",
   },
   staffImport: {
     title: "Masukkan daftar staf",
@@ -302,6 +305,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "results.release": "Merilis hasil",
       "examination.export_results": "Mengunduh hasil",
       "examination.rescore": "Menghitung ulang ujian",
+      "examination.annul_item": "Memberi semua orang poin sebuah soal",
       "examination.compute_cohort_scores": "Meminta skor kohort dihitung ulang",
       "organization.create": "Membuat organisasi",
       "organization.rename": "Mengganti nama organisasi",
@@ -329,7 +333,7 @@ export const INDONESIAN: typeof ENGLISH = {
     retention: "Lama ujian disimpan setelah ditutup, dalam hari",
     retentionDescription:
       "Dari 30 sampai 3.650. Tidak ada yang dihapus sebelum 7 hari sejak Anda menyimpan.",
-    retentionRule: "Masukkan jumlah hari, dari 30 sampai 3.650.",
+    retentionRule: "Isi jumlah hari, dari 30 sampai 3.650.",
     turnOn: "Hapus setelah sekian hari",
     turnOff: "Simpan semua ujian",
     turnedOff: "Ujian yang sudah ditutup tetap disimpan.",
@@ -346,7 +350,7 @@ export const INDONESIAN: typeof ENGLISH = {
     retention: "Lama setiap foto disimpan, dalam hari",
     retentionDescription:
       "Dari 1 sampai 1.095, dihitung sejak ujian terakhir pesertanya ditutup.",
-    retentionRule: "Masukkan jumlah hari, dari 1 sampai 1.095.",
+    retentionRule: "Isi jumlah hari, dari 1 sampai 1.095.",
     turnOn: "Simpan foto",
     turnOff: "Berhenti menyimpan foto",
     turnOffTitle: "Berhenti menyimpan foto peserta?",

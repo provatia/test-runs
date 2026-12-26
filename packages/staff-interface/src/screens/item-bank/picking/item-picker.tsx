@@ -4,14 +4,19 @@
  * previewed over the screen, which stays as it is, and added by a button of
  * its own or all of those shown at once.
  */
-import type { ListedContent } from "@provatia/platform-client";
+import type {
+  ContentDescription,
+  ListedContent,
+} from "@provatia/platform-client";
 import { type ReactNode, useCallback, useState } from "react";
 
+import { useLoaded } from "../../../api/loading.ts";
 import { Button, Modal } from "../../../components/index.ts";
 import { ItemSearch } from "../../../lists/item-search.tsx";
 import { itemBankStrings } from "../../../locales/part-strings.ts";
 import { part, Parts } from "../../../navigation/parts.tsx";
 import { useStableCallback } from "../../../stable-callback.ts";
+import { hush } from "../../../toast.tsx";
 
 /** The preview, which loads the player. */
 const Preview = part(async () => (await import("../preview.tsx")).Preview);
@@ -28,6 +33,7 @@ export interface Taking {
 export function ItemPicker({
   label,
   level,
+  taken,
   takingOf,
   mostTogether = Number.POSITIVE_INFINITY,
   onAdd,
@@ -40,6 +46,8 @@ export function ItemPicker({
    * is its accessible name alone.
    */
   readonly level?: 2 | 3 | 4 | 5;
+  /** The identifiers of the items and the question sets the test holds. */
+  readonly taken: ReadonlySet<string>;
   /** Of an item found; another function shows every row again. */
   readonly takingOf: (item: ListedContent) => Taking;
   /** How many items there is room for, more than which are not added at once. */
@@ -49,22 +57,30 @@ export function ItemPicker({
   readonly onRemove?: (item: ListedContent) => void;
 }): ReactNode {
   const { assembly: words, itemBank } = itemBankStrings.useStrings();
-  const [said, setSaid] = useState("");
+  const [added, setAdded] = useState<readonly ListedContent[]>([]);
   const [previewed, setPreviewed] = useState<ListedContent>();
   const close = () => setPreviewed(undefined);
+  const described = useLoaded<ContentDescription>(
+    previewed &&
+      `/v1/content/${previewed.id}/versions/${String(previewed.version)}/description`,
+    { isAside: true },
+  );
   const Heading = level && (`h${String(level)}` as "h2" | "h3" | "h4" | "h5");
   const add = useStableCallback((items: readonly ListedContent[]) => {
     onAdd(items);
-    setSaid(
-      items.length === 1
-        ? words.added(items[0]?.title ?? "")
-        : words.addedTogether(items.length),
-    );
+    setAdded(items);
+    // An offer to put back what was removed before would put it in twice.
+    hush();
   });
-  const remove = useStableCallback((item: ListedContent) => {
-    onRemove?.(item);
-    setSaid(words.removed(item.title));
-  });
+  const remove = useStableCallback((item: ListedContent) => onRemove?.(item));
+  const [first] = added;
+  // What was removed since is said by what removed it.
+  const said =
+    first === undefined || added.some(({ id }) => !taken.has(id))
+      ? ""
+      : added.length === 1
+        ? words.added(first.title)
+        : words.addedTogether(added.length);
   const saidOf = useCallback(
     (item: ListedContent) => takingOf(item).said,
     [takingOf],
@@ -134,6 +150,10 @@ export function ItemPicker({
             <Parts>
               <Preview
                 content={{ item: previewed.id, version: previewed.version }}
+                declaresContext={
+                  !described.isEarlier &&
+                  described.value?.declares_context === true
+                }
               />
             </Parts>
           </div>

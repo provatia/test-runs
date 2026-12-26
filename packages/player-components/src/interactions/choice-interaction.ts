@@ -252,14 +252,25 @@ class ProvatiaChoiceInteraction extends InteractionElement {
         color: var(--provatia-semantic-color-text-disabled);
         cursor: not-allowed;
       }
-      /* The system's colours replace every other, and leave out shadows. */
+      /* The system's colours replace every other, and leave out shadows. An
+         edge marks what is selected, and no background: behind a text whose
+         colour is forced, Chromium paints the page's, and unforced the text
+         could have a colour of the author's. */
       @media (forced-colors: active) {
         .choice:has(input[aria-disabled="true"]) {
           color: GrayText;
         }
         .choice:has(input:checked) {
-          background: SelectedItem;
-          color: SelectedItemText;
+          position: relative;
+        }
+        .choice:has(input:checked)::after {
+          position: absolute;
+          inset: 0;
+          border: calc(2 * var(--provatia-semantic-size-border-selected)) solid
+            SelectedItem;
+          border-radius: inherit;
+          content: "";
+          pointer-events: none;
         }
       }
       .choice-label {

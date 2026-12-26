@@ -10,7 +10,7 @@ use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use provatia_api::QtiValue;
-use provatia_qti::{AssessmentItem, Identifier, Single, VariableValue};
+use provatia_qti::{AssessmentItem, Identifier, OutcomeDeclaration, Single, VariableValue};
 use provatia_qti_runtime::{ItemContent, ItemSession};
 use serde::Serialize;
 use serde_json::Value;
@@ -23,6 +23,7 @@ use super::not_found;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
 use crate::content::SCORE;
 use crate::content::cache::ContentCache;
+use crate::content::cached_test::CachedTest;
 use crate::id::{AttemptId, ItemId};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
@@ -61,17 +62,18 @@ struct Answer {
     /// opened, that would have.
     #[schema(minimum = 1)]
     version: i32,
-    /// Whether the candidate opened it. The result lists an item opened, and
-    /// no other.
+    /// Whether the candidate opened it: the result lists an item opened among
+    /// its `items`, and any other among its `unopened_items`.
     opened: bool,
     /// The greatest value that version declares its `SCORE` normally takes,
-    /// where it does.
+    /// where it does, or the points of the item, where it is annulled.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     maximum_score: Option<f64>,
     /// Whether the answer is right: the item's `SCORE` is `maximum_score` or,
     /// where the item declares none, its responses match the correct ones.
-    /// Absent for an item without a correct response.
+    /// Absent for an item without a correct response, for one annulled, and
+    /// while its `SCORE` is awaited.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     correct: Option<bool>,
@@ -138,16 +140,17 @@ pub(crate) async fn get(
     Ok(Json(AttemptAnswers {
         answers: given
             .into_iter()
-            .map(|(index, numbers)| Answer::of(&attempt, index, numbers.as_ref()))
+            .map(|(index, numbers)| Answer::of(&attempt, &delivered, index, numbers.as_ref()))
             .collect::<Result<_, _>>()?,
     }))
 }
 
 impl Answer {
     /// The answer to the item at `index` of `attempt`, whose questions have
-    /// `numbers`.
+    /// `numbers` and whose candidate was given `delivered`.
     fn of(
         attempt: &AttemptSession,
+        delivered: &CachedTest,
         index: usize,
         numbers: Option<&RangeInclusive<usize>>,
     ) -> Result<Self, ApiError> {
@@ -155,7 +158,9 @@ impl Answer {
         let (content, session) = attempt.item(&planned.key)?;
         let opened = attempt.was_presented(index);
         let shown = opened.then_some(&*session);
+        let presented = shown.zip(delivered.item(&planned.key.reference));
         let score = Score::of(content.item(), &session);
+        let judged = !content.is_annulled();
         Ok(Self {
             key: planned.key.to_string(),
             number: numbers.map(|numbers| *numbers.start()),
@@ -164,10 +169,13 @@ impl Answer {
             item: planned.item,
             version: attempt.scored_version(planned),
             opened,
-            maximum_score: score.maximum,
-            correct: is_correct(content, &session, &score),
-            chosen_labels: shown.and_then(|session| session.chosen_labels(content)),
-            correct_labels: shown.and_then(|session| session.correct_labels(content)),
+            maximum_score: if judged { score.maximum } else { score.value },
+            correct: judged
+                .then(|| is_correct(content, &session, &score))
+                .flatten(),
+            chosen_labels: presented.and_then(|(session, item)| session.chosen_labels(item)),
+            correct_labels: presented
+                .and_then(|(session, item)| session.correct_labels(content, item)),
             correct_responses: shown
                 .and_then(|session| recorded::correct_responses(content, session)),
         })
@@ -183,8 +191,7 @@ struct Score {
 impl Score {
     /// That of `item` in `session`.
     fn of(item: &AssessmentItem, session: &ItemSession) -> Self {
-        let mut outcomes = item.outcome_declarations.iter();
-        let declared = outcomes.find(|outcome| outcome.identifier.as_str() == SCORE);
+        let declared = declared_score(item);
         Self {
             value: declared
                 .and_then(|score| session.variable(&score.identifier))
@@ -194,18 +201,32 @@ impl Score {
                     VariableValue::Single(Single::Integer(score)) => Some(score as f64),
                     _ => None,
                 }),
-            maximum: declared
-                .and_then(|score| score.normal_maximum.as_ref())
-                .map(|maximum| *maximum.value()),
+            maximum: maximum_score(item),
         }
     }
 }
 
+/// The declaration of the `SCORE` of `item`, where it has one.
+fn declared_score(item: &AssessmentItem) -> Option<&OutcomeDeclaration> {
+    let mut outcomes = item.outcome_declarations.iter();
+    outcomes.find(|outcome| outcome.identifier.as_str() == SCORE)
+}
+
+/// The greatest `SCORE` that `item` declares, where it declares one.
+pub(in crate::attempts) fn maximum_score(item: &AssessmentItem) -> Option<f64> {
+    let maximum = declared_score(item)?.normal_maximum.as_ref()?;
+    Some(*maximum.value())
+}
+
 /// Whether the answer `session` holds to `content` is right, where it has a
-/// correct response: that its `score` is the greatest says so also of another
-/// spelling the item takes, and a response is compared only where the item
-/// declares no greatest.
+/// correct response and its `score` is not awaited: that the score is the
+/// greatest says so also of another spelling the item takes, and a response is
+/// compared only where the item declares no greatest.
 fn is_correct(content: &ItemContent, session: &ItemSession, score: &Score) -> Option<bool> {
+    let mut awaited = session.unsettled_outcomes(content).into_iter();
+    if awaited.any(|outcome| outcome.as_str() == SCORE) {
+        return None;
+    }
     let solution = session.solution(content)?;
     let mut correct = solution
         .iter()

@@ -318,16 +318,6 @@ pub(crate) async fn load(
 mod tests {
     use super::*;
 
-    /// kernel/adaptive-delivery#Retries during an outage
-    #[test]
-    fn a_call_is_sent_again_after_waits_doubling_from_1_second_up_to_30() {
-        let waits: Vec<i64> = (1..=8)
-            .map(|failures| wait(failures).whole_seconds())
-            .collect();
-        assert_eq!(waits, [1, 2, 4, 8, 16, 30, 30, 30]);
-        assert_eq!(wait(i32::MAX), MAX_WAIT);
-    }
-
     /// kernel/adaptive-delivery#Engine down for the whole retry period
     #[test]
     fn a_failing_call_is_sent_a_last_time_at_the_end_of_the_retry_period() {

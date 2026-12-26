@@ -57,6 +57,7 @@ export const ENGLISH = {
     reachesExaminations: (version: number) =>
       `The answers of everyone who has started are scored by version ${String(version)}. Whoever has not started gets version ${String(version)}.`,
     byAdministrator: "An administrator does this.",
+    withoutRightAnswer: "If no answer is right, everyone can get its points.",
     rescore: "Rescore",
     useVersion: (version: number) => `Use version ${String(version)}`,
     opens: (moment: string) => `Opens ${moment}`,
@@ -69,6 +70,43 @@ export const ENGLISH = {
         : count === 1
           ? "1 has started"
           : `${shown(count)} have started`,
+    annulled: "Annulled: everyone got its points",
+    annul: "Give everyone its points",
+    annulOf: (title: string) => `Give everyone its points in ${title}`,
+    annulment: {
+      title: (title: string, points?: number) =>
+        `Give everyone ${points === undefined ? "its points" : counted(points, "point")} in ${title}?`,
+      reaches:
+        "Everyone who got this question gets its points, whatever they answered.",
+      released:
+        "The results are released, so they see their new score at once.",
+      stillWriting: (count: number) =>
+        `${count === 1 ? "1 is" : `${shown(count)} are`} still writing, and will have them once done.`,
+      keepsQuestion: "Nothing of the question changes, only its points.",
+      reason: "Reason",
+      reasonDescription:
+        "Such as \u201cB and C are both right\u201d. Staff read it with each result.",
+      give: (count: number, points?: number) =>
+        `Give ${points === undefined ? "its points" : counted(points, "point")} to ${counted(count, "person", "people")}`,
+      done: (title: string) =>
+        `Everyone who got this question in ${title} gets its points.`,
+      doneBefore: (title: string) =>
+        `Everyone who got this question in ${title} was given its points already.`,
+      rules: { "/reason": "Enter a reason of 1 to 500 characters." },
+      refusals: {
+        marked: {
+          title: "A marker gives the points of this question",
+          remedy: "Correct each mark in the results.",
+        },
+        no_highest_score: {
+          title: "This question does not say how many points it is worth",
+          remedy:
+            "Change it so that it does, and rescore the examination with that version. Then everyone can get its points.",
+        },
+      },
+      toResults: "Open the results",
+      close: "Close",
+    },
   },
   notChanged: {
     reasons: {
@@ -126,7 +164,7 @@ export const ENGLISH = {
         : `${counted(count, "question")} chosen`,
     exportSome: "Export some questions",
     exportChosen: "Export those chosen",
-    rules: { "/items": "Choose 100 questions at most." },
+    rules: { "/items": "Choose 1,000 questions at most." },
     fileDescription: "A QTI 3 package: a ZIP file of at most 128 MiB.",
     importing:
       "Importing. A large package takes some minutes: keep this page open.",
@@ -189,14 +227,6 @@ export const ENGLISH = {
       "qti-ordering": "The order of a section's questions",
       "qti-selection": "The choice of a section's questions",
     },
-    misfitRules:
-      "These rules never give their variable a value. Convert the value to the type the variable declares, or declare the variable as the value's type:",
-    misfitRule: (
-      variable: string,
-      declared: string,
-      given: string,
-      place: string,
-    ) => `${variable}, declared ${declared}, is given ${given} ${place}.`,
     outcomes: "Scores",
     outcome: "Score",
     minimum: "Lowest",
@@ -216,7 +246,12 @@ export const ENGLISH = {
         ? "It is gone for good. Export it first if you may need it again."
         : `All ${String(versions)} versions are gone for good. Export them first if you may need them again.`,
     isDeleted: (title: string) => `${title} is deleted.`,
+    deletedAfterPreview:
+      "It is being deleted. Someone was previewing it, and that preview is ending first.",
+    keptByPreview:
+      "It is not deleted yet, because a preview of it is still ending. Delete it again in a minute.",
     usedByExaminations: "Examinations that use it",
+    usedByNoneNow: "None any more.",
     usedByTests: "Tests that use it",
     usedByDeliveries: "Deliveries of other programs that use it",
     preview: "Preview",
@@ -225,6 +260,7 @@ export const ENGLISH = {
       "This is what a candidate sees. Nothing you answer is kept.",
     previewStarting: "Starting.",
     previewCompleted: "You have reached the end.",
+    previewDeleted: "This preview has ended, because this is being deleted.",
     previewAgain: "Start again",
     previewOptions: "Set the context",
     previewStart: "Start",
@@ -368,9 +404,10 @@ export const ENGLISH = {
         points: "score in points",
       },
       scoresOf: {
-        total: "",
+        total: "candidates see the total",
         section: "candidates see the score of each section",
         topic: "candidates see the score of each topic",
+        passed: "candidates see only whether they passed",
       },
       passScore: (score: string) => `pass mark ${score}`,
       explained: "explanation after each question",
@@ -409,14 +446,16 @@ export const ENGLISH = {
     sectionPassScoreDescription:
       "Who has fewer does not pass the test. Leave it empty for none of its own.",
     passLabel: "How candidates read that they passed",
-    passLabelDescription: "It stands before Yes or No in their result.",
+    passLabelDescription:
+      "It stands before Yes or No in their result. Left empty, they read “Passed” in their own language.",
     /** What a new test calls each until its author changes it. */
-    proposed: { total: "Total", passed: "Passed", withoutTopic: "Other" },
+    proposed: { total: "Total", withoutTopic: "Other" },
     scoresShown: "Scores candidates see",
     scoresOf: {
       total: "The total",
       section: "The total and each section",
       topic: "The total and each topic",
+      passed: "Only whether they passed",
     },
     noTopics: "No question here has a topic yet.",
     ofTopic: (topic: string, count: number) =>
@@ -444,6 +483,8 @@ export const ENGLISH = {
     itemSettings: "Settings of the questions",
     testSettings: "Settings of the test",
     itemsOf: (section: string) => `Questions of ${section}`,
+    /** What a question is called that the item bank has no more. */
+    deletedItem: "Deleted question",
     noItems: "No question yet.",
     itemsHeld: (count: number, points: number | undefined) =>
       points === undefined
@@ -486,6 +527,7 @@ export const ENGLISH = {
     submitNew: "Create the test",
     submitRevision: (version: number) => `Save version ${String(version)}`,
     sending: "Saving.",
+    saved: "The test is saved.",
     savedAfter: (version: number) =>
       `Yours is version ${String(version)}: another was saved while you worked. Both are kept.`,
     rules: {
@@ -501,7 +543,7 @@ export const ENGLISH = {
           "Enter the points as a number with at most 2 decimals, and no more than the test has, or leave it empty.",
         "/score_scale":
           "Some candidates could get only questions that give no points. Choose Points, or add questions that give some.",
-        "/pass_label": "Enter 1 to 100 characters.",
+        "/pass_label": "Enter at most 100 characters.",
         "/scores_shown":
           "Candidates read at most 20 scores. Choose the total alone, or have fewer sections or topics.",
         "/scores_shown/without_topic_label":

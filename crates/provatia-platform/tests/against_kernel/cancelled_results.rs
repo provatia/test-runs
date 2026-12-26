@@ -5,13 +5,17 @@
 use std::time::Duration;
 
 use provatia_kernel_client::ReviewPolicy;
+use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
-use provatia_platform::results::choices;
+use provatia_platform::results::releases;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::SendChecked;
-use crate::support::{Published, access_codes, end, open_window, publish, taken_attempt, within};
+use crate::support::{
+    Published, Unserved, access_codes, end, hold_next_page, open_window, publish, taken_attempt,
+    within, work_done,
+};
 
 /// The members of an examination open now whose candidates read `SCORE`,
 /// may cancel it, and are ranked by it, and whose results are released as
@@ -134,7 +138,7 @@ async fn exported(published: &Published, session: &str) -> Vec<[String; 2]> {
 /// Releases what the close of `published` kept, as the queue's worker does
 /// within 15 seconds, which no test may wait for.
 async fn release_at_close(published: &Published) {
-    choices::release_at_close(&published.tenant().await)
+    releases::release_due(&published.tenant().await)
         .await
         .expect("the results kept are released");
 }
@@ -323,6 +327,7 @@ async fn a_result_not_chosen_by_the_close_is_kept_and_released_by_staff_with_tho
             "released": 0,
             "results": 2,
             "not_rescored": 0,
+            "least_right": [],
         })
     );
     let every: Vec<_> = published.codes.iter().map(|(entry, _)| *entry).collect();
@@ -388,6 +393,81 @@ async fn a_result_not_chosen_is_released_at_the_close_where_results_are_released
         (status, &refused["code"]),
         (StatusCode::CONFLICT, &json!("choice_closed"))
     );
+}
+
+/// The follower reads that the close ended the attempts only once the queue has
+/// released what the close kept.
+///
+/// platform/results-release#Attempts ended by the close
+#[tokio::test]
+async fn the_results_of_attempts_that_the_close_ends_are_released_however_late_they_are_followed() {
+    let mut members = cancelling("at_completion");
+    members["admitted_by"] = json!("automatic");
+    let proxy = RecordingProxy::start().await;
+    let instance = Unserved::new(proxy.url().as_str()).await;
+    let content = (&provatia_service_testing::content::files()[..], 2);
+    let published = Published::as_staff(instance, content, &members, &[Role::Administrator]).await;
+    let [writing, ended] = [0, 1].map(|entry| published.codes[entry].0);
+    let writing = published.enter(writing).await;
+    taken_attempt(&published, &writing).await;
+    let ended = published.enter(ended).await;
+    let (token, attempt) = taken_attempt(&published, &ended).await;
+    let page = hold_next_page(&proxy).await;
+    // An event ends the read at work, so that the next is held.
+    end(&token, &attempt).await;
+    page.arrived().await;
+
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    work_done(&published.instance, "releases").await;
+    page.release();
+
+    for token in [&writing, &ended] {
+        within(Duration::from_secs(30), || async {
+            followed(&published, token).await["results_readable"] == true
+        })
+        .await;
+    }
+}
+
+/// platform/results-release#Entry reinstated after the close
+/// platform/results-release#Release at completion
+#[tokio::test]
+async fn an_entry_withdrawn_while_its_candidate_had_not_chosen_is_released_once_it_is_reinstated() {
+    let published = planets(1, "at_completion").await;
+    ended(&published, 0).await;
+    let entry = published.entry();
+    let act = async |action: &str| {
+        let path = format!("/v1/examinations/{}/{action}", published.examination);
+        let acted = published
+            .instance
+            .post(
+                &path,
+                &published.session,
+                &json!({ "reason": "Another person" }),
+            )
+            .await;
+        assert_eq!(acted.status(), StatusCode::OK, "{}", acted.text());
+    };
+    act(&format!("entries/{entry}/withdrawal")).await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+    work_done(&published.instance, "releases").await;
+    assert_eq!(released(&published).await, 0);
+
+    act(&format!("entries/{entry}/reinstatement")).await;
+
+    let (_, token) = published.entered(entry).await;
+    within(Duration::from_secs(60), || async {
+        followed(&published, &token).await["results_readable"] == true
+    })
+    .await;
+}
+
+/// How many entries of `published` are released.
+async fn released(published: &Published) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM entries WHERE released_at IS NOT NULL")
+        .fetch_one(&published.instance.database.pool)
+        .await
+        .expect("the entries")
 }
 
 /// An examination whose delivery another client of the tenant deleted, for

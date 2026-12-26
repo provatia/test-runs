@@ -38,9 +38,9 @@ const MAX_SCALE_CHARACTERS = 36;
  * request. The value chosen is shown over a horizontal range and beside a
  * vertical one, in a place that no value moves; until there is one, the
  * locale's `answer.none` is shown there and announced, while the range shows
- * the lower bound, and a press of a key that moves the range, or a
- * release of the pointer on it, chooses the value it shows, for which the
- * browser fires no `change` at the lower bound. The range is named by the
+ * the lower bound, and a press of a key that moves the range, or of the
+ * pointer on it, chooses the value it shows, for which the browser fires no
+ * `change` at the lower bound. The range is named by the
  * prompt, or else by the locale's `answer.label`, and carries the ARIA
  * attributes the interaction declares, but its role, each ID reference as
  * the element it names.
@@ -54,6 +54,8 @@ class ProvatiaSliderInteraction extends FieldInteraction {
       }
       .range {
         display: grid;
+        background: var(--provatia-semantic-color-surface-default);
+        color: var(--provatia-semantic-color-text-default);
       }
       input {
         inline-size: 100%;
@@ -121,6 +123,10 @@ class ProvatiaSliderInteraction extends FieldInteraction {
         justify-content: start;
         align-items: center;
         block-size: calc(6 * var(--provatia-semantic-size-target));
+        /* The labels of the ends reach past the range, and its background
+           with them. */
+        margin-block: calc(-1 * var(--provatia-semantic-space-gap-small));
+        padding-block: var(--provatia-semantic-space-gap-small);
       }
       [data-orientation="vertical"] > input {
         width: var(--provatia-semantic-size-target);
@@ -157,6 +163,8 @@ class ProvatiaSliderInteraction extends FieldInteraction {
 
   /** The value the thumb passes, while the candidate moves it. */
   #passed: number | undefined;
+  /** The pointer that went down on the range, until it comes up. */
+  #pointer: number | undefined;
 
   /** Whether the response is a float, against an integer. */
   get #isFloat(): boolean {
@@ -371,8 +379,14 @@ class ProvatiaSliderInteraction extends FieldInteraction {
               this.#choose(input);
             }
           }}
-          @pointerup=${(event: PointerEvent) => {
-            this.#chooseShown(event.currentTarget as HTMLInputElement);
+          @pointerdown=${({ pointerId }: PointerEvent) => {
+            this.#pointer = pointerId;
+          }}
+          @pointerup=${({ currentTarget, pointerId }: PointerEvent) => {
+            if (pointerId === this.#pointer) {
+              this.#chooseShown(currentTarget as HTMLInputElement);
+            }
+            this.#pointer = undefined;
           }}
           @keyup=${(event: KeyboardEvent) => {
             if (RANGE_KEYS.has(event.key)) {

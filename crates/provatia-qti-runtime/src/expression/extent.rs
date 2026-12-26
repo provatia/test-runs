@@ -32,6 +32,10 @@ impl Extent {
         items: u64,
         bounded: &impl Fn(&Identifier) -> bool,
     ) -> Option<Self> {
+        let (read, operands) = expression.inputs();
+        if !read.into_iter().all(bounded) {
+            return None;
+        }
         let values = match expression {
             Expression::RandomInteger(_)
             | Expression::RandomFloat(_)
@@ -47,14 +51,10 @@ impl Extent {
                 let units = work::units(&VariableValue::Single(single.clone()));
                 u64::try_from(units).ok()?.saturating_add(1)
             }
-            Expression::Variable(identifier)
-            | Expression::WeightedVariable(identifier, _)
-            | Expression::Correct(identifier)
-            | Expression::Default(identifier) => {
-                if !bounded(identifier) {
-                    return None;
-                }
-                1
+            Expression::Correct(identifier) | Expression::Default(identifier)
+                if !bounded(identifier) =>
+            {
+                return None;
             }
             Expression::Items(ItemSubsetExpression::Values {
                 base_type: Some(base_type),
@@ -65,7 +65,7 @@ impl Extent {
             ) => items,
             _ => 1,
         };
-        expression.operands().iter().try_fold(
+        operands.iter().try_fold(
             Self {
                 expressions: 1,
                 values,

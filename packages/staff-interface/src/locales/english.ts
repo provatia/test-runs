@@ -109,6 +109,12 @@ export const ENGLISH = {
   tooManyRequests:
     "Too many requests come from this network. Try again in a minute.",
   fileChanged: "The file has changed since you chose it. Choose it again.",
+  /**
+   * What a field says that keeps what was entered over what has been changed
+   * since, to `now` where that can be said.
+   */
+  changedMeanwhile: (now?: string) =>
+    `This was ${now === undefined ? "changed" : now === "" ? "emptied" : `changed to “${now}”`} after you opened it. Saving puts yours in its place.`,
   /** What each problem of the API means to who meets it. */
   problems: {
     administrator_required:
@@ -172,7 +178,7 @@ export const ENGLISH = {
     password_too_common:
       "This password is easily guessed: many people use it, or it is made of your name, your email address, your organisation’s name, or Provatia. Choose another.",
     precondition_failed:
-      "This was changed after you opened it, so yours was not saved. It is shown now as it is: check it, and save again.",
+      "This was changed after you opened it, so yours was not saved. The screen shows it as it is now, and keeps what you entered: check it, and save again.",
     precondition_required:
       "This was sent without what it changes as you saw it. Reload the page, and do it again.",
     qti_identifier_in_use:
@@ -189,8 +195,7 @@ export const ENGLISH = {
     response_not_reserved:
       "This response is no longer with you, so your mark was not recorded.",
     response_not_settled:
-      "This response is not marked yet, so its score cannot be corrected.",
-    response_scored: "This response has a score already.",
+      "This response is not marked yet, or its score is still being stored, so its score cannot be corrected.",
     result_not_final:
       "One of those chosen is not final any more, so none was released. Look at the list again.",
     results_released:

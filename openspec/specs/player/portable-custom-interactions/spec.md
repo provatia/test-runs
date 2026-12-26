@@ -57,6 +57,17 @@ The player SHALL show a portable custom interaction as high as its content is, a
 - **WHEN** a portable custom interaction gives its content a height of `80vh` on a page whose viewport is 800 CSS pixels high
 - **THEN** the player shows it 640 CSS pixels high, and it stays so high
 
+### Requirement: Language of the interaction
+The document of a portable custom interaction SHALL have the language and the direction of the text around it, whether an element around the interaction, the item, or the page states them.
+
+#### Scenario: Language that the item alone states
+- **WHEN** an item declares `xml:lang="ar"`, its body `dir="rtl"`, and the portable custom interaction in it neither
+- **THEN** a screen reader reads the interaction in an Arabic voice, and its text runs from right to left
+
+#### Scenario: Fonts of the languages in an interaction
+- **WHEN** the markup of a portable custom interaction in an Arabic item holds a paragraph that declares `xml:lang="ja"`
+- **THEN** the interaction's text has the font family and the line height of the Arabic tokens, and the paragraph the family of the Japanese one
+
 ### Requirement: Interaction constructed again after a markup change
 The player SHALL construct a portable custom interaction again, with its last reported state, when the interaction markup it was given changes after response processing.
 

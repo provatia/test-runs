@@ -1,32 +1,127 @@
-//! A formula of MathML as people type it on one line, such as `1/2`, `x^2`,
-//! or `√(a+b)`, in the title of the question that holds it. The staff interface
-//! writes it so as well, and `tests/formulas.json` holds both to one form.
+//! A formula of MathML as people write it on one line, such as `1/2`, `x²`, or
+//! `√(a+b)`, and a script of HTML, in the title of the question that holds
+//! them. The staff interface writes them so as well, and `tests/formulas.json`
+//! holds both to one form.
+
+use Script::{Above, Below};
 
 use super::tree::Element;
 
 /// The elements that only hold others side by side.
 const ROWS: [&str; 3] = ["mrow", "mstyle", "mpadded"];
 
-/// The elements that write one thing above or below another.
-const SCRIPTS: [&str; 6] = ["msub", "msup", "msubsup", "munder", "mover", "munderover"];
+/// The elements that write an accent over a letter, or limits at a sign.
+const ACCENTED: [&str; 3] = ["munder", "mover", "munderover"];
 
-/// `formula`, a `math` element or a part of one, on one line, without what
-/// annotates it.
+/// The elements that write one thing above or below another.
+const SCRIPTS: [&str; 7] = [
+    "msub",
+    "msup",
+    "msubsup",
+    "munder",
+    "mover",
+    "munderover",
+    "mmultiscripts",
+];
+
+/// What is written above the line, or below it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Script {
+    /// A power, or another superscript.
+    Above,
+    /// An index, or another subscript.
+    Below,
+}
+
+impl Script {
+    /// The sign before a script that Unicode has no characters for, what it
+    /// has some for, and those that it names superscripts or subscripts, in the
+    /// same order. The other letters that it raises are those of phonetic
+    /// alphabets.
+    fn written(self) -> (char, &'static str, &'static str) {
+        match self {
+            Self::Above => ('^', "0123456789+−=()in", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿ"),
+            Self::Below => (
+                '_',
+                "0123456789+−=()aehijklmnoprstuvxβγρφχ",
+                "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓᵦᵧᵨᵩᵪ",
+            ),
+        }
+    }
+
+    /// `text`, such a script, after the character `before`: in the characters
+    /// that Unicode has for scripts where they write all of it, and otherwise
+    /// after a sign, in brackets where it is more than one character. The end of
+    /// an ordinal or an abbreviation keeps its letters, and a mark that is
+    /// neither a letter nor a number, such as that of a degree, stands alone.
+    pub(super) fn on_one_line(self, text: &str, before: Option<char>) -> String {
+        let text = text.trim();
+        if self == Self::Above && before.is_some_and(|before| ends_a_word(before, text)) {
+            return text.to_owned();
+        }
+        let (sign, of, written) = self.written();
+        let in_unicode = |character: char| {
+            let character = if matches!(character, '-' | '–') {
+                '−'
+            } else {
+                character
+            };
+            let place = of.chars().position(|each| each == character)?;
+            written.chars().nth(place)
+        };
+        if let Some(script) = text.chars().map(in_unicode).collect() {
+            script
+        } else if text.contains(char::is_alphanumeric) {
+            format!("{sign}{}", in_brackets(text))
+        } else {
+            text.to_owned()
+        }
+    }
+}
+
+/// Whether `text`, raised after `before`, is the end of an ordinal, as of 1st,
+/// nth, or 2e, or of an abbreviation, as of Mlle or no.
+fn ends_a_word(before: char, text: &str) -> bool {
+    let ends_an_ordinal = match text {
+        "st" | "nd" | "rd" | "th" => before.is_alphanumeric(),
+        "er" | "re" | "e" => before.is_ascii_digit(),
+        "o" => before.is_ascii_digit() || matches!(before, 'N' | 'n'),
+        _ => false,
+    };
+    ends_an_ordinal
+        || (before.is_uppercase()
+            && text.chars().count() > 1
+            && text.chars().all(char::is_lowercase))
+}
+
+/// `formula`, a `math` element or a part of one, on one line.
 pub(super) fn on_one_line(formula: &Element) -> String {
     let parts: Vec<_> = formula.elements().collect();
     match (formula.name.as_str(), parts.as_slice()) {
-        ("annotation" | "annotation-xml", _) => String::new(),
+        // What annotates a formula, and what only leaves its own room free.
+        ("annotation" | "annotation-xml" | "mphantom", _) => String::new(),
         ("mspace", _) => " ".to_owned(),
         ("mtable", rows) => joined(rows, "; "),
         ("mtr", cells) => joined(cells, " "),
-        ("mfenced", held) => format!("({})", joined(held, ",")),
-        ("msqrt", root) => format!("√{}", as_one(root)),
-        ("mroot", [root, index]) => format!("{}^(1/{})", as_one(&[root]), as_one(&[index])),
+        ("mfenced", held) => fenced(formula, held),
+        ("msqrt", root) => format!("√{}", as_base(root)),
+        ("mroot", [root, index]) => format!("{}^(1/{})", as_base(&[root]), as_one(&[index])),
+        // Without its line, two rows, as those of a binomial coefficient.
+        ("mfrac", rows) if is_without_line(formula) => joined(rows, "; "),
         ("mfrac", [above, below]) => format!("{}/{}", as_one(&[above]), as_one(&[below])),
-        ("msub" | "munder", [on, below]) => as_one(&[on]) + &script('_', below),
-        ("msup" | "mover", [on, above]) => as_one(&[on]) + &script('^', above),
-        ("msubsup" | "munderover", [on, below, above]) => {
-            as_one(&[on]) + &script('_', below) + &script('^', above)
+        ("msub" | "munder", [on, scripts @ ..]) => with_scripts(formula, on, scripts, &[Below]),
+        ("msup" | "mover", [on, scripts @ ..]) => with_scripts(formula, on, scripts, &[Above]),
+        ("msubsup" | "munderover", [on, scripts @ ..]) => {
+            with_scripts(formula, on, scripts, &[Below, Above])
+        }
+        ("mmultiscripts", [on, scripts @ ..]) => {
+            // Those of its second half stand before the base, as the numbers of
+            // an isotope.
+            let mut halves = scripts.split(|script| script.name == "mprescripts");
+            let after = halves.next().unwrap_or_default();
+            let before = halves.next().unwrap_or_default();
+            let written = |scripts| written(formula, scripts, &[Below, Above], None);
+            written(before) + &as_base(&[on]) + &written(after)
         }
         // Signs that show nothing stand between a function and what it is of,
         // and between two factors.
@@ -57,8 +152,8 @@ fn flat<'a>(parts: &[&'a Element]) -> Vec<&'a Element> {
 }
 
 /// `parts`, which stand side by side, on one line. What would read as one is
-/// apart: two numbers, a fraction and a letter, and a script and a letter that
-/// follows its own.
+/// apart: two numbers, a fraction or a root and a letter, and a script and a
+/// letter that follows its own.
 fn side_by_side(parts: &[&Element]) -> String {
     let mut line = String::new();
     let mut last = "";
@@ -68,7 +163,7 @@ fn side_by_side(parts: &[&Element]) -> String {
         if let (Some(before), Some(after)) = (line.chars().last(), next.chars().next()) {
             let are_apart = if before.is_numeric() && after.is_numeric() {
                 true
-            } else if [last, name].contains(&"mfrac") {
+            } else if [last, name].contains(&"mfrac") || last == "msqrt" {
                 before.is_alphanumeric() && after.is_alphanumeric()
             } else {
                 SCRIPTS.contains(&last) && before.is_alphabetic() && after.is_alphabetic()
@@ -83,37 +178,98 @@ fn side_by_side(parts: &[&Element]) -> String {
     line
 }
 
-/// `parts` on one line, in brackets where nothing else holds them together.
+/// `parts` on one line, in brackets where nothing else holds them together: more
+/// than one, a fraction, or words.
 fn as_one(parts: &[&Element]) -> String {
     let parts = flat(parts);
     let line = side_by_side(&parts);
     let is_one = match parts.as_slice() {
+        [] => true,
         [one] => one.name != "mfrac" && !line.trim().contains(char::is_whitespace),
-        parts => are_in_brackets(parts),
+        _ => false,
     };
-    if is_one { line } else { format!("({line})") }
+    if is_one { line } else { in_brackets(&line) }
 }
 
-/// Whether the first of `parts` opens a bracket that the last closes.
-fn are_in_brackets(parts: &[&Element]) -> bool {
+/// `parts`, which bear a script or a root, on one line as [`as_one`] writes
+/// them, and in brackets where they are a script, whose own would read as one
+/// with the next.
+fn as_base(parts: &[&Element]) -> String {
+    match flat(parts).as_slice() {
+        [one] if SCRIPTS.contains(&one.name.as_str()) => in_brackets(&on_one_line(one)),
+        parts => as_one(parts),
+    }
+}
+
+/// `line` in brackets, unless it is one character, or stands in some.
+fn in_brackets(line: &str) -> String {
     let mut open = 0;
-    parts.iter().enumerate().all(|(index, part)| {
-        match (part.name.as_str(), part.characters().as_str()) {
-            ("mo", "(") => open += 1,
-            ("mo", ")") => open -= 1,
+    let mut characters = line.chars().peekable();
+    while let Some(character) = characters.next() {
+        match character {
+            '(' => open += 1,
+            ')' => open -= 1,
             _ => {}
         }
-        open > 0 || index + 1 == parts.len()
-    })
+        if open <= 0 && characters.peek().is_some() {
+            return format!("({line})");
+        }
+    }
+    line.to_owned()
 }
 
-/// `script` after `sign`, or alone where it is a sign itself, such as that of
-/// a degree or the arrow of a vector.
-fn script(sign: char, script: &Element) -> String {
-    let line = as_one(&[script]);
-    if script.name == "mo" {
-        line
-    } else {
-        format!("{sign}{line}")
+/// `on` with the `scripts` that `formula` writes on it, in turn of the `kinds`.
+fn with_scripts(formula: &Element, on: &Element, scripts: &[&Element], kinds: &[Script]) -> String {
+    let base = as_base(&[on]);
+    let before = base.chars().last();
+    base + &written(formula, scripts, kinds, before)
+}
+
+/// The `scripts` of `formula` after the character `before`, in turn of the
+/// `kinds`.
+fn written(
+    formula: &Element,
+    scripts: &[&Element],
+    kinds: &[Script],
+    before: Option<char>,
+) -> String {
+    let scripts = scripts.iter().zip(kinds.iter().cycle());
+    scripts
+        .map(|(script, kind)| {
+            let line = on_one_line(script);
+            // The accent over a letter is no script, and an ordinal is written
+            // in words.
+            if script.name == "mo" && ACCENTED.contains(&formula.name.as_str()) {
+                line
+            } else {
+                kind.on_one_line(&line, before.filter(|_| script.name == "mtext"))
+            }
+        })
+        .collect()
+}
+
+/// What the `mfenced` `formula` holds, between its fences and with its
+/// separators, as MathML 3, section 3.3.8, expands it.
+fn fenced(formula: &Element, held: &[&Element]) -> String {
+    let attribute = |name, default| formula.attribute(name).unwrap_or(default);
+    let separators = attribute("separators", ",");
+    let separators: Vec<_> = separators
+        .chars()
+        .filter(|sign| !sign.is_whitespace())
+        .collect();
+    let mut line = attribute("open", "(").to_owned();
+    for (index, part) in held.iter().enumerate() {
+        if index > 0 {
+            line.extend(separators.get(index - 1).or(separators.last()));
+        }
+        line.push_str(&on_one_line(part));
     }
+    line + attribute("close", ")")
+}
+
+/// Whether the `mfrac` `formula` has no line between its two parts.
+fn is_without_line(formula: &Element) -> bool {
+    formula.attribute("linethickness").is_some_and(|thickness| {
+        thickness.starts_with('0') && !thickness.contains(|digit| matches!(digit, '1'..='9'))
+    })
 }

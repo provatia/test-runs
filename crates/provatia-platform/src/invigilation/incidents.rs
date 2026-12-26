@@ -15,7 +15,7 @@ use provatia_kernel_client::AttemptId;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool, QueryBuilder};
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 use utoipa::ToSchema;
 
 use crate::access::Scope;
@@ -24,7 +24,7 @@ use crate::api::change::{Access, Changed, authorized, change_once};
 use crate::api::idempotency::{IdempotencyKey, recorded};
 use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED};
-use crate::database::Database;
+use crate::database::{Database, read_time};
 use crate::examinations::endpoints::found;
 use crate::examinations::entries::endpoints::{lock_entry, readable_records};
 use crate::examinations::entries::{self, EntryQuery};
@@ -115,7 +115,7 @@ macro_rules! columns {
 /// organisation `organization`, which `transaction` acts for, with the
 /// attempt of the entry open when it occurred, and returns the incident. The
 /// time of the request is the database's, by whose clock an attempt is
-/// recorded as open and as completed.
+/// recorded as open and as completed, and no incident occurred after it.
 pub(crate) async fn insert(
     transaction: &mut PgConnection,
     organization: OrganizationId,
@@ -129,10 +129,10 @@ pub(crate) async fn insert(
               recorder_id, occurred_at, recorded_at, examination_id)
          VALUES ($1, $2, $3,
                  (SELECT attempt_id FROM entry_attempts
-                  WHERE entry_id = $3 AND admitted_at <= coalesce($9, now())
-                    AND (completed_at IS NULL OR completed_at >= coalesce($9, now()))
+                  WHERE entry_id = $3 AND admitted_at <= least($9, now())
+                    AND (completed_at IS NULL OR completed_at >= least($9, now()))
                   ORDER BY admitted_at DESC LIMIT 1),
-                 $4, $5, $6, $7, $8, coalesce($9, now()), now(), $10)
+                 $4, $5, $6, $7, $8, least($9, now()), now(), $10)
          RETURNING ",
         columns!()
     ))
@@ -228,6 +228,10 @@ const MAX_TEXT_CHARACTERS: usize = 2_000;
 /// The characters an incident's code holds at most.
 const MAX_CODE_CHARACTERS: usize = 100;
 
+/// How far the clock of a client, such as a proctoring service, may be ahead:
+/// an incident that occurred so much later than its request occurred with it.
+const CLOCK_TOLERANCE: Duration = Duration::minutes(1);
+
 /// A request to record an incident.
 #[derive(Debug, ToSchema)]
 struct RecordIncident {
@@ -235,8 +239,8 @@ struct RecordIncident {
     /// tabs and line breaks.
     #[schema(min_length = 1, max_length = 2000)]
     text: String,
-    /// When it occurred, the time of the request when omitted, and not
-    /// later.
+    /// When it occurred, the time of the request when omitted. A time up to a
+    /// minute later, as by a clock that is ahead, is that of the request.
     #[schema(value_type = String, format = DateTime, required = false, nullable = false)]
     occurred_at: Option<OffsetDateTime>,
     /// How grave it is, from 0 to 1.
@@ -254,7 +258,7 @@ impl RecordIncident {
         let text = members.required("text", |value| member::lines(value, MAX_TEXT_CHARACTERS));
         let occurred_at = members.optional("occurred_at", |value| {
             let occurred_at = member::rfc3339_time(value)?;
-            if occurred_at <= now {
+            if occurred_at <= now + CLOCK_TOLERANCE {
                 Ok(occurred_at)
             } else {
                 Err("must not be later than the request".to_owned())
@@ -297,7 +301,7 @@ fn severity(value: &Value) -> Result<f64, String> {
     responses(
         (status = 201, description = "The incident", body = Incident),
         (status = 403, description = ENTRY_NOT_ASSIGNED),
-        (status = 422, description = "The text is missing, a member is outside its bounds or holds a control character, or the time is later than the request: `invalid_request`"),
+        (status = 422, description = "The text is missing, a member is outside its bounds or holds a control character, or the time is more than a minute later than the request: `invalid_request`"),
     ),
     security(("staff_session" = ["invigilation:write"]), ("platform_credential" = ["invigilation:write"])),
 )]
@@ -313,7 +317,7 @@ pub(crate) async fn record(
         "record incident",
         &[examination.uuid().as_bytes(), entry.uuid().as_bytes()],
     ));
-    let request = RecordIncident::read(members, OffsetDateTime::now_utc())?;
+    let request = RecordIncident::read(members, read_time(database.pool()).await?)?;
     let given = NewIncident {
         text: request.text,
         severity: request.severity,
@@ -454,9 +458,6 @@ async fn names(
     examination: ExaminationId,
     incidents: &[Incident],
 ) -> Result<HashMap<EntryId, (String, String)>, sqlx::Error> {
-    if !held.contains(&Scope::CandidatesRead) {
-        return Ok(HashMap::new());
-    }
     let named: Vec<EntryId> = incidents.iter().map(|incident| incident.entry).collect();
     let entries = entries::list(
         transaction,

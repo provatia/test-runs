@@ -2,15 +2,13 @@
 //! keys a rotation leaves signing and published, with the database's clock
 //! moved back in place of waiting.
 
-use std::time::Duration;
-
 use provatia_lti_tool::signing_keys::{self, NewKey, ParsedKeys};
 use provatia_lti_tool_testing::{Installation, ToolDatabase, secret_keys};
 use provatia_service_testing::http_client;
 use serde_json::Value;
 use sqlx::PgPool;
 
-use crate::support::{KERNEL, rotate, rotated_ago};
+use crate::support::{KERNEL, rotate, rotated_ago, until};
 
 /// The identifiers of the keys of `tool`'s published key set.
 async fn published(tool: &Installation) -> Vec<String> {
@@ -131,27 +129,19 @@ async fn two_rotations_at_once_each_name_the_key_they_stored() {
 }
 
 /// Returns once `count` statements on `pool`'s database wait for a lock on
-/// the signing keys. PostgreSQL shows a waiting lock in `pg_locks` and
-/// notifies no one of it, so the test reads `pg_locks` until they wait.
+/// the signing keys.
 async fn waiting_locks(pool: &PgPool, count: i64) {
-    let waits = async {
-        loop {
-            let waiting: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM pg_locks
-                 WHERE relation = 'signing_keys'::regclass AND NOT granted",
-            )
-            .fetch_one(pool)
-            .await
-            .expect("the locks");
-            if waiting >= count {
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    };
-    tokio::time::timeout(Duration::from_secs(30), waits)
+    until(async || {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_locks
+             WHERE relation = 'signing_keys'::regclass AND NOT granted",
+        )
+        .fetch_one(pool)
         .await
-        .expect("statements that wait for the lock");
+        .expect("the locks");
+        waiting >= count
+    })
+    .await;
 }
 
 #[tokio::test]

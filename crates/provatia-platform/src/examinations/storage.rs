@@ -12,6 +12,7 @@ use time::OffsetDateTime;
 
 use super::awaited::Awaiting;
 use super::closing::ADMISSION_AT_WORK;
+use super::entries::unreleased;
 use super::settings::{CandidatesRead, ExaminationSettings, ResultsReleased, SolutionsShown};
 use super::{Examination, ExaminationState};
 use crate::candidates::photos;
@@ -33,7 +34,8 @@ macro_rules! examination_columns {
     ($room_hours:literal, $context_values:literal) => {
         concat!(
             "examination_id, state, delivery_id, end_changes, rescorings_ended,
-             scored_test_version, suspended, safe_exam_browser_config_key, created_at, ",
+             scored_test_version, suspended, safe_exam_browser_config_key, created_at,
+             now() AS read_at, ",
             bounded_setting_columns!(),
             ", ",
             $room_hours,
@@ -73,9 +75,6 @@ pub(crate) struct ExaminationQuery<'a> {
     pub(crate) state: Option<ExaminationState>,
     /// Only the examinations that offer this test, in any version, if given.
     pub(crate) test: Option<TestId>,
-    /// Only the examinations that use content these references name, if
-    /// given.
-    pub(crate) references: Option<&'a ContentReferences<'a>>,
     /// Only those that await something, or nothing, if given.
     pub(crate) awaiting: Option<Awaiting>,
     /// The page, or every examination when `None`.
@@ -94,19 +93,6 @@ provatia_api::named_values! {
         /// The one created last is first.
         Newest = "newest",
     }
-}
-
-/// What may reference content of the item bank: an examination uses it
-/// when it offers one of `tests`, at any version, or one of
-/// `test_versions`, or when its delivery is one of `deliveries`.
-#[derive(Debug, Default)]
-pub(crate) struct ContentReferences<'a> {
-    /// Tests.
-    pub(crate) tests: &'a [TestId],
-    /// Test versions, each a test and the number of its version.
-    pub(crate) test_versions: &'a [(TestId, i32)],
-    /// Deliveries of the kernel.
-    pub(crate) deliveries: &'a [DeliveryId],
 }
 
 /// Creates a draft examination with `settings` in the organisation
@@ -298,20 +284,32 @@ pub(crate) async fn lock_each(
     Ok(rows.into_iter().collect())
 }
 
-/// The first `closes_at` after `time` of the published examinations of the
-/// organisation `transaction` acts for, or `None` when none has one.
+/// The first `closes_at` of the published examinations of the organisation
+/// `transaction` acts for, and of their rooms, that is after `time`, or that
+/// of a room whose admission has still to end for an entry, given the room
+/// since: it waits or is admitted, with no open attempt. `None` when there is
+/// none.
 pub(super) async fn load_closes_after(
     transaction: &mut PgConnection,
     time: OffsetDateTime,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT min(ends_at)
-         FROM (SELECT closes_at AS ends_at FROM examinations WHERE state = 'published'
+         FROM (SELECT closes_at AS ends_at FROM examinations
+               WHERE state = 'published' AND closes_at > $1
                UNION ALL
                SELECT (hours->>'closes_at')::timestamptz
-               FROM examinations, jsonb_array_elements(room_hours) AS hours
-               WHERE state = 'published') AS admission
-         WHERE ends_at > $1",
+               FROM examinations AS examination, jsonb_array_elements(room_hours) AS hours
+               WHERE examination.state = 'published'
+                 AND ((hours->>'closes_at')::timestamptz > $1
+                      OR EXISTS (
+                          SELECT FROM entries AS entry
+                          WHERE entry.examination_id = examination.examination_id
+                            AND entry.room = hours->>'room'
+                            AND entry.state IN ('waiting', 'admitted')
+                            AND (SELECT count(*) = 0 FROM entry_attempts AS attempt
+                                 WHERE attempt.entry_id = entry.entry_id
+                                   AND attempt.completed_at IS NULL)))) AS admission",
     )
     .bind(time)
     .fetch_one(transaction)
@@ -351,19 +349,17 @@ pub(super) async fn list_ending_by(
 }
 
 /// Whether one of `examinations`, of the organisation `transaction` acts
-/// for, is published and its `closes_at` at or before `time`.
-pub(crate) async fn load_any_closing_by(
+/// for, is published and its `closes_at` past.
+pub(crate) async fn load_any_past_admission(
     transaction: &mut PgConnection,
     examinations: &[ExaminationId],
-    time: OffsetDateTime,
 ) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM examinations
                         WHERE examination_id = ANY($1) AND state = 'published'
-                          AND closes_at <= $2)",
+                          AND closes_at <= now())",
     )
     .bind(examinations)
-    .bind(time)
     .fetch_one(transaction)
     .await
 }
@@ -434,29 +430,6 @@ pub(crate) async fn list(
         examination_columns!(listed),
         " FROM examinations AS examination WHERE true"
     ));
-    if let Some(references) = query.references {
-        let tests: Vec<String> = references.tests.iter().map(ToString::to_string).collect();
-        let (pinning_tests, pinning_versions): (Vec<String>, Vec<i32>) = references
-            .test_versions
-            .iter()
-            .map(|(test, version)| (test.to_string(), *version))
-            .unzip();
-        let deliveries: Vec<&str> = references
-            .deliveries
-            .iter()
-            .map(DeliveryId::as_str)
-            .collect();
-        statement
-            .push(" AND (test_id = ANY(")
-            .push_bind(tests)
-            .push(") OR (test_id, test_version) IN (SELECT * FROM unnest(")
-            .push_bind(pinning_tests)
-            .push(", ")
-            .push_bind(pinning_versions)
-            .push(")) OR delivery_id = ANY(")
-            .push_bind(deliveries)
-            .push("))");
-    }
     if let Some(examinations) = query.examinations {
         statement
             .push(" AND examination_id = ANY(")
@@ -498,48 +471,63 @@ pub(crate) async fn list(
     statement.build_query_as().fetch_all(transaction).await
 }
 
-/// The condition on an examination, named `examination`, that it is closed,
-/// releases its results as each attempt is completed, and offers its
-/// candidates to cancel them, and that an entry of it is not withdrawn nor
-/// released and has a completed attempt whose result is not cancelled: one
-/// kept at the close, which then releases it.
-macro_rules! kept_at_close {
+/// The condition on an examination, named `examination`, that an entry of it
+/// awaits its release by the assessment platform: its results are released as
+/// each attempt is completed, or, where its candidates may cancel them, those
+/// not chosen by its close.
+macro_rules! awaits_release {
     () => {
-        "examination.state = 'closed' AND examination.results_released = 'at_completion'
-         AND examination.candidates_may_cancel
-         AND EXISTS (SELECT FROM entries AS entry
-                     WHERE entry.examination_id = examination.examination_id
-                       AND entry.state <> 'withdrawn' AND entry.released_at IS NULL
-                       AND EXISTS (SELECT FROM entry_attempts AS attempt
-                                   WHERE attempt.entry_id = entry.entry_id
-                                     AND attempt.completed_at IS NOT NULL
-                                     AND attempt.chosen IS DISTINCT FROM 'cancelled'))"
+        concat!(
+            "examination.results_released = 'at_completion'
+             AND (examination.state = 'closed' OR NOT examination.candidates_may_cancel)
+             AND EXISTS (SELECT FROM entries
+                         WHERE entries.examination_id = examination.examination_id AND ",
+            unreleased!(),
+            ")"
+        )
     };
 }
 
-/// The closed examinations of the organisation `transaction` acts for with
-/// an entry whose result was kept at the close and is not released.
-pub(crate) async fn list_kept_at_close(
+/// The examinations of the organisation `transaction` acts for with an entry
+/// that awaits its release by the assessment platform.
+pub(crate) async fn list_awaiting_release(
     transaction: &mut PgConnection,
 ) -> Result<Vec<ExaminationId>, sqlx::Error> {
     sqlx::query_scalar(concat!(
         "SELECT examination_id FROM examinations AS examination WHERE ",
-        kept_at_close!()
+        awaits_release!()
     ))
     .fetch_all(transaction)
     .await
 }
 
-/// Whether a closed examination of the organisation `transaction` acts for
-/// has an entry whose result was kept at the close and is not released.
-pub(crate) async fn load_any_kept_at_close(
+/// Whether an entry of the organisation `transaction` acts for awaits its
+/// release by the assessment platform.
+pub(crate) async fn load_any_awaiting_release(
     transaction: &mut PgConnection,
 ) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar(concat!(
         "SELECT EXISTS (SELECT FROM examinations AS examination WHERE ",
-        kept_at_close!(),
+        awaits_release!(),
         ")"
     ))
+    .fetch_one(transaction)
+    .await
+}
+
+/// Whether one of `examinations`, of the organisation `transaction` acts
+/// for, is closed and has kept the results which its candidates could cancel
+/// until then, to release them.
+pub(crate) async fn load_any_keeping_results(
+    transaction: &mut PgConnection,
+    examinations: &[ExaminationId],
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT FROM examinations
+                        WHERE examination_id = ANY($1) AND state = 'closed'
+                          AND results_released = 'at_completion' AND candidates_may_cancel)",
+    )
+    .bind(examinations)
     .fetch_one(transaction)
     .await
 }
@@ -680,25 +668,20 @@ pub(crate) async fn load_safe_exam_browser_configuration(
     Ok(file.flatten())
 }
 
-/// Moves the examination `examination` from the state `from` to `to`, and
-/// returns it; `None` when it is not in `from`. A move to `closed` records
-/// when, from which its retention and that of its candidates' photos count.
-pub(crate) async fn update_state(
+/// Closes the published examination `examination`, from when on its
+/// retention and that of its candidates' photos count, and returns it;
+/// `None` when it is not published.
+pub(super) async fn update_closed(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-    from: ExaminationState,
-    to: ExaminationState,
 ) -> Result<Option<Examination>, sqlx::Error> {
     sqlx::query_as(concat!(
-        "UPDATE examinations
-         SET state = $3, closed_at = CASE WHEN $3 = 'closed' THEN now() ELSE closed_at END
-         WHERE examination_id = $1 AND state = $2
+        "UPDATE examinations SET state = 'closed', closed_at = now()
+         WHERE examination_id = $1 AND state = 'published'
          RETURNING ",
         examination_columns!()
     ))
     .bind(examination)
-    .bind(from)
-    .bind(to)
     .fetch_optional(transaction)
     .await
 }

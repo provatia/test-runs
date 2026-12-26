@@ -336,13 +336,18 @@ async fn a_least_score_that_nobody_can_reach_is_refused() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
     let items = imported_items(&instance, &session, &package("A")).await;
     let mut all = tryout(&items);
-    all["pass_score"] = json!(29);
-    all["parts"][1]["sections"][0]["pass_score"] = json!(13);
-    all["parts"][0]["sections"][0]["pass_score"] = json!(16);
+    let of = |places: [usize; 2]| places.map(|place| json!({ "item": items[place] }));
+    // One of the two items worth 4 points, and both of the others.
+    all["parts"][0]["sections"][0]["items"] = json!(of([1, 3]));
+    all["parts"][0]["sections"][0]["select"] = json!(1);
+    all["parts"][1]["sections"][0]["items"] = json!(of([0, 2]));
+    all["pass_score"] = json!(25);
+    all["parts"][0]["sections"][0]["pass_score"] = json!(4);
+    all["parts"][1]["sections"][0]["pass_score"] = json!(21);
     assembled(&instance, &session, &all).await;
-    all["pass_score"] = json!(29.01);
-    all["parts"][1]["sections"][0]["pass_score"] = json!(14);
-    all["parts"][0]["sections"][0]["pass_score"] = json!(17);
+    all["pass_score"] = json!(25.01);
+    all["parts"][0]["sections"][0]["pass_score"] = json!(5);
+    all["parts"][1]["sections"][0]["pass_score"] = json!(22);
 
     let refused = assemble(&instance, &session, &all).await;
 

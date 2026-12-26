@@ -40,11 +40,31 @@ pub(crate) struct UnequalSection {
     items: usize,
 }
 
+/// The points of the paper worth least and of the one worth most, of a section
+/// that presents `select` of its items, or all of them without one, whose
+/// `SCORE`s declare `maxima`; `None` where one declares no maximum.
+fn worth(maxima: impl Iterator<Item = Option<f64>>, select: Option<usize>) -> Option<(f64, f64)> {
+    let mut points: Vec<f64> = maxima.collect::<Option<_>>()?;
+    points.sort_by(f64::total_cmp);
+    let select = select.unwrap_or(points.len());
+    let greatest = &points[points.len() - select..];
+    Some((decimal::sum(&points[..select]), decimal::sum(greatest)))
+}
+
+/// The most points to reach in such a section, where they are the same for
+/// every candidate.
+pub(in crate::content) fn maximum(
+    maxima: impl Iterator<Item = Option<f64>>,
+    select: Option<usize>,
+) -> Option<f64> {
+    let (least, most) = worth(maxima, select)?;
+    least.total_cmp(&most).is_eq().then_some(most)
+}
+
 impl PaperPoints {
     /// What the papers of `assembly` are worth, which holds the question sets
-    /// `sets`, and whose items' `SCORE`s declare `maxima`, in its order: of
-    /// each section as many items as it presents, those worth least and those
-    /// worth most. `None` where an item declares no maximum.
+    /// `sets`, and whose items' `SCORE`s declare `maxima`, in its order.
+    /// `None` where an item declares no maximum.
     pub(super) fn of(
         assembly: &Assembly,
         sets: &[PlacedSet],
@@ -58,21 +78,16 @@ impl PaperPoints {
                 PartSection::Stated(section) => &section.title,
                 PartSection::QuestionSet(_) => placed.next()?,
             };
-            let mut points: Vec<f64> = maxima.by_ref().take(items).collect::<Option<_>>()?;
-            points.sort_by(f64::total_cmp);
-            let select = select.map_or(items, |select| {
-                usize::try_from(select).expect("a section selects one item or more")
-            });
-            let (fewest, greatest) = (&points[..select], &points[items - select..]);
-            if fewest != greatest {
+            let (fewest, greatest) = worth(maxima.by_ref().take(items), select)?;
+            if fewest.total_cmp(&greatest).is_ne() {
                 unequal.push(UnequalSection {
                     title: title.clone(),
-                    select,
+                    select: select.unwrap_or(items),
                     items,
                 });
             }
-            least.extend(fewest);
-            most.extend(greatest);
+            least.push(fewest);
+            most.push(greatest);
         }
         Some(Self {
             least: decimal::sum(&least),

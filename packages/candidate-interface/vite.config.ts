@@ -3,8 +3,11 @@ import { readFileSync } from "node:fs";
 import { FRAME_SCRIPT_HASHES } from "@provatia/player-components/frame-script-hashes";
 import { defineConfig, type Plugin } from "vite";
 
+import {
+  bundledFile,
+  PLAYER_LICENSES,
+} from "../../scripts/bundles/bundled-files.ts";
 import { COMPACT_TEMPLATES } from "../../scripts/bundles/compact-templates.ts";
-import { PLAYER_LICENSES } from "../../scripts/bundles/bundled-files.ts";
 import { LATE_PARTS } from "../../scripts/bundles/late-parts.ts";
 import { RESOLVED_TOKENS } from "../../scripts/bundles/resolved-tokens.ts";
 
@@ -46,6 +49,15 @@ const UNOPENED: Plugin = {
     ),
 };
 
+/** What each of the builds does to its page. */
+const PLUGINS = [
+  LATE_PARTS,
+  NO_LATE_STYLESHEETS,
+  UNOPENED,
+  COMPACT_TEMPLATES,
+  RESOLVED_TOKENS,
+];
+
 /**
  * The candidate pages, and, by `vite build --mode board` and `--mode report`
  * after them, the page of the score board and the lookup page of score
@@ -69,13 +81,7 @@ export default defineConfig(({ mode }) =>
           license: false,
           rolldownOptions: { input: `${mode}.html` },
         },
-        plugins: [
-          LATE_PARTS,
-          NO_LATE_STYLESHEETS,
-          UNOPENED,
-          COMPACT_TEMPLATES,
-          RESOLVED_TOKENS,
-        ],
+        plugins: PLUGINS,
       }
     : {
         base: "/candidate/",
@@ -86,28 +92,19 @@ export default defineConfig(({ mode }) =>
           // The notices of the packages the bundle holds, beside it.
           license: { fileName: "third-party-notices.md" },
         },
-        server: { proxy: { "/v1": PLATFORM_URL } },
+        // By itself, Vite listens on what the computer finds first for
+        // "localhost", on a Mac the address of IPv6 alone.
+        server: { host: "127.0.0.1", proxy: { "/v1": PLATFORM_URL } },
         plugins: [
-          LATE_PARTS,
-          NO_LATE_STYLESHEETS,
-          UNOPENED,
-          COMPACT_TEMPLATES,
-          RESOLVED_TOKENS,
+          ...PLUGINS,
           PLAYER_LICENSES,
-          // Beside the pages and their files, `frame-script-hashes.json`, the
-          // hash sources of the scripts the frame of a portable custom
-          // interaction runs inline, which the assessment platform adds to
-          // the page's content security policy.
-          {
-            name: "provatia-frame-script-hashes",
-            generateBundle() {
-              this.emitFile({
-                type: "asset",
-                fileName: "frame-script-hashes.json",
-                source: JSON.stringify(FRAME_SCRIPT_HASHES),
-              });
-            },
-          },
+          // The hash sources of the scripts that the frame of a portable
+          // custom interaction runs inline, which the assessment platform adds
+          // to the content security policy of the pages.
+          bundledFile(
+            "frame-script-hashes.json",
+            JSON.stringify(FRAME_SCRIPT_HASHES),
+          ),
         ],
       },
 );

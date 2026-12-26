@@ -35,7 +35,7 @@ The screens on which questions and passages are written SHALL use none of the wo
 - **THEN** it shows the kind "Multiple choice, one answer", the question, four options, and 1 point, and says that wrong answers cost nothing
 
 ### Requirement: More kinds of question
-The choice of a kind SHALL offer the six kinds of "Questions answered by choosing" and "Questions answered by typing or speaking" of `specs/platform/questions` first, and the others behind one step that shows each by a name in plain words, one line of what candidates do, and a drawing.
+The choice of a kind SHALL offer the six kinds of "Questions answered by choosing" and "Questions answered by typing or speaking" of `specs/platform/questions` first, and the others behind one step that shows each by a name in plain words, one line of what candidates do, and a drawing. While these are looked at, what was entered SHALL stay as it is, and SHALL take a file that is on its way.
 
 #### Scenario: Author who needs none of them
 - **WHEN** an author opens the kinds of a new question
@@ -44,6 +44,10 @@ The choice of a kind SHALL offer the six kinds of "Questions answered by choosin
 #### Scenario: Gaps in a text
 - **WHEN** an author chooses "More kinds" and then "Gaps in a text"
 - **THEN** the text of the question is kept, and the screen says to select a word and make it a gap
+
+#### Scenario: Further kind chosen while a picture is stored
+- **WHEN** an author chooses a picture for the text of a question, chooses "More kinds", and, once the picture is stored, multiple choice with several answers
+- **THEN** the text shows the picture, and the rows that were open are open
 
 ### Requirement: Kind changed while writing
 When an author changes the kind of a new question, the interface SHALL keep what the two kinds share, and SHALL bring back the rest when the author returns to the first kind before saving.
@@ -56,6 +60,13 @@ When an author changes the kind of a new question, the interface SHALL keep what
 - **WHEN** an author who has marked option B right finds that C is right as well, and changes the kind to several right answers
 - **THEN** B is marked, and the author marks C
 
+### Requirement: Words that a tick leaves out
+Where an author states that a picture only decorates, that the question tests listening, or that nothing is said in a video, the interface SHALL leave out the description of the picture, the transcript of the sound, or the captions of the video, and SHALL have them again when the author takes that back before saving.
+
+#### Scenario: Listening ticked by mistake
+- **WHEN** an author who has written the transcript of a sound ticks "The question tests listening", and unticks it
+- **THEN** the transcript is there as it was
+
 ### Requirement: Lines that read the same
 Where two options, statements, columns, choices, or words of a bank read the same, the interface SHALL say so beside the later one, or beside the pasted question, before it is saved, since candidates cannot tell which of them counts. It SHALL NOT save them.
 
@@ -64,7 +75,7 @@ Where two options, statements, columns, choices, or words of a bank read the sam
 - **THEN** the interface says beside the third that it reads the same as the first, and saves the question once the third reads otherwise
 
 ### Requirement: Names of options and words
-Where the editor names an option, a column, a word of a bank, or a place in a text, in a list or beside a button, it SHALL name it by its words, with each picture in it by its description and each formula as in a title (`specs/platform/questions` "Title and identifier of a question").
+Where the editor names an option, a column, a word of a bank, or a place in a text, in a list or beside a button, it SHALL name it by its words, with each picture in it by its description, and each formula and script as in a title (`specs/platform/questions` "Title and identifier of a question").
 
 #### Scenario: Columns that are a picture and a formula
 - **WHEN** the columns for the statements of a question are a picture described as "The sun" and the formula 12½
@@ -126,18 +137,26 @@ Every kind that marks places on a picture SHALL do so in one way: the author dra
 - **THEN** the place stands there on the picture
 
 ### Requirement: Right answers that are numbers
-The interface SHALL save a right answer that is a number with every digit its author wrote but zeros that say nothing, and SHALL read the minus sign of a word processor as a hyphen.
+The interface SHALL save a right answer that is a number with every digit its author wrote but zeros that say nothing, and SHALL read the minus sign of a word processor as a hyphen. Of a whole number with more than 15 digits, which the assessment platform refuses, it SHALL say to accept it as a text.
+
+#### Scenario: Whole number of 16 digits
+- **WHEN** an author writes a whole number of 16 digits as the right one, and saves
+- **THEN** nothing is sent, and the field says to write at most 15 digits, or to choose "A word or a few"
 
 #### Scenario: Number of many digits
 - **WHEN** an author writes "−3,14159265358979323846" as the right number, with the minus sign of a word processor
 - **THEN** the question is saved with the right answer `-3.14159265358979323846`
 
 ### Requirement: Right answers that count as one
-The interface SHALL show and save as one the right answers that are the same number, or texts that differ in nothing but capitals or the form of their apostrophes, straight or curly, and SHALL say beside the field that these make no difference.
+The interface SHALL show and save as one the right answers that are the same number, or texts that the assessment platform scores alike, which differ in nothing but capitals, how an accent is written, or the form of an apostrophe, straight or curly. It SHALL say beside the field that capitals and that form make no difference.
 
 #### Scenario: Right answer written twice
 - **WHEN** an author writes "2.5" and "2,50" as the right answers of a question, both numbers
 - **THEN** the question is saved with one right answer
+
+#### Scenario: Right answer in two spellings
+- **WHEN** an author writes "Straße" and "STRASSE" as the right answers of a question, both texts
+- **THEN** the question is saved with "Straße" as its one right answer
 
 #### Scenario: Right answer with an apostrophe
 - **WHEN** an author saves `Al-Qur'an` as the one right answer, which the assessment platform accepts in both forms, and opens the question again
@@ -211,7 +230,11 @@ When text is pasted into a text field of the editor, the interface SHALL keep th
 - **THEN** the table holds them with the merged cell, and the words of its first column
 
 ### Requirement: What a picture shows
-Below a text that holds pictures the editor SHALL ask what each of them shows, or that it only decorates, in the language of the text and in its direction. Once an author has inserted a picture, the focus SHALL be on what it shows.
+Below a text that holds pictures the editor SHALL ask what each of them shows, or that it only decorates, in the language of the text and in its direction. Spaces alone SHALL be no description. Once an author has inserted a picture, the focus SHALL be on what it shows.
+
+#### Scenario: Spaces for a description
+- **WHEN** an author enters two spaces as what the picture of a question shows, and saves
+- **THEN** nothing is sent, and the summary leads to that field
 
 #### Scenario: Picture put before another
 - **WHEN** an author puts the cursor before the picture that a paragraph of an Arabic question holds, and inserts another
@@ -221,8 +244,15 @@ Below a text that holds pictures the editor SHALL ask what each of them shows, o
 - **WHEN** an author puts a picture into the transcript of a sound, says nothing of it, and saves
 - **THEN** nothing is sent, and the summary leads to the field for what the picture shows
 
+### Requirement: Pictures of a question on a dark page
+The editor SHALL show each picture of a question on white in every variant and in the system's forced colours, as candidates see it ("Pictures on a dark page" of `specs/player/design-system`), and the places that it draws on one in the colours of a light page.
+
+#### Scenario: Black drawing in a dark editor
+- **WHEN** an author whose system is dark puts an image drawn in black on a transparent ground into a text, and marks places on another
+- **THEN** both stand on white, and the lines and the numbers of the places are dark
+
 ### Requirement: Writing in any script
-The text fields of the editor SHALL take text composed by an input method without losing or repeating a character, and SHALL show a text in the direction of the question's language.
+The text fields of the editor SHALL take text composed by an input method without losing or repeating a character, and SHALL show a text in the direction of the question's language. They SHALL state that language to a screen reader, and that of the interface for the words by which it calls a part of the text. Words of a question that name a row of the interface SHALL state their language too.
 
 #### Scenario: Japanese composed
 - **WHEN** an author composes "火星" with an input method in the text of a question and confirms it with Enter
@@ -232,12 +262,28 @@ The text fields of the editor SHALL take text composed by an input method withou
 - **WHEN** an author chooses Arabic as the language of a question
 - **THEN** its text and its options run from right to left, and the rest of the screen as before
 
+#### Scenario: Sound in an Arabic question
+- **WHEN** a screen reader reads the text of an Arabic question that holds a sound, in the English interface
+- **THEN** it is told that the word "Sound" there is English, and all else Arabic
+
+#### Scenario: Rows of an Arabic question
+- **WHEN** a screen reader reads the row of a gap, of a marked word, or of a word with help of an Arabic question, in the English interface
+- **THEN** it is told that the word is Arabic, and the rest of the row English
+
 #### Scenario: Language that only a school knows
 - **WHEN** an author opens an imported question whose language is `x-school`, a tag of private use, and marks a word of it
 - **THEN** the text runs from left to right, and the word is marked
 
 ### Requirement: Editor operated without a pointer
-Every operation of the editor SHALL be possible with the keyboard alone and by touch on a screen 320 CSS pixels wide. Its text fields SHALL have names, SHALL tell a screen reader which formatting is on, and SHALL be left with Tab. An option SHALL be moved with buttons.
+Every operation of the editor SHALL be possible with the keyboard alone and by touch on a screen 320 CSS pixels wide. Its text fields SHALL have names, SHALL tell a screen reader which formatting is on, SHALL be left with Tab, and SHALL leave the Escape key to what stands over them. An option SHALL be moved with buttons. A button that goes as it is pressed SHALL leave the focus to what comes in its place.
+
+#### Scenario: Menu left open over a text
+- **WHEN** an author opens "Insert" above a text, goes past its last entry into the text with Tab, and presses Escape
+- **THEN** the menu closes, and the author writes on in the text
+
+#### Scenario: Video in a sign language
+- **WHEN** an author chooses the video in which a word is signed, has it shown, and removes it, by keyboard alone
+- **THEN** the focus stays on the button that chooses while the file is stored, goes to the video, and is on that button again
 
 #### Scenario: Question written with the keyboard
 - **WHEN** an author writes a question with a superscript, a picture, and four options, moves the last option up, marks it right, and saves it, by keyboard alone
@@ -285,7 +331,7 @@ The page of a question SHALL list each examination that holds it, with its versi
 
 #### Scenario: Wrong key found after an examination
 - **WHEN** an administrator marks another option right in a question of the test "Planets", which one closed examination offered, and gives "Planets" the corrected question
-- **THEN** the page names that examination with version 1 of the question, and leads to rescoring it
+- **THEN** the page names that examination with version 1 of the question, leads to rescoring it, and says that everyone can get the points of a question without a right answer
 
 #### Scenario: Correction read by its author
 - **WHEN** an author without `results:write` opens a question that an examination holds in an earlier version
@@ -294,6 +340,29 @@ The page of a question SHALL list each examination that holds it, with its versi
 #### Scenario: Colleague saved meanwhile
 - **WHEN** an author saves a change of version 1 of a question of which a colleague has saved version 2
 - **THEN** the interface says that theirs is version 3, that version 2 is kept, and leads to it
+
+### Requirement: Points of a faulty question for everyone
+Beside each examination that somebody has started, the page of a question SHALL offer a staff member with `results:write` to give everyone its points. It SHALL first say how many people get how many points, whatever they answered, that they see their new score at once where results are released, how many still write, and, beside its latest version, that only its points change, and SHALL ask why. Where it cannot, it SHALL say what to do instead, and where it is done, that everyone has its points.
+
+#### Scenario: Two right answers found in a released examination
+- **WHEN** an administrator gives everyone the points of a question worth 5, which 640 people were given in the closed and released examination "Tryout SKB 3", and enters why
+- **THEN** the dialog asks "Give everyone 5 points in Tryout SKB 3?", its button says "Give 5 points to 640 people", and afterwards the page says beside the examination that the question is annulled there
+
+#### Scenario: Points given while people still write
+- **WHEN** an administrator wants to give everyone the points of a question in an examination that holds its latest version, in which 2 of 30 people still write
+- **THEN** the dialog says that 2 are still writing and will have them once done, and that nothing of the question changes, only its points
+
+#### Scenario: Reason left empty
+- **WHEN** the administrator confirms without a reason
+- **THEN** the dialog asks for one beside the field, and nothing changes
+
+#### Scenario: Points given by a colleague meanwhile
+- **WHEN** two administrators are asked at once why everyone gets the points of a question, and the second confirms after the first
+- **THEN** the second is told that everyone was given them already, and the page says beside the examination that the question is annulled there
+
+#### Scenario: Question that a marker scores
+- **WHEN** an administrator wants to give everyone the points of an essay
+- **THEN** the interface says that a marker gives its points, and that each mark is corrected in the results
 
 ### Requirement: Change of what holds a question
 Beside each test and each question set that holds an earlier version of a question, the interface SHALL lead an author to changing it. A test that holds the question through a set whose latest version holds an earlier one SHALL name that set, and SHALL be offered once the set holds the latest, since a test takes from a set what the set holds.
@@ -345,6 +414,17 @@ The page of a version that is not the latest SHALL say so and lead to the latest
 #### Scenario: Earlier version of a test opened
 - **WHEN** an author opens version 1 of a test of which version 3 is the latest
 - **THEN** the page leads to version 3 and offers the preview of version 1, and neither a change nor an examination of it
+
+### Requirement: Deleting what is previewed
+While only a preview holds up the deletion of a question or a test, its page SHALL say that a preview is ending and SHALL ask for the deletion again by itself for 15 seconds, before it asks the author to delete it again. The page of a preview that a deletion ended SHALL say so, and SHALL offer no other start.
+
+#### Scenario: Question deleted while a colleague previews it
+- **WHEN** an author confirms the deletion of a question that a colleague previews, and the preview is gone 3 seconds later
+- **THEN** the page says that a preview is ending, the question is deleted without another press, and the colleague's page says that the preview has ended because the question is being deleted
+
+#### Scenario: Preview that does not end
+- **WHEN** a preview still holds up a deletion after 15 seconds
+- **THEN** the page says that the question is not deleted yet, and asks for no more deletion by itself
 
 ### Requirement: Another like a question
 The page of a question that can be changed SHALL offer to make another like it, which opens a new question with everything the first holds, its files, its topic, and its passage included, and says which question it starts from. What is saved SHALL be a question of its own, which a change of the first leaves as it is.

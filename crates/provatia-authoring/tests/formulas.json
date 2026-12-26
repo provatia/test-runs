@@ -16,6 +16,10 @@
     "line": "(1/2)/x"
   },
   {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><mo>(</mo><mfrac linethickness=\"0px\"><mn>5</mn><mn>2</mn></mfrac><mo>)</mo><mo>=</mo><mfrac linethickness=\"thick\"><mn>20</mn><mn>2</mn></mfrac></mrow></math>",
+    "line": "(5; 2)=20/2"
+  },
+  {
     "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mfrac><mrow><mo>(</mo><mi>a</mi><mo>+</mo><mn>1</mn><mo>)</mo><mo>+</mo><mo>(</mo><mi>b</mi><mo>+</mo><mn>2</mn><mo>)</mo></mrow><mn>2</mn></mfrac></math>",
     "line": "((a+1)+(b+2))/2"
   },
@@ -25,23 +29,55 @@
   },
   {
     "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msup><mi>x</mi><mn>2</mn></msup></math>",
-    "line": "x^2"
+    "line": "x²"
   },
   {
     "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msup><mrow><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi><mo>)</mo></mrow><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msup></math>",
-    "line": "(a+b)^(n+1)"
+    "line": "(a+b)ⁿ⁺¹"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msup><mn>10</mn><mrow><mo>-</mo><mn>4</mn></mrow></msup></math>",
+    "line": "10⁻⁴"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msup><mn>2</mn><mi>x</mi></msup></math>",
+    "line": "2^x"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msup><mi>x</mi><mfrac><mi>n</mi><mn>2</mn></mfrac></msup></math>",
+    "line": "x^(n/2)"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msup><msup><mi>x</mi><mn>2</mn></msup><mn>3</mn></msup></math>",
+    "line": "(x²)³"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><msup><mi>A</mi><mrow><mi>m</mi><mi>n</mi></mrow></msup><mo>+</mo><msup><mi>k</mi><mtext>th</mtext></msup></mrow></math>",
+    "line": "A^(mn)+kth"
   },
   {
     "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><msub><mi>H</mi><mn>2</mn></msub><mi>O</mi></mrow></math>",
-    "line": "H_2O"
+    "line": "H₂O"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><mmultiscripts><mi>C</mi><none/><none/><mprescripts/><mn>6</mn><mn>14</mn></mmultiscripts><mo>+</mo><mmultiscripts><mi>x</mi><mi>i</mi><mn>2</mn></mmultiscripts></mrow></math>",
+    "line": "₆¹⁴C+xᵢ²"
   },
   {
     "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><msub><mi>a</mi><mi>n</mi></msub><mi>b</mi></mrow></math>",
-    "line": "a_n b"
+    "line": "aₙ b"
   },
   {
     "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msqrt><mn>2</mn></msqrt></math>",
     "line": "√2"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><msqrt><mn>2</mn></msqrt><mi>x</mi></mrow></math>",
+    "line": "√2 x"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msqrt><msup><mi>x</mi><mn>2</mn></msup></msqrt></math>",
+    "line": "√(x²)"
   },
   {
     "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msqrt><mi>a</mi><mo>+</mo><mi>b</mi></msqrt></math>",
@@ -53,11 +89,15 @@
   },
   {
     "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>i</mi></mrow></math>",
-    "line": "∑_(i=1)^n i"
+    "line": "∑ᵢ₌₁ⁿ i"
   },
   {
     "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><mi>sin</mi><mo>⁡</mo><mspace width=\"0.1667em\"/><msup><mn>90</mn><mo>∘</mo></msup></mrow></math>",
     "line": "sin 90∘"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><mn>1</mn><mphantom><mn>0</mn></mphantom></mrow></math>",
+    "line": "1"
   },
   {
     "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mover accent=\"true\"><mrow><mi>A</mi><mi>B</mi></mrow><mo>→</mo></mover></math>",
@@ -68,7 +108,39 @@
     "line": "f(x,y)"
   },
   {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mfenced open=\"[\" close=\")\"><mn>0</mn><mn>1</mn></mfenced></math>",
+    "line": "[0,1)"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mfenced open=\"|\" close=\"|\" separators=\"; |\"><mi>a</mi><mi>b</mi><mi>c</mi><mi>d</mi></mfenced></math>",
+    "line": "|a;b|c|d|"
+  },
+  {
+    "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msup><mfenced separators=\"\"><mi>a</mi><mi>b</mi></mfenced><mn>2</mn></msup></math>",
+    "line": "(ab)²"
+  },
+  {
     "formula": "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow><mo>(</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>2</mn></mtd></mtr><mtr><mtd><mn>3</mn></mtd><mtd><mn>4</mn></mtd></mtr></mtable><mo>)</mo></mrow></math>",
     "line": "(1 2; 3 4)"
+  },
+  {
+    "formula": "10<sup>2</sup> or 10<sup><em>-4</em></sup>",
+    "line": "10² or 10⁻⁴"
+  },
+  {
+    "formula": "H<sub>2</sub>SO<sub>4</sub>, SO<sub>4</sub><sup>2−</sup>, <sup>14</sup>C",
+    "line": "H₂SO₄, SO₄²⁻, ¹⁴C"
+  },
+  {
+    "formula": "x<sup>2n</sup>, 2<sup>x</sup>, a<sup>mn</sup>, x<sup>(k)</sup>, V<sub>awal</sub>",
+    "line": "x²ⁿ, 2^x, a^(mn), x^(k), V_(awal)"
+  },
+  {
+    "formula": "1<sup>st</sup>, n<sup>th</sup>, 2<sup>e</sup>, 5<sup>o</sup>, <b>M</b><sup>lle</sup>, n<sup>o</sup> 5",
+    "line": "1st, nth, 2e, 5o, Mlle, no 5"
+  },
+  {
+    "formula": "90<sup>∘</sup>, p<sup>*</sup>",
+    "line": "90∘, p*"
   }
 ]

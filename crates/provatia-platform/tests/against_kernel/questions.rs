@@ -9,7 +9,6 @@ use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 
 use crate::changed_questions::change;
 use crate::instance::{Answer, Instance, SendChecked};
@@ -305,8 +304,7 @@ async fn the_item_of_a_preview_left_open_goes_with_it() {
     assert_eq!(held(&credential).await.len(), 2, "its item and its test");
 
     // A day, which no test may wait for.
-    sqlx::query("UPDATE previews SET started_at = $1 - interval '24 hours'")
-        .bind(OffsetDateTime::now_utc())
+    sqlx::query("UPDATE previews SET started_at = now() - interval '24 hours'")
         .execute(&instance.database.pool)
         .await
         .expect("the preview began a day ago");

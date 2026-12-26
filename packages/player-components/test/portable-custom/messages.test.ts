@@ -64,10 +64,33 @@ test("a response whose JSON is longer than 1 MiB, or that holds itself, is taken
   );
 });
 
+test("a response of each form of the JSON binding is taken", () => {
+  for (const response of [
+    { base: null },
+    { list: [{ identifier: "ChoiceA" }] },
+    { record: null },
+  ]) {
+    expect(frameMessage({ type: "changed", response })).toEqual({
+      type: "changed",
+      response,
+      state: undefined,
+    });
+  }
+});
+
 test("a response or a state of another form, or one the frame could not read, is taken as one that cannot be read", () => {
-  expect(
-    frameMessage({ type: "changed", response: { string: "Phobos" } }),
-  ).toEqual(unreadable("changed"));
+  for (const response of [
+    null,
+    "Phobos",
+    [{ base: null }],
+    { string: "Phobos" },
+    { base: null, list: null },
+    {},
+  ]) {
+    expect(frameMessage({ type: "changed", response })).toEqual(
+      unreadable("changed"),
+    );
+  }
   expect(
     frameMessage({ type: "done", response: response("Phobos"), state: 4 }),
   ).toEqual(unreadable("done"));

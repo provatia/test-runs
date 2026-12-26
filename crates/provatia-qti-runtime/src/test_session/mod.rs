@@ -138,6 +138,10 @@ pub struct Moves {
     /// Whether a move to the next item ends the current test part, in the
     /// cases in which `next_ends_test` tells that it ends the test.
     pub next_ends_test_part: bool,
+    /// Whether a move to the next item, in a test part navigated in linear
+    /// mode, leaves the last item of a stage of an adaptive section, after
+    /// which its CAT engine may end the section, and so the test part.
+    pub next_leaves_stage: bool,
     /// Whether a move to the next item ends the test once it is available:
     /// in a test part navigated in linear mode, where no item follows the
     /// current one, nor an adaptive section that may present another.
@@ -148,6 +152,12 @@ pub struct Moves {
     /// leads where that part's pre-conditions hold, also while a minimum time
     /// holds that end back.
     pub test_part_follows: bool,
+    /// Whether questions follow that the candidate has yet to reach: in a
+    /// stage still to come, or in an item that asks for an answer, of a later
+    /// test part or, in a test part navigated in linear mode, after the
+    /// current one. A branch rule or a pre-condition may pass them over all
+    /// the same, which only the move on from the current item decides.
+    pub questions_follow: bool,
 }
 
 /// One session of one test: the test-level state and the plan of its items,
@@ -499,6 +509,9 @@ impl TestSession {
                 .filter_map(|position| self.key_at(position).cloned())
                 .collect()
         };
+        let next = self.position.saturating_add(1);
+        let ahead = if linear { next } else { self.part_end(content) };
+        let stage_follows = self.adaptive.iter().any(|adaptive| !adaptive.ended);
         Moves {
             next: allowed(self.check_move(content, at, Move::Next).map(|_| ())),
             previous: !linear && allowed(self.check_move(content, at, Move::Previous).map(|_| ())),
@@ -507,16 +520,25 @@ impl TestSession {
             end_test: allowed(self.check_end_test(content, at)),
             next_submits: linear && !content.simultaneous(&self.test_part),
             next_ends_test_part: linear
-                && !self.in_current_part(content, self.position.saturating_add(1))
+                && !self.in_current_part(content, next)
                 && !self.part_awaits_items(),
-            next_ends_test: linear
-                && self.position.saturating_add(1) >= self.plan.len()
-                && self.adaptive.iter().all(|adaptive| adaptive.ended),
+            next_leaves_stage: linear
+                && self
+                    .waiting_at(next, &self.test_part)
+                    .is_some_and(|adaptive| {
+                        self.current_sections(content).contains(&adaptive.section)
+                    }),
+            next_ends_test: linear && next >= self.plan.len() && !stage_follows,
             test_part_follows: content
                 .test()
                 .test_parts
                 .last()
                 .is_some_and(|part| part.identifier != self.test_part),
+            questions_follow: stage_follows
+                || (ahead..self.plan.len()).any(|position| {
+                    self.place_at(content, position)
+                        .is_some_and(|place| place.item.asks_for_answer())
+                }),
         }
     }
 
@@ -633,7 +655,7 @@ impl<P: Plan> TestSession<P> {
         let place = self.place_at(content, position)?;
         Some(match &instance.session {
             Some(session) => Cow::Borrowed(session),
-            None => Cow::Owned(self.derived_session(content, place, instance)),
+            None => Cow::Owned(self.derived_session(content, place, (position, instance))),
         })
     }
 
@@ -657,21 +679,21 @@ impl<P: Plan> TestSession<P> {
             .is_some_and(|place| place.test_part == self.test_part)
     }
 
-    /// The session of `instance`, the instance of the item `place` of
-    /// `content` holds, which holds none, since the candidate was never at
-    /// the item: its initial session, derived from its seed; or, once the
-    /// test, its test part, or a section that holds it has ended, that
-    /// session closed as the end of the unit closes it, processed with no
-    /// response.
+    /// The session of `instance`, the instance at `position` of the item
+    /// `place` of `content` holds, which holds none, since the candidate was
+    /// never at the item: its initial session, derived from its seed; or,
+    /// once the test, its test part, or a section that holds it has ended,
+    /// that session closed as the end of the unit closes it, processed with
+    /// no response.
     fn derived_session(
         &self,
         content: &TestContent,
         place: &Place,
-        instance: &ItemInstance,
+        (position, instance): (usize, &ItemInstance),
     ) -> ItemSession {
         let session = instance.initial_session(content, place, self.context.as_ref());
         if self.has_ended(place) {
-            session.closed_unattempted(&place.item)
+            session.closed_unattempted(place.item.scoring(self.given.holds(position)))
         } else {
             session
         }

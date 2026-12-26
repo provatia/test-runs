@@ -156,8 +156,16 @@ pub struct AttemptResult<Items = Vec<RecordedItem>> {
     /// engine cut short, in the order cut.
     #[serde(default)]
     pub sections_cut_short: Vec<QtiIdentifier>,
+    /// The items annulled whose points the candidate has, those they never
+    /// opened too.
+    #[serde(default)]
+    pub annulled_items: Vec<ItemId>,
     /// The items presented, in the order the test presents them.
     pub items: Items,
+    /// The outcome variables of each item the attempt was given and its
+    /// candidate never opened, by the item's key; `None` where the kernel
+    /// leaves the items out.
+    pub unopened_items: Option<BTreeMap<String, BTreeMap<QtiIdentifier, QtiValue>>>,
 }
 
 /// The QTI view an item of a result is read in.
@@ -192,7 +200,7 @@ pub struct ItemAnswer {
     /// The greatest value that version declares its `SCORE` normally takes.
     pub maximum_score: Option<f64>,
     /// Whether the answer is right; `None` for an item without a correct
-    /// response.
+    /// response, and while its `SCORE` is awaited.
     pub correct: Option<bool>,
     /// The labels of the choices chosen, as the candidate saw them, of an item
     /// whose only interaction is a choice with labels.
@@ -223,6 +231,9 @@ pub struct RecordedItem {
     /// The item's outcomes declared externally scored that await their
     /// score.
     pub awaiting_scores: Vec<QtiIdentifier>,
+    /// The item's outcomes whose value rests on a score still awaited, or on
+    /// processing that stopped.
+    pub unsettled_outcomes: Vec<QtiIdentifier>,
     /// The candidate's responses, by response identifier.
     pub responses: BTreeMap<QtiIdentifier, QtiValue>,
     /// The values its template processing drew for the attempt, by template
@@ -259,6 +270,53 @@ pub struct ScoredItem {
     /// The item's outcomes declared externally scored that await their
     /// score.
     pub awaiting_scores: Vec<QtiIdentifier>,
+    /// The item's outcomes whose value rests on a score still awaited, or on
+    /// processing that stopped.
+    pub unsettled_outcomes: Vec<QtiIdentifier>,
+}
+
+/// An item a result records, with what its candidate chose, and without what
+/// they wrote.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct ChosenItem {
+    /// The item's key, as the result names it.
+    pub key: String,
+    /// The item.
+    pub item: ItemId,
+    /// The number of the item version whose declarations and processing
+    /// scored it.
+    pub scored_version: u32,
+    /// The item's outcome variables, by identifier.
+    pub outcomes: BTreeMap<QtiIdentifier, QtiValue>,
+    /// The item's outcomes whose value rests on a score still awaited, or on
+    /// processing that stopped.
+    pub unsettled_outcomes: Vec<QtiIdentifier>,
+    /// The candidate's responses, by response identifier.
+    pub responses: BTreeMap<QtiIdentifier, Choice>,
+}
+
+/// A response read for the one identifier it holds, as that to a choice of
+/// one option does; `None` for any other, of which nothing is kept.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(from = "SingleValue")]
+pub struct Choice(pub Option<String>);
+
+/// What [`Choice`] reads of a value.
+#[derive(Deserialize)]
+struct SingleValue {
+    base: Option<SingleIdentifier>,
+}
+
+/// What [`Choice`] reads of a single value.
+#[derive(Deserialize)]
+struct SingleIdentifier {
+    identifier: Option<String>,
+}
+
+impl From<SingleValue> for Choice {
+    fn from(value: SingleValue) -> Self {
+        Self(value.base.and_then(|base| base.identifier))
+    }
 }
 
 /// A processing of an item.
@@ -384,6 +442,16 @@ impl Client {
         delivery: &DeliveryId,
         query: &ResultQuery<'_>,
     ) -> Result<Page<AttemptResult<Vec<ScoredItem>>>, RequestError> {
+        self.send_passing_over(self.results(delivery, query)).await
+    }
+
+    /// As [`Self::list_result_scores`], each result with what its candidate
+    /// chose as well.
+    pub async fn list_result_choices(
+        &self,
+        delivery: &DeliveryId,
+        query: &ResultQuery<'_>,
+    ) -> Result<Page<AttemptResult<Vec<ChosenItem>>>, RequestError> {
         self.send_passing_over(self.results(delivery, query)).await
     }
 

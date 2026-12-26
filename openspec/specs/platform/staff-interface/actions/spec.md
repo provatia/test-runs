@@ -68,7 +68,7 @@ What a staff member entered and has not sent of a new question, a new passage, a
 - **THEN** the interface shows the version saved last, since a colleague may have changed it since
 
 ### Requirement: Drafts of two tabs
-What is entered in one tab SHALL NOT be written over or deleted by another. The browser SHALL keep the draft of one tab for each screen, and SHALL ask before another tab that holds one is closed.
+What is entered in one tab SHALL NOT be written over or deleted by another. The browser SHALL keep the draft of one tab for each screen, and SHALL ask before another tab that holds one is closed. The test of a template is one draft of all tabs ("Unfinished test of a template" in `specs/platform/staff-interface/tests`).
 
 #### Scenario: Two tabs with a new question each
 - **WHEN** an author writes a new question in one tab and another in a second, and saves the first
@@ -127,24 +127,55 @@ Where the answer to the saving of a question, a passage, a question set, a test,
 - **WHEN** a new examination is created, its answer is lost, and the staff member corrects its title and presses the button again
 - **THEN** there is one examination, and it has the corrected title
 
+### Requirement: Change found though its answer is lost
+Where the answer to a change of what was stored before is lost, as of a topic, a name, or the settings of an examination, the interface SHALL read at the next press what became of it, before it sends another. What is stored as it was to be SHALL count as saved, and what was entered since SHALL be saved on the staff member's own change, neither with a word of a change made meanwhile. What somebody else changed SHALL be told as any such change.
+
+#### Scenario: Topic saved, and the answer lost
+- **WHEN** the changed topic of a question is saved, its answer is lost, and the author presses the button again
+- **THEN** the interface says that it is saved, and does not say that it was changed meanwhile
+
 #### Scenario: Settings saved, and the answer lost
 - **WHEN** the changed title of an examination is saved, its answer is lost, and the staff member presses the button again
 - **THEN** the interface says that the settings are saved, and does not say that they were changed meanwhile
 
 #### Scenario: Settings changed again after a lost answer
 - **WHEN** the changed title of an examination is saved, its answer is lost, and the staff member changes the title once more and saves
-- **THEN** the interface says that the examination was changed meanwhile, names no one as having done it, keeps the title just entered, and saves it once the staff member saves again
+- **THEN** the examination has the title entered last, and the interface does not say that it was changed meanwhile
+
+#### Scenario: Colleague's change after a lost answer
+- **WHEN** the changed topic of a question is not saved, since the connection is lost, a colleague changes it, and the author presses the button again
+- **THEN** the interface says that it was changed meanwhile, and the colleague's topic stays until the author saves once more
 
 ### Requirement: A colleague's change first
-A change SHALL send what the staff member changed alone, on the resource as the screen read it (`specs/services/api-conventions` "Changes made on what was read"). When it has been changed since, the staff interface SHALL say so in plain words and blame nobody, since it may have been the staff member's own change, SHALL show what was saved with what the staff member entered kept in its place, and SHALL save once the staff member asks again.
+A change SHALL send only what the staff member changed, on the resource as the screen read it (`specs/services/api-conventions` "Changes made on what was read"). When it has changed since, or takes the change no more, as once closed, the staff interface SHALL say so in plain words and blame nobody, since it may have been their own act, SHALL show it as it is now with what was entered kept in its place, SHALL say so at each field that both changed, and SHALL save what it takes once asked again.
 
 #### Scenario: Settings changed by two people
 - **WHEN** a staff member changes what candidates see in the settings of an examination, a colleague changes its title, and the staff member saves
 - **THEN** the interface says that the examination was changed meanwhile, and shows the colleague's title with what the staff member chose; once the staff member saves again, the examination has both
 
+#### Scenario: Topic changed by two people
+- **WHEN** an author changes the topic of a question to "Waves", which a colleague has filed under "Sound" since the author opened it, and saves
+- **THEN** the interface keeps "Waves" in the field, says there that the topic was changed to "Sound", and files the question under "Waves" once the author saves again
+
+#### Scenario: Access needs changed by two people
+- **WHEN** a staff member turns larger text on for a candidate to whom a colleague has given half as much time again since the screen was opened, and saves twice
+- **THEN** the candidate has both
+
+#### Scenario: Times changed by two people
+- **WHEN** a staff member moves the start of an examination, whose title and start a colleague has changed since the screen was opened, and saves
+- **THEN** the interface shows the colleague's title, keeps the start entered, and says there that it was changed meanwhile, and not at any other field
+
 #### Scenario: Role taken away meanwhile
 - **WHEN** an administrator changes the name of a staff member on a screen opened before a colleague took a role from them, and saves
 - **THEN** the interface says that the staff member was changed meanwhile, and shows the new name with the roles left by the colleague; once saved again, the staff member has the new name, and not the role
+
+#### Scenario: Candidate of an examination closed meanwhile
+- **WHEN** a coordinator enters another room for a candidate, a colleague closes the examination, and the coordinator saves
+- **THEN** the interface says that the examination is closed, and the room entered stays in its field
+
+#### Scenario: Draft published before its papers are made even
+- **WHEN** a colleague publishes a draft whose page offers a score out of 100, since its papers are not worth the same, and the staff member who reads the page then takes that score
+- **THEN** the page shows the examination as published, and says that the change could not be made since it is
 
 ### Requirement: An act is on what was shown
 An admission or a release of several entries SHALL be of those its control counted as it was shown, and of none that came to be of them since. Pausing everyone, resuming everyone, and giving everyone time SHALL reach every open attempt of the room in view, or of every room, as it is carried out, and the staff interface SHALL then say how many it reached. A confirmation SHALL stay as it was asked, and SHALL carry out that and nothing else, when what the screen shows has changed meanwhile.

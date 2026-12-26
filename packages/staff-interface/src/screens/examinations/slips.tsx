@@ -12,12 +12,14 @@ import type {
 } from "@provatia/platform-client";
 import {
   Fragment,
+  memo,
   type ReactNode,
   useCallback,
   useEffect,
   useState,
 } from "react";
 
+import { useRead } from "../../api/reads.tsx";
 import { copyText } from "../../clipboard.ts";
 import { grouped } from "../../language/grouped.ts";
 import { useLanguage } from "../../locales/localization.tsx";
@@ -82,10 +84,10 @@ export function useCopyLink(): (code: DisclosedAccessCode) => Promise<void> {
 const PHOTOS_BEFORE_OPENING_MILLISECONDS = DAY_MILLISECONDS;
 
 /**
- * How long a print waits for the photos: an image the browser asks for has
+ * How long a print waits for the next photo: an image the browser asks for has
  * no time limit of its own, so one that gets no answer would hold the print
  * for good. A photo of a few tens of kilobytes comes well within it on a
- * slow connection; one that has not is left off its slip.
+ * slow connection; those that have not are left off their slips.
  */
 const PHOTOS_WAIT_MILLISECONDS = 10_000;
 
@@ -95,7 +97,7 @@ type SlipPhoto =
   | { readonly is: "none" }
   /** When the photo is printed, which is not yet, or not by this person. */
   | { readonly is: "later"; readonly note: string }
-  /** The photo, read as the slips are shown, so that any print holds it. */
+  /** The photo, read as it is printed, since each read of it is recorded. */
   | { readonly is: "printed"; readonly path: (entry: string) => string };
 
 /** What the slips of `examination` say of the photos, printed by `me`. */
@@ -131,7 +133,7 @@ interface Printing {
   readonly isAwaitingPrint: boolean;
   /** Prints them, once each photo has loaded where they hold any. */
   readonly print: (holdPhotos: boolean) => void;
-  /** What {@link Slips} calls once each photo has loaded. */
+  /** What {@link Slips} calls once no photo is awaited. */
   readonly onPhotosRead: () => void;
 }
 
@@ -161,12 +163,84 @@ export function entryAddress(): string {
 }
 
 /**
- * The printed slips of `codes`, one for each candidate: whose it is, the
- * examination, the room, the address, the code, and a QR code that opens
- * the address with the code, once what draws it has loaded; and the photo
- * as `photo` says, read as the slips are shown, so that a print from the
- * browser's own menu holds it too; `onPhotosRead` is called, where
- * `isAwaitingPrint`, once each photo has loaded or is found to be none.
+ * The slip of `held`: whose it is, the examination, the room, the address, the
+ * code, a QR code that opens the address with the code, and the photo. It
+ * stays as it is while the photos of the others come.
+ */
+const Slip = memo(function Slip({
+  held,
+  title,
+  opensAt,
+  closesAt,
+  draw,
+  photo,
+  isPhotoAwaited,
+  note,
+  onPhoto,
+}: {
+  readonly held: DisclosedAccessCode;
+  readonly title: string;
+  readonly opensAt: string;
+  readonly closesAt: string;
+  /** What draws the QR code, once it has loaded. */
+  readonly draw: ((text: string) => string) | undefined;
+  /** The address of the photo, if it is to be on the slip. */
+  readonly photo: string | undefined;
+  readonly isPhotoAwaited: boolean;
+  /** What the slip says in the place of the photo, if anything. */
+  readonly note: string | undefined;
+  /** Is told whether the photo has come: a record without one has none. */
+  readonly onPhoto: (entry: string, hasCome: boolean) => void;
+}): ReactNode {
+  const areaStrings = examinationsStrings.useStrings();
+  const { entryNumbered, slipRoom, slipTimes } = areaStrings.examinations;
+  const when = printedWindow(opensAt, closesAt, useLanguage());
+  const { entry, reference, room, access_code: code, entry_url: link } = held;
+  return (
+    <li>
+      {photo === undefined ? null : (
+        <img
+          className="staff-slip-photo"
+          // Nothing on the screen shows a slip, so that a lazy one is read as
+          // the browser's own menu prints it.
+          loading={isPhotoAwaited ? "eager" : "lazy"}
+          src={photo}
+          alt={areaStrings.invigilation.photo}
+          onLoad={() => onPhoto(entry, true)}
+          onError={() => onPhoto(entry, false)}
+        />
+      )}
+      {draw === undefined ? null : <img src={draw(link)} alt="" />}
+      <div>
+        <strong>{holderOf(held, entryNumbered)}</strong>
+        {reference === undefined ? null : <span>{reference}</span>}
+        {room === null ? null : <span>{slipRoom(room)}</span>}
+        <span>{title}</span>
+        <span>{when.day}</span>
+        <strong>{slipTimes(when.from, when.to)}</strong>
+        <code>{grouped(code)}</code>
+        <span>
+          {/* Nobody types the scheme, which a browser adds. */}
+          {entryAddress()
+            .replace(/^https?:\/\//, "")
+            .split(/(?<=\/)/)
+            .map((part, index) => (
+              <Fragment key={index}>
+                {part}
+                <wbr />
+              </Fragment>
+            ))}
+        </span>
+        {note === undefined ? null : <span>{note}</span>}
+      </div>
+    </li>
+  );
+});
+
+/**
+ * The printed slips of `codes`, one for each candidate, with the photo as
+ * `photo` says; `onPhotosRead` is called, where `isAwaitingPrint`, once each
+ * photo has come or is left off.
  */
 export function Slips({
   codes,
@@ -206,40 +280,33 @@ export function Slips({
       isShown = false;
     };
   }, []);
-  const areaStrings = examinationsStrings.useStrings();
-  const { entryNumbered, slipRoom, slipTimes } = areaStrings.examinations;
-  const language = useLanguage();
-  const address = entryAddress();
-  const isPhotographed = photo.is === "printed";
-  const [read, setRead] = useState<ReadonlySet<string>>(new Set());
-  const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
-  /** Whether a print waited its time for photos that did not all come. */
-  const [hasWaited, setHasWaited] = useState(false);
+  /** Whether each photo has come, by its entry, once that is known. */
+  const [photos, setPhotos] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const isAwaited = photo.is === "printed" && isAwaitingPrint;
+  useRead(isAwaited);
   useEffect(() => {
-    if (
-      isPhotographed &&
-      isAwaitingPrint &&
-      codes.every(({ entry }) => read.has(entry))
-    ) {
-      onPhotosRead();
-    }
-  }, [isPhotographed, isAwaitingPrint, codes, read, onPhotosRead]);
-  useEffect(() => {
-    if (!isPhotographed || !isAwaitingPrint) {
+    if (!isAwaited) {
       return undefined;
     }
-    const timer = setTimeout(() => {
-      setHasWaited(true);
+    const awaited = codes.filter(({ entry }) => !photos.has(entry));
+    if (awaited.length === 0) {
       onPhotosRead();
+      return undefined;
+    }
+    // Begins anew with each photo that comes.
+    const timer = setTimeout(() => {
+      setPhotos(
+        new Map([
+          ...photos,
+          ...awaited.map(({ entry }) => [entry, false] as const),
+        ]),
+      );
     }, PHOTOS_WAIT_MILLISECONDS);
     return () => clearTimeout(timer);
-  }, [isPhotographed, isAwaitingPrint, onPhotosRead]);
-  const settle = (entry: string, isMissing: boolean) => {
-    setRead((earlier) => new Set(earlier).add(entry));
-    if (isMissing) {
-      setMissing((earlier) => new Set(earlier).add(entry));
-    }
-  };
+  }, [isAwaited, codes, photos, onPhotosRead]);
+  const settle = useCallback((entry: string, hasCome: boolean) => {
+    setPhotos((before) => new Map(before).set(entry, hasCome));
+  }, []);
   return (
     <>
       {othersElsewhere === undefined ? null : (
@@ -249,57 +316,25 @@ export function Slips({
       )}
       <ul className="staff-slips" aria-hidden>
         {codes.map((held) => {
-          const {
-            entry,
-            reference,
-            room,
-            access_code: code,
-            entry_url: link,
-          } = held;
-          const { opens_at: opens, closes_at: closes } = hoursIn(room);
-          const when = printedWindow(opens, closes, language);
+          const { entry, room } = held;
+          const { opens_at: opensAt, closes_at: closesAt } = hoursIn(room);
           return (
-            <li key={entry}>
-              {!isPhotographed ||
-              missing.has(entry) ||
-              (hasWaited && !read.has(entry)) ? null : (
-                <img
-                  className="staff-slip-photo"
-                  src={photo.path(entry)}
-                  alt={areaStrings.invigilation.photo}
-                  onLoad={() => settle(entry, false)}
-                  onError={() => {
-                    // A record without a photo has its slip without one.
-                    settle(entry, true);
-                  }}
-                />
-              )}
-              {draw === undefined ? null : (
-                <img src={draw.image(link)} alt="" />
-              )}
-              <div>
-                <strong>{holderOf(held, entryNumbered)}</strong>
-                {reference === undefined ? null : <span>{reference}</span>}
-                {room === null ? null : <span>{slipRoom(room)}</span>}
-                <span>{title}</span>
-                <span>{when.day}</span>
-                <strong>{slipTimes(when.from, when.to)}</strong>
-                <code>{grouped(code)}</code>
-                <span>
-                  {/* Nobody types the scheme, which a browser adds. */}
-                  {address
-                    .replace(/^https?:\/\//, "")
-                    .split(/(?<=\/)/)
-                    .map((part, index) => (
-                      <Fragment key={index}>
-                        {part}
-                        <wbr />
-                      </Fragment>
-                    ))}
-                </span>
-                {photo.is === "later" ? <span>{photo.note}</span> : null}
-              </div>
-            </li>
+            <Slip
+              key={entry}
+              held={held}
+              title={title}
+              opensAt={opensAt}
+              closesAt={closesAt}
+              draw={draw?.image}
+              photo={
+                photo.is === "printed" && photos.get(entry) !== false
+                  ? photo.path(entry)
+                  : undefined
+              }
+              isPhotoAwaited={isAwaited}
+              note={photo.is === "later" ? photo.note : undefined}
+              onPhoto={settle}
+            />
           );
         })}
       </ul>

@@ -21,7 +21,7 @@ use super::installation::KernelProcess;
 use super::{CANDIDATE, CandidateAttempt, Installation, SCOPES, Tenant, TenantClient, poll};
 
 /// The key a test kernel seals CAT engine credentials with.
-pub(crate) const CREDENTIAL_KEY: &str = "XqHtDwpeoe0PCl6h7Q8KXqHtDwpeoe0PCl6h7Q8KXqE=";
+const CREDENTIAL_KEY: &str = "XqHtDwpeoe0PCl6h7Q8KXqHtDwpeoe0PCl6h7Q8KXqE=";
 
 /// The variables of a kernel that seals CAT engine credentials, and calls
 /// the test CAT engine, which listens over HTTP on a local address.

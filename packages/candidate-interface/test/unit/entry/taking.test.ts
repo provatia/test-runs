@@ -1,6 +1,6 @@
 /** An attempt taken in the player. */
 import type { AttemptAccess } from "@provatia/platform-client";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import {
   ACCESS,
@@ -108,6 +108,25 @@ test("an attempt that is not answered for keeps its entry token", async () => {
   expect(token()).toBe("ent_secret");
 });
 
+test("an attempt that the kernel has completed, and whose entry does not say so yet, is asked after with a pause between two requests", async () => {
+  const { flow, endpoints, page } = await taking();
+  endpoints.attemptAccess.mockClear();
+  // Without a pause the requests would go on for ever: the ninth waits.
+  endpoints.attemptAccess.mockReturnValue(later<AttemptAccess>().answer);
+  for (let refusals = 0; refusals < 8; refusals += 1) {
+    endpoints.attemptAccess.mockResolvedValueOnce(
+      refused(409, "entry_not_admitted"),
+    );
+  }
+  endpoints.follow.mockResolvedValue(ok(TAKING));
+  void flow.retake();
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(endpoints.attemptAccess.mock.calls.length).toBeLessThan(8);
+  endpoints.follow.mockResolvedValue(ok(COMPLETED));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(page()).toBe("end");
+});
+
 /** platform/candidate-interface#Attempt opened again while the service is suspended */
 test("an attempt opened again while the organisation is suspended says so, keeps its entry token, and opens at a press once it is not", async () => {
   const { flow, endpoints, page, token } = tab("ent_secret");
@@ -185,6 +204,7 @@ test("an attempt whose token is being replaced when it is terminated says that i
   void held.flow.complete("terminated", true);
   held.endpoints.follow.mockResolvedValue(ok(COMPLETED));
   access.give(refused(409, "entry_not_admitted"));
-  await settle();
+  // A page goes on from such a refusal after a second at most.
+  await vi.advanceTimersByTimeAsync(1000);
   expect(endOf(held)).toEqual(["terminated", true]);
 });

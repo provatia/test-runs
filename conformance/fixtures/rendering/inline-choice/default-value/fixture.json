@@ -1,0 +1,32 @@
+{
+  "title": "An inline choice interaction whose response starts as its default shows the choice of the default",
+  "features": ["Q-12"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.2 Response Variable",
+      "quote": "If a default value has been provided for a response variable then the variable is set to this value at the start of the first attempt."
+    }
+  ],
+  "subject": {
+    "item": "item.xml",
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "identifier": "Y"
+        }
+      }
+    }
+  },
+  "expect": {
+    "shown": [
+      {
+        "role": "combobox",
+        "within": {
+          "interaction": "RESPONSE"
+        },
+        "value": "two moons"
+      }
+    ]
+  }
+}

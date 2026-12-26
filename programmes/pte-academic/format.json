@@ -888,7 +888,7 @@
                 "at": "pp. 25 to 28"
               }
             ],
-            "note": "2 questions of 6, 5, and 5 points."
+            "note": { "$ref": "#/parts/1/sections/3/maximum/note" }
           }
         },
         {
@@ -964,7 +964,7 @@
                 "at": "pp. 29 to 31"
               }
             ],
-            "note": "2 questions of 6, 5, and 5 points."
+            "note": { "$ref": "#/parts/1/sections/3/maximum/note" }
           }
         },
         {
@@ -1484,7 +1484,7 @@
           }
         ],
         "demands": ["time-limit-of-a-part"],
-        "note": "The shortest that Pearson states for the part, whose questions are the fewest it sets."
+        "note": { "$ref": "#/parts/2/timeLimit/note" }
       },
       "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [

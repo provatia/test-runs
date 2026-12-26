@@ -7,6 +7,18 @@ export function declaredLanguage(element: Element): string | undefined {
 }
 
 /**
+ * The locale of `language`, the tag of a text, or `undefined` where `Intl`
+ * takes it for none, as it does the `x-school` that content may state.
+ */
+export function localeOf(language: string): Intl.Locale | undefined {
+  try {
+    return new Intl.Locale(language);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * The tags the Lookup scheme of RFC 4647, section 3.4, tries for the
  * language range `range`, in lower case, from the longest: the range, then
  * the range truncated from its end one subtag at a time, a single-character

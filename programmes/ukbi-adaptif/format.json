@@ -170,7 +170,7 @@
         }
       ],
       "demands": ["scaled-ability-at-completion"],
-      "note": "The ability is estimated from the items of Paket 1 that the attempt met, however many testlets they came from, and written to UKBI_COHORT when the attempt ends, for staff to read."
+      "note": "The ability is estimated from the items of Paket 1 that the attempt was given, however many testlets they came from, and written to UKBI_COHORT when the attempt ends, for staff to read."
     }
   },
   "scores": [
@@ -229,7 +229,7 @@
       "identifier": "BERBICARA",
       "sections": ["BERBICARA_1", "BERBICARA_2"],
       "maximum": 20,
-      "placeholder": "Badan Bahasa publishes no scale on which writing and speaking are rated.",
+      "placeholder": { "$ref": "#/scores/1/placeholder" },
       "demands": ["part-score", "marker-scored-response"]
     }
   ],
@@ -309,11 +309,11 @@
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "Badan Bahasa analyses its items by item response theory, and publishes neither the points of a question nor the parameters of its items."
+            "placeholder": { "$ref": "#/scores/0/placeholder" }
           },
           "maximum": {
             "points": 10,
-            "placeholder": "Badan Bahasa analyses its items by item response theory, and publishes neither the points of a question nor the parameters of its items.",
+            "placeholder": { "$ref": "#/scores/0/placeholder" },
             "demands": ["part-score"]
           }
         }
@@ -343,7 +343,7 @@
       "routing": {
         "atLeast": 12,
         "upper": "dengar-vokasional",
-        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
+        "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
         "demands": ["multistage-adaptive"]
       }
     },
@@ -365,7 +365,7 @@
       "routing": {
         "atLeast": 18,
         "upper": "dengar-akademik",
-        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
+        "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
         "demands": ["multistage-adaptive"]
       }
     },
@@ -428,7 +428,7 @@
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 7,
-            "placeholder": "Badan Bahasa analyses its items by item response theory, and publishes neither the points of a question nor the parameters of its items.",
+            "placeholder": { "$ref": "#/scores/0/placeholder" },
             "demands": ["part-score"]
           }
         }
@@ -436,7 +436,7 @@
       "routing": {
         "atLeast": 5,
         "upper": "kaidah-sosial",
-        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
+        "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
         "demands": ["multistage-adaptive"]
       }
     },
@@ -450,13 +450,15 @@
           "title": "Merespons Kaidah, testlet sosial",
           "questions": {
             "count": 6,
-            "placeholder": "UM gives Merespons Kaidah 25 questions, where PU23 had up to 32 in five testlets; the reference simulation divides the 25 among the four domains."
+            "placeholder": {
+              "$ref": "#/parts/4/sections/0/questions/placeholder"
+            }
           },
           "questionKinds": { "$ref": "#/parts/4/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 6,
-            "placeholder": "Badan Bahasa analyses its items by item response theory, and publishes neither the points of a question nor the parameters of its items.",
+            "placeholder": { "$ref": "#/scores/0/placeholder" },
             "demands": ["part-score"]
           }
         }
@@ -464,7 +466,7 @@
       "routing": {
         "atLeast": 8,
         "upper": "kaidah-vokasional",
-        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
+        "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
         "demands": ["multistage-adaptive"]
       }
     },
@@ -485,7 +487,7 @@
       "routing": {
         "atLeast": 12,
         "upper": "kaidah-akademik",
-        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
+        "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
         "demands": ["multistage-adaptive"]
       }
     },
@@ -543,7 +545,7 @@
       "routing": {
         "atLeast": 6,
         "upper": "membaca-sosial",
-        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
+        "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
         "demands": ["multistage-adaptive"]
       }
     },
@@ -565,7 +567,7 @@
       "routing": {
         "atLeast": 12,
         "upper": "membaca-vokasional",
-        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
+        "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
         "demands": ["multistage-adaptive"]
       }
     },
@@ -587,7 +589,7 @@
       "routing": {
         "atLeast": 18,
         "upper": "membaca-akademik",
-        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
+        "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
         "demands": ["multistage-adaptive"]
       }
     },
@@ -675,7 +677,7 @@
           ],
           "scoring": {
             "markedOutOf": 10,
-            "placeholder": "Badan Bahasa publishes no scale on which writing and speaking are rated.",
+            "placeholder": { "$ref": "#/scores/1/placeholder" },
             "demands": ["marker-scored-response"]
           }
         },

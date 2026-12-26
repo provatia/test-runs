@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   aboutTime,
   allowed,
+  mayLeave,
   whatFollows,
 } from "../../../src/entry/accepted-code/told.ts";
 import { ATTEMPT_STRINGS } from "../../../src/locales/attempt.ts";
@@ -96,7 +97,10 @@ function ended(entry: typeof ENTRY & object) {
   return { page: "end", end: "ended", allSaved: true, entry } as const;
 }
 
-/** platform/candidate-interface#Attempt ended by the candidate */
+/**
+ * platform/candidate-interface#Attempt ended by the candidate
+ * platform/candidate-interface#Result told by the institution
+ */
 test("after the end a candidate reads from when, at the earliest, the result is there", () => {
   const words = ATTEMPT_STRINGS.id;
   const closes = "Sabtu, 16 Januari 2027 pukul 17.00";
@@ -134,6 +138,34 @@ test("beside a result released at once stands when the solutions are, until they
   ]);
   const atOnce = { ...entry, solutions_shown: "at_completion" } as const;
   expect(whatFollows({ ...view, entry: atOnce }, "en")).toEqual([]);
+});
+
+/**
+ * platform/safe-exam-browser#Browser left at the end
+ * platform/safe-exam-browser#Choice still open
+ */
+test("the end page offers to leave Safe Exam Browser however the attempt ended, once no result is left to choose", () => {
+  const entry = { ...ENTRY, safe_exam_browser: true };
+  const outcomes = {
+    attempt: "att_1",
+    examination_title: "Mars",
+    completed_at: at(9),
+    status: "final",
+    outcomes: [],
+  } as const;
+  for (const allSaved of [false, true]) {
+    const view = { ...ended(entry), allSaved };
+    expect(mayLeave(view)).toBe(true);
+    expect(mayLeave({ ...view, result: "awaited" })).toBe(true);
+    expect(mayLeave(ended(ENTRY))).toBe(false);
+    const cancelling = {
+      ...view,
+      entry: { ...entry, candidates_may_cancel: true },
+    };
+    expect(mayLeave({ ...cancelling, result: "awaited" })).toBe(false);
+    expect(mayLeave({ ...cancelling, choice: outcomes })).toBe(false);
+    expect(mayLeave({ ...cancelling, chosen: "cancelled" })).toBe(true);
+  }
 });
 
 /** platform/candidate-interface#Attempts left */

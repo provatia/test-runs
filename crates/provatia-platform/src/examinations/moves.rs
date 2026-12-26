@@ -32,14 +32,14 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once, authorized};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathIds;
-use crate::api::problem::{ApiError, Code, ENTRY_NOT_ASSIGNED, KernelProblems};
+use crate::api::problem::{ApiError, Code, ENTRY_OR_ROOM_NOT_ASSIGNED, KernelProblems};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
-use crate::invigilation::interventions::PersistentIntervention;
+use crate::invigilation::interventions::{self, Cause, Intervention};
 use crate::kernel::HeldIdentifier;
 use crate::notifications::Subject;
 use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, Event};
-use crate::results::ranks;
+use crate::results::{ranks, rescoring_changes};
 use crate::score_reports;
 use crate::staff::assignments::{self, Room};
 use crate::state::ApiState;
@@ -59,7 +59,7 @@ pub(crate) struct Move {
     pub(crate) to_entry: Option<EntryId>,
     /// The other examination, which may have been deleted since.
     #[sqlx(rename = "to_examination_id")]
-    to_examination: ExaminationId,
+    pub(crate) to_examination: ExaminationId,
     /// Its title, as it was at the move.
     pub(crate) to_title: String,
     /// Why the entry was moved.
@@ -121,22 +121,28 @@ pub(crate) async fn list_of_entry(
     .await
 }
 
-/// The title and the opening of the examination `entry`, of the
-/// organisation `transaction` acts for, was moved to, while it is that
-/// examination's: `None` once the entry the move added was deleted, from
-/// which on the entry may be reinstated, or moved again.
+/// The title and the opening of the examination that a move of `entry`, of
+/// the organisation `transaction` acts for, entered its candidate in, or the
+/// last of further moves from there: `None` without a move, and once the
+/// entry there is deleted or withdrawn, from which on `entry` may be
+/// reinstated, or moved again.
 pub(crate) async fn moved_to(
     transaction: &mut PgConnection,
     entry: EntryId,
 ) -> Result<Option<(String, OffsetDateTime)>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT target.title, COALESCE((hours->>'opens_at')::timestamptz, target.opens_at)
-         FROM entry_moves AS move
-         JOIN entries AS added ON added.entry_id = move.to_entry_id
-         JOIN examinations AS target ON target.examination_id = added.examination_id
+        "WITH RECURSIVE moved AS (
+             SELECT to_entry_id AS entry_id FROM entry_moves WHERE entry_id = $1
+             UNION
+             SELECT move.to_entry_id FROM moved JOIN entry_moves AS move USING (entry_id)
+         )
+         SELECT target.title, COALESCE((hours->>'opens_at')::timestamptz, target.opens_at)
+         FROM moved
+         JOIN entries AS added USING (entry_id)
+         JOIN examinations AS target USING (examination_id)
          LEFT JOIN jsonb_array_elements(target.room_hours) AS hours
              ON hours->>'room' = added.room
-         WHERE move.entry_id = $1",
+         WHERE added.state <> 'withdrawn'",
     )
     .bind(entry)
     .fetch_optional(transaction)
@@ -211,7 +217,7 @@ pub(crate) struct MovedEntry {
     request_body(content = MoveEntry, content_type = "application/json"),
     responses(
         (status = 200, description = "The entry, withdrawn, and the entry added", body = MovedEntry),
-        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 403, description = ENTRY_OR_ROOM_NOT_ASSIGNED),
         (status = 409, description = "The entry is waiting: `entry_waiting`; it was moved already: `entry_moved`; its examination is a draft: `examination_not_published`; it, or the other examination, is closed: `examination_closed`; the candidate record has an entry in the other examination: `entry_exists`; or what the entry takes along, or the test that takes it, was changed meanwhile: `examination_changed`"),
         (status = 422, description = "The reason is missing or outside its bounds, or the other examination is unknown or the entry's own: `invalid_request`; or the other examination is published and has 999,999 entries: `too_many_entries`"),
         KernelProblems,
@@ -291,7 +297,7 @@ async fn complete(
     state: &ApiState,
     organization: OrganizationId,
     entry: EntryId,
-    completion: &PersistentIntervention,
+    completion: &Intervention,
 ) {
     if let Err(error) = completion.carry_out(&state.tenant(organization)).await {
         log::warning(
@@ -317,22 +323,18 @@ async fn record(
     (examination, entry): (ExaminationId, EntryId),
     request: &MoveEntry,
     test: Option<&ReadTest>,
-) -> Result<Changed<(Json<MovedEntry>, Option<PersistentIntervention>)>, ApiError> {
+) -> Result<Changed<(Json<MovedEntry>, Option<Intervention>)>, ApiError> {
     let (moved, held, other) = movable(transaction, actor, (examination, entry), request).await?;
     let open = moved.attempt.as_ref().filter(|_| moved.open_attempt);
     let completion = match open {
         Some(attempt) => {
             // The follower of the kernel's events finds it completed, and
             // leaves the entry withdrawn.
-            let completion = (
-                attempt,
-                Some(EventActor::Credential),
-                OffsetDateTime::now_utc(),
-            );
+            let completion = (attempt, Some(EventActor::Credential), None);
             entries::update_completed_at(transaction, &[completion]).await?;
-            let of = (examination, entry, attempt);
+            let of = (entry, attempt);
             let stored =
-                PersistentIntervention::completion_of_move(transaction, organization, of, actor);
+                interventions::insert_for(transaction, organization, of, Cause::Move, actor);
             Some(stored.await?)
         }
         None => None,
@@ -374,6 +376,7 @@ async fn record(
     insert(transaction, (entry, to), &request.reason, open, actor).await?;
     // A withdrawn entry is not ranked (`specs/platform/ranks` "Rank").
     ranks::make_due(transaction, &[examination]).await?;
+    rescoring_changes::delete_by_entry(transaction, &[entry]).await?;
     let events = vec![
         Event {
             kind: EventType::EntryWithdrawn,
@@ -408,7 +411,9 @@ async fn movable(
     (examination, entry): (ExaminationId, EntryId),
     request: &MoveEntry,
 ) -> Result<(Entry, Examination, Examination), ApiError> {
-    let held = super::lock_shared(transaction, examination)
+    let target = request.examination;
+    super::lock_each(transaction, &[examination, target], &[]).await?;
+    let held = super::load(transaction, examination)
         .await?
         .ok_or_else(|| unknown(examination))?;
     match held.state {
@@ -416,8 +421,7 @@ async fn movable(
         ExaminationState::Closed => return Err(closed(examination)),
         ExaminationState::Published => {}
     }
-    let target = request.examination;
-    let other = super::lock_shared(transaction, target)
+    let other = super::load(transaction, target)
         .await?
         .filter(|_| target != examination)
         .ok_or_else(|| no_other("/examination", target))?;
@@ -425,7 +429,7 @@ async fn movable(
         return Err(closed(target));
     }
     if let Some(room) = &request.room {
-        assignments::coverage(transaction, actor, target)
+        assignments::rooms_to_give(transaction, actor, target)
             .await?
             .require(Some(room.as_str()))?;
     }
@@ -442,23 +446,13 @@ async fn movable(
             format!("the entry {entry} is waiting for admission, so it is not moved"),
         ));
     }
-    let entered: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT FROM entries
-                        WHERE examination_id = $1 AND candidate_record_id = $2)",
-    )
-    .bind(target)
-    .bind(locked.candidate_record)
-    .fetch_one(&mut *transaction)
-    .await?;
-    if entered {
-        return Err(entry_exists(target));
-    }
     Ok((locked, held, other))
 }
 
 /// Records the move of `entry` to the entry `added` of the examination
 /// `target`, titled `title`, for `reason`, by `actor`, which completed
-/// `attempt`, if one was open.
+/// `attempt`, if one was open. The time is that of the insertion, as of a
+/// withdrawal, which stands in the same history.
 async fn insert(
     transaction: &mut PgConnection,
     (entry, (added, target, title)): (EntryId, (EntryId, ExaminationId, &str)),
@@ -470,7 +464,8 @@ async fn insert(
         "INSERT INTO entry_moves (organization_id, entry_id, to_entry_id, to_examination_id,
                                   to_title, reason, completed_attempt_id, actor, actor_id,
                                   moved_at)
-         VALUES (provatia_current_organization(), $1, $2, $3, $4, $5, $6, $7, $8, now())",
+         VALUES (provatia_current_organization(), $1, $2, $3, $4, $5, $6, $7, $8,
+                 clock_timestamp())",
     )
     .bind(entry)
     .bind(added)

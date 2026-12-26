@@ -300,7 +300,7 @@ test("the dialog is described by a feedback of one paragraph, in the language of
   expect(sectionOf(feedback)?.textContent.trim()).toBe(
     "Merkurius paling dekat",
   );
-  expect(sections?.getAttribute("lang")).toBe("id");
+  expect(sections?.firstElementChild?.getAttribute("lang")).toBe("id");
   const nodes = await accessibleNodes();
   expect(nodes.find(({ role }) => role === "dialog")).toEqual({
     role: "dialog",
@@ -359,7 +359,8 @@ test("a video of modal feedback shows its captions while they are on", async () 
   ]);
 });
 
-test("Enter pressed twice on the control that closes the feedback does not press what opened it again", async () => {
+/** player/accessibility#Feedback closed by a key held down */
+test("Enter pressed twice on the control that closes the feedback, or held down, does not press what opened it again", async () => {
   const check = document.createElement("button");
   placeInPage(check);
   let presses = 0;
@@ -374,7 +375,9 @@ test("Enter pressed twice on the control that closes the feedback does not press
   expect(dialogOf(feedback)?.open).toBe(false);
   expect(document.activeElement).toBe(check);
   pressEnterAt(start);
+  const later = performance.now() + DOUBLE_CLICK_MILLISECONDS + 1;
+  pressEnterAt(later, true);
   expect(presses).toBe(0);
-  pressEnterAt(performance.now() + DOUBLE_CLICK_MILLISECONDS + 1);
+  pressEnterAt(later);
   expect(presses).toBe(1);
 });

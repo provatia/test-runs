@@ -160,7 +160,7 @@ Outcome processing reads every item. A submission runs it at once, unless `TestC
 | A run of template, response, or outcome processing | 5,000,000 units of work (INT-054) | It stops and sets nothing, which `ItemSession::stopped_processing` and `TestSession::outcome_processing_stopped` say |
 | `qti-repeat` | 65,536 rounds or values | NULL |
 | A template constraint that does not hold | 100 runs of template processing | Processing goes on after the constraint, the variables at their defaults |
-| A pattern | 1,024 characters, 1,000 positions, an automaton of 1 MiB; 4 MiB for an item, of which a template variable that holds a pattern reserves 1 MiB | The content is not built |
+| A pattern | 1,024 characters, 1,000 positions, an automaton of 1 MiB; 4 MiB for an item, of which each pattern takes the bytes of its automaton, or 40 for each of its characters if that is more, and a template variable that holds a pattern 1 MiB | The content is not built |
 | A pattern match | 2,000,000 positions times bytes, and 10,000,000 for a pattern mask (INT-053) | The run stops as at the limit above, and a pattern mask is not met |
 | The variables one presentation prints | 1 MiB | A variable that would pass it prints nothing |
 

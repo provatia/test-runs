@@ -127,7 +127,7 @@
             "list": {
               "pair": [
                 ["Venus", "Earth"],
-                ["Earth", "Mars"]
+                ["Venus", "Mars"]
               ]
             }
           }

@@ -5,7 +5,7 @@
 //! interpretation INT-024, such as T-14 or a feature of content packaging, is
 //! not checked against the documents. No document uses a feature beyond the
 //! level at which its fixture counts, and each feature the guide requires is
-//! carried by a fixture.
+//! carried by a fixture. Those it leaves elective are the coverage check's.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -76,17 +76,26 @@ pub(crate) fn problems(fixture: &Fixture) -> Result<Vec<String>> {
 /// A problem for each feature that a level of the guide or Elevated
 /// Accessibility certification requires and none of `fixtures` carries.
 pub(crate) fn unshown(fixtures: &[Fixture]) -> Vec<String> {
-    let carried: BTreeSet<String> = fixtures.iter().flat_map(Fixture::features).collect();
-    Identifier::all()
-        .filter(|identifier| identifier.requirement() != Requirement::Elective)
-        .map(|identifier| identifier.to_string())
-        .filter(|token| !carried.contains(token))
+    uncarried(fixtures, |requirement| requirement != Requirement::Elective)
         .map(|token| {
             format!(
                 "no fixture carries {token}, which the Conformance Certification Guide requires"
             )
         })
         .collect()
+}
+
+/// The features that none of `fixtures` carries, of those whose requirement
+/// `asked` holds for.
+pub(crate) fn uncarried(
+    fixtures: &[Fixture],
+    asked: impl Fn(Requirement) -> bool,
+) -> impl Iterator<Item = String> {
+    let carried: BTreeSet<String> = fixtures.iter().flat_map(Fixture::features).collect();
+    Identifier::all()
+        .filter(move |identifier| asked(identifier.requirement()))
+        .map(|identifier| identifier.to_string())
+        .filter(move |token| !carried.contains(token))
 }
 
 /// The features the document `text` uses when it is an item, a test, a

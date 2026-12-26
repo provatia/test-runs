@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axum::body::Bytes;
 use provatia_api::fingerprint;
-use provatia_qti::{Identifier, xml};
+use provatia_qti::{AssessmentItem, Identifier, excerpt, xml};
 use provatia_qti_package::{
     Limits, MANIFEST, Package, PackageError, PackageFailure, PackagePath, PackagedFile,
     ResourceType, resolve_href,
@@ -18,9 +18,9 @@ use serde_json::json;
 use super::{CHUNK_BYTES, MAX_HELD_PACKAGE_BYTES};
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::content::assets::Passing;
-use crate::content::documents::score_by;
+use crate::content::documents::{Measure, score_by};
 use crate::content::item_summary::ItemSummary;
-use crate::content::{parts, test_content, topics, versions};
+use crate::content::{parts, pins, references, test_content, topics, versions};
 use crate::id::ContentKind;
 
 /// The resource types the kernel imports: documents, the parts of items,
@@ -113,6 +113,8 @@ pub(super) struct PackagedDocument {
     pub(super) qti_identifier: Identifier,
     /// The title it declares.
     pub(super) title: String,
+    /// What it takes.
+    pub(super) measure: Measure,
     /// What a list says of it, when it is an item.
     pub(super) item: Option<ItemSummary>,
     /// Who, other than processing, scores an outcome it declares.
@@ -124,8 +126,9 @@ pub(super) struct PackagedDocument {
 /// Reads the package `body`, refusing one that does not parse, holds a
 /// resource the kernel does not import, holds two documents of one kind
 /// with one QTI identifier, holds an item that is invalid scored by the
-/// template of the package it names, or holds a document whose parts hold
-/// more than [`parts::MAX_PART_BYTES`], and hashes its assets.
+/// template of the package it names, a document whose parts hold more than
+/// [`parts::MAX_PART_BYTES`], or a test that takes more memory than one may,
+/// and hashes its assets.
 pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
     let package = Package::read(body, limits(body.len())).map_err(|error| {
         file_problems(
@@ -136,6 +139,7 @@ pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
     refuse_unimported_resources(&package)?;
     let documents = package_documents(&package)?;
     refuse_repeated_identifiers(&documents)?;
+    refuse_large_tests(&package, &documents)?;
     let PackageFiles { parts, assets } = package_files(&package, &documents)?;
     Ok(ReadPackage {
         fingerprint: fingerprint("import package", &[body]),
@@ -177,8 +181,9 @@ fn refuse_unimported_resources(package: &Package) -> Result<(), ApiError> {
 }
 
 /// The QTI documents of `package`, each as the package holds it, in the
-/// order they are stored: stimuli, items, sections, and tests, each kind by
-/// path, a test in the order the manifest declares it.
+/// order they are stored, by which lists give them: stimuli, items, sections,
+/// and tests, each kind by path, a test in the order the manifest declares
+/// it.
 ///
 /// # Errors
 ///
@@ -187,27 +192,27 @@ fn refuse_unimported_resources(package: &Package) -> Result<(), ApiError> {
 fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiError> {
     let mut documents = Vec::new();
     for (path, packaged) in package.stimuli() {
+        let stimulus = package
+            .stimulus(path.as_str())
+            .ok_or_else(|| not_read_again(path))?;
         documents.push(PackagedDocument {
             kind: ContentKind::Stimulus,
             path: path.clone(),
             qti_identifier: packaged.identifier.clone(),
             title: packaged.title.clone(),
+            measure: Measure::of(&stimulus.to_xml()),
             item: None,
             scorers: Vec::new(),
             topic: None,
         });
     }
     let mut image_problems = Vec::new();
-    // Items may share an image, which is expanded to identify it.
-    let mut identified: BTreeMap<PackagePath, Option<ImageFile>> = BTreeMap::new();
+    let mut identified = BTreeMap::new();
     let topics = stated_topics(package);
     for (path, packaged) in package.items() {
-        let mut scored = package.item(path.as_str()).ok_or_else(|| {
-            ApiError::internal(
-                "an item of a package is not read again",
-                [("item", json!(path.as_str()))],
-            )
-        })?;
+        let mut scored = package
+            .item(path.as_str())
+            .ok_or_else(|| not_read_again(path))?;
         if let Some(template) = &packaged.template {
             let template = package.templates().get(template).ok_or_else(|| {
                 ApiError::internal(
@@ -227,25 +232,16 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
                 )
             })?;
         }
-        let images: ItemImages = image_files(&scored)
-            .into_iter()
-            .filter_map(|href| {
-                let target = resolve_href(path.as_str(), href)?;
-                let file = package.file(target.as_str())?;
-                let image = identified
-                    .entry(target)
-                    .or_insert_with(|| ImageFile::identify(&file.head(IMAGE_HEADER_BYTES)));
-                Some((href.to_owned(), image.clone()?))
-            })
-            .collect();
+        let images = images(package, path, &scored, &mut identified);
         let item = ItemSummary::of(&scored);
         let scorers = versions::scorers(&scored.outcome_declarations);
-        image_problems.extend(test_content::image_problem(path.as_str(), scored, &images));
+        image_problems.extend(test_content::image_problem(path.as_str(), &scored, &images));
         documents.push(PackagedDocument {
             kind: ContentKind::Item,
             path: path.clone(),
             qti_identifier: packaged.identifier.clone(),
             title: packaged.title.clone(),
+            measure: Measure::of(&scored.to_xml()),
             item: Some(item),
             scorers,
             topic: topics.get(path).cloned(),
@@ -258,6 +254,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
             path: path.clone(),
             qti_identifier: section.identifier.clone(),
             title: section.title.clone(),
+            measure: Measure::of(&section.to_xml()),
             item: None,
             scorers: Vec::new(),
             topic: None,
@@ -270,6 +267,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
             path: packaged.source.path.clone(),
             qti_identifier: test.identifier.clone(),
             title: test.title.clone(),
+            measure: Measure::of(&test.to_xml()),
             item: None,
             scorers: versions::scorers(&test.outcome_declarations),
             topic: None,
@@ -283,6 +281,37 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
         .with_errors(image_problems));
     }
     Ok(documents)
+}
+
+/// The image files the runtime reads for `item`, the item of `package` at
+/// `path`. Items may share an image, which is expanded to identify it, so
+/// `identified` keeps each.
+fn images(
+    package: &Package,
+    path: &PackagePath,
+    item: &AssessmentItem,
+    identified: &mut BTreeMap<PackagePath, Option<ImageFile>>,
+) -> ItemImages {
+    image_files(item)
+        .into_iter()
+        .filter_map(|href| {
+            let target = resolve_href(path.as_str(), href)?;
+            let file = package.file(target.as_str())?;
+            let image = identified
+                .entry(target)
+                .or_insert_with(|| ImageFile::identify(&file.head(IMAGE_HEADER_BYTES)));
+            Some((href.to_owned(), image.clone()?))
+        })
+        .collect()
+}
+
+/// The failure of a document of a package, at `path`, that reading the
+/// package read, and that is not read again.
+fn not_read_again(path: &PackagePath) -> ApiError {
+    ApiError::internal(
+        "a document of a package is not read again",
+        [("path", json!(path.as_str()))],
+    )
 }
 
 /// The topic that the resource of each item of `package` states, if any, by
@@ -330,6 +359,110 @@ fn refuse_repeated_identifiers(documents: &[PackagedDocument]) -> Result<(), Api
     }
 }
 
+/// What the references of a test or a section document of a package lead
+/// to, those of section documents at any depth included.
+#[derive(Default)]
+pub(super) struct Reached<'p> {
+    /// The identifier of each item reference, and the path of its item.
+    pub(super) items: Vec<(&'p Identifier, &'p PackagePath)>,
+    /// The paths of the section documents.
+    pub(super) sections: BTreeSet<&'p PackagePath>,
+}
+
+impl<'p> Reached<'p> {
+    /// What the item references of `item_paths` and the section references
+    /// of `section_paths`, of a document of `package`, lead to.
+    pub(super) fn from(
+        package: &'p Package,
+        item_paths: &'p BTreeMap<Identifier, PackagePath>,
+        section_paths: &'p BTreeMap<Identifier, PackagePath>,
+    ) -> Self {
+        let mut items: Vec<(&Identifier, &PackagePath)> = item_paths.iter().collect();
+        let mut sections = BTreeSet::new();
+        let mut pending: Vec<&PackagePath> = section_paths.values().collect();
+        while let Some(path) = pending.pop() {
+            if !sections.insert(path) {
+                continue;
+            }
+            // Reading the package found what each reference names.
+            if let Some(section) = package.sections().get(path) {
+                items.extend(&section.item_paths);
+                pending.extend(section.section_paths.values());
+            }
+        }
+        Self { items, sections }
+    }
+
+    /// The paths of the stimuli that the items present.
+    pub(super) fn stimuli(&self, package: &'p Package) -> BTreeSet<&'p PackagePath> {
+        // A test may name one item by thousands of references.
+        let items: BTreeSet<&PackagePath> = self.items.iter().map(|(_, path)| *path).collect();
+        items
+            .into_iter()
+            .filter_map(|path| package.items().get(path))
+            .flat_map(|item| item.stimulus_paths.values())
+            .collect()
+    }
+}
+
+/// Refuses a package of which a test, with its section documents, items, and
+/// stimuli, a section document that nothing in the package includes, with its
+/// section documents and items, or an item, with its stimuli, takes more
+/// memory than [`references::refuse_large`] allows, by the memory of each of
+/// `documents`, whose tests and such section documents lead to more than
+/// [`pins::refuse_many`] allows, or of which an item holds more text than
+/// [`references::refuse_long`] does.
+fn refuse_large_tests(package: &Package, documents: &[PackagedDocument]) -> Result<(), ApiError> {
+    let measures: BTreeMap<&PackagePath, Measure> = documents
+        .iter()
+        .map(|document| (&document.path, document.measure))
+        .collect();
+    let taken = |path, reached: &Reached<'_>, stimuli: BTreeSet<&PackagePath>| -> u64 {
+        let mut read: BTreeSet<&PackagePath> =
+            reached.items.iter().map(|(_, path)| *path).collect();
+        read.extend(&reached.sections);
+        read.extend(stimuli);
+        read.insert(path);
+        let read = read.into_iter().filter_map(|path| measures.get(path));
+        read.map(|measure| measure.memory).sum()
+    };
+    let mut pinned = 0;
+    let mut documents = Vec::new();
+    for test in package.tests() {
+        let path = &test.source.path;
+        let reached = Reached::from(package, &test.item_paths, &test.section_paths);
+        let stimuli = reached.stimuli(package);
+        pinned += reached.items.len() + reached.sections.len() + stimuli.len();
+        pins::refuse_many(pinned)?;
+        documents.push((path.as_str(), taken(path, &reached, stimuli)));
+    }
+    let in_tests = package
+        .tests()
+        .iter()
+        .flat_map(|test| test.section_paths.values());
+    let in_sections = package.sections().values();
+    let included: BTreeSet<&PackagePath> = in_tests
+        .chain(in_sections.flat_map(|section| section.section_paths.values()))
+        .collect();
+    let sections = package.sections().iter();
+    for (path, section) in sections.filter(|(path, _)| !included.contains(path)) {
+        let reached = Reached::from(package, &section.item_paths, &section.section_paths);
+        pinned += reached.items.len() + reached.sections.len();
+        pins::refuse_many(pinned)?;
+        documents.push((path.as_str(), taken(path, &reached, BTreeSet::new())));
+    }
+    let items = package.items().iter().map(|(path, item)| {
+        let stimuli = item.stimulus_paths.values().collect();
+        (path.as_str(), taken(path, &Reached::default(), stimuli))
+    });
+    references::refuse_large(documents.into_iter().chain(items))?;
+    references::refuse_long(package.items().iter().map(|(path, item)| {
+        let sent = std::iter::once(path).chain(item.stimulus_paths.values());
+        let sent = sent.filter_map(|path| measures.get(path));
+        (path.as_str(), sent.map(|measure| measure.text_bytes).sum())
+    }))
+}
+
 /// An asset of the package, with its bytes' digest.
 pub(super) struct PackagedAsset {
     /// Its path in the package.
@@ -349,11 +482,46 @@ struct PackageFiles {
     assets: Vec<PackagedAsset>,
 }
 
+/// Refuses a package of which a document names as an asset a file that
+/// `is_asset` says is none, giving each such name once.
+fn refuse_misnamed(
+    package: &Package,
+    is_asset: impl Fn(&PackagePath) -> bool,
+) -> Result<(), ApiError> {
+    let tests = package.tests().iter().map(|it| (&it.source, &it.assets));
+    let sections = package.sections().values();
+    let sections = sections.map(|it| (&it.source, &it.assets));
+    let items = package.items().values().map(|it| (&it.source, &it.assets));
+    let stimuli = package.stimuli().values();
+    let stimuli = stimuli.map(|it| (&it.source, &it.assets));
+    let documents = tests.chain(sections).chain(items).chain(stimuli);
+    let misnamed: BTreeSet<(&PackagePath, &str)> = documents
+        .flat_map(|(source, assets)| assets.iter().map(|asset| (&source.path, asset)))
+        .filter(|(_, asset)| !is_asset(&asset.path))
+        .map(|(document, asset)| (document, asset.href.as_str()))
+        .collect();
+    if misnamed.is_empty() {
+        return Ok(());
+    }
+    let errors = misnamed.into_iter().map(|(document, name)| {
+        let detail = format!(
+            "{} names a document, a part, or the manifest of the package, which is no asset",
+            excerpt(name)
+        );
+        Invalid::file(document.as_str(), None, detail)
+    });
+    Err(ApiError::new(
+        Code::InvalidContent,
+        "documents of the package name as assets what is none; errors lists each",
+    )
+    .with_errors(errors))
+}
+
 /// The files of `package` beside its `documents`, each once, by path: its
 /// parts, the files of its resources of [`PART_TYPES`] and the other files
 /// its documents include, and its assets, every other file its manifest
 /// declares, refusing a document whose parts hold more than
-/// [`parts::MAX_PART_BYTES`].
+/// [`parts::MAX_PART_BYTES`], and one that names as an asset what is none.
 fn package_files(
     package: &Package,
     documents: &[PackagedDocument],
@@ -414,6 +582,10 @@ fn package_files(
         .with_errors(oversized));
     }
     parts.retain(|path| !documents_at.contains(path));
+    let is_asset = |path: &PackagePath| {
+        !documents_at.contains(path) && !parts.contains(path) && path.as_str() != MANIFEST
+    };
+    refuse_misnamed(package, is_asset)?;
     let declared: BTreeSet<&PackagePath> = resources
         .iter()
         .flat_map(|resource| resource.files.iter().map(|file| &file.path))
@@ -422,7 +594,7 @@ fn package_files(
     // every file is found.
     let assets = declared
         .into_iter()
-        .filter(|path| !documents_at.contains(path) && !parts.contains(*path))
+        .filter(|path| is_asset(path))
         .filter_map(|path| Some((path, package.file(path.as_str())?.clone())))
         .map(|(path, file)| {
             let mut passing = Passing::default();

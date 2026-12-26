@@ -9,7 +9,7 @@ import type {
   ObservedEntry,
   Scope,
 } from "@provatia/platform-client";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { useLoaded } from "../../../api/loading.ts";
 import { type Operation, useOperation } from "../../../api/operation.ts";
@@ -33,18 +33,25 @@ import type { Reach } from "../reach.ts";
 import { Behind } from "./behind.tsx";
 import { CommonEnd } from "./common-end.tsx";
 import { EntryRecordSection } from "./entry-record.tsx";
-import { TimeChoice, timedUnits } from "./give-time.tsx";
+import { TimeChoice } from "./give-time.tsx";
 import { IncidentForm } from "./incident-form.tsx";
 import {
   isOnBreak,
   nameOf,
+  OBSERVED_AFTER_MILLISECONDS,
   referenceOf,
   standingName,
-  useObservedEntry,
 } from "./observation.ts";
+import { useUnitNames } from "./units.ts";
 
 /** Where `entry` stands, in words. */
-function Standing({ entry }: { readonly entry: ObservedEntry }): ReactNode {
+function Standing({
+  entry,
+  unitName,
+}: {
+  readonly entry: ObservedEntry;
+  readonly unitName: (identifier: string) => string;
+}): ReactNode {
   const words = examinationsStrings.useStrings().invigilation;
   const language = useLanguage();
   const { attempt, state, waiting_began_at: since } = entry;
@@ -85,7 +92,9 @@ function Standing({ entry }: { readonly entry: ObservedEntry }): ReactNode {
       {taken?.seconds_left === undefined ? null : (
         <p>{words.breaksLeft(shownRemaining(taken.seconds_left))}</p>
       )}
-      {state === "waiting" && attempt != null ? <p>{words.isMoving}</p> : null}
+      {state === "waiting" && attempt !== undefined ? (
+        <p>{words.isMoving}</p>
+      ) : null}
       {attempt === undefined ? null : attempt.remaining_times.length < 2 ? (
         <p>
           {left === undefined
@@ -96,7 +105,8 @@ function Standing({ entry }: { readonly entry: ObservedEntry }): ReactNode {
         <ul className="staff-list">
           {attempt.remaining_times.map(({ identifier, seconds }) => (
             <li key={identifier}>
-              <code>{identifier}</code> {shownRemaining(seconds)}
+              <span lang="">{unitName(identifier)}</span>{" "}
+              {shownRemaining(seconds)}
             </li>
           ))}
         </ul>
@@ -113,20 +123,23 @@ function Services({
   path,
   move,
   entry,
+  unitName,
   scopes,
   serving,
+  onServe,
   onDone,
 }: {
   readonly path: string;
   readonly move: string;
   readonly entry: ObservedEntry;
+  readonly unitName: (identifier: string) => string;
   readonly scopes: readonly Scope[];
   readonly serving: Operation;
+  readonly onServe: () => void;
   readonly onDone: () => void;
 }): ReactNode {
   const areaStrings = examinationsStrings.useStrings();
   const words = areaStrings.invigilation;
-  const language = useLanguage();
   const say = useToast();
   // Pause gives its place to Resume, and Admit to what comes after.
   const [services, leaveOut] = useSteady<HTMLDivElement>();
@@ -148,6 +161,7 @@ function Services({
     } = {},
   ) => {
     const focusAfter = headingAfter();
+    onServe();
     const done = await serving.send(
       "POST",
       `${path}/${operation}`,
@@ -191,7 +205,11 @@ function Services({
             <Button onPress={resume}>{words.endBreak}</Button>
           )}
           {attempt.state === "suspended" && !isOnBreak(entry) ? (
-            <Button variant="primary" onPress={resume}>
+            <Button
+              // Who waits at another computer is admitted to it first.
+              variant={entry.state === "waiting" ? "secondary" : "primary"}
+              onPress={resume}
+            >
               {words.resume}
             </Button>
           ) : (
@@ -212,18 +230,12 @@ function Services({
             <Popover label={words.moreTime} isFinal>
               <TimeChoice
                 label={words.moreTimeFor(name)}
-                units={timedUnits([entry])}
-                onGive={(body, minutes) =>
-                  serve(
-                    "time",
-                    words.gaveOne(
-                      typeof minutes === "number"
-                        ? shownMinutes(minutes, language)
-                        : minutes,
-                      name,
-                    ),
-                    { body },
-                  )
+                units={attempt.remaining_times.map(
+                  ({ identifier }) => identifier,
+                )}
+                unitName={unitName}
+                onGive={(body, time) =>
+                  serve("time", words.gaveOne(time, name), { body })
                 }
               />
             </Popover>
@@ -270,11 +282,21 @@ export function InvigilatedEntry({
   const { scopes } = me;
   const areaStrings = examinationsStrings.useStrings();
   const examination = useLoaded<ExaminationInFull>(`/v1/examinations/${id}`);
-  const observation = useObservedEntry(id, entryId);
   const path = `/v1/examinations/${id}/entries/${entryId}`;
+  const observation = useLoaded<ObservedEntry>(`${path}/observation`, {
+    followedAfter: OBSERVED_AFTER_MILLISECONDS,
+  });
   const record = useLoaded<EntryRecord>(`${path}/record`);
   const serving = useOperation();
-  const { entry } = observation;
+  const entry = observation.value;
+  const standing = `${entry?.state ?? ""} ${entry?.attempt?.state ?? ""}`;
+  /** Where the entry stood as something was last done for it. */
+  const [servedAt, setServedAt] = useState(standing);
+  const unitName = useUnitNames(
+    examination.value,
+    (entry?.attempt?.remaining_times.length ?? 0) > 1 ||
+      record.value?.happenings.some(({ unit }) => unit !== undefined) === true,
+  );
   const parent = {
     to: `/examinations/${id}/invigilation`,
     title: areaStrings.invigilation.title,
@@ -305,7 +327,7 @@ export function InvigilatedEntry({
               reference
             )}
           </p>
-          <Standing entry={entry} />
+          <Standing entry={entry} unitName={unitName} />
           {examination.value === undefined ||
           state !== "published" ||
           entry.attempt === undefined ? null : (
@@ -319,8 +341,10 @@ export function InvigilatedEntry({
             path={path}
             move={`/examinations/${id}/invigilation/${entryId}/move`}
             entry={entry}
+            unitName={unitName}
             scopes={scopes}
             serving={serving}
+            onServe={() => setServedAt(standing)}
             onDone={() => {
               observation.reload();
               record.reload();
@@ -331,17 +355,20 @@ export function InvigilatedEntry({
     >
       <RefusalNotice refusal={examination.refusal} />
       <Behind refusal={observation.refusal} />
-      <RefusalNotice
-        refusal={serving.refusal}
-        rules={areaStrings.invigilation.timeRules}
-        isAlone
-      />
+      {/* What was done though its answer was lost is not to be tried again. */}
+      {serving.refusal?.status === 0 && standing !== servedAt ? null : (
+        <RefusalNotice
+          refusal={serving.refusal}
+          rules={areaStrings.invigilation.timeRules}
+          isAlone
+        />
+      )}
       {scopes.includes("invigilation:write") &&
       state !== undefined &&
       state !== "draft" ? (
         <IncidentForm path={path} onRecorded={record.reload} />
       ) : null}
-      <EntryRecordSection loaded={record} />
+      <EntryRecordSection loaded={record} unitName={unitName} />
     </Page>
   );
 }

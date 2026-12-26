@@ -1,25 +1,18 @@
 /**
  * The results of an examination: how many are final and what holds the
- * others, their release once the examination is closed, each with its
- * score, and, seldom used, the release of some alone, the export, and the
- * rescoring with a corrected item, with the progress of the one that runs
- * and the results it left a score of.
+ * others, their release once the examination is closed, before it the
+ * questions answered right least often, whose keys are to be checked, each
+ * result with its score, and, seldom used, the release of some alone, the
+ * export, and the rescoring with a corrected item, with the progress of the one
+ * that runs, how much the last one changed, and the results it left a score of.
  */
 import {
+  type ExaminationInFull,
   type ReleaseCounts,
-  type RescoredExamination,
   type ResultsOfEntry,
   type Scope,
-  whenShownAfter,
 } from "@provatia/platform-client";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 import { usePages } from "../../../api/lists.ts";
 import { type Loaded, useLoaded } from "../../../api/loading.ts";
@@ -39,50 +32,53 @@ import { useKept } from "../../../navigation/kept.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import { type AttemptOf, AttemptRow, useAttempts } from "./attempts.tsx";
+import { LeastRight } from "./least-right.tsx";
 import { Release } from "./release.tsx";
+import { useScoresAtWork, useUntilEnded } from "./scores-at-work.tsx";
 import { resultsWorkbook } from "./workbook.ts";
 
-/** How long the progress of a rescoring is shown before it is read again. */
-const PROGRESS_INTERVAL_MILLISECONDS = 2000;
-
 /**
- * The progress of the rescoring of `examination`, read again while the page
- * is shown until it has ended, when `onEnded` is called.
+ * What is at work on the results of `examination`: on its scores, or the count
+ * of its right answers, when `onEnded` is called once it has ended. Once the
+ * scores stand, it says how much the last rescoring changed, which leads to
+ * the changes.
  */
 function Progress({
   examination,
   onEnded,
 }: {
-  readonly examination: Loaded<RescoredExamination>;
+  readonly examination: Loaded<ExaminationInFull>;
   readonly onEnded: () => void;
 }): ReactNode {
   const words = examinationsStrings.useStrings().results;
-  const { value, refusal, reload } = examination;
-  const rescoring = value?.rescoring ?? undefined;
-  const wasRunning = useRef(false);
-  useEffect(() => {
-    if (rescoring === undefined) {
-      if (wasRunning.current) {
-        wasRunning.current = false;
-        onEnded();
-      }
-      return;
-    }
-    wasRunning.current = true;
-    return whenShownAfter(PROGRESS_INTERVAL_MILLISECONDS, reload);
-    // A refused reading is followed by another too.
-  }, [rescoring, refusal, reload, onEnded]);
+  const { value } = examination;
+  const last = value?.last_rescoring;
+  const isCounting = value?.counting_right_answers === true;
+  const said = useScoresAtWork(value);
+  useUntilEnded(
+    said === undefined ? (isCounting ? "answers" : undefined) : "scores",
+    examination,
+    onEnded,
+  );
   return (
     <p role="status">
-      {rescoring === undefined
-        ? ""
-        : rescoring.attempts_remaining === 0
-          ? words.rescoringEnds
-          : words.rescoringProgress(
-              rescoring.attempts_rescored,
-              rescoring.attempts_rescored + rescoring.attempts_remaining,
-              rescoring.attempts_skipped,
-            )}
+      {said ?? (
+        <>
+          {value !== undefined && last !== undefined ? (
+            <>
+              {words.lastRescoring}{" "}
+              <Link to={`/examinations/${value.id}/results/rescoring/changes`}>
+                {words.changed.counts(
+                  last.scores_changed,
+                  value.rank === undefined ? undefined : last.ranks_changed,
+                )}
+              </Link>
+              {isCounting ? <br /> : null}
+            </>
+          ) : null}
+          {isCounting ? words.leastRight.counting : null}
+        </>
+      )}
     </p>
   );
 }
@@ -95,7 +91,7 @@ function Replacements({
   examination,
   scopes,
 }: {
-  readonly examination: RescoredExamination;
+  readonly examination: ExaminationInFull;
   readonly scopes: readonly Scope[];
 }): ReactNode {
   const strings = useStrings();
@@ -149,7 +145,7 @@ export function ExaminationResults({
   const words = examinationsStrings.useStrings().results;
   const list = listEntryStrings.useStrings();
   const path = `/v1/examinations/${id}`;
-  const examination = useLoaded<RescoredExamination>(path);
+  const examination = useLoaded<ExaminationInFull>(path);
   const counts = useLoaded<ReleaseCounts>(`${path}/release`);
   const [sought, setSought] = useKept("sought", "");
   const [isNarrowed, setIsNarrowed] = useKept("narrowed", false);
@@ -175,6 +171,7 @@ export function ExaminationResults({
     [counts.value],
   );
   const releasable = useMemo(() => new Set(final), [final]);
+  const rankedBy = examination.value?.rank?.outcomes[0];
   const { reload: reloadResults } = results;
   const { reload: reloadCounts } = counts;
   const reload = useCallback(() => {
@@ -189,6 +186,7 @@ export function ExaminationResults({
           name={entry.name}
           note={entry.reference}
           examination={id}
+          rankedBy={rankedBy}
           row={shown}
           actions={
             isChoosing &&
@@ -205,7 +203,7 @@ export function ExaminationResults({
         />
       );
     },
-    [id, words, isChoosing, choices, releasable],
+    [id, words, rankedBy, isChoosing, choices, releasable],
   );
   const parent = {
     to: `/examinations/${id}`,
@@ -226,7 +224,12 @@ export function ExaminationResults({
     results_released: releasedBy,
     cohort_scores: cohortScores,
   } = examination.value;
-  const { not_final: notFinal, released, results: resultCount } = counts.value;
+  const {
+    not_final: notFinal,
+    released,
+    results: resultCount,
+    least_right: leastRight,
+  } = counts.value;
   const releases = scopes.includes("results:release") && state === "closed";
   const toRelease = isChoosing
     ? final.filter((entry) => chosen.includes(entry))
@@ -332,7 +335,9 @@ export function ExaminationResults({
           </Button>
         </div>
       )}
+      <LeastRight counted={leastRight} />
       <div className="staff-section">
+        {leastRight.length === 0 ? null : <h2>{words.count(resultCount)}</h2>}
         {isChoosing ? <p>{words.chooseWhom}</p> : null}
         {final.length + notFinal + released < 10 ? null : (
           <SearchField

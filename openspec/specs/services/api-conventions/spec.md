@@ -111,6 +111,28 @@ An API SHALL refuse with 400 and the code `malformed_request` a JSON body whose 
 - **WHEN** a client sends a JSON body of 2 MiB that holds 250,000 objects of one member each
 - **THEN** the answer is 400 with the code `malformed_request`
 
+### Requirement: What an endpoint does not take
+An API SHALL refuse with 422 and the code `invalid_request` a request whose query gives a parameter, or whose JSON body a member, that its description does not name for the endpoint, naming each: a misspelt filter is not answered with everything, nor a misspelt setting left out in silence. An endpoint that serves a file of content at its path SHALL ignore a query, since a stylesheet beside the file may refer to it with one.
+
+#### Scenario: Misspelt filter
+- **WHEN** a client lists content with the parameter `titel`, or candidate records with `start_with`
+- **THEN** the answer is 422 with the code `invalid_request`, naming the parameter
+
+#### Scenario: Misspelt member
+- **WHEN** a client creates a delivery whose body holds the member `titel`
+- **THEN** the answer is 422 with the code `invalid_request`, naming `/titel`, and nothing is created
+
+#### Scenario: File of content with a query
+- **WHEN** a content stylesheet refers to a font as `icons.woff2?v=4.7`
+- **THEN** the font is served
+
+### Requirement: Secret typed as a parameter
+The refusal of a parameter that an endpoint does not take SHALL NOT repeat its value, and SHALL cut its name, with `…`, where it is longer than any that the API has, since somebody may have typed a secret there.
+
+#### Scenario: Credential in the place of a parameter
+- **WHEN** a client lists examinations with a platform credential as the whole query
+- **THEN** the answer is 422, naming no more of the credential than its first characters
+
 ### Requirement: Null characters
 An API SHALL refuse with 422 and the code `invalid_request` a request whose query gives a parameter a value that holds the control character U+0000, naming the parameter, and one whose JSON body holds it in a string or in the name of a member, naming the member.
 

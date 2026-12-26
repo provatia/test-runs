@@ -10,6 +10,7 @@ import { Details } from "../../../forms/form.tsx";
 import { Recording } from "../../../item/recording.tsx";
 import { questionStrings } from "../../../locales/part-strings.ts";
 import type { Place } from "./answers/asked.ts";
+import { without } from "./answers/texts.ts";
 import type { Faults } from "./faults.ts";
 import { useAddressOf } from "./files.tsx";
 import { TextEditor } from "./text/text-editor.tsx";
@@ -19,16 +20,6 @@ const MAX_PLAYS = 10;
 
 /** The value of the choice of no limit. */
 const WITHOUT_LIMIT = "0";
-
-/** `sound` without what it states as `names`. */
-function without<Each extends object, Name extends keyof Each>(
-  sound: Each,
-  ...names: readonly Name[]
-): Omit<Each, Name> {
-  return Object.fromEntries(
-    Object.entries(sound).filter(([name]) => !names.includes(name as Name)),
-  ) as Omit<Each, Name>;
-}
 
 /** How candidates play `sound`. */
 function Playing({
@@ -129,11 +120,10 @@ export function Sounds<Each extends Sound>({
           description={words.testsListeningDescription}
           isSelected={isTested}
           onChange={(isSelected) => {
-            const others = without(sound, "transcript", "tests_listening");
             change(
-              (isSelected
-                ? { ...others, tests_listening: true }
-                : others) as Each,
+              isSelected
+                ? { ...sound, tests_listening: true }
+                : (without(sound, "tests_listening") as Each),
             );
           }}
         />

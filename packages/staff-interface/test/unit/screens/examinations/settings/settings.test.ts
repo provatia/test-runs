@@ -1,4 +1,4 @@
-import type { Examination } from "@provatia/platform-client";
+import type { Examination, ExaminationInFull } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 
 import {
@@ -6,7 +6,9 @@ import {
   creationOf,
   likenessOf,
   NEW_SETTINGS,
+  type Settings,
   settingsOf,
+  withFixed,
 } from "../../../../../src/screens/examinations/settings/settings.ts";
 import { DRAFT } from "../support.ts";
 
@@ -147,6 +149,117 @@ test("the time of the solutions is sent only where candidates read them", () => 
   ).not.toHaveProperty("solutions_shown");
 });
 
+/** platform/staff-interface/examinations#Solutions shown after all */
+test("candidates who read their score read the solutions too without a time for these, which a publication fixes, being stated", () => {
+  const held: Examination = {
+    ...EXAMINATION,
+    candidates_read: "score",
+    solutions_shown: "at_close",
+  };
+  const reading = {
+    ...settingsOf(held),
+    reads: "score_responses_and_solutions",
+  } satisfies Settings;
+  expect(changeOf(reading, held)).toEqual({
+    candidates_read: "score_responses_and_solutions",
+  });
+  expect(changeOf({ ...reading, solutions: "at_completion" }, held)).toEqual({
+    candidates_read: "score_responses_and_solutions",
+    solutions_shown: "at_completion",
+  });
+});
+
+/** platform/staff-interface/examinations#Published while its settings are changed */
+test("a change of every setting leaves out what the publication, the close, and the first release have fixed", () => {
+  const held = {
+    ...DRAFT,
+    candidates_read: "score",
+    safe_exam_browser: true,
+    solutions_shown: "at_close",
+  } satisfies ExaminationInFull;
+  const every: Settings = {
+    title: "Mars again",
+    test: "tst_2",
+    version: 2,
+    opensAt: "2027-01-12T08:00:00Z",
+    closesAt: "2027-01-12T11:00:00Z",
+    endsAt: "2027-01-12T12:00:00Z",
+    attemptLimit: "2",
+    reads: "score_responses_and_solutions",
+    admittedBy: "invigilator",
+    deviceCheck: "sound",
+    endWaits: true,
+    finalWhenChosen: true,
+    warningMinutes: "10",
+    startCodeMinutes: "5",
+    breakMinutes: "15",
+    schedule: [{ testPart: "math", opensAt: "", closesAt: "" }],
+    supports: { captions: { isActive: false, setting: "" } },
+    supportsDocument: null,
+    otherSupports: [],
+    released: "by_staff",
+    solutions: "at_completion",
+    mayCancel: true,
+    rankedBy: ["SCORE"],
+    rankShown: true,
+    rankCut: undefined,
+    scoreBoard: true,
+    safeExamBrowser: true,
+    browserExamKeys: "ab",
+    scoreReports: true,
+    commentsShown: true,
+    marking: { markers: 2, tolerance: "1", resolution: "mean" },
+    contextValues: { cohort: { base: { string: "north" } } },
+    cohortScores: [],
+  };
+  const sent = (of: Partial<ExaminationInFull>) => {
+    const examination = { ...held, ...of };
+    return Object.keys(
+      changeOf(withFixed(every, examination), examination),
+    ).sort();
+  };
+  const ever = ["marker_comments_shown", "score_reports", "title"];
+  const untilRelease = ["candidates_read", "rank"];
+  const untilClose = [
+    "browser_exam_keys",
+    "closes_at",
+    "ends_at",
+    "offered_needs",
+    "opens_at",
+    "part_schedule",
+  ];
+  expect(sent({})).toEqual(
+    [
+      ...ever,
+      ...untilRelease,
+      ...untilClose,
+      "admitted_by",
+      "answers_final_when_chosen",
+      "attempt_limit",
+      "break_minutes",
+      "candidates_may_cancel",
+      "context_values",
+      "device_check",
+      "end_waits_for_answers",
+      "marking",
+      "results_released",
+      "score_board",
+      "solutions_shown",
+      "start_code_minutes",
+      "test",
+      "test_version",
+      "time_warning_minutes",
+    ].sort(),
+  );
+  expect(sent({ state: "published" })).toEqual(
+    [...ever, ...untilRelease, ...untilClose].sort(),
+  );
+  expect(sent({ state: "closed" })).toEqual([...ever, ...untilRelease].sort());
+  expect(
+    sent({ state: "closed", first_released_at: "2027-01-13T08:00:00Z" }),
+  ).toEqual(ever);
+});
+
 test("cancelling is offered where candidates read their result, and withdrawn with what they read", () => {
   const offering = { ...settingsOf(EXAMINATION), mayCancel: true };
   expect(changeOf(offering, EXAMINATION)).toEqual({
@@ -252,10 +365,10 @@ test("a change of the marking carries what differs alone", () => {
   ).toEqual({ marking: { tolerance: 2 } });
   expect(
     changeOf(
-      { ...settings, marking: { ...settings.marking, resolution: "lower" } },
+      { ...settings, marking: { ...settings.marking, resolution: "mean" } },
       held,
     ),
-  ).toEqual({ marking: { resolution: "lower" } });
+  ).toEqual({ marking: { resolution: "mean" } });
 });
 
 test("a change to one marker removes what goes with two", () => {

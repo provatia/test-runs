@@ -180,14 +180,32 @@ mod tests {
             .map(|held| held.expires)
     }
 
-    #[test]
-    fn a_token_granted_for_longer_than_an_hour_is_held_for_an_hour() {
-        let credentials = Credentials {
+    /// The credentials the tokens of these tests are granted for.
+    fn credentials() -> Credentials {
+        Credentials {
             client_id: "client-0001".to_owned(),
             client_secret: "secret-0001".to_owned(),
             token_endpoint: "https://engine.test/token".parse().expect("a URL"),
-        };
-        let tokens = AccessTokens::default();
+        }
+    }
+
+    #[test]
+    fn a_token_is_held_until_its_lifetime_has_passed() {
+        let (tokens, credentials) = (AccessTokens::default(), credentials());
+        let lifetime = Duration::from_secs(5);
+        let granted = Instant::now()
+            .checked_sub(lifetime)
+            .expect("a moment the clock represents");
+        tokens.hold(&credentials, "token-0001", (granted, Some(lifetime)));
+        assert_eq!(tokens.held(&credentials), None);
+        let longer = lifetime + Duration::from_mins(10);
+        tokens.hold(&credentials, "token-0002", (granted, Some(longer)));
+        assert_eq!(tokens.held(&credentials).as_deref(), Some("token-0002"));
+    }
+
+    #[test]
+    fn a_token_granted_for_longer_than_an_hour_is_held_for_an_hour() {
+        let (tokens, credentials) = (AccessTokens::default(), credentials());
         let granted = Instant::now();
         let hour = Duration::from_hours(1);
         for (lifetime, held_for) in [

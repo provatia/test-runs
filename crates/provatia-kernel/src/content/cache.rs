@@ -23,10 +23,10 @@ use crate::api::problem::ApiError;
 use crate::id::{ItemId, RootId, StimulusId, TenantId, TestId};
 
 /// The memory the test versions an instance keeps take, in bytes, the items
-/// they hold included: 64 MiB, about 60 tests of 100 items of 1 kB each, of
-/// the memory `docs/kernel.md#capacity` adds up. An evicted test version is
-/// read again from its documents when an attempt of it next needs it.
-const TESTS_BYTES: u64 = 64 * 1024 * 1024;
+/// they hold included, and so the most that one may take: 128 MiB of the
+/// memory `docs/kernel.md#capacity` adds up. An evicted test version is read
+/// again from its documents when an attempt of it next needs it.
+pub(super) const TESTS_BYTES: u64 = 128 * 1024 * 1024;
 
 /// The memory the stimulus versions an instance keeps take, in bytes.
 const STIMULI_BYTES: u64 = 16 * 1024 * 1024;
@@ -41,8 +41,8 @@ const BYTES_HELD_PER_DOCUMENT_BYTE: u64 = 10;
 
 /// The entries each cache is made for, from which `quick_cache` sizes its
 /// record of what it evicted: the stimuli of 64 kB that fill the cache of
-/// stimuli, and four times the test versions of 100 items of 1 kB, 1 MB
-/// each, that fill the cache of tests.
+/// stimuli, and twice the test versions of 100 items of 1 kB, 1 MB each, that
+/// fill the cache of tests.
 const ENTRIES: usize = 256;
 
 /// The item versions whose sharing the cache keeps track of.
@@ -57,6 +57,7 @@ static CONTENTS_BUILT: LazyLock<Counter<u64>> = LazyLock::new(|| {
         .with_description(
             "Test contents built, each with the candidate views of its items not shared",
         )
+        .with_unit("{reading}")
         .build()
 });
 

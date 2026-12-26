@@ -11,13 +11,18 @@ use provatia_lti_tool::deep_links;
 use provatia_lti_tool::id::DeepLinkId;
 use provatia_lti_tool::links::{self, BindingError, Link};
 use provatia_lti_tool_testing::{DEPLOYMENT_ID, Installation, ToolDatabase};
+use provatia_service_testing::pass_time;
 use sqlx::PgPool;
-use time::OffsetDateTime;
 
 use crate::support::{KERNEL, UNUSED_CREDENTIAL, kernel};
 
-fn delivery(suffix: &str) -> DeliveryId {
-    DeliveryId::from(format!("dlv_01m92q79rwft48nwwxbdjt2j{suffix}"))
+/// The choice of a delivery whose identifier ends with `suffix`, without an
+/// attempt limit.
+fn choice(suffix: &str) -> Binding {
+    Binding {
+        delivery: DeliveryId::from(format!("dlv_01m92q79rwft48nwwxbdjt2j{suffix}")),
+        attempt_limit: None,
+    }
 }
 
 /// What `link` is bound to at a launch of a link naming `id`.
@@ -27,141 +32,16 @@ async fn at_launch(pool: &PgPool, link: &Link<'_>, id: DeepLinkId) -> Option<Bin
         .expect("a binding")
 }
 
-#[tokio::test]
-async fn a_link_is_bound_by_the_latest_of_the_command_and_deep_linking() {
-    let tool = Installation::start(KERNEL).await;
-    let registration_id = tool.register_platform(UNUSED_CREDENTIAL).await;
-    let pool = &tool.database.pool;
-    let link = Link {
-        registration_id,
-        deployment_id: DEPLOYMENT_ID,
-        resource_link_id: "link-1",
-    };
-    let chosen = Binding {
-        delivery: delivery("aa"),
-        attempt_limit: NonZeroU32::new(2),
-    };
-    let first = deep_links::insert(pool, registration_id, &chosen)
-        .await
-        .expect("a deep link");
-    assert_eq!(at_launch(pool, &link, first).await, Some(chosen));
-
-    let bound = Binding {
-        delivery: delivery("bb"),
-        attempt_limit: None,
-    };
-    links::insert(pool, &link, &bound, None)
-        .await
-        .expect("a binding");
-    assert_eq!(at_launch(pool, &link, first).await, Some(bound));
-
-    let rechosen = Binding {
-        delivery: delivery("cc"),
-        attempt_limit: None,
-    };
-    let second = deep_links::insert(pool, registration_id, &rechosen)
-        .await
-        .expect("a deep link");
-    let launched = at_launch(pool, &link, second).await;
-    assert_eq!(launched.as_ref(), Some(&rechosen));
-    assert_eq!(
-        links::load(pool, &link).await.expect("a binding"),
-        Some(rechosen),
-        "the launch binds the link"
-    );
-}
-
-/// The clock of the machine that answered the launch is ahead of the one that
-/// runs the command.
+/// The clock of the database is an hour off that of the computer the tool
+/// runs on, as another instance's may be.
 ///
-/// lti/registrations#Link bound from a machine whose clock is behind
-#[tokio::test]
-async fn the_command_replaces_a_binding_that_a_clock_ahead_has_timed() {
-    let tool = Installation::start(KERNEL).await;
-    let link = Link {
-        registration_id: tool.register_platform(UNUSED_CREDENTIAL).await,
-        deployment_id: DEPLOYMENT_ID,
-        resource_link_id: "link-1",
-    };
-    let pool = &tool.database.pool;
-    let ahead = OffsetDateTime::now_utc() + Duration::from_mins(1);
-    for (suffix, chosen_at) in [("aa", Some(ahead)), ("bb", None)] {
-        let binding = Binding {
-            delivery: delivery(suffix),
-            attempt_limit: None,
-        };
-        links::insert(pool, &link, &binding, chosen_at)
-            .await
-            .expect("a binding");
-        let bound = links::load(pool, &link).await.expect("a binding");
-        assert_eq!(bound, Some(binding));
-    }
-}
-
-/// The tool that a backup restores knows the choices made before it alone.
-///
-/// lti/launches#Link chosen after the backup
+/// lti/launches#Assessment chosen again
+/// lti/launches#Computers whose clocks differ
 /// lti/launches#Link chosen again after the backup
 /// lti/launches#Link bound by command after the restoration
 #[tokio::test]
-async fn a_link_of_a_restored_tool_opens_what_was_chosen_for_it_or_is_refused() {
-    let tool = Installation::start(KERNEL).await;
-    let registration_id = tool.register_platform(UNUSED_CREDENTIAL).await;
-    let pool = &tool.database.pool;
-    let chosen = |suffix| Binding {
-        delivery: delivery(suffix),
-        attempt_limit: None,
-    };
-    let link = |resource_link_id| Link {
-        registration_id,
-        deployment_id: DEPLOYMENT_ID,
-        resource_link_id,
-    };
-    let kept = deep_links::insert(pool, registration_id, &chosen("aa"))
-        .await
-        .expect("a deep link before the backup");
-    assert_eq!(
-        at_launch(pool, &link("link-1"), kept).await,
-        Some(chosen("aa"))
-    );
-    let restored = tool.database.test_database().restored().await;
-    let lost = deep_links::insert(pool, registration_id, &chosen("bb"))
-        .await
-        .expect("a deep link after the backup");
-
-    let pool = &restored.pool();
-    deep_links::insert(pool, registration_id, &chosen("cc"))
-        .await
-        .expect("a deep link of the restored tool");
-    assert_eq!(
-        at_launch(pool, &link("link-1"), kept).await,
-        Some(chosen("aa"))
-    );
-    // A new link, and the one that was bound before the backup, chosen again.
-    for resource_link_id in ["link-2", "link-1"] {
-        let launched = links::binding_at_launch(pool, &link(resource_link_id), Some(lost)).await;
-        assert!(
-            matches!(launched, Err(BindingError::UnknownDeepLink)),
-            "{resource_link_id}: {launched:?}"
-        );
-    }
-    links::insert(pool, &link("link-1"), &chosen("dd"), None)
-        .await
-        .expect("a binding by command");
-    assert_eq!(
-        at_launch(pool, &link("link-1"), lost).await,
-        Some(chosen("dd"))
-    );
-}
-
-/// The tool orders a choice it does not hold and the binding before or after
-/// it, though the clock of its database is a minute off its own.
-///
-/// lti/launches#Link chosen again after the backup
-/// lti/launches#Link bound by command after the restoration
-#[tokio::test]
-async fn a_choice_not_held_is_ordered_by_the_clock_that_timed_the_bindings() {
-    for shift in ["60 s", "-60 s"] {
+async fn a_link_leads_to_what_was_chosen_last_by_the_clock_of_the_database() {
+    for shift in ["1 hour", "-1 hour"] {
         let database = ToolDatabase::create_with_clock_off(shift).await;
         let tool = Installation::on(database, KERNEL).await;
         let registration_id = tool.register_platform(UNUSED_CREDENTIAL).await;
@@ -171,33 +51,101 @@ async fn a_choice_not_held_is_ordered_by_the_clock_that_timed_the_bindings() {
             deployment_id: DEPLOYMENT_ID,
             resource_link_id: "link-1",
         };
-        let chosen = |suffix| Binding {
-            delivery: delivery(suffix),
-            attempt_limit: None,
+        let limited = Binding {
+            attempt_limit: NonZeroU32::new(2),
+            ..choice("aa")
         };
-        let held = deep_links::insert(pool, registration_id, &chosen("aa"))
+        let first = deep_links::insert(pool, registration_id, &limited)
             .await
             .expect("a deep link");
-        assert_eq!(at_launch(pool, &link, held).await, Some(chosen("aa")));
-        // An identifier holds its time to the millisecond.
-        tokio::time::sleep(Duration::from_millis(2)).await;
-        let lost = DeepLinkId::generate();
+        assert_eq!(at_launch(pool, &link, first).await, Some(limited));
+        let is_bound_by_that_clock: bool = sqlx::query_scalar(
+            "SELECT bound_at BETWEEN now() - interval '1 minute' AND now() FROM links",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("the binding");
+        assert!(is_bound_by_that_clock, "{shift}");
 
+        let a_second = Duration::from_secs(1);
+        pass_time(pool, a_second).await;
+        links::insert(pool, &link, &choice("bb"), None)
+            .await
+            .expect("a binding by command");
+        assert_eq!(at_launch(pool, &link, first).await, Some(choice("bb")));
+
+        pass_time(pool, a_second).await;
+        let second = deep_links::insert(pool, registration_id, &choice("cc"))
+            .await
+            .expect("a deep link");
+        assert_eq!(at_launch(pool, &link, second).await, Some(choice("cc")));
+        let bound = links::load(pool, &link).await.expect("a binding");
+        assert_eq!(bound, Some(choice("cc")), "the launch binds the link");
+
+        // Stored and undone, as one that the backup the tool is restored from
+        // lacks.
+        pass_time(pool, a_second).await;
+        let mut undone = pool.begin().await.expect("a transaction");
+        let lost = deep_links::insert(&mut *undone, registration_id, &choice("dd"))
+            .await
+            .expect("a deep link");
+        undone.rollback().await.expect("the choice undone");
         let launched = links::binding_at_launch(pool, &link, Some(lost)).await;
-
         assert!(
             matches!(launched, Err(BindingError::UnknownDeepLink)),
             "{shift}: {launched:?}"
         );
-        links::insert(pool, &link, &chosen("bb"), None)
+
+        pass_time(pool, a_second).await;
+        links::insert(pool, &link, &choice("ee"), None)
             .await
             .expect("a binding by command");
-        assert_eq!(
-            at_launch(pool, &link, lost).await,
-            Some(chosen("bb")),
-            "{shift}"
-        );
+        let launched = at_launch(pool, &link, lost).await;
+        assert_eq!(launched, Some(choice("ee")), "{shift}");
+
+        // As a launch does that read the binding before the command made it.
+        let earlier = deep_links::load(pool, registration_id, second)
+            .await
+            .expect("the database answers")
+            .expect("the deep link");
+        links::insert(pool, &link, &earlier.binding, Some(earlier.created_at))
+            .await
+            .expect("a binding by deep linking");
+        let bound = links::load(pool, &link).await.expect("a binding");
+        assert_eq!(bound, Some(choice("ee")), "{shift}");
     }
+}
+
+/// The tool that a backup restores knows the choices made before it alone,
+/// and gives none after it the identifier of one it lacks.
+///
+/// lti/launches#Link chosen after the backup
+#[tokio::test]
+async fn a_restored_tool_opens_what_was_chosen_before_the_backup_and_refuses_the_rest() {
+    let tool = Installation::start(KERNEL).await;
+    let registration_id = tool.register_platform(UNUSED_CREDENTIAL).await;
+    let link = Link {
+        registration_id,
+        deployment_id: DEPLOYMENT_ID,
+        resource_link_id: "link-1",
+    };
+    let choose = async |pool: &PgPool, suffix| {
+        deep_links::insert(pool, registration_id, &choice(suffix))
+            .await
+            .expect("a deep link")
+    };
+    let kept = choose(&tool.database.pool, "aa").await;
+    let restored = tool.database.test_database().restored().await;
+    let lost = choose(&tool.database.pool, "bb").await;
+
+    let pool = &restored.pool();
+    choose(pool, "cc").await;
+    let launched = links::binding_at_launch(pool, &link, Some(lost)).await;
+    assert!(
+        matches!(launched, Err(BindingError::UnknownDeepLink)),
+        "{launched:?}"
+    );
+    assert_eq!(at_launch(pool, &link, kept).await, Some(choice("aa")));
 }
 
 /// A learning platform's administrator may write the parameter by hand. The

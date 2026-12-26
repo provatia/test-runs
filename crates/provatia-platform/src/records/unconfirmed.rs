@@ -10,10 +10,11 @@
 use provatia_kernel_client::RequestError;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
+use uuid::ContextV7;
 
-use super::{AuditRecord, StaffActor, generated_at};
-use crate::database::organization_transaction;
-use crate::id::{AuditRecordId, OrganizationId};
+use super::{AuditRecord, StaffActor, generated_at, identifier_at};
+use crate::database::{organization_transaction, read_time};
+use crate::id::OrganizationId;
 use crate::kernel::SETTLING_TIME;
 use crate::queue::{self, Kind};
 use crate::results::outcomes;
@@ -62,7 +63,8 @@ pub async fn insert(
     kernel_key: &str,
     record: &AuditRecord,
 ) -> Result<bool, sqlx::Error> {
-    let id = AuditRecordId::generate().uuid();
+    let now = read_time(&mut *transaction).await?;
+    let id = identifier_at(now, &ContextV7::new()).uuid();
     let asked_at = generated_at(id);
     let first = sqlx::query(
         "INSERT INTO unconfirmed_records
@@ -128,7 +130,8 @@ pub(crate) async fn settle_each(
     let mut transaction = organization_transaction(pool, organization).await?;
     let lost: Vec<(String, String)> = sqlx::query_as(
         "WITH lost AS (
-             DELETE FROM unconfirmed_records WHERE recorded_at <= $1
+             DELETE FROM unconfirmed_records
+             WHERE recorded_at <= now() - make_interval(secs => $1)
              RETURNING organization_id, audit_record_id, recorded_at, actor, actor_id, action,
                        resource
          )
@@ -137,7 +140,7 @@ pub(crate) async fn settle_each(
          SELECT * FROM lost
          RETURNING action, resource",
     )
-    .bind(OffsetDateTime::now_utc() - SETTLING_TIME)
+    .bind(SETTLING_TIME.as_seconds_f64())
     .fetch_all(&mut *transaction)
     .await?;
     outcomes::settle_unconfirmed(&mut transaction, &lost).await?;

@@ -8,7 +8,7 @@ use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::response::Response;
-use provatia_api::{fingerprint, member};
+use provatia_api::member;
 use reqwest::Url;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -16,7 +16,7 @@ use utoipa::ToSchema;
 
 use super::schedules::{self, ScheduledPart};
 use super::{
-    Delivery, DeliveryState, ReviewPolicy, SafeExamBrowser, ends, future_time, load, not_found,
+    Delivery, DeliveryState, ReviewPolicy, SafeExamBrowser, ends, load, not_found, retrieve,
 };
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
@@ -26,7 +26,6 @@ use crate::cat_engines::{self, CatEngines, CredentialKeys, Credentials};
 use crate::content::cache::ContentCache;
 use crate::content::section_files::{self, SectionSource};
 use crate::content::test_content;
-use crate::database::locks::{self, LockMode};
 use crate::database::{Transaction, tenant_transaction};
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::{DeliveryId, TenantId, TestId};
@@ -38,9 +37,12 @@ use crate::tenancy::scope::Scope;
 /// chosen value.
 const MAX_CAT_ENGINES: usize = 16;
 
-/// The longest engine reference or token endpoint a request gives, in
-/// characters.
-const MAX_URL_CHARACTERS: usize = 2048;
+/// The longest engine reference or token endpoint a request gives, in bytes:
+/// a reference fits the 2,704 that PostgreSQL lets the key of an index hold.
+const MAX_URL_BYTES: usize = 2048;
+
+/// The longest secret of an engine's client, in characters, a chosen value.
+const MAX_SECRET_CHARACTERS: usize = 1024;
 
 // A request holds them as `EngineCredentials`, whose `Debug` form leaves out
 // the secret.
@@ -52,7 +54,7 @@ const MAX_URL_CHARACTERS: usize = 2048;
 )]
 struct CatEngineCredentials {
     /// The engine reference: the `href` of the `qti-adaptive-engine-ref`
-    /// that names the engine, of 1 to 2048 characters.
+    /// that names the engine, of 1 to 2048 bytes in UTF-8.
     #[schema(min_length = 1, max_length = 2048)]
     engine: String,
     /// The OAuth 2.0 client identifier the engine registered the kernel
@@ -63,15 +65,19 @@ struct CatEngineCredentials {
     #[schema(min_length = 1, max_length = 1024)]
     client_secret: String,
     /// The `http` or `https` URL of the token endpoint that grants the
-    /// client access tokens, of at most 2048 characters.
+    /// client access tokens, of at most 2048 bytes in UTF-8.
     #[schema(value_type = String, format = "uri", max_length = 2048)]
     token_endpoint: Url,
 }
 
-/// The bounds of a delivery's warning minutes, and its warning minutes when a
-/// request states none (`specs/kernel/deliveries` "Time warning minutes").
+/// The bounds of a delivery's warning minutes, chosen so that a candidate has
+/// time to act on the warning, and a mistyped number is refused
+/// (`specs/kernel/deliveries` "Time warning minutes").
 const MIN_WARNING_MINUTES: i32 = 1;
 const MAX_WARNING_MINUTES: i32 = 60;
+
+/// The warning minutes of a delivery whose request states none, a chosen
+/// value.
 const DEFAULT_WARNING_MINUTES: i32 = 5;
 
 /// The longest limit of the breaks of one attempt, in seconds: a day, a
@@ -133,13 +139,12 @@ struct CreateDelivery {
 }
 
 impl CreateDelivery {
-    fn read(body: Result<Members, ApiError>) -> Result<Self, ApiError> {
-        let mut members = body?;
+    fn read(mut members: Members) -> Result<Self, ApiError> {
         let test = members.required("test", member::identifier::<TestId>);
         let test_version = members.required("test_version", member::positive_integer);
         let title = members.optional("title", member::short_string);
         let review_policy = members.optional("review_policy", member::enumerated::<ReviewPolicy>);
-        let ends_at = members.optional("ends_at", future_time);
+        let ends_at = members.optional("ends_at", member::rfc3339_time);
         let end_waits_for_answers = members.optional("end_waits_for_answers", member::boolean);
         let answers_final_when_chosen =
             members.optional("answers_final_when_chosen", member::boolean);
@@ -179,44 +184,6 @@ impl CreateDelivery {
             part_schedule,
             cat_engine_credentials: cat_engine_credentials.unwrap_or_default(),
         }))
-    }
-
-    /// The fingerprint of the request, which leaves out each client secret
-    /// but its digest.
-    fn fingerprint(&self) -> Vec<u8> {
-        let credentials: Vec<Value> = self
-            .cat_engine_credentials
-            .iter()
-            .map(|given| {
-                json!([
-                    given.engine,
-                    given.credentials.client_id,
-                    base16ct::lower::encode_string(&provatia_api::secret_digest(
-                        &given.credentials.client_secret
-                    )),
-                    given.credentials.token_endpoint.as_str(),
-                ])
-            })
-            .collect();
-        fingerprint(
-            "create delivery",
-            &[
-                self.test.to_string().as_bytes(),
-                &self.test_version.to_be_bytes(),
-                json!(self.title).to_string().as_bytes(),
-                json!(self.review_policy).to_string().as_bytes(),
-                self.ends_at
-                    .map_or_else(String::new, |time| time.unix_timestamp_nanos().to_string())
-                    .as_bytes(),
-                json!(credentials).to_string().as_bytes(),
-                json!(self.end_waits_for_answers).to_string().as_bytes(),
-                json!(self.time_warning_minutes).to_string().as_bytes(),
-                json!(self.answers_final_when_chosen).to_string().as_bytes(),
-                json!(self.break_seconds).to_string().as_bytes(),
-                json!(self.safe_exam_browser).to_string().as_bytes(),
-                json!(self.part_schedule).to_string().as_bytes(),
-            ],
-        )
     }
 }
 
@@ -272,19 +239,20 @@ pub(crate) async fn create(
     body: Result<Members, ApiError>,
 ) -> Result<Response, ApiError> {
     credential.require(Scope::DeliveriesWrite)?;
-    let request = CreateDelivery::read(body)?;
-    let fingerprint = request.fingerprint();
+    let members = body?;
+    let fingerprint = members.fingerprint("create delivery", &[]);
+    let request = CreateDelivery::read(members)?;
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
     if let Some(earlier) = idempotency_key
         .earlier(&mut transaction, &fingerprint)
         .await?
     {
-        let id = DeliveryId::from(earlier);
-        let delivery = load(&mut transaction, id)
-            .await?
-            .ok_or_else(|| not_found(id))?;
-        transaction.commit().await?;
-        return Ok(created(delivery));
+        // The connection returns to the pool before another is taken.
+        drop(transaction);
+        return Ok(created(retrieve(&credential, earlier.into()).await?));
+    }
+    if let Some(ends_at) = request.ends_at {
+        ends::check(&mut transaction, ends_at).await?;
     }
     let sources = adaptive_sources(&mut transaction, &cache, credential.tenant, &request).await?;
     transaction.commit().await?;
@@ -299,7 +267,7 @@ pub(crate) async fn create(
         }
     };
     let given = &request.cat_engine_credentials;
-    cat_engines::sections::check_coverage(&sources, given)?;
+    let on_engines = cat_engines::sections::with_credentials(&sources, given)?;
     let id = DeliveryId::generate();
     let mut sections = Vec::with_capacity(sources.len());
     let sections_created = match key {
@@ -313,7 +281,7 @@ pub(crate) async fn create(
             cat_engines::sections::create(
                 &engines,
                 (&storage, creation),
-                (&sources, given),
+                &on_engines,
                 &mut sections,
             )
             .await
@@ -419,7 +387,8 @@ async fn store(
     Ok((delivery, claim))
 }
 
-/// The title of the test version `request` asks to deliver.
+/// The title of the test version `request` asks to deliver, whose test no
+/// request deletes before the transaction ends.
 ///
 /// # Errors
 ///
@@ -433,7 +402,8 @@ async fn test_title(
         "SELECT v.title FROM content_objects o
          LEFT JOIN content_versions v
                 ON v.tenant_id = o.tenant_id AND v.content_id = o.content_id AND v.version = $2
-         WHERE o.content_id = $1 AND o.kind = 'test'",
+         WHERE o.content_id = $1 AND o.kind = 'test'
+         FOR KEY SHARE OF o",
     )
     .bind(request.test.uuid())
     .bind(request.test_version)
@@ -471,7 +441,6 @@ async fn insert(
     id: DeliveryId,
     request: &CreateDelivery,
 ) -> Result<(), ApiError> {
-    locks::lock_content_objects(transaction, &[request.test.uuid()], LockMode::Shared).await?;
     let test_title = test_title(transaction, request).await?;
     sqlx::query(
         "INSERT INTO deliveries (tenant_id, delivery_id, test_id, test_version, title, review_policy, state,
@@ -519,11 +488,11 @@ async fn insert(
 
 /// The credentials of one CAT engine that the members of `entry` hold.
 fn engine_credentials(entry: &mut Members) -> Option<EngineCredentials> {
-    let engine = entry.required("engine", |value| text(value, MAX_URL_CHARACTERS));
-    let client_id = entry.required("client_id", |value| text(value, 255));
-    let client_secret = entry.required("client_secret", |value| text(value, 1024));
+    let engine = entry.required("engine", |value| url(value).map(str::to_owned));
+    let client_id = entry.required("client_id", member::short_string);
+    let client_secret = entry.required("client_secret", secret);
     let token_endpoint = entry.required("token_endpoint", |value| {
-        Url::parse(&text(value, MAX_URL_CHARACTERS)?)
+        Url::parse(url(value)?)
             .ok()
             .filter(|url| {
                 ["http", "https"].contains(&url.scheme())
@@ -544,13 +513,21 @@ fn engine_credentials(entry: &mut Members) -> Option<EngineCredentials> {
     })
 }
 
-/// Reads a member that must be a string of 1 to `longest` characters.
-fn text(value: &Value, longest: usize) -> Result<String, String> {
+/// The text of a URL, whatever it names, of at most [`MAX_URL_BYTES`].
+fn url(value: &Value) -> Result<&str, String> {
     value
         .as_str()
-        .filter(|text| (1..=longest).contains(&text.chars().count()))
+        .filter(|url| (1..=MAX_URL_BYTES).contains(&url.len()))
+        .ok_or_else(|| format!("must be a string of 1 to {MAX_URL_BYTES} bytes in UTF-8"))
+}
+
+/// Reads a secret of at most [`MAX_SECRET_CHARACTERS`].
+fn secret(value: &Value) -> Result<String, String> {
+    value
+        .as_str()
+        .filter(|secret| (1..=MAX_SECRET_CHARACTERS).contains(&secret.chars().count()))
         .map(str::to_owned)
-        .ok_or_else(|| format!("must be a string of 1 to {longest} characters"))
+        .ok_or_else(|| format!("must be a string of 1 to {MAX_SECRET_CHARACTERS} characters"))
 }
 
 #[cfg(test)]
@@ -581,8 +558,10 @@ mod tests {
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(body.to_string()))
             .expect("the request is valid");
-        let request = CreateDelivery::read(Members::from_request(request, &()).await)
-            .expect("the request is valid");
+        let members = Members::from_request(request, &())
+            .await
+            .expect("the body is read");
+        let request = CreateDelivery::read(members).expect("the request is valid");
         let written = format!("{request:?}");
         assert!(written.contains("kernel"), "{written}");
         assert!(

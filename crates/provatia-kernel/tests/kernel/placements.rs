@@ -2,11 +2,14 @@
 //! stored: the references of their tests to those, what a candidate is presented
 //! of them, their deletion, and the export of their tests.
 
+use std::fmt::Write;
+
 use axum::body::Bytes;
 use provatia_qti_package::{Limits, Package, PackagedFile};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
+use crate::pins::refused_for_its_pins;
 use crate::support::documents::{
     FRAGMENT_TYPE, ITEM_TYPE, STIMULUS_TYPE, TEMPLATE_TYPE, half_credit, item, item_of, item_ref,
     moons, package, section, section_ref, stimulus, test, with_parts,
@@ -55,7 +58,6 @@ fn planet_package(identifier: &str, fill: &str) -> Vec<(String, Vec<u8>)> {
             half_credit(),
         ),
         ("webcontent", IMAGE.to_owned(), image(fill)),
-        ("webcontent", "images/mars.png".to_owned(), image(fill)),
     ])
 }
 
@@ -243,12 +245,12 @@ async fn root_with_section(client: &TenantClient) -> SectionRoot {
         ("sets/inner.xml", inner),
         ("sets/set.xml", outer),
     ];
-    let created = client.create_each(&source, documents).await;
     let set_image = image("blue").into_bytes();
     let uploaded = client
         .upload(&source, "images/set.svg", "image/svg+xml", &set_image, None)
         .await;
     assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+    let created = client.create_each(&source, documents).await;
     let later = section("SET", "The set", &item_ref("Q1", "../items/earth.xml"));
     let set = created[2].clone();
     let stored = client
@@ -510,6 +512,38 @@ async fn versions_stored_at_one_path_are_each_placed_at_a_path_of_their_own() {
     );
 }
 
+/// kernel/content-repository#File whose path in an export is too long
+#[tokio::test]
+async fn an_export_is_refused_when_a_file_beside_a_placed_item_gets_too_long_a_path() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let picture = format!("images/{}.svg", "m".repeat(1_000));
+    let uploaded = client
+        .upload(&root, &picture, "image/svg+xml", b"<svg/>", None)
+        .await;
+    assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+    let created = client
+        .create_each(&root, [(ITEM, item("mars", "Mars", None))])
+        .await;
+    let (placed, paths) = create_root(client, &json!([{ "item": created[0] }])).await;
+    let test = post_test(client, &placed, &paths).await;
+    let refused = export(client, &test).await;
+    assert_eq!(
+        refused.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        refused.text()
+    );
+    assert_eq!(
+        refused.json()["errors"],
+        json!([{
+            "field": "/test_version",
+            "detail": format!("holds the item mars at {}, whose root has a file that would be at {root}/{picture}, longer than the 1,024 bytes of a path of a package", paths[0]),
+        }])
+    );
+}
+
 /// kernel/content-repository#Item the tenant does not hold
 #[tokio::test]
 async fn a_root_holding_a_version_the_tenant_lacks_or_too_many_items_is_not_created() {
@@ -576,6 +610,275 @@ async fn an_item_whose_path_in_the_root_would_pass_1_024_bytes_is_not_placed() {
         .await
         .expect("the roots are counted");
     assert_eq!(roots, 1, "the installation holds the item's root alone");
+}
+
+/// Creates a root that holds the section `section`, and a test in it that
+/// refers to the section.
+async fn post_test_of_section(client: &TenantClient, section: &str) -> Checked {
+    let placed = json!({ "sections": [{ "section": section }] });
+    let root = client.post_json("/v1/roots", &placed, None).await;
+    assert_eq!(root.status, StatusCode::CREATED, "{}", root.text());
+    let held = root.json()["sections"][0]["path"].clone();
+    let path = held.as_str().expect("the path of the section");
+    let document = test("assembled", &section_ref("S", path));
+    client
+        .create_content(&root.created_id(), "test.xml", &document, None)
+        .await
+}
+
+/// kernel/content-repository#Path too long through a placed section
+#[tokio::test]
+async fn a_test_that_leads_to_an_item_at_a_path_past_1_024_bytes_is_refused() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let path = format!("{}.xml", "q".repeat(996));
+    let documents = [
+        (path.as_str(), item("mars", "Mars", None)),
+        ("set.xml", section("SET", "The set", &item_ref("Q1", &path))),
+    ];
+    let created = client.create_each(&root, documents).await;
+    let refused = post_test_of_section(client, &created[1]).await;
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content")),
+        "{}",
+        refused.text()
+    );
+    let errors = &refused.json()["errors"];
+    assert_eq!(errors.as_array().map(Vec::len), Some(1), "{errors}");
+    assert_eq!(errors[0]["file"], format!("{}-1/set.xml", created[1]));
+    let detail = errors[0]["detail"].as_str().expect("a detail");
+    assert!(detail.starts_with("item reference Q1 names"), "{detail}");
+}
+
+/// kernel/content-repository#Section that many paths lead to
+#[tokio::test]
+async fn a_section_that_many_paths_lead_to_is_described_once_and_held_by_no_test() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let documents = [
+        ("mars.xml", item("mars", "Mars", None)),
+        ("a.xml", section("A0", "Low", &item_ref("Q1", "mars.xml"))),
+        ("b.xml", section("B0", "Low", &item_ref("Q2", "mars.xml"))),
+    ];
+    let mut below = client.create_each(&root, documents).await.split_off(1);
+    let describe = async |section: &str| {
+        let path = format!("/v1/content/{section}/versions/1/description");
+        let described = client.get(&path).await;
+        assert_eq!(described.status, StatusCode::OK, "{}", described.text());
+        described.json()["interactions"].clone()
+    };
+    let lowest = describe(&below[0]).await;
+    assert_eq!(lowest, json!(["qti-choice-interaction"]));
+
+    // The paths from a section to the item double with each level.
+    for level in 1..=20 {
+        let placed: Vec<Value> = below.iter().map(|id| json!({ "section": id })).collect();
+        let mut here = Vec::new();
+        for side in ["A", "B"] {
+            let root = client
+                .post_json("/v1/roots", &json!({ "sections": placed }), None)
+                .await;
+            assert_eq!(root.status, StatusCode::CREATED, "{}", root.text());
+            let held = root.json()["sections"].clone();
+            let references: String = held
+                .as_array()
+                .expect("the sections placed")
+                .iter()
+                .zip(1..)
+                .map(|(held, place)| {
+                    let path = held["path"].as_str().expect("a path");
+                    section_ref(&format!("{side}{level}-{place}"), path)
+                })
+                .collect();
+            let document = section(&format!("{side}{level}"), "Higher", &references);
+            let documents = [("set.xml", document)];
+            here.extend(client.create_each(&root.created_id(), documents).await);
+        }
+        below = here;
+    }
+    assert_eq!(describe(&below[0]).await, lowest);
+    let refused = post_test_of_section(client, &below[0]).await;
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content")),
+        "{}",
+        refused.text()
+    );
+    let detail = refused.json()["detail"].clone();
+    assert!(
+        detail
+            .as_str()
+            .is_some_and(|detail| !detail.contains("too large")),
+        "{detail}"
+    );
+}
+
+/// Stores in a root of its own, for each of `identifiers`, a section that
+/// refers to the item `item`, placed there, and returns a root that holds
+/// the sections, with a test that refers to each of them.
+async fn sections_of_one_item(
+    client: &TenantClient,
+    item: &str,
+    identifiers: &[String],
+) -> (String, String) {
+    let mut sections = Vec::new();
+    for identifier in identifiers {
+        let (root, paths) = create_root(client, &json!([{ "item": item }])).await;
+        let document = section(
+            identifier,
+            "Set",
+            &item_ref(&format!("Q{identifier}"), &paths[0]),
+        );
+        let created = client.create_each(&root, [("set.xml", document)]).await;
+        sections.push(json!({ "section": created[0] }));
+    }
+    let placed = json!({ "sections": sections });
+    let root = client.post_json("/v1/roots", &placed, None).await;
+    assert_eq!(root.status, StatusCode::CREATED, "{}", root.text());
+    let held = root.json()["sections"].clone();
+    let references: String = held
+        .as_array()
+        .expect("the sections placed")
+        .iter()
+        .zip(identifiers)
+        .map(|(held, identifier)| {
+            section_ref(
+                &format!("S{identifier}"),
+                held["path"].as_str().expect("a path"),
+            )
+        })
+        .collect();
+    (root.created_id(), test("planets", &references))
+}
+
+/// A root keeps the version of a section document that it places, while an
+/// item to which only an earlier version refers may be deleted.
+///
+/// kernel/content-repository#Item deleted under a placed section document
+#[tokio::test]
+async fn a_test_whose_placed_section_refers_to_a_deleted_item_is_refused_naming_the_section() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let source = client.create_root().await;
+    let documents = [
+        ("q2.xml", item("q2", "Moons", None)),
+        (
+            "set.xml",
+            section("moons", "Moons", &item_ref("I2", "q2.xml")),
+        ),
+    ];
+    let created = client.create_each(&source, documents).await;
+    let placed = json!({ "sections": [{ "section": created[1] }] });
+    let root = client.post_json("/v1/roots", &placed, None).await;
+    assert_eq!(root.status, StatusCode::CREATED, "{}", root.text());
+    let held = root.json()["sections"][0]["path"].clone();
+    let path = held.as_str().expect("the path of the section");
+    let empty = section("moons", "Moons", "");
+    let later = client
+        .create_version(&created[1], &source, "set.xml", &empty, None)
+        .await;
+    assert_eq!(later.status, StatusCode::CREATED, "{}", later.text());
+    let deleted = client.delete(&format!("/v1/content/{}", created[0])).await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
+    let refused = client
+        .create_content(
+            &root.created_id(),
+            "test.xml",
+            &test("planets", &section_ref("M", path)),
+            None,
+        )
+        .await;
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content"))
+    );
+    assert_eq!(
+        refused.json()["errors"],
+        json!([{ "file": path, "detail": "item reference I2 names q2.xml, which is not an item of the root" }])
+    );
+}
+
+/// kernel/content-repository#Stimuli of an item that many sections lead to
+#[tokio::test]
+async fn a_test_that_leads_to_too_many_stimuli_is_refused() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let mut named = String::new();
+    let mut resources = Vec::new();
+    for number in 0..1_000 {
+        let name = format!("s{number}");
+        let _ = write!(
+            named,
+            r#"<qti-assessment-stimulus-ref identifier="M{number}" href="{name}.xml"/>"#
+        );
+        let passage = stimulus(&name, "Mars");
+        resources.push((STIMULUS_TYPE, format!("items/{name}.xml"), passage));
+    }
+    named.push_str("<qti-item-body>");
+    let question = item("q1", "Mars", None).replace("<qti-item-body>", &named);
+    resources.push((ITEM_TYPE, ITEM.to_owned(), question));
+    let (_, question) = import(client, &package(&resources)).await;
+    let identifiers: Vec<String> = (1..=101).map(|number| format!("set{number}")).collect();
+    let (root, document) = sections_of_one_item(client, &question, &identifiers).await;
+    let created = client
+        .create_content(&root, "test.xml", &document, None)
+        .await;
+    refused_for_its_pins(&created);
+}
+
+/// kernel/content-repository#Path too long through a placed section
+#[tokio::test]
+async fn a_stimulus_is_refused_for_the_longest_of_the_paths_that_lead_to_it() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    // Its path takes 31 bytes more where the item is placed, and 64 more
+    // where the section is.
+    let path = format!("{}.xml", "m".repeat(976));
+    let documents = [
+        (path.as_str(), stimulus("moons", "Moons")),
+        ("mars.xml", item("mars", "Mars", Some(&path))),
+    ];
+    let created = client.create_each(&root, documents).await;
+    let placed = json!([{ "item": created[1] }]);
+    let (root, paths) = create_root(client, &placed).await;
+    let set = section("set", "Set", &item_ref("Q1", &paths[0]));
+    let set = client.create_each(&root, [("set.xml", set)]).await;
+    let placed = json!({ "items": placed, "sections": [{ "section": set[0] }] });
+    let root = client.post_json("/v1/roots", &placed, None).await;
+    assert_eq!(root.status, StatusCode::CREATED, "{}", root.text());
+    let held = root.json();
+    let at = |list: &str| {
+        let path = held[list][0]["path"].as_str().expect("a path");
+        path.to_owned()
+    };
+    let post = async |members: &str| {
+        let document = test("planets", members);
+        let root = root.created_id();
+        client
+            .create_content(&root, "test.xml", &document, None)
+            .await
+    };
+    let (direct, through) = (
+        item_ref("Q2", &at("items")),
+        section_ref("S", &at("sections")),
+    );
+    let refused = post(&format!("{direct}{through}")).await;
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_content")),
+        "{}",
+        refused.text()
+    );
+    let errors = refused.json()["errors"].clone();
+    let file = at("sections").replace("set.xml", &paths[0]);
+    assert_eq!(errors[0]["file"], file, "{errors}");
+    assert_eq!(errors.as_array().map(Vec::len), Some(1), "{errors}");
+    let stored = post(&direct).await;
+    assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
 }
 
 /// kernel/content-repository#Document at the path of a placed item

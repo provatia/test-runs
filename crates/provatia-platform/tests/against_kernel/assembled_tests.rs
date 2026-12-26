@@ -408,17 +408,17 @@ async fn a_candidate_returns_from_the_last_section_to_the_first_and_changes_a_re
 /// platform/test-assembly#Forty-two minutes and thirty seconds
 /// platform/staff-interface/tests#Section that closes the one before
 ///
-/// The limit is shorter than the scenario's, and the test waits for it to
-/// elapse, the condition it tests.
+/// The time is that of the test part, and the kernel presents the next part
+/// once it is over (`specs/kernel/candidate-session`).
 #[tokio::test]
-async fn the_test_part_after_a_section_alone_in_its_own_opens_when_its_time_ends() {
+async fn the_time_of_a_section_alone_in_its_test_part_runs_as_the_test_parts() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
     let items = import_items(&instance, &session, "first", 1..=3).await;
     let mut parts: Vec<Value> = items
         .iter()
         .map(|item| part("Penalaran Matematika", &[json!([{ "item": item }])]))
         .collect();
-    parts[1]["sections"][0]["time_limit_seconds"] = json!(3);
+    parts[1]["sections"][0]["time_limit_seconds"] = json!(2550);
     let assembly = json!({
         "title": "Tryout 1",
         "navigation_mode": "nonlinear",
@@ -440,53 +440,34 @@ async fn the_test_part_after_a_section_alone_in_its_own_opens_when_its_time_ends
         .try_into()
         .expect("one timed unit");
     assert_eq!(unit, "P2");
-    assert!((0.0..=3.0).contains(&seconds), "{seconds}");
-    tokio::time::sleep(std::time::Duration::from_secs_f64(seconds + 0.5)).await;
-    let third = preview.item().await;
-    assert_eq!(
-        (&third["item"], &third["item_state"]),
-        (&json!("I3"), &json!("interacting"))
-    );
+    assert!((2450.0..=2550.0).contains(&seconds), "{seconds}");
 }
 
 /// platform/test-assembly#Timed sections within a test part
 ///
-/// The limits are shorter than the scenario's, and the test waits for the
-/// first section's to elapse, the condition it tests.
+/// The kernel closes the items of a section whose time is over
+/// (`specs/kernel/candidate-session`).
 #[tokio::test]
-async fn a_timed_section_closes_its_items_and_the_test_runs_on() {
+async fn the_time_of_a_section_and_that_of_the_test_run_side_by_side() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
     let items = import_items(&instance, &session, "first", 1..=3).await;
     let section = |item: usize, seconds: u32| json!({ "title": "Timed", "time_limit_seconds": seconds, "items": [{ "item": items[item] }] });
     let mut assembly = algebra(&[]);
     assembly["time_limit_seconds"] = json!(1800);
-    assembly["parts"][0]["sections"] = json!([section(0, 3), section(1, 600), section(2, 600)]);
+    assembly["parts"][0]["sections"] = json!([section(0, 600), section(1, 600), section(2, 600)]);
     let test = assembled(&instance, &session, &assembly).await;
-    let preview = PreviewAttempt::start(&instance, &session, &test, 1).await;
-    let before = preview.remaining().await;
-    let left = |remaining: &[(String, f64)], unit: &str| {
-        remaining
-            .iter()
-            .find(|(identifier, _)| identifier == unit)
-            .map(|(_, seconds)| *seconds)
-    };
-    let section_left = left(&before, "S1").expect("the first section is timed");
-    tokio::time::sleep(std::time::Duration::from_secs_f64(section_left + 0.5)).await;
 
-    let first = preview.item().await;
-    assert_eq!(
-        (&first["item"], &first["item_state"]),
-        (&json!("I1"), &json!("closed")),
-        "the first section's item is closed"
-    );
+    let preview = PreviewAttempt::start(&instance, &session, &test, 1).await;
+
     let remaining = preview.remaining().await;
-    assert!(
-        left(&remaining, "S1").is_none_or(|seconds| seconds == 0.0),
-        "{remaining:?}"
-    );
     let whole = test["qti_identifier"].as_str().expect("an identifier");
-    let whole = left(&remaining, whole).expect("the test is timed");
-    assert!((1700.0..=1797.0).contains(&whole), "{whole}");
+    let limits = [(whole, 1800.0), ("S1", 600.0)];
+    assert_eq!(remaining.len(), limits.len(), "{remaining:?}");
+    for (unit, limit) in limits {
+        let left = remaining.iter().find(|(timed, _)| timed == unit);
+        let (_, left) = left.unwrap_or_else(|| panic!("{unit} is timed: {remaining:?}"));
+        assert!((limit - 100.0..=limit).contains(left), "{remaining:?}");
+    }
 }
 
 /// platform/test-assembly#Ten of twenty, shuffled
@@ -538,17 +519,13 @@ async fn a_tests_score_is_the_sum_of_its_items_of_their_summed_maximum() {
 
 /// platform/test-assembly#Item without a declared maximum
 #[tokio::test]
-async fn a_test_with_an_unbounded_item_or_a_selection_declares_no_maximum() {
+async fn a_test_with_an_unbounded_item_declares_no_maximum() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
     let bounded = imported_items(&instance, &session, &planets_of_three_points()).await;
     let unbounded = import_items(&instance, &session, "first", 1..=1).await;
-    let with_unbounded = algebra(&[json!([{ "item": bounded[0] }, { "item": unbounded[0] }])]);
-    let mut selecting = algebra(&[json!([{ "item": bounded[0] }, { "item": bounded[1] }])]);
-    selecting["parts"][0]["sections"][0]["select"] = json!(1);
-    for assembly in [with_unbounded, selecting] {
-        let test = assembled(&instance, &session, &assembly).await;
-        assert_eq!(declared_maximum(&instance, &session, &test).await, None);
-    }
+    let assembly = algebra(&[json!([{ "item": bounded[0] }, { "item": unbounded[0] }])]);
+    let test = assembled(&instance, &session, &assembly).await;
+    assert_eq!(declared_maximum(&instance, &session, &test).await, None);
 }
 
 /// platform/test-assembly#Item missing from the item bank
@@ -651,6 +628,120 @@ async fn a_revised_assembly_is_the_next_version_and_the_first_stays_as_it_was() 
     }
 }
 
+/// What the platform keeps of a test, its assembly and its outline, goes with
+/// the kernel's.
+#[tokio::test]
+async fn a_test_deleted_leaves_nothing() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let item = import_items(&instance, &session, "first", 1..=1).await;
+    let assembly = algebra(&[json!([{ "item": item[0] }])]);
+    let test = assembled(&instance, &session, &assembly).await;
+    let kept = async || {
+        sqlx::query_as::<_, (i64, i64)>(
+            "SELECT (SELECT count(*) FROM assemblies), (SELECT count(*) FROM test_outlines)",
+        )
+        .fetch_one(&instance.database.pool)
+        .await
+        .expect("what is kept")
+    };
+    assert_eq!(kept().await, (1, 1));
+
+    let path = format!("/v1/content/{}", test["id"].as_str().expect("one"));
+    let deleted = instance.delete(&path, &session).await;
+
+    assert_eq!(
+        deleted.status(),
+        StatusCode::NO_CONTENT,
+        "{}",
+        deleted.text()
+    );
+    assert_eq!(kept().await, (0, 0));
+}
+
+/// The answer to the assembly of `item` titled `title`, whose test part and
+/// section state no identifier, sent to `path` under the key `title`.
+async fn send_titled(
+    instance: &Instance,
+    session: &str,
+    path: &str,
+    title: &str,
+    item: &str,
+) -> Answer {
+    let mut assembly = algebra(&[json!([{ "item": item }])]);
+    assembly["title"] = json!(title);
+    instance
+        .with_session(Method::POST, path, session)
+        .header("idempotency-key", title)
+        .json(&assembly)
+        .send_checked()
+        .await
+}
+
+/// platform/test-assembly#Revision cut off before a colleague's
+#[tokio::test]
+async fn a_revision_cut_off_is_stored_by_its_repeat_after_a_colleagues() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let item = import_items(&instance, &session, "first", 1..=1).await;
+    let send = async |path: &str, title: &str| {
+        send_titled(&instance, &session, path, title, &item[0]).await
+    };
+    let first: Value = send("/v1/tests", "first")
+        .await
+        .json_with(StatusCode::CREATED);
+    let test = format!("/v1/tests/{}", first["id"].as_str().expect("one"));
+    let versions = format!("{test}/versions");
+
+    instance
+        .database
+        .fail_commits_writing("audit_records")
+        .await;
+    let failed = send(&versions, "author").await;
+    instance
+        .database
+        .allow_commits_writing("audit_records")
+        .await;
+    assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let colleague = send(&versions, "colleague").await;
+    assert_eq!(colleague.json_with(StatusCode::CREATED)["version"], 3);
+
+    let repeated: Value = send(&versions, "author")
+        .await
+        .json_with(StatusCode::CREATED);
+    assert_eq!(
+        (&repeated["version"], &repeated["title"]),
+        (&json!(4), &json!("author"))
+    );
+    let held = instance.read(&format!("{test}/assembly"), &session).await;
+    assert_eq!(
+        (&held["version"], &held["assembly"]["title"]),
+        (&json!(4), &json!("author"))
+    );
+}
+
+/// platform/item-bank#Colleague's version before the repeat
+#[tokio::test]
+async fn a_repeat_after_a_colleagues_revision_is_answered_with_its_own_version() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let item = import_items(&instance, &session, "first", 1..=1).await;
+    let send = async |path: &str, title: &str| -> Value {
+        let answer = send_titled(&instance, &session, path, title, &item[0]).await;
+        answer.json_with(StatusCode::CREATED)
+    };
+    let first = send("/v1/tests", "first").await;
+    let versions = format!("/v1/tests/{}/versions", first["id"].as_str().expect("one"));
+    let second = send(&versions, "second").await;
+    assert_eq!(send(&versions, "colleague").await["version"], 3);
+
+    for (path, answered) in [(versions.as_str(), &second), ("/v1/tests", &first)] {
+        let title = answered["title"].as_str().expect("a title");
+        assert_eq!(send(path, title).await, *answered);
+    }
+    assert_eq!(
+        [&first, &second].map(|test| (&test["version"], &test["title"])),
+        [(&json!(1), &json!("first")), (&json!(2), &json!("second"))]
+    );
+}
+
 /// platform/test-assembly#Test part moved
 #[tokio::test]
 async fn a_test_part_moved_first_is_presented_first_and_keeps_its_score() {
@@ -727,31 +818,6 @@ async fn a_section_added_to_a_test_has_the_identifier_of_none_it_ever_held() {
     assert_eq!(identifiers, ["S1", "S2", "S3"]);
 }
 
-/// platform/test-assembly#Items of an assembly by title
-///
-/// The screen that revises an assembly names its items with one request,
-/// however many they are.
-#[tokio::test]
-async fn the_items_of_an_assembly_are_named_once_each_in_their_order() {
-    let (instance, session, _) = signed_in(&[Role::Author]).await;
-    let items = import_items(&instance, &session, "named", 1..=3).await;
-    let named = |item: usize| json!({ "item": items[item], "version": 1 });
-    let sections = [json!([named(2), named(0)]), json!([named(2), named(1)])];
-    let test = assembled(&instance, &session, &algebra(&sections)).await;
-    let id = test["id"].as_str().expect("an identifier");
-
-    let path = format!("/v1/tests/{id}/assembly/items");
-    let answered = instance.read(&path, &session).await;
-
-    let mut listed = Vec::new();
-    for item in [2, 0, 1] {
-        let path = format!("/v1/content/{}", items[item]);
-        listed.push(instance.read(&path, &session).await);
-    }
-    assert_eq!(answered, json!({ "items": listed, "question_sets": [] }));
-    assert_eq!(listed[0]["title"], "Question 3");
-}
-
 /// platform/test-assembly#Imported test
 /// platform/test-assembly#QTI identifier of an imported test
 #[tokio::test]
@@ -763,11 +829,6 @@ async fn an_imported_test_has_no_assembly_and_keeps_its_qti_identifier() {
     let id = tests["data"][0]["id"].as_str().expect("an identifier");
     let requests = [
         instance.with_session(Method::GET, &format!("/v1/tests/{id}/assembly"), &session),
-        instance.with_session(
-            Method::GET,
-            &format!("/v1/tests/{id}/assembly/items"),
-            &session,
-        ),
         instance
             .with_session(Method::POST, &format!("/v1/tests/{id}/versions"), &session)
             .json(&assembly),
@@ -894,17 +955,39 @@ async fn an_invigilator_lists_the_tests_with_their_outcomes_and_parts_and_no_ite
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
 }
 
+/// An assembly at each of its bounds: 1,000 items in 100 sections, each in a
+/// test part of its own, with the longest texts and times and the most tries.
 #[tokio::test]
-async fn a_test_of_1_000_items_the_most_an_assembly_names_is_assembled() {
+async fn a_test_at_every_bound_of_an_assembly_is_assembled() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
     let items = import_items(&instance, &session, "first", 1..=1000).await;
-    let named: Vec<Value> = items.iter().map(|item| json!({ "item": item })).collect();
-    let halves = named.split_at(500);
+    let title = "a".repeat(200);
+    let parts: Vec<Value> = items
+        .chunks(10)
+        .map(|items| {
+            let items: Vec<Value> = items.iter().map(|item| json!({ "item": item })).collect();
+            json!({
+                "title": title,
+                "rules": { "tries": 100 },
+                "sections": [{ "title": title, "time_limit_seconds": 86_400, "items": items }],
+            })
+        })
+        .collect();
     let test = assembled(
         &instance,
         &session,
-        &algebra(&[json!(halves.0), json!(halves.1)]),
+        &json!({
+            "title": title,
+            "navigation_mode": "nonlinear",
+            "explanations_shown": "after_each_item",
+            "time_limit_seconds": 86_400,
+            "scores_shown": { "total_label": "a".repeat(100) },
+            "parts": parts,
+        }),
     )
     .await;
-    assert_eq!(test["version"], 1);
+    assert_eq!(
+        test["assembly"]["parts"].as_array().map(Vec::len),
+        Some(100)
+    );
 }

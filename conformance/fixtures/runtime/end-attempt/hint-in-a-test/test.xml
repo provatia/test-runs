@@ -4,6 +4,7 @@
     identifier="end-attempt-hint-in-a-test" title="Red planet">
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
   <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-item-session-control validate-responses="true"/>
     <qti-assessment-section identifier="S1" title="Red planet" visible="true">
       <qti-assessment-item-ref identifier="I1" href="item.xml"/>
       <qti-assessment-item-ref identifier="I2" href="item.xml"/>

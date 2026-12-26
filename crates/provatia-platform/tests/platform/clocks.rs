@@ -6,13 +6,19 @@ use std::time::Duration;
 
 use provatia_platform::access::Role;
 use provatia_platform::admission;
-use provatia_platform::database::organization_transaction;
+use provatia_platform::candidates::photos;
+use provatia_platform::database::{Database, organization_transaction};
 use provatia_platform::expiry;
+use provatia_platform::id::CandidateRecordId;
+use provatia_platform::worker::process_due;
+use provatia_service::Background;
+use provatia_service_testing::database_now;
 use reqwest::header::AUTHORIZATION;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
+use time::format_description::well_known::Rfc3339;
 
-use crate::instance::{Instance, PlatformDatabase, SendChecked};
+use crate::instance::{Instance, PlatformDatabase, SendChecked, kernel_at, sealing_key};
 use crate::support::{KERNEL, published_on};
 
 /// How far the database's clock is off the instance's.
@@ -87,6 +93,126 @@ async fn an_event_is_kept_90_days_by_the_clock_that_gave_its_time() {
         .await
         .expect("the events are counted");
     assert_eq!(kept, 1);
+}
+
+/// platform/operations#Retention on a computer whose clock is ahead
+#[tokio::test]
+async fn an_examination_and_a_photo_are_kept_for_90_days_of_the_database() {
+    // The instance runs a day ahead of its database.
+    let database = PlatformDatabase::create_with_clock_off("-1 day").await;
+    let (instance, organization, _, _) =
+        published_on(Instance::on(database, KERNEL).await, 1).await;
+    let pool = &instance.database.pool;
+    let mut transaction = organization_transaction(pool, organization)
+        .await
+        .expect("a transaction of the organisation");
+    let record: CandidateRecordId = sqlx::query_scalar("SELECT candidate_record_id FROM entries")
+        .fetch_one(&mut *transaction)
+        .await
+        .expect("the candidate record");
+    photos::upsert(
+        &mut transaction,
+        &sealing_key(),
+        organization,
+        record,
+        b"a photo",
+        90,
+    )
+    .await
+    .expect("the photo is stored");
+    transaction.commit().await.expect("the photo is kept");
+    // 90 days are longer than a test may wait.
+    sqlx::raw_sql(
+        "UPDATE organizations
+         SET photo_retention_days = 90, examination_retention_days = 90,
+             examination_retention_set_at = now() - interval '1 year',
+             examination_retention_set_by = gen_random_uuid();
+         UPDATE examinations SET state = 'closed', closed_at = now() - interval '89 days 12 hours';
+         UPDATE candidate_photos SET stored_at = now() - interval '89 days 12 hours',
+                                     due_at = now() + interval '12 hours';
+         DELETE FROM queued_work;
+         INSERT INTO queued_work (organization_id, kind, due_at)
+         SELECT organization_id, kind, now()
+         FROM organizations, unnest(ARRAY['deletions', 'photos']) AS kind",
+    )
+    .execute(pool)
+    .await
+    .expect("the examination is closed, and its work due");
+    let outbox = Database::open(pool.clone()).await.expect("an outbox");
+
+    let _worker = Background::start(process_due(outbox, kernel_at(KERNEL)));
+
+    let processed = async {
+        while sqlx::query_scalar("SELECT EXISTS (SELECT FROM queued_work WHERE due_at <= now())")
+            .fetch_one(pool)
+            .await
+            .expect("the queue is read")
+        {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), processed)
+        .await
+        .expect("the work is processed");
+    let kept: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM candidate_photos), (SELECT count(*) FROM kernel_requests)",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("the rows are counted");
+    assert_eq!(kept, (1, 0), "the photos kept, and the deletions asked for");
+}
+
+/// platform/operations#Admission on a computer whose clock is ahead
+#[tokio::test]
+async fn admission_opens_by_the_clock_of_the_database() {
+    let database = PlatformDatabase::create_with_clock_off("-1 hour").await;
+    let (instance, _, _, entries) = published_on(Instance::on(database, KERNEL).await, 1).await;
+    sqlx::query("UPDATE examinations SET opens_at = now() + interval '30 minutes'")
+        .execute(&instance.database.pool)
+        .await
+        .expect("the examination opens later");
+
+    let entered = instance.enter(&entries[0].1).await;
+
+    let refused = entered.json_with(StatusCode::CONFLICT);
+    assert_eq!(refused["code"], "examination_not_open");
+}
+
+/// The trail is in the order of its times, and is read by a range of them.
+///
+/// platform/operations#Audit record of a computer whose clock is ahead
+#[tokio::test]
+async fn an_audit_record_has_the_time_of_the_database() {
+    let database = PlatformDatabase::create_with_clock_off("-1 day").await;
+    let (instance, organization, examination, _) =
+        published_on(Instance::on(database, KERNEL).await, 1).await;
+    let administrator = instance
+        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
+        .await;
+    let began_at = database_now(&instance.database.pool).await;
+    let renamed = instance
+        .patch(
+            &format!("/v1/examinations/{examination}"),
+            &administrator,
+            &json!({ "title": "Planets, resit" }),
+        )
+        .await;
+    assert_eq!(renamed.status(), StatusCode::OK, "{}", renamed.text());
+
+    let [from, to] = [began_at, began_at + time::Duration::MINUTE]
+        .map(|time| time.format(&Rfc3339).expect("a time"));
+    let recorded = instance
+        .get(
+            &format!("/v1/audit-records?action=examination.update&from={from}&to={to}"),
+            &administrator,
+        )
+        .await;
+
+    let recorded: Value = recorded.json();
+    let recorded = recorded["data"].as_array().expect("the records");
+    assert_eq!(recorded.len(), 1, "{recorded:?}");
+    assert_eq!(recorded[0]["resource"], examination.to_string());
 }
 
 /// platform/entries#Change during the start

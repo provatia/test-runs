@@ -1,12 +1,12 @@
 //! The keys that no candidate can give: the correct response, or the mapping,
 //! of a response variable that holds a value which its interaction does not
-//! offer, or a correct response of more values than the interaction takes. QTI
-//! does not forbid them, and an author learns of them here.
+//! offer, or a correct response of more values than an answer holds. QTI does
+//! not forbid them, and an author learns of them here.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use crate::content::interaction::GapChoice;
-use crate::content::{BodyPart, ChoiceAttributes};
+use crate::content::BodyPart;
+use crate::content::interaction::{Pairs, unlimited};
 use crate::diagnostics::Location;
 use crate::item::AssessmentItem;
 use crate::processing::StandardTemplate;
@@ -21,8 +21,8 @@ pub struct UnmatchedKey {
     /// The values of the key that no candidate can give, a pair as its two
     /// ends with a space between them.
     pub values: BTreeSet<String>,
-    /// How many values the interaction takes at most, where the item scores
-    /// only a correct response that holds more.
+    /// How many values of the correct response an answer holds at most,
+    /// where the item scores only one that holds them all, and they are more.
     pub most: Option<u64>,
     /// The options of the interaction, in document order.
     pub options: Vec<Identifier>,
@@ -33,12 +33,12 @@ pub struct UnmatchedKey {
 impl AssessmentItem {
     /// The response variables, in document order, whose correct response, or
     /// whose mapping where it gives points, holds a value that no candidate
-    /// can give: one that names no option of the interaction, or a pair the
-    /// wrong way round. With them that whose correct response a standard
-    /// response processing template asks for, and which holds more values
-    /// than the interaction takes. A correct response that template
-    /// processing sets, and the key of an interaction that lists no options,
-    /// are not among them.
+    /// can give: one that names no option of the interaction, or a pair that
+    /// it does not let a candidate make. With them that whose correct response
+    /// a standard response processing template asks for, and which holds more
+    /// values than an answer, or an option more often than an answer uses it.
+    /// A correct response that template processing sets, and the key of an
+    /// interaction that lists no options, are not among them.
     ///
     /// ```
     /// use provatia_qti::AssessmentItem;
@@ -78,7 +78,11 @@ impl AssessmentItem {
                     .collect();
                 let most = asked_for
                     .filter(|asked_for| asked_for.identifier == declaration.identifier)
-                    .and_then(|_| offer.exceeded_by(declared_correct(declaration, &corrected)));
+                    .and_then(|_| {
+                        offer.exceeded_by(
+                            &declared_correct(declaration, &corrected).collect::<Vec<_>>(),
+                        )
+                    });
                 (!values.is_empty() || most.is_some()).then(|| UnmatchedKey {
                     variable: declaration.identifier.clone(),
                     values,
@@ -105,9 +109,9 @@ impl AssessmentItem {
         match template {
             StandardTemplate::MatchCorrect | StandardTemplate::MatchBasic => {
                 let corrected = self.corrected_by_template();
-                let correct = || declared_correct(declaration, &corrected);
-                !correct().all(can_be_given)
-                    || offer.is_some_and(|offer| offer.exceeded_by(correct()).is_some())
+                let correct: Vec<_> = declared_correct(declaration, &corrected).collect();
+                !correct.iter().copied().all(can_be_given)
+                    || offer.is_some_and(|offer| offer.exceeded_by(&correct).is_some())
             }
             StandardTemplate::MapResponse | StandardTemplate::MapResponseFeedback => {
                 let Some(mapping) = &declaration.mapping else {
@@ -145,13 +149,12 @@ impl AssessmentItem {
 }
 
 /// What an interaction lists for a candidate to choose from.
-#[derive(Default)]
 struct Offer<'i> {
     options: Vec<&'i Identifier>,
-    /// The options that a value names, or the first end of a pair, and those
-    /// that its second end names.
-    ends: [HashSet<&'i str>; 2],
-    /// How many values the interaction takes; 0 sets no limit.
+    names: HashSet<&'i str>,
+    /// The pairs it lets a candidate make, where an answer holds pairs.
+    pairs: Option<Pairs<'i>>,
+    /// How many values an answer holds at most.
     most: u64,
 }
 
@@ -174,16 +177,13 @@ impl<'i> Offer<'i> {
             if options.is_empty() {
                 return;
             }
-            let ends = ends_of_directed_pairs(part).unwrap_or_else(|| {
-                let named: HashSet<_> = options.iter().map(|option| option.as_str()).collect();
-                [named.clone(), named]
-            });
             offers.insert(
                 response,
                 Self {
+                    names: options.iter().map(|option| option.as_str()).collect(),
                     options,
-                    ends,
-                    most: most_values(part),
+                    pairs: Pairs::of(part),
+                    most: unlimited(most_values(part)),
                 },
             );
         });
@@ -192,39 +192,30 @@ impl<'i> Offer<'i> {
 
     /// Whether a candidate can give `value`, an identifier or a pair.
     fn holds(&self, value: &str) -> bool {
-        ends(value)
-            .zip(&self.ends)
-            .all(|(end, offered)| offered.contains(end))
+        match &self.pairs {
+            Some(pairs) => pair(value).is_some_and(|pair| pairs.made_of(pair).is_some()),
+            None => ends(value).all(|end| self.names.contains(end)),
+        }
     }
 
-    /// How many values the interaction takes, when `values` are more.
-    fn exceeded_by<'v>(&self, values: impl Iterator<Item = &'v str>) -> Option<u64> {
-        let given = u64::try_from(values.count()).unwrap_or(u64::MAX);
-        (self.most > 0 && given > self.most).then_some(self.most)
+    /// How many of `key`, the values of a correct response, an answer holds
+    /// at most, when they are more.
+    fn exceeded_by(&self, key: &[&str]) -> Option<u64> {
+        let count = |values: usize| u64::try_from(values).unwrap_or(u64::MAX);
+        let most = match &self.pairs {
+            // One that no candidate can make is reported by itself.
+            Some(_) if !key.iter().all(|value| self.holds(value)) => u64::MAX,
+            Some(pairs) => pairs.most_of(key.iter().copied().filter_map(pair)),
+            None => count(
+                key.iter()
+                    .flat_map(|value| ends(value))
+                    .collect::<HashSet<_>>()
+                    .len(),
+            ),
+        };
+        let most = most.min(self.most);
+        (count(key.len()) > most).then_some(most)
     }
-}
-
-/// The options of the interaction `part` that the first end of a pair names,
-/// and those that its second end names, when the two are not the same.
-fn ends_of_directed_pairs(part: BodyPart<'_>) -> Option<[HashSet<&str>; 2]> {
-    fn named<'c>(choices: impl Iterator<Item = &'c ChoiceAttributes>) -> HashSet<&'c str> {
-        choices.map(|choice| choice.identifier.as_str()).collect()
-    }
-    Some(match part {
-        BodyPart::GapMatchInteraction(interaction) => [
-            named(interaction.choices.iter().map(GapChoice::choice)),
-            named(interaction.gaps().into_iter().map(|gap| &gap.choice)),
-        ],
-        BodyPart::GraphicGapMatchInteraction(interaction) => [
-            named(interaction.choices.iter().map(GapChoice::choice)),
-            named(interaction.hotspots.iter().map(|hotspot| &hotspot.choice)),
-        ],
-        BodyPart::MatchInteraction(interaction) => interaction
-            .match_sets
-            .each_ref()
-            .map(|set| named(set.choices.iter().map(|choice| &choice.choice))),
-        _ => return None,
-    })
 }
 
 /// How many options or pairs the interaction `part` takes; 0 sets no limit.
@@ -247,6 +238,10 @@ fn most_values(part: BodyPart<'_>) -> u64 {
 /// The identifiers that `value` holds: one, or the two ends of a pair.
 fn ends(value: &str) -> impl Iterator<Item = &str> {
     value.split_ascii_whitespace()
+}
+
+fn pair(value: &str) -> Option<[&str; 2]> {
+    ends(value).collect::<Vec<_>>().try_into().ok()
 }
 
 /// The values of the correct response of `declaration`, or none when

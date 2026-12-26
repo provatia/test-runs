@@ -67,14 +67,15 @@ async fn content_is_listed_by_kind_qti_identifier_and_title() {
 }
 
 /// kernel/content-repository#Title whose accents are characters of their own
+/// kernel/content-repository#Title in another case than its letters
 #[tokio::test]
-async fn a_title_is_found_by_either_encoding_of_its_accents() {
+async fn a_title_is_found_in_any_case_and_by_either_encoding_of_its_accents() {
     let tenant = Tenant::new(&["content:read", "content:write"]).await;
     let client = &tenant.client;
     let root = client.create_root().await;
     for (identifier, title) in [
         ("q1", "Ge\u{301}ome\u{301}trie"),
-        ("q2", "G\u{e9}om\u{e9}trie"),
+        ("q2", "g\u{e9}om\u{c9}trie"),
     ] {
         let document = item(identifier, title, None);
         let path = format!("items/{identifier}.xml");
@@ -83,7 +84,12 @@ async fn a_title_is_found_by_either_encoding_of_its_accents() {
             .await
             .created_id();
     }
-    for typed in ["title=g%C3%A9om%C3%A9", "title=ge%CC%81ome%CC%81"] {
+    // As in a database whose locale knows the case of ASCII alone.
+    sqlx::query(r#"ALTER TABLE content_objects ALTER COLUMN title TYPE text COLLATE "C""#)
+        .execute(&tenant.database())
+        .await
+        .expect("the column's collation changes");
+    for typed in ["title=G%C3%89OM%C3%A9", "title=ge%CC%81ome%CC%81"] {
         assert_eq!(
             listed(&tenant, typed).await,
             [json!(["item", "q1"]), json!(["item", "q2"])],
@@ -511,6 +517,19 @@ async fn items_are_listed_by_the_type_of_a_custom_interaction_and_by_what_else_t
         let items: Vec<Value> = items.iter().map(|item| json!(["item", item])).collect();
         assert_eq!(listed(&tenant, &query).await, items, "{query}");
     }
+}
+
+/// kernel/content-repository#Items of one package
+#[tokio::test]
+async fn the_items_of_a_package_are_listed_in_the_order_of_their_paths() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let items = [("items/1.xml", "venus"), ("items/2.xml", "mars")]
+        .map(|(path, name)| (ITEM_TYPE, path.to_owned(), item(name, name, None)));
+    let imported = tenant.client.import(&package(&items)).await;
+    assert_eq!(imported.status, StatusCode::CREATED, "{}", imported.text());
+    let (venus, mars) = (json!(["item", "venus"]), json!(["item", "mars"]));
+    assert_eq!(listed(&tenant, "").await, [venus.clone(), mars.clone()]);
+    assert_eq!(listed(&tenant, "order=newest_first").await, [mars, venus]);
 }
 
 /// kernel/content-repository#Newest first

@@ -31,6 +31,7 @@ import type {
   ReferringContent,
   ReleaseCounts,
   Report,
+  RescoringChange,
   ResultOfOneAttempt,
   ResultsOfEntry,
   StaffMember,
@@ -557,7 +558,6 @@ const DESCRIPTION: ContentDescription = {
   question_kinds: [],
   declares_context: false,
   vendor_extensions: [],
-  misfit_rules: [],
   outcomes: [{ identifier: "SCORE", minimum: 0, maximum: 100 }],
   structure: {
     time_limits: { maximum_seconds: 5400 },
@@ -586,7 +586,6 @@ export const ITEM_DESCRIPTION: ContentDescription = {
   question_kinds: ["choice"],
   declares_context: false,
   vendor_extensions: [],
-  misfit_rules: [],
   outcomes: [{ identifier: "SCORE", minimum: 0, maximum: 1 }],
 };
 
@@ -684,7 +683,15 @@ function examinationOfQuestion(
   { id, title, state, opens_at }: ExaminationInFull,
   counts: Pick<ExaminationOfQuestion, "started" | "released">,
 ): ExaminationOfQuestion {
-  return { id, title, state, opens_at, versions: [1], ...counts };
+  return {
+    id,
+    title,
+    state,
+    opens_at,
+    versions: [1],
+    annulled: false,
+    ...counts,
+  };
 }
 
 /** The examinations that hold the question, the latest published first. */
@@ -827,6 +834,22 @@ const OBSERVED: readonly ObservedEntry[] = ENTRIES.map(
 );
 
 /**
+ * The entries that stand where the address asks for them: each does where its
+ * state says, but for the one who writes. Without a standing it is all of them.
+ */
+function observed({ searchParams: sought }: URL): object {
+  const standing = sought.get("standing");
+  return page(
+    standing === null
+      ? OBSERVED
+      : OBSERVED.filter(
+          ({ state, attempt }) =>
+            standing === (attempt === undefined ? state : "writing"),
+        ),
+  );
+}
+
+/**
  * The entries whose test is open as the address asks for them by where they
  * stand: two are paused, and one goes on.
  */
@@ -862,6 +885,7 @@ const COUNTS: ObservationCounts = {
   absent: 0,
   refused: 0,
   withdrawn: 0,
+  examination_suspended: false,
   timed_units: ["physics"],
   longest_remaining_seconds: 4210,
 };
@@ -980,6 +1004,24 @@ export const RESULTS: readonly ResultsOfEntry[] = ENTRIES.slice(0, 4).map(
   }),
 );
 
+/** What the last rescoring changed: who gained a place, and who lost one. */
+const CHANGES: readonly RescoringChange[] = RESULTS.slice(0, 3).map(
+  ({ entry, name, reference, attempts }, index) => ({
+    entry,
+    name,
+    reference,
+    attempt: attempts[0]?.attempt ?? "",
+    scores: [
+      {
+        identifier: "SCORE",
+        before: { base: { float: 91 - 7 * index - (index === 0 ? 5 : 0) } },
+        after: { base: { float: 91 - 7 * index } },
+      },
+    ],
+    rank: { before: [22, 14, 9][index] ?? 1, after: [12, 15, 11][index] ?? 1 },
+  }),
+);
+
 /** What a release would release. */
 export const RELEASE: ReleaseCounts = {
   not_final: 1,
@@ -988,6 +1030,32 @@ export const RELEASE: ReleaseCounts = {
   released: 0,
   results: 5,
   not_rescored: 0,
+  least_right: [],
+};
+
+/** The same, where most candidates chose another option than the key names. */
+export const KEYS_TO_CHECK: ReleaseCounts = {
+  ...RELEASE,
+  results: 40,
+  least_right: [
+    {
+      number: 2,
+      opened: 40,
+      right: 2,
+      question: {
+        item: ITEM.id,
+        title: ITEM.title,
+        key: { label: "B", chosen: 2 },
+        most_chosen_wrong: { label: "C", chosen: 30 },
+      },
+    },
+    {
+      number: 14,
+      opened: 38,
+      right: 12,
+      question: { item: identifier("itm", 1), title: "Free fall" },
+    },
+  ],
 };
 
 /** A response that a marker has taken. */
@@ -1068,6 +1136,7 @@ export const RESULT: ResultOfOneAttempt = {
       revised_at: "2027-01-08T03:31:00Z",
       given: [],
       changed: [],
+      annulled: [],
     },
   ],
   items: [
@@ -1081,6 +1150,7 @@ export const RESULT: ResultOfOneAttempt = {
       duration: 41,
       maximum: 5,
       correct: false,
+      annulled: false,
       chosen_labels: ["B"],
       correct_labels: ["C"],
       correct_responses: { RESPONSE: { base: { identifier: "Mars" } } },
@@ -1097,6 +1167,7 @@ export const RESULT: ResultOfOneAttempt = {
       duration: 0,
       maximum: 5,
       correct: false,
+      annulled: false,
       outcomes: {},
     },
     {
@@ -1108,6 +1179,7 @@ export const RESULT: ResultOfOneAttempt = {
       opened: true,
       duration: 184,
       maximum: 5,
+      annulled: false,
       outcomes: { SCORE: { base: { float: 3 } } },
       responses: RESPONSES,
       response: RESPONSE,
@@ -1246,7 +1318,7 @@ function ofExamination(id: string): Answers {
   return {
     [`${at}/entries`]: entriesAt,
     [`${at}/access-codes`]: page(CODES),
-    [`${at}/observation`]: page(OBSERVED),
+    [`${at}/observation`]: observed,
     [`${at}/observation/counts`]: COUNTS,
     [`${at}/incidents`]: page([]),
     [`${at}/report`]: ({ searchParams }: URL) =>
@@ -1255,6 +1327,7 @@ function ofExamination(id: string): Answers {
     [`${at}/results`]: page(RESULTS),
     [`${at}/release`]: RELEASE,
     [`${at}/corrected-content`]: page(CORRECTED),
+    [`${at}/rescoring/changes`]: page(CHANGES),
     [`${at}/start-code`]: {
       code: "K7M2QX",
       changes_at: "2027-01-11T02:30:00Z",
@@ -1338,10 +1411,6 @@ export const ORGANIZATION: Answers = {
   "GET /v1/tests": page([TEST]),
   ...each("/v1/tests", [TEST]),
   [`GET /v1/tests/${TEST.id}/assembly`]: ASSEMBLY,
-  [`GET /v1/tests/${TEST.id}/assembly/items`]: {
-    items: CONTENT.slice(1),
-    question_sets: [],
-  },
   "GET /v1/content": foundIn([...CONTENT, QUESTION_SET]),
   [`GET /v1/content/${ITEM.id}/versions/1`]: FILES.pendulum,
   [`GET /v1/questions/${ITEM.id}`]: QUESTION,
@@ -1384,9 +1453,6 @@ export const ORGANIZATION: Answers = {
     ]),
   ),
   [`GET /v1/question-sets/${QUESTION_SET.id}`]: STORED_SET,
-  [`GET /v1/question-sets/${QUESTION_SET.id}/items`]: {
-    items: CONTENT.slice(1),
-  },
   [`GET /v1/content/${QUESTION_SET.id}/references`]: page([
     { ...TESTED, referenced_versions: [2], examinations: 1 },
     {

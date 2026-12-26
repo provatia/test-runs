@@ -10,11 +10,11 @@ import { RadioGroup, TextField } from "../../../components/index.ts";
 import { Details } from "../../../forms/form.tsx";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { itemBankStrings } from "../../../locales/part-strings.ts";
-import type { Contents } from "./contents.ts";
+import type { Contents } from "../listed.ts";
 import { type Draft, hasPassScore, type ScoreScale } from "./draft.ts";
 import { InstructionsField } from "./instructions.tsx";
 import { saidOfTest } from "./said.ts";
-import { ScoresShownFields } from "./score.tsx";
+import { ScoresShownFields } from "./scores-shown.tsx";
 
 /** The settings of the test `draft`. */
 export function TestSettings({
@@ -26,8 +26,11 @@ export function TestSettings({
   onChange,
 }: {
   readonly draft: Draft;
-  /** The items of the test, in order, those of its question sets among them. */
-  readonly items: readonly string[];
+  /**
+   * The items of the test, in order, those of its question sets among them,
+   * once each is read.
+   */
+  readonly items: readonly string[] | undefined;
   readonly contents: Contents;
   readonly refusal: Refusal | undefined;
   readonly rules: FieldRules;
@@ -62,14 +65,6 @@ export function TestSettings({
         onChange={(scale) => onChange({ scale })}
         {...errorAt(refusal, rules, "/score_scale")}
       />
-      <ScoresShownFields
-        draft={draft}
-        items={items}
-        contents={contents}
-        refusal={refusal}
-        rules={rules}
-        onChange={onChange}
-      />
       <TextField
         label={
           draft.scale === "out_of_100"
@@ -90,12 +85,19 @@ export function TestSettings({
           description={words.passLabelDescription}
           name="pass_label"
           autoComplete="off"
-          isRequired
           value={draft.passLabel}
           onChange={(passLabel) => onChange({ passLabel })}
           {...errorAt(refusal, rules, "/pass_label")}
         />
       ) : null}
+      <ScoresShownFields
+        draft={draft}
+        items={items}
+        contents={contents}
+        refusal={refusal}
+        rules={rules}
+        onChange={onChange}
+      />
       <RadioGroup<Draft["explanations"]>
         label={words.explanations}
         options={[

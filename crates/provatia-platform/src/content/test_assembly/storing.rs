@@ -1,13 +1,11 @@
 //! Assembling a test: the versions of the items and the question sets an
 //! assembly names, the maxima of its items' scores, what of the assembly
-//! they refuse, and its document, stored as every test is
-//! ([`test_storing`](crate::content::test_storing)).
+//! they refuse, and its document, which is stored.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_api::{InvalidField, RequestError, json_pointer};
-use provatia_kernel_client::{Client, ItemId, PlacedSection, Root};
+use provatia_kernel_client::{Client, ContentQuery, PlacedSection, Root};
 use provatia_qti::Identifier;
 
 use super::paper_points::PaperPoints;
@@ -17,14 +15,13 @@ use crate::api::authenticated::Authenticated;
 use crate::api::idempotency::Once;
 use crate::api::kernel;
 use crate::api::problem::ApiError;
+use crate::content::endpoints::MAX_IDS;
+use crate::content::placing::{MAX_ITEMS, ToPlace, score_maxima};
 use crate::content::question_sets::{self, StoredSet};
-use crate::content::questions::storing::earlier;
-use crate::content::test_storing::{
-    ItemVersion, MAX_ITEMS, ToPlace, Written, generated, score_maxima, store,
-};
+use crate::content::storing::{Document, earlier, generated, store};
 use crate::database::organization_transaction;
 use crate::id::{OrganizationId, TestId};
-use crate::kernel::REQUESTS_AT_ONCE;
+use crate::kernel::descriptions::ItemVersion;
 use crate::results::candidate::MAX_OUTCOMES_READ;
 use crate::state::ApiState;
 
@@ -82,23 +79,18 @@ pub(crate) async fn assemble(
         Target::New(stated) => (None, stated.unwrap_or_else(|| generated(&root))),
         Target::NextVersion(test, identifier) => (Some(test), identifier),
     };
-    let written = Written {
-        test,
-        root: &root.id,
-        qti_identifier: &qti_identifier,
-        document: qti_document::document(
-            qti_identifier.clone(),
-            &assembly,
-            (&root.items, &sets),
-            &maxima,
-            topics.as_ref(),
-        ),
-    };
+    let xml = qti_document::document(
+        qti_identifier.clone(),
+        &assembly,
+        (&root.items, &sets),
+        &maxima,
+        topics.as_ref(),
+    );
     store(
         (state, client),
         authenticated,
         once,
-        written,
+        Document::of_test(test, &root.id, &qti_identifier, xml),
         async |transaction, (test, version)| {
             // Out of 100, every paper is worth the same.
             let unequal = points.as_ref().filter(|points| {
@@ -227,11 +219,11 @@ fn items_held(
         match section {
             PartSection::Stated(section) => {
                 let placed = placed.by_ref().take(section.items.len());
-                items.extend(placed.map(|item| (item.item.as_str().to_owned(), item.version)));
+                items.extend(placed.map(|item| (item.item.clone(), item.version)));
             }
             PartSection::QuestionSet(_) => {
                 let held = sets.next().into_iter().flat_map(StoredSet::items);
-                items.extend(held.map(|(item, version)| (item.to_string(), version)));
+                items.extend(held.map(|(item, version)| (item.to_string().into(), version)));
             }
         }
     }
@@ -264,17 +256,23 @@ async fn topic_scores(
     let Some(stated) = shown.filter(|shown| shown.each == Some(ShownEach::Topic)) else {
         return Ok(None);
     };
-    let named: HashSet<String> = items.iter().map(|(item, _)| item.clone()).collect();
-    let topics: HashMap<String, Option<String>> = stream::iter(named)
-        .map(async |item| {
-            let held = client.get_content(&ItemId::from(item.clone())).await?;
-            Ok::<_, provatia_kernel_client::RequestError>((item, held.topic))
-        })
-        .buffer_unordered(REQUESTS_AT_ONCE)
-        .try_collect()
-        .await
-        .map_err(|error| kernel::failure(&error))?;
-    let topics: Vec<Option<String>> = items.iter().map(|(item, _)| topics[item].clone()).collect();
+    let named: BTreeSet<&str> = items.iter().map(|(item, _)| item.as_str()).collect();
+    let named: Vec<&str> = named.into_iter().collect();
+    let mut held: HashMap<String, Option<String>> = HashMap::new();
+    for ids in named.chunks(MAX_IDS) {
+        let query = ContentQuery {
+            ids,
+            ..ContentQuery::default()
+        };
+        let page = client.list_content(&query).await;
+        let page = page.map_err(|error| kernel::failure(&error))?;
+        let items = page.data.into_iter();
+        held.extend(items.map(|item| (item.id.to_string(), item.topic)));
+    }
+    let topics: Vec<Option<String>> = items
+        .iter()
+        .map(|(item, _)| held.get(item.as_str()).cloned().flatten())
+        .collect();
     let label = stated.without_topic_label.as_deref();
     let scores = TopicScores::of((assembly, sets), label, &topics, maxima).ok_or_else(|| {
         RequestError::Invalid(vec![InvalidField::new(

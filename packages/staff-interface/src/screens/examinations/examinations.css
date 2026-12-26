@@ -230,10 +230,20 @@
     gap: var(--provatia-semantic-space-gap-section);
   }
 
+  /*
+   * One that is higher than the window scrolls by itself, and the essay stays
+   * where it is read. The ring of what has the focus is drawn in its padding.
+   */
   .staff-rating {
     position: sticky;
     top: var(--provatia-semantic-space-gap-section);
     align-self: start;
+    box-sizing: border-box;
+    max-height: calc(100vh - 2 * var(--provatia-semantic-space-gap-section));
+    overflow-y: auto;
+    margin: calc(-1 * var(--provatia-semantic-space-gap-small));
+    margin-inline-start: 0;
+    padding: var(--provatia-semantic-space-gap-small);
     padding-inline-start: var(--provatia-semantic-space-gap-large);
     border-inline-start: var(--provatia-semantic-size-border-default) solid
       var(--provatia-semantic-color-border-subtle);

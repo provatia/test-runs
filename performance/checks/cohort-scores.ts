@@ -4,20 +4,23 @@
  */
 import { setTimeout as sleep } from "node:timers/promises";
 
+import type { QtiValue } from "@provatia/kernel-client";
 import type { ExaminationInFull } from "@provatia/platform-client";
 import { asStaff } from "@provatia/platform-testing/staff-session";
 
-import { COHORT_SCORES_SECONDS } from "../k6/budgets.ts";
 import type { Check } from "../lib/check.ts";
 import { generatedPackage } from "../lib/generated-test.ts";
 import { counted } from "../lib/k6.ts";
 import { SMALL_TEST_ITEMS } from "../lib/kernel.ts";
 import { completeAttempts, publishExamination } from "../lib/platform.ts";
 
+/** The time to the last score written. */
+const MAX_SECONDS = 60;
+
 const OUTCOME = "STANDARDISED";
 
 /** The correct response to each item of a generated test. */
-const CORRECT = { base: { identifier: "ChoiceA" } };
+const CORRECT: QtiValue = { base: { identifier: "ChoiceA" } };
 
 export const cohortScores: Check = {
   environment: "platform",
@@ -55,7 +58,7 @@ export const cohortScores: Check = {
       );
       const seconds = (performance.now() - closed) / 1000;
       const ended = scoring?.last_computation;
-      if (ended !== undefined || seconds > COHORT_SCORES_SECONDS) {
+      if (ended !== undefined || seconds > MAX_SECONDS) {
         const outcome =
           ended === undefined
             ? "not computed"
@@ -64,7 +67,7 @@ export const cohortScores: Check = {
           {
             of: "`platform/performance#Cohort scores at two sizes`",
             measured: `the scores of ${counted(attempts, "attempts")} ${outcome} ${seconds.toFixed(1)} s after the close`,
-            met: outcome === "written" && seconds <= COHORT_SCORES_SECONDS,
+            met: outcome === "written" && seconds <= MAX_SECONDS,
           },
         ];
       }

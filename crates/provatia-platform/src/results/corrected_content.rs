@@ -76,7 +76,7 @@ struct ContentDifference {
 provatia_api::named_values! {
     /// Of what a corrected version is.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    enum CorrectedKind("a kind of corrected content", "Of what a corrected version is.") {
+    pub(super) enum CorrectedKind("a kind of corrected content", "Of what a corrected version is.") {
         /// An item the examination's test presents.
         Item = "item",
         /// The examination's test.

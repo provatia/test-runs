@@ -18,6 +18,7 @@ import { Shown, Used } from "./rows.tsx";
 /** The properties of what shows a bank. */
 interface BankProps {
   readonly bank: DraftBank;
+  readonly language: string;
   readonly place: Place;
   readonly faults: Faults;
   readonly onChange: (bank: DraftBank) => void;
@@ -36,7 +37,6 @@ export function Bank({
   readonly taken: readonly (string | undefined)[];
   /** What the words are for. */
   readonly description: string;
-  readonly language: string;
 }): ReactNode {
   const words = questionStrings.useStrings();
   const ids = useFieldIds();
@@ -114,13 +114,15 @@ export function RightWord({
 /** How candidates find the words of `bank`, and how often each is used. */
 export function BankRows({
   bank,
+  language,
   onChange,
-}: Pick<BankProps, "bank" | "onChange">): ReactNode {
+}: Pick<BankProps, "bank" | "language" | "onChange">): ReactNode {
   const words = questionStrings.useStrings();
   return (
     <>
       <Shown
         label={words.shownWords}
+        language={language}
         lines={bank.words}
         shown={bank.shown}
         onOrder={(shown) => onChange({ ...bank, shown })}

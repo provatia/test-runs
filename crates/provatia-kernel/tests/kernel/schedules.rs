@@ -5,18 +5,20 @@
 //! arithmetic of the closes at the scenarios' own times.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use crate::deliveries::{create, deliveries, imported, members_named};
+use crate::delivery_ends::assert_seconds_until;
 use crate::support::documents::{ITEM_TYPE, TEST_TYPE, item, item_ref, package};
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
-    CANDIDATE, CandidateAttempt, Checked, POLL_DEADLINE, Tenant, attempt_uuid, intervene,
-    poll_within, seconds_left,
+    CANDIDATE, CandidateAttempt, POLL_DEADLINE, Tenant, attempt_uuid, kernel_time, poll_within,
+    seconds_left,
 };
 
 /// The seconds from the setting of a schedule at which `math` closes and
@@ -67,154 +69,114 @@ fn subtests() -> Vec<(String, Vec<u8>)> {
     ])
 }
 
-/// The time `seconds` from now, by the clock the kernel shares, as RFC 3339.
-fn from_now(seconds: i64) -> String {
-    (OffsetDateTime::now_utc() + time::Duration::seconds(seconds))
+/// The time `seconds` after `now`, as RFC 3339.
+fn after(now: OffsetDateTime, seconds: i64) -> String {
+    (now + time::Duration::seconds(seconds))
         .format(&Rfc3339)
         .expect("the time formats")
 }
 
-/// The schedule of `math` from `math.0` to `math.1` and of `english` from
-/// `english.0` to `english.1`.
-fn schedule(math: (&str, &str), english: (&str, &str)) -> Value {
+/// The schedule of `math` from `opens` to `turn` and `english` from `turn`
+/// to `closes`, each a number of seconds after `now`.
+fn schedule(now: OffsetDateTime, opens: i64, turn: i64, closes: i64) -> Value {
+    let turn = after(now, turn);
     json!([
-        { "test_part": "math", "opens_at": math.0, "closes_at": math.1 },
-        { "test_part": "english", "opens_at": english.0, "closes_at": english.1 },
+        { "test_part": "math", "opens_at": after(now, opens), "closes_at": turn },
+        { "test_part": "english", "opens_at": turn, "closes_at": after(now, closes) },
     ])
 }
 
-/// The schedule of `math` from `opens` to `turn` and `english` from `turn`
-/// to `closes`, each a number of seconds from now.
-fn scheduled_now(opens: i64, turn: i64, closes: i64) -> Value {
-    let (opens, turn, closes) = (from_now(opens), from_now(turn), from_now(closes));
-    schedule((&opens, &turn), (&turn, &closes))
-}
-
-/// Asserts that `reported` is the seconds left, to the millisecond, until
-/// `seconds` after `since`, as read at a time between `since` and now. A
-/// fixed margin would not do: what a test does before its reading took
-/// from 1.3 s to 5.9 s as the load rose from 6 to 29 on 10 processors.
-#[track_caller]
-fn assert_counted_down(reported: f64, seconds: f64, since: Instant) {
-    let least = seconds - since.elapsed().as_secs_f64() - 0.001;
-    assert!(
-        (least..=seconds + 0.001).contains(&reported),
-        "{reported} s left, out of {least} to {seconds}"
-    );
-}
-
-/// A delivery of [`subtests`] by `tenant`, and the instant from which its
-/// schedule is [`scheduled_now`] of `opens`, `turn`, and `closes`. The
-/// schedule is set after the import and the delivery, so that the seconds
-/// before the turn are spent on the attempt alone, however slow the import.
-async fn delivered(tenant: &Tenant, opens: i64, turn: i64, closes: i64) -> (String, Instant) {
-    let tomorrow = scheduled_now(86_400, 86_460, 86_520);
+/// An attempt of a delivery of [`subtests`], and the time from which its
+/// [`schedule`] counts `opens`, `turn`, and `closes`. The schedule is set
+/// after the import and the delivery, so that the seconds before the turn
+/// are spent on the attempt alone, however slow the import.
+pub(crate) async fn scheduled(
+    opens: i64,
+    turn: i64,
+    closes: i64,
+) -> (CandidateAttempt, OffsetDateTime) {
+    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let tomorrow = schedule(OffsetDateTime::now_utc(), 86_400, 86_460, 86_520);
     let (_, delivery) = tenant
         .client
         .deliver_with(&subtests(), &json!({ "part_schedule": tomorrow }))
         .await;
-    let since = Instant::now();
-    let now = json!({ "part_schedule": scheduled_now(opens, turn, closes) });
+    let now = kernel_time(&tenant.database()).await;
+    let moved = json!({ "part_schedule": schedule(now, opens, turn, closes) });
     let moved = tenant
         .client
-        .merge_patch(&format!("/v1/deliveries/{delivery}"), &now)
+        .merge_patch(&format!("/v1/deliveries/{delivery}"), &moved)
         .await;
     assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
-    (delivery, since)
-}
-
-/// An attempt of a delivery of [`delivered`], and the instant from which
-/// its schedule holds.
-pub(crate) async fn scheduled(opens: i64, turn: i64, closes: i64) -> (CandidateAttempt, Instant) {
-    let tenant = Tenant::new(&EVERY_SCOPE).await;
-    let (delivery, since) = delivered(&tenant, opens, turn, closes).await;
     let attempt = CandidateAttempt::start_through(Arc::new(tenant), &delivery, CANDIDATE).await;
-    (attempt, since)
-}
-
-/// The answer to a request to create a delivery of [`subtests`] with the
-/// schedule `schedule`, by `tenant`.
-async fn create(tenant: &Tenant, schedule: &Value) -> Checked {
-    let import = tenant.client.import(&subtests()).await;
-    assert_eq!(import.status, StatusCode::CREATED, "{}", import.text());
-    let test = import.json()["tests"][0]["id"].clone();
-    tenant
-        .client
-        .post_json(
-            "/v1/deliveries",
-            &json!({ "test": test, "test_version": 1, "part_schedule": schedule }),
-            None,
-        )
-        .await
-}
-
-/// kernel/deliveries#Subtests on the clock
-#[tokio::test]
-async fn a_delivery_carries_the_schedule_of_its_test_parts() {
-    let given = schedule(
-        ("2027-03-14T01:30:00Z", "2027-03-14T02:25:00Z"),
-        ("2027-03-14T02:25:00Z", "2027-03-14T02:55:00Z"),
-    );
-    let tenant = Tenant::new(&EVERY_SCOPE).await;
-    let created = create(&tenant, &given).await;
-    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
-    let id = created.json()["id"]
-        .as_str()
-        .expect("an identifier")
-        .to_owned();
-    let retrieved = tenant.client.get(&format!("/v1/deliveries/{id}")).await;
-    assert_eq!(retrieved.json()["part_schedule"], given);
-    let listed = tenant.client.get("/v1/deliveries").await.json();
-    assert_eq!(listed["data"][0]["part_schedule"], given);
+    (attempt, now)
 }
 
 /// kernel/deliveries#Part left out of the schedule
 /// kernel/deliveries#Parts that overlap
 #[tokio::test]
-async fn a_schedule_that_leaves_out_a_part_or_overlaps_creates_no_delivery() {
-    let tenant = Tenant::new(&EVERY_SCOPE).await;
-    let math_alone = json!([{
-        "test_part": "math",
-        "opens_at": "2027-03-14T01:30:00Z",
-        "closes_at": "2027-03-14T02:25:00Z",
-    }]);
-    let overlapping = schedule(
-        ("2027-03-14T01:30:00Z", "2027-03-14T02:25:00Z"),
-        ("2027-03-14T02:20:00Z", "2027-03-14T02:55:00Z"),
-    );
-    let mut named = Vec::new();
-    for given in [math_alone, overlapping] {
-        let refused = create(&tenant, &given).await;
-        assert_eq!(
-            refused.status,
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "{}",
-            refused.text()
-        );
-        named.push(refused.json()["errors"][0]["field"].clone());
+async fn a_schedule_that_breaks_a_rule_is_refused_naming_the_member() {
+    let (tenant, test) = imported(&subtests()).await;
+    let entry = |part: &str, opens: &str, closes: &str| {
+        let time = |time: &str| format!("2027-03-14T{time}:00Z");
+        json!({ "test_part": part, "opens_at": time(opens), "closes_at": time(closes) })
+    };
+    let math = entry("math", "01:30", "02:25");
+    let now = OffsetDateTime::now_utc();
+    let hours_of_unknown_parts = |count: i64| -> Value {
+        (0..count)
+            .map(|hour| {
+                json!({
+                    "test_part": format!("part-{hour}"),
+                    "opens_at": after(now, hour * 3_600),
+                    "closes_at": after(now, (hour + 1) * 3_600),
+                })
+            })
+            .collect()
+    };
+    for (given, named) in [
+        (json!([math]), "/part_schedule"),
+        (
+            json!([
+                entry("english", "01:30", "02:25"),
+                entry("math", "02:25", "02:55")
+            ]),
+            "/part_schedule",
+        ),
+        (
+            json!([math, entry("english", "02:20", "02:55")]),
+            "/part_schedule/1/opens_at",
+        ),
+        (
+            json!([math, entry("english", "02:25", "02:25")]),
+            "/part_schedule/1/closes_at",
+        ),
+        (hours_of_unknown_parts(100), "/part_schedule/0/test_part"),
+        (hours_of_unknown_parts(101), "/part_schedule"),
+    ] {
+        let refused = create(&tenant, &test, &json!({ "part_schedule": given })).await;
+        assert_eq!(members_named(&refused), [named]);
     }
-    assert_eq!(
-        named,
-        [json!("/part_schedule"), json!("/part_schedule/1/opens_at")]
-    );
-    let listed = tenant.client.get("/v1/deliveries").await.json();
-    assert_eq!(listed["data"], json!([]), "no delivery is created");
+    assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
 }
 
+/// kernel/deliveries#Subtests on the clock
 /// kernel/deliveries#Examination moved to the next day
 /// kernel/deliveries#Schedule changed after a start
 #[tokio::test]
 async fn a_schedule_changes_until_an_attempt_starts() {
     let tenant = Tenant::new(&EVERY_SCOPE).await;
-    let tomorrow = scheduled_now(86_400 - 60, 86_400 + 60, 86_400 + 120);
-    let created = create(&tenant, &tomorrow).await;
-    let delivery = created.json()["id"]
-        .as_str()
-        .expect("an identifier")
-        .to_owned();
-    // Moved by a day, to now.
-    let moved = scheduled_now(-60, 60, 120);
+    let now = kernel_time(&tenant.database()).await;
+    let tomorrow = schedule(now, 86_400 - 60, 86_400 + 60, 86_400 + 120);
+    let (_, delivery) = tenant
+        .client
+        .deliver_with(&subtests(), &json!({ "part_schedule": tomorrow }))
+        .await;
     let path = format!("/v1/deliveries/{delivery}");
+    let created = tenant.client.get(&path).await;
+    assert_eq!(created.json()["part_schedule"], tomorrow);
+    // Moved by a day, to now.
+    let moved = schedule(now, -60, 60, 120);
     let updated = tenant
         .client
         .merge_patch(&path, &json!({ "part_schedule": moved }))
@@ -280,13 +242,17 @@ async fn an_attempt_awaits_the_next_part_and_a_waiting_request_returns_as_it_ope
 /// kernel/candidate-session#Attempt started before the first part opens
 #[tokio::test]
 async fn an_attempt_started_before_the_first_part_opens_awaits_it() {
-    let (attempt, since) = scheduled(30, 60, 90).await;
+    let (attempt, now) = scheduled(30, 60, 90).await;
+    let database = attempt.tenant.database();
+    let sent = kernel_time(&database).await;
     let state = attempt.follow(None, 0).await;
+    let received = kernel_time(&database).await;
     assert_eq!(state["awaiting_test_part"]["identifier"], "math");
-    let until = state["seconds_until_opening"]
-        .as_f64()
-        .expect("the time until the opening is given");
-    assert_counted_down(until, 30.0, since);
+    assert_seconds_until(
+        &state["seconds_until_opening"],
+        now + Duration::from_secs(30),
+        (sent, received),
+    );
 }
 
 /// kernel/candidate-session#Candidate disconnected at the close
@@ -333,98 +299,25 @@ async fn a_part_closes_for_a_candidate_who_sends_nothing_with_the_responses_save
     );
 }
 
-/// kernel/candidate-session#Suspended across the close
-#[tokio::test]
-async fn a_part_suspended_across_its_close_continues_with_the_time_it_had() {
-    let (attempt, _) = scheduled(-1, TURN_SECONDS, 60).await;
-    let close = OffsetDateTime::now_utc() + time::Duration::seconds(TURN_SECONDS);
-    let suspended = intervene(&attempt.tenant.client, &attempt.id, "suspension", None).await;
-    assert_eq!(suspended.status, StatusCode::OK, "{}", suspended.text());
-    let before = seconds_left(&attempt.follow(None, 0).await, "math");
-    poll_within(
-        Duration::from_secs(TURN_SECONDS.unsigned_abs()) + POLL_DEADLINE,
-        async || OffsetDateTime::now_utc(),
-        |now| *now > close,
-    )
-    .await;
-    let resumption = Instant::now();
-    let resumed = intervene(&attempt.tenant.client, &attempt.id, "resumption", None).await;
-    assert_eq!(resumed.status, StatusCode::OK, "{}", resumed.text());
-    let state = attempt.follow(None, 0).await;
-    assert_eq!(
-        state["position"], "I1",
-        "the attempt is still in math past its close"
-    );
-    assert_counted_down(seconds_left(&state, "math"), before, resumption);
-}
-
-/// kernel/candidate-session#Time granted in a scheduled part
-#[tokio::test]
-async fn time_granted_to_a_scheduled_part_is_added_to_the_time_until_its_close() {
-    let (attempt, since) = scheduled(-1, 60, 120).await;
-    let granted = attempt
-        .tenant
-        .client
-        .post_json(
-            &format!("/v1/attempts/{}/time", attempt.id),
-            &json!({ "unit": "math", "seconds": 600 }),
-            None,
-        )
-        .await;
-    assert_eq!(granted.status, StatusCode::OK, "{}", granted.text());
-    assert_counted_down(
-        seconds_left(&attempt.follow(None, 0).await, "math"),
-        660.0,
-        since,
-    );
-}
-
-/// kernel/candidate-session#Additional testing time
-#[tokio::test]
-async fn additional_time_extends_a_scheduled_part_by_its_share_of_the_part() {
-    let tenant = Tenant::new(&EVERY_SCOPE).await;
-    let (delivery, since) = delivered(&tenant, 0, 60, 120).await;
-    let (id, token) = tenant
-        .client
-        .start_attempt_with(
-            &delivery,
-            &json!({ "candidate": CANDIDATE, "additional_seconds": { "math": 30 } }),
-        )
-        .await;
-    let attempt = CandidateAttempt {
-        tenant: Arc::new(tenant),
-        delivery,
-        id,
-        token,
-    };
-    assert_counted_down(
-        seconds_left(&attempt.follow(None, 0).await, "math"),
-        90.0,
-        since,
-    );
-}
-
-/// kernel/candidate-session#Candidate late for the first part
-#[tokio::test]
-async fn an_attempt_started_late_has_the_time_until_the_close() {
-    let (attempt, since) = scheduled(-60, 30, 90).await;
-    let state = attempt.follow(None, 0).await;
-    assert_eq!(state["position"], "I1");
-    assert_counted_down(seconds_left(&state, "math"), 30.0, since);
-}
-
 /// kernel/candidate-session#Candidate who missed a part
 /// kernel/candidate-session#Test part closed before the attempt started
 #[tokio::test]
 async fn an_attempt_started_after_a_part_closed_begins_in_the_next_and_names_the_part() {
-    let (attempt, since) = scheduled(-60, -1, 60).await;
+    let (attempt, now) = scheduled(-60, -1, 60).await;
+    let database = attempt.tenant.database();
+    let sent = kernel_time(&database).await;
     let state = attempt.follow(None, 0).await;
+    let received = kernel_time(&database).await;
     assert_eq!(state["position"], "I3");
     assert_eq!(
         state["test_parts_closed_before_start"],
         json!([{ "identifier": "math", "title": "Matematika Dasar" }])
     );
-    assert_counted_down(seconds_left(&state, "english"), 60.0, since);
+    assert_seconds_until(
+        &json!(seconds_left(&state, "english")),
+        now + Duration::from_secs(60),
+        (sent, received),
+    );
     let view = attempt.item().await.json();
     assert_eq!(
         (&view["number"], &view["test_part_last_number"]),
@@ -455,11 +348,12 @@ async fn an_attempt_started_after_a_part_closed_begins_in_the_next_and_names_the
 #[tokio::test]
 async fn no_attempt_starts_after_the_last_part_closed() {
     let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let now = kernel_time(&tenant.database()).await;
     let (_, delivery) = tenant
         .client
         .deliver_with(
             &subtests(),
-            &json!({ "part_schedule": scheduled_now(-60, -30, -1) }),
+            &json!({ "part_schedule": schedule(now, -60, -30, -1) }),
         )
         .await;
     let refused = tenant.client.post_attempt(&delivery, CANDIDATE, None).await;

@@ -144,8 +144,10 @@ test("what is typed at the moment a file is stored leaves the file where it was 
   await chooseMap(host);
   const other = heldAnswer();
   answerRequests(() => other.answer);
+  buttonOf(host, onPicture.another).focus();
   chooseFile(host.querySelector("#question-picture"), "port.png");
   await drawn();
+  expect(document.activeElement).toBe(buttonOf(host, onPicture.another));
   await other.give({ root: "root_1", path: "port.png" }, { status: 201 });
   const described = labelled(TEXT_EDITOR.describe(1, 1));
   typeAtOnce(described, "A port");
@@ -154,6 +156,27 @@ test("what is typed at the moment a file is stored leaves the file where it was 
   expect(host.querySelector(".staff-picture > img")?.getAttribute("src")).toBe(
     "/v1/question-files/root_1/port.png",
   );
+});
+
+test("a picture chosen while another is on its way is stored after it, and takes its place", async () => {
+  const { host } = await openMap("places");
+  const first = heldAnswer();
+  const second = { root: "root_1", path: "port.png" };
+  const asked = answerRequests(() =>
+    asked().length === 1
+      ? first.answer
+      : Response.json(second, { status: 201 }),
+  );
+  chooseFile(host.querySelector("#question-picture"), "map.png");
+  chooseFile(host.querySelector("#question-picture"), "port.png");
+  await drawn();
+  expect(asked()).toEqual(["/v1/question-files"]);
+  await first.give({ root: "root_1", path: "map.png" }, { status: 201 });
+  const shown = () => host.querySelector(".staff-picture > img");
+  await expect
+    .poll(() => shown()?.getAttribute("src"))
+    .toBe("/v1/question-files/root_1/port.png");
+  expect(asked()).toContain("/v1/question-files?root=root_1");
 });
 
 /** platform/staff-interface/questions#Place without dragging */

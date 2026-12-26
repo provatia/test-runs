@@ -510,6 +510,7 @@ async fn an_asset_url_that_holds_a_null_character_names_nothing() {
 }
 
 /// kernel/candidate-session#Stylesheet referring to an image
+/// services/api-conventions#File of content with a query
 #[tokio::test]
 async fn a_stylesheets_relative_image_reference_resolves() {
     let delivery = Delivery::new().await;
@@ -534,11 +535,15 @@ async fn a_stylesheets_relative_image_reference_resolves() {
     let image_url = stylesheet_url
         .join("../images/starfield.png")
         .expect("the image's URL is relative to the stylesheet's");
-    let image = delivery.tenant.client.api.load(image_url.path()).await;
-    assert_eq!(
-        (image.status, image.content_type()),
-        (StatusCode::OK, "image/png")
-    );
+    for query in ["", "?v=4.7"] {
+        let path = format!("{}{query}", image_url.path());
+        let image = delivery.tenant.client.api.load(&path).await;
+        assert_eq!(
+            (image.status, image.content_type()),
+            (StatusCode::OK, "image/png"),
+            "{path}"
+        );
+    }
 }
 
 /// kernel/candidate-session#Reference that spells an accent as a character of its own
@@ -694,10 +699,16 @@ async fn a_grant_reaches_the_assets_of_a_replacement_item_in_another_root() {
         .to_owned();
     let other_root = client.create_root().await;
     let image = provatia_service_testing::content::file("images/mars.png");
-    let uploaded = client
-        .upload(&other_root, "images/mars.png", "image/png", &image, None)
-        .await;
-    assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+    let styles = provatia_service_testing::content::file("styles/planets.css");
+    for (path, media_type, bytes) in [
+        ("images/mars.png", "image/png", &image),
+        ("styles/planets.css", "text/css", &styles),
+    ] {
+        let uploaded = client
+            .upload(&other_root, path, media_type, bytes, None)
+            .await;
+        assert_eq!(uploaded.status, StatusCode::CREATED, "{}", uploaded.text());
+    }
     let document = String::from_utf8(provatia_service_testing::content::file("items/item-1.xml"))
         .expect("the item is UTF-8");
     let version = client

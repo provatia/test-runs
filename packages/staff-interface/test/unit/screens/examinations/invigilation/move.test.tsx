@@ -60,7 +60,10 @@ test("the examinations a candidate may be moved to are told apart by when they o
   expect(options()[1]).toContain(EXAMINATIONS.examinations.isDraft);
 });
 
-/** platform/staff-interface/examinations#Code of a moved candidate */
+/**
+ * platform/staff-interface/examinations#Code of a moved candidate
+ * platform/staff-interface/examinations#Room that nobody is in yet
+ */
 test("a candidate is moved to the room chosen, and their new code is shown to be handed over", async () => {
   const at = (hour: number) => new Date(2027, 0, 20, hour).toISOString();
   const makeUp = listed("Make-up", 20, { closes_at: at(17) });
@@ -88,7 +91,8 @@ test("a candidate is moved to the room chosen, and their new code is shown to be
           ? {
               ...DRAFT,
               ...makeUp,
-              rooms: ["Lab 2", "Lab 3"].map((name) => ({ name, entries: 1 })),
+              // The platform lists a room here once somebody is in it.
+              rooms: [{ name: "Lab 2", entries: 1 }],
               room_hours: [
                 { room: "Lab 3", opens_at: at(13), closes_at: at(14) },
               ],
@@ -99,6 +103,11 @@ test("a candidate is moved to the room chosen, and their new code is shown to be
   await expect.poll(() => host.querySelectorAll("option")).toHaveLength(2);
   choose(host, WORDS.to, makeUp.id);
   await expect.poll(() => host.querySelectorAll("select")).toHaveLength(2);
+  expect(
+    [...(host.querySelectorAll("select")[1]?.options ?? [])].map(
+      ({ text }) => text,
+    ),
+  ).toEqual([WORDS.chooseRoom, "Lab 2: 08:00 – 17:00", "Lab 3: 13:00 – 14:00"]);
   press(buttonOf(host, WORDS.move("Ani")));
   await expect.poll(() => host.textContent).toContain(WORDS.rules["/room"]);
   expect(bodies).toEqual([]);

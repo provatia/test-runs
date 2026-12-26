@@ -18,6 +18,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::objects::{self, Hold};
 use super::{Location, assets, nfc, parts, versions};
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
@@ -237,7 +238,7 @@ async fn place(
     if ids.is_empty() {
         return Ok(());
     }
-    locks::lock_content_objects(transaction, &ids, LockMode::Shared).await?;
+    objects::hold(transaction, &ids, Hold::Referred).await?;
     let mut placing = Placing::default();
     let located = versions::list_locations(transaction, ContentKind::Item, items).await?;
     // The versions placed so far of those stored at each location, each
@@ -488,7 +489,7 @@ pub(crate) async fn delete_empty(
     (tenant, root): (TenantId, Uuid),
     added_before: OffsetDateTime,
 ) -> Result<bool, sqlx::Error> {
-    locks::lock(transaction, &[LockKey::Roots(tenant)], LockMode::Exclusive).await?;
+    locks::lock(transaction, LockKey::Roots(tenant), LockMode::Exclusive).await?;
     let empty: bool = sqlx::query_scalar(AssertSqlSafe(format!(
         "SELECT EXISTS (SELECT FROM content_roots root WHERE {EMPTY} AND root_id = $2)"
     )))
@@ -539,7 +540,7 @@ pub(super) async fn hold_roots(
     transaction: &mut Transaction,
     tenant: TenantId,
 ) -> Result<(), sqlx::Error> {
-    locks::lock(transaction, &[LockKey::Roots(tenant)], LockMode::Shared).await
+    locks::lock(transaction, LockKey::Roots(tenant), LockMode::Shared).await
 }
 
 /// Refuses a root that the tenant does not have.

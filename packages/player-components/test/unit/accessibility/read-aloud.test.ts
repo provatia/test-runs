@@ -9,6 +9,7 @@ import { itemMarkup } from "../../../samples/items.ts";
 import { type ActiveSupports, type ProvatiaItem } from "../../../src/index.ts";
 import "../../../src/shell/later-components.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
+import { withoutFile } from "../../blocked-files.ts";
 import { bodyRoot, placeInPage, placeItem } from "../../placed-item.ts";
 import { recordSpeech, type Spoken } from "../../recorded-speech.ts";
 import { turnedOn } from "../../supports.ts";
@@ -251,6 +252,40 @@ test("read-aloud plays the recording of a spoken card in place of speaking what 
     "https://kernel.example/v1/assets/grant/root/prompt.wav",
   ]);
   expect(spoken.map(({ text }) => text)).toEqual(["Choose one."]);
+});
+
+/** player/accessibility#Recording of a spoken card that does not load */
+test("read-aloud speaks what refers to a spoken card whose recording does not load, and plays the recording once it can", async () => {
+  const unblock = await withoutFile("/gallery/sounds/");
+  const spoken = recordSpeech();
+  const item = placeItem(
+    itemMarkup(
+      '<p data-catalog-idref="prompt">Which planet is largest?</p><p>Choose one.</p>',
+    ),
+  );
+  item.base = location.origin;
+  item.catalogCards = [
+    {
+      document: { kind: "item" },
+      catalog: "prompt",
+      card: '<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="spoken"><qti-file-href mime-type="audio/wav">/gallery/sounds/tone.wav</qti-file-href></qti-card>',
+    },
+  ];
+  item.supports = READS_ALOUD;
+  await item.updateComplete;
+  const recording = bodyRoot(item).querySelector("audio");
+  const read = async () => {
+    spoken.length = 0;
+    await userEvent.click(readAloudControl(item) ?? item);
+    await expect
+      .poll(() => readAloudControl(item)?.textContent.trim())
+      .toBe(ENGLISH.strings.readAloud.start);
+    return spoken.map(({ text }) => text);
+  };
+  expect(await read()).toEqual(["Which planet is largest?", "Choose one."]);
+  await unblock();
+  expect(await read()).toEqual(["Choose one."]);
+  expect(recording?.ended).toBe(true);
 });
 
 /** player/accessibility#Spoken card of text */

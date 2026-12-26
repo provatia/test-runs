@@ -74,8 +74,8 @@ pub(super) struct UnmatchedKey {
     /// is no option, or a pair that the question does not make, such as
     /// `T1 G3`.
     values: Vec<String>,
-    /// How many answers a candidate can give at most, where only the whole
-    /// key scores, and it holds more; absent otherwise.
+    /// How many answers of the key a candidate can give at most, where only
+    /// the whole of it scores, and it holds more; absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     most: Option<u64>,

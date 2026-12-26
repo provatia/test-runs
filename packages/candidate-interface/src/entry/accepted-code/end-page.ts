@@ -9,10 +9,10 @@ import { moveFocus } from "@provatia/tokens/presses";
 import { css, html, nothing, type TemplateResult } from "lit";
 
 import type { Locale, Strings } from "../../locales/locale.ts";
-import { messagePage, shownTime } from "../pages.ts";
-import type { ViewOf } from "../views.ts";
+import { shownTime } from "../pages.ts";
+import { entryOf, type ViewOf } from "../views.ts";
 import { boardRow, rankOf, resultOf, reviewButton } from "./results.ts";
-import { whatFollows } from "./told.ts";
+import { mayLeave, whatFollows } from "./told.ts";
 
 /** The styles of the choice, whose confirmation floats over the page. */
 export const END_STYLES = [
@@ -36,25 +36,10 @@ export interface EndActions {
 }
 
 /**
- * Marks the choices around `control` as busy, until the page that answers
- * the choice replaces them, and answers whether they were busy already.
- */
-function busy(control: Element): boolean {
-  const choices = control.closest(".choices");
-  const wasBusy = choices?.getAttribute("aria-busy") === "true";
-  choices?.setAttribute("aria-busy", "true");
-  for (const button of choices?.querySelectorAll("button") ?? []) {
-    button.setAttribute("aria-disabled", "true");
-  }
-  return wasBusy;
-}
-
-/**
  * The choice to keep or cancel a result: both controls, of which Cancel
  * asks first, since it cannot be undone, in a modal alert dialog that says
  * what a cancel does and to which the focus moves; the dialog closes with
  * either of its controls, or with Escape, and the focus goes back to Cancel.
- * A choice made marks both busy.
  */
 function choiceOf(
   words: Strings["choice"],
@@ -65,11 +50,7 @@ function choiceOf(
       <button
         class="provatia-button"
         data-variant="primary"
-        @click=${(event: Event) => {
-          if (!busy(event.currentTarget as Element)) {
-            onChoose("kept");
-          }
-        }}
+        @click=${() => onChoose("kept")}
       >
         ${words.keep}
       </button>
@@ -77,12 +58,8 @@ function choiceOf(
         class="provatia-button"
         aria-haspopup="dialog"
         @click=${(event: Event) => {
-          const opener = event.currentTarget as Element;
-          const dialog = opener.nextElementSibling;
-          if (
-            opener.getAttribute("aria-disabled") !== "true" &&
-            dialog instanceof HTMLDialogElement
-          ) {
+          const dialog = (event.currentTarget as Element).nextElementSibling;
+          if (dialog instanceof HTMLDialogElement) {
             dialog.returnValue = "";
             moveFocus(() => dialog.showModal());
           }
@@ -97,7 +74,7 @@ function choiceOf(
         aria-describedby="consequence"
         @close=${(event: Event) => {
           const dialog = event.currentTarget as HTMLDialogElement;
-          if (dialog.returnValue !== "" && !busy(dialog)) {
+          if (dialog.returnValue !== "") {
             onChoose("cancelled");
           }
         }}
@@ -128,61 +105,56 @@ function choiceOf(
     </div>`;
 }
 
-/** What the end page says, without its link out of Safe Exam Browser. */
+/**
+ * What the end page says, without its link out of Safe Exam Browser: in one
+ * template, so that its heading keeps the focus as a result comes or goes.
+ */
 function endContent(
   locale: Locale,
   view: ViewOf<"end">,
   actions: EndActions,
 ): TemplateResult {
   const { language, strings } = locale;
-  const { end, allSaved, result, choice, chosen } = view;
+  const { end, allSaved, choice, chosen } = view;
   const words = strings.end;
-  const said = [
-    ...(allSaved || end === undefined ? [] : [words.savedKept]),
-    ...(end === "terminated" ? [words.askWhy] : []),
-    ...(chosen === undefined ? [] : [strings.choice[chosen]]),
-  ];
   const heading =
     end === undefined
       ? strings.result.title
       : allSaved
         ? words.allSaved(words[end])
         : words[end];
-  if (choice !== undefined) {
-    return html`<h1 tabindex="-1" aria-describedby="explanation">${heading}</h1>
-      <div class="explanation" id="explanation">
-        ${said.map((explanation) => html`<p>${explanation}</p>`)}
-        ${resultOf(choice, language, strings.result)}
-      </div>
-      ${choiceOf(strings.choice, actions.onChoose)}`;
-  }
-  const next = whatFollows(view, language);
-  if (result === undefined) {
-    return messagePage(heading, [...said, ...next]);
-  }
-  const { onReview } = actions;
+  const isAwaited = view.result === "awaited";
+  const released = view.result === "awaited" ? undefined : view.result;
+  // The result of the attempt that ended, after those of earlier ones.
+  const last = choice ?? released?.read.results.at(-1);
+  const paragraph = (text: string) => html`<p>${text}</p>`;
   return html`<h1 tabindex="-1" aria-describedby="explanation">${heading}</h1>
     <div class="explanation" id="explanation">
-      ${said.map((explanation) => html`<p>${explanation}</p>`)}
+      ${allSaved || end === undefined ? nothing : paragraph(words.savedKept)}
+      ${end === "terminated" ? paragraph(words.askWhy) : nothing}
+      ${chosen && paragraph(strings.choice[chosen])}
+      ${last && resultOf(last, language, strings.result)}
+      ${released && rankOf(released.read, language, strings.result)}
       ${
-        result === "awaited"
+        isAwaited
           ? html`<p class="beside late">${strings.reading}</p>`
-          : html`${resultOf(result.result, language, strings.result)}
-            ${rankOf(result.read, language, strings.result)}
-            ${next.map((sentence) => html`<p>${sentence}</p>`)}`
+          : choice === undefined
+            ? whatFollows(view, language).map(paragraph)
+            : nothing
       }
     </div>
+    ${choice && choiceOf(strings.choice, actions.onChoose)}
     ${
-      result === "awaited"
-        ? nothing
-        : html`${reviewButton(
-            result.read,
+      released && last
+        ? reviewButton(
+            released.read,
             strings.result,
-            () => onReview(result.result.attempt),
+            () => actions.onReview(last.attempt),
             true,
-          )}
-          ${boardRow(result.board, language)}`
-    }`;
+          )
+        : nothing
+    }
+    ${released && boardRow(released.board, language)}`;
 }
 
 /**
@@ -198,11 +170,12 @@ export function endPage(
   actions: EndActions,
   organization: string | undefined,
 ): TemplateResult {
-  const { entry, endedAt } = view;
+  const { endedAt } = view;
+  const entry = entryOf(view.entry);
   const page = html`${endContent(locale, view, actions)}
     <p class="beside">
       ${
-        entry === undefined || "ended" in entry
+        entry === undefined
           ? nothing
           : html`<span lang="">${entry.examination_title}</span><br />
               <span lang="">${entry.name}, ${entry.reference}</span><br />`
@@ -216,11 +189,7 @@ export function endPage(
               )}`
       }
     </p>`;
-  // The link that leaves Safe Exam Browser, once nothing remains to be
-  // saved or chosen (`specs/platform/safe-exam-browser` "Quit link").
-  return entry?.safe_exam_browser === true &&
-    view.allSaved &&
-    view.choice === undefined
+  return mayLeave(view)
     ? html`${page}
         <a class="provatia-button" href="quit.html">
           ${locale.strings.end.quitSafeExamBrowser}

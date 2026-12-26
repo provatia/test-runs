@@ -6,7 +6,8 @@
   <qti-outcome-declaration identifier="NOTHING" cardinality="single" base-type="integer"/>
   <qti-outcome-declaration identifier="NEAR" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="FIGURES" cardinality="single" base-type="float"/>
-  <qti-outcome-declaration identifier="AT_LEAST_TWO" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="EXACTLY_TWO" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="REPEATED" cardinality="ordered" base-type="identifier"/>
   <qti-outcome-declaration identifier="DRAWN" cardinality="single" base-type="integer"/>
   <qti-outcome-declaration identifier="NO_FIGURES" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="NO_BOUND" cardinality="single" base-type="boolean"/>
@@ -22,12 +23,15 @@
     <qti-set-outcome-value identifier="FIGURES">
       <qti-round-to rounding-mode="decimalPlaces" figures="TWO"><qti-base-value base-type="float">1.2345</qti-base-value></qti-round-to>
     </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="AT_LEAST_TWO">
-      <qti-any-n min="TWO" max="3">
+    <qti-set-outcome-value identifier="EXACTLY_TWO">
+      <qti-any-n min="TWO" max="TWO">
         <qti-base-value base-type="boolean">true</qti-base-value>
         <qti-base-value base-type="boolean">true</qti-base-value>
         <qti-base-value base-type="boolean">false</qti-base-value>
       </qti-any-n>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="REPEATED">
+      <qti-repeat number-repeats="TWO"><qti-base-value base-type="identifier">A</qti-base-value></qti-repeat>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="DRAWN"><qti-random-integer min="TWO" max="TWO"/></qti-set-outcome-value>
     <qti-set-outcome-value identifier="NO_FIGURES">

@@ -1,4 +1,4 @@
-/* The page is as high as the screen, for what stands in its middle. */
+/* The page is as high as the screen, which the player fills. */
 html,
 body {
   height: 100%;

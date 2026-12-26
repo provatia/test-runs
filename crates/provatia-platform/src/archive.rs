@@ -117,3 +117,25 @@ impl Write for Written {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use axum::body::to_bytes;
+
+    use super::*;
+    use crate::api::problem::Code;
+
+    /// Whoever takes it knows that it is not whole.
+    #[tokio::test]
+    async fn an_archive_one_of_whose_files_cannot_be_read_is_broken_off() {
+        let files = stream::iter([
+            Ok(("first.xml".to_owned(), b"<qti-assessment-item/>".to_vec())),
+            Err(ApiError::new(Code::TemporarilyUnavailable, "no kernel")),
+        ]);
+
+        let archive = archive(files).await.expect("the first file is read");
+
+        let read = to_bytes(archive, usize::MAX).await;
+        assert!(read.is_err(), "{read:?}");
+    }
+}

@@ -24,9 +24,6 @@ function administrator(): Promise<Enrolled> {
   return enrolledAdministrator(uniqueEmailAddress(), DISPLAY_NAME);
 }
 
-// Each sign-in and each confirmation takes a code of a later step of 30 s.
-test.setTimeout(240_000);
-
 for (const { browserLocale, strings } of LANGUAGES) {
   test.describe(`with a browser that prefers ${browserLocale}`, () => {
     test.use({ locale: browserLocale });

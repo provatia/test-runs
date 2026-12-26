@@ -10,12 +10,14 @@ use provatia_kernel_testing::{IssuedCredential, reinstate, suspend};
 use provatia_platform::access::Role;
 use provatia_platform::configuration;
 use provatia_platform::id::OrganizationId;
+use provatia_service_testing::content;
 use reqwest::StatusCode;
 use serde_json::Value;
 use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
 use crate::instance::{Instance, PASSWORD, PlatformDatabase};
+use crate::score_reports::{issued, taken_and_ended, with_reports};
 use crate::support::{EXECUTABLE, OTHER_KEY, Published, SCOPES, written};
 use crate::suspended_organizations::the_tenant;
 
@@ -297,8 +299,9 @@ async fn an_organization_with_a_published_examination_is_not_removed() {
 /// platform/organisations#Organisation removed
 #[tokio::test]
 async fn a_removed_organization_leaves_no_row_and_the_kernel_its_results() {
-    let published = Published::with_entries(1).await;
-    published.started(published.entry()).await;
+    let published = Published::by_administrator((&content::files(), 1), &with_reports()).await;
+    taken_and_ended(&published, 0).await;
+    issued(&published, &published.session, published.entry()).await;
     let attempt: String = sqlx::query_scalar("SELECT attempt_id FROM entries")
         .fetch_one(&published.instance.database.pool)
         .await

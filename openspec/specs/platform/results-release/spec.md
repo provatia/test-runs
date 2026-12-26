@@ -51,6 +51,10 @@ A request with `results:release` SHALL release the results of a closed examinati
 - **WHEN** an administrator releases the results of a closed examination in which 29 entries have final results and a 30th, with a completed attempt, was moved to the make-up examination
 - **THEN** 29 entries are released, and the moved one is neither released nor named
 
+#### Scenario: Delivery deleted before the release
+- **WHEN** another client of the tenant has deleted the delivery of a closed examination with 1 completed entry, and an administrator releases its results, and does so again
+- **THEN** each request is answered with the entry as released
+
 #### Scenario: Result under investigation
 - **WHEN** an administrator releases the results of 28 named entries, leaving out one with an incident under investigation
 - **THEN** the 28 are released and the candidate of the one left out is still answered that the results are not released
@@ -74,6 +78,82 @@ The assessment platform SHALL return to a request with `results:read`, how many 
 - **WHEN** a request counts the release of an examination of 30 completed entries whose results await only their cohort scores
 - **THEN** the counts are 0 to release, 30 left out, and 0 released
 
+### Requirement: Counting right answers
+Once an examination whose results staff release is closed and none of its attempts is open, and again after each rescoring, the assessment platform SHALL count of each question how many candidates opened it and how many answered it right, which is with the greatest score that the version which scored it declares. It SHALL count each candidate once, by their last completed attempt whose result is not cancelled, and none who is withdrawn.
+
+#### Scenario: Counted at the close
+- **WHEN** an examination closes in which 40 candidates opened a question whose right option is B, of whom 2 chose B, 30 chose C, and 8 chose A
+- **THEN** the question is counted as opened by 40 and answered right by 2
+
+#### Scenario: Counted again after a rescoring
+- **WHEN** that examination is rescored with C as the right option of the question
+- **THEN** the question is counted as answered right by 30
+
+#### Scenario: Candidate with two attempts
+- **WHEN** a candidate answered a question right in their first attempt and wrong in their second
+- **THEN** the question is counted as opened by them once, and not as answered right
+
+#### Scenario: Attempt that the close ended
+- **WHEN** staff close an examination while one candidate is still answering
+- **THEN** nothing is counted until the assessment platform has learnt that their attempt is completed, and their answers are then among those counted
+
+### Requirement: Questions without a right answer
+The assessment platform SHALL leave out of the count of right answers a question that is annulled, one of which a person or another program gives the score or a part of it, one that declares no greatest score, one whose options each have points of their own, none of which is wrong, and an item that stands for several questions, each of which has a right answer of its own. An answer whose processing stopped SHALL count for none.
+
+#### Scenario: Questions of a personality test
+- **WHEN** an examination holds a question whose options give 1 to 5 points, and 100 of its 812 candidates chose the one that gives 5
+- **THEN** the question is not among those least often answered right
+
+#### Scenario: Text of ten gaps
+- **WHEN** an item stands for the ten questions of a text with ten gaps, all of which 3 of 40 candidates filled right
+- **THEN** it is not among them
+
+#### Scenario: Question annulled before the release
+- **WHEN** the question of an examination that 2 of 40 candidates answered right is annulled, and the answers are counted again
+- **THEN** the question is not among them, although everyone has its points
+
+#### Scenario: Essay not marked yet
+- **WHEN** an examination closes whose essay nobody has marked
+- **THEN** the essay is not among them, and the questions with options are
+
+#### Scenario: Essay marked by criteria
+- **WHEN** a marker has given each of 40 essays 3 of 5 points, added up from what they gave for its content and its language
+- **THEN** the essay is not among them
+
+### Requirement: Questions least often answered right
+Counting a release SHALL state, until every result is released, the three questions with the lowest share right among those that at least 30 candidates opened, each with both counts, and with its number where every candidate saw it under the same. While they are counted, the examination SHALL say so.
+
+#### Scenario: Class of 25
+- **WHEN** 25 candidates sat an examination
+- **THEN** counting its release states no question, and the examination does not say that any are counted
+
+#### Scenario: Release counted before the answers are
+- **WHEN** an administrator counts the release within the second in which the examination closed
+- **THEN** no question is stated, and the examination says that its right answers are being counted
+
+#### Scenario: Every result released
+- **WHEN** the last result of the examination is released, and the examination is then rescored
+- **THEN** counting its release states no question, and the examination does not say that any are counted
+
+### Requirement: Right option beside the one chosen most
+For a request with `content:read` as well, counting a release SHALL state the title of each question least often answered right and, of one with one right option, that option and the wrong one chosen most, with how many chose each. An option SHALL be named by the label that stood before it, or by its text, cut after a word at 100 characters, where the options had none or were shuffled.
+
+#### Scenario: Key that names the wrong option
+- **WHEN** an administrator counts the release of an examination of 40 results whose second question, with the options A to C, 2 candidates answered with its right option B, and 30 with C
+- **THEN** the first question stated is number 2, opened by 40 and answered right by 2, with B chosen by 2 and C chosen by 30
+
+#### Scenario: Shuffled options
+- **WHEN** the options of that question were shuffled for each candidate, and read "Mercury", "Venus", and "Mars"
+- **THEN** its right option is named "Venus", and the wrong one chosen most "Mars"
+
+#### Scenario: Question of gaps
+- **WHEN** one of the three is a question of three gaps
+- **THEN** it is stated with its number, its title, and its counts, and with no option
+
+#### Scenario: Role that reads results alone
+- **WHEN** a staff member holding only the results role counts the release
+- **THEN** each question is stated by its number and its counts, with neither its title nor an option, and none whose number differs between candidates
+
 ### Requirement: Naming an entry that cannot be released
 A release that names an entry whose attempt has a status other than `final` or `cancelled`, or that has no completed attempt that is not cancelled, SHALL release none of the entries it names and SHALL name each such entry.
 
@@ -90,7 +170,7 @@ A release that names an entry whose attempt has a status other than `final` or `
 - **THEN** the assessment platform refuses with 409, naming the 3 with `result_not_final`, and none is released
 
 ### Requirement: Release at completion
-In an examination whose results are released `at_completion` ("When results are released"), the assessment platform SHALL release an entry, whatever its result's status, within 10 seconds after the kernel records the completion of its attempt, or, in one whose candidates may cancel a result, when the candidate keeps it or, without a choice, at the close ("Cancelling a result").
+In an examination whose results are released `at_completion` ("When results are released"), the assessment platform SHALL release an entry, whatever its result's status, within 10 seconds after the kernel records the completion of its attempt, or, in one whose candidates may cancel a result, when the candidate keeps it or, without a choice, at the close ("Cancelling a result"). An entry that was withdrawn then it SHALL release within 60 seconds of its reinstatement.
 
 #### Scenario: Score at the end
 - **WHEN** a candidate of an examination whose results are released `at_completion` ends the attempt at 10:15:00 while 30 other attempts are in progress, and the result holds `SCORE` 412
@@ -99,6 +179,18 @@ In an examination whose results are released `at_completion` ("When results are 
 #### Scenario: Result released before its mark
 - **WHEN** an attempt of that examination whose essay awaits a mark is completed, and the essay is marked an hour later
 - **THEN** the entry is released at the completion with the status `awaiting_marking`, and after the mark its candidate reads the outcomes the mark changed, with the status `final`
+
+#### Scenario: Waiting to go on at the close
+- **WHEN** a candidate whose device failed has entered the access code on another and waits to go on with the open attempt as the examination is closed
+- **THEN** the entry is released within 10 seconds of the completion of the attempt, as the others are
+
+#### Scenario: Attempts ended by the close
+- **WHEN** an examination whose candidates may cancel a result is closed while 900 attempts are in progress
+- **THEN** each of the 900 entries is released
+
+#### Scenario: Entry reinstated after the close
+- **WHEN** an entry is withdrawn while its candidate has not chosen, the examination closes, and the entry is reinstated the day after
+- **THEN** it is released, and its candidate reads the result
 
 ### Requirement: Result read before the close
 In an examination whose results are released `at_completion`, an access code of a released entry that has no open attempt and no attempt left SHALL be accepted before the close, SHALL leave the entry's state as it is, and SHALL return an entry token with which the candidate reads what "What a candidate reads" gives.
@@ -115,11 +207,14 @@ With one examination read alone, the assessment platform SHALL return when its f
 - **THEN** the first read has no `first_released_at`, and the second has 12:05
 
 ### Requirement: Outcomes candidates read
-The outcomes an examination's candidates read SHALL be the outcome variables of single cardinality its test version declares at test level whose `view` names `candidate`, in the order of their declaration, each labelled by its `interpretation`, or by its identifier where it declares none, as entry INT-102 of the interpretation record reads QTI. Of a test version that declares none for `candidate`, the candidates SHALL read `SCORE` alone, labelled in the candidate's locale.
+The outcomes an examination's candidates read SHALL be the outcome variables of single cardinality its test version declares at test level whose `view` names `candidate`, in the order of their declaration, each labelled by its `interpretation`, or by its identifier where it declares none, as entry INT-102 of the interpretation record reads QTI.
 
 #### Scenario: Section scores of SKD CPNS
 - **WHEN** the test version of an examination declares `SCORE`, `TWK`, `TIU`, and `TKP` for the view `candidate`, interpreted as "Total", "Tes Wawasan Kebangsaan", "Tes Intelegensia Umum", and "Tes Karakteristik Pribadi", and `RAW` with no view
 - **THEN** its candidates read those four outcomes with those labels, in that order, and not `RAW`
+
+### Requirement: Outcomes labelled for the candidate
+Of a test version that declares no outcome for `candidate`, the candidates SHALL read `SCORE` alone. That `SCORE`, and a boolean `PASS` that declares no `interpretation`, SHALL be labelled in the candidate's locale, as the score and as whether they passed.
 
 #### Scenario: Test that declares no outcome for candidates
 - **WHEN** the test version of an examination declares `SCORE` and `LULUS_PG`, neither with a view

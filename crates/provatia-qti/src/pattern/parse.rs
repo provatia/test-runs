@@ -1,4 +1,4 @@
-//! The grammar of Appendix F, productions [1] to [37a], read into a
+//! The grammar of Appendix F, productions \[1\] to \[37a\], read into a
 //! [`RegularExpression`]. Each character outside the grammar, or breaking
 //! one of the rules of section F.1 on character ranges, is an error at its
 //! offset.
@@ -20,17 +20,28 @@ pub(super) const MAX_CHARACTERS: usize = 10_000;
 
 /// The tree of the pattern `source`.
 pub(super) fn parse(source: &str) -> Result<RegularExpression, RegularExpressionError> {
+    read(source, true)
+}
+
+/// Fails as [`parse`] does, in memory that does not grow with `source`.
+pub(crate) fn check(source: &str) -> Result<(), RegularExpressionError> {
+    read(source, false).map(drop)
+}
+
+/// The tree of the pattern `source`, or, unless the parser `builds` it, one
+/// that stands for nothing.
+fn read(source: &str, builds: bool) -> Result<RegularExpression, RegularExpressionError> {
     if has_more_characters_than(source, MAX_CHARACTERS) {
         return Err(RegularExpressionError::Length);
     }
-    let characters: Vec<char> = source.chars().collect();
-    if let Some(position) = characters.iter().position(|character| !is_char(*character)) {
+    if let Some(position) = source.chars().position(|character| !is_char(character)) {
         return Err(syntax(position));
     }
     let mut parser = Parser {
-        characters,
+        rest: source,
         next: 0,
         depth: 0,
+        builds,
     };
     let expression = parser.reg_exp()?;
     match parser.peek() {
@@ -43,24 +54,30 @@ pub(super) fn parse(source: &str) -> Result<RegularExpression, RegularExpression
 /// bound a range, or a set.
 enum Escape {
     Character(char),
-    Class(ClassUnicode),
+    Class(&'static ClassUnicode),
 }
 
 /// A reader of one pattern.
-struct Parser {
-    characters: Vec<char>,
+struct Parser<'p> {
+    /// What is left to read.
+    rest: &'p str,
     /// The offset of the next character to read.
     next: usize,
     /// The groups and subtractions open at `next`.
     depth: usize,
+    /// Whether it builds the tree of what it reads.
+    builds: bool,
 }
 
-impl Parser {
+impl Parser<'_> {
     /// `regExp ::= branch ( '|' branch )*`.
     fn reg_exp(&mut self) -> Result<RegularExpression, RegularExpressionError> {
         let mut branches = vec![self.branch()?];
         while self.eat('|') {
-            branches.push(self.branch()?);
+            let branch = self.branch()?;
+            if self.builds {
+                branches.push(branch);
+            }
         }
         Ok(joined(branches, Hir::alternation))
     }
@@ -72,7 +89,10 @@ impl Parser {
             && character != '|'
             && character != ')'
         {
-            pieces.push(self.piece()?);
+            let piece = self.piece()?;
+            if self.builds {
+                pieces.push(piece);
+            }
         }
         Ok(joined(pieces, Hir::concat))
     }
@@ -87,7 +107,7 @@ impl Parser {
             Some('*') => (0, None),
             Some('+') => (1, None),
             Some('{') => {
-                self.next += 1;
+                self.take()?;
                 let (min, max) = self.quantity()?;
                 // Appendix F defines `S{n,m}` for n <= m only.
                 if max.is_some_and(|max| max < min) {
@@ -97,7 +117,7 @@ impl Parser {
             }
             _ => return Ok(atom),
         };
-        self.next += 1;
+        self.take()?;
         Ok(repeat(atom, min, max))
     }
 
@@ -126,7 +146,7 @@ impl Parser {
         let start = self.next;
         let mut count: u32 = 0;
         while let Some(digit) = self.peek().and_then(|character| character.to_digit(10)) {
-            self.next += 1;
+            self.take()?;
             count = count
                 .checked_mul(10)
                 .and_then(|count| count.checked_add(digit))
@@ -141,7 +161,7 @@ impl Parser {
 
     /// `atom ::= Char | charClass | ( '(' regExp ')' )`, where `Char` is
     /// any XML character but `|` and the metacharacters, `.`, `\`, `?`, `*`,
-    /// `+`, `{`, `}`, `(`, `)`, `[`, and `]`. Production [10] leaves `{` and
+    /// `+`, `{`, `}`, `(`, `)`, `[`, and `]`. Production \[10\] leaves `{` and
     /// `}` out of its exclusions, but Appendix F defines both as
     /// metacharacters, which only escaping makes normal characters, so an
     /// unescaped one outside a quantifier is an error.
@@ -159,13 +179,15 @@ impl Parser {
             }
             '[' => self.class_expression()?,
             '\\' => match self.escape()? {
-                Escape::Character(character) => class::set(&[(character, character)]),
-                Escape::Class(class) => class,
+                Escape::Character(character) => {
+                    self.built(|| class::set(&[(character, character)]))
+                }
+                Escape::Class(set) => self.built(|| set.clone()),
             },
             // `[^\n\r]`.
-            '.' => class::complement(&class::set(&[('\n', '\n'), ('\r', '\r')])),
+            '.' => self.built(|| class::complement(&class::set(&[('\n', '\n'), ('\r', '\r')]))),
             '?' | '*' | '+' | '{' | '}' | ']' => return Err(syntax(start)),
-            character => class::set(&[(character, character)]),
+            character => self.built(|| class::set(&[(character, character)])),
         };
         Ok(RegularExpression {
             hir: Hir::class(Class::Unicode(class)),
@@ -178,20 +200,25 @@ impl Parser {
     ///
     /// Section F.1 makes `-` a character range only at the start or the end
     /// of a positive character group, which a subtraction may follow, as in
-    /// `[a--[b]]`, where production [22] `XmlCharIncDash` admits it before
-    /// the `-[` of [16] `charClassSub`. Production [20] `charOrEsc`, with
-    /// [21] `XmlChar`, keeps it from either end of a range unless escaped,
+    /// `[a--[b]]`, where production \[22\] `XmlCharIncDash` admits it before
+    /// the `-[` of \[16\] `charClassSub`. Production \[20\] `charOrEsc`, with
+    /// \[21\] `XmlChar`, keeps it from either end of a range unless escaped,
     /// though the prose of section F.1 does not exclude it as a range's end.
     fn class_expression(&mut self) -> Result<ClassUnicode, RegularExpressionError> {
         let negative = self.eat('^');
         let mut group = Vec::new();
+        // Each set once, since joining one takes longer than reading its name.
+        let mut named: Vec<&ClassUnicode> = Vec::new();
         let mut first = true;
         let subtracted = loop {
+            if !self.builds {
+                group.clear();
+            }
             let start = self.next;
             let low = match self.take()? {
                 ']' if !first => break None,
                 '-' if !first && self.peek() == Some('[') => {
-                    self.next += 1;
+                    self.take()?;
                     let depth = self.enter()?;
                     let subtracted = self.class_expression()?;
                     self.depth = depth;
@@ -200,15 +227,17 @@ impl Parser {
                     }
                     break Some(subtracted);
                 }
-                '-' if first || self.ends_group(start) => {
+                '-' if first || ends_group(self.rest) => {
                     group.push(('-', '-'));
                     first = false;
                     continue;
                 }
                 '\\' => match self.escape()? {
                     Escape::Character(character) => character,
-                    Escape::Class(class) => {
-                        group.extend(class.iter().map(|range| (range.start(), range.end())));
+                    Escape::Class(set) => {
+                        if !named.iter().any(|other| std::ptr::eq(*other, set)) {
+                            named.push(set);
+                        }
                         first = false;
                         continue;
                     }
@@ -217,35 +246,36 @@ impl Parser {
                 character => character,
             };
             first = false;
-            let high = if self.peek() == Some('-')
-                && self.characters.get(self.next + 1) != Some(&'[')
-                && !self.ends_group(self.next)
-            {
-                self.next += 1;
-                self.range_end(low)?
-            } else {
-                low
+            let high = match self.rest.strip_prefix('-') {
+                Some(after) if !after.starts_with('[') && !ends_group(after) => {
+                    self.take()?;
+                    self.range_end(low)?
+                }
+                _ => low,
             };
             group.push((low, high));
         };
-        let mut set = class::set(&group);
-        if negative {
-            set = class::complement(&set);
-        }
-        if let Some(subtracted) = subtracted {
-            set.difference(&subtracted);
-        }
-        Ok(set)
+        Ok(self.built(|| {
+            let mut class = class::set(&group);
+            for set in named {
+                class.union(set);
+            }
+            if negative {
+                class = class::complement(&class);
+            }
+            if let Some(subtracted) = subtracted {
+                class.difference(&subtracted);
+            }
+            class
+        }))
     }
 
-    /// Whether the `-` at the offset `dash`, which is not the first of its
-    /// group, is the last character of a positive character group: followed
-    /// by the `]` that closes the group or by the `-[` of a subtraction.
-    fn ends_group(&self, dash: usize) -> bool {
-        match self.characters.get(dash + 1) {
-            Some(']') => true,
-            Some('-') => self.characters.get(dash + 2) == Some(&'['),
-            _ => false,
+    /// The set that `build` gives, or none where the parser builds nothing.
+    fn built(&self, build: impl FnOnce() -> ClassUnicode) -> ClassUnicode {
+        if self.builds {
+            build()
+        } else {
+            ClassUnicode::empty()
         }
     }
 
@@ -269,8 +299,8 @@ impl Parser {
         }
     }
 
-    /// The rest of a character class escape after its `\`: production [24]
-    /// `SingleCharEsc`, [25] `catEsc`, [26] `complEsc`, or [37]
+    /// The rest of a character class escape after its `\`: production \[24\]
+    /// `SingleCharEsc`, \[25\] `catEsc`, \[26\] `complEsc`, or \[37\]
     /// `MultiCharEsc`.
     fn escape(&mut self) -> Result<Escape, RegularExpressionError> {
         let start = self.next;
@@ -281,41 +311,30 @@ impl Parser {
             character @ ('\\' | '|' | '.' | '?' | '*' | '+' | '(' | ')' | '{' | '}' | '-' | '['
             | ']' | '^') => Escape::Character(character),
             letter => {
-                let set = match letter.to_ascii_lowercase() {
+                let [set, others] = match letter.to_ascii_lowercase() {
                     'p' => self.property()?,
                     letter => class::multi_character(letter).ok_or_else(|| syntax(start))?,
                 };
-                Escape::Class(if letter.is_ascii_uppercase() {
-                    class::complement(&set)
-                } else {
-                    set
-                })
+                let negative = letter.is_ascii_uppercase();
+                Escape::Class(if negative { others } else { set })
             }
         })
     }
 
     /// The rest of `catEsc ::= '\p{' charProp '}'` after its `p`, with
-    /// `charProp ::= IsCategory | IsBlock`.
-    fn property(&mut self) -> Result<ClassUnicode, RegularExpressionError> {
+    /// `charProp ::= IsCategory | IsBlock`: its set, and the others.
+    fn property(&mut self) -> Result<&'static [ClassUnicode; 2], RegularExpressionError> {
         if !self.eat('{') {
             return Err(syntax(self.next));
         }
         let start = self.next;
-        while self.peek().is_some_and(|character| character != '}') {
-            self.next += 1;
-        }
-        let name: String = self
-            .characters
-            .get(start..self.next)
-            .unwrap_or_default()
-            .iter()
-            .collect();
-        if !self.eat('}') {
-            return Err(syntax(self.next));
-        }
+        let Some((name, _)) = self.rest.split_once('}') else {
+            return Err(syntax(start + self.rest.chars().count()));
+        };
+        while self.take()? != '}' {}
         match name.strip_prefix("Is") {
             Some(block) => class::block(block),
-            None => class::category(&name),
+            None => class::category(name),
         }
         .ok_or_else(|| syntax(start))
     }
@@ -332,22 +351,27 @@ impl Parser {
     }
 
     fn peek(&self) -> Option<char> {
-        self.characters.get(self.next).copied()
+        self.rest.chars().next()
     }
 
     fn eat(&mut self, expected: char) -> bool {
-        let found = self.peek() == Some(expected);
-        if found {
-            self.next += 1;
-        }
-        found
+        self.peek() == Some(expected) && self.take().is_ok()
     }
 
     fn take(&mut self) -> Result<char, RegularExpressionError> {
-        let character = self.peek().ok_or_else(|| syntax(self.next))?;
+        let mut characters = self.rest.chars();
+        let character = characters.next().ok_or_else(|| syntax(self.next))?;
+        self.rest = characters.as_str();
         self.next += 1;
         Ok(character)
     }
+}
+
+/// Whether a `-` that `rest` follows, and that is not the first of its
+/// group, is the last character of a positive character group: `rest` begins
+/// with the `]` that closes the group or with the `-[` of a subtraction.
+fn ends_group(rest: &str) -> bool {
+    rest.starts_with(']') || rest.starts_with("-[")
 }
 
 /// The failure of a pattern whose character at offset `position`, or whose

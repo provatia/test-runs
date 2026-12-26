@@ -172,15 +172,43 @@ async function showVariant(page: Page, variant: Variant): Promise<void> {
 }
 
 /**
+ * The height of a window in which nothing on `page` scrolls, not even a
+ * popover that opens at its foot.
+ */
+function heightOfAll(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    let highest = 0;
+    const visit = (root: Document | ShadowRoot): void => {
+      for (const element of root.querySelectorAll("*")) {
+        highest = Math.max(highest, element.scrollHeight);
+        if (element.shadowRoot !== null) {
+          visit(element.shadowRoot);
+        }
+      }
+    };
+    visit(document);
+    return document.documentElement.scrollHeight + highest;
+  });
+}
+
+/**
  * The results of the axe-core rules of WCAG 2.2 level AA on `page` that
  * fail a test, in each variant of the default theme, by variant, given the
- * undecided results the test accepts, `accepted`.
+ * undecided results the test accepts, `accepted`. The window is as high as
+ * all it shows meanwhile: axe-core cannot tell the contrast of a text that
+ * a bar at the foot covers, or the edge of what scrolls cuts, and counts a
+ * target there as too small.
  */
 export async function wcagFailures(
   page: Page,
   accepted: readonly AcceptedIncomplete[] = [],
 ): Promise<Partial<Record<Variant, WcagFinding[]>>> {
+  const viewport = page.viewportSize();
+  if (viewport === null) {
+    throw new Error("The window of the page has no size");
+  }
   const failures: Partial<Record<Variant, WcagFinding[]>> = {};
+  await page.setViewportSize({ ...viewport, height: await heightOfAll(page) });
   for (const variant of VARIANTS) {
     await showVariant(page, variant);
     const found = wcagFindings(await wcagResults(page), accepted);
@@ -189,6 +217,7 @@ export async function wcagFailures(
     }
   }
   await showVariant(page, "light");
+  await page.setViewportSize(viewport);
   return failures;
 }
 
@@ -401,13 +430,6 @@ export async function checkScreen(
 ): Promise<void> {
   expect(await stringsOutsideLocale(page, strings, data)).toEqual([]);
   expect(await skippedHeadings(page)).toEqual([]);
-  // axe-core leaves the contrast of a text undecided that a popover longer
-  // than its place has scrolled away above.
-  await page.evaluate(() => {
-    for (const popover of document.querySelectorAll(":popover-open")) {
-      popover.scrollTop = 0;
-    }
-  });
   expect(await wcagFailures(page, accepted)).toEqual({});
   expect(await layoutFailures(page)).toEqual([]);
   const viewport = page.viewportSize();

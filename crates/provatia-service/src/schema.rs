@@ -1,14 +1,103 @@
-//! The check that a release may serve a database: that the database holds
-//! every migration the release embeds, as the release embeds it. A later
-//! migration does not keep a release from serving.
+//! The migrations of a release: applied to a database, and the check that
+//! the release may serve one: that it holds every migration the release
+//! embeds, as the release embeds it. A later migration does not keep a
+//! release from serving.
 
 use sqlx::PgPool;
-use sqlx::migrate::Migrator;
+use sqlx::migrate::{MigrateError, Migrator};
 use thiserror::Error;
+
+/// PostgreSQL's name of the one encoding that holds every character.
+const ENCODING: &str = "UTF8";
+
+/// Applies to the database of `pool` the migrations of `migrator` that it
+/// lacks.
+///
+/// # Errors
+///
+/// Refuses the database as [`check_migratable`] does, or returns why the
+/// migrations are not applied.
+pub async fn migrate(pool: &PgPool, migrator: &Migrator) -> Result<(), MigrationError> {
+    check_migratable(pool, migrator).await?;
+    Ok(migrator.run(pool).await?)
+}
+
+/// Checks that the database of `pool` takes the migrations of `migrator`.
+///
+/// # Errors
+///
+/// Refuses a database of another encoding than UTF-8, or one that holds a
+/// migration that the release lacks, or one as it stood before an edit, or
+/// returns why the database cannot be read.
+pub async fn check_migratable(pool: &PgPool, migrator: &Migrator) -> Result<(), MigrationError> {
+    let encoding: String = sqlx::query_scalar("SHOW server_encoding")
+        .fetch_one(pool)
+        .await
+        .map_err(MigrateError::Execute)?;
+    if encoding != ENCODING {
+        return Err(MigrationError::Encoding(encoding));
+    }
+    for (version, checksum) in applied(pool).await.map_err(MigrateError::Execute)? {
+        let mut embedded = migrator.iter();
+        match embedded.find(|migration| migration.version == version) {
+            None => return Err(MigrationError::Unknown(version)),
+            Some(migration) if *migration.checksum != *checksum => {
+                return Err(MigrationError::Edited(version));
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(())
+}
+
+/// Why `migrate` did not bring a database to a release. The migrations applied
+/// before a failure stay applied.
+#[derive(Debug, Error)]
+pub enum MigrationError {
+    /// The database has the encoding given, which it keeps for good.
+    #[error(
+        "the database has the encoding {0}, which does not hold every character; create it again with TEMPLATE template0 ENCODING 'UTF8'"
+    )]
+    Encoding(String),
+    /// The database holds the migration given, which the release lacks.
+    #[error(
+        "the database holds migration {0}, which this release lacks; install the release that has it"
+    )]
+    Unknown(i64),
+    /// The database holds the migration given as it stood before an edit.
+    #[error("the database holds migration {0} as it stood before an edit")]
+    Edited(i64),
+    /// A migration failed, or the database did not answer.
+    #[error("migration failed")]
+    Failed(#[from] MigrateError),
+}
+
+impl MigrationError {
+    /// Whether the database is refused, unchanged, and so must change before
+    /// a command can succeed.
+    #[must_use]
+    pub const fn is_refusal(&self) -> bool {
+        !matches!(self, Self::Failed(_))
+    }
+}
 
 /// SQLSTATE `undefined_table`, which a database answers when no migration
 /// has created the record of the migrations applied.
 const UNDEFINED_TABLE: &str = "42P01";
+
+/// The version and the checksum of each migration that the database of `pool`
+/// holds.
+async fn applied(pool: &PgPool) -> Result<Vec<(i64, Vec<u8>)>, sqlx::Error> {
+    let applied = sqlx::query_as(
+        "SELECT version, checksum FROM _sqlx_migrations WHERE success ORDER BY version",
+    );
+    match applied.fetch_all(pool).await {
+        Err(sqlx::Error::Database(error)) if error.code().as_deref() == Some(UNDEFINED_TABLE) => {
+            Ok(Vec::new())
+        }
+        applied => applied,
+    }
+}
 
 /// Checks that the database of `pool` holds every migration of `migrator`,
 /// which `migrate`, the command a refusal names, applies.
@@ -22,19 +111,7 @@ pub async fn check(
     migrator: &Migrator,
     migrate: &'static str,
 ) -> Result<(), SchemaError> {
-    let applied: Vec<(i64, Vec<u8>)> =
-        match sqlx::query_as("SELECT version, checksum FROM _sqlx_migrations WHERE success")
-            .fetch_all(pool)
-            .await
-        {
-            Ok(applied) => applied,
-            Err(sqlx::Error::Database(error))
-                if error.code().as_deref() == Some(UNDEFINED_TABLE) =>
-            {
-                Vec::new()
-            }
-            Err(error) => return Err(SchemaError::Read(error)),
-        };
+    let applied = applied(pool).await.map_err(SchemaError::Read)?;
     for migration in migrator.iter() {
         let version = migration.version;
         match applied.iter().find(|(applied, _)| *applied == version) {

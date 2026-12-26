@@ -69,7 +69,7 @@ A service SHALL refuse to start, with exit status 2 and naming the variable, whe
 - **THEN** it exits with status 2, naming the variable and what the URL must state, and not the password, and starts once the URL states `sslmode=verify-full` or `sslmode=disable`
 
 ### Requirement: Migrations by a command
-Each service SHALL apply the migrations of its schema through its command `migrate` alone, to every database it is configured with, and applying them again SHALL change nothing. Every other command SHALL refuse a database that lacks a migration of its release, or holds one as it stood before an edit, with exit status 2.
+Each service SHALL apply the migrations of its schema through its command `migrate` alone, to every database it is configured with, or to none when it refuses one, and applying them again SHALL change nothing. It SHALL refuse a database that holds a migration which its release lacks, and every other command one that lacks a migration of its release; each SHALL refuse one that holds a migration as it stood before an edit. A refusal SHALL exit with status 2, naming the migration.
 
 #### Scenario: Migrations applied twice
 - **WHEN** an operator runs `provatia-lti-tool migrate` twice on an empty database
@@ -78,6 +78,17 @@ Each service SHALL apply the migrations of its schema through its command `migra
 #### Scenario: Migration forgotten
 - **WHEN** an operator runs any command of the LTI tool but `migrate`, or `provatia-platform serve`, on an empty database, or on one that lacks the last migration of the release
 - **THEN** the command exits with status 2, naming the command that migrates, and changes nothing
+
+#### Scenario: Migrating with an earlier release
+- **WHEN** an operator runs `provatia-kernel migrate` on a database that a later release has migrated
+- **THEN** the command exits with status 2, naming the first migration that its release lacks, and changes nothing
+
+### Requirement: Encoding of a database
+`migrate` of each service SHALL refuse a database of another encoding than UTF-8, which does not hold every character of a name or a question, and SHALL name that encoding and how a database of UTF-8 is created, since a database keeps the encoding it was created with.
+
+#### Scenario: Database of another encoding
+- **WHEN** an operator runs `migrate` of the LTI tool on a database whose encoding is `SQL_ASCII`, or of the kernel with such a database beside `main`
+- **THEN** the command exits with status 2, naming `SQL_ASCII` and `ENCODING 'UTF8'`, and no database holds a table
 
 ### Requirement: Installation by one command
 One command SHALL install PostgreSQL, the kernel, the assessment platform, and the proxy on a host with Docker, given a domain and the directory of its certificate. It SHALL make every secret itself, keep them in one file that only its owner can read, and print none. It SHALL end once the platform answers at its public address. Where an installation exists it SHALL change nothing, and say so.
@@ -191,6 +202,10 @@ Each service SHALL serve two endpoints that take no credential: `/health/live`, 
 - **WHEN** the server of one of the two databases of an instance is gone without closing a connection
 - **THEN** `/health/ready` answers 200 within 5 seconds
 
+#### Scenario: Database that gives no connection
+- **WHEN** an instance waits in vain for a connection to a database, because the server refuses one or because the instance's own are all in use
+- **THEN** the log says which, and with what words the server refuses
+
 ### Requirement: Stopping
 From a termination signal on, an instance SHALL accept requests for 5 seconds more, since Kubernetes stops routing to a pod while it signals it (its documentation, "Termination of Pods"), each answer closing its connection. It SHALL then accept no connection, answer a request arriving within 1 second on an open one, answer each request that waits for a change as if its wait had elapsed, complete those in progress within 20 seconds, and exit with status 0 within the 30 seconds Kubernetes grants.
 
@@ -303,7 +318,7 @@ The LTI tool and the assessment platform SHALL follow no redirect that the kerne
 
 #### Scenario: Score service that redirects
 - **WHEN** the learning platform's score service answers a score with 303 and the address of its sign-in page, which answers 200
-- **THEN** the score stays waiting and is retried on the schedule, and the LTI tool logs an error naming the learning platform
+- **THEN** the score stays waiting and is retried on the schedule, and the LTI tool logs a warning naming the learning platform
 
 #### Scenario: Kernel that redirects
 - **WHEN** the kernel's address answers a request with 307 and another address
@@ -359,7 +374,7 @@ The record of a request SHALL name, once the request is authenticated, who it ca
 - **THEN** the records of the two requests hold the refusals' codes, and the identifiers of the marker and of the credential
 
 ### Requirement: Metrics and traces
-Each service SHALL export through OpenTelemetry, to the endpoint its configuration sets, a trace and the duration of each request, the share of its connections to each database in use, and the metrics its own specification names, and SHALL attempt no export when no endpoint is set.
+Each service SHALL export through OpenTelemetry, to the endpoint its configuration sets, a trace and the duration of each request, the share of its connections to each database in use, and the metrics its own specification names, and SHALL attempt no export, and read nothing from its database for one, when no endpoint is set.
 
 #### Scenario: Collector configured
 - **WHEN** an OpenTelemetry endpoint is configured and a candidate saves a response
@@ -367,7 +382,7 @@ Each service SHALL export through OpenTelemetry, to the endpoint its configurati
 
 #### Scenario: No endpoint configured
 - **WHEN** the kernel runs with no OpenTelemetry endpoint configured, a collector listens on `127.0.0.1:4318`, the default OTLP/HTTP address, and a candidate saves a response
-- **THEN** the collector receives nothing
+- **THEN** the collector receives nothing, and the kernel does not read its gauges
 
 #### Scenario: Only the standard endpoint variable set
 - **WHEN** the kernel runs with `OTEL_EXPORTER_OTLP_ENDPOINT` naming a collector and no endpoint of its own configured, and a client lists content

@@ -1,5 +1,5 @@
 {
-  "title": "While a template constraint is false, template processing starts again from the default values of the template variables: a number from 1 to 8 is drawn until it is 5, and what counts one more on each run has counted one",
+  "title": "While one of two template constraints is false, template processing starts again from the default values of the template variables: a number from 1 to 8 is drawn until it is above 4 and below 6, and what counts one more on each run has counted one",
   "features": ["I-3", "I-5"],
   "sources": [
     {

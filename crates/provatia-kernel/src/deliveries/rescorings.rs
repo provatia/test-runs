@@ -15,6 +15,29 @@ pub(crate) enum Replaced {
     Item(ItemId),
     /// The scoring of the delivery's test.
     Scoring,
+    /// The points of every answer to this item, which is annulled: they are
+    /// those of the version, which scored it before.
+    Annulled(ItemId),
+}
+
+impl Replaced {
+    /// What a stored rescoring replaces: `item`, `annulled` or not, or the
+    /// scoring of the test without one.
+    pub(crate) fn read(item: Option<Uuid>, annulled: bool) -> Self {
+        match item.map(ItemId::from) {
+            Some(item) if annulled => Self::Annulled(item),
+            Some(item) => Self::Item(item),
+            None => Self::Scoring,
+        }
+    }
+
+    /// The item, unless it is the test.
+    pub(crate) fn item(self) -> Option<ItemId> {
+        match self {
+            Self::Item(item) | Self::Annulled(item) => Some(item),
+            Self::Scoring => None,
+        }
+    }
 }
 
 /// A rescoring of a delivery.
@@ -71,22 +94,22 @@ pub(crate) async fn record_rescoring(
     attempts: i32,
 ) -> Result<(), sqlx::Error> {
     let made = || items.iter().chain([&asked]);
-    let replaced = made().map(|made| match made.replaced {
-        Replaced::Item(item) => Some(item.uuid()),
-        Replaced::Scoring => None,
-    });
+    let replaced = made().map(|made| made.replaced.item().map(ItemId::uuid));
+    let annulled = made().map(|made| matches!(made.replaced, Replaced::Annulled(_)));
     sqlx::query(
         "INSERT INTO delivery_replacements
-           (tenant_id, delivery_id, rescoring, content_id, version, with_test)
+           (tenant_id, delivery_id, rescoring, content_id, version, annulled, with_test)
          SELECT tenant_id, delivery_id, made.rescoring, coalesce(made.item_id, test_id),
-                made.version, made.rescoring < $5
-         FROM deliveries, unnest($2::int[], $3::uuid[], $4::int[]) AS made (rescoring, item_id, version)
+                made.version, made.annulled, made.rescoring < $6
+         FROM deliveries, unnest($2::int[], $3::uuid[], $4::int[], $5::bool[])
+                AS made (rescoring, item_id, version, annulled)
          WHERE delivery_id = $1",
     )
     .bind(delivery.uuid())
     .bind(made().map(|made| made.rescoring).collect::<Vec<_>>())
     .bind(replaced.collect::<Vec<_>>())
     .bind(made().map(|made| made.version).collect::<Vec<_>>())
+    .bind(annulled.collect::<Vec<_>>())
     .bind(asked.rescoring)
     .execute(&mut **transaction)
     .await?;
@@ -111,8 +134,9 @@ pub(crate) async fn list_replacements(
     delivery: DeliveryId,
     through: i32,
 ) -> Result<Vec<Replacement>, sqlx::Error> {
-    let recorded: Vec<(i32, Option<Uuid>, i32)> = sqlx::query_as(
-        "SELECT recorded.rescoring, nullif(recorded.content_id, delivery.test_id), recorded.version
+    let recorded: Vec<(i32, Option<Uuid>, i32, bool)> = sqlx::query_as(
+        "SELECT recorded.rescoring, nullif(recorded.content_id, delivery.test_id), recorded.version,
+                recorded.annulled
          FROM delivery_replacements recorded JOIN deliveries delivery USING (tenant_id, delivery_id)
          WHERE recorded.delivery_id = $1 AND recorded.rescoring <= $2 ORDER BY recorded.rescoring",
     )
@@ -122,9 +146,9 @@ pub(crate) async fn list_replacements(
     .await?;
     Ok(recorded
         .into_iter()
-        .map(|(rescoring, item, version)| Replacement {
+        .map(|(rescoring, item, version, annulled)| Replacement {
             rescoring,
-            replaced: item.map_or(Replaced::Scoring, |item| Replaced::Item(item.into())),
+            replaced: Replaced::read(item, annulled),
             version,
         })
         .collect())
@@ -215,16 +239,20 @@ pub(crate) async fn load_by_rescoring(
     }))
 }
 
+/// How many of the attempts that a rescoring skipped the event of its end
+/// names at most.
+const SKIPPED_NAMED: i64 = 1_000;
+
 /// Ends the rescoring job `job` of `tenant`, which no attempt of its
 /// delivery remains for: the delivery reports no progress, and
-/// `delivery.rescored` records the end with the number of attempts skipped.
-/// The job of a delivery whose deletion was asked for ends with no event.
+/// `delivery.rescored` records the end with the attempts skipped. The job of
+/// a delivery whose deletion was asked for ends with no event.
 pub(crate) async fn end_rescoring(
     transaction: &mut Transaction,
     tenant: TenantId,
     job: Uuid,
 ) -> Result<(), sqlx::Error> {
-    let ended: Option<(Uuid, i32)> = sqlx::query_as(
+    let ended: Option<(Uuid, i32, i32)> = sqlx::query_as(
         "WITH running AS (
              SELECT delivery_id, attempts_skipped FROM deliveries
              WHERE rescoring_job = $1 AND removal IS NULL FOR UPDATE
@@ -233,12 +261,17 @@ pub(crate) async fn end_rescoring(
          SET rescoring_job = NULL, attempts_rescored = NULL, attempts_skipped = NULL,
              attempts_remaining = NULL, rescoring_visited = NULL
          FROM running WHERE delivery.delivery_id = running.delivery_id
-         RETURNING delivery.delivery_id, running.attempts_skipped",
+         RETURNING delivery.delivery_id, delivery.latest_rescoring, running.attempts_skipped",
     )
     .bind(job)
     .fetch_optional(&mut **transaction)
     .await?;
-    if let Some((delivery, skipped)) = ended {
+    if let Some((delivery, latest, count)) = ended {
+        let skipped = if count == 0 {
+            Vec::new()
+        } else {
+            list_skipped(transaction, delivery, latest).await?
+        };
         events::insert(
             transaction,
             tenant,
@@ -246,13 +279,33 @@ pub(crate) async fn end_rescoring(
                 kind: EventType::DeliveryRescored,
                 actor: EventActor::Kernel,
                 resource: Resource::Delivery(DeliveryId::from(delivery)),
-                state: json!({ "attempts_skipped": skipped }),
+                state: json!({ "attempts_skipped": count, "skipped": skipped }),
                 preview: false,
             },
         )
         .await?;
     }
     Ok(())
+}
+
+/// The first [`SKIPPED_NAMED`] completed attempts of `delivery` that the
+/// rescoring `latest`, whose job has visited each, left as they were.
+async fn list_skipped(
+    transaction: &mut Transaction,
+    delivery: Uuid,
+    latest: i32,
+) -> Result<Vec<AttemptId>, sqlx::Error> {
+    let skipped: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT attempt_id FROM retrievable_attempts
+         WHERE delivery_id = $1 AND state = 'completed' AND scored_rescoring < $2
+         ORDER BY attempt_id LIMIT $3",
+    )
+    .bind(delivery)
+    .bind(latest)
+    .bind(SKIPPED_NAMED)
+    .fetch_all(&mut **transaction)
+    .await?;
+    Ok(skipped.into_iter().map(AttemptId::from).collect())
 }
 
 /// A delivery locked for a rescoring, with the job of a rescoring that

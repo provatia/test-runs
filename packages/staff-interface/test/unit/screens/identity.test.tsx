@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { onSessionEnded, request } from "../../../src/api/api.ts";
@@ -10,6 +10,15 @@ import { IdentityAsking } from "../../../src/screens/identity/asking.tsx";
 import { OwnSessions } from "../../../src/screens/own-sessions.tsx";
 import { Toasts } from "../../../src/toast.tsx";
 import { answerRequests, buttonOf, showScreen } from "../../support.tsx";
+
+const load = vi.hoisted(() => vi.fn());
+vi.mock(
+  import("../../../src/screens/identity/question.tsx"),
+  (importOriginal) => {
+    load();
+    return importOriginal();
+  },
+);
 
 const PASSWORD = "tujuh belas huruf";
 
@@ -82,6 +91,13 @@ function resetting() {
   );
   return { host, done, requests };
 }
+
+// The first of the file, since what it asks for is loaded once.
+test("the question's code has come before it is asked, since an update takes it away", async () => {
+  const { requests } = resetting();
+  await expect.poll(() => load.mock.calls.length).toBe(1);
+  expect(requests()).toEqual([]);
+});
 
 test("a request that asks who the staff member is goes on once they confirm, without a second press", async () => {
   const { host, done, requests } = resetting();

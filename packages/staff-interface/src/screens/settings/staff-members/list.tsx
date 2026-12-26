@@ -1,4 +1,7 @@
-/** The staff members of the organisation, each a link to their screen. */
+/**
+ * The staff members of the organisation, found by the start of their name or
+ * email address, each a link to their screen.
+ */
 import type { StaffMember } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
@@ -6,6 +9,7 @@ import { staffMemberName } from "../../../api/actor-names.tsx";
 import { usePages } from "../../../api/lists.ts";
 import { Row } from "../../../components/index.ts";
 import { Listing } from "../../../lists/listing.tsx";
+import { SearchField } from "../../../lists/search-field.tsx";
 import type { Language } from "../../../locales/locale.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import {
@@ -13,6 +17,7 @@ import {
   type SettingsStrings,
   settingsStrings,
 } from "../../../locales/part-strings.ts";
+import { useKept } from "../../../navigation/kept.ts";
 import { Page } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import { shownMoment } from "../../../time/shown.ts";
@@ -50,8 +55,13 @@ export function StaffMembers(): ReactNode {
   const areaStrings = settingsStrings.useStrings();
   const importWords = listEntryStrings.useStrings();
   const language = useLanguage();
-  const members = usePages<StaffMember>("/v1/staff-members");
-  const { title } = areaStrings.staffMembers;
+  const [sought, setSought] = useKept("sought", "");
+  const members = usePages<StaffMember>(
+    sought === ""
+      ? "/v1/staff-members"
+      : `/v1/staff-members?${new URLSearchParams({ starts_with: sought }).toString()}`,
+  );
+  const { title, startsWith, noMatch } = areaStrings.staffMembers;
   return (
     <Page
       title={title}
@@ -67,13 +77,12 @@ export function StaffMembers(): ReactNode {
         </>
       }
     >
+      <SearchField label={startsWith} sought={sought} onSearch={setSought} />
       <Listing<StaffMember>
         label={title}
         pages={members}
         rowKey={({ id }) => id}
-        // The list names the administrator who reads it, so it is never
-        // empty.
-        emptyText=""
+        emptyText={noMatch}
       >
         {(member) => (
           <Row

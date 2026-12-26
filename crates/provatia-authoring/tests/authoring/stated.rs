@@ -6,9 +6,9 @@ use std::fmt::Debug;
 use proptest::strategy::{Strategy, ValueTree};
 use proptest::test_runner::TestRunner;
 use provatia_api::InvalidField;
-use provatia_authoring::questions::Answers;
 use provatia_authoring::questions::gaps::{Filled, TypedGap};
 use provatia_authoring::questions::typed::Accepted;
+use provatia_authoring::questions::{Answers, Question};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -17,12 +17,13 @@ use crate::refused::of_kind;
 use crate::scoring::{assert_scores, text};
 use crate::support::{stated_passage, stated_question};
 
-/// The questions, or passages, drawn, among them several of each kind.
-const DRAWN: usize = 256;
+/// The whole questions, or passages, drawn, among them several of each kind,
+/// and as many that are not whole.
+const DRAWN: usize = 128;
 
 /// Whether `body` states its language, and what stands for each sound and
 /// video, which only an imported document may lack.
-fn is_whole(body: &Value) -> bool {
+pub(crate) fn is_whole(body: &Value) -> bool {
     let texts = body.to_string();
     let sound = &body["sounds"][0];
     let video = &body["videos"][0];
@@ -36,36 +37,52 @@ fn is_whole(body: &Value) -> bool {
 }
 
 /// Fails unless each value drawn from `any` is read by `read` from the JSON
-/// that states it as it was, or refused where that is not whole.
+/// that states it as it was, where that is whole, and refused where it is not.
 async fn assert_read<T: Debug + PartialEq + Serialize>(
     any: impl Strategy<Value = T>,
     read: impl AsyncFn(&Value) -> Result<T, Vec<InvalidField>>,
 ) {
+    let stated = any.prop_map(|drawn| (serde_json::to_value(&drawn).expect("JSON"), drawn));
     let mut runner = TestRunner::default();
-    let mut read_again = 0;
-    for _ in 0..DRAWN {
-        let drawn = any.new_tree(&mut runner).expect("a value").current();
-        let body = serde_json::to_value(&drawn).expect("JSON");
-        let read = read(&body).await;
-        if is_whole(&body) {
-            assert_eq!(read, Ok(drawn), "{body}");
-            read_again += 1;
-        } else {
-            assert!(read.is_err(), "{body}");
+    for whole in [true, false] {
+        let stated = (&stated).prop_filter("whole, or not", |(body, _)| is_whole(body) == whole);
+        for _ in 0..DRAWN {
+            let (body, drawn) = stated.new_tree(&mut runner).expect("a value").current();
+            let read = read(&body).await;
+            if whole {
+                assert_eq!(read, Ok(drawn), "{body}");
+            } else {
+                assert!(read.is_err(), "{body}");
+            }
         }
     }
-    assert!(read_again > DRAWN / 8, "{read_again} of {DRAWN} were read");
+}
+
+/// Questions as a request states them, which names the passage beside them.
+pub(crate) fn any_stated_question() -> impl Strategy<Value = Question> {
+    any_question().prop_map(|mut question| {
+        question.common.passage = None;
+        question
+    })
 }
 
 /// platform/questions#Question read as it was written
 #[tokio::test]
 async fn a_question_is_read_from_the_json_that_states_it() {
-    // A request states the passage by its identifier, beside the question.
-    let without_passage = any_question().prop_map(|mut question| {
-        question.common.passage = None;
-        question
-    });
-    assert_read(without_passage, stated_question).await;
+    assert_read(any_stated_question(), stated_question).await;
+}
+
+#[tokio::test]
+async fn parts_that_share_no_text_are_stated_without_one() {
+    let part = |id: &str| {
+        json!({
+            "id": id, "kind": "typed", "text": "<p>What?</p>",
+            "answer": "text", "accepted": ["Mars"],
+        })
+    };
+    let parts = json!({ "text": null, "title": "Mars", "parts": [part("p1"), part("p2")] });
+    let question = stated_question(&of_kind("parts", &parts)).await;
+    assert!(question.expect("a question").asked.text.is_empty());
 }
 
 #[tokio::test]
@@ -121,6 +138,21 @@ async fn an_accepted_text_is_kept_without_the_white_space_around_it() {
     }
 }
 
+/// platform/questions#Accepted text with a no-break space
+#[tokio::test]
+async fn an_accepted_text_is_kept_with_one_plain_space_between_its_words() {
+    let texts = json!([
+        "Olympus\u{a0}Mons",
+        "Mons  \u{2009}Olympus Mons",
+        "夏目\u{3000}漱石"
+    ]);
+    let body = of_kind("typed", &json!({ "answer": "text", "accepted": texts }));
+    let question = stated_question(&body).await.expect("a question");
+    let kept = ["Olympus Mons", "Mons Olympus Mons", "夏目\u{3000}漱石"].map(str::to_owned);
+    assert_eq!(accepted(&question.answers), &Accepted::Text(kept.to_vec()));
+    assert_scores(&question, &kept.map(|typed| (text(&typed), 1.0)));
+}
+
 /// platform/questions#Apostrophe of a word processor
 #[tokio::test]
 async fn a_text_is_accepted_with_either_form_of_its_apostrophe() {
@@ -129,7 +161,7 @@ async fn a_text_is_accepted_with_either_form_of_its_apostrophe() {
         let question = stated_question(&of_kind("typed", &answer)).await;
         question.expect("a question")
     };
-    let cases: [(&[&str], &[&str]); 6] = [
+    let cases: [(&[&str], &[&str]); 7] = [
         (&["Al-Qur’an"], &["Al-Qur’an", "Al-Qur'an"]),
         (&["Isra' Mi'raj"], &["Isra' Mi'raj", "Isra’ Mi’raj"]),
         (
@@ -138,6 +170,7 @@ async fn a_text_is_accepted_with_either_form_of_its_apostrophe() {
         ),
         (&["‘Isya’", "Isya"], &["‘Isya’", "Isya", "'Isya'"]),
         (&["don't", "DON’T"], &["don't", "DON’T"]),
+        (&["Groß's", "GROSS’S"], &["Groß's", "GROSS’S"]),
         (&["Mars", "mars bar"], &["Mars", "mars bar"]),
     ];
     for (texts, both) in cases {

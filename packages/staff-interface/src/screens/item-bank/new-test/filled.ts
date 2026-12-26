@@ -117,6 +117,22 @@ export function fill(
 }
 
 /**
+ * `filled` with `added` put into `section` from the place `at`, after what it
+ * has unless one is given, but for what a section holds already.
+ */
+export function choose(
+  filled: Filled,
+  section: TemplateSection,
+  added: readonly Chosen[],
+  at = Infinity,
+): Filled {
+  const taken = new Set(idsIn(filled));
+  return fill(filled, section, (chosen) =>
+    chosen.toSpliced(at, 0, ...added.filter(({ id }) => !taken.has(id))),
+  );
+}
+
+/**
  * `filled` with each of `asked` as the item bank holds it, `held` having those
  * of them it still has.
  */

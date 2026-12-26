@@ -3,33 +3,31 @@ import { fileURLToPath } from "node:url";
 import type { StorybookConfig } from "@storybook/web-components-vite";
 
 import { GALLERY_ASSETS } from "../gallery/support.ts";
+import manifest from "../package.json" with { type: "json" };
 
 const CONFIG: StorybookConfig = {
   framework: "@storybook/web-components-vite",
   // The entries of this package's components, and that of the complete
   // player of `@provatia/player`, which renders them.
   stories: ["../gallery/*.stories.ts", "../../player/gallery/*.stories.ts"],
-  // The complete player imports this package by its name, and the modules
-  // of the part schedule and of breaks by their paths, which resolve to the
-  // sources the gallery shows, so that each component is defined once.
+  // The complete player imports the entries of this package by their names,
+  // which resolve to the sources the gallery shows, so that each component is
+  // defined once.
   viteFinal: (config) => ({
     ...config,
     resolve: {
       ...config.resolve,
-      alias: [
-        {
-          find: /^@provatia\/player-components$/,
+      alias: Object.entries(manifest.exports).map(
+        ([entry, { default: built }]) => ({
+          find: new RegExp(`^${manifest.name}${entry.slice(1)}$`),
           replacement: fileURLToPath(
-            new URL("../src/index.ts", import.meta.url),
+            new URL(
+              built.replace(/^\.\/dist\/(.*)\.js$/, "../src/$1.ts"),
+              import.meta.url,
+            ),
           ),
-        },
-        {
-          find: /^@provatia\/player-components\/(part-schedule|breaks)$/,
-          replacement: fileURLToPath(
-            new URL("../src/shell/$1.ts", import.meta.url),
-          ),
-        },
-      ],
+        }),
+      ),
     },
   }),
   // A component's entry opens on a page of its documentation and of every

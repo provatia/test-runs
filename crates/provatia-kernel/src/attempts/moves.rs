@@ -166,8 +166,8 @@ pub(crate) enum MoveOutcome {
     /// The item moved to, presented.
     Item(Box<ItemView>),
     /// The attempt where it presents no item: completed by a move out of
-    /// its last test part, or awaiting the stage of an adaptive section
-    /// the move asked a CAT engine for.
+    /// its last test part, or awaiting the opening of the next, or the
+    /// stage of an adaptive section the move asked a CAT engine for.
     Status(Box<AttemptStatus>),
 }
 
@@ -183,8 +183,8 @@ impl utoipa::PartialSchema for MoveOutcome {
             .item(RefBuilder::new().ref_location_from_schema_name(AttemptStatus::name()))
             .description(Some(
                 "What a move leads to: the item moved to, presented, or the attempt where it presents \
-                 no item, completed by a move out of its last test part or awaiting a stage of an \
-                 adaptive section.",
+                 no item, completed by a move out of its last test part, or awaiting the opening of the next \
+                 or a stage of an adaptive section.",
             ))
             .into()
     }
@@ -222,14 +222,15 @@ impl ToSchema for MoveOutcome {
                    and is refused when that is no longer the current position. It carries an identifier: a move \
                    sent again with the identifier is answered with the item the candidate is at by then, \
                    without moving them again. The answer is the item moved to, \
-                   presented, or, for a move out of the last test part, the attempt, completed.",
+                   presented, or the attempt: completed by a move out of the last test part, or awaiting the \
+                   opening of the next or a stage of an adaptive section.",
     params(("attempt" = AttemptId, Path, description = "The attempt the candidate session token is for")),
     request_body(content = MoveCandidate, content_type = "application/json"),
     responses(
-        (status = 200, description = "The item moved to, or the attempt a move out of the last test part completed or that awaits a stage of an adaptive section", body = MoveOutcome),
+        (status = 200, description = "The item moved to, or the attempt, completed or awaiting the opening of a test part or a stage of an adaptive section", body = MoveOutcome),
         (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The stated position is not current, the move is not available, or leaves a timed unit before its minimum time has passed, or ends a test part while the delivery's end waits for every answer and an item is not answered, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_position`, `move_not_available`, `minimum_time_not_elapsed`, `items_unanswered`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The stated position is not current, the move is not available, or leaves a timed unit before its minimum time has passed, or ends a test part, or leaves the last item of a stage, while the delivery's end waits for every answer and an item is not answered, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_position`, `move_not_available`, `minimum_time_not_elapsed`, `items_unanswered`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The body is invalid, or the move submits the item left, as one does in a linear test part with individual submission, and a response breaks a constraint of its interaction where responses are validated: `invalid_request`, `invalid_response`", body = Problem, content_type = "application/problem+json"),
@@ -277,31 +278,34 @@ pub(crate) async fn move_candidate(
         ));
     }
     // Whether a move to the next item ends the test part shows once it is
-    // made, when the items it left are closed.
+    // made, when the items it left are closed, and of one that asks for a
+    // stage only as the CAT engine answers, too late to wait for an answer.
     let part = attempt.session.test_part().clone();
     let answers = completion::require_answers(&attempt);
     let presented = attempt.presented();
     let mut before = attempt.item_sessions();
     let left = attempt.current_index()?;
     let at = timestamp(attempt.record.now);
+    let moves = attempt.session.moves(&attempt.record.content, at);
+    let to_next = matches!(to, Destination::Item(Move::Next));
     // A move to the next item in a linear test part with individual
     // submission submits the item left, unless the candidate did before.
-    let submits = matches!(to, Destination::Item(Move::Next))
-        && attempt
-            .session
-            .moves(&attempt.record.content, at)
-            .next_submits
-        && {
-            let (_, session) = attempt.item(&current)?;
-            session.awaits_submission()
-        };
+    let submits = to_next && moves.next_submits && {
+        let (_, session) = attempt.item(&current)?;
+        session.awaits_submission()
+    };
     attempt.record.change = PositionChange::Moved;
     match to {
         Destination::Item(to) => attempt.session.navigate(&attempt.record.content, at, to),
         Destination::EndOfTestPart => attempt.session.end_test_part(&attempt.record.content, at),
     }
     .map_err(|rejection| input_rejected(Input::Move, &rejection))?;
-    if attempt.session.state() == TestState::Closed || *attempt.session.test_part() != part {
+    // Until the next part opens, the session still names the one it left.
+    let left_part = matches!(
+        attempt.session.state(),
+        TestState::Closed | TestState::AwaitingOpening
+    ) || *attempt.session.test_part() != part;
+    if left_part || (to_next && moves.next_leaves_stage) {
         answers?;
     }
     if submits {

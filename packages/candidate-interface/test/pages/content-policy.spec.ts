@@ -8,8 +8,7 @@ import { packageArchive } from "@provatia/kernel-testing/package-archive";
 import { answerPortable } from "@provatia/platform-testing/portable-answer";
 
 import {
-  admitEvery,
-  CANDIDATE_NAME,
+  admit,
   enterCode,
   pressStart,
   publishedExamination,
@@ -46,13 +45,10 @@ async function startPortable(page: Page): Promise<void> {
   );
   const examination = await publishedExamination("nothing", {
     archive,
-    test: "portable-moons",
+    qti_identifier: "portable-moons",
   });
   await enterCode(page, examination.accessCode);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    CANDIDATE_NAME,
-  );
-  await admitEvery(examination);
+  await admit(examination);
   await pressStart(page);
 }
 

@@ -42,11 +42,11 @@ use crate::state::ApiState;
 const ZIP: &str = "application/zip";
 
 /// The item versions an export writes at most, the kernel's bound.
-const MAX_EXPORTED_ITEMS: usize = 100;
+const MAX_EXPORTED_ITEMS: usize = 1_000;
 
 /// How long an import waits for those before it to leave room for its bytes,
-/// and then asks its client to wait: the time a package of 128 MiB takes to
-/// arrive at 36 Mbit/s. Chosen, not measured.
+/// and then asks its client to wait: half of the minute within which a refusal
+/// has to arrive (`specs/platform/item-bank` "Package import").
 const ROOM_WAIT: Duration = Duration::from_secs(30);
 
 /// The path of a package's manifest, which a diagnostic of the package as a

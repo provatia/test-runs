@@ -202,7 +202,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(
         page.getByRole("textbox", { name: words.attemptLimit }),
       ).toHaveCount(0);
-      await expect(main).toContainText(words.changePurpose.published);
+      await expect(main).toContainText(words.fixedSince.published);
       await check();
       await hands.type(words.title, renamed);
       await page.keyboard.press("Enter");
@@ -613,7 +613,7 @@ test("a draft is set to admit its candidates by their codes, and a published exa
   const published = await publishedExamination(await importMarkedPackage(), 1);
   await page.goto(`/examinations/${published.id}/settings`);
   await expect(
-    page.getByText(words.admissionFixed(words.admissions.invigilator)),
+    page.getByText(`${words.admission}: ${words.admissions.invigilator}`),
   ).toBeVisible();
   await expect(
     page.getByRole("radio", { name: words.admissions.automatic }),
@@ -648,7 +648,7 @@ test("a draft is set to have its candidates check their sound and microphone bef
   const published = await publishedExamination(await importMarkedPackage(), 1);
   await page.goto(`/examinations/${published.id}/settings`);
   await expect(
-    page.getByText(words.deviceCheckFixed(words.deviceChecks.none)),
+    page.getByText(`${words.deviceCheck}: ${words.deviceChecks.none}`),
   ).toBeVisible();
   await expect(page.getByRole("radio", { name: check })).toHaveCount(0);
 });
@@ -777,7 +777,10 @@ test("a practice test is created with its results released as each candidate end
     page.locator(".staff-sentence").getByRole("button", { name }).first();
   await blank(words.whichTest).click();
   await page.getByLabel(words.findTest).fill(mark);
-  await page.getByRole("button", { name: `${mark} Mars examination` }).click();
+  // By a key: a click on what has just come in another's place does nothing.
+  await page
+    .getByRole("button", { name: `${mark} Mars examination` })
+    .press("Enter");
   await blank(words.whom).click();
   await page.getByRole("button", { name: words.later }).click();
   await page.getByText(words.moreSettings, { exact: true }).click();
@@ -829,7 +832,10 @@ test("an opening time entered in Jakarta is sent in UTC, and the page names the 
     page.locator(".staff-sentence").getByRole("button", { name }).first();
   await blank(words.whichTest).click();
   await page.getByLabel(words.findTest).fill(mark);
-  await page.getByRole("button", { name: `${mark} Mars examination` }).click();
+  // By a key: a click on what has just come in another's place does nothing.
+  await page
+    .getByRole("button", { name: `${mark} Mars examination` })
+    .press("Enter");
   await blank(words.whom).click();
   await page.getByRole("button", { name: words.later }).click();
   await blank(/^(tomorrow|\w{3},? \d{1,2} \w{3,4})/).click();

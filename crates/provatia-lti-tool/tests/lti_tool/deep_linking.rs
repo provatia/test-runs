@@ -4,7 +4,7 @@
 use std::future;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use axum::extract::{RawQuery, Request};
+use axum::extract::{Path, RawQuery, Request};
 use axum::http::{StatusCode, Uri};
 use axum::middleware::{self, Next};
 use axum::response::IntoResponse;
@@ -38,7 +38,9 @@ async fn kernel() -> (LocalServer, Requests) {
     kernel_declaring(json!([{ "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 40.0 }])).await
 }
 
-/// A stand-in kernel as [`kernel`] gives, whose test declares `outcomes`.
+/// A stand-in kernel as [`kernel`] gives, whose test declares `outcomes` in
+/// the version that a rescoring of its deliveries put in the place of the one
+/// delivered, which declares none.
 async fn kernel_declaring(outcomes: Value) -> (LocalServer, Requests) {
     let test = listed_test(TEST, "Placement test", &[]);
     kernel_listing(json!([test]), outcomes).await
@@ -74,6 +76,7 @@ async fn kernel_listing(tests: Value, outcomes: Value) -> (LocalServer, Requests
     };
     let mut delivery = served_delivery(DELIVERY);
     delivery["title"] = json!("Placement");
+    delivery["scored_test_version"] = json!(2);
     let mut resit = delivery.clone();
     resit["id"] = json!(RESIT);
     resit["review_policy"] = json!("responses");
@@ -89,7 +92,8 @@ async fn kernel_listing(tests: Value, outcomes: Value) -> (LocalServer, Requests
         .route("/v1/content", get(move || future::ready(Json(tests))))
         .route(
             "/v1/content/{test}/versions/{version}/description",
-            get(move || {
+            get(move |Path((_, version)): Path<(String, u32)>| {
+                let outcomes = if version == 2 { outcomes } else { json!([]) };
                 future::ready(Json(json!({
                     "kind": "test",
                     "qti_identifier": "placement",
@@ -100,7 +104,7 @@ async fn kernel_listing(tests: Value, outcomes: Value) -> (LocalServer, Requests
                     "interactions": ["qti-choice-interaction"],
                     "context_variables": [],
                     "features": [],
-                    "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
+                    "items": [], "vendor_extensions": [], "plays_sound": false,
                     "adaptive_sections": [{ "identifier": "S2", "engine": "https://cat.example/" }],
                 })))
             }),
@@ -278,56 +282,63 @@ async fn a_picker_asked_for_a_page_the_kernel_refuses_says_so_and_logs_no_error(
     assert_eq!(logged, Vec::<Value>::new());
 }
 
-/// The stand-in kernel gives a list's second page for its cursor, and names
-/// the title it was asked for in the tests it lists.
-///
-/// lti/deep-linking#Test on a later page
-#[tokio::test]
-async fn the_picker_leads_to_the_next_page_of_the_tests_a_title_finds() {
-    let listed = |uri: Uri| async move {
-        let asked = Url::parse("http://kernel.invalid")
-            .and_then(|kernel| kernel.join(&uri.to_string()))
-            .expect("a URL");
-        let given = |name| {
-            let mut pairs = asked.query_pairs();
-            pairs.find_map(|(key, value)| (key == name).then(|| value.into_owned()))
-        };
-        let [title, order] = ["title", "order"].map(|name| given(name).unwrap_or_default());
-        let (page, next) = match given("cursor") {
-            None => ("first", Some("cur_second")),
-            Some(_) => ("second", None),
-        };
-        let test = listed_test(TEST, &format!("{title}, {order}, {page} page"), &[]);
-        Json(json!({ "data": [test], "next_cursor": next }))
+/// What a list of a kernel answers to the request for `uri`: one entry, which
+/// `entry` makes of a title that says what the page was asked for, and a
+/// second page for its cursor.
+fn page_of(uri: &Uri, entry: impl Fn(&str) -> Value) -> Json<Value> {
+    let asked = Url::parse("http://kernel.invalid")
+        .and_then(|kernel| kernel.join(&uri.to_string()))
+        .expect("a URL");
+    let given = |name| {
+        let mut pairs = asked.query_pairs();
+        pairs.find_map(|(key, value)| (key == name).then(|| value.into_owned()))
     };
-    let deliveries = || future::ready(Json(json!({ "data": [] })));
+    let [title, order] = ["title", "order"].map(|name| given(name).unwrap_or_default());
+    let (page, next) = match given("cursor") {
+        None => ("first", Some("cur_second")),
+        Some(_) => ("second", None),
+    };
+    let entry = entry(&format!("{title}, {order}, {page} page"));
+    Json(json!({ "data": [entry], "next_cursor": next }))
+}
+
+/// lti/deep-linking#Title on a later page
+#[tokio::test]
+async fn the_picker_leads_to_the_next_page_of_each_list_that_a_title_finds() {
+    let deliveries = |uri: Uri| {
+        future::ready(page_of(&uri, |title| {
+            let mut delivery = served_delivery(DELIVERY);
+            delivery["title"] = json!(title);
+            delivery
+        }))
+    };
+    let tests = |uri: Uri| future::ready(page_of(&uri, |title| listed_test(TEST, title, &[])));
     let kernel = LocalServer::start(future::ready(
         Router::new()
             .route("/v1/deliveries", get(deliveries))
-            .route("/v1/content", get(listed)),
+            .route("/v1/content", get(tests)),
     ))
     .await;
     let tool = tool(&kernel).await;
-    let mut url = DeepLinking::open(&tool.platform).await.picker.url;
-    url.query_pairs_mut().append_pair("title", "algebra");
+    let picker = DeepLinking::open(&tool.platform).await.picker.url;
     let read = async |url: Url| {
         let answer = http_client().get(url).send().await.expect("an answer");
         answer.text().await.expect("a page")
     };
-    let found = read(url.clone()).await;
-    assert!(
-        found.contains("algebra, newest_first, first page"),
-        "{found}"
-    );
-    let (before, _) = found.split_once("\">More tests</a>").expect("a link");
-    let (_, link) = before.rsplit_once("href=\"").expect("its address");
-    let next = url.join(&link.replace("&amp;", "&")).expect("a URL");
-    let last = read(next).await;
-    assert!(
-        last.contains("algebra, newest_first, second page"),
-        "{last}"
-    );
-    assert!(!last.contains("More tests"), "{last}");
+    let mut searched = picker.clone();
+    searched.query_pairs_mut().append_pair("title", "algebra");
+    let found = read(searched).await;
+    let [first, second] =
+        ["first", "second"].map(|page| format!("algebra, newest_first, {page} page"));
+    assert_eq!(found.matches(&first).count(), 2, "{found}");
+    for more in ["\">More assessments</a>", "\">More tests</a>"] {
+        let (before, _) = found.split_once(more).expect("a link");
+        let (_, link) = before.rsplit_once("href=\"").expect("its address");
+        let next = picker.join(&link.replace("&amp;", "&")).expect("a URL");
+        let last = read(next).await;
+        assert_eq!(last.matches(&second).count(), 1, "{last}");
+        assert!(!last.contains(more), "{last}");
+    }
 }
 
 /// lti/deep-linking#Existing delivery linked by an instructor
@@ -487,18 +498,30 @@ async fn a_deep_linking_request_accepting_no_resource_link_is_refused_and_keeps_
 
 /// lti/launches#Picker of a tenant without tests
 #[tokio::test]
-async fn a_picker_without_tests_says_whether_there_are_none_or_none_matches() {
-    let (kernel, _requests) = kernel_listing(json!([]), json!([])).await;
+async fn an_empty_picker_says_whether_there_is_nothing_or_nothing_matches() {
+    let nothing = || future::ready(Json(json!({ "data": [] })));
+    let kernel = LocalServer::start(future::ready(
+        Router::new()
+            .route("/v1/deliveries", get(nothing))
+            .route("/v1/content", get(nothing)),
+    ))
+    .await;
     let tool = tool(&kernel).await;
     let picker = DeepLinking::open(&tool.platform).await.picker;
     let mut searched = picker.url.clone();
     searched.query_pairs_mut().append_pair("title", "algebra");
     let answer = http_client().get(searched).send().await.expect("an answer");
     let found = answer.text().await.expect("a page");
-    let [none, no_match] = ["There is no test yet.", "No test matches."];
-    for (page, says, not) in [(&picker.body, none, no_match), (&found, no_match, none)] {
-        assert!(page.contains(says) && !page.contains(not), "{page}");
-    }
+    let said = |page: &str| {
+        let texts = [
+            "No assessment is open.",
+            "There is no test yet.",
+            "No title matches.",
+        ];
+        texts.map(|text| page.matches(text).count())
+    };
+    assert_eq!(said(&picker.body), [1, 1, 0], "{}", picker.body);
+    assert_eq!(said(&found), [0, 0, 2], "{found}");
 }
 
 /// lti/deep-linking#Deep linking request of a learner
@@ -550,6 +573,7 @@ async fn a_cancelled_choice_returns_a_response_that_links_nothing() {
 }
 
 /// lti/deep-linking#Test with a declared maximum score
+/// lti/deep-linking#Assessment rescored with another maximum
 #[tokio::test]
 async fn a_link_to_a_test_declaring_a_score_maximum_carries_a_line_item_out_of_it() {
     let (kernel, _) = kernel().await;

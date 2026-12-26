@@ -4,7 +4,7 @@
     identifier="rendering-catalog-content" title="Mars" adaptive="false" time-dependent="false" xml:lang="en">
   <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
   <qti-template-declaration identifier="UNIT" cardinality="single" base-type="identifier"/>
-  <qti-assessment-stimulus-ref identifier="passage" href="passage.xml" title="The passage on Mars"/>
+  <qti-assessment-stimulus-ref identifier="catalog-passage" href="passage.xml" title="The passage on Mars"/>
   <qti-item-body data-catalog-idref="directions-qti-item-body">
     <p>Mars is <qti-feedback-inline data-catalog-idref="directions-qti-feedback-inline" outcome-identifier="FEEDBACK" identifier="moons" show-hide="show">the fourth planet</qti-feedback-inline> and is <qti-template-inline data-catalog-idref="directions-qti-template-inline" template-identifier="UNIT" identifier="km" show-hide="show">228 million km</qti-template-inline> from the Sun.</p>
     <qti-feedback-block data-catalog-idref="directions-qti-feedback-block" outcome-identifier="FEEDBACK" identifier="moons" show-hide="show">

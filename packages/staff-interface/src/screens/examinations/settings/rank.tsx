@@ -19,7 +19,7 @@ import {
   examinationsStrings,
 } from "../../../locales/part-strings.ts";
 import type { Offered } from "../offered.ts";
-import { type FieldsProps, Fixed } from "./group.tsx";
+import { type FieldsProps, Fixed, useLast } from "./group.tsx";
 import { type EnteredCut, NEW_CUT, type Settings } from "./settings.ts";
 
 /** The most outcomes of a rank that the platform takes. */
@@ -54,13 +54,20 @@ export function labelledOutcomes(
 
 /**
  * What the outcome `identifier` is called among those `declared`: by the
- * label candidates read, with the identifier where two have the same.
+ * label candidates read, with the identifier where two have the same. Whether
+ * they passed has a name without a label, too.
  */
 export function outcomeName(
   identifier: string,
   declared: readonly DeclaredOutcome[],
+  { passed }: { readonly passed: string },
 ): string {
-  const label = declared.find((each) => each.identifier === identifier)?.label;
+  const outcome = declared.find((each) => each.identifier === identifier);
+  const label =
+    outcome?.label ??
+    (identifier === "PASS" && outcome?.base_type === "boolean"
+      ? passed
+      : undefined);
   return label === undefined
     ? identifier
     : declared.filter((each) => each.label === label).length > 1
@@ -91,8 +98,7 @@ function rankSeen(
 
 /**
  * Whether the rank states a cut, and its places, multiple, label, and the
- * outcome of the test `declares`, true or false, that a result within it
- * holds true.
+ * outcome, one `declared` true or false, that a result within it holds true.
  */
 function CutFields({
   settings,
@@ -103,6 +109,7 @@ function CutFields({
 }: RankFieldsProps): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   const cut = settings.rankCut;
+  const last = useLast(cut) ?? NEW_CUT;
   const change = (entered: Partial<EnteredCut>) => {
     if (cut !== undefined) {
       onChange({ ...settings, rankCut: { ...cut, ...entered } });
@@ -118,7 +125,7 @@ function CutFields({
         label={words.cut}
         isSelected={cut !== undefined}
         onChange={(isStated) => {
-          onChange({ ...settings, rankCut: isStated ? NEW_CUT : undefined });
+          onChange({ ...settings, rankCut: isStated ? last : undefined });
         }}
       />
       {cut === undefined ? null : (
@@ -167,7 +174,7 @@ function CutFields({
                   ]),
                 ].map((identifier) => ({
                   value: identifier,
-                  label: outcomeName(identifier, declared),
+                  label: outcomeName(identifier, declared, words),
                 })),
               ]}
               onChange={(chosen) => change({ eligible: chosen })}
@@ -181,9 +188,9 @@ function CutFields({
 }
 
 /**
- * The outcomes of a rank, chosen from the numbers of one value the test
- * `offered` declares, or why they cannot be, whether candidates see their rank, where they see anything of
- * their result, and its cut.
+ * The outcomes of a rank, chosen from the numbers of one value that the test
+ * `offered` declares, or why they cannot be; whether candidates see their
+ * rank, where they see anything of their result; and its cut.
  */
 function RankFields({
   settings,
@@ -200,7 +207,7 @@ function RankFields({
   const [announcement, setAnnouncement] = useState("");
   const [group, onRemoval] = useRemoval<HTMLFieldSetElement>();
   const chosen = settings.rankedBy;
-  const nameOf = (outcome: string) => outcomeName(outcome, declared);
+  const nameOf = (outcome: string) => outcomeName(outcome, declared, words);
   const change = (rankedBy: readonly string[]) => {
     onChange({ ...settings, rankedBy });
   };
@@ -368,7 +375,11 @@ export function RankField({
           <ol>
             {rankedBy.map((outcome) => (
               <li key={outcome}>
-                {outcomeName(outcome, labelledOutcomes(fields.offered.test))}
+                {outcomeName(
+                  outcome,
+                  labelledOutcomes(fields.offered.test),
+                  words,
+                )}
               </li>
             ))}
           </ol>

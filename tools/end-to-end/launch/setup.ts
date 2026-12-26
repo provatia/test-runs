@@ -36,7 +36,7 @@ import {
   PORTABLE_RESOURCE_LINK,
   RESOURCE_LINK,
   REVIEWED_RESOURCE_LINK,
-} from "./addresses.ts";
+} from "./learning-platform.ts";
 
 /** The deployment the test learning platform launches from. */
 const DEPLOYMENT_ID = "deployment-1";

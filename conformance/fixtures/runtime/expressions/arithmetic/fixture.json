@@ -1,5 +1,5 @@
 {
-  "title": "Sums, products, differences, minima, and maxima of integers are integers and one float makes them floats, each number of a container counts, an integer quotient is rounded down, and a division by 0 is NULL",
+  "title": "Sums, products, differences, minima, and maxima of integers are integers and one float makes them floats, each number of a container counts, an integer quotient is rounded down where the division leaves a remainder, and a division by 0 is NULL",
   "features": ["I-9a"],
   "sources": [
     {
@@ -92,9 +92,10 @@
             "MAXIMUM_WITH_FLOAT": { "base": { "float": 3 } },
             "QUOTIENT": { "base": { "float": -3.5 } },
             "QUOTIENT_BY_ZERO": { "base": { "boolean": true } },
-            "INTEGER_QUOTIENT": { "base": { "integer": -4 } },
+            "INTEGER_QUOTIENT": { "base": { "integer": -3 } },
+            "INTEGER_QUOTIENT_WITHOUT_REMAINDER": { "base": { "integer": -2 } },
             "INTEGER_QUOTIENT_BY_ZERO": { "base": { "boolean": true } },
-            "REMAINDER": { "base": { "integer": 1 } },
+            "REMAINDER": { "base": { "integer": 2 } },
             "REMAINDER_OF_NEGATIVE_DIVISOR": { "base": { "integer": -1 } },
             "REMAINDER_BY_ZERO": { "base": { "boolean": true } },
             "DIVISOR": { "base": { "integer": 6 } },

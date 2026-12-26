@@ -1,11 +1,21 @@
 {
-  "title": "An attribute of an operator that names a variable takes the value the variable holds when the operator is evaluated: a tolerance, a number of figures, the bounds of qti-any-n, and those of qti-random-integer; and the operator is NULL where the variable holds none",
+  "title": "An attribute of an operator that names a variable takes the value the variable holds when the operator is evaluated: a tolerance, a number of figures or of repeats, the bounds of qti-any-n, and those of qti-random-integer; and the operator is NULL where the variable holds none",
   "features": ["I-9a"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.7.2 Using Template Variables in Operator Attributes Values",
       "quote": "integerOrVariableRef - the type used for attributes of integer type that may be replaced with the value of a template or outcome variable of base-type integer and single cardinality;"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.1 AnyN Expression",
+      "quote": "The result is a single boolean which is true if at least min of the sub-expressions are true and at most max of the sub-expressions are true."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.42 Repeat Expression",
+      "quote": "The container is filled sequentially by evaluating each sub-expression in turn and adding the resulting single values to the container, iterating this process qti-number-repeats times in total."
     }
   ],
   "interpretations": ["INT-052"],
@@ -23,7 +33,8 @@
             "NOTHING": { "base": null },
             "NEAR": { "base": { "boolean": true } },
             "FIGURES": { "base": { "float": 1.23 } },
-            "AT_LEAST_TWO": { "base": { "boolean": true } },
+            "EXACTLY_TWO": { "base": { "boolean": true } },
+            "REPEATED": { "list": { "identifier": ["A", "A"] } },
             "DRAWN": { "base": { "integer": 2 } },
             "NO_FIGURES": { "base": { "boolean": true } },
             "NO_BOUND": { "base": { "boolean": true } }

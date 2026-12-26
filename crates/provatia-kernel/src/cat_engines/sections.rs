@@ -7,6 +7,8 @@
 //! that ends before the delivery is stored leaves no section open.
 
 use std::collections::BTreeSet;
+use std::pin::pin;
+use std::time::Duration;
 
 use provatia_qti::Identifier;
 use provatia_service::log;
@@ -15,8 +17,8 @@ use serde_json::json;
 
 use super::calls::{self, NewCall};
 use super::{
-    Authorized, CatEngines, CredentialKeys, Credentials, EngineCallError, EngineCallFailure,
-    EngineIdentifier, Party, SectionData, binding,
+    CatEngines, CredentialKeys, Credentials, EngineCallError, EngineCallFailure, EngineIdentifier,
+    Party, SectionData, binding,
 };
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::content::section_files::SectionSource;
@@ -31,6 +33,10 @@ use crate::storage::{AssetObject, Storage};
 /// them waits before its files are read.
 pub(super) const MAX_HELD_SECTION_FILE_BYTES: usize = 48 * 1024 * 1024;
 
+/// How often a request extends its claims, a sixth of the time each lasts,
+/// so that one that fails to extend is extended in time by a later one.
+const EXTENSION_INTERVAL: Duration = Duration::from_secs(10);
+
 /// The CAT engine credentials a client gives for one engine of a delivery.
 #[derive(Debug)]
 pub(crate) struct EngineCredentials {
@@ -44,9 +50,7 @@ pub(crate) struct EngineCredentials {
 /// with the claim of the request on the End Section queued for it.
 #[derive(Debug)]
 pub(crate) struct CreatedSection<'a> {
-    section: Identifier,
-    given: &'a EngineCredentials,
-    engine: Url,
+    section: &'a AdaptiveSection,
     engine_section: EngineIdentifier,
     ending: Lease,
 }
@@ -72,13 +76,13 @@ pub(crate) struct EngineAccess {
     pub(crate) engine_section: String,
 }
 
-/// Creates each section of `sources` on its engine, for the delivery
-/// `creation` creates, as `given` gives the credentials of the engines,
-/// with the files that `storage` holds, adding each to `created` once its
-/// engine created it, with its End Section queued; the first that cannot be
-/// created, or whose pool differs, stops the others, and those in `created`
-/// are left to [`abandon`]. No access token held from before is used, since
-/// it would hide that `given` no longer grants one.
+/// Creates each of `sections` on its engine, for the delivery `creation`
+/// creates, with the credentials beside it and the files that `storage`
+/// holds, adding each to `created` once its engine created it, with its End
+/// Section queued; the first that cannot be created, or whose pool differs,
+/// stops the others, and those in `created` are left to [`abandon`]. No access
+/// token held from before is used, since it would hide that the credentials
+/// no longer grant one.
 ///
 /// # Errors
 ///
@@ -91,16 +95,30 @@ pub(crate) struct EngineAccess {
 pub(crate) async fn create<'a>(
     engines: &CatEngines,
     (storage, creation): (&Storage, Creation<'_>),
-    (sources, given): (&[SectionSource], &'a [EngineCredentials]),
+    sections: &[(&'a SectionSource, &EngineCredentials)],
     created: &mut Vec<CreatedSection<'a>>,
 ) -> Result<(), ApiError> {
-    for engine in given {
-        engines.tokens.forget(&engine.credentials);
+    for (_, given) in sections {
+        engines.tokens.forget(&given.credentials);
     }
-    for source in sources {
-        let section = create_one(engines, (storage, creation), (source, given), created).await?;
-        created.push(section);
-        verify_pool(engines, creation, &source.section, created).await?;
+    for (source, given) in sections {
+        let section = &source.section;
+        let engine = Url::parse(&section.engine).map_err(|_| {
+            ApiError::new(
+                Code::ContentNotDeliverable,
+                format!(
+                    "the CAT engine reference {} of the section {} is not a URL",
+                    section.engine, section.identifier
+                ),
+            )
+        })?;
+        let engine = (&engine, &given.credentials);
+        let creating = create_one(engines, (storage, creation), source, engine);
+        let on_engine = keeping_claims(creation.database, created, creating).await?;
+        let engine_section = on_engine.engine_section.clone();
+        created.push(on_engine);
+        let verifying = verify_pool(engines, section, engine, &engine_section);
+        keeping_claims(creation.database, created, verifying).await?;
     }
     Ok(())
 }
@@ -134,7 +152,7 @@ pub(crate) async fn abandon(
 
 /// What a call to the engine of the adaptive section `section` of
 /// `delivery` is sent with, if the delivery has the section.
-pub(crate) async fn access(
+pub(crate) async fn load_access(
     transaction: &mut Transaction,
     delivery: DeliveryId,
     section: &Identifier,
@@ -158,21 +176,13 @@ pub(crate) async fn access(
 /// transaction ends, which a closing's update of the row waits for, and
 /// which waits for it (PostgreSQL, "Row-Level Locks"): of a closing and
 /// the completion of the delivery's last open attempt, the second to lock
-/// the row sees the first.
+/// the row sees the first. Of two completions, which share that lock, the
+/// second to lock the sections still to end sees the first.
 pub(crate) async fn end_if_finished(
     transaction: &mut Transaction,
     tenant: TenantId,
     delivery: DeliveryId,
 ) -> Result<(), sqlx::Error> {
-    let pending: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT FROM adaptive_sections WHERE delivery_id = $1 AND NOT ended)",
-    )
-    .bind(delivery.uuid())
-    .fetch_one(&mut **transaction)
-    .await?;
-    if !pending {
-        return Ok(());
-    }
     let closed: Option<bool> = sqlx::query_scalar(
         "SELECT state = 'closed' FROM deliveries WHERE delivery_id = $1 FOR SHARE",
     )
@@ -182,7 +192,17 @@ pub(crate) async fn end_if_finished(
     if closed != Some(true) {
         return Ok(());
     }
-    // A statement after the lock reads what committed while it waited
+    let pending: Vec<String> = sqlx::query_scalar(
+        "SELECT section FROM adaptive_sections WHERE delivery_id = $1 AND NOT ended
+         ORDER BY section FOR NO KEY UPDATE",
+    )
+    .bind(delivery.uuid())
+    .fetch_all(&mut **transaction)
+    .await?;
+    if pending.is_empty() {
+        return Ok(());
+    }
+    // A statement after the locks reads what committed while it waited
     // (PostgreSQL, "Read Committed Isolation Level").
     let open: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM attempts
@@ -254,8 +274,8 @@ pub(crate) async fn insert(
         )
         .bind(tenant.uuid())
         .bind(delivery.uuid())
-        .bind(section.section.as_str())
-        .bind(&section.given.engine)
+        .bind(section.section.identifier.as_str())
+        .bind(&section.section.engine)
         .bind(section.engine_section.as_str())
         .execute(&mut **transaction)
         .await?;
@@ -283,37 +303,34 @@ pub(crate) async fn delete(
     Ok(())
 }
 
-/// Refuses `given` unless it holds credentials for each engine a section of
-/// `sources` references, and for no other engine, `sources` empty included.
+/// Each section of `sources` with the credentials `given` holds for its
+/// engine.
 ///
 /// # Errors
 ///
-/// Returns the problem naming each engine missed and each credentials of
-/// an engine no section references (`invalid_request`).
-pub(crate) fn check_coverage(
-    sources: &[SectionSource],
-    given: &[EngineCredentials],
-) -> Result<(), ApiError> {
+/// Refuses `given` when it lacks credentials for an engine, and when it holds
+/// some for an engine no section references, `sources` empty included, naming
+/// each (`invalid_request`).
+pub(crate) fn with_credentials<'a>(
+    sources: &'a [SectionSource],
+    given: &'a [EngineCredentials],
+) -> Result<Vec<(&'a SectionSource, &'a EngineCredentials)>, ApiError> {
+    let mut sections = Vec::with_capacity(sources.len());
+    let mut missing = BTreeSet::new();
     let mut problems = Vec::new();
     for source in sources {
-        let engine = &source.section.engine;
-        if !given
-            .iter()
-            .any(|credentials| credentials.engine == *engine)
-            && !problems
-                .iter()
-                .any(|(missing, _): &(&String, _)| *missing == engine)
-        {
-            problems.push((
-                engine,
-                Invalid::field(
-                    "/cat_engine_credentials",
-                    format!("holds no credentials for the CAT engine {engine}, which the section {} references", source.section.identifier),
-                ),
-            ));
+        let AdaptiveSection {
+            engine, identifier, ..
+        } = &source.section;
+        match given.iter().find(|credentials| credentials.engine == *engine) {
+            Some(credentials) => sections.push((source, credentials)),
+            None if missing.insert(engine) => problems.push(Invalid::field(
+                "/cat_engine_credentials",
+                format!("holds no credentials for the CAT engine {engine}, which the section {identifier} references"),
+            )),
+            None => {}
         }
     }
-    let mut problems: Vec<Invalid> = problems.into_iter().map(|(_, problem)| problem).collect();
     for (index, credentials) in given.iter().enumerate() {
         if !sources
             .iter()
@@ -326,63 +343,62 @@ pub(crate) fn check_coverage(
         }
     }
     if problems.is_empty() {
-        Ok(())
+        Ok(sections)
     } else {
         Err(ApiError::invalid_request(problems))
     }
 }
 
-/// Creates the section of `source` on its engine, for the delivery
-/// `creation` creates, with the credentials of `given` for it, and queues
-/// its End Section, claimed by the request; the claims on the End Section
-/// of the sections `created` before are extended before each call.
+/// What `work` comes to, the claims on the End Section of the sections
+/// `created`, on `database`, extended while it goes on, however long an
+/// engine, a name server, or the storage takes to answer.
+async fn keeping_claims<T>(
+    database: &Database,
+    created: &mut [CreatedSection<'_>],
+    work: impl Future<Output = T>,
+) -> T {
+    let mut work = pin!(work);
+    let mut due = tokio::time::interval(EXTENSION_INTERVAL);
+    loop {
+        tokio::select! {
+            done = &mut work => return done,
+            _ = due.tick() => {
+                for section in &mut *created {
+                    // A claim lost refuses the delivery when it is stored.
+                    let _ = section.ending.extend(database).await;
+                }
+            }
+        }
+    }
+}
+
+/// Creates the section of `source` on `engine`, for the delivery `creation`
+/// creates, with `credentials`, and queues its End Section, claimed by the
+/// request.
 async fn create_one<'a>(
     engines: &CatEngines,
     (storage, creation): (&Storage, Creation<'_>),
-    (source, given): (&SectionSource, &'a [EngineCredentials]),
-    created: &mut [CreatedSection<'a>],
+    source: &'a SectionSource,
+    (engine, credentials): (&Url, &Credentials),
 ) -> Result<CreatedSection<'a>, ApiError> {
     let section = &source.section;
-    let engine_credentials = given
-        .iter()
-        .find(|credentials| credentials.engine == section.engine)
-        .ok_or_else(|| {
-            ApiError::internal("credentials checked for every engine are missing", [])
-        })?;
-    let engine = Url::parse(&section.engine).map_err(|_| {
-        ApiError::new(
-            Code::ContentNotDeliverable,
-            format!(
-                "the CAT engine reference {} of the section {} is not a URL",
-                section.engine, section.identifier
-            ),
-        )
-    })?;
+    let failed = |error| engine_problem(section, "create the section", &error);
     let room = engines.section_files.room_for(source.bytes).await?;
     let data = section_data(storage, creation.tenant, source).await?;
-    let action = "create the section";
-    let authorized = authorize(
-        engines,
-        creation,
-        (&engine, &engine_credentials.credentials),
-        created,
-    )
-    .await
-    .map_err(|problem| problem.of(section, action))?;
+    let authorized = engines
+        .authorize(engine, credentials)
+        .await
+        .map_err(failed)?;
     let engine_section = engines
         .create_section(&authorized, &data)
         .await
-        .map_err(|error| engine_problem(&section.engine, &section.identifier, action, &error))?;
+        .map_err(failed)?;
     drop((data, room));
     let access = EngineAccess {
-        engine: engine_credentials.engine.clone(),
+        engine: section.engine.clone(),
         credentials: creation.key.seal(
-            &engine_credentials.credentials,
-            (
-                creation.tenant,
-                creation.delivery,
-                &engine_credentials.engine,
-            ),
+            credentials,
+            (creation.tenant, creation.delivery, &section.engine),
         ),
         engine_section: engine_section.as_str().to_owned(),
     };
@@ -395,69 +411,10 @@ async fn create_one<'a>(
     .await?;
     transaction.commit().await?;
     Ok(CreatedSection {
-        section: section.identifier.clone(),
-        given: engine_credentials,
-        engine,
+        section,
         engine_section,
         ending,
     })
-}
-
-/// The authorization of calls to `engine` with `credentials`, the claims
-/// on the End Section of the sections `created` extended before the access
-/// token is asked for and again after.
-async fn authorize<'a>(
-    engines: &CatEngines,
-    creation: Creation<'_>,
-    (engine, credentials): (&'a Url, &'a Credentials),
-    created: &mut [CreatedSection<'_>],
-) -> Result<Authorized<'a>, CreationProblem> {
-    extend(creation.database, created).await?;
-    let authorized = engines
-        .authorize(engine, credentials)
-        .await
-        .map_err(CreationProblem::Call)?;
-    extend(creation.database, created).await?;
-    Ok(authorized)
-}
-
-/// Extends the claims on the End Section of the sections `created`, on
-/// `database`, each of which takes up to 40 seconds.
-async fn extend(
-    database: &Database,
-    created: &mut [CreatedSection<'_>],
-) -> Result<(), CreationProblem> {
-    for section in created {
-        let held = section
-            .ending
-            .extend(database)
-            .await
-            .map_err(|error| CreationProblem::Kernel(error.into()))?;
-        if !held {
-            return Err(CreationProblem::Kernel(outlasted()));
-        }
-    }
-    Ok(())
-}
-
-/// What stopped the creation of a section: a call to its engine that
-/// failed, or a problem of the kernel's.
-enum CreationProblem {
-    Call(EngineCallError),
-    Kernel(ApiError),
-}
-
-impl CreationProblem {
-    /// The problem of the section `section`, whose engine was called to
-    /// `action`.
-    fn of(self, section: &AdaptiveSection, action: &str) -> ApiError {
-        match self {
-            CreationProblem::Call(error) => {
-                engine_problem(&section.engine, &section.identifier, action, &error)
-            }
-            CreationProblem::Kernel(problem) => problem,
-        }
-    }
 }
 
 /// The problem of a delivery whose creation outlasted the claim of its
@@ -470,10 +427,10 @@ fn outlasted() -> ApiError {
     )
 }
 
-/// Refuses the section `section`, the last of `created`, which the
-/// delivery `creation` creates, unless the item pool its engine reports
-/// (Get Section) is the section's: each item the section references, and
-/// no other (CAT 1.0 implementation guide, section 3.2).
+/// Refuses `section`, which `engine` created as `engine_section`, unless the
+/// item pool the engine reports (Get Section) is the section's: each item the
+/// section references, and no other (CAT 1.0 implementation guide, section
+/// 3.2).
 ///
 /// # Errors
 ///
@@ -482,28 +439,19 @@ fn outlasted() -> ApiError {
 /// (`cat_engine_failed`).
 async fn verify_pool(
     engines: &CatEngines,
-    creation: Creation<'_>,
     section: &AdaptiveSection,
-    created: &mut [CreatedSection<'_>],
+    (engine, credentials): (&Url, &Credentials),
+    engine_section: &EngineIdentifier,
 ) -> Result<(), ApiError> {
-    let Some(last) = created.last() else {
-        return Ok(());
-    };
-    let (engine, engine_section) = (last.engine.clone(), last.engine_section.clone());
-    let credentials = last.given;
-    let action = "report the item pool of the section";
-    let authorized = authorize(
-        engines,
-        creation,
-        (&engine, &credentials.credentials),
-        created,
-    )
-    .await
-    .map_err(|problem| problem.of(section, action))?;
+    let failed = |error| engine_problem(section, "report the item pool of the section", &error);
+    let authorized = engines
+        .authorize(engine, credentials)
+        .await
+        .map_err(failed)?;
     let reported = engines
         .get_section(&authorized, engine_section.as_str())
         .await
-        .map_err(|error| engine_problem(&section.engine, &section.identifier, action, &error))?;
+        .map_err(failed)?;
     let referenced: BTreeSet<&str> = section.pool.iter().map(Identifier::as_str).collect();
     let reported: BTreeSet<&str> = reported.iter().map(String::as_str).collect();
     let field = "/test";
@@ -581,14 +529,14 @@ async fn section_data(
     })
 }
 
-/// The problem of a call to the engine `engine` to `action` the section
-/// `section`, such as "create the section", that failed with `error`.
-fn engine_problem(
-    engine: &str,
-    section: &Identifier,
-    action: &str,
-    error: &EngineCallError,
-) -> ApiError {
+/// The problem of a call to the engine of `section` to `action` it, such as
+/// "create the section", that failed with `error`.
+fn engine_problem(section: &AdaptiveSection, action: &str, error: &EngineCallError) -> ApiError {
+    let AdaptiveSection {
+        engine,
+        identifier: section,
+        ..
+    } = section;
     let (called, failed) = match error.party {
         Party::Engine => (
             format!("the CAT engine {engine}"),

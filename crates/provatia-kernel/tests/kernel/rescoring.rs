@@ -9,7 +9,7 @@ use time::OffsetDateTime;
 
 use crate::results::supply;
 use crate::support::documents::{
-    ESSAY, ITEM_TYPE, TEST_TYPE, item, item_of, item_ref, package, processed_item_of,
+    ESSAY, ITEM_TYPE, QTI, TEST_TYPE, item, item_of, item_ref, package, processed_item_of,
     templated_item, test,
 };
 use crate::support::{
@@ -52,7 +52,7 @@ fn reworded(correct: &str) -> String {
 
 /// A client of the tenant of `attempt` that reads deliveries, events, and
 /// results.
-async fn reader(attempt: &CandidateAttempt) -> TenantClient {
+pub(crate) async fn reader(attempt: &CandidateAttempt) -> TenantClient {
     attempt
         .tenant
         .client_with(&["deliveries:read", "events:read", "results:read"])
@@ -118,7 +118,7 @@ pub(crate) async fn revise_item(
 }
 
 /// [`revise_item`], for the item of the reference `reference`.
-async fn revise_item_of(
+pub(crate) async fn revise_item_of(
     reference: &str,
     attempt: &CandidateAttempt,
     reader: &TenantClient,
@@ -162,14 +162,18 @@ async fn rescore(attempt: &CandidateAttempt, item: &str, version: i64) -> (Statu
 }
 
 /// [`rescore`], which the kernel accepts.
-async fn rescore_accepted(attempt: &CandidateAttempt, item: &str, version: i64) -> Value {
+pub(crate) async fn rescore_accepted(
+    attempt: &CandidateAttempt,
+    item: &str,
+    version: i64,
+) -> Value {
     let (status, accepted) = rescore(attempt, item, version).await;
     assert_eq!(status, StatusCode::ACCEPTED, "{accepted}");
     accepted
 }
 
 /// The result of `attempt`, as `reader` reads it.
-async fn result(reader: &TenantClient, attempt: &CandidateAttempt) -> Value {
+pub(crate) async fn result(reader: &TenantClient, attempt: &CandidateAttempt) -> Value {
     let response = reader
         .get(&format!("/v1/attempts/{}/result", attempt.id))
         .await;
@@ -178,7 +182,7 @@ async fn result(reader: &TenantClient, attempt: &CandidateAttempt) -> Value {
 }
 
 /// The delivery of `attempt`, as `reader` reads it.
-async fn delivery(reader: &TenantClient, attempt: &CandidateAttempt) -> Value {
+pub(crate) async fn delivery(reader: &TenantClient, attempt: &CandidateAttempt) -> Value {
     reader
         .get(&format!("/v1/deliveries/{}", attempt.delivery))
         .await
@@ -186,7 +190,7 @@ async fn delivery(reader: &TenantClient, attempt: &CandidateAttempt) -> Value {
 }
 
 /// The `delivery.rescored` events `reader` reads once there are `count`.
-async fn rescored(reader: &TenantClient, count: usize) -> Vec<Value> {
+pub(crate) async fn rescored(reader: &TenantClient, count: usize) -> Vec<Value> {
     reader
         .events("delivery.rescored", |events| events.len() >= count)
         .await
@@ -330,7 +334,7 @@ async fn a_corrected_answer_key_revises_every_result_that_holds_the_item() {
     let events = rescored(&reader, 1).await;
     assert_eq!(
         (events.len(), &events[0]["state"]),
-        (1, &json!({ "attempts_skipped": 0 }))
+        (1, &json!({ "attempts_skipped": 0, "skipped": [] }))
     );
     let delivered = delivery(&reader, &right).await;
     assert!(delivered.get("rescoring").is_none(), "{delivered}");
@@ -611,10 +615,10 @@ async fn a_replacement_without_the_portable_custom_interaction_of_a_response_is_
     assert_eq!(delivered["replacements"], json!([]));
 }
 
-/// kernel/results#Branch already taken
-#[tokio::test]
-async fn a_rescored_attempt_keeps_the_items_its_branch_presented() {
-    let branching = provatia_service_testing::content::edited(
+/// The planets package, whose test leads a candidate who answers `I1` right past
+/// `I2` to `I3`.
+pub(crate) fn branching() -> Vec<(String, Vec<u8>)> {
+    provatia_service_testing::content::edited(
         "test.xml",
         r#"navigation-mode="nonlinear" submission-mode="individual">
     <qti-assessment-section identifier="S1" title="Planets" visible="true">
@@ -629,8 +633,13 @@ async fn a_rescored_attempt_keeps_the_items_its_branch_presented() {
           </qti-match>
         </qti-branch-rule>
       </qti-assessment-item-ref>"#,
-    );
-    let attempt = CandidateAttempt::start_of_package(&branching).await;
+    )
+}
+
+/// kernel/results#Branch already taken
+#[tokio::test]
+async fn a_rescored_attempt_keeps_the_items_its_branch_presented() {
+    let attempt = CandidateAttempt::start_of_package(&branching()).await;
     let reader = reader(&attempt).await;
     assert_eq!(attempt.item().await.status, StatusCode::OK);
     for answered in [
@@ -674,6 +683,75 @@ async fn a_rescored_attempt_keeps_the_items_its_branch_presented() {
         (&json!(2), &float(0.0))
     );
     assert_eq!(keys(&revised), [json!("I1"), json!("I3")]);
+}
+
+/// kernel/results#Time that runs out at the first question
+/// kernel/results#Question never opened that is rescored
+#[tokio::test]
+async fn a_result_holds_what_each_item_never_opened_is_worth_as_its_last_version_says() {
+    let of_difficulty = |default: &str| {
+        let declared = r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>"#;
+        let difficulty = format!(
+            r#"{declared}<qti-outcome-declaration identifier="DIFFICULTY" cardinality="single" base-type="float"><qti-default-value><qti-value>{default}</qti-value></qti-default-value></qti-outcome-declaration>"#
+        );
+        item("hard", "Hard", None).replace(declared, &difficulty)
+    };
+    let never = r#"<qti-pre-condition><qti-base-value base-type="boolean">false</qti-base-value></qti-pre-condition>"#;
+    let part = |identifier: &str, held: &str| {
+        format!(
+            r#"<qti-test-part identifier="{identifier}" navigation-mode="linear" submission-mode="individual">{held}</qti-assessment-section></qti-test-part>"#
+        )
+    };
+    let section = |identifier: &str| {
+        format!(
+            r#"<qti-assessment-section identifier="{identifier}" title="Planets" visible="true">"#
+        )
+    };
+    let given = [
+        section("S1"),
+        item_ref("I1", "easy.xml"),
+        item_ref("I2", "easy.xml"),
+        item_ref("I3", "hard.xml"),
+    ];
+    let passed_over = [never.to_owned(), section("S2"), item_ref("I4", "easy.xml")];
+    let parts = part("P1", &given.concat()) + &part("P2", &passed_over.concat());
+    let test = format!(
+        r#"<qti-assessment-test xmlns="{QTI}" identifier="planets" title="Planets">{parts}</qti-assessment-test>"#
+    );
+    let attempt = CandidateAttempt::start_of_package(&package(&[
+        (TEST_TYPE, "test.xml".to_owned(), test),
+        (ITEM_TYPE, "easy.xml".to_owned(), item("easy", "Easy", None)),
+        (ITEM_TYPE, "hard.xml".to_owned(), of_difficulty("1.5")),
+    ]))
+    .await;
+    let reader = reader(&attempt).await;
+    answer_and_end(&attempt, Some("ChoiceB")).await;
+
+    let first = result(&reader, &attempt).await;
+    let presented: Vec<&Value> = first["items"]
+        .as_array()
+        .expect("the result lists the items presented")
+        .iter()
+        .map(|item| &item["key"])
+        .collect();
+    assert_eq!(presented, ["I1"]);
+    let unopened = |difficulty: f64| {
+        json!({
+            "I2": { "SCORE": float(0.0) },
+            "I3": { "SCORE": float(0.0), "DIFFICULTY": float(difficulty) },
+        })
+    };
+    assert_eq!(first["unopened_items"], unopened(1.5));
+
+    let (item, version) =
+        revise_item_of("I3", &attempt, &reader, "hard.xml", &of_difficulty("0.5")).await;
+    rescore_accepted(&attempt, &item, version).await;
+    rescored(&reader, 1).await;
+    let revised = result(&reader, &attempt).await;
+    assert_eq!(
+        (&revised["revision"], &revised["unopened_items"]),
+        (&json!(2), &unopened(0.5))
+    );
 }
 
 /// kernel/results#Rescored item viewed
@@ -747,6 +825,39 @@ async fn a_rescored_item_is_shown_as_delivered_with_the_outcomes_of_its_replacem
         let fetched = client.send(client.api.request(Method::GET, image)).await;
         assert_eq!(fetched.status, StatusCode::OK, "{image}");
     }
+}
+
+/// kernel/results#Labels of a rescored question
+#[tokio::test]
+async fn the_choices_of_a_rescored_item_keep_the_labels_its_candidate_saw() {
+    let interaction = "<qti-choice-interaction ";
+    let labelled = |labels: &str| format!(r#"{interaction}class="qti-labels-{labels}" "#);
+    let attempt = CandidateAttempt::start_of_package(&provatia_service_testing::content::edited(
+        "items/item-1.xml",
+        interaction,
+        &labelled("upper-alpha"),
+    ))
+    .await;
+    answer_and_end(&attempt, Some("ChoiceB")).await;
+    let reader = reader(&attempt).await;
+    let document = red_planet("ChoiceA").replace(interaction, &labelled("decimal"));
+    let (item, version) = revise_item(&attempt, &reader, "items/item-1.xml", &document).await;
+    rescore_accepted(&attempt, &item, version).await;
+    rescored(&reader, 1).await;
+
+    let path = format!("/v1/attempts/{}/result/answers", attempt.id);
+    let answers = reader.get(&path).await.json();
+
+    let answer = &answers["answers"][0];
+    assert_eq!(
+        (
+            &answer["version"],
+            &answer["chosen_labels"],
+            &answer["correct_labels"]
+        ),
+        (&json!(version), &json!(["B"]), &json!(["A"])),
+        "{answers}"
+    );
 }
 
 /// The rescoring has written the attempt and waits before it commits. A lock
@@ -834,7 +945,10 @@ async fn an_attempt_that_cannot_be_re_evaluated_is_skipped_and_the_rescoring_end
     );
     holding.release().await;
     let events = rescored(&reader, 1).await;
-    assert_eq!(events[0]["state"], json!({ "attempts_skipped": 1 }));
+    assert_eq!(
+        events[0]["state"],
+        json!({ "attempts_skipped": 1, "skipped": [unusable.id] })
+    );
     assert_eq!(
         (
             &result(&reader, &unusable).await["revision"],
@@ -925,7 +1039,10 @@ async fn an_external_score_the_replacement_does_not_allow_stays_and_the_rest_is_
         revise_item_of("I1", &high, &reader, "items/essay.xml", &essay_worth("5")).await;
     rescore_accepted(&high, &item, version).await;
     let events = rescored(&reader, 1).await;
-    assert_eq!(events[0]["state"], json!({ "attempts_skipped": 0 }));
+    assert_eq!(
+        events[0]["state"],
+        json!({ "attempts_skipped": 0, "skipped": [] })
+    );
     let left_out = json!({ "version": version, "reason": "score_out_of_range" });
     assert_eq!(read(&high).await, json!([8.0, left_out, 1.0]));
     assert_eq!(read(&low).await, json!([4.0, null, 1.0]));
@@ -1024,7 +1141,10 @@ async fn an_adaptive_item_of_several_attempts_keeps_its_score_and_the_rest_is_re
     .await;
     rescore_accepted(&several, &item, version).await;
     let events = rescored(&reader, 1).await;
-    assert_eq!(events[0]["state"], json!({ "attempts_skipped": 0 }));
+    assert_eq!(
+        events[0]["state"],
+        json!({ "attempts_skipped": 0, "skipped": [] })
+    );
     assert_eq!(
         scores(&several).await,
         json!([2, 0.5, 1, left_out, 1.0, null]),
@@ -1224,7 +1344,10 @@ async fn a_rescored_templated_item_keeps_what_its_candidate_was_shown() {
     let (item, version) = revise_item(&ended, &reader, "items/far.xml", &nearer).await;
     rescore_accepted(&ended, &item, version).await;
     let events = rescored(&reader, 2).await;
-    assert_eq!(events[0]["state"], json!({ "attempts_skipped": 0 }));
+    assert_eq!(
+        events[0]["state"],
+        json!({ "attempts_skipped": 0, "skipped": [] })
+    );
     let left_out = json!({ "version": 3, "reason": "other_values" });
     assert_eq!(
         read(&ended).await,
@@ -1331,7 +1454,10 @@ async fn a_step_repeated_after_a_lost_lease_revises_the_result_once() {
     holding.release().await;
 
     let events = rescored(&reader, 1).await;
-    assert_eq!(events[0]["state"], json!({ "attempts_skipped": 0 }));
+    assert_eq!(
+        events[0]["state"],
+        json!({ "attempts_skipped": 0, "skipped": [] })
+    );
     let revised = result(&reader, &first).await;
     assert_eq!(
         (&revised["revision"], &revised["test_outcomes"]["SCORE"]),

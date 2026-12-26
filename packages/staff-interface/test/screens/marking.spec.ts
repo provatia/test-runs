@@ -112,7 +112,6 @@ for (const { browserLocale, strings } of LANGUAGES) {
       page,
       baseURL,
     }) => {
-      test.setTimeout(180_000);
       const words = strings.marking;
       const { title } = await examinationToMark(baseURL ?? "");
       await signInAs(page, baseURL ?? "", await enrolledMember("marker"));

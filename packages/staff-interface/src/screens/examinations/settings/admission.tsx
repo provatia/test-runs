@@ -13,25 +13,23 @@ import { FileButton } from "../../../forms/file-button.tsx";
 import { useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { QuitPassword } from "../quit-password.tsx";
-import { type FieldsProps, Fixed, SettingsGroup } from "./group.tsx";
-import type { Settings } from "./settings.ts";
+import { type FieldsProps, SettingsGroup } from "./group.tsx";
 
 /**
- * Whether the examination is taken in Safe Exam Browser, which a draft
- * alone changes, and the Browser Exam Keys of the versions its candidates
- * run, which change until the close; once published, its Config Key and its
- * configuration, which staff open the browser with on each computer
- * (`specs/platform/safe-exam-browser`).
+ * Whether the examination is taken in Safe Exam Browser, unless that
+ * `isFixed`, and the Browser Exam Keys of the versions its candidates run;
+ * once published, its Config Key and its configuration, which staff open the
+ * browser with on each computer (`specs/platform/safe-exam-browser`).
  */
 export function SafeExamBrowserField({
   settings,
   rules,
   refusal,
   onChange,
-  isFixed = false,
+  isFixed,
   saved,
 }: FieldsProps & {
-  readonly isFixed?: boolean;
+  readonly isFixed: boolean;
   /**
    * The examination, once saved as taken in Safe Exam Browser, whose
    * configuration staff save, its Config Key once published, and whether
@@ -47,15 +45,7 @@ export function SafeExamBrowserField({
   const words = examinationsStrings.useStrings().examinations;
   return (
     <SettingsGroup title={words.safeExamBrowser}>
-      {isFixed ? (
-        <Fixed reason={words.publishedFixed}>
-          <p>
-            {settings.safeExamBrowser
-              ? words.safeExamBrowserOn
-              : words.safeExamBrowserOff}
-          </p>
-        </Fixed>
-      ) : (
+      {isFixed ? null : (
         <Checkbox
           label={words.inSafeExamBrowser}
           description={words.safeExamBrowserWarning}
@@ -113,28 +103,8 @@ const DEVICE_CHECKS: readonly DeviceCheck[] = [
   "sound_and_microphone",
 ];
 
-/** Who lets the candidates in, and what they check, as published. */
-function AdmissionFixed({
-  settings,
-}: {
-  readonly settings: Settings;
-}): ReactNode {
-  const words = examinationsStrings.useStrings().examinations;
-  return (
-    <Fixed reason={words.publishedFixed}>
-      <p>{words.admissionFixed(words.admissions[settings.admittedBy])}</p>
-      <p>
-        {settings.startCodeMinutes === ""
-          ? words.noStartCodeFixed
-          : words.startCodeFixed(Number(settings.startCodeMinutes))}
-      </p>
-      <p>{words.deviceCheckFixed(words.deviceChecks[settings.deviceCheck])}</p>
-    </Fixed>
-  );
-}
-
-/** The choice of who lets the candidates in, and of what they check. */
-function AdmissionChoices({
+/** Who lets the candidates in, with the start code, and what they check. */
+export function AdmissionFields({
   settings,
   rules,
   refusal,
@@ -142,7 +112,7 @@ function AdmissionChoices({
 }: FieldsProps): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   return (
-    <>
+    <SettingsGroup title={words.admissionGroup}>
       <RadioGroup<Admission>
         label={words.admission}
         options={ADMISSIONS.map((admission) => ({
@@ -177,27 +147,6 @@ function AdmissionChoices({
         onChange={(deviceCheck) => onChange({ ...settings, deviceCheck })}
         {...errorAt(refusal, rules, "/device_check")}
       />
-    </>
-  );
-}
-
-/**
- * Who lets the candidates in, with the start code, and what they check
- * before Start, which a draft alone changes; a published examination says
- * what each is and why it stays.
- */
-export function AdmissionField({
-  isFixed = false,
-  ...fields
-}: FieldsProps & { readonly isFixed?: boolean }): ReactNode {
-  const words = examinationsStrings.useStrings().examinations;
-  return (
-    <SettingsGroup title={words.admissionGroup}>
-      {isFixed ? (
-        <AdmissionFixed settings={fields.settings} />
-      ) : (
-        <AdmissionChoices {...fields} />
-      )}
     </SettingsGroup>
   );
 }

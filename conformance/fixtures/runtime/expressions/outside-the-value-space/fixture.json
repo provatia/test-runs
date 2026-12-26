@@ -1,0 +1,52 @@
+{
+  "title": "A result that its base type cannot hold is NULL: an integer that would be infinite or beyond 64 bits, a sum of floats beyond the floats, the square root of -1, and the logarithm of 0",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.37 Round Expression",
+      "quote": "The result is a value of base-type integer formed by rounding the value of the sub-expression."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.37 Round Expression",
+      "quote": "If the sub-expression is INF, then the result is INF."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.30 Power Expression",
+      "quote": "If the resulting value is outside the value set defined by float (not including positive and negative infinity) then the operator shall result in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.39 Math Operator Expression",
+      "quote": "If any of the sub-expressions falls outside the natural domain of the function called by qti-math-operator, e.g. log(0) or asin(2), then the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "8.25 MathOperatorNameEnum Vocabulary Description",
+      "quote": "If the argument is 0 or -0, the result is -INF."
+    }
+  ],
+  "interpretations": ["INT-033"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "ROUND_INFINITY": { "base": { "boolean": true } },
+            "TRUNCATE_INFINITY": { "base": { "boolean": true } },
+            "ROOT_OF_NEGATIVE": { "base": { "boolean": true } },
+            "SUM_TOO_LARGE": { "base": { "boolean": true } },
+            "SUM_OF_LARGE_INTEGERS": { "base": { "boolean": true } },
+            "LOG_OF_0": { "base": { "boolean": true } }
+          }
+        }
+      }
+    }
+  ]
+}

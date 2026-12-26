@@ -7,8 +7,7 @@
 import type { Examination, ExaminationInFull } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
-import { type Read, useOperation } from "../../api/operation.ts";
-import { RefusalNotice } from "../../api/refusal.tsx";
+import type { Operation, Read } from "../../api/operation.ts";
 import { Button, Notice } from "../../components/index.ts";
 import { useLanguage } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
@@ -32,18 +31,20 @@ function wholeMinute(instant: string): string {
 export function UnfitBreaksNotice({
   examination,
   read,
+  moving,
   changes,
   onLater,
 }: {
   readonly examination: ExaminationInFull;
   readonly read: Read;
+  /** Moves the end, and is held by the page, which this notice may leave. */
+  readonly moving: Operation;
   readonly changes: boolean;
   /** Is told once the examination ends later, with its end in words. */
   readonly onLater: (end: string) => void;
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   const language = useLanguage();
-  const moving = useOperation();
   const { id, ends_at: end, unfit_breaks: unfit } = examination;
   if (end === undefined || unfit?.entries === 0) {
     return null;
@@ -88,7 +89,6 @@ export function UnfitBreaksNotice({
         {said} {words.breaksFitBy(shown)}
       </p>
       {changes ? <Button onPress={move}>{words.endLater(shown)}</Button> : null}
-      <RefusalNotice refusal={moving.refusal} />
     </Notice>
   );
 }

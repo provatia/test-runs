@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
-    AttemptId, AttemptResult, Client, ContentDescription, QtiIdentifier, QtiValue, RequestError,
-    RevisionChange, RevisionReason,
+    AttemptId, AttemptResult, Client, ContentDescription, ItemId, QtiIdentifier, QtiValue,
+    RequestError, RevisionChange, RevisionReason,
 };
 use serde::Serialize;
 use serde::de::IgnoredAny;
@@ -14,6 +14,7 @@ use serde_json::Value;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
+use super::annulments::{self, AnnulledItem};
 use super::candidate::outcomes_for_candidates;
 use crate::cohort_scoring;
 use crate::kernel::REQUESTS_AT_ONCE;
@@ -69,26 +70,28 @@ pub(crate) struct Revision {
     /// Each other outcome candidates read whose value it changed; none of the
     /// first revision.
     changed: Vec<OutcomeChange>,
+    /// Each question annulled that the candidate has the points of since.
+    annulled: Vec<AnnulledItem>,
 }
 
-/// An outcome of the test whose value a revision changed.
+/// An outcome of the test before and after a change of a result.
 #[derive(Debug, PartialEq, Serialize, ToSchema)]
-struct OutcomeChange {
+pub(super) struct OutcomeChange {
     /// The outcome's identifier, such as `SCORE`.
-    identifier: String,
+    pub(super) identifier: String,
     /// What the test says it means, its `interpretation`, when it does.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    label: Option<String>,
+    pub(super) label: Option<String>,
     /// Its value before, in the JSON binding of QTI values; absent where it
     /// had none, or one that rested on a score still awaited.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = provatia_api::QtiValue, required = false, nullable = false)]
-    before: Option<Value>,
+    pub(super) before: Option<Value>,
     /// Its value after, as `before`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = provatia_api::QtiValue, required = false, nullable = false)]
-    after: Option<Value>,
+    pub(super) after: Option<Value>,
 }
 
 /// The values a result holds: none that rests on a score still awaited, which
@@ -109,26 +112,31 @@ pub(super) async fn read_earlier<Items>(
 }
 
 /// Every revision of `current`, a result of the test `described` describes,
-/// whose earlier ones are `earlier`, in order.
+/// whose earlier ones are `earlier`, in order, with those of `annulments`, the
+/// questions annulled in its examination, that each is the first to hold.
 pub(super) fn list<Items>(
     earlier: &[AttemptResult<IgnoredAny>],
     current: &AttemptResult<Items>,
     described: &ContentDescription,
+    annulments: &[AnnulledItem],
 ) -> Vec<Revision> {
     let read = outcomes_for_candidates(described);
     let mut before = Held::new();
+    let mut annulled: &[ItemId] = &[];
     let mut revisions = Vec::with_capacity(earlier.len() + 1);
     for result in earlier {
         let after = held(result);
-        revisions.push(revision(result, (&before, &after), &read, described));
+        revisions.push(Revision {
+            annulled: annulments::first_held(annulments, result, annulled),
+            ..revision(result, (&before, &after), &read, described)
+        });
         before = after;
+        annulled = &result.annulled_items;
     }
-    revisions.push(revision(
-        current,
-        (&before, &held(current)),
-        &read,
-        described,
-    ));
+    revisions.push(Revision {
+        annulled: annulments::first_held(annulments, current, annulled),
+        ..revision(current, (&before, &held(current)), &read, described)
+    });
     revisions
 }
 
@@ -165,6 +173,7 @@ fn revision<Items>(
         reason: None,
         given: Vec::new(),
         changed: Vec::new(),
+        annulled: Vec::new(),
     };
     match &result.change {
         None => return revision,

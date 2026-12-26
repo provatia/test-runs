@@ -6,11 +6,11 @@ import { expect, test } from "vitest";
 
 import { reviewOf } from "../../../samples/attempts.ts";
 import "../../../src/shell/later-components.ts";
-import { withoutModule } from "../../blocked-modules.ts";
+import { withoutFile } from "../../blocked-files.ts";
 import { placeInPage } from "../../placed-item.ts";
 
-test("a review whose code did not load is shown once the network is back", async () => {
-  const unblock = await withoutModule("/src/shell/review-content");
+test("a review whose code did not load is shown once its host asks for it again", async () => {
+  const unblock = await withoutFile("/src/shell/review-content");
   const review = document.createElement("provatia-review");
   review.review = reviewOf([]);
   placeInPage(review);
@@ -18,6 +18,6 @@ test("a review whose code did not load is shown once the network is back", async
   const shown = () => review.shadowRoot?.querySelector('[part="review"]');
   expect(shown()).toBeNull();
   await unblock();
-  window.dispatchEvent(new Event("online"));
+  review.loadAgain();
   await expect.poll(shown).not.toBeNull();
 });

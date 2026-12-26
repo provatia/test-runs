@@ -87,6 +87,18 @@ pub(super) fn awaiting_scores(content: &ItemContent, session: &ItemSession) -> V
         .collect()
 }
 
+/// The outcomes `content` declares whose value in `session` rests on a score
+/// still awaited or on processing that stopped, in the order declared.
+pub(super) fn unsettled_outcomes(content: &ItemContent, session: &ItemSession) -> Vec<Identifier> {
+    let unsettled = session.unsettled_outcomes(content);
+    let declared = content.item().outcome_declarations.iter();
+    declared
+        .map(|declaration| &declaration.identifier)
+        .filter(|outcome| unsettled.contains(outcome))
+        .cloned()
+        .collect()
+}
+
 /// The template variables of `session` of `item`, by identifier, each in
 /// the JSON binding of QTI values: the values template processing drew for
 /// the attempt, NULL for a variable the session does not hold.

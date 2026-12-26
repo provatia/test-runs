@@ -201,11 +201,11 @@ pub(crate) async fn import(
     Ok(([(CONTENT_TYPE, csv::MEDIA_TYPE)], links))
 }
 
-/// Creates for `actor` in the organisation `organization`, which `transaction` acts
-/// for, the staff members of `rows` it does not hold, adds the assignment of
-/// each row, and issues the invitations, to those not enrolled again when
-/// `new_links`; returns the file of the links on the staff interface at
-/// `public_url`.
+/// Creates for `actor` in the organisation `organization`, which
+/// `transaction` acts for, the staff members of `rows` it does not hold, adds
+/// the assignment of each row, and issues the invitations, to those not
+/// enrolled again when `new_links`; returns the file of the links on the
+/// staff interface at `public_url`.
 async fn apply(
     transaction: &mut PgConnection,
     organization: OrganizationId,
@@ -460,10 +460,11 @@ async fn load_each(
 ) -> Result<Vec<Found>, sqlx::Error> {
     let addresses: Vec<&str> = rows.iter().map(|row| row.email_address.as_str()).collect();
     let found: Vec<FoundRow> = sqlx::query_as(
-        "SELECT lower(given.address), member.staff_member_id, member.display_name, member.roles,
+        "SELECT given.address, member.staff_member_id, member.display_name, member.roles,
                 member.deactivated_at IS NOT NULL
-         FROM unnest($1::text[]) WITH ORDINALITY AS given (address, place)
-         LEFT JOIN staff_members AS member ON lower(member.email_address) = lower(given.address)
+         FROM (SELECT lower(address COLLATE pg_c_utf8) AS address, place
+               FROM unnest($1::text[]) WITH ORDINALITY AS named (address, place)) AS given
+         LEFT JOIN staff_members AS member ON member.email_address_searched = given.address
          ORDER BY given.place",
     )
     .bind(&addresses)

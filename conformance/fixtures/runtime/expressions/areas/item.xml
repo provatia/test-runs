@@ -51,7 +51,7 @@
   <qti-outcome-declaration identifier="ANYWHERE_SCORE" cardinality="single" base-type="float"/>
   <qti-outcome-declaration identifier="IN_CIRCLE" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="BESIDE_CIRCLE" cardinality="single" base-type="boolean"/>
-  <qti-outcome-declaration identifier="IN_RECTANGLE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="BESIDE_RECTANGLE" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="IN_TRIANGLE" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="LEFT_OF_TRIANGLE" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="IN_ELLIPSE" cardinality="single" base-type="boolean"/>
@@ -115,8 +115,8 @@
     <qti-set-outcome-value identifier="BESIDE_CIRCLE">
       <qti-inside shape="circle" coords="50,50,10"><qti-base-value base-type="point">58 58</qti-base-value></qti-inside>
     </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="IN_RECTANGLE">
-      <qti-inside shape="rect" coords="20,20,30,30"><qti-variable identifier="UPPER"/></qti-inside>
+    <qti-set-outcome-value identifier="BESIDE_RECTANGLE">
+      <qti-inside shape="rect" coords="3,45,48,60"><qti-variable identifier="UPPER"/></qti-inside>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="IN_TRIANGLE">
       <qti-inside shape="poly" coords="0,0,100,0,0,100"><qti-base-value base-type="point">20 60</qti-base-value></qti-inside>

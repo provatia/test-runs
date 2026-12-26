@@ -93,11 +93,15 @@ Every JSON response to a candidate SHALL carry the attempt's identifier, state, 
 - **THEN** the request returns with the next version and the same position and reason, and the item view states the item session `closed`
 
 ### Requirement: Reason after a wait for a stage
-The arrival of an adaptive section's stage, or its failing to arrive, SHALL leave the reason for the last change of position that of the start or the move that asked for the stage.
+The arrival of an adaptive section's stage, or its failing to arrive, SHALL leave the reason for the last change of position that of the start or the move that asked for the stage, also in an attempt that is suspended meanwhile.
 
 #### Scenario: Reason after a stage arrives
 - **WHEN** a candidate moves on from the last item of a stage, and the next stage arrives
 - **THEN** the response carries the position of the stage's first item with the reason that the candidate moved
+
+#### Scenario: Section ended during a suspension
+- **WHEN** a candidate moves on from the last item of an adaptive section, a client suspends the attempt, the CAT engine ends the section, and the client resumes the attempt
+- **THEN** the attempt goes on to what follows the section with the reason that the candidate moved
 
 ### Requirement: Attempt version
 The kernel SHALL increment an attempt's version with every change that ends a wait: a change of the state, of the position, or of the availability of the next item, the end of a timed unit, and a change of a time limit other than by the passage of time.
@@ -276,7 +280,7 @@ The kernel SHALL number the questions an attempt gives its candidate from 1, in 
 - **THEN** the item view gives the first item of the next part the number 3
 
 ### Requirement: Next item waits for an answer
-The kernel SHALL say where a move to the next item waits until the candidate has answered the current one: where the item may not be skipped, or where its responses are validated and an interaction declares a constraint that the absence of a response breaks, such as a `min-choices` above 0, or where the move ends the test part of a delivery whose end waits for every answer ("End that waits for every answer").
+The kernel SHALL say where a move to the next item waits until the candidate has answered the current one: where the item may not be skipped, or where its responses are validated and an interaction declares a constraint that the absence of a response breaks, such as a `min-choices` above 0, or, in a delivery whose end waits for every answer ("End that waits for every answer"), where the move ends the test part or, in a linear one, leaves the last item of a stage.
 
 #### Scenario: Item that may not be skipped
 - **WHEN** a candidate is at an item of a linear test part with individual submission whose `allow-skipping` is false, and then at one whose `allow-skipping` is true
@@ -293,6 +297,10 @@ The kernel SHALL say where a move to the next item waits until the candidate has
 #### Scenario: Last item of a part whose end waits
 - **WHEN** a candidate in a delivery whose `end_waits_for_answers` is true is at the second of the three items of a linear test, and then at the third
 - **THEN** the kernel says of the third alone that the next item waits for a response
+
+#### Scenario: Last item of a stage
+- **WHEN** a candidate in such a delivery is at the first of the two items of a stage of an adaptive section in a linear test part, and then at the second
+- **THEN** the kernel says of the second alone that the next item waits for a response
 
 ### Requirement: End of a part and of the test
 The kernel SHALL offer the end of the test part only where another part follows, and there also while a minimum time holds it back, which its refusal states, and SHALL say whether the next move ends the test because no item is left.
@@ -700,7 +708,7 @@ Where the delivery's `end_waits_for_answers` is true, the kernel SHALL name, of 
 - **THEN** the item view names no item as closed without an answer
 
 ### Requirement: End that waits for every answer
-Where the delivery's `end_waits_for_answers` is true (`specs/kernel/deliveries`), the item view SHALL say so, and the kernel SHALL refuse a candidate's end of the test or of a test part, by a move to the next item included, while an item they can still answer, of those they may move to directly and the one they are at, stands for a question and holds an interaction and no response they gave, with 409 and `items_unanswered`, naming the numbers of their questions, leaving the attempt as it was.
+Where the delivery's `end_waits_for_answers` is true, the item view SHALL say so, and the kernel SHALL refuse with 409 and `items_unanswered`, naming the questions, a candidate's end of the test or a test part, also by a move to the next item, and a move past a linear part's stage, while the item they are at, or one they may move to directly, takes an answer still, stands for a question, and holds an interaction and no response they gave, and the end of the test while questions lie ahead.
 
 #### Scenario: End with an item unanswered
 - **WHEN** a candidate in a delivery whose `end_waits_for_answers` is true has answered 9 of the 10 items of a nonlinear test part, all but the fourth, and ends the test
@@ -725,6 +733,26 @@ Where the delivery's `end_waits_for_answers` is true (`specs/kernel/deliveries`)
 #### Scenario: Last item of a linear part unanswered
 - **WHEN** a candidate in such a delivery passes over the second of the three items of a linear test, and at the third, unanswered, moves to the next item, which ends the test, and then answers it and moves again
 - **THEN** the kernel refuses the first move with 409 and the code `items_unanswered`, naming the item 3 alone, with nothing submitted, and completes the attempt with the second
+
+#### Scenario: End of the test with questions still to come
+- **WHEN** candidates in such deliveries end the test, one at the first of the three questions of a linear test, which is answered, and one in the first of two test parts, whose questions all are
+- **THEN** the item view offers neither of them the end of the test, and the kernel refuses both with 409 and the code `items_unanswered`, naming no question, and leaves each attempt in progress at the same position
+
+#### Scenario: Rule that passes over the questions still to come
+- **WHEN** candidates in such deliveries have answered the first of the three questions of a linear test, and move on, one where its branch rule leads out of the test, and one where the pre-conditions of the other two are false
+- **THEN** the kernel completes both attempts
+
+#### Scenario: Page of instructions after the last question
+- **WHEN** a candidate in such a delivery has answered the last question of a linear test, which a page of instructions follows, and ends the test
+- **THEN** the item view offers the end of the test, and the kernel completes the attempt
+
+#### Scenario: Last item of a stage unanswered
+- **WHEN** a candidate in such a delivery moves on from the last item of a stage of an adaptive section, unanswered, in a linear test, and then answers it and moves again, and the CAT engine ends the section
+- **THEN** the kernel refuses the first move with 409 and the code `items_unanswered`, naming the item alone, and completes the attempt after the second
+
+#### Scenario: End of a test part before the next opens
+- **WHEN** a candidate in such a delivery ends its first test part with the second of its two items unanswered, two hours before the second part opens, and then answers it and ends the part again
+- **THEN** the kernel refuses the first end with 409 and the code `items_unanswered`, naming the item 2, and the attempt awaits the opening of the second part after the second
 
 #### Scenario: Item without an interaction
 - **WHEN** a candidate in such a delivery has answered the 10 items of a test part that also holds a page of instructions, and ends the test
@@ -821,7 +849,7 @@ The kernel SHALL refuse every save and submission of an item whose answer was ma
 - **THEN** the kernel accepts the move, and the item's response is still `C2`
 
 ### Requirement: Test part awaiting its opening
-In a delivery with a `part_schedule` (`specs/kernel/deliveries` "Schedule of test parts"), an attempt SHALL enter no test part before its `opens_at`: until then, every response to the candidate SHALL say that the attempt awaits the opening of that part, with its title and its `opens_at`, the kernel SHALL give no item of it, and a waiting request SHALL return as the part opens, with the attempt at the part's first item.
+In a delivery with a `part_schedule` (`specs/kernel/deliveries` "Schedule of test parts"), an attempt SHALL enter no test part before its `opens_at`: until then, every response to the candidate SHALL say that the attempt awaits the opening of that part, with its title and its `opens_at`, the kernel SHALL give no item of it, and a waiting request SHALL return as the part opens, with the attempt at the part's first item and the opening as the reason for its position.
 
 #### Scenario: Part ended before the next opens
 - **WHEN** a candidate ends the part `math`, scheduled from 01:30:00Z to 02:25:00Z, at 02:10:00Z, and the part `english` opens at 02:25:00Z
@@ -831,12 +859,20 @@ In a delivery with a `part_schedule` (`specs/kernel/deliveries` "Schedule of tes
 - **WHEN** a candidate starts an attempt of that delivery at 01:20:00Z
 - **THEN** the kernel says that the attempt awaits the opening of `math` at 01:30:00Z
 
+#### Scenario: Part opened during a suspension
+- **WHEN** an attempt that awaits `english` is suspended at 02:20:00Z and resumed at 02:30:00Z, `english` having opened at 02:25:00Z
+- **THEN** the attempt is at the first item of `english`, with the opening as the reason for its position
+
 ### Requirement: Test part ended at its close
 In a delivery with a `part_schedule`, the kernel SHALL end each test part at its close for every attempt in it, connected or not, or awaiting a stage, keeping the responses recorded before; the attempt then goes on to the next part, awaits its opening, or is completed after the last. A part SHALL close at its `closes_at`, later only as "Test part closed later for additional time" and "Test part closed later for lost or granted time" state, and nothing SHALL move a delivery's `ends_at`.
 
 #### Scenario: Candidate disconnected at the close
 - **WHEN** a candidate whose browser is disconnected has saved 20 responses in `math`, and `math` closes at 02:25:00Z
 - **THEN** by 02:25:10Z `math` is ended with its 20 responses, and the attempt is at the first item of `english`
+
+#### Scenario: Part opened and closed unnoticed
+- **WHEN** an attempt awaits `english`, scheduled from 02:25:00Z to 02:55:00Z, and the kernel comes to it again only at 03:00:00Z
+- **THEN** the attempt is completed, with the position change `time_limit_elapsed`
 
 ### Requirement: Test part closed later for lost or granted time
 In a delivery with a `part_schedule`, a test part SHALL close for an attempt later by each second the attempt was suspended while in the part, and by each second granted to the test or to that part while the attempt was in it (`specs/kernel/attempts` "Granting time"), so that a suspension and a grant keep the candidate's time as they do in a test without a schedule.
@@ -850,7 +886,7 @@ In a delivery with a `part_schedule`, a test part SHALL close for an attempt lat
 - **THEN** the remaining times carry `math` with 900 seconds, and `math` ends for the attempt at 02:35:00Z
 
 ### Requirement: Test part closed later for additional time
-In a delivery with a `part_schedule`, a test part SHALL close for an attempt later than its `closes_at` by the attempt's additional time for the part, as WCAG 2.2 success criterion 2.2.1 asks, and by as long as the attempt stayed in earlier parts after their `closes_at`. That additional time SHALL be the seconds the start names for the part (`specs/kernel/accommodations` "Additional time for each timed unit"), or else the PNP document's, applied to the part's scheduled time.
+In a delivery with a `part_schedule`, a test part SHALL close for an attempt later than its `closes_at` by the attempt's additional time for the part, as WCAG 2.2 success criterion 2.2.1 asks, and by as long as the attempt stayed in the part before after this one's `opens_at`. That additional time SHALL be the seconds the start names for the part (`specs/kernel/accommodations` "Additional time for each timed unit"), or else the PNP document's, applied to the part's scheduled time.
 
 #### Scenario: Additional testing time
 - **WHEN** a candidate whose PNP document gives a time multiplier of 1.5 is in `math`, scheduled from 01:30:00Z to 02:25:00Z, at 02:24:00Z

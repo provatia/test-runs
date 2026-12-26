@@ -30,7 +30,11 @@ import {
 } from "../../steps/simulation.ts";
 import { admissionRuns, identityRuns } from "../steps/delivery.ts";
 import { reportRuns, resultLaterRun, scoresReadRun } from "../steps/results.ts";
-import { timeLeftRun } from "../steps/question-screen.ts";
+import {
+  timeLeftRun,
+  volumeRun,
+  wordCountRun,
+} from "../steps/question-screen.ts";
 import { Runs } from "../steps/runs.ts";
 
 /** The number of the last question of Listening. */
@@ -132,7 +136,7 @@ export async function takeIelts(
     await open(candidate, [1, 10], LISTENING);
     await expect(candidate.getByRole("textbox")).toHaveCount(10);
     await candidate
-      .getByRole("textbox", { name: "Soal nomor 1", exact: true })
+      .getByRole("textbox", { name: "Rumpang 1", exact: true })
       .fill("8");
     await expectSaved(candidate);
     await open(candidate, 11, LISTENING);
@@ -166,15 +170,9 @@ export async function takeIelts(
     ).toMatchObject({ paused: true });
   });
   await open(candidate, 13, LISTENING);
-  await runs.run("volume", async () => {
-    await expect(
-      candidate.getByRole("slider", { name: /^Volume/ }),
-    ).toBeVisible();
-  });
+  await volumeRun(runs, candidate);
   await runs.run("flag a question", async () => {
-    const flag = candidate
-      .getByRole("checkbox", { name: "Flag" })
-      .or(candidate.getByRole("button", { name: "Flag" }));
+    const flag = candidate.getByRole("button", { name: "Flag" });
     const flagged = candidate.getByRole("button", {
       name: /^Question 13, .*\bflagged\b/,
     });
@@ -201,13 +199,13 @@ export async function takeIelts(
   });
   // The note stays while the candidate moves to another question and back.
   await runs.run("highlight and note", async () => {
-    await candidate.getByText(/^Soal nomor 13\b/).click({ clickCount: 3 });
+    await candidate.getByText("Pilih satu jawaban.").click({ clickCount: 3 });
     await candidate
       .getByRole("button", { name: "Highlight", exact: true })
       .click();
     await candidate.getByRole("button", { name: "Notes", exact: true }).click();
     await candidate
-      .getByRole("button", { name: /^Highlight “Soal nomor 13/ })
+      .getByRole("button", { name: /^Highlight “Pilih satu jawaban/ })
       .click();
     await candidate
       .getByRole("textbox", { name: "Note" })
@@ -217,7 +215,7 @@ export async function takeIelts(
     await open(candidate, 13, LISTENING);
     await candidate
       .getByRole("button", {
-        name: /^Highlight “Soal nomor 13.*”, with a note$/,
+        name: /^Highlight “Pilih satu jawaban.*”, with a note$/,
       })
       .click();
     await expect(candidate.getByRole("textbox", { name: "Note" })).toHaveValue(
@@ -244,10 +242,7 @@ export async function takeIelts(
 
   // Writing, the two tasks, numbered on from the Reading taken alone.
   await expectPlace(candidate, WRITING - 1, WRITING);
-  await runs.run("word count", async () => {
-    await candidate.getByRole("textbox").fill("Mars has  two moons");
-    await expect(candidate.getByText(/\b4 words\b/).first()).toBeVisible();
-  });
+  await wordCountRun(runs, candidate);
   await candidate.getByRole("textbox").fill("Grafik itu menunjukkan dua hal.");
   await expectSaved(candidate);
   await open(candidate, WRITING, WRITING);
@@ -261,7 +256,6 @@ export async function takeIelts(
     await endPartOrTest(candidate);
   }
   await expectPage(candidate, "Done. All your answers are saved.");
-  await resultLaterRun(runs, candidate);
   runs.write();
 
   // Two markers give each task band 6: Writing (6 + 2 × 6) / 3 is 6, and
@@ -275,6 +269,7 @@ export async function takeIelts(
   await markEachQuestion(firstMarker, title, tasks, 6);
   await markEachQuestion(secondMarker, title, tasks, 6);
   await closeExamination(administrator, id);
+  await resultLaterRun(runs, candidate, codeOf(ani));
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
     await expectResult(candidate, codeOf(ani), "2.5 of 9");

@@ -5,6 +5,7 @@ import { INDONESIAN as WORDS } from "../../../../../src/locales/examinations/ind
 import { INDONESIAN as LIST } from "../../../../../src/locales/list-entry/indonesian.ts";
 import { resultsWorkbook } from "../../../../../src/screens/examinations/results/workbook.ts";
 import { readWorkbook } from "../../../../../src/spreadsheets/workbook.ts";
+import { localTimeZone } from "../../../../../src/time/time-zone.ts";
 
 /** The rows of the workbook of `exported`, as a spreadsheet's text. */
 async function rowsOf(...exported: readonly string[]) {
@@ -40,10 +41,10 @@ test("names the columns and the states for people, and keeps a number with its z
       "Percobaan",
       "Dokumen",
       "Status",
-      "Mulai",
-      "Selesai",
-      "Dirilis",
-      "Ditarik",
+      `Mulai (${localTimeZone()})`,
+      `Selesai (${localTimeZone()})`,
+      `Dirilis (${localTimeZone()})`,
+      "Dikeluarkan",
       "Dihentikan karena pelanggaran",
       "Peringkat",
       "Nilai akhir",

@@ -1,14 +1,15 @@
-//! The control characters of text a request gives: refused in every name,
+//! The text a request gives: its control characters, refused in every name,
 //! title, reference, comment, and filter before the database, which stores
-//! no U+0000, is asked.
+//! no U+0000, is asked; and its letters, compared without regard to case.
 
 use provatia_platform::access::Role;
 use provatia_platform::id::ExaminationId;
-use reqwest::StatusCode;
+use reqwest::header::CONTENT_TYPE;
+use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::instance::{Answer, Instance, PASSWORD};
-use crate::support::{KERNEL, published_entries, signed_in};
+use crate::instance::{Answer, Instance, PASSWORD, PlatformDatabase, SendChecked};
+use crate::support::{KERNEL, move_codes_back, published_entries, signed_in};
 
 /// Asserts that `answer` refuses `field` alone as invalid.
 fn assert_refused(answer: &Answer, field: &str) {
@@ -100,11 +101,14 @@ async fn a_null_character_in_a_filter_is_refused_naming_the_parameter() {
     let examination = format!("/v1/examinations/{}", ExaminationId::generate());
     for (path, parameter) in [
         ("/v1/candidate-records", "starts_with"),
+        ("/v1/staff-members", "starts_with"),
         ("/v1/audit-records", "action"),
         ("/v1/audit-records", "resource"),
         ("/v1/content", "title"),
         ("/v1/tests", "title"),
         (&format!("{examination}/observation"), "starts_with"),
+        (&format!("{examination}/observation/counts"), "room"),
+        (&format!("{examination}/report"), "room"),
         (&format!("{examination}/results"), "starts_with"),
     ] {
         let refused = instance
@@ -144,4 +148,55 @@ async fn a_sign_in_with_a_control_character_in_the_email_address_is_not_accepted
 
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(refused.json::<Value>()["code"], "sign_in_failed");
+}
+
+/// platform/api-conventions#Capital letters outside ASCII
+#[tokio::test]
+async fn letters_outside_ascii_are_compared_without_regard_to_case_in_a_database_of_any_locale() {
+    let instance = Instance::on(PlatformDatabase::create_in_locale_c().await, KERNEL).await;
+    let organization = instance.database.store_organization("Northfield").await;
+    let (address, in_capitals) = ("ren\u{e9}e@example.org", "REN\u{c9}E@EXAMPLE.ORG");
+    let roles = [Role::Administrator, Role::Invigilator];
+    let link = instance.invite(organization, address, &roles).await;
+    let enrolled = instance.enroll(&link, address).await;
+    let session = &enrolled.session;
+
+    let again = json!({
+        "email_address": in_capitals,
+        "display_name": "Zo\u{eb} Martin",
+        "roles": ["marker"],
+    });
+    let refused = instance.post("/v1/staff-members", session, &again).await;
+    assert_eq!(refused.status(), StatusCode::CONFLICT, "{}", refused.text());
+    move_codes_back(&instance, address).await;
+    let signed_in = instance
+        .sign_in(in_capitals, PASSWORD, &enrolled.code(0))
+        .await;
+    assert_eq!(signed_in.status(), StatusCode::NO_CONTENT);
+    let imported = instance
+        .with_session(Method::POST, "/v1/staff-members/import", session)
+        .header(CONTENT_TYPE, "text/csv")
+        .body(format!(
+            "name,email_address,roles,examination,room\r\n\
+             Rina Halim,{in_capitals},administrator;invigilator,,\r\n"
+        ))
+        .send_checked()
+        .await;
+    assert_eq!(imported.status(), StatusCode::OK, "{}", imported.text());
+    assert_eq!(imported.text().lines().count(), 1, "nobody is new");
+    let record = json!({ "name": "\u{c9}lodie Martin", "reference": "g\u{e9}-1" });
+    let created = instance
+        .post("/v1/candidate-records", session, &record)
+        .await;
+    assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
+
+    for path in [
+        "/v1/staff-members?starts_with=REN\u{c9}E",
+        "/v1/candidate-records?starts_with=\u{e9}lodie",
+        "/v1/candidate-records?starts_with=G\u{c9}",
+    ] {
+        let listed: Value = instance.get(path, session).await.json();
+        let found = listed["data"].as_array().map(Vec::len);
+        assert_eq!(found, Some(1), "{path}: {listed}");
+    }
 }

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use provatia_qti::{AssessmentStimulus, DocumentError, Identifier, Language};
+use provatia_qti::{AssessmentStimulus, Identifier, Language};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -75,12 +75,6 @@ impl Passage {
     /// The document of the stimulus `identifier` of the passage.
     #[must_use]
     pub fn document(&self, identifier: &Identifier) -> String {
-        self.written(identifier).0
-    }
-
-    /// The document of the stimulus `identifier` of the passage, and what is
-    /// not valid of it.
-    fn written(&self, identifier: &Identifier) -> (String, Option<DocumentError>) {
         tree::written(&self.stimulus(identifier), |document| {
             AssessmentStimulus::read(document).map(|stimulus| stimulus.to_xml())
         })
@@ -122,8 +116,8 @@ impl Passage {
         let stimulus = AssessmentStimulus::read(document).map_err(|error| vec![error.into()])?;
         let held = Element::parse(&stimulus.to_xml()).map_err(|error| vec![error.into()])?;
         let passage = Self::of(&held)?;
-        let written = passage.written(&stimulus.identifier);
-        tree::unless_lost(passage, &held, written)
+        let written = passage.document(&stimulus.identifier);
+        tree::unless_lost(passage, &held, &written)
     }
 
     /// The passage that `stimulus` holds, as far as one states it.

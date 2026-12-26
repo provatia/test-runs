@@ -660,7 +660,7 @@ mod tests {
     fn every_choice_used_too_little_and_every_gap_left_unfilled_is_a_violation() {
         let constraints = constraints_of_body(
             r#"cardinality="multiple" base-type="directedPair""#,
-            r#"<qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0" min-associations="3">
+            r#"<qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0" min-associations="2">
                  <qti-gap-text identifier="Mars" match-max="0" match-min="1">Mars</qti-gap-text>
                  <qti-gap-text identifier="Venus" match-max="0" match-min="1">Venus</qti-gap-text>
                  <p><qti-gap identifier="First" required="true"/> and <qti-gap identifier="Second" required="true"/></p>
@@ -669,7 +669,7 @@ mod tests {
         assert_eq!(
             checked(&constraints, &VariableValue::Null),
             [
-                Violation::TooFewPairs(3),
+                Violation::TooFewPairs(2),
                 Violation::ChoiceUnderused {
                     choice: Identifier::from_static("Mars"),
                     required: 1,

@@ -30,6 +30,8 @@ impl IntoResponses for KernelProblems {
 
 /// No assignment covers the entry the path names.
 pub(crate) const ENTRY_NOT_ASSIGNED: &str = "no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`";
+/// No assignment covers the entry, or the room it is given.
+pub(crate) const ENTRY_OR_ROOM_NOT_ASSIGNED: &str = "no assignment of the staff member covers the entry, in an examination with rooms, or the room that the request gives an entry without one: `not_assigned`";
 /// No assignment covers an entry of the examination the path names.
 pub(crate) const EXAMINATION_NOT_ASSIGNED: &str = "no assignment of the staff member covers one of its entries, in an examination with rooms: `not_assigned`";
 /// The assignments do not cover the whole examination the path names.

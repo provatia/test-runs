@@ -1,70 +1,102 @@
 /**
- * What the publication of a draft fixes for good
- * (`docs/platform-api/examinations.md` "Changing an examination"), each
- * setting with its value, for a last look before Publish.
+ * The settings of an examination that no longer change, each with its value:
+ * those that its publication fixes (`docs/platform-api/examinations.md`
+ * "Changing an examination"), named before it for a last look, and beside the
+ * fields of the others from then on, with those that its close fixes.
  */
 import type { ExaminationInFull } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
-import { useStrings } from "../../../locales/localization.tsx";
+import { saidSupports } from "../../../forms/access-needs/needs.ts";
+import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import {
+  accessNeedsStrings,
   type ExaminationsStrings,
   examinationsStrings,
 } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
+import { shownTime, shownWindow } from "../../../time/shown.ts";
 import { NEW_SETTINGS, type Settings, settingsOf } from "./settings.ts";
+import type { OutlinedPart } from "./times.tsx";
 
-/** `label` with its `value`, as one line of the list. */
+/** What is said of a setting, or that nothing is. */
+type Said = string | false;
+
+/** `label` with its `value`, as one line of a list. */
 function line(label: string, value: string): string {
   return `${label}: ${value}`;
 }
 
-/** What candidates see of their results, and when, of `settings`. */
-function resultLines(
-  { reads, released, solutions, mayCancel, scoreBoard }: Settings,
-  words: ExaminationsStrings["examinations"],
-): readonly (string | false)[] {
-  return [
-    reads !== "nothing" && line(words.released, words.releasedWhen[released]),
-    reads === "score_responses_and_solutions" &&
-      line(words.solutionsShown, words.solutionsWhen[solutions]),
-    reads !== "nothing" && mayCancel && words.cancelling.offered,
-    scoreBoard && words.boardOn,
-  ];
-}
-
-/** Who marks the responses of `settings`, and how two marks make one. */
-function markingLines(
-  { marking: { markers, tolerance, resolution } }: Settings,
-  words: ExaminationsStrings["examinations"],
-): readonly (string | false)[] {
-  return markers === 1
-    ? [line(words.markers, words.oneMarker)]
-    : [
-        line(words.markers, words.twoMarkers),
-        line(words.tolerance, tolerance),
-        resolution !== "" &&
-          line(words.resolution, words.resolutions[resolution]),
-      ];
-}
-
-/** How candidates come in and answer, of `settings`, where it is unusual. */
-function unusualLines(
+/**
+ * What `settings` hold that a publication fixes, but for the test and the score
+ * board: what is as usual only where `isWhole`.
+ */
+function fixedByPublication(
   settings: Settings,
   words: ExaminationsStrings["examinations"],
-): readonly (string | false)[] {
-  const { breakMinutes, deviceCheck, startCodeMinutes } = settings;
+  isWhole = false,
+): readonly Said[] {
+  const { breakMinutes, deviceCheck, reads, startCodeMinutes } = settings;
+  const { markers, tolerance, resolution } = settings.marking;
+  const isRead = reads !== "nothing";
+  const either = (isUnusual: boolean, unusual: string, usual: string) =>
+    isUnusual ? unusual : isWhole && usual;
   return [
-    settings.safeExamBrowser && words.safeExamBrowserOn,
-    startCodeMinutes !== "" && words.startCodeFixed(Number(startCodeMinutes)),
-    deviceCheck !== "none" &&
+    line(words.attemptLimit, settings.attemptLimit),
+    line(words.admission, words.admissions[settings.admittedBy]),
+    isRead && line(words.released, words.releasedWhen[settings.released]),
+    reads === "score_responses_and_solutions" &&
+      line(words.solutionsShown, words.solutionsWhen[settings.solutions]),
+    isRead &&
+      either(
+        settings.mayCancel,
+        words.cancelling.offered,
+        words.cancelling.notOffered,
+      ),
+    line(words.markers, markers === 1 ? words.oneMarker : words.twoMarkers),
+    markers > 1 && line(words.tolerance, tolerance),
+    resolution !== "" && line(words.resolution, words.resolutions[resolution]),
+    either(
+      settings.safeExamBrowser,
+      words.safeExamBrowserOn,
+      words.safeExamBrowserOff,
+    ),
+    either(
+      startCodeMinutes !== "",
+      words.startCodeFixed(Number(startCodeMinutes)),
+      words.noStartCodeFixed,
+    ),
+    (isWhole || deviceCheck !== "none") &&
       line(words.deviceCheck, words.deviceChecks[deviceCheck]),
-    settings.endWaits && words.endWaitsFixed,
+    either(settings.endWaits, words.endWaitsFixed, words.endFreeFixed),
     settings.finalWhenChosen && words.finalWhenChosenFixed,
-    settings.warningMinutes !== NEW_SETTINGS.warningMinutes &&
+    (isWhole || settings.warningMinutes !== NEW_SETTINGS.warningMinutes) &&
       words.warningMinutesFixed(Number(settings.warningMinutes)),
-    breakMinutes !== "" && line(words.breakMinutes, breakMinutes),
+    either(
+      breakMinutes !== "",
+      words.breaksLimited(breakMinutes),
+      words.breaksUnlimited,
+    ),
   ];
+}
+
+/** The list of what is `said`. */
+function Values({
+  label,
+  said,
+}: {
+  readonly label: string;
+  readonly said: readonly Said[];
+}): ReactNode {
+  return (
+    <ul className="staff-values" aria-label={label}>
+      {said
+        .filter((each) => each !== false)
+        .map((each) => (
+          <li key={each}>{each}</li>
+        ))}
+    </ul>
+  );
 }
 
 /** The settings of the draft `examination` that its publication fixes. */
@@ -76,30 +108,25 @@ export function FixedByPublication({
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
   const settings = settingsOf(examination);
+  const { version, scoreBoard } = settings;
   const { test_title: title } = examination;
-  const { version, attemptLimit, admittedBy } = settings;
-  const lines = [
-    title !== undefined &&
-      line(
-        words.test,
-        version === 1
-          ? title
-          : `${title}, ${strings.content.versionNumber(version)}`,
-      ),
-    line(words.attemptLimit, attemptLimit),
-    line(words.admission, words.admissions[admittedBy]),
-    ...resultLines(settings, words),
-    ...markingLines(settings, words),
-    ...unusualLines(settings, words),
-  ].filter((each) => each !== false);
   return (
     <>
       <p>{words.fixedByPublication}</p>
-      <ul className="staff-values" aria-label={words.fixedByPublication}>
-        {lines.map((each) => (
-          <li key={each}>{each}</li>
-        ))}
-      </ul>
+      <Values
+        label={words.fixedByPublication}
+        said={[
+          title !== undefined &&
+            line(
+              words.test,
+              version === 1
+                ? title
+                : `${title}, ${strings.content.versionNumber(version)}`,
+            ),
+          ...fixedByPublication(settings, words),
+          scoreBoard && words.boardOn,
+        ]}
+      />
       <p>
         {words.usualOtherwise}{" "}
         <Link to={`/examinations/${examination.id}/settings`}>
@@ -107,5 +134,64 @@ export function FixedByPublication({
         </Link>
       </p>
     </>
+  );
+}
+
+/**
+ * The settings of `examination`, whose test has `parts`, that no longer change
+ * once it is published, and once it is closed.
+ */
+export function FixedSettings({
+  examination,
+  parts,
+}: {
+  readonly examination: ExaminationInFull;
+  readonly parts: readonly OutlinedPart[];
+}): ReactNode {
+  const words = examinationsStrings.useStrings().examinations;
+  const needs = accessNeedsStrings.useStrings();
+  const language = useLanguage();
+  const { state, ends_at: end, offered_needs: offered } = examination;
+  if (state === "draft") {
+    return null;
+  }
+  const { part_schedule: schedule, browser_exam_keys: keys } = examination;
+  const titleOf = (part: string) =>
+    parts.find(({ identifier }) => identifier === part)?.title ?? part;
+  const label = words.fixedSince[state];
+  return (
+    <section className="staff-section">
+      <h2>{label}</h2>
+      <Values
+        label={label}
+        said={[
+          ...(state === "published"
+            ? []
+            : [
+                line(words.opensAt, shownTime(examination.opens_at, language)),
+                line(
+                  words.closesAt,
+                  shownTime(examination.closes_at, language),
+                ),
+                end !== undefined &&
+                  line(words.endsAt, shownTime(end, language)),
+                ...(schedule ?? []).map((part) =>
+                  line(
+                    titleOf(part.test_part),
+                    shownWindow(part.opens_at, part.closes_at, language),
+                  ),
+                ),
+                offered.length === 0
+                  ? words.noSupportsFixed
+                  : words.supportsFixed(saidSupports(offered, needs, language)),
+                keys !== undefined &&
+                  line(words.browserExamKeys, keys.join(", ")),
+              ]),
+          ...fixedByPublication(settingsOf(examination), words, true),
+          // One that is on may still be turned off, by its own box.
+          !examination.score_board && words.boardOff,
+        ]}
+      />
+    </section>
   );
 }

@@ -1,9 +1,15 @@
 # Proper names that doc comments write as prose, added to Clippy's defaults.
 doc-valid-idents = ["AccessForAll", "MathML", "OpenAPI", "OpenID", "UUIDv7", "XInclude", "XPointer", ".."]
 
-# Asked of the sources of the three services, `disallowed_methods`: a task
+# Asked of the sources of the three services, `disallowed_methods`. A task
 # loses the count of its request's connections, the bound on a silent
 # database with it, and the request's trace.
 [[disallowed-methods]]
 path = "tokio::spawn"
 reason = "`provatia_service::Background` starts what goes on beside the requests, and `provatia_service::transactions::uninterrupted` what goes on without the one that began it"
+
+# The computers of two instances keep different time, and what one times by its
+# own the other ends early or late.
+[[disallowed-methods]]
+path = "time::OffsetDateTime::now_utc"
+reason = "PostgreSQL's `now()` is the time every instance shares; `docs/installing.md#clocks` lists what goes by the computer's"

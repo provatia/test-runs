@@ -14,6 +14,7 @@ import {
   hasOtherRules,
   needsAnswers,
   type Rules,
+  scoresShownBy,
   takesSingleAnswers,
   USUAL_RULES,
 } from "./draft.ts";
@@ -68,8 +69,8 @@ export function saidOfTest(
     [
       said.navigations[draft.navigation],
       said.scoreScales[draft.scale],
-      said.scoresOf[draft.scoresShown],
       passScore.trim() === "" ? "" : said.passScore(passScore.trim()),
+      said.scoresOf[scoresShownBy(draft)],
       takesSingleAnswers(draft) ? said.explained : "",
       leastTime.trim() === ""
         ? ""

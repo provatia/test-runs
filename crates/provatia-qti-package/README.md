@@ -62,9 +62,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `Manifest`, `Resource`, `ResourceMetadata`, `QtiMetadata` | The manifest: the package's metadata, and the files, the dependencies, the variants, and the metadata of each resource, of which QTI metadata is read into fields and the rest, such as LOM, kept as written |
 | `Limits`, `reading_bytes`, `Manifest::reading_bytes` | How far a package may expand and what its documents may take of memory, and what a document or a manifest read outside a package takes |
 | `PackageError`, `PackageFailure` | Why a package is rejected: its first problems, each naming the file it is in, and the count of the rest |
-| `included_files`, `resolve_inclusions`, `ModuleResolution`, `require_asset_files` | For a document kept outside a package: the files its inclusions name, the document with them replaced, the files its modules are loaded from, and whether an asset of it is a URL of another host, each as reading a package finds it |
+| `included_files`, `resolve_inclusions`, `ModuleResolution` | For a document kept outside a package: the files its inclusions name, the document with them replaced, and the files its modules are loaded from, each as reading a package finds it |
 | `name_moved_documents`, `names_other_files` | For a test or a section document that is written where its neighbours stand elsewhere: its text with each reference to an item or a section that moved, and whether it names any other file |
-| `package_path`, `resolve_href` | A package path, and the resolution of a reference against one |
+| `package_path`, `PackagePath::resolve`, `resolve_href` | A package path, and the resolution of a reference against one, or against the text of one, which is normalised each time |
 
 ## How it works
 
@@ -91,7 +91,7 @@ Reading resolves these references, and rejects a package in which one resolves t
 | `href` of a stimulus reference | An item | A stimulus of the package | The item |
 | An asset reference, such as an image, a stylesheet, or each image candidate of a `srcset` | An item, a stimulus, a test, or a section document | A file of the package, never an absolute URL, so that the content holds every asset it loads | The document, or the fragment that holds it, as XInclude 1.0 resolves included content (section 4.5.5), through the `xml:base` of the elements that hold it |
 | `template-location`, when `template` names none of the standard templates of interpretation INT-001 | An item | A response processing template of the package, read as interpretation INT-027 states | The item |
-| A URL of another host that a stylesheet names, by `@import`, `url()`, or a string | A file whose name ends in `.css` | Nothing: it rejects the package. What the stylesheet names in the package is not looked for | None |
+| A URL of another host that a stylesheet names, by `@import`, `url()`, or a string, and a part of an image that its filter, mask, or shape names, as in `halo.svg#soft` | A file whose name ends in `.css` | Nothing: it rejects the package. What the stylesheet names in the package is not looked for | None |
 | A module of a portable custom interaction, through the interaction's own declarations or the module resolution files | An item | A file of the package, never an absolute URL, which counts as no location, since a module is code run in the candidate's browser | The root of the package, as interpretation INT-026 reads the Best Practices guide; a module several interactions of an item name takes the locations of the first of them whose locations name a file of the package |
 | The engine settings, usage data, and metadata of an adaptive section | A test or a section document | A file of the package | The document, or the fragment that holds it |
 | `href` of an `xi:include` | Any QTI document or fragment | A fragment of the package, or a file of the resource of the document | The file that holds it, through the `xml:base` of the `xi:include` and of the elements that hold it |
@@ -115,7 +115,7 @@ An `xi:include` is replaced by what it includes before its document is read, sin
 | `Limits::entries` | The entries of the archive, counted before a record of any is kept |
 | `Limits::file_bytes` | One file, and what one document includes |
 | `Limits::package_bytes` | All files, with what reading expands again: what documents include, and the section documents each test includes |
-| `Limits::document_memory_bytes` | The memory of what the package holds of its documents, with what reading the largest takes, counted from the text of each before it is parsed |
+| `Limits::document_memory_bytes` | The memory of what the package holds of its documents, with what reading the largest takes, counted from the text of each before it is parsed, and from each reference as it resolves |
 | 1,024 bytes | A path in the package, and a value a rejection quotes |
 | `provatia_qti::xml::MAX_DEPTH` | The elements a document nests, its inclusions replaced, and the inclusions that lead to one another, through a file or an `xi:fallback` |
 | `provatia_qti::xml::MAX_NODES`, 100,000 | The elements and attributes of a document, its inclusions replaced |

@@ -69,12 +69,12 @@ fn main() -> ExitCode {
 | `ServiceDatabase` | The database of a service whose secrets are sealed: migrated, opened once its schema and its key are right, and its key replaced |
 | `headers::with_answer_headers` | The router of an API whose answers a browser neither runs, frames, nor stores |
 | `telemetry`, `log` | Spans, the request histogram, and their export over OTLP; the records on standard output, and an error with its causes |
-| `open_pool`, `connect_options`, `pool_options`, `within`, `DATABASE_CONNECT_TIMEOUT`, `is_database_unavailable` | A pool of connections to the database, the bounds on connecting to it, on a statement, and on a lock, and whether an error says that it does not answer |
+| `open_pool`, `connect_options`, `pool_options`, `within`, `is_database_unavailable` | A pool of connections to the database, the bounds on connecting to it, on a statement, and on a lock, and whether an error says that it does not answer |
 | `pool_attributes` | The attributes that name a pool of connections in a metric |
 | `transactions` | Connections and transactions given back within a limit, the layer that answers a request whose server is gone, after 50 seconds, and the same bound on work beside the requests, and on work that goes on without the request that began it |
 | `Background` | A task that goes on beside the requests until it is dropped |
 | `notifications` | Waking the requests of every instance that wait for a change committed on a database |
-| `schema` | The check that a database holds every migration of a release, as the release embeds it |
+| `schema` | The migrations of a release, applied to a database, and the check that it holds each as the release embeds it |
 | `sealing` | Secrets a service stores and reads back |
 | `secret_key` | The two variables of the key that seals them, and the record of the key in the service's database |
 | `key_replacement` | What the `replace-key` commands share: passes over the stored secrets until none is left under the old key |

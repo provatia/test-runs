@@ -327,11 +327,11 @@ fn of_attempt(
     trail: Vec<TrailEntry>,
     asked: &[Intervention],
 ) -> Vec<Happening> {
-    let mut asked_by = interventions::asked_by(attempt, &trail, asked);
+    let made = interventions::carried_out(attempt, &trail, asked);
     trail
         .into_iter()
         .map(|entry| {
-            let actor = asked_by.remove(&entry.sequence);
+            let actor = made.get(&entry.sequence).map(|made| made.actor);
             Happening::of_trail(attempt, entry, actor)
         })
         .collect()

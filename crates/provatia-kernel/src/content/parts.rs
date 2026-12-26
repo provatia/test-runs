@@ -9,8 +9,8 @@ use axum::body::Bytes;
 use provatia_qti::xml::{self, Element};
 use provatia_qti::{DocumentError, IncludeParse, ResponseProcessing};
 use provatia_qti_package::{
-    Limits, PackageError, PackagePath, PackagedFile, included_files, package_path,
-    require_asset_files, resolve_href, resolve_inclusions,
+    Limits, PackageError, PackagePath, PackagedFile, included_files, package_path, resolve_href,
+    resolve_inclusions,
 };
 use provatia_service::log;
 use uuid::Uuid;
@@ -166,18 +166,20 @@ pub(super) fn too_many_part_bytes() -> String {
     format!("the parts the document includes or names hold more than {MAX_PART_BYTES} bytes")
 }
 
-/// Reads `text`, a document submitted at `location`, with its parts.
+/// Reads `text`, a document submitted at `location`, with its parts, and
+/// gives what `keep` keeps of it.
 ///
 /// # Errors
 ///
 /// Refuses a root the tenant does not have, when the document needs a part,
 /// and a document that does not read with its parts, or whose parts hold
 /// more than [`MAX_PART_BYTES`] (`invalid_content`).
-pub(super) async fn read_submitted(
+pub(super) async fn read_submitted<T: Send + 'static>(
     credential: &Credential,
     location: &Location,
     text: &str,
-) -> Result<Resolved, ApiError> {
+    keep: fn(Resolved) -> T,
+) -> Result<T, ApiError> {
     let mut source = Source::Tenant {
         credential,
         root: location.root,
@@ -185,7 +187,7 @@ pub(super) async fn read_submitted(
         left: MAX_PART_BYTES,
     };
     let documents = vec![(location.clone(), text.to_owned())];
-    let read = Box::pin(read_all(&mut source, documents, |resolved| resolved)).await?;
+    let read = Box::pin(read_all(&mut source, documents, keep)).await?;
     source.finish().await?;
     only(read)?.map_err(|unreadable| unreadable.problem)
 }
@@ -550,9 +552,7 @@ impl Reading {
                 error,
             )
         })?;
-        let document = require_asset_files(&tree)
-            .and_then(|()| Document::read_tree(&tree))
-            .map_err(Unreadable::document)?;
+        let document = Document::read_tree(&tree).map_err(Unreadable::document)?;
         let template = document.own_template().map(|(template, location)| {
             location
                 .as_deref()

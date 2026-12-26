@@ -1,13 +1,13 @@
 //! The outline of a test version: its test-level outcome declarations, its
 //! test parts and sections, those of them with a time limit, what it needs of
 //! each candidate, and the device check that fits it, by which a staff member
-//! who reads no content sets up an examination (`specs/platform/access`
-//! "Tests named without their content" and "What a test needs of each
-//! candidate", and `specs/platform/admission` "Device check that fits a
-//! test"). A version never changes, so its
-//! outline is asked of the kernel once, the first time a list of tests shows
-//! it, and kept: a list then asks the kernel for its page of tests alone,
-//! however many tests it shows. The module owns the table `test_outlines`.
+//! who reads no content sets up an examination (`specs/platform/access` "Tests
+//! named without their content" and "What a test needs of each candidate", and
+//! `specs/platform/admission` "Device check that fits a test"). A version
+//! never changes, so its outline is asked of the kernel once, the first time a
+//! list of tests shows it, and kept: a list then asks the kernel for its page
+//! of tests alone, however many tests it shows. The module owns the table
+//! `test_outlines`.
 
 use std::collections::BTreeMap;
 
@@ -376,7 +376,7 @@ mod tests {
                 "time_limits": {},
                 "sections": sections,
             }] },
-            "interactions": [], "context_variables": [], "adaptive_sections": [], "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
+            "interactions": [], "context_variables": [], "adaptive_sections": [], "features": [], "items": [], "vendor_extensions": [], "plays_sound": false,
         }))
         .expect("a description");
         let outline = Outline::of(&described);
@@ -430,7 +430,7 @@ mod tests {
                 "title": "Planets", "qti_identifier": "planets", "root": "rot_1",
                 "path": "test.xml", "outcomes": [], "interactions": [interaction],
                 "context_variables": [], "adaptive_sections": [], "features": [],
-                "items": [], "vendor_extensions": [], "misfit_rules": [],
+                "items": [], "vendor_extensions": [],
                 "plays_sound": plays_sound,
             });
             let outline = Outline::of(&serde_json::from_value(described).expect("a description"));

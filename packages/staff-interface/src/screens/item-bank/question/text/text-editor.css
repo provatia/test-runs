@@ -126,8 +126,14 @@
   display: flex;
 }
 
-/* A picture as a thumbnail, since the words around it are what is written. */
+/*
+ * A picture as a thumbnail, since the words around it are what is written, on
+ * the white that candidates see it on.
+ */
 .staff-text [role="textbox"] img {
+  background: var(--provatia-semantic-color-surface-picture);
+  color: var(--provatia-semantic-color-text-on-picture);
+  forced-color-adjust: none;
   max-width: 100%;
   max-height: calc(4 * var(--provatia-semantic-size-target));
   vertical-align: bottom;

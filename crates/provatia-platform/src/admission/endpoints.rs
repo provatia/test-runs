@@ -3,7 +3,7 @@
 //! entry goes on with its open attempt, or waits for its candidate to start
 //! one (`admission::candidate`), so an admission asks nothing of the kernel.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 use std::slice;
 
 use axum::Json;
@@ -12,7 +12,6 @@ use provatia_api::{Members, fingerprint, member};
 use serde::Serialize;
 use serde_json::json;
 use sqlx::PgConnection;
-use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use crate::access::Scope;
@@ -26,7 +25,7 @@ use crate::examinations::endpoints::published;
 use crate::examinations::entries::endpoints::{
     EntryView, lock_entry, read_entry, read_entry_again,
 };
-use crate::examinations::entries::{Entry, EntryState};
+use crate::examinations::entries::{self, Entry, EntryQuery, EntryState};
 use crate::examinations::kernel_requests::{self, Asked};
 use crate::id::{EntryId, ExaminationId};
 use crate::notifications::Subject;
@@ -38,16 +37,16 @@ use crate::state::ApiState;
 /// The entries one request names at most.
 const MAX_ENTRIES_NAMED: usize = 1000;
 
-/// A request to admit waiting entries; a request without a body admits every
-/// one of the examination.
+/// A request to admit waiting entries, those it names or those of a room; a
+/// request without a body admits every one of the examination.
 #[derive(Debug, Default, ToSchema)]
 struct AdmitEvery {
     /// The entries to admit, 1 to 1,000, such as those an invigilator sees
-    /// waiting; every waiting entry when omitted.
+    /// waiting, whatever room each is in by then.
     #[schema(min_items = 1, max_items = 1000, required = false, nullable = false)]
     entries: Option<Vec<EntryId>>,
-    /// The room whose waiting entries to admit alone, of 1 to 100
-    /// characters; those of every room when omitted.
+    /// The room whose waiting entries to admit, of 1 to 100 characters, in a
+    /// request that names no entries.
     #[schema(value_type = Option<String>, required = false, nullable = false, min_length = 1, max_length = 100)]
     room: Option<Room>,
 }
@@ -60,41 +59,38 @@ impl AdmitEvery {
         };
         let entries = members.optional_list("entries", 1..=MAX_ENTRIES_NAMED, member::identifier);
         let room = members.optional("room", member::parsed);
+        if entries.is_some() && room.is_some() {
+            members.fault("room", "must not stand beside entries");
+        }
         members.finish(Some(Self { entries, room }))
     }
 
-    /// Those of `waiting` that the request admits, within `covered`, and
-    /// the entries it names that it does not admit, with the reason: that
-    /// they do not wait, or that the request's assignments do not cover
-    /// them.
-    fn chosen(&self, waiting: Vec<Entry>, covered: &Coverage) -> (Vec<Entry>, Vec<EntryRefusal>) {
+    /// The entries of `examination` that the request names, or those that
+    /// wait, in its room when it names one, within `covered`; each locked
+    /// until `transaction` ends.
+    async fn lock_asked(
+        &self,
+        transaction: &mut PgConnection,
+        examination: ExaminationId,
+        covered: &Coverage,
+    ) -> Result<Vec<Entry>, sqlx::Error> {
+        let of_examination = EntryQuery::of(examination);
+        if let Some(named) = &self.entries {
+            entries::lock_each(transaction, named).await?;
+            let query = EntryQuery {
+                entries: Some(named),
+                ..of_examination
+            };
+            return entries::list(transaction, &query).await;
+        }
         let rooms = covered.limited_to(self.room.as_ref().map(|room| room.as_str().to_owned()));
-        let (within, beyond): (Vec<Entry>, Vec<Entry>) = waiting.into_iter().partition(|entry| {
-            rooms
-                .as_ref()
-                .is_none_or(|rooms| entry.room.as_ref().is_some_and(|room| rooms.contains(room)))
-        });
-        let Some(named) = &self.entries else {
-            return (within, Vec::new());
+        entries::lock_in_state(transaction, examination, EntryState::Waiting).await?;
+        let query = EntryQuery {
+            state: Some(EntryState::Waiting),
+            rooms: rooms.as_deref(),
+            ..of_examination
         };
-        let beyond: HashSet<EntryId> = beyond.iter().map(|entry| entry.id).collect();
-        let mut absent: BTreeSet<EntryId> = named.iter().copied().collect();
-        let chosen = within
-            .into_iter()
-            .filter(|entry| absent.remove(&entry.id))
-            .collect();
-        let refused = absent
-            .into_iter()
-            .map(|entry| {
-                let refusal = if beyond.contains(&entry) && self.room.is_none() {
-                    not_assigned()
-                } else {
-                    not_waiting(entry)
-                };
-                EntryRefusal::new(entry, refusal)
-            })
-            .collect();
-        (chosen, refused)
+        entries::list(transaction, &query).await
     }
 }
 
@@ -141,16 +137,11 @@ fn attempt_open(entry: EntryId) -> ApiError {
     )
 }
 
-/// Why `entry`, which waits in `examination`, is not admitted at `now`:
-/// after the end of admission, or once a close is asked for, only to its
-/// open attempt.
-fn refusal(
-    (examination, closing): (&Examination, bool),
-    entry: &Entry,
-    now: OffsetDateTime,
-) -> Option<ApiError> {
+/// Why `entry`, which waits in `examination`, is not admitted: after the end
+/// of admission, or once a close is asked for, only to its open attempt.
+fn refusal((examination, closing): (&Examination, bool), entry: &Entry) -> Option<ApiError> {
     let window = examination.settings.window_in(entry.room.as_deref());
-    (!entry.open_attempt && (closing || window.closes_at() <= now))
+    (!entry.open_attempt && (closing || window.closes_at() <= examination.read_at))
         .then(|| admission_closed(entry.id))
 }
 
@@ -222,8 +213,7 @@ pub(crate) async fn admit_entry(
             if waiting.state != EntryState::Waiting {
                 return Err(not_waiting(entry));
             }
-            let now = OffsetDateTime::now_utc();
-            if let Some(refused) = refusal((&held_in, closing), &waiting, now) {
+            if let Some(refused) = refusal((&held_in, closing), &waiting) {
                 return Err(refused);
             }
             super::admit(transaction, slice::from_ref(&entry)).await?;
@@ -253,11 +243,12 @@ pub(crate) async fn admit_entry(
                    answered with. A repeat with the idempotency key of a request that completed admits none of \
                    the entries waiting then, and answers so. An entry that waits while its attempt is open, \
                    whose admission moves the attempt to another browser, is left waiting with the reason \
-                   `attempt_open`. A request that names entries admits those alone, and answers with each of \
-                   them that is not waiting, with the reason `entry_not_waiting`. A request that names a room \
-                   admits the waiting entries of that room alone. In an examination with rooms, an invigilator or a \
-                   coordinator who is not an administrator admits the entries their assignments cover alone, and a \
-                   named entry beyond them has the reason `not_assigned`. A request may send no body.",
+                   `attempt_open`. A request that names entries admits those alone, whatever room each is in, and \
+                   answers with each of them that is not waiting, with the reason `entry_not_waiting`. A request \
+                   that names a room, and no entries, admits the waiting entries of that room alone. In an \
+                   examination with rooms, an invigilator or a coordinator who is not an administrator admits the \
+                   entries their assignments cover alone, and a named entry beyond them has the reason \
+                   `not_assigned`. A request may send no body.",
     params(("examination" = ExaminationId, Path, description = "The examination"), IdempotencyKey),
     request_body(content = Option<AdmitEvery>, content_type = "application/json"),
     responses(
@@ -292,25 +283,38 @@ pub(crate) async fn admit_every(
         examination.to_string(),
         async |transaction| {
             let (held_in, closing) = admitting(transaction, examination).await?;
-            let waiting = super::list_waiting(transaction, examination).await?;
             let covered = assignments::coverage(transaction, actor, examination).await?;
-            let (chosen, mut not_admitted) = request.chosen(waiting, &covered);
-            let now = OffsetDateTime::now_utc();
+            let asked = request
+                .lock_asked(transaction, examination, &covered)
+                .await?;
+            // Those it names that are no entries of the examination.
+            let mut unknown: BTreeSet<EntryId> =
+                request.entries.iter().flatten().copied().collect();
             let mut admissible = Vec::new();
-            for entry in chosen {
-                let refused = if entry.open_attempt {
+            let mut not_admitted = Vec::new();
+            for entry in asked {
+                unknown.remove(&entry.id);
+                let refused = if !covered.covers(entry.room.as_deref()) {
+                    Some(not_assigned())
+                } else if entry.state != EntryState::Waiting {
+                    Some(not_waiting(entry.id))
+                } else if entry.open_attempt {
                     Some(attempt_open(entry.id))
                 } else {
-                    refusal((&held_in, closing), &entry, now)
+                    refusal((&held_in, closing), &entry)
                 };
                 match refused {
                     Some(refused) => not_admitted.push(EntryRefusal::new(entry.id, refused)),
                     None => admissible.push(entry),
                 }
             }
-            let named: Vec<EntryId> = admissible.iter().map(|entry| entry.id).collect();
-            let admitted = super::admit(transaction, &named).await?;
-            admissible.retain(|entry| admitted.contains(&entry.id));
+            not_admitted.extend(
+                unknown
+                    .into_iter()
+                    .map(|entry| EntryRefusal::new(entry, not_waiting(entry))),
+            );
+            let admitted: Vec<EntryId> = admissible.iter().map(|entry| entry.id).collect();
+            super::admit(transaction, &admitted).await?;
             let records = admissible
                 .iter()
                 .map(|entry| AuditRecord::new("entry.admit", &entry.id))

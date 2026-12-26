@@ -33,7 +33,7 @@ export const ENGLISH = {
     noCandidate: "An examination needs candidates. Add them next.",
     /** What is to be known of one in the list. */
     isDraft: "Not published.",
-    until: (time: string) => `Open until ${time}.`,
+    openUntil: (time: string) => `Open until ${time}.`,
     startsNobody: "Nobody else can start.",
     waiting: (count: number) => `${shown(count)} waiting`,
     toMark: (count: number) => `${counted(count, "response")} to mark`,
@@ -103,7 +103,7 @@ export const ENGLISH = {
     anotherTime: "Another time",
     anotherLength: "Minutes",
     lasting: (length: string) => `for ${length}`,
-    openUntil: (time: string) => `until ${time}`,
+    until: (time: string) => `until ${time}`,
     lastDay: "Until the end of",
     consequence: (time: string) =>
       `Candidates can start until ${time}. Whoever has started goes on until their own time is over.`,
@@ -116,11 +116,8 @@ export const ENGLISH = {
     notEnteredOfOtherRooms: (groups: string) =>
       `The examination is created, but still without ${groups}, since some of the candidates are in rooms you are not assigned to. Ask an administrator to enter them.`,
     offers: "Offers",
-    changePurpose: {
-      published: "The test and the marking stay as they were published.",
-      closed:
-        "What candidates see can be changed until the first results are released.",
-    },
+    changePurpose:
+      "What candidates see can be changed until the first results are released.",
     title: "Title",
     usualTitle: (title: string) =>
       `Candidates see it. Left empty, it is: ${title}`,
@@ -160,8 +157,6 @@ export const ENGLISH = {
       invigilator: "An invigilator, who checks each",
       automatic: "Their code alone, as they enter it",
     },
-    admissionFixed: (admission: string) =>
-      `Who lets candidates in: ${admission}.`,
     startCodeMinutes: "Minutes after which the start code changes",
     startCodeMinutesDescription:
       "From 5 to 120. Candidates then start only with the code that a coordinator releases and the invigilator announces. Leave it empty for no start code.",
@@ -175,7 +170,6 @@ export const ENGLISH = {
       sound_and_microphone:
         "Sound and microphone: they also record their voice and hear it played back",
     },
-    deviceCheckFixed: (check: string) => `Device check before Start: ${check}.`,
     questionScreen: "The question screen",
     endWaits: "End only once every question is answered",
     endWaitsDescription:
@@ -205,6 +199,8 @@ export const ENGLISH = {
     sameTestAs: (title: string) => `The same test as ${title}`,
     sharedConsequences:
       "Candidates of these examinations can see the same questions.",
+    sharedLatest: (named: number) =>
+      `The ${String(named)} that open last are named.`,
     sharedUnchecked:
       "Whether other examinations can show its questions could not be checked. Open this page again before publishing.",
     scheduled: "Each part opens and closes at its own time",
@@ -226,8 +222,10 @@ export const ENGLISH = {
       by_staff: "Once you release it, after the close",
       at_completion: "As soon as they end",
     },
-    publishedFixed: "This stays as it was published.",
-    closedFixed: "This stays as it was at the close.",
+    fixedSince: {
+      published: "What stays as it was published",
+      closed: "What stays as it was at the close",
+    },
     fixedByRelease: "Results are released, so this stays as it is.",
     solutionsShown: "Candidates see the solutions and explanations",
     solutionsWhen: {
@@ -254,6 +252,8 @@ export const ENGLISH = {
     changeCohortScores: "Change the cohort scores",
     cohortLost: (count: number) =>
       `With this test, the examination loses the ${counted(count, "cohort score")} set for the test before. It takes those of this test's template, if there are any.`,
+    contextLost:
+      "What another system stated for the test before is left out too.",
     safeExamBrowser: "Safe Exam Browser",
     inSafeExamBrowser: "Taken in Safe Exam Browser",
     safeExamBrowserWarning:
@@ -285,8 +285,6 @@ export const ENGLISH = {
     reportsOff: "No score report is issued.",
     boardOn: "The score board is shown.",
     boardOff: "The score board is not shown.",
-    boardBeforePublication:
-      "A score board is turned on before the publication, so that every candidate is told of it before they start.",
     chooseOutcome: "Choose one",
     rank: "Rank",
     notRanked: "No entry is ranked.",
@@ -324,6 +322,7 @@ export const ENGLISH = {
       "Candidates read it beside their rank, with the words that the cut applies the rule and is no decision of the programme's owner.",
     cutEligible: "Only results for which this score is true",
     anyResult: "Any result",
+    passed: "Passed",
     candidatesRead: "Once released, candidates see",
     reads: {
       nothing: "nothing",
@@ -343,7 +342,6 @@ export const ENGLISH = {
     chooseResolution: "Choose one",
     resolutions: {
       higher: "The higher mark",
-      lower: "The lower mark",
       mean: "The mean of both",
     },
     rules: {
@@ -427,11 +425,15 @@ export const ENGLISH = {
       count === 0
         ? "They were entered already."
         : `${counted(count, "candidate")} entered.`,
+    enteredWithoutAll: (name: string) =>
+      `${name} is entered, but not with everything they had. Check their parts, their scores, and the time of their own.`,
     eachNeeds: (all: string) => `Each candidate needs ${all}.`,
     scoreWithin: (label: string, minimum?: string, maximum?: string) => {
       const within = bounds(minimum, maximum);
       return within === "" ? label : `${label},${within}`;
     },
+    thousandsRule: (isWhole: boolean) =>
+      `Write ${isWhole ? "" : "at most 2 decimals, and "}a thousand as 1000`,
     eachChooses: "Each candidate chooses the parts they take.",
     without: (count: number, label: string) =>
       `${shown(count)} ${count === 1 ? "has" : "have"} no ${label} yet.`,
@@ -466,6 +468,8 @@ export const ENGLISH = {
         `${counted(count, "line")} ${count === 1 ? "says" : "say"} what is there already.`,
       newRooms: (count: number, rooms: string) =>
         `${counted(count, "new room")}: ${rooms}.`,
+      usualRoom: (room: string) =>
+        `Whoever has no room in the list goes to ${room}.`,
       nothing: "Nothing",
       enter: (count: number) => `Enter ${counted(count, "person", "people")}`,
       change: (count: number) => `Change ${counted(count, "candidate")}`,
@@ -572,6 +576,8 @@ export const ENGLISH = {
     name: "Name of the room",
     nameRule:
       "Type a name of 1 to 100 characters that begins with no sign and that no other room has.",
+    nameAloneRule:
+      "A room is not kept by its name alone. Give it times or an invigilator of its own, or type its name where you add its first candidate.",
     opens: "Opens",
     closes: "Nobody starts after",
     hoursRule: (window: string) =>
@@ -704,7 +710,7 @@ export const ENGLISH = {
     candidate: "Candidate",
     heading: (name: string) => `Move ${name} to another examination`,
     purpose:
-      "For a candidate who could not finish, as one taken ill. Their answers so far are kept, they leave this examination, and the other gives them a new code. This cannot be taken back.",
+      "For a candidate who could not finish, as one taken ill. Their answers so far are kept, they leave this examination, and the other gives them a new code. To take it back, withdraw them there and reinstate them here.",
     to: "Examination",
     choose: "Choose the make-up examination",
     noneToMoveTo: "Create the make-up examination first.",
@@ -715,7 +721,7 @@ export const ENGLISH = {
         ? "Move candidates to another examination"
         : `Move candidates of ${room} to another examination`,
     purposeOfSeveral:
-      "The attempt of each ends here with the answers saved so far, and cannot be taken up again. In the other examination they begin anew, each with a new code. This cannot be taken back.",
+      "The attempt of each ends here with the answers saved so far, and cannot be taken up again. In the other examination they begin anew, each with a new code. To take one back, withdraw them there and reinstate them here.",
     who: "Who is moved",
     chosenOf: (count: number, all: number) =>
       `${shown(count)} of ${counted(all, "candidate")}`,
@@ -790,7 +796,7 @@ export const ENGLISH = {
     finishedAt: (time: string) => `The last one finished at ${time}.`,
     missing: (count: number, all: number) =>
       count === 0
-        ? `All ${shown(all)} took it`
+        ? `${shown(all)} of ${shown(all)} took it`
         : `${shown(count)} of ${shown(all)} did not take it`,
     attendance: (count: number) =>
       `Attendance list, ${counted(count, "candidate")}`,
@@ -842,6 +848,8 @@ export const ENGLISH = {
       `${name}, ${time}${room === undefined ? "" : `, for the room ${room}`}.`,
     holds: "Holds what was signed.",
     changedSince: "The report has changed since.",
+    notSigned:
+      "The report changed after you opened it, so it is not signed yet. Read it again, and then sign it.",
     sign: "Sign the report",
     isSigned: "You have signed the report.",
   },
@@ -879,6 +887,14 @@ export const ENGLISH = {
     roomIsOver:
       "Nobody in this room starts any more. Its report can be signed.",
     allPaused: (count: number) => `All ${shown(count)} are paused`,
+    /** While the whole examination is paused, though some may have gone on. */
+    wholePaused: "The examination is paused",
+    nobodyStarts:
+      "The whole examination was paused. Nobody can start until it is resumed for everyone.",
+    resumeWhole: "Resume for everyone",
+    whoResumesWhole:
+      "An administrator, or whoever is assigned to every room, can do that.",
+    wholeResumed: "The examination goes on, and candidates can start.",
     writingCount: (count: number, all: number) =>
       `${shown(count)} of ${shown(all)} are writing.`,
     longest: (time: string) => `The last has ${time} left.`,
@@ -937,15 +953,21 @@ export const ENGLISH = {
     noLimit: "No time limit.",
     hasLeft: (time: string) => `${time} left.`,
     wholeRoom: "Whole room",
-    pauseEveryone: (count: number) => `Pause all ${shown(count)}`,
+    pauseEveryone: (count: number) =>
+      count === 1 ? "Pause 1 person" : `Pause all ${shown(count)}`,
     resumeEveryone: (count: number) =>
-      `Resume all ${shown(count)} who are paused`,
+      count === 1
+        ? "Resume 1 person who is paused"
+        : `Resume all ${shown(count)} who are paused`,
     pausedCount: (count: number) =>
       `${shown(count)} paused. Their time stands still.`,
-    resumedCount: (count: number) => `${shown(count)} go on.`,
+    resumedCount: (count: number) =>
+      `${shown(count)} ${count === 1 ? "goes" : "go"} on.`,
     timeForEveryone: "More time for everyone",
-    gaveEveryone: (minutes: string, count: number) =>
-      `${minutes} minutes more for ${shown(count)}.`,
+    gaveEveryone: (time: string, count: number) =>
+      count === 0
+        ? "Nobody was given more time now. It was given already, or nobody is writing any more."
+        : `${time} more for ${shown(count)}.`,
     notDone: "It was not done for these:",
     pause: "Pause",
     end: "End their examination",
@@ -959,7 +981,6 @@ export const ENGLISH = {
     give: "Give",
     timeRules: { "/seconds": "Enter whole minutes, from 1 to 1,440." },
     unit: "Added to",
-    wholeTest: "The whole test",
     admittedOne: (name: string) => `${name} is admitted.`,
     refusedOne: (name: string) =>
       `${name} is refused, and can enter the code again.`,
@@ -1013,7 +1034,6 @@ export const ENGLISH = {
     },
     breaks: { suspended: "Took a break", resumed: "The break ended" },
     severityOf: (severity: string) => `How grave it is: ${severity}`,
-    minutesGiven: (minutes: string) => `${minutes} minutes`,
   },
   results: {
     title: "Results",
@@ -1094,6 +1114,7 @@ export const ENGLISH = {
     scores: "Scores",
     otherScores: "Scores the candidate does not read",
     awaited: "Waits for a score",
+    settling: "Marked, its score is being stored",
     rank: "Rank",
     outcomes: "Variables",
     history: "How this result came about",
@@ -1143,6 +1164,9 @@ export const ENGLISH = {
           ? `Answered ${given}, right.`
           : `${given === "" ? "Not answered" : `Answered ${given}`}. ${right} is right.`,
     neverOpened: "Never opened.",
+    annulled: "Annulled: everyone got its points.",
+    annulledQuestion: (question: string) =>
+      `${question}: everyone got its points`,
     points: (points: number) => counted(points, "point"),
     rightAnswer: "The right answer",
     inItemBank: (version: number) =>
@@ -1161,6 +1185,8 @@ export const ENGLISH = {
     mark: "Mark",
     markComment: "Comment",
     markedAt: "When",
+    doesNotCount: "Does not count",
+    outsideRange: "The question allows no such points since its rescoring",
     corrections: "Corrections",
     correctionsOf: (question: string) => `Corrections of ${question}`,
     correctedBy: "Who",
@@ -1250,6 +1276,53 @@ export const ENGLISH = {
     rescoringProgress: (rescored: number, attempts: number, skipped: number) =>
       `Rescoring: ${shown(rescored)} of ${shown(attempts)} done.${skipped === 0 ? "" : ` ${shown(skipped)} stay as they were.`}`,
     rescoringEnds: "Rescoring: almost done.",
+    computingCohortScores: "The cohort scores are being computed.",
+    leastRight: {
+      title: "Least often answered right",
+      check: "Check their keys before you release the results.",
+      counting: "The answers are being counted, to check the keys.",
+      share: (percent: string) => `${percent} right`,
+      choseKey: (count: number, option: string) =>
+        `${count === 0 ? "Nobody" : shown(count)} chose the right answer, ${option}.`,
+      chose: (count: number, option: string) =>
+        `${shown(count)} chose ${option}.`,
+    },
+    count: (count: number) => counted(count, "result"),
+    lastRescoring: "Last rescoring:",
+    changed: {
+      title: "What the last rescoring changed",
+      counts: (scores: number, ranks?: number) =>
+        scores + (ranks ?? 0) === 0
+          ? `No score${ranks === undefined ? "" : " and no rank"} changed`
+          : `${counted(scores, "score")}${ranks === undefined ? "" : ` and ${counted(ranks, "rank")}`} changed`,
+      by: {
+        item: (title: string, version: number, time: string, name?: string) =>
+          `The question ${title} was rescored with version ${String(version)}${name === undefined ? "" : ` by ${name}`}, ${time}.`,
+        test: (title: string, version: number, time: string, name?: string) =>
+          `The test ${title} was rescored with the scoring of version ${String(version)}${name === undefined ? "" : ` by ${name}`}, ${time}.`,
+      },
+      annulled: (title: string, reason: string, time: string, name?: string) =>
+        `Everyone who got the question ${title} was given its points${name === undefined ? "" : ` by ${name}`}, ${time}: “${reason}”.`,
+      together:
+        "They ran at the same time, so this is what they changed together.",
+      seen: "Whoever has their result sees the new score.",
+      unseen: "No candidate has seen a score yet.",
+      nothing: "No rescoring of this examination has ended.",
+      left: "Everyone whose result changed has left the examination.",
+      became: (before?: string, after?: string) =>
+        before === after
+          ? `Still ${String(after)}`
+          : after === undefined
+            ? `${String(before)}, none now`
+            : before === undefined
+              ? `${after}, none before`
+              : `${before} to ${after}`,
+      rank: (became: string) => `rank ${became}`,
+      save: "Download what changed",
+      file: "rescoring",
+      before: (name: string) => `${name} before`,
+      after: (name: string) => `${name} after`,
+    },
     notRescoredCount: (count: number) =>
       `The rescoring left an old score in ${counted(count, "result")}.`,
     showNotRescored: "Show only these",

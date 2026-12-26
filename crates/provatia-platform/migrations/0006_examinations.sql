@@ -34,7 +34,8 @@
 -- when each test part of its test opens and closes, as the API writes it,
 -- an empty array for none, which its delivery is created with and changed
 -- to until an attempt starts; room_hours holds the hours of its rooms, as
--- the API writes them. Its candidates start only
+-- the API writes them, and has_rooms whether one of its entries has a room, as
+-- the triggers on entries keep it. Its candidates start only
 -- with its start code (`start_codes`) where it states start_code_minutes,
 -- the minutes after which the code changes. offered_supports is the PNP document of
 -- the supports it offers every candidate as options, which each attempt
@@ -67,7 +68,7 @@ CREATE TABLE examinations (
     attempt_limit   integer     NOT NULL CHECK (attempt_limit BETWEEN 1 AND 10),
     markers         integer     NOT NULL CHECK (markers IN (1, 2)),
     tolerance       double precision CHECK (tolerance >= 0),
-    resolution      text        CHECK (resolution IN ('higher', 'lower', 'mean')),
+    resolution      text        CHECK (resolution IN ('higher', 'mean')),
     candidates_read text        NOT NULL CHECK (candidates_read IN (
                                     'nothing', 'score', 'score_and_responses',
                                     'score_responses_and_solutions')),
@@ -95,6 +96,7 @@ CREATE TABLE examinations (
     rescorings_ended integer    CHECK (rescorings_ended >= 0),
     scored_test_version integer CHECK (scored_test_version > 0),
     suspended       boolean     NOT NULL DEFAULT false,
+    has_rooms       boolean     NOT NULL DEFAULT false,
     context_values  text        NOT NULL,
     cohort_scores   jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(cohort_scores) = 'array'),
     rank            jsonb       CHECK (jsonb_typeof(rank) = 'object'),
@@ -150,9 +152,8 @@ GRANT SELECT, INSERT, DELETE,
       UPDATE (title, test_id, test_version, opens_at, closes_at, ends_at, attempt_limit,
               markers, tolerance, resolution, candidates_read, admission, end_waits_for_answers,
               time_warning_minutes, offered_supports, results_released, solutions_shown,
-              candidates_may_cancel, state, delivery_id, end_changes,
-              rescorings_ended,
-              scored_test_version, suspended, context_values, cohort_scores, rank,
+              candidates_may_cancel, state, delivery_id, end_changes, rescorings_ended,
+              scored_test_version, suspended, has_rooms, context_values, cohort_scores, rank,
               score_board, score_reports, marker_comments_shown, answers_final_when_chosen,
               break_minutes, part_schedule, room_hours, device_check, safe_exam_browser,
               browser_exam_keys, safe_exam_browser_configuration, safe_exam_browser_config_key,
@@ -196,9 +197,10 @@ GRANT SELECT, INSERT ON examination_items TO provatia_platform_organization;
 -- attempts start with context_values, as the examination's are written, in
 -- the place of the examination's value of each variable it names, and with
 -- the whole seconds additional_seconds adds to each timed unit it names, by
--- the unit's identifier. A start that has read them and waits for the kernel
--- holds them until starting_until, so that no change of them is lost; one
--- that fails lets them go at once, and one given up when that time passes.
+-- the unit's identifier. A start that has read them holds them while
+-- starting_until stands, so that no change of them is lost: until that time
+-- it waits for the kernel's answer, and past it has none, so that a change
+-- first asks the kernel whether it started the attempt.
 -- It holds in outcomes the scores that come from elsewhere, as that of an
 -- earlier stage, by the test outcome's identifier, each with who gave it and
 -- why; from outcomes_due_at on, the queue sends them to the kernel for its
@@ -287,134 +289,76 @@ CALL provatia_isolate('staff_assignments');
 
 GRANT SELECT, INSERT, DELETE ON staff_assignments TO provatia_platform_organization;
 
--- Gives each candidate record of records whether it is bound: it has
--- entries, and each is in an examination one of whose entries has a room.
-CREATE FUNCTION provatia_bind_records(records uuid[]) RETURNS void
-    LANGUAGE sql
-    AS $$
-    UPDATE candidate_records AS record SET bound = given.bound
-    FROM (SELECT held.candidate_record_id,
-                 EXISTS (SELECT FROM entries AS entry
-                         WHERE entry.candidate_record_id = held.candidate_record_id)
-                 AND NOT EXISTS (
-                     SELECT FROM entries AS entry
-                     WHERE entry.candidate_record_id = held.candidate_record_id
-                       AND NOT EXISTS (SELECT FROM entries AS other
-                                       WHERE other.examination_id = entry.examination_id
-                                         AND other.room IS NOT NULL)) AS bound
-          FROM candidate_records AS held
-          WHERE held.candidate_record_id = ANY(records)) AS given
-    WHERE record.candidate_record_id = given.candidate_record_id
-      AND record.bound <> given.bound
-    $$;
-
--- Binds again the records of changed, those an entry was added to, removed
--- from, or moved in, and every record of an examination of examined whose
--- rooms began or ended with the change: it has an entry with a room now,
--- and had none before unless it is among had_rooms, or the other way round.
-CREATE FUNCTION provatia_bind_changed(changed uuid[], examined uuid[], had_rooms uuid[])
-    RETURNS void
-    LANGUAGE sql
-    AS $$
-    SELECT provatia_bind_records(ARRAY(
-        SELECT unnest(changed)
-        UNION
-        SELECT entry.candidate_record_id
-        FROM unnest(examined) AS examination (examination_id)
-        JOIN entries AS entry USING (examination_id)
-        WHERE (examination.examination_id = ANY(had_rooms))
-              <> EXISTS (SELECT FROM entries AS other
-                         WHERE other.examination_id = examination.examination_id
-                           AND other.room IS NOT NULL)))
-    $$;
-
--- The triggers that keep the records of the entries a statement adds,
--- removes, or moves to another examination or room bound. An entry the
+-- Keeps has_rooms of the examinations, and bound of the candidate records,
+-- whose entries a statement adds, removes, or gives another room: an
+-- examination has rooms while one of its entries has one, and a record is
+-- bound while it has entries and each is in an examination with rooms. What
+-- they are worked out from is locked first, the examinations and then the
+-- records, each in the order of their identifiers: of two changes at once
+-- the later waits, and its next statement sees the earlier. An entry the
 -- directory role deletes goes with its organisation, records and all.
-CREATE FUNCTION provatia_entries_added() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-    BEGIN
-        IF current_user = 'provatia_platform_directory' THEN
-            RETURN NULL;
-        END IF;
-        PERFORM provatia_bind_changed(
-            ARRAY(SELECT candidate_record_id FROM added),
-            ARRAY(SELECT DISTINCT examination_id FROM added),
-            ARRAY(SELECT DISTINCT fresh.examination_id FROM added AS fresh
-                  WHERE EXISTS (SELECT FROM entries AS other
-                                WHERE other.examination_id = fresh.examination_id
-                                  AND other.room IS NOT NULL
-                                  AND other.entry_id NOT IN (SELECT entry_id FROM added))));
-        RETURN NULL;
-    END
-    $$;
-
-CREATE FUNCTION provatia_entries_removed() RETURNS trigger
-    LANGUAGE plpgsql
-    AS $$
-    BEGIN
-        IF current_user = 'provatia_platform_directory' THEN
-            RETURN NULL;
-        END IF;
-        PERFORM provatia_bind_changed(
-            ARRAY(SELECT candidate_record_id FROM removed),
-            ARRAY(SELECT DISTINCT examination_id FROM removed),
-            ARRAY(SELECT DISTINCT stale.examination_id FROM removed AS stale
-                  WHERE stale.room IS NOT NULL
-                     OR EXISTS (SELECT FROM entries AS other
-                                WHERE other.examination_id = stale.examination_id
-                                  AND other.room IS NOT NULL)));
-        RETURN NULL;
-    END
-    $$;
-
-CREATE FUNCTION provatia_entries_moved() RETURNS trigger
+CREATE FUNCTION provatia_bind_records() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
     DECLARE
-        moved uuid[];
         records uuid[];
         examined uuid[];
     BEGIN
         IF current_user = 'provatia_platform_directory' THEN
             RETURN NULL;
         END IF;
-        -- The entries whose room or examination changed.
-        SELECT array_agg(fresh.entry_id), array_agg(fresh.candidate_record_id),
-               array_agg(fresh.examination_id) || array_agg(stale.examination_id)
-        INTO moved, records, examined
-        FROM after AS fresh JOIN before AS stale USING (entry_id)
-        WHERE (fresh.examination_id, fresh.room) IS DISTINCT FROM (stale.examination_id, stale.room);
-        IF moved IS NULL THEN
+        CASE TG_OP
+            WHEN 'INSERT' THEN
+                SELECT array_agg(candidate_record_id), array_agg(DISTINCT examination_id)
+                INTO records, examined
+                FROM after;
+            WHEN 'DELETE' THEN
+                SELECT array_agg(candidate_record_id), array_agg(DISTINCT examination_id)
+                INTO records, examined
+                FROM before;
+            ELSE
+                SELECT array_agg(fresh.candidate_record_id), array_agg(DISTINCT fresh.examination_id)
+                INTO records, examined
+                FROM after AS fresh JOIN before AS stale USING (entry_id)
+                WHERE fresh.room IS DISTINCT FROM stale.room;
+        END CASE;
+        IF records IS NULL THEN
             RETURN NULL;
         END IF;
-        PERFORM provatia_bind_changed(
-            records,
-            examined,
-            ARRAY(SELECT DISTINCT examination.examination_id
-                  FROM unnest(examined) AS examination (examination_id)
-                  WHERE EXISTS (SELECT FROM before AS stale
-                                WHERE stale.entry_id = ANY(moved)
-                                  AND stale.examination_id = examination.examination_id
-                                  AND stale.room IS NOT NULL)
-                     OR EXISTS (SELECT FROM entries AS other
-                                WHERE other.examination_id = examination.examination_id
-                                  AND other.room IS NOT NULL
-                                  AND other.entry_id <> ALL(moved))));
+        PERFORM FROM examinations WHERE examination_id = ANY(examined)
+        ORDER BY examination_id FOR NO KEY UPDATE;
+        -- Where the rooms of an examination began or ended, so did what binds
+        -- each of its records.
+        WITH turned AS (
+            UPDATE examinations AS examination SET has_rooms = NOT has_rooms
+            WHERE examination_id = ANY(examined)
+              AND has_rooms <> EXISTS (SELECT FROM entries AS entry
+                                       WHERE entry.examination_id = examination.examination_id
+                                         AND entry.room IS NOT NULL)
+            RETURNING examination_id)
+        SELECT records || array_agg(candidate_record_id) INTO records
+        FROM entries JOIN turned USING (examination_id);
+        PERFORM FROM candidate_records WHERE candidate_record_id = ANY(records)
+        ORDER BY candidate_record_id FOR NO KEY UPDATE;
+        UPDATE candidate_records AS record SET bound = NOT bound
+        WHERE candidate_record_id = ANY(records)
+          AND bound <> coalesce((SELECT bool_and(has_rooms)
+                                 FROM entries JOIN examinations USING (examination_id)
+                                 WHERE entries.candidate_record_id = record.candidate_record_id),
+                                false);
         RETURN NULL;
     END
     $$;
 
 CREATE TRIGGER bind_added AFTER INSERT ON entries
-    REFERENCING NEW TABLE AS added
-    FOR EACH STATEMENT EXECUTE FUNCTION provatia_entries_added();
+    REFERENCING NEW TABLE AS after
+    FOR EACH STATEMENT EXECUTE FUNCTION provatia_bind_records();
 CREATE TRIGGER bind_removed AFTER DELETE ON entries
-    REFERENCING OLD TABLE AS removed
-    FOR EACH STATEMENT EXECUTE FUNCTION provatia_entries_removed();
+    REFERENCING OLD TABLE AS before
+    FOR EACH STATEMENT EXECUTE FUNCTION provatia_bind_records();
 CREATE TRIGGER bind_moved AFTER UPDATE ON entries
     REFERENCING OLD TABLE AS before NEW TABLE AS after
-    FOR EACH STATEMENT EXECUTE FUNCTION provatia_entries_moved();
+    FOR EACH STATEMENT EXECUTE FUNCTION provatia_bind_records();
 
 -- An access code names no organisation, so the directory role finds the
 -- entry of a code's digest, and reads nothing else of it.
@@ -507,17 +451,17 @@ GRANT SELECT, INSERT ON entry_withdrawals TO provatia_platform_organization;
 -- as of a termination, a move, or a close, the end of its time, or the end of
 -- its examination; NULL until then, and where the kernel deleted the event
 -- before it was read.
--- Its candidate chose at chosen_at to keep its result or to cancel it,
--- which a cancelled result is never released for, where the examination
--- offers the choice. numeric_outcomes holds the value of each test outcome
--- of its result that is a number, or a boolean as 1 or 0, by identifier, as of the result's
--- revision result_revision, so that a rank is computed without the kernel,
--- awaiting_outcomes each test outcome the result awaits a score of, as of
--- that revision, which a release waits for, processing_stopped whether the
--- kernel stopped the processing of an item, or of the test, at the bound on
--- its work, which a release waits for a rescoring for, and not_rescored
--- whether a rescoring could not score one of its items again, which kept its
--- score.
+-- chosen is what its candidate did with its result where the examination
+-- offers the choice: a cancelled one is never released. numeric_outcomes
+-- holds the value of each test outcome of its result that is a number, or a
+-- boolean as 1 or 0, by identifier, as of the result's revision
+-- result_revision, so that a rank is computed without the kernel. A release
+-- waits for the score of each test outcome of awaiting_outcomes, as of that
+-- revision, and for a rescoring where processing_stopped: the kernel stopped
+-- the processing of an item, or of the test, at the bound on its work.
+-- items_left says that a rescoring could not score one of its items again,
+-- which kept its score, and skipped that the last rescoring could not use what
+-- the kernel stores of the attempt, which kept its result.
 CREATE TABLE entry_attempts (
     organization_id uuid        NOT NULL,
     attempt_id      text        NOT NULL,
@@ -530,15 +474,16 @@ CREATE TABLE entry_attempts (
                                                         'examination_end')),
     finalized_at    timestamptz,
     chosen          text        CHECK (chosen IN ('kept', 'cancelled')),
-    chosen_at       timestamptz,
     result_revision integer     CHECK (result_revision >= 1),
     numeric_outcomes jsonb      CHECK (jsonb_typeof(numeric_outcomes) = 'object'),
     awaiting_outcomes text[]    NOT NULL DEFAULT '{}',
     processing_stopped boolean  NOT NULL DEFAULT false,
-    not_rescored    boolean     NOT NULL DEFAULT false,
+    items_left      boolean     NOT NULL DEFAULT false,
+    skipped         boolean     NOT NULL DEFAULT false,
+    not_rescored    boolean     NOT NULL GENERATED ALWAYS AS (items_left OR skipped) STORED,
     PRIMARY KEY (organization_id, attempt_id),
     FOREIGN KEY (organization_id, entry_id) REFERENCES entries ON DELETE CASCADE,
-    CHECK ((chosen IS NULL) = (chosen_at IS NULL) AND (chosen IS NULL OR completed_at IS NOT NULL)),
+    CHECK (chosen IS NULL OR completed_at IS NOT NULL),
     CHECK ((result_revision IS NULL) = (numeric_outcomes IS NULL)),
     CHECK (completed_by IS NULL OR completed_at IS NOT NULL)
 );
@@ -548,8 +493,8 @@ CREATE INDEX entry_attempts_entry ON entry_attempts (organization_id, entry_id);
 CALL provatia_isolate('entry_attempts');
 
 GRANT SELECT, INSERT,
-      UPDATE (completed_at, completed_by, finalized_at, chosen, chosen_at, result_revision,
-              numeric_outcomes, awaiting_outcomes, processing_stopped, not_rescored)
+      UPDATE (completed_at, completed_by, finalized_at, chosen, result_revision,
+              numeric_outcomes, awaiting_outcomes, processing_stopped, items_left, skipped)
     ON entry_attempts TO provatia_platform_organization;
 
 -- The ranks of an examination that states a rank (`specs/platform/ranks`
@@ -598,6 +543,32 @@ CREATE INDEX entry_ranks_examination ON entry_ranks (organization_id, examinatio
 CALL provatia_isolate('entry_ranks');
 
 GRANT SELECT, INSERT, DELETE, UPDATE (attempt_id, rank, within_cut, basis) ON entry_ranks
+    TO provatia_platform_organization;
+
+-- How often the questions of a closed examination whose results staff release
+-- were answered right (`results/right_answers.rs`): in least_right the three
+-- answered right least often, with how many opened each and how many chose
+-- what, and nothing of any candidate. The close and the end of a rescoring
+-- set due_at. The queue then counts the results the kernel holds, in the order
+-- of their entries, and keeps in counted what it has counted up to the entry
+-- counted_to; the end of the count clears due_at and both.
+CREATE TABLE right_answers (
+    organization_id uuid        NOT NULL,
+    examination_id  uuid        NOT NULL,
+    due_at          timestamptz,
+    counted_to      uuid,
+    counted         jsonb       NOT NULL DEFAULT '[]',
+    least_right     jsonb       NOT NULL DEFAULT '[]',
+    PRIMARY KEY (organization_id, examination_id),
+    FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE
+);
+
+-- The queue looks for the counts due.
+CREATE INDEX right_answers_due ON right_answers (organization_id, due_at) WHERE due_at IS NOT NULL;
+
+CALL provatia_isolate('right_answers');
+
+GRANT SELECT, INSERT, DELETE, UPDATE (due_at, counted_to, counted, least_right) ON right_answers
     TO provatia_platform_organization;
 
 -- The event that an access code made an entry wait, that it was admitted, or
@@ -655,7 +626,8 @@ GRANT SELECT, INSERT, UPDATE (standing), DELETE ON entry_tokens TO provatia_plat
 -- platform itself, which no identifier names, asks for the close of an
 -- examination with no attempt open after its closes_at. An expiry is the
 -- deletion of the delivery of an examination whose retention has passed,
--- which the queue asks for in the name of who set the retention.
+-- which the queue asks for in the name of who set the retention. From due_at
+-- on no request is at work on it, and the queue settles it.
 CREATE TABLE kernel_requests (
     organization_id   uuid        NOT NULL,
     kernel_request_id uuid        NOT NULL,
@@ -664,7 +636,7 @@ CREATE TABLE kernel_requests (
     actor             text        NOT NULL CHECK (actor IN (
                                       'staff_member', 'platform_credential', 'assessment_platform')),
     actor_id          uuid,
-    asked_at          timestamptz NOT NULL,
+    due_at            timestamptz NOT NULL,
     PRIMARY KEY (organization_id, kernel_request_id),
     FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE,
     CHECK ((actor = 'assessment_platform') = (actor_id IS NULL))
@@ -679,14 +651,15 @@ GRANT SELECT, INSERT, DELETE ON kernel_requests TO provatia_platform_organizatio
 -- Each request of the kernel for an examination's delivery, from before it is
 -- made until the examination names the delivery, so that a delivery whose
 -- answer was lost, or whose draft was changed meanwhile, is found by the test
--- and the examination and deleted. A publication outlives its examination, so
--- it refers to none.
+-- and the examination and deleted. From due_at on no repeat of its request is
+-- answered with the delivery, and the queue settles it. A publication
+-- outlives its examination, so it refers to none.
 CREATE TABLE publications (
     organization_id uuid        NOT NULL REFERENCES organizations (organization_id) ON DELETE CASCADE,
     publication_id  uuid        NOT NULL,
     examination_id  uuid        NOT NULL,
     test_id         text        NOT NULL,
-    asked_at        timestamptz NOT NULL,
+    due_at          timestamptz NOT NULL,
     PRIMARY KEY (organization_id, publication_id)
 );
 

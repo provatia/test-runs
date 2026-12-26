@@ -7,13 +7,15 @@
 //! a publication that fails.
 //! `publisher` publishes them, `queue` stores the position read after and
 //! the scores still to publish, `timestamps` the latest timestamp sent for
-//! each line item and user, `unrecorded` finds the attempts an event names
-//! before their launch is recorded, and `recovery` reads the attempts again
-//! when the kernel no longer holds the events after the stored position.
+//! each line item and user, `results` asks the kernel for a result,
+//! `unrecorded` finds the attempts an event names before their launch is
+//! recorded, and `recovery` reads the attempts again when the kernel no
+//! longer holds the events after the stored position.
 
 mod publisher;
 pub mod queue;
 mod recovery;
+pub mod results;
 mod timestamps;
 mod unrecorded;
 
@@ -34,7 +36,7 @@ use tokio::sync::watch;
 use tokio::task::{self, JoinSet};
 
 use self::publisher::publish_pending;
-use self::queue::ResultRevision;
+use self::results::ResultRevision;
 pub use self::unrecorded::Unrecorded;
 use crate::deep_linking::sessions;
 use crate::id::RegistrationId;
@@ -68,8 +70,10 @@ const FOLLOWED_EVENT_TYPES: [EventType; 4] = [
     EventType::CandidateErased,
 ];
 
-/// The attempts asked for at once. Chosen, not measured.
-const ATTEMPTS_AT_ONCE: usize = 8;
+/// How many scores of a learning platform are published at once after its
+/// first is answered, and how many attempts are asked of the kernel at once.
+/// Chosen, not measured.
+const REQUESTS_AT_ONCE: usize = 8;
 
 /// Follows the event log of every registered learning platform until aborted,
 /// and of each one registered later, and deletes, each time it looks for

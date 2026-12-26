@@ -485,11 +485,7 @@
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": {
-            "points": 20,
-            "placeholder": "The sum of the subtest's 20 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "maximum": { "$ref": "#/parts/2/sections/0/maximum" }
         }
       ]
     },
@@ -523,11 +519,7 @@
           },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": {
-            "points": 20,
-            "placeholder": "The sum of the subtest's 20 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "maximum": { "$ref": "#/parts/2/sections/0/maximum" }
         }
       ]
     },
@@ -576,7 +568,9 @@
               "questions": [5, 5, 5, 5, 5, 5],
               "shares": "passage",
               "length": 300,
-              "placeholder": "The framework bases the subtest on reading and states neither the number of questions of a text nor its length; the reference simulation gives each text five."
+              "placeholder": {
+                "$ref": "#/parts/3/sections/0/sharing/0/placeholder"
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
@@ -623,15 +617,13 @@
               "shares": "passage",
               "length": 300,
               "text": "en",
-              "placeholder": "The framework bases the subtest on reading and states neither the number of questions of a text nor its length; the reference simulation gives each text five."
+              "placeholder": {
+                "$ref": "#/parts/3/sections/0/sharing/0/placeholder"
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": {
-            "points": 20,
-            "placeholder": "The sum of the subtest's 20 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "maximum": { "$ref": "#/parts/2/sections/0/maximum" }
         }
       ]
     },
@@ -665,11 +657,7 @@
           },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": {
-            "points": 20,
-            "placeholder": "The sum of the subtest's 20 questions at the placeholder scoring.",
-            "demands": ["part-score"]
-          }
+          "maximum": { "$ref": "#/parts/2/sections/0/maximum" }
         }
       ]
     }

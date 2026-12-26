@@ -13,6 +13,7 @@ import {
   AttemptCompletedEvent,
   AttemptLoadedEvent,
   PlayerFailedEvent,
+  ProblemError,
 } from "@provatia/player";
 import {
   type ReactNode,
@@ -40,6 +41,7 @@ import {
   CatEngineFields,
   engineMembers,
   engineRules,
+  lacksEngines,
 } from "../../forms/cat-engines.tsx";
 import { useDrafts } from "../../forms/draft-store.tsx";
 import { Form } from "../../forms/form.tsx";
@@ -75,13 +77,14 @@ function end(id: string): void {
   void request("POST", `/v1/previews/${id}/end`);
 }
 
-/** The player of the attempt `access` gives; `onCompleted` once it ends. */
+/** The player of the attempt `access` gives. */
 function Player({
   access,
-  onCompleted,
+  onEnded,
 }: {
   readonly access: PreviewAccess;
-  readonly onCompleted: () => void;
+  /** Called once the attempt ends, with whether the platform ended it. */
+  readonly onEnded: (isByPlatform: boolean) => void;
 }): ReactNode {
   const strings = useStrings();
   const locale = useElementLocale();
@@ -104,18 +107,28 @@ function Player({
       isLoaded = true;
       setIsUnread(false);
     };
-    // The player tells the candidate of a failure once it shows the
-    // attempt; one that kept it from showing any is the screen's to tell.
-    const failed = () => setIsUnread(!isLoaded);
+    const completed = ({ change }: AttemptCompletedEvent) =>
+      onEnded(change === "terminated");
+    const failed = ({ error }: PlayerFailedEvent) => {
+      if (error instanceof ProblemError && error.status === 404) {
+        // The platform removes an attempt as soon as it has ended it, which
+        // may be before the player hears of the end.
+        onEnded(true);
+      } else {
+        // The player tells the candidate of a failure once it shows the
+        // attempt; one that kept it from showing any is the screen's to tell.
+        setIsUnread(!isLoaded);
+      }
+    };
     player.addEventListener(AttemptLoadedEvent.type, loaded);
     player.addEventListener(PlayerFailedEvent.type, failed);
-    player.addEventListener(AttemptCompletedEvent.type, onCompleted);
+    player.addEventListener(AttemptCompletedEvent.type, completed);
     return () => {
       player.removeEventListener(AttemptLoadedEvent.type, loaded);
       player.removeEventListener(PlayerFailedEvent.type, failed);
-      player.removeEventListener(AttemptCompletedEvent.type, onCompleted);
+      player.removeEventListener(AttemptCompletedEvent.type, completed);
     };
-  }, [player, onCompleted]);
+  }, [player, onEnded]);
 
   return (
     <>
@@ -127,8 +140,11 @@ function Player({
   );
 }
 
-/** Where a preview is. */
-type Stage = "starting" | "taken" | "completed" | "refused" | "options";
+/**
+ * Where a preview is; `deleted` once the deletion of what it shows ended it.
+ */
+type Stage =
+  "starting" | "taken" | "completed" | "deleted" | "refused" | "options";
 
 /** What a preview shows, as its request names it. */
 type Previewed =
@@ -151,8 +167,6 @@ export function Preview({
   const [stage, setStage] = useState<Stage>("starting");
   const [access, setAccess] = useState<PreviewAccess>();
   const isOpen = useRef(false);
-  // A question written here reads no context, and no CAT engine chooses it.
-  const isQuestion = "question" in content;
   const rules = {
     ...contextRules(options.context, strings),
     ...engineRules(options.engines, strings),
@@ -174,9 +188,9 @@ export function Preview({
       },
     );
     if (started?.ok !== true) {
-      // Another refusal than of what was given, or was not, is mended by none
-      // of the options, which stay in sight of whoever entered any.
-      const isOfOptions = started?.status === 422 || given !== NO_OPTIONS;
+      // Another refusal is mended by none of the options, which stay in sight
+      // of whoever entered any.
+      const isOfOptions = lacksEngines(started) || given !== NO_OPTIONS;
       setStage(isOfOptions ? "options" : "refused");
       return isOfOptions;
     }
@@ -211,13 +225,24 @@ export function Preview({
     () => (access === undefined ? undefined : () => end(access.id)),
     [access],
   );
-  const complete = useCallback(() => setStage("completed"), []);
+  // What else the platform ends is a preview left open until it expires.
+  const expiresAt = access?.expires_at ?? "";
+  const ended = useCallback(
+    (isByPlatform: boolean) =>
+      setStage(
+        isByPlatform && Date.now() < Date.parse(expiresAt)
+          ? "deleted"
+          : "completed",
+      ),
+    [expiresAt],
+  );
 
   return (
     <>
       {stage === "starting" ? <Notice>{words.previewStarting}</Notice> : null}
       {stage === "completed" ? <Notice>{words.previewCompleted}</Notice> : null}
-      {stage === "options" && !isQuestion ? (
+      {stage === "deleted" ? <Notice>{words.previewDeleted}</Notice> : null}
+      {stage === "options" ? (
         <Form
           operation={starting}
           rules={rules}
@@ -252,7 +277,7 @@ export function Preview({
             {words.previewStart}
           </Button>
         </Form>
-      ) : (
+      ) : stage === "deleted" ? null : (
         <>
           <RefusalNotice refusal={starting.refusal} />
           <div className="staff-actions">
@@ -281,8 +306,8 @@ export function Preview({
           </div>
         </>
       )}
-      {access === undefined ? null : (
-        <Player key={access.id} access={access} onCompleted={complete} />
+      {access === undefined || stage === "deleted" ? null : (
+        <Player key={access.id} access={access} onEnded={ended} />
       )}
     </>
   );

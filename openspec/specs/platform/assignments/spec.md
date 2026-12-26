@@ -66,7 +66,7 @@ In an examination that "Operations within the assignments" bounds, a staff sessi
 - **THEN** that entry states no room, and the invigilator no longer lists it
 
 ### Requirement: Room given within the assignments
-A staff session whose staff member is an invigilator or a coordinator, and no administrator, SHALL change the room of an entry only where one of their assignments covers the entry ("Assignments of a staff member"), and SHALL give a new entry no room or one they are assigned to, refusing another request with 403 and the code `not_assigned`, so that no one gives themselves the photo and access code of an entry by its room.
+A staff session whose staff member is an invigilator or a coordinator, and no administrator, SHALL give an entry without a room, such as a new one, only a room they are assigned to, the first of an examination included, and SHALL change the room of another entry only where one of their assignments covers it, refusing another request with 403 and the code `not_assigned`, so that no one reads an entry's photo and access code, or shuts themselves out of an examination, by a room they give.
 
 #### Scenario: Entry taken into another room
 - **WHEN** the invigilator assigned to "Lab 2" gives an entry of "Lab 3" the room "Lab 2"
@@ -75,6 +75,14 @@ A staff session whose staff member is an invigilator or a coordinator, and no ad
 #### Scenario: Candidate sent to another room
 - **WHEN** the invigilator assigned to "Lab 2" gives an entry of "Lab 2" the room "Lab 3"
 - **THEN** the entry is in "Lab 3"
+
+#### Scenario: First room of an examination
+- **WHEN** an invigilator enters a candidate in the room "Lab 9" of their own examination, which has no room and to which nobody is assigned, imports a list that names it, moves an entry there, and gives an entry it, each in its own request
+- **THEN** each is refused with 403 and the code `not_assigned`, and they still change the examination
+
+#### Scenario: First room given by who is assigned to the examination
+- **WHEN** an administrator assigns that invigilator to the examination, naming no room, and they give an entry the room "Lab 9" and then change the examination
+- **THEN** both are accepted
 
 ### Requirement: Lists within the assignments
 For a staff session whose staff member is an invigilator or a coordinator, and no administrator, a list of the entries of an examination that "Operations within the assignments" bounds and its access codes SHALL hold only the entries their assignments cover, and a list of candidate records SHALL leave out each record whose every entry is in such an examination and is not covered.
@@ -86,6 +94,10 @@ For a staff session whose staff member is an invigilator or a coordinator, and n
 #### Scenario: Candidate records of another room
 - **WHEN** the invigilator assigned to "Lab 2" lists the candidate records, among them one whose only entry is in "Lab 3" of that examination, and one with no entry
 - **THEN** the list holds the second and not the first
+
+#### Scenario: First rooms given at once
+- **WHEN** a candidate record has an entry in each of two examinations none of whose entries states a room, and both entries are given the room "Lab 3" at the same moment
+- **THEN** the list of the invigilator assigned to "Lab 2" of another examination, which held the record before, leaves it out
 
 ### Requirement: Entering candidates within the assignments
 A staff session whose staff member is an invigilator or a coordinator, and no administrator, SHALL enter in an examination no candidate record that "Lists within the assignments" leaves out of their list, but one it holds an entry of already, and SHALL be refused otherwise with 403 and the code `not_assigned`, so that nobody comes to read another room's candidate through an examination of their own.
@@ -102,7 +114,7 @@ A group with a member that "Entering candidates within the assignments" refuses 
 - **THEN** the request is refused with 403 and the code `not_assigned`, naming `group` and neither candidate record, and the examination has no entry
 
 ### Requirement: Staff bound by no assignment
-An administrator, a staff member who is neither an invigilator nor a coordinator, and every staff member in an examination none of whose entries states a room, SHALL be bound by no assignment. Results SHALL be read and released of the whole examination, whatever the assignments.
+An administrator, a staff member who is neither an invigilator nor a coordinator, and, but for the first room ("Room given within the assignments"), every staff member in an examination none of whose entries states a room, SHALL be bound by no assignment. Results SHALL be read and released of the whole examination, whatever the assignments.
 
 #### Scenario: Administrator with no assignment
 - **WHEN** an administrator with no assignment admits a waiting entry of "Lab 3", reads its photo during the window, and downloads the access codes of an examination with 20 entries in "Lab 2" and 20 in "Lab 3"

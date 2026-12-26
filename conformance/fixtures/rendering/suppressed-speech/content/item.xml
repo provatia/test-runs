@@ -5,7 +5,7 @@
   <qti-response-declaration identifier="MOON" cardinality="single" base-type="identifier"/>
   <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
   <qti-template-declaration identifier="UNIT" cardinality="single" base-type="identifier"/>
-  <qti-assessment-stimulus-ref identifier="passage" href="passage.xml" title="The passage on Mars"/>
+  <qti-assessment-stimulus-ref identifier="suppressed-speech-passage" href="passage.xml" title="The passage on Mars"/>
   <qti-item-body>
     <p data-qti-suppress-tts="screen-reader" id="p" aria-hidden="false">The planets:
       <a data-qti-suppress-tts="screen-reader" id="a" href="https://example.org/mercury">Mercury</a>

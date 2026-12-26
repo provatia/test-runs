@@ -85,9 +85,13 @@ function render(story: Arguments): HTMLElement {
   const place = (shown: HTMLElement) =>
     shown.shadowRoot?.querySelector<HTMLElement>('[part="place"]');
   if (story.open) {
-    // The list opens above the navigation, a row higher with a title.
-    navigation.style.marginBlockStart =
-      story.title === undefined ? "20rem" : "24rem";
+    // The list opens above the navigation, a row higher with a title, and as
+    // high as it can be with an item of several questions on a phone.
+    navigation.style.marginBlockStart = story.several
+      ? "26rem"
+      : story.title === undefined
+        ? "20rem"
+        : "24rem";
     onceUpdated(progress, () => place(progress)?.click());
   }
   if (story.focused) {
@@ -173,7 +177,7 @@ export const Labels: Story = { args: { open: true, labels: true } };
  */
 export const SeveralNarrow: Story = {
   parameters: { layout: "none" },
-  args: { open: true, title: "Pertanggungjawaban", several: true },
+  args: { open: true, title: "Mempertanggungjawabkan pilihan", several: true },
 };
 
 /** A test part navigated in linear mode shows the numbers alone. */

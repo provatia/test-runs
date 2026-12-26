@@ -8,9 +8,7 @@ use std::time::Duration;
 use provatia_kernel_client::{
     AttemptId, Client, DeliveryId, HttpClient, ProblemCode, QtiValue, RequestError, ResultStatus,
 };
-use provatia_lti::{
-    AccessTokenError, ActivityProgress, GradingProgress, Points, Score, ScoreError, publish_score,
-};
+use provatia_lti::{ActivityProgress, GradingProgress, Points, Score, ScoreError, publish_score};
 use provatia_service::log;
 use provatia_service::transactions::unless_server_gone;
 use reqwest::StatusCode;
@@ -20,7 +18,7 @@ use tokio::sync::OnceCell;
 use tokio::task::JoinSet;
 
 use super::queue::{self, ClaimedScore, RETRIES};
-use super::timestamps;
+use super::{REQUESTS_AT_ONCE, timestamps};
 use crate::id::RegistrationId;
 use crate::metrics::{self, PublicationOutcome};
 use crate::published_score::{self, SCORE_OUTCOME};
@@ -34,14 +32,11 @@ use crate::state::ToolState;
 /// service refuses a kept token.
 const PUBLICATION_REQUESTS: u32 = 7;
 
-/// How long an instance holds its claim on a pending score: twice what the
-/// publication's requests take at the request timeout.
+/// How long an instance holds its claim on a pending score: what the
+/// publication's requests take at the request timeout, twice, since one that
+/// finds the kernel busy is sent again for as long.
 const PUBLICATION_LEASE: Duration =
     HttpClient::REQUEST_TIMEOUT.saturating_mul(2 * PUBLICATION_REQUESTS);
-
-/// The scores of a learning platform published at once, once it has
-/// answered the first.
-const PUBLICATIONS_AT_ONCE: usize = 8;
 
 /// Seconds per day: a log record states the retry period in days.
 const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
@@ -50,7 +45,7 @@ const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
 /// has claimed and no failure holds back. The first is published alone, so
 /// that a learning platform that does not answer is asked once, and that the
 /// others find the access token it was granted; once it is answered,
-/// [`PUBLICATIONS_AT_ONCE`] are published at once.
+/// [`REQUESTS_AT_ONCE`] are published at once.
 ///
 /// # Errors
 ///
@@ -77,7 +72,7 @@ pub(super) async fn publish_pending(
                 Ok(Some(claimed)) => {
                     let publisher = Arc::clone(&publisher);
                     publications.spawn(async move {
-                        unless_server_gone(publisher.attempt(&claimed)).await
+                        unless_server_gone(publisher.try_to_publish(&claimed)).await
                     });
                 }
                 Ok(None) => break,
@@ -86,10 +81,10 @@ pub(super) async fn publish_pending(
         }
         match publications.join_next().await {
             None => return failed.map_or(Ok(()), Err),
-            Some(Ok(Ok(Attempted::Answered))) => at_once = PUBLICATIONS_AT_ONCE,
-            Some(Ok(Ok(Attempted::Held))) => at_once = 1,
+            Some(Ok(Ok(Tried::Answered))) => at_once = REQUESTS_AT_ONCE,
+            Some(Ok(Ok(Tried::Held))) => at_once = 1,
             // The next read of the event log tries again.
-            Some(Ok(Ok(Attempted::Suspended))) => at_once = 0,
+            Some(Ok(Ok(Tried::Suspended))) => at_once = 0,
             Some(Ok(Err(error))) => {
                 failed.get_or_insert(error);
             }
@@ -107,7 +102,7 @@ pub(super) async fn publish_pending(
 }
 
 /// What a publication found of its learning platform.
-enum Attempted {
+enum Tried {
     /// It answered, or the publication failed for a cause of its one score.
     Answered,
     /// The scores of the learning platform are held together.
@@ -139,17 +134,17 @@ impl Publisher {
     /// [`RETRIES`], alone or, when every score of the learning platform
     /// fails for the same cause, with them all, and deleted once its period
     /// ends. While the tenant is suspended, none fails.
-    async fn attempt(&self, claimed: &ClaimedScore) -> Result<Attempted, sqlx::Error> {
+    async fn try_to_publish(&self, claimed: &ClaimedScore) -> Result<Tried, sqlx::Error> {
         let pool = &self.state.pool;
         let published = self.publish(claimed).await;
         if let Err(error) = &published {
             if error.is_suspension() {
                 queue::update_suspended(pool, self.registration_id, claimed).await?;
-                return Ok(Attempted::Suspended);
+                return Ok(Tried::Suspended);
             }
             if error.is_shared() {
                 self.hold(claimed, error).await?;
-                return Ok(Attempted::Held);
+                return Ok(Tried::Held);
             }
         }
         if claimed.after_hold {
@@ -186,7 +181,7 @@ impl Publisher {
                 ),
             },
         }
-        Ok(Attempted::Answered)
+        Ok(Tried::Answered)
     }
 
     /// Holds the scores of the learning platform together, since the
@@ -215,17 +210,10 @@ impl Publisher {
         Ok(())
     }
 
-    /// Records that `claimed` is retried after `error`, as `message` states:
-    /// as an error when only an operator or the learning platform's
-    /// administrator can correct it.
+    /// Records that `claimed` is retried after `error`, as `message` states.
     fn log_retried(&self, message: &str, claimed: &ClaimedScore, error: &PublicationError) {
         metrics::record_publication(PublicationOutcome::Retried);
-        let fields = self.fields(&claimed.score.attempt, error);
-        if error.needs_correction() {
-            log::error(message, fields);
-        } else {
-            log::warning(message, fields);
-        }
+        log::warning(message, self.fields(&claimed.score.attempt, error));
     }
 
     /// Records that the score of `attempt` is given up, its publication
@@ -234,7 +222,7 @@ impl Publisher {
     fn log_expired(&self, attempt: &AttemptId, error: &PublicationError) {
         metrics::record_publication(PublicationOutcome::Expired);
         let days = RETRIES.period.as_secs() / SECONDS_PER_DAY;
-        log::error(
+        log::warning(
             &format!("a score is not published: its publication failed for {days} days"),
             self.fields(attempt, error),
         );
@@ -328,11 +316,7 @@ impl Publisher {
         maximum
             .get_or_try_init(async || {
                 let delivery = self.kernel.get_delivery(delivery).await?;
-                let description = self
-                    .kernel
-                    .describe_content_version(&delivery.test, version)
-                    .await?;
-                Ok(published_score::maximum(&description))
+                published_score::load_maximum(&self.kernel, &delivery.test, version).await
             })
             .await
             .copied()
@@ -411,31 +395,6 @@ impl PublicationError {
             PublicationError::Kernel(error) => match kernel_status(error) {
                 None => true,
                 Some(status) => refuses_access(status),
-            },
-            _ => false,
-        }
-    }
-
-    /// Whether only an operator or the learning platform's administrator
-    /// can correct the failure, so that it is logged as an error: the token
-    /// endpoint or the kernel answered with a 4xx status, the score service
-    /// refused the access token, or the client assertion could not be signed,
-    /// with the key or without one.
-    fn needs_correction(&self) -> bool {
-        match self {
-            PublicationError::SigningKey(_) => true,
-            PublicationError::Kernel(error) => {
-                kernel_status(error).is_some_and(|status| status.is_client_error())
-            }
-            PublicationError::Score(ScoreError::Refused(status)) => {
-                refuses_access(*status) || status.is_redirection()
-            }
-            PublicationError::Score(ScoreError::AccessToken(failure)) => match failure {
-                AccessTokenError::Refused { status, .. } => {
-                    status.is_client_error() || status.is_redirection()
-                }
-                AccessTokenError::Signing(_) => true,
-                _ => false,
             },
             _ => false,
         }

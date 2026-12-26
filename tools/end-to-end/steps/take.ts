@@ -8,17 +8,9 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { checkDevice } from "./candidate.ts";
 import type { Hand } from "./hands.ts";
 import { writeSimulation } from "./written-simulations.ts";
-
-/**
- * The longest a move takes: a question holds the candidate by its least
- * time or a recording, and a press is answered within it.
- */
-const HELD_MILLISECONDS = 120_000;
-
-/** The interval at which a move held back is asked for again. */
-const RETRY_MILLISECONDS = 2_000;
 
 /** The type identifier of the recording interaction. */
 const RECORDING = "urn:provatia:interaction:recording";
@@ -34,22 +26,23 @@ export function kindsOfPackage(programme: string): ReadonlySet<string> {
   const kinds = new Set<string>();
   for (const name of readdirSync(items)) {
     const item = readFileSync(new URL(name, items), "utf8");
-    for (const [, kind] of item.matchAll(/<qti-([a-z-]+)-interaction\b/g)) {
-      kinds.add(kind === "portable-custom" ? "" : (kind ?? ""));
+    for (const [, kind = ""] of item.matchAll(
+      /<qti-(?!portable-custom)([a-z-]+)-interaction\b/g,
+    )) {
+      kinds.add(kind);
     }
     if (item.includes(RECORDING)) {
       kinds.add("recording");
     }
   }
-  kinds.delete("");
   return kinds;
 }
 
-/** A screen of the candidate pages, as the walk tells them apart. */
-type Screen = "entry" | "device check" | "start" | "item" | "check" | "end";
+/** A step of the candidate, as the screen shown tells it. */
+type Step = "entry" | "device check" | "start" | "item" | "check" | "end";
 
-/** What tells each screen, in the order they are looked for. */
-function screens(page: Page): readonly (readonly [Screen, Locator])[] {
+/** What tells each step, in the order they are looked for. */
+function steps(page: Page): readonly (readonly [Step, Locator])[] {
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   return [
@@ -67,51 +60,39 @@ function screens(page: Page): readonly (readonly [Screen, Locator])[] {
   ];
 }
 
-/** The screen `page` shows, once it shows one. */
-async function screenOf(page: Page): Promise<Screen> {
-  let shown: Screen | undefined;
+/** The step that `page` shows, once it shows one. */
+async function stepOf(page: Page): Promise<Step | undefined> {
+  let shown: Step | undefined;
   await expect
     .poll(
       async () => {
-        for (const [screen, tell] of screens(page)) {
-          if (await tell.first().isVisible()) {
-            shown = screen;
-            return true;
+        shown = undefined;
+        for (const [step, tell] of steps(page)) {
+          if (shown === undefined && (await tell.first().isVisible())) {
+            shown = step;
           }
         }
-        return false;
+        return shown;
       },
-      { message: "a screen of the pages" },
+      { message: "a step of the candidate" },
     )
-    .toBe(true);
-  return shown ?? "entry";
+    .toBeDefined();
+  return shown;
 }
 
 /**
- * What tells the screen shown from the one before: its kind, the question
- * shown, and the place the list of questions names. Each is read in one
- * query, which does not wait: the screen may move on after it is told, and
- * a wait for what it took away lasts the step's whole timeout.
+ * What tells the screen shown from the one before: its step, the name of the
+ * question shown, such as "Question 2 of 100", and what the page before an
+ * end says. They are read in one query, which does not wait: the screen may
+ * move on after it is told, and a wait for what it took away lasts the
+ * step's whole timeout.
  */
 async function fingerprint(page: Page): Promise<string> {
-  const screen = await screenOf(page);
-  const shown = page.locator(
-    screen === "check"
-      ? 'provatia-answer-check [part="check"]'
-      : "provatia-item [part=body]",
+  const step = await stepOf(page);
+  const said = page.locator(
+    'provatia-player #item-label, provatia-answer-check [part="check"]',
   );
-  const place = page.locator('provatia-navigation [part="place"]:visible');
-  return [
-    screen,
-    ["item", "check"].includes(screen)
-      ? await shown.evaluateAll(
-          ([first]) => (first as HTMLElement | undefined)?.innerText ?? "",
-        )
-      : "",
-    await place.evaluateAll(
-      ([first]) => first?.getAttribute("aria-label") ?? "",
-    ),
-  ].join("\n");
+  return [step, ...(await said.allTextContents())].join("\n");
 }
 
 /** Waits until no navigation shown is busy with a move. */
@@ -120,47 +101,50 @@ async function settled(page: Page): Promise<void> {
 }
 
 /**
- * Presses `control` and waits for another screen; presses it again while
- * the question holds the candidate, or until the question moves on by
- * itself. A press is answered once the screen moves on, or once the
- * control takes presses again, as it does when the move is refused; it is
- * never pressed while it is busy, since a tap waits for a busy control
- * until the control goes with the screen it was on. A question whose time
- * is up takes its control with it before the press, which then finds
- * nothing to press: that press failed, and the screen has moved on.
+ * The milliseconds for which `notice` says that a least time holds the
+ * candidate yet, which it rounds up.
+ */
+async function millisecondsHeld(notice: Locator): Promise<number> {
+  const text = await notice.innerText();
+  const [, count, unit] = / in (\d+) (second|minute)/.exec(text) ?? [];
+  if (count === undefined) {
+    throw new Error(`the notice says no time: ${text}`);
+  }
+  return Number(count) * (unit === "minute" ? 60_000 : 1000);
+}
+
+/**
+ * Presses `control`, and once more after the time that the player says a
+ * least time holds the candidate, and expects another screen.
  */
 async function move(page: Page, hand: Hand, control: Locator): Promise<void> {
   const before = await fingerprint(page);
   const moved = async () => (await fingerprint(page)) !== before;
-  // One query, as in fingerprint.
-  const takesPresses = () =>
-    control.and(page.locator(':not([aria-disabled="true"])')).isVisible();
-  const until = Date.now() + HELD_MILLISECONDS;
-  for (;;) {
+  const held = page.locator('[data-notice="minimum-time"]');
+  const press = async () => {
     try {
       await hand.press(control);
     } catch (error) {
-      if (await moved()) {
-        break;
+      // A question whose time is up takes its control with it before the
+      // press.
+      if (!(await moved())) {
+        throw error;
       }
-      throw error;
     }
-    await settled(page);
     await expect
-      .poll(async () => (await moved()) || (await takesPresses()), {
-        timeout: Math.max(until - Date.now(), 0),
+      .poll(async () => (await moved()) || (await held.isVisible()), {
+        message: "another screen, or how long the question holds",
       })
       .toBe(true);
-    if (await moved()) {
-      break;
-    }
-    if (Date.now() > until) {
-      throw new Error(`${control.toString()} leads nowhere`);
-    }
-    // Nothing on the screen says when a question's least time is over.
-    await page.waitForTimeout(RETRY_MILLISECONDS);
-    if ((await moved()) || !(await takesPresses())) {
-      break;
+    // A control pressed while the move is under way would take no press.
+    await settled(page);
+  };
+  await press();
+  if (!(await moved())) {
+    await page.waitForTimeout(await millisecondsHeld(held));
+    // It may have moved on by itself meanwhile.
+    if (!(await moved())) {
+      await press();
     }
   }
   await expect.poll(moved).toBe(true);
@@ -318,23 +302,6 @@ async function goOn(page: Page, hand: Hand, onward: boolean): Promise<void> {
 const WAYS_ON = ["go-on", "end-test-part", "to-end-test-part", "end-test"];
 
 /**
- * Goes through the check of the sound and the microphone before Start:
- * plays the sound, says it was heard, records, and says the recording was
- * heard.
- */
-async function device(page: Page, hand: Hand): Promise<void> {
-  const button = (name: string) =>
-    page.getByRole("button", { name, exact: true });
-  await hand.press(button("Play the sound"));
-  await expect(page.getByText("The sound has ended.")).toBeVisible();
-  await hand.press(button("Yes, I heard it"));
-  await hand.press(button("Record"));
-  await expect(page.getByText("Your recording has ended.")).toBeVisible();
-  await hand.press(button("Yes, I heard it"));
-  await expect(button("Start")).toBeVisible();
-}
-
-/**
  * Takes the attempt whose access code is `accessCode`, by `hand` on `page`,
  * from the entry page to the end page, and returns the kinds of interaction
  * answered. Once each kind of `wanted` is answered, each part is ended from
@@ -350,9 +317,9 @@ export async function take(
   let isVolumeTurned = false;
   await page.goto("/candidate/");
   for (;;) {
-    const screen = await screenOf(page);
+    const step = await stepOf(page);
     await hand.checkScreen();
-    switch (screen) {
+    switch (step) {
       case "end":
         await hand.expectFocusShown();
         return answered;
@@ -360,10 +327,9 @@ export async function take(
         await hand.type(page.getByLabel("Code on your slip"), accessCode);
         await expect(page.getByLabel("Code on your slip")).toBeHidden();
         break;
-      case "device check": {
-        await device(page, hand);
+      case "device check":
+        await checkDevice(page, (control) => hand.press(control));
         break;
-      }
       case "start":
         await move(
           page,

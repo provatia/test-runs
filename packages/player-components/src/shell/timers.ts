@@ -4,7 +4,12 @@ import { FOCUS } from "@provatia/tokens/parts/focus";
 import { HIGHLIGHT } from "@provatia/tokens/parts/highlight";
 import { css, html, nothing, type PropertyValues } from "lit";
 
-import { clock, isWithinWarning, limitsShown } from "./time-left.js";
+import {
+  clock,
+  isWithinWarning,
+  limitsShown,
+  type Place,
+} from "./time-left.js";
 import { LocalizedElement } from "../localized-element.js";
 
 /**
@@ -13,8 +18,9 @@ import { LocalizedElement } from "../localized-element.js";
  * is highlighted, once the minutes the delivery warns at are left, and another
  * press hides it again.
  * Where only the whole test has a limit, the time stands alone; that of a part
- * of the test stands beside its title. Assistive technology does not announce
- * the time as it changes; `<provatia-notices>` tells what is left.
+ * of the test stands beside its title, and that of a question beside its
+ * number. Assistive technology does not announce the time as it changes;
+ * `<provatia-notices>` tells what is left.
  *
  * @example
  * ```ts
@@ -33,6 +39,7 @@ export class ProvatiaTimers extends LocalizedElement {
   static override properties = {
     timers: { attribute: false },
     deliveryEnd: { attribute: false },
+    place: { attribute: false },
     warningMinutes: { attribute: false },
   };
 
@@ -58,6 +65,7 @@ export class ProvatiaTimers extends LocalizedElement {
         margin-inline-end: var(--provatia-component-highlight-inset);
         font-weight: var(--provatia-semantic-font-weight-body);
         font-size: var(--provatia-semantic-font-size-small);
+        overflow-wrap: anywhere;
       }
     `,
   ];
@@ -75,6 +83,13 @@ export class ProvatiaTimers extends LocalizedElement {
   declare deliveryEnd: number | undefined;
 
   /**
+   * What the candidate knows the item on screen by, whose own time stands
+   * beside it: the numbers of its questions, or its title where it stands for
+   * none.
+   */
+  declare place: Place | undefined;
+
+  /**
    * The minutes before the end of a time limit from which the time is shown
    * and highlighted, as the kernel states them; none before it does.
    */
@@ -89,6 +104,7 @@ export class ProvatiaTimers extends LocalizedElement {
     super();
     this.timers = [];
     this.deliveryEnd = undefined;
+    this.place = undefined;
     this.warningMinutes = undefined;
   }
 
@@ -110,13 +126,16 @@ export class ProvatiaTimers extends LocalizedElement {
 
   protected override render() {
     const { language } = this.locale;
-    const strings = this.locale.strings.timers;
-    const limits = limitsShown(this.timers, this.deliveryEnd);
+    const { progress, timers: strings } = this.locale.strings;
+    const limits = limitsShown(this.timers, this.deliveryEnd, this.place);
     if (limits.length === 0) {
       return nothing;
     }
-    const shown = limits.map(({ name, seconds }) => ({
-      name: name ?? (limits.length === 1 ? undefined : strings.whole),
+    const shown = limits.map(({ place, seconds }) => ({
+      name:
+        typeof place === "object"
+          ? progress.question(place)
+          : (place ?? (limits.length === 1 ? undefined : strings.whole)),
       time: clock(seconds, strings.separator),
       isEnding: isWithinWarning(seconds, this.warningMinutes),
     }));

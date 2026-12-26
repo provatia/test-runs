@@ -53,6 +53,7 @@ fn counting() -> ItemContent {
     )
 }
 
+/// qti/item-processing#Input with another item
 #[test]
 fn an_input_with_the_content_of_another_item_is_rejected_and_changes_nothing() {
     let item = support::item("choice/single-selection");
@@ -150,6 +151,7 @@ fn an_adaptive_item_stays_open_with_its_outcomes_until_response_processing_compl
     );
 }
 
+/// qti/item-processing#Next attempt without a beginning
 #[test]
 fn a_play_and_the_end_of_an_attempt_begin_the_next_attempt() {
     let item = support::item_with("media/plays", |text| {
@@ -223,7 +225,7 @@ fn hinted(control: &str) -> TestContent {
     let item = support::item_with("end-attempt/hint-in-a-test", |item| {
         item.replace(r#"base-type="string""#, r#"base-type="identifier""#)
             .replace(
-                r#"<p>The red planet is <qti-text-entry-interaction response-identifier="RESPONSE"/>.</p>"#,
+                r#"<p>The red planet is <qti-text-entry-interaction response-identifier="RESPONSE" pattern-mask="[A-Z][a-z]+"/>.</p>"#,
                 r#"<qti-choice-interaction response-identifier="RESPONSE" min-choices="1">
                      <qti-simple-choice identifier="Venus">Venus</qti-simple-choice>
                      <qti-simple-choice identifier="Mars">Mars</qti-simple-choice>

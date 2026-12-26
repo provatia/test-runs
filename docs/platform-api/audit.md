@@ -17,7 +17,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/audit-records?action=examination.publish" | jq 
 { "action": "examination.publish", "resource": "exm_01mabnsmtzeybsw650ak1v7459" }
 ```
 
-A record of the action `content.import_unconfirmed`, `content.assemble_unconfirmed`, `content.write_unconfirmed`, or `outcome.supply_unconfirmed` says that its actor asked for an import, an assembly, a question or a passage, an exchange of questions, or [an outcome a CAT engine left out](results.md#an-outcome-a-cat-engine-left-out), and that the platform did not learn what came of it: the item bank shows whether the content is there, and the attempt's result whether it has the outcome. It enters the trail 2 to 3 minutes after the time it holds, so a client that follows the trail reads those minutes again.
+A record whose action ends in `_unconfirmed` says that its actor asked for a change of the item bank, or for [an outcome a CAT engine left out](results.md#an-outcome-a-cat-engine-left-out), and that the platform did not learn what came of it: the item bank shows whether the change was made, and the attempt's result whether it has the outcome. It enters the trail 2 to 3 minutes after the time it holds, so a client that follows the trail reads those minutes again.
 
 `actor`, `action`, and `resource` limit the list to the records with that value, and `from` and `to`, each an RFC 3339 time, to those recorded at `from` or later and before `to`. Rina's records of the last hour:
 
@@ -27,7 +27,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/audit-records?actor=$rina&from=$(jq --null-inpu
   | jq --exit-status --arg rina "$rina" '(.data | length) > 0 and all(.data[]; .actor == $rina)' >/dev/null
 ```
 
-A record of the action `content.read` says that its actor was answered with a version of a question, its right answer with it, or of a passage: read as a question or as a document, in the result of an attempt, as a response to mark, or in the preview of a version; or with the answers of a result, whose record names the version of the test they are the key of. It stands for each answer with that version to that actor within the hour after it, though two at the same moment may each leave one, so the trail tells who had seen a question by a given time, and does not count how often. A list, a title, and a description leave none. Rina reads an item, and a record of its version names Rina:
+A record of the action `content.read` says that its actor was answered with a version of a question, its right answer with it, or of a passage: read as a question or as a document, in the result of an attempt, as a response to mark, or in the preview of a version; or with the answers of a result, or the right options of the questions [answered right least often](results.md#release), whose record names the version of the test they are the key of. It stands for each answer with that version to that actor within the hour after it, though two at the same moment may each leave one, so the trail tells who had seen a question by a given time, and does not count how often. A list, a title, and a description leave none. Rina reads an item, and a record of its version names Rina:
 
 ```sh
 item=$(staff "$PROVATIA_PLATFORM_URL/v1/content?kind=item" | jq --raw-output '.data[0] | "\(.id)/versions/\(.version)"')
@@ -60,7 +60,7 @@ Every change to an organisation's data writes its audit record and its events in
 | Question, passage, or question set written, or questions of a test exchanged | `content.write` | `content.versioned` |
 | Any of these asked for, its outcome not known | `content.import_unconfirmed`, `content.assemble_unconfirmed`, `content.write_unconfirmed`, `content.classify_unconfirmed`, with the time it was asked for; the resource is the content object that is to have another version, the item whose topic changes, or the organisation | |
 | Content version exported | `content.export` for each | |
-| Question or passage of the item bank read, in its document, in a result, to mark a response, or in a preview, and the right answers of a test, in a result | `content.read`, which stands an hour for that version and that actor | |
+| Question or passage of the item bank read, in its document, in a result, to mark a response, or in a preview, and the right answers of a test, in a result or before a release | `content.read`, which stands an hour for that version and that actor | |
 | Topic of an item stated, changed, or removed | `content.classify` | |
 | Content object deleted | `content.delete` | `content.deleted` |
 | Preview | `preview.start`, `preview.end` | |
@@ -76,9 +76,9 @@ Every change to an organisation's data writes its audit record and its events in
 | Examination published | `examination.publish` | `examination.published`, with the delivery |
 | Examination closed | `examination.close`, when a request asked for it | `examination.closed`, and `entry.refused` or `entry.completed` for each entry that waits, or is admitted with no open attempt |
 | End of admission | | `entry.refused` for each entry that waits, or is admitted, with no open attempt |
-| Examination rescored | `examination.rescore`, when the kernel accepts it | `examination.rescored`, when it has ended |
+| Examination rescored | `examination.rescore`, when the kernel accepts it; `examination.annul_item`, of the examination and of the question, for one [annulled](results.md#annulling-a-question) | `examination.rescored`, when it has ended |
 | Cohort scores computed again on request | `examination.compute_cohort_scores` | |
-| Access codes disclosed, or one replaced | `examination.disclose_access_codes`, `entry.replace_access_code` | |
+| Access codes disclosed, or one replaced | `examination.disclose_access_codes`, `entry.replace_access_code` | `entry.refused` when the entry of the replaced one waited, or was admitted, with no open attempt |
 | Start code released, the first time or after the loss of the key | `examination.release_start_code` | |
 | Quit password of Safe Exam Browser disclosed | `examination.disclose_quit_password` | |
 | Photo of an entry's candidate returned | `entry.view_photo` | |

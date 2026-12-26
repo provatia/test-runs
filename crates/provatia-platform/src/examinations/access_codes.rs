@@ -16,10 +16,11 @@ use serde::Serialize;
 use serde_json::json;
 use utoipa::ToSchema;
 
-use super::endpoints::{not_published, published, unknown};
+use super::endpoints::{found, not_published};
 use super::entries::endpoints::lock_entry;
-use super::{ExaminationState, entries};
+use super::{Examination, ExaminationState, entries};
 use crate::access::Scope;
+use crate::admission;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once, change, held_scopes};
 use crate::api::idempotency::IdempotencyKey;
@@ -27,6 +28,7 @@ use crate::api::path_id::{PathId, PathIds};
 use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED};
 use crate::candidates::{self, CandidateQuery};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
+use crate::notifications::Subject;
 use crate::records::AuditRecord;
 use crate::staff::assignments;
 use crate::state::{ApiState, PublicUrl};
@@ -239,12 +241,8 @@ pub(crate) async fn disclose(
         actor,
         Access::Scope(Scope::ExaminationsWrite),
         async |transaction| {
-            let examination = super::load(transaction, examination)
-                .await?
-                .ok_or_else(|| unknown(examination))?;
-            if examination.state == ExaminationState::Draft {
-                return Err(not_published(examination.id));
-            }
+            let examination = found(transaction, examination).await?;
+            refuse_draft(&examination)?;
             let covered = assignments::coverage(transaction, actor, examination.id).await?;
             let sealed =
                 entries::list_access_codes(transaction, examination.id, covered.rooms(), page)
@@ -294,6 +292,15 @@ pub(crate) async fn disclose(
     .await
 }
 
+/// Refuses `examination` while it is a draft, whose entries have no access
+/// code.
+fn refuse_draft(examination: &Examination) -> Result<(), ApiError> {
+    if examination.state == ExaminationState::Draft {
+        return Err(not_published(examination.id));
+    }
+    Ok(())
+}
+
 /// The access code `sealed` holds, of `entry` of `organization`.
 fn opened(
     state: &ApiState,
@@ -331,9 +338,10 @@ pub(crate) struct ReplacedAccessCode {
     operation_id = "replace_access_code",
     tag = "examinations",
     summary = "Replace an access code",
-    description = "Gives an entry of a published examination a new access code, which the answer discloses, and \
-                   from then on refuses the earlier one. An entry token issued for the earlier code stays valid: a \
-                   candidate who waits with one is refused or admitted as any other.",
+    description = "Gives an entry of a published or closed examination a new access code, which the answer \
+                   discloses, and from then on refuses the earlier one. While no attempt of the entry is open, every \
+                   entry token of it ends too, `replaced`, and an entry that waited or was admitted is `absent`, or \
+                   `completed` when it has completed an attempt.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -342,7 +350,7 @@ pub(crate) struct ReplacedAccessCode {
     responses(
         (status = 200, description = "The entry, with its new access code", body = ReplacedAccessCode),
         (status = 403, description = ENTRY_NOT_ASSIGNED),
-        (status = 409, description = "The examination is a draft, whose entries have no access code: `examination_not_published`; or it is closed: `examination_closed`"),
+        (status = 409, description = "The examination is a draft, whose entries have no access code: `examination_not_published`"),
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
 )]
@@ -366,17 +374,25 @@ pub(crate) async fn replace(
         &once,
         entry.to_string(),
         async |transaction| {
-            published(transaction, examination).await?;
-            lock_entry(transaction, actor, examination, entry).await?;
+            refuse_draft(&found(transaction, examination).await?)?;
+            let held = lock_entry(transaction, actor, examination, entry).await?;
             let issued = issue(&state.secret_keys, organization, entry);
             entries::update_access_code(transaction, slice::from_ref(&issued)).await?;
-            Ok(Changed::recorded(
+            let left = if held.open_attempt {
+                None
+            } else {
+                admission::replace_entry_tokens(transaction, &held).await?
+            };
+            let event = left.map(|state| admission::refused_event(examination, entry, state));
+            Ok(Changed::new(
                 Json(ReplacedAccessCode {
                     entry,
                     access_code: Some(issued.access_code),
                 }),
                 AuditRecord::new("entry.replace_access_code", &entry),
-            ))
+                event.into_iter().collect(),
+            )
+            .notifying([Subject::Entry(entry)]))
         },
         async |_| {
             Ok(Json(ReplacedAccessCode {

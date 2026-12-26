@@ -11,8 +11,8 @@ use axum::response::IntoResponse;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_api::{InvalidField, Page, PageQuery, from_path, parameter};
 use provatia_kernel_client::{
-    Client, ContentDescription, DeliveryId, ExternalScored, ItemAnswer, ProblemCode, QtiIdentifier,
-    QtiValue, RecordedItem, RequestError, RoleView,
+    AttemptResult, Client, ContentDescription, DeliveryId, ExternalScored, ItemAnswer, ProblemCode,
+    QtiIdentifier, QtiValue, RecordedItem, RequestError, RoleView,
 };
 use provatia_service::transactions::Transaction;
 use serde::{Deserialize, Serialize};
@@ -21,12 +21,13 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
+use super::annulments;
 use super::candidate::{CandidateOutcome, outcomes_read};
 use super::outcomes::EngineOutcome;
 use super::ranks::{self, Placed};
 use super::rescorings::NotRescored;
 use super::revisions::{self, Revision};
-use super::{Results, Standing};
+use super::{Results, ScoringVersions, Standing, read_described};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{authorized, authorized_either};
@@ -37,7 +38,7 @@ use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::candidates::{self, CandidateQuery, CandidateRecord};
 use crate::content::readings;
 use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryQuery, EntryState};
-use crate::examinations::offered_test::{described, described_scoring, tested};
+use crate::examinations::offered_test::described;
 use crate::examinations::withdrawals::{self, Withdrawal};
 use crate::examinations::{self, Examination, ExaminationQuery, ExaminationState};
 use crate::id::{
@@ -101,7 +102,8 @@ pub(crate) struct ResultOfAttempt {
     /// none. An attempt a close or a move completed is not.
     pub(crate) terminated: bool,
     /// Whether an item of its result kept its score in a rescoring that could
-    /// not score it again, which the result names.
+    /// not score it again, which the result names, or every item did, since
+    /// the kernel cannot use what it stores of the attempt.
     pub(crate) not_rescored: bool,
 }
 
@@ -143,14 +145,14 @@ pub(crate) struct ResultsOfEntry {
 
 impl ResultsOfEntry {
     /// The results of `entry`, which enters `record`, in the attempts
-    /// `admitted` it was admitted to, each taken from `read`, in an
-    /// examination whose test `described` describes.
+    /// `admitted` it was admitted to, each taken from `read`, which
+    /// `versions` scored.
     fn new(
         entry: &Entry,
         record: &CandidateRecord,
         admitted: Vec<AdmittedAttempt>,
         read: &mut Results,
-        described: &ContentDescription,
+        versions: &ScoringVersions,
     ) -> Self {
         let attempts = super::numbered(admitted, read);
         Self {
@@ -172,7 +174,7 @@ impl ResultsOfEntry {
                         completed_at: result.map(|result| result.completed_at),
                         status: result.map_or(Standing::InProgress, |result| result.standing),
                         outcomes: result.map_or_default(|result| {
-                            outcomes(&result.outcomes, &result.unsettled, described)
+                            outcomes(&result.outcomes, &result.unsettled, versions.of(result))
                         }),
                         sections_cut_short: result
                             .map_or_default(|result| identifiers(&result.sections_cut_short)),
@@ -253,8 +255,8 @@ pub(crate) struct ResultsFilter {
     #[param(nullable = false)]
     starts_with: Option<String>,
     /// With `true`, only those of the entries with a result, not cancelled,
-    /// an item of which kept its score in a rescoring that could not score it
-    /// again. With `false`, only the others.
+    /// that a rescoring could not score again, or an item of it. With
+    /// `false`, only the others.
     #[param(value_type = Option<bool>, nullable = false)]
     not_rescored: Option<String>,
 }
@@ -343,18 +345,16 @@ pub(crate) async fn list(
     let mut reports = score_reports::endpoints::list(&mut transaction, &shown).await?;
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    let (description, mut results) = tokio::try_join!(
-        described_scoring(&state, &client, organization, &found),
-        super::read(&client, &found, admitted.into_iter()),
-    )
-    .map_err(|error| kernel::failure(&error))?;
+    let reader = (&state, &client);
+    let (mut results, versions) =
+        read_described(reader, organization, &found, admitted.into_iter()).await?;
     super::restate(&mut results, &found, &marked);
     let rank = found.settings.rank.as_ref();
     let mut ranks: HashMap<EntryId, Placed> = ranks
         .into_iter()
         .filter_map(|(entry, computed)| Some((entry, computed.beside(rank, &results)?)))
         .collect();
-    let mut data = results_of_each(entered, results, &description);
+    let mut data = results_of_each(entered, results, &versions);
     for entry in &mut data {
         entry.rank = ranks.remove(&entry.entry);
         entry.reports = reports.remove(&entry.entry).unwrap_or_default();
@@ -429,12 +429,12 @@ pub(crate) async fn with_attempts(
         .collect())
 }
 
-/// The results of each of `entries`, in order, each taken from `read`, in the
-/// examination whose test `described` describes.
+/// The results of each of `entries`, in order, each taken from `read`, which
+/// `versions` scored.
 fn results_of_each(
     entries: Vec<AdmittedEntry>,
     mut read: Results,
-    described: &ContentDescription,
+    versions: &ScoringVersions,
 ) -> Vec<ResultsOfEntry> {
     entries
         .into_iter()
@@ -444,7 +444,7 @@ fn results_of_each(
                 record,
                 admitted,
             } = entered;
-            ResultsOfEntry::new(&entry, &record, admitted, &mut read, described)
+            ResultsOfEntry::new(&entry, &record, admitted, &mut read, versions)
         })
         .collect()
 }
@@ -527,27 +527,24 @@ pub(crate) async fn list_of_candidate_record(
         let admitted = admitted.remove(&entry.id)?;
         Some((entry, examination, admitted))
     });
-    let described: Vec<_> = stream::iter(entered)
+    let reader = (&state, &client);
+    let read: Vec<_> = stream::iter(entered)
         .map(async |(entry, examination, admitted)| {
-            let (description, results) = tokio::try_join!(
-                described_scoring(&state, &client, organization, &examination),
-                super::read(&client, &examination, admitted.iter()),
-            )?;
-            Ok::<_, RequestError>((entry, examination, admitted, description, results))
+            let read = read_described(reader, organization, &examination, admitted.iter()).await?;
+            Ok::<_, ApiError>((entry, examination, admitted, read))
         })
         .buffered(REQUESTS_AT_ONCE)
         .try_collect()
-        .await
-        .map_err(|error| kernel::failure(&error))?;
-    let data = described
+        .await?;
+    let data = read
         .into_iter()
-        .map(|(entry, examination, admitted, description, mut results)| {
+        .map(|(entry, examination, admitted, (mut results, versions))| {
             super::restate(&mut results, &examination, &marked);
             let rank = examination.settings.rank.as_ref();
             let ranked = ranks.remove(&entry.id);
             let ranked = ranked.and_then(|computed| computed.beside(rank, &results));
             let mut results =
-                ResultsOfEntry::new(&entry, &record, admitted, &mut results, &description);
+                ResultsOfEntry::new(&entry, &record, admitted, &mut results, &versions);
             results.rank = ranked;
             results.reports = reports.remove(&entry.id).unwrap_or_default();
             ResultsInExamination {
@@ -591,16 +588,20 @@ struct ItemOfResult {
     #[schema(required = false, nullable = false)]
     maximum: Option<f64>,
     /// Whether the answer is right; absent for an item without a correct
-    /// response, which a person or nobody scores.
+    /// response, for one annulled, and while its `SCORE` is awaited.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     correct: Option<bool>,
+    /// Whether it is annulled, so that the candidate has its `maximum`,
+    /// whatever they answered, opened or not.
+    annulled: bool,
     /// The last rescoring of the item, where it left the score as it was.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     not_rescored: Option<NotRescored>,
     /// The item's outcomes, by identifier, each in the JSON binding of QTI
-    /// values, but those that await their score, which the kernel counts as 0.
+    /// values, but those that rest on a score still awaited, which the kernel
+    /// counts as 0.
     #[schema(value_type = BTreeMap<String, provatia_api::QtiValue>)]
     outcomes: BTreeMap<String, Value>,
     /// The response to mark it is, for an item whose outcomes markers give,
@@ -665,6 +666,7 @@ impl ItemOfResult {
             opened: answer.opened,
             maximum: answer.maximum_score,
             correct: answer.correct,
+            annulled: false,
             not_rescored: None,
             outcomes: BTreeMap::new(),
             response,
@@ -684,7 +686,7 @@ impl ItemOfResult {
             item.correct_responses = answer.correct_responses.map(by_identifier);
         }
         if let Some(mut recorded) = recorded {
-            let awaited = recorded.awaiting_scores;
+            let awaited = recorded.unsettled_outcomes;
             recorded
                 .outcomes
                 .retain(|outcome, _| !awaited.contains(outcome));
@@ -872,12 +874,8 @@ pub(crate) async fn get(
         BTreeMap::new()
     };
     let withdrawals = withdrawals::list(&mut transaction, &[entry.id]).await?;
+    let annulments = annulments::list(&mut transaction, examination.id).await?;
     let marked = marking::list_by_attempt(&mut transaction, &attempt).await?;
-    let awaiting_marks: BTreeSet<provatia_kernel_client::AttemptId> = marked
-        .iter()
-        .filter(|response| response.state != marking::ResponseState::Settled)
-        .map(|response| response.attempt.clone())
-        .collect();
     let marks = if held.contains(&Scope::MarksRead) {
         MarksOfResponse::load_of_each(&mut transaction, &marked).await?
     } else {
@@ -891,13 +889,14 @@ pub(crate) async fn get(
     );
     let result = completed(result)?.ok_or_else(unknown)?;
     let answers = completed(answers)?.ok_or_else(unknown)?;
+    let (test, test_version) = examination.settings.tested();
+    let scored_by = (&test, result.scored_test_version);
     let (offered, description, earlier) = tokio::try_join!(
         described(&state, &client, organization, &examination),
-        described_scoring(&state, &client, organization, &examination),
+        state.descriptions.of_test(&client, organization, scored_by),
         revisions::read_earlier(&client, &attempt, &result),
     )
     .map_err(|error| kernel::failure(&error))?;
-    let (test, test_version) = tested(&examination);
     let with_answers = reads_answers(&held, &examination);
     if with_answers {
         let key = (&test, test_version);
@@ -909,7 +908,7 @@ pub(crate) async fn get(
         Standing::of(&result, &examination.settings.cohort_scores).with_cohort_scores(
             &examination,
             &attempt,
-            &awaiting_marks,
+            &awaiting_marks(&marked),
         )
     };
     let awaited = &result.unsettled_outcomes;
@@ -940,23 +939,33 @@ pub(crate) async fn get(
             &examination.settings.cohort_scores,
         ),
         sections_cut_short: identifiers(&result.sections_cut_short),
-        revisions: revisions::list(&earlier, &result, &description),
-        items: items(answers, result.items, (&marked, marks), with_answers),
+        revisions: revisions::list(&earlier, &result, &description, &annulments),
+        items: items(answers, result, (&marked, marks), with_answers),
     }))
 }
 
-/// The items of a result, each of `answers` with what the result `recorded`
-/// of it, its response among those `marked`, and the `marks` given to that.
+/// The attempts of `marked` with a response that is not settled.
+fn awaiting_marks(marked: &[marking::HeldResponse]) -> BTreeSet<provatia_kernel_client::AttemptId> {
+    marked
+        .iter()
+        .filter(|response| response.state != marking::ResponseState::Settled)
+        .map(|response| response.attempt.clone())
+        .collect()
+}
+
+/// The items of `result`, each of `answers` with what the result recorded of
+/// it, its response among those `marked`, and the `marks` given to that.
 fn items(
     answers: Vec<ItemAnswer>,
-    recorded: Vec<RecordedItem>,
+    result: AttemptResult,
     (marked, mut marks): (
         &[marking::HeldResponse],
         HashMap<ResponseToMarkId, MarksOfResponse>,
     ),
     with_answers: bool,
 ) -> Vec<ItemOfResult> {
-    let mut recorded: HashMap<String, RecordedItem> = recorded
+    let mut recorded: HashMap<String, RecordedItem> = result
+        .items
         .into_iter()
         .map(|item| (item.key.clone(), item))
         .collect();
@@ -970,7 +979,10 @@ fn items(
             let response = responses.get(answer.key.as_str()).copied();
             let given = response.and_then(|response| marks.remove(&response));
             let recorded = recorded.remove(&answer.key);
-            ItemOfResult::new(answer, recorded, (response, given), with_answers)
+            ItemOfResult {
+                annulled: result.annulled_items.contains(&answer.item),
+                ..ItemOfResult::new(answer, recorded, (response, given), with_answers)
+            }
         })
         .collect()
 }
@@ -1074,7 +1086,7 @@ pub(crate) async fn get_item(
         markup: item.markup,
         stimuli: item.stimuli.into_iter().map(ShownStimulus::from).collect(),
         responses: by_identifier(item.responses),
-        outcomes: outcomes(&recorded.outcomes, &recorded.awaiting_scores, &described),
+        outcomes: outcomes(&recorded.outcomes, &recorded.unsettled_outcomes, &described),
     }))
 }
 

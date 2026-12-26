@@ -6,7 +6,7 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 
 import { itemMarkup } from "../../../samples/items.ts";
-import { withoutModule } from "../../blocked-modules.ts";
+import { withoutFile } from "../../blocked-files.ts";
 import { bodyRoot, placeItem } from "../../placed-item.ts";
 
 /** player/rendering#Formula whose font does not load */
@@ -26,7 +26,7 @@ test("a formula is not shown until its font has loaded, and is told as what did 
   onTestFinished(() => {
     vi.unstubAllGlobals();
   });
-  const unblock = await withoutModule("built-formula-font");
+  const unblock = await withoutFile("built-formula-font");
   const item = placeItem(
     itemMarkup(
       '<p><math xmlns="http://www.w3.org/1998/Math/MathML"><msqrt><mn>2</mn></msqrt></math></p>',

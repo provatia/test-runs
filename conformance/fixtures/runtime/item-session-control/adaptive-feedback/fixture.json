@@ -13,6 +13,7 @@
       "quote": "To avoid requiring delivery engines to cache the values of the outcome variables the setting of show-feedback should be ignored for adaptive items when allow-review is 'true'."
     }
   ],
+  "interpretations": ["INT-150"],
   "scenarios": ["qti/test-processing#Feedback of an adaptive item"],
   "subject": {
     "test": "test.xml"

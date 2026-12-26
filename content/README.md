@@ -14,18 +14,20 @@ QTI content packages written for this repository, stored unpacked. Each director
 
 ## Packages
 
-| Package | Holds what the others do not | Read by |
-|---|---|---|
-| `planets/` | The least that every part of Provatia runs: choice items, a score, and images and a stylesheet shared through dependencies | The tests of the libraries, the kernel, the assessment platform, and the LTI tool, and the [end-to-end tests](../tools/end-to-end/README.md) |
-| `sample/` | An item of each standard interaction and a portable custom interaction, copied byte for byte from the rendering fixtures | The [local start](../README.md#run-the-whole-system-locally), and the tests of `@provatia/player` and the assessment platform |
-| `operations/` | Uploads, plays, comments, feedback, solutions, and validated responses | The tests of `@provatia/kernel-client`, `@provatia/attempt-controller`, `@provatia/player-components`, and `@provatia/player` |
-| `moons/` | The example of the player guide's [Portable custom interactions](../docs/player.md#portable-custom-interactions) | The gallery of `@provatia/player-components`, the tests of `@provatia/player`, and the end-to-end tests |
-| `portable/` | Two modules that test the frame of a portable custom interaction | The tests of `@provatia/player-components`, `@provatia/player`, and the assessment platform |
-| `companion-tools/` | An item whose companion materials declare a scientific calculator and a digital material, and one that declares none | The tests of `@provatia/player` |
-| `timing/` | Time limits that end, and that come to their last five minutes, while a test waits | The tests of `@provatia/player` |
-| `adaptive/` | An adaptive section with a stage of two items | The tests of `@provatia/player` and the assessment platform |
-| `templates/` | Template variables, a branch rule, and recorded durations | The end-to-end tests |
-| `examination/` | Items a marker scores | The tests of `provatia-kernel-client` and the assessment platform, the end-to-end tests, and the [performance](../performance/README.md) runs |
+| Package | Holds what the others do not |
+|---|---|
+| `planets/` | The least that every part of Provatia runs: choice items, a score, and images and a stylesheet shared through dependencies |
+| `sample/` | An item of each standard interaction and a portable custom interaction, copied byte for byte from the rendering fixtures: what the [local start](../README.md#run-the-whole-system-locally) offers to answer |
+| `operations/` | Uploads, plays, comments, feedback, solutions, and validated responses |
+| `moons/` | The example of the player guide's [Portable custom interactions](../docs/player.md#portable-custom-interactions) |
+| `portable/` | Two modules that test the frame of a portable custom interaction |
+| `companion-tools/` | An item whose companion materials declare a scientific calculator and a digital material, and one that declares none |
+| `timing/` | Time limits that end, and that come to their last five minutes, while a test waits |
+| `adaptive/` | An adaptive section with a stage of two items |
+| `templates/` | Template variables, a branch rule, and recorded durations |
+| `examination/` | Items a marker scores |
+
+Who reads a package names its path, or its constant in `tools/kernel-testing/src/test-packages.ts`.
 
 ## Tests of the packages
 

@@ -442,6 +442,33 @@ fn no_time_is_granted_to_a_part_passed_by_while_the_next_has_yet_to_open() {
     assert_eq!(grant("P3"), Ok(()));
 }
 
+/// `math` is passed by as it opens at 01:30, and `english` opens at 02:25.
+///
+/// qti/test-processing#Time for a section that has ended
+#[test]
+fn no_time_is_granted_to_a_first_part_passed_by_in_either_navigation_mode() {
+    let never = rule("qti-pre-condition", "", &constant("boolean", "false"));
+    let math = Identifier::from_static("math");
+    for navigation in ["linear", "nonlinear"] {
+        let part = |name, held: &str| test_part(name, [navigation, "individual"], held);
+        let content = points(&[
+            part(
+                "math",
+                &(never.clone() + &section("S1", &item_ref("I1", ""))),
+            ),
+            part("english", &section("S2", &item_ref("I2", ""))),
+        ]);
+        let mut session = scheduled(&content, time(1, 30, 0), None);
+        assert_eq!(session.state(), TestState::AwaitingOpening);
+        let minute = Duration::from_secs(60);
+        assert_eq!(
+            session.grant_time(&content, time(1, 31, 0), &math, minute),
+            Err(TestInputError::UnitEnded(math.clone())),
+            "{navigation}"
+        );
+    }
+}
+
 #[test]
 fn a_session_does_not_wait_for_the_opening_of_a_part_after_its_own() {
     let linear = ["linear", "individual"];

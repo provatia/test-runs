@@ -1,22 +1,24 @@
 //! Reading the marks of a response a result names, and correcting its score
-//! against a kernel, whose result gains a revision and whose answer may be
-//! lost.
+//! against a kernel, whose result gains a revision, at once or once the queue
+//! has sent it the correction.
 
 use provatia_kernel_client::RoleView;
+use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
-use provatia_platform::marking::corrections;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 
 use crate::instance::{Answer, SendChecked};
+use crate::marking_races::unheard;
+use crate::rescoring::rescore_essay;
 use crate::support::{Published, essay_package, essays_written_through, the_attempt};
+use crate::two_markers::send_due;
 
 /// An examination of one written essay, which two markers mark, of whom
 /// the first `markers` have marked 3, with the identifier of the response
 /// and an administrator's staff session.
-pub(crate) struct Marked {
-    pub(crate) published: Published,
+struct Marked {
+    published: Published,
     administrator: String,
     response: String,
 }
@@ -28,7 +30,7 @@ impl Marked {
 
     /// As [`Self::new`], on an instance that reaches the kernel at
     /// `kernel_url`, as through a proxy.
-    pub(crate) async fn through(kernel_url: &str, markers: usize) -> Self {
+    async fn through(kernel_url: &str, markers: usize) -> Self {
         let marking = json!({ "markers": 2, "tolerance": 0, "resolution": "higher" });
         let content = (&essay_package()[..], 1);
         let published = essays_written_through(kernel_url, content, &marking).await;
@@ -55,33 +57,16 @@ impl Marked {
     }
 
     /// The answer to the administrator's correction of `SCORE` to `value`
-    /// for `reason`, with the idempotency key `key` if any.
-    pub(crate) async fn correct(&self, value: &Value, reason: &str, key: Option<&str>) -> Answer {
-        let request = self
-            .published
+    /// for `reason`.
+    async fn correct(&self, value: &Value, reason: &str) -> Answer {
+        self.published
             .instance
-            .with_session(
-                Method::POST,
+            .post(
                 &format!("/v1/responses/{}/corrections", self.response),
                 &self.administrator,
+                &json!({ "outcome": "SCORE", "value": value, "reason": reason }),
             )
-            .json(&json!({ "outcome": "SCORE", "value": value, "reason": reason }));
-        match key {
-            Some(key) => request.header("Idempotency-Key", key),
-            None => request,
-        }
-        .send_checked()
-        .await
-    }
-
-    /// The answer to a correction to 4 that fails between the kernel's
-    /// answer and its own commit.
-    async fn correct_failing_to_commit(&self, key: Option<&str>) -> Answer {
-        let database = &self.published.instance.database;
-        database.fail_commits_writing("audit_records").await;
-        let failed = self.correct(&json!(4), UPHELD, key).await;
-        database.allow_commits_writing("audit_records").await;
-        failed
+            .await
     }
 
     /// The marks and the corrections of the response.
@@ -96,7 +81,7 @@ impl Marked {
     }
 
     /// The revision of the kernel's result, and the score of the essay.
-    pub(crate) async fn result(&self) -> (u32, Option<f64>) {
+    async fn result(&self) -> (u32, Option<f64>) {
         let attempt = the_attempt(&self.published).await;
         let kernel = &self.published.kernel;
         let result = kernel.get_result(&attempt).await.expect("the result");
@@ -112,10 +97,9 @@ impl Marked {
         (result.revision, score)
     }
 
-    /// The staff member each audit record of a correction names, how many
-    /// events say that a score is corrected, and how many corrections are
-    /// pending.
-    pub(crate) async fn recorded(&self) -> (Vec<String>, i64, i64) {
+    /// The staff member each audit record of a correction names, and how many
+    /// events say that a score is corrected.
+    async fn recorded(&self) -> (Vec<String>, i64) {
         let pool = &self.published.instance.database.pool;
         let correctors = sqlx::query_scalar(
             "SELECT staff_members.email_address FROM audit_records
@@ -125,36 +109,17 @@ impl Marked {
         .fetch_all(pool)
         .await
         .expect("the audit records");
-        let (events, pending) = sqlx::query_as(
-            "SELECT (SELECT count(*) FROM events WHERE type = 'score.corrected'),
-                    (SELECT count(*) FROM corrections WHERE pending)",
-        )
-        .fetch_one(pool)
-        .await
-        .expect("the events and the corrections");
-        (correctors, events, pending)
-    }
-
-    /// Settles the pending corrections, as the queue does, once each was
-    /// given `minutes` minutes earlier, which no test may wait for.
-    pub(crate) async fn settle(&self, minutes: i32) {
-        let pool = &self.published.instance.database.pool;
-        sqlx::query(
-            "UPDATE corrections SET recorded_at = recorded_at - make_interval(mins => $1)
-             WHERE pending",
-        )
-        .bind(minutes)
-        .execute(pool)
-        .await
-        .expect("the corrections given earlier");
-        corrections::settle_each(&self.published.tenant().await)
-            .await
-            .expect("the corrections are settled");
+        let events =
+            sqlx::query_scalar("SELECT count(*) FROM events WHERE type = 'score.corrected'")
+                .fetch_one(pool)
+                .await
+                .expect("the events");
+        (correctors, events)
     }
 }
 
 /// The reason of a correction.
-pub(crate) const UPHELD: &str = "Appeal 2027-014 upheld";
+const UPHELD: &str = "Appeal 2027-014 upheld";
 
 /// The text `value` holds.
 fn text(value: &Value) -> String {
@@ -162,8 +127,8 @@ fn text(value: &Value) -> String {
 }
 
 /// What an administrator of `dewi@example.org` leaves of one correction.
-pub(crate) fn one_by_dewi() -> (Vec<String>, i64, i64) {
-    (vec!["dewi@example.org".to_owned()], 1, 0)
+fn one_by_dewi() -> (Vec<String>, i64) {
+    (vec!["dewi@example.org".to_owned()], 1)
 }
 
 /// platform/marking#From a result to its markers
@@ -211,7 +176,7 @@ async fn a_correction_revises_the_result_and_leaves_both_marks_as_they_were() {
         .await;
     assert_eq!(marked.result().await, (2, Some(3.0)));
 
-    let corrected = marked.correct(&json!(4), UPHELD, None).await;
+    let corrected = marked.correct(&json!(4), UPHELD).await;
 
     assert_eq!(
         corrected.status(),
@@ -237,79 +202,76 @@ async fn a_correction_revises_the_result_and_leaves_both_marks_as_they_were() {
     assert_eq!(marked.recorded().await, one_by_dewi());
 }
 
+/// platform/marking#Kernel gone once a correction is recorded
 #[tokio::test]
-async fn a_correction_repeated_after_a_failed_commit_revises_the_result_once() {
-    for key in [Some("appeal-2027-014"), None] {
-        let marked = Marked::new(2).await;
+async fn a_correction_the_kernel_does_not_get_is_sent_by_the_queue() {
+    let proxy = RecordingProxy::start().await;
+    let marked = Marked::through(proxy.url().as_str(), 2).await;
 
-        let failed = marked.correct_failing_to_commit(key).await;
-        assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
-        assert_eq!(marked.marks().await["corrections"], json!([]));
-        let repeated = marked.correct(&json!(4), UPHELD, key).await;
-        let again = marked.correct(&json!(4), UPHELD, key).await;
+    let corrected = unheard(&proxy, marked.correct(&json!(4), UPHELD)).await;
+    let before = marked.result().await;
+    let other = marked.correct(&json!(5), "Second appeal upheld").await;
+    send_due(&marked.published).await;
 
-        assert_eq!(repeated.status(), StatusCode::CREATED, "{key:?}");
-        assert_eq!(again.json::<Value>(), repeated.json::<Value>(), "{key:?}");
-        assert_eq!(marked.result().await, (3, Some(4.0)), "{key:?}");
-        assert_eq!(marked.recorded().await, one_by_dewi(), "{key:?}");
-    }
-}
-
-/// The kernel took the correction, its commit failed, and it is not
-/// repeated: until it is settled, no other correction is taken.
-#[tokio::test]
-async fn a_correction_whose_commit_was_lost_is_recorded_by_the_queue() {
-    let marked = Marked::new(2).await;
-    let failed = marked.correct_failing_to_commit(None).await;
-    assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
-
-    let other = marked
-        .correct(&json!(5), "Second appeal upheld", None)
-        .await;
-    marked.settle(0).await;
-    let at_work = marked.recorded().await;
-    marked.settle(3).await;
-
-    assert_eq!(other.status(), StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(other.json::<Value>()["code"], "kernel_unavailable");
-    assert_eq!(at_work, (Vec::new(), 0, 1), "its request may be at work");
-    assert_eq!(marked.recorded().await, one_by_dewi());
     assert_eq!(
-        marked.marks().await["corrections"][0]["reason"],
-        json!(UPHELD)
+        corrected.status(),
+        StatusCode::CREATED,
+        "{}",
+        corrected.text()
     );
-    let next = marked
-        .correct(&json!(5), "Second appeal upheld", None)
-        .await;
+    assert_eq!(before, (2, Some(3.0)));
+    assert_eq!(other.status(), StatusCode::CONFLICT);
+    assert_eq!(other.json::<Value>()["code"], "response_not_settled");
+    assert_eq!(marked.result().await, (3, Some(4.0)));
+    assert_eq!(marked.recorded().await, one_by_dewi());
+    let next = marked.correct(&json!(5), "Second appeal upheld").await;
     assert_eq!(next.status(), StatusCode::CREATED);
     assert_eq!(marked.result().await, (4, Some(5.0)));
 }
 
-/// A correction that never reached the kernel changed nothing, so it is not
-/// carried out later.
+/// platform/marking#Correction that a rescoring has put outside the range
 #[tokio::test]
-async fn a_pending_correction_the_kernel_did_not_take_is_dropped() {
-    let marked = Marked::new(2).await;
-    // A request lost on its way to the kernel, which no request can stage.
-    sqlx::query(
-        "INSERT INTO corrections (organization_id, correction_id, response_id, corrector,
-                                  corrector_id, outcome, value, reason, pending, recorded_at)
-         SELECT organization_id, gen_random_uuid(), response_id, 'staff_member',
-                gen_random_uuid(), 'SCORE', '{\"base\": {\"float\": 5}}', 'Appeal upheld', true,
-                $1
-         FROM responses",
-    )
-    .bind(OffsetDateTime::now_utc())
-    .execute(&marked.published.instance.database.pool)
-    .await
-    .expect("a correction whose request was lost");
-
-    marked.settle(3).await;
-
-    assert_eq!(marked.recorded().await, (Vec::new(), 0, 0));
-    assert_eq!(marked.result().await, (2, Some(3.0)));
-    let corrected = marked.correct(&json!(4), UPHELD, None).await;
+async fn a_correction_the_kernel_refuses_is_kept_with_why_and_leaves_the_score() {
+    let proxy = RecordingProxy::start().await;
+    let marked = Marked::through(proxy.url().as_str(), 2).await;
+    let corrected = unheard(&proxy, marked.correct(&json!(5), UPHELD)).await;
     assert_eq!(corrected.status(), StatusCode::CREATED);
+
+    rescore_essay(&marked.published, &marked.administrator, 4).await;
+    send_due(&marked.published).await;
+
+    let marks = marked.marks().await;
+    assert_eq!(marks["state"], "settled", "{marks}");
+    assert_eq!(marks["corrections"][0]["value"], json!(5.0));
+    assert_eq!(
+        marks["corrections"][0]["refused"],
+        "5 exceeds the declared maximum 4"
+    );
+    assert_eq!(marked.result().await.1, Some(3.0));
+    let (correctors, events) = marked.recorded().await;
+    assert_eq!((correctors.len(), events), (1, 0));
+    let next = marked.correct(&json!(4), UPHELD).await;
+    assert_eq!(next.status(), StatusCode::CREATED, "{}", next.text());
+    assert_eq!(marked.result().await.1, Some(4.0));
+}
+
+/// platform/marking#Correction of an essay that a rescoring left out
+#[tokio::test]
+async fn a_score_that_a_rescoring_left_out_is_corrected_within_the_range_that_gave_it() {
+    let marked = Marked::new(2).await;
+    let upheld = marked.correct(&json!(5), UPHELD).await;
+    assert_eq!(upheld.status(), StatusCode::CREATED);
+    rescore_essay(&marked.published, &marked.administrator, 4).await;
+
+    let corrected = marked.correct(&json!(4.5), UPHELD).await;
+
+    assert_eq!(
+        corrected.status(),
+        StatusCode::CREATED,
+        "{}",
+        corrected.text()
+    );
+    assert_eq!(marked.result().await.1, Some(4.5));
 }
 
 /// The screen of a result shows what markers gave each response in the one
@@ -318,7 +280,7 @@ async fn a_pending_correction_the_kernel_did_not_take_is_dropped() {
 async fn a_result_holds_the_marks_of_its_responses_for_who_reads_marks() {
     let marked = Marked::new(2).await;
     assert_eq!(
-        marked.correct(&json!(4), UPHELD, None).await.status(),
+        marked.correct(&json!(4), UPHELD).await.status(),
         StatusCode::CREATED
     );
     let published = &marked.published;
@@ -379,12 +341,12 @@ async fn a_correction_is_refused_naming_what_is_wrong_and_changes_nothing() {
         assert_eq!(problem["errors"][0]["field"], field, "{problem}");
     }
     assert_eq!(marked.result().await, (2, Some(3.0)));
-    assert_eq!(marked.recorded().await, (Vec::new(), 0, 0));
+    assert_eq!(marked.recorded().await, (Vec::new(), 0));
     let awaiting_second = Marked::new(1).await;
     let before = awaiting_second.result().await;
-    let unsettled = awaiting_second.correct(&json!(4), UPHELD, None).await;
+    let unsettled = awaiting_second.correct(&json!(4), UPHELD).await;
     assert_eq!(unsettled.status(), StatusCode::CONFLICT);
     assert_eq!(unsettled.json::<Value>()["code"], "response_not_settled");
     assert_eq!(awaiting_second.result().await, before);
-    assert_eq!(awaiting_second.recorded().await, (Vec::new(), 0, 0));
+    assert_eq!(awaiting_second.recorded().await, (Vec::new(), 0));
 }

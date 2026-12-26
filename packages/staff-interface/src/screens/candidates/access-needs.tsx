@@ -10,7 +10,7 @@ import {
   type Read,
   useOperation,
 } from "../../api/operation.ts";
-import { errorAt, RefusalNotice } from "../../api/refusal.tsx";
+import { errorAt, RefusalNotice, RefusedGroup } from "../../api/refusal.tsx";
 import { Button, FileField } from "../../components/index.ts";
 import {
   NeedFields,
@@ -55,7 +55,9 @@ function NeedsForm({
 }): ReactNode {
   const words = accessNeedsStrings.useStrings();
   const saving = useOperation();
-  const [entered, setEntered] = useEntered(enteredNeeds(record.access_needs));
+  const [entered, setEntered, changed] = useEntered(
+    enteredNeeds(record.access_needs),
+  );
   const save = async () => {
     const saved = await onChange(saving, {
       access_needs: statedNeeds(entered),
@@ -78,6 +80,11 @@ function NeedsForm({
         pointer={NEEDS}
         onChange={setEntered}
       />
+      {changed === undefined ? null : (
+        <RefusedGroup>
+          <p>{changed}</p>
+        </RefusedGroup>
+      )}
       <Button type="submit">{words.save}</Button>
     </Form>
   );

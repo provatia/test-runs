@@ -22,7 +22,7 @@ use thiserror::Error;
 use utoipa::ToSchema;
 
 use provatia_api::PageRequest;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, QueryBuilder};
 use time::OffsetDateTime;
 
 use self::assignments::{Assignment, Room, assignments_column};
@@ -30,6 +30,7 @@ use self::links::LinkKind;
 use self::passwords::Password;
 use crate::access::Role;
 use crate::api::problem::{ApiError, Code};
+use crate::api::push_starting;
 use crate::database::{directory_transaction, organization_transaction};
 use crate::id::{ExaminationId, OrganizationId, StaffMemberId};
 use crate::organizations;
@@ -100,7 +101,7 @@ impl FromStr for DisplayName {
     type Err = TextError;
 
     fn from_str(name: &str) -> Result<Self, Self::Err> {
-        bounded(name, MAX_DISPLAY_NAME_CHARACTERS).map(Self)
+        bounded(&composed(name), MAX_DISPLAY_NAME_CHARACTERS).map(Self)
     }
 }
 
@@ -126,15 +127,10 @@ pub(crate) async fn roles(
     transaction: &mut PgConnection,
     staff_member: StaffMemberId,
 ) -> Result<Vec<Role>, sqlx::Error> {
-    let roles: Vec<String> =
-        sqlx::query_scalar("SELECT roles FROM staff_members WHERE staff_member_id = $1")
-            .bind(staff_member)
-            .fetch_one(transaction)
-            .await?;
-    roles
-        .iter()
-        .map(|role| role.parse().map_err(|_| unknown("role", role)))
-        .collect()
+    sqlx::query_scalar("SELECT roles FROM staff_members WHERE staff_member_id = $1")
+        .bind(staff_member)
+        .fetch_one(transaction)
+        .await
 }
 
 /// Sets the locale `staff_member`, of the organisation `transaction` acts
@@ -260,7 +256,8 @@ pub(crate) async fn load(
 }
 
 /// A page of the staff members of the organisation `transaction` acts for,
-/// by identifier, so oldest first, as `page` asks.
+/// by identifier, so oldest first, as `page` asks; of those alone whose
+/// display name or email address starts with `starting`, if given.
 ///
 /// # Errors
 ///
@@ -268,19 +265,23 @@ pub(crate) async fn load(
 /// release's.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
+    starting: Option<&str>,
     page: PageRequest,
 ) -> Result<Vec<StaffMember>, sqlx::Error> {
-    sqlx::query_as(concat!(
+    let mut statement = QueryBuilder::new(concat!(
         "SELECT ",
         staff_member_columns!(),
-        " FROM staff_members
-         WHERE staff_member_id > $1
-         ORDER BY staff_member_id LIMIT $2"
-    ))
-    .bind(page.after().unwrap_or_default())
-    .bind(page.rows_to_fetch())
-    .fetch_all(transaction)
-    .await
+        " FROM staff_members WHERE staff_member_id > "
+    ));
+    statement.push_bind(page.after().unwrap_or_default());
+    if let Some(starting) = starting {
+        let columns = ["name_searched", "email_address_searched"];
+        push_starting(&mut statement, columns, starting);
+    }
+    statement
+        .push(" ORDER BY staff_member_id LIMIT ")
+        .push_bind(page.rows_to_fetch());
+    statement.build_query_as().fetch_all(transaction).await
 }
 
 /// The organisation and the identifier of the staff member of the
@@ -297,7 +298,7 @@ pub async fn load_by_email_address(
     let mut directory = directory_transaction(pool).await?;
     let found = sqlx::query_as(
         "SELECT organization_id, staff_member_id FROM staff_members
-         WHERE lower(email_address) = lower($1)",
+         WHERE email_address_searched = lower($1 COLLATE pg_c_utf8)",
     )
     .bind(email_address.as_str())
     .fetch_optional(&mut *directory)
@@ -333,9 +334,6 @@ pub async fn update(
     change: &StaffMemberChange<'_>,
 ) -> Result<Option<(StaffMember, bool)>, ChangeError> {
     lock_administration(transaction, organization).await?;
-    let roles: Option<Vec<&str>> = change
-        .roles
-        .map(|roles| roles.iter().map(|role| role.name()).collect());
     // Writes the display name and the roles, where they change.
     let changed = sqlx::query(
         "UPDATE staff_members
@@ -346,7 +344,7 @@ pub async fn update(
     )
     .bind(staff_member)
     .bind(change.display_name.map(DisplayName::as_str))
-    .bind(roles)
+    .bind(change.roles)
     .execute(&mut *transaction)
     .await?
     .rows_affected()
@@ -633,7 +631,7 @@ async fn insert_each(
                 string_to_array(given.roles, ' ')
          FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[])
               AS given (staff_member_id, email_address, display_name, roles)
-         ORDER BY lower(given.email_address)
+         ORDER BY lower(given.email_address COLLATE pg_c_utf8)
          ON CONFLICT DO NOTHING
          RETURNING staff_member_id",
     )
@@ -650,12 +648,6 @@ async fn insert_each(
         .into_iter()
         .map(|identifier| inserted.contains(&identifier).then_some(identifier))
         .collect())
-}
-
-/// The error of a `what`, such as a role, stored as `value`, which no
-/// value of this release is.
-fn unknown(what: &str, value: &str) -> sqlx::Error {
-    sqlx::Error::Decode(format!("the {what} {value} is none of this release's").into())
 }
 
 /// Refuses `password` for `staff_member` of `organization` when it is a

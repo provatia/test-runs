@@ -143,3 +143,20 @@ async fn a_bundle_without_its_frame_script_hashes_is_refused_with_status_2_namin
     assert_eq!(output.status.code(), Some(2), "{stderr}");
     assert!(stderr.contains("frame-script-hashes.json"), "{stderr}");
 }
+
+/// platform/operations#Health asked at a mistyped path
+#[tokio::test]
+async fn a_path_of_no_endpoint_is_not_found_and_shows_no_page() {
+    let instance = Instance::start(KERNEL).await;
+    for path in [
+        "/v1",
+        "/v1/",
+        "/v1/none",
+        "/health",
+        "/health/",
+        "/health/none",
+    ] {
+        let answer = get(&instance, path).await;
+        assert_eq!(answer.status(), StatusCode::NOT_FOUND, "{path}");
+    }
+}

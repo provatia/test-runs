@@ -10,9 +10,11 @@
 pub(crate) mod descriptions;
 pub(crate) mod numbering;
 pub(crate) mod open_attempts;
+mod version_cache;
 
 use provatia_kernel_client::{
-    Client, Cursor, Delivery, DeliveryQuery, HttpClient, KernelUrl, RequestError, TestId,
+    Client, Cursor, Delivery, DeliveryQuery, HttpClient, KernelUrl, Page, ProblemCode,
+    RequestError, TestId,
 };
 use provatia_service::log;
 use provatia_service::sealing::SealingKeys;
@@ -24,6 +26,7 @@ use tokio::sync::OnceCell;
 
 use crate::database::{Database, organization_transaction};
 use crate::id::OrganizationId;
+use crate::metrics;
 use crate::organizations::{self, CredentialError};
 use crate::queue::Kind;
 
@@ -188,8 +191,9 @@ impl Tenant {
     }
 
     /// Does `act`, the work `kind`, on each of `due`. One on which the kernel
-    /// refuses it is logged by its identifier, `named`, and left for the next
-    /// run, so that it keeps no other from its turn.
+    /// refuses it, or fails, is logged by its identifier, `named`, counted as a
+    /// failure of its kind, and left for the next run, so that it keeps no other
+    /// from its turn.
     ///
     /// # Errors
     ///
@@ -204,15 +208,18 @@ impl Tenant {
     ) -> Result<(), TenantError> {
         for one in due {
             match act(self, &one).await {
-                Err(error) if error.is_refusal() => log::warning(
-                    "the kernel refused due work, which the next run tries again",
-                    [
-                        ("organization", json!(self.organization)),
-                        ("kind", json!(kind)),
-                        ("resource", json!(named(&one))),
-                        ("error", json!(log::chain(&error))),
-                    ],
-                ),
+                Err(error) if error.is_of_one_resource() => {
+                    metrics::record_queue_failure(kind.name());
+                    log::warning(
+                        "the kernel did not do the work due on a resource",
+                        [
+                            ("organization", json!(self.organization)),
+                            ("kind", json!(kind)),
+                            ("resource", json!(named(&one))),
+                            ("error", json!(log::chain(&error))),
+                        ],
+                    );
+                }
                 done => done?,
             }
         }
@@ -227,25 +234,46 @@ pub(crate) async fn deliveries_titled(
     test: &TestId,
     title: &str,
 ) -> Result<Vec<Delivery>, RequestError> {
-    let mut titled = Vec::new();
-    let mut cursor: Option<Cursor> = None;
+    let mut titled = every_page(|cursor| async move {
+        let query = DeliveryQuery {
+            test: Some(test),
+            cursor: cursor.as_ref(),
+            ..DeliveryQuery::default()
+        };
+        client.list_deliveries(&query).await
+    })
+    .await?;
+    titled.retain(|delivery| delivery.title == title);
+    Ok(titled)
+}
+
+/// The resources of every page of a list of the kernel, of which `read` gives
+/// the first page, or the one after a cursor.
+pub(crate) async fn every_page<T, Read>(
+    read: impl Fn(Option<Cursor>) -> Read,
+) -> Result<Vec<T>, RequestError>
+where
+    Read: Future<Output = Result<Page<T>, RequestError>>,
+{
+    let mut resources = Vec::new();
+    let mut cursor = None;
     loop {
-        let page = client
-            .list_deliveries(&DeliveryQuery {
-                test: Some(test),
-                cursor: cursor.as_ref(),
-                ..DeliveryQuery::default()
-            })
-            .await?;
-        titled.extend(
-            page.data
-                .into_iter()
-                .filter(|delivery| delivery.title == title),
-        );
+        let page = read(cursor).await?;
+        resources.extend(page.data);
         cursor = page.next_cursor;
         if cursor.is_none() {
-            return Ok(titled);
+            return Ok(resources);
         }
+    }
+}
+
+/// What the kernel answered, or `None` when it does not hold what it was asked
+/// for, as after an erasure or a deletion.
+pub(crate) fn if_held<T>(answered: Result<T, RequestError>) -> Result<Option<T>, RequestError> {
+    match answered {
+        Ok(held) => Ok(Some(held)),
+        Err(error) if error.is_refused_with(&ProblemCode::NotFound) => Ok(None),
+        Err(error) => Err(error),
     }
 }
 
@@ -268,16 +296,37 @@ pub enum TenantError {
 }
 
 impl TenantError {
-    /// Whether the kernel refused what was asked of it, so that the same
-    /// work on another resource may succeed, unlike a failure of the
+    /// Whether the kernel refused what was asked of one resource, or failed on
+    /// it, so that the same work on another may succeed, unlike a failure of the
     /// database or of the kernel itself, or a suspension of the tenant.
-    pub(crate) fn is_refusal(&self) -> bool {
-        matches!(self, Self::Kernel(error) if error.is_refusal() && !error.is_suspension())
+    pub(crate) fn is_of_one_resource(&self) -> bool {
+        matches!(self, Self::Kernel(error) if error.is_of_one_request() && !error.is_suspension())
     }
 
     /// Whether the kernel refused every request since the operator has
     /// suspended the tenant, so that the work waits until it is reinstated.
     pub(crate) fn is_suspension(&self) -> bool {
         matches!(self, Self::Kernel(error) if error.is_suspension())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_list_is_read_to_its_last_page() {
+        let read = every_page(|cursor| async move {
+            let (resource, next) = match cursor.as_ref().map(Cursor::as_str) {
+                None => ("first", Some("after-first")),
+                Some("after-first") => ("second", None),
+                Some(other) => panic!("no page gave the cursor {other}"),
+            };
+            Ok(Page {
+                data: vec![resource],
+                next_cursor: next.map(|next| Cursor::from(next.to_owned())),
+            })
+        });
+        assert_eq!(read.await.expect("every page"), ["first", "second"]);
     }
 }

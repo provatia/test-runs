@@ -534,7 +534,10 @@
           }
         },
         "solution": {
-          "$ref": "#/$defs/variableExpectations"
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/variableExpectations" }
+          ]
         },
         "solutionAvailable": {
           "type": "boolean"

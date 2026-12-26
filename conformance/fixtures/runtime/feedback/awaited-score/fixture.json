@@ -1,0 +1,89 @@
+{
+  "title": "An item awaits the score of a marker once its session is closed, and until the score has come shows feedback that does not rest on it, but none that prints it and none on a verdict drawn from it",
+  "sources": [
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.4.5 External Scoring",
+      "quote": "This makes QTI compliant systems aware that the final value of SCORE has to be set by a human scorer after the Item Session has closed."
+    }
+  ],
+  "interpretations": ["INT-044"],
+  "scenarios": [
+    "qti/item-processing#Essay awaiting a human score",
+    "qti/item-processing#External score supplied"
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": { "item": { "awaitingExternalScore": [] } }
+    },
+    {
+      "at": "2026-01-05T09:05:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ESSAY": { "base": { "string": "Water rises, cools, and falls." } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": { "SCORE": { "base": { "float": 0 } } },
+          "awaitingExternalScore": [{ "outcome": "SCORE", "kind": "human" }],
+          "feedback": [
+            {
+              "element": "qti-feedback-block",
+              "outcome": "RECEIVED",
+              "identifier": "yes",
+              "showHide": "show"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T11:00:00Z",
+      "input": {
+        "type": "externalScore",
+        "outcome": "SCORE",
+        "value": { "base": { "float": 3 } }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "SCORE": { "base": { "float": 3 } },
+            "VERDICT": { "base": { "identifier": "passed" } }
+          },
+          "awaitingExternalScore": [],
+          "feedback": [
+            {
+              "element": "qti-feedback-block",
+              "outcome": "RECEIVED",
+              "identifier": "yes",
+              "showHide": "show"
+            },
+            {
+              "element": "qti-feedback-block",
+              "outcome": "RECEIVED",
+              "identifier": "yes",
+              "showHide": "show"
+            },
+            {
+              "element": "qti-feedback-block",
+              "outcome": "VERDICT",
+              "identifier": "passed",
+              "showHide": "show"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

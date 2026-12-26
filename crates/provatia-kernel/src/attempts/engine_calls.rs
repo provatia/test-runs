@@ -272,11 +272,12 @@ impl Queue for CatEngineCalls {
     /// Sends the claimed call and records its answer, in a transaction that
     /// ends the call while the lease still holds it: a stage is applied to
     /// the attempt that awaits it, and an ending call accepted ends. The
-    /// lease is extended before the access token is asked for, and again
-    /// before the call is sent, since each takes up to 40 seconds. A call
-    /// that cannot be prepared changes nothing: it is the kernel's failure,
-    /// logged as the queue logs every failure of a row, and the call is
-    /// sent once the claim ends.
+    /// lease is extended before the access token is found, and again before
+    /// the call is sent, since the call takes up to 40 seconds, and so does
+    /// the request for a token where none is held. A call that cannot be
+    /// prepared changes nothing: it is the kernel's failure, logged as the
+    /// queue logs every failure of a row, and the call is sent once the
+    /// claim ends.
     async fn process(
         &self,
         database: &Database,

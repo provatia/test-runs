@@ -8,12 +8,13 @@ stateDiagram-v2
   state "awaiting second mark" as second
   state "awaiting adjudication" as adjudication
   [*] --> first: the kernel completes the attempt, an outcome awaiting a score
-  first --> settled: marked, with one marker
+  first --> settling: marked, with one marker
   first --> second: marked, with two
-  second --> settled: marked, and the two resolved
+  second --> settling: marked, and the two resolved
   second --> adjudication: marked, and the two too far apart
-  adjudication --> settled: marked by a third
-  settled --> settled: a score corrected
+  adjudication --> settling: marked by a third
+  settling --> settled: the kernel holds the scores
+  settled --> settling: a score corrected
 ```
 
 Ani Wulandari's essay in the examination of [Admission](admission.md), completed there, awaits a mark.
@@ -26,7 +27,7 @@ An examination states `marking`, how each response of it is marked, when it is [
 |---|---|
 | `markers` | 1, as when the request omits `marking`, or 2 |
 | `tolerance` | With 2 markers alone, a number of 0 or more: the greatest difference of two marks that `resolution` resolves, compared to 8 decimals |
-| `resolution` | With 2 markers alone, the score two marks no further apart than the tolerance give: `higher`, `lower`, or `mean` |
+| `resolution` | With 2 markers alone, the score two marks no further apart than the tolerance give: `higher` or `mean` |
 
 Two markers without a tolerance or a resolution, and one marker with either, are refused with 422, naming the member:
 
@@ -75,7 +76,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/marking-progress" | jq '.
 
 ## Taking a response
 
-`POST /v1/examinations/{examination}/items/{item_key}/next-response`, with `marks:write`, takes the next response of an item, chosen at random among those that await a mark, are reserved to no one or were taken more than 30 minutes before, and that the marker has not marked, and reserves it to the marker for 30 minutes. A response reserved to the marker already is given again first, so that a marker whose take failed after the reservation receives it, and is reserved for 30 minutes more once the earlier 30 are over; two markers taking at once receive two responses. The answer, with 201, holds the title of the examination, the `number` and the `title` of the item, the kernel's base URL, against which the item's asset URLs resolve, the item as the kernel's `scorer` view gives it, with its scoring rubric ([Results](../kernel-api/results.md)), the stimuli it presents, the candidate's responses, [who reads the comment](#who-reads-a-comment) of its mark, and each outcome to mark with its type and the range declared by the item version that scores it, which a [rescoring](results.md#rescoring-an-examination) replaces:
+`POST /v1/examinations/{examination}/items/{item_key}/next-response`, with `marks:write`, takes the next response of an item, chosen at random among those that await a mark, are reserved to no one or were taken more than 30 minutes before, and that the marker has not marked, one that the marker has returned only when there is no other, and reserves it to the marker for 30 minutes. A response reserved to the marker already is given again first, so that a marker whose take failed after the reservation receives it, and is reserved for 30 minutes more once the earlier 30 are over; two markers taking at once receive two responses. The answer, with 201, holds the title of the examination, the `number` and the `title` of the item, the kernel's base URL, against which the item's asset URLs resolve, the item as the kernel's `scorer` view gives it, with its scoring rubric ([Results](../kernel-api/results.md)), the stimuli it presents, the candidate's responses, [who reads the comment](#who-reads-a-comment) of its mark, and each outcome to mark with its type and the range declared by the item version that scores it, which a [rescoring](results.md#rescoring-an-examination) replaces:
 
 ```sh
 taken=$(staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/items/ESSAY/next-response")
@@ -90,7 +91,7 @@ jq '{responses, outcomes, comment_shown}' <<<"$taken"
 }
 ```
 
-An outcome a marker records is a single `float` or `integer`; an item that declares another outcome externally scored is not marked through the assessment platform, and taking its response fails with 500, logged.
+An outcome a marker records is a single `float` or `integer`. An examination whose test holds an item with another externally scored outcome is refused [publication](examinations.md#publication).
 
 A file the candidate uploaded is named in their response by its `id` and its media type, without the name the candidate gave it, which may be their own. `GET /v1/responses/{response}/files/{file}` downloads it for the marker the response is reserved to; a file of another response is answered as not found. A recorded spoken answer is such a file, of a media type under `audio/`, which the marking screen plays beside the outcomes to mark, with its length as the marker's browser reads it.
 
@@ -107,7 +108,7 @@ taken=$(staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/it
 
 ## Recording a mark
 
-`POST /v1/responses/{response}/marks` records a mark: `values`, a number for each outcome to mark, and an optional `comment` of 1 to 2,000 characters. A value that is missing, not of its outcome's type, outside its range, or of no outcome to mark is refused with 422, naming `/values/<outcome>`, and the response stays reserved:
+`POST /v1/responses/{response}/marks` records a mark: `values`, a number for each outcome to mark, and an optional `comment` of 1 to 2,000 characters. A value that is missing, not of its outcome's type, outside its range, or of no outcome to mark is refused with 422, naming `/values/<outcome>`, and the response stays reserved. The range is that of the version which scores the item: a [rescoring](results.md#rescoring-an-examination) puts another in place, but for a response that it [left as it was](results.md#a-score-a-rescoring-left):
 
 ```sh
 refused 422 invalid_request "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
@@ -121,10 +122,10 @@ What the mark does to its response depends on the [marking settings](#the-markin
 |---|---|---|
 | 1 | The only one | Settled with the mark's values |
 | 2 | The first | Awaits a second mark, of another marker |
-| 2 | The second, when for each outcome the two values differ by no more than the tolerance, and the resolution gives a score | Settled with those scores: the common value, the higher, the lower, or the mean |
+| 2 | The second, when for each outcome the two values differ by no more than the tolerance, and the resolution gives a score | Settled with those scores: the common value, the higher, or the mean |
 | 2 | The second, when two values differ by more, or when their mean is not a whole number and the outcome's type is `integer` | Awaits adjudication |
 
-The kernel receives nothing until the response is settled, and then a score for each outcome. `settled` tells whether it is:
+The kernel receives nothing until the marks give each outcome a score, and then those scores. `settled` tells whether they do:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
@@ -135,7 +136,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
 { "settled": true }
 ```
 
-A mark sent again, with the same values and comment, is answered as it was recorded. A response not reserved to the marker is refused with 409 and `response_not_reserved`, and when no response of the item awaits the marker, taking one is answered with 409 and `no_response_to_mark`:
+The mark stands from then on, whether or not the kernel answers: where it does not, the platform sends it the scores until it does, and the response is `settling` meanwhile, with a result that is [not final](results.md#release). A response not reserved to the marker is refused with 409 and `response_not_reserved`, and so is a mark sent again without the [`Idempotency-Key`](conventions.md#idempotency) of the first; when no response of the item awaits the marker, taking one is answered with 409 and `no_response_to_mark`:
 
 ```sh
 refused 409 response_not_reserved "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
@@ -228,6 +229,12 @@ staff "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/marks" | jq '{state, m
 }
 ```
 
+A mark with `refused` counts as none, and its response awaits a mark again. It holds a value outside the range that a [rescoring](results.md#rescoring-an-examination) gave the outcome before the kernel took the scores, and `refused` says which:
+
+```json
+{ "values": { "SCORE": 5.0 }, "refused": "5 exceeds the declared maximum 4" }
+```
+
 ## Correcting a score
 
 `POST /v1/responses/{response}/corrections`, with `results:write`, replaces the score of one `outcome` of a settled response with a `value`, of the outcome's type and within its range, and a `reason` of 1 to 2,000 characters, as when an appeal is upheld. The kernel's result gains a revision with the score, which a candidate whose results are released reads from then on, and the marks stay as they were recorded:
@@ -243,7 +250,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/marks" \
 { "outcome": "SCORE", "value": 5.0, "reason": "Appeal 2027-014 upheld" }
 ```
 
-A value the outcome has already is refused with 422, naming `/value`, and a response that awaits a mark with 409 and `response_not_settled`. While the kernel has not answered for a correction of a response, another of it is answered with 503 and `kernel_unavailable`; the same one sent again is recorded once:
+The platform sends the kernel a correction as it does the scores of a mark. Until the kernel holds it, a release leaves the entry out, and a rank and an export hold the score it replaces; one with `refused` never replaces it. A value the outcome has already is refused with 422, naming `/value`, and a response that awaits a mark, or whose scores the kernel does not hold yet, with 409 and `response_not_settled`:
 
 ```sh
 refused 422 invalid_request "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/corrections" \
@@ -259,9 +266,9 @@ A program of the organisation marks as a person does, with a [platform credentia
 sequenceDiagram
   participant program as Program, with marks:write
   participant platform as Assessment platform
-  loop until no examination has a response it can mark
-    program->>platform: GET /v1/examinations-to-mark
-    program->>platform: GET /v1/examinations/{examination}/marking-progress
+  program->>platform: GET /v1/examinations-to-mark
+  program->>platform: GET /v1/examinations/{examination}/marking-progress
+  loop of each item, until no response is given, or one that the program has returned before
     program->>platform: POST /v1/examinations/{examination}/items/{item_key}/next-response
     platform-->>program: the response, reserved for 30 minutes
     program->>platform: GET /v1/responses/{response}/files/{file}
@@ -352,7 +359,7 @@ program "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
 
 | The program | The response |
 |---|---|
-| Returns it, as one it cannot score | Goes to the next marker at once |
+| Returns it, as one it cannot score | Goes to the next marker at once, and to the program again once no other of the item awaits it, by which the program knows that it is done: it returns that one too |
 | Stops answering | Goes to the next marker once the 30 minutes of its reservation are over |
 | Comes back after another marker took it | Its mark is refused with 409 and `response_not_reserved` |
 

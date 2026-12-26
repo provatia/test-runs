@@ -46,9 +46,10 @@ import {
 import type { Place } from "./answers/asked.ts";
 import type { Faults } from "./faults.ts";
 import { useAddressOf, useStoring } from "./files.tsx";
-import { Film } from "./film.tsx";
+import { Said } from "./said.tsx";
+import { VideoPlayer } from "./video-player.tsx";
 import { type PlacesHandle, TextEditor } from "./text/text-editor.tsx";
-import { isBlank, placesOf } from "./words.ts";
+import { isBlank, markedPlacesOf } from "./words.ts";
 
 /** The most translations of the same words, as the platform takes. */
 const MAX_TRANSLATIONS = 20;
@@ -114,7 +115,6 @@ function StoredFile({
         {...(isChosen ? { fileName: words.videos.isChosen } : {})}
         emptyText={words.none}
         acceptedFileTypes={accepts}
-        isDisabled={isPending}
         {...(description === undefined ? {} : { description })}
         onSelect={(file) => store(file, take)}
       />
@@ -142,14 +142,15 @@ function Video({
 }): ReactNode {
   const words = questionStrings.useStrings().videos;
   const addressOf = useAddressOf();
-  const { file, captions, says_nothing: saysNothing = false } = video;
+  const { file, says_nothing: saysNothing = false, ...others } = video;
+  const captions = saysNothing ? undefined : others.captions;
   const languages = useLanguageOptions(captions?.language ?? language);
   const address = addressOf(file);
   const said = captions && addressOf(captions.file);
   return (
     <>
       {address === undefined ? null : (
-        <Film
+        <VideoPlayer
           path={address}
           label={name}
           captions={
@@ -191,7 +192,11 @@ function Video({
         label={words.saysNothing}
         isSelected={saysNothing}
         onChange={(isSelected) => {
-          onChange({ file, ...(isSelected ? { says_nothing: true } : {}) });
+          onChange({
+            file,
+            ...others,
+            ...(isSelected ? { says_nothing: true } : {}),
+          });
         }}
         {...(errorMessage === undefined ? {} : { errorMessage })}
       />
@@ -407,10 +412,12 @@ function Signed({
   const addressOf = useAddressOf();
   const address = signed && addressOf(signed.file);
   const at = place("signed");
+  const [fields, onRemoval] = useRemoval<HTMLDivElement>();
   const options = signLanguageOptions(help.signLanguages, shown);
   const language = signed?.language ?? "";
   return (
     <div
+      ref={fields}
       id={at}
       className="staff-question-beside"
       role="group"
@@ -420,7 +427,7 @@ function Signed({
         {help.signed}
       </span>
       {address === undefined ? null : (
-        <Film key={address} path={address} label={help.signed} />
+        <VideoPlayer key={address} path={address} label={help.signed} />
       )}
       {signed === undefined ? null : (
         <Select
@@ -446,7 +453,10 @@ function Signed({
       />
       {signed === undefined ? null : (
         <div>
-          <Button variant="text" onPress={() => onChange(undefined)}>
+          <Button
+            variant="text"
+            onPress={() => onRemoval(() => onChange(undefined))}
+          >
             {help.removeSigned}
           </Button>
         </div>
@@ -473,10 +483,10 @@ export function HelpWithWords({
   /** Takes the row of each, of which one just made has the focus. */
   readonly rowRef: (row: HTMLElement | null) => void;
 }): ReactNode {
-  const { help: words, picture } = questionStrings.useStrings();
+  const { help: words } = questionStrings.useStrings();
   const ids = useFieldIds();
   const { aids, onChange } = useAids();
-  const helped = placesOf(text, "help");
+  const helped = markedPlacesOf(text, "help");
   /** What stands for the words that have the help `id`, in few words. */
   const summary = (id: string) => {
     const { explanation, signed } = helpOf(aids, id);
@@ -507,7 +517,7 @@ export function HelpWithWords({
         return (
           <div key={id} ref={rowRef} id={place(`help-${id}`)}>
             <Details
-              label={said === "" ? picture : said}
+              label={<Said words={said} language={language} />}
               refusal={undefined}
               {...summary(id)}
             >

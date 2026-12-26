@@ -271,6 +271,11 @@ fn an_interaction_is_rejected_where_it_breaks_its_declaration() {
             "<qti-portable-custom-interaction",
             "qti-portable-custom-interaction lacks the required element qti-interaction-markup",
         ),
+        (
+            r#"<qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:fdc:example.org:pci:gauge" module="gauge"><qti-interaction-markup><qti-choice-interaction response-identifier="RESPONSE"/></qti-interaction-markup></qti-portable-custom-interaction>"#,
+            "<qti-choice-interaction",
+            "qti-choice-interaction is not allowed here in qti-interaction-markup",
+        ),
     ] {
         assert_eq!(
             support::body_diagnostics(DECLARING_RESPONSE, body),

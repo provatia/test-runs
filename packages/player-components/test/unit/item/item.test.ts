@@ -24,8 +24,10 @@ import {
 } from "../../../src/index.ts";
 import { ENGLISH, INDONESIAN } from "../../../src/locales/index.ts";
 import { accessibleNodes } from "../../accessibility-tree.ts";
+import { withoutFile } from "../../blocked-files.ts";
 import {
   bodyRoot,
+  directionOf,
   partOf,
   placeItem,
   renderBody,
@@ -56,16 +58,13 @@ test("the item body takes the language, direction, and classes it declares, and 
   expect(inherited.hasAttribute("dir")).toBe(false);
 });
 
-test("the item body is a region labelled by the item's title, with the id and lang it declares", async () => {
-  const { item, body } = await renderBody(
+test("the item body has the id and lang it declares", async () => {
+  const { body } = await renderBody(
     itemMarkup("<p>Mars</p>").replace(
       "<qti-item-body>",
       '<qti-item-body id="mars-body" lang="id">',
     ),
   );
-  const region = item.shadowRoot?.querySelector('[part="body"]');
-  expect(region?.localName).toBe("section");
-  expect(region?.getAttribute("aria-label")).toBe("Item");
   expect(body.id).toBe("mars-body");
   expect(body.getAttribute("lang")).toBe("id");
 });
@@ -93,9 +92,68 @@ test("content of QTI elements keeps their id, xml:lang or else lang, direction, 
   expect(shown(body)).toBe(
     [
       '<div class="qti-feedback-block" id="hint" lang="ms" dir="rtl" role="note" aria-label="Hint"><p>Mars</p></div>',
-      '<span class="qti-template-inline" id="unit" lang="id">km</span>',
+      '<span class="qti-template-inline" id="unit" lang="id" dir="ltr">km</span>',
     ].join(""),
   );
+});
+
+/**
+ * player/rendering#Arabic question that begins with a Latin word
+ * player/rendering#Indonesian question that begins with an Arabic word
+ * player/rendering#Language that only a school knows
+ */
+test("a body that states no direction runs in that of its language, on a page that runs in either", async () => {
+  for (const [language, stated, text, direction] of [
+    ["ar", "", "DNA هو الحمض النووي.", "rtl"],
+    ["ar", 'dir="auto"', "DNA هو الحمض النووي.", "rtl"],
+    ["ar", 'dir="ltr"', "المريخ هو الكوكب الرابع.", "ltr"],
+    ["id", "", "كتاب artinya buku.", "ltr"],
+    ["id", 'xml:lang="ar" dir="auto"', "DNA هو الحمض النووي.", "rtl"],
+    ["x-school", "", "Which planet is red?", "ltr"],
+    // An empty language is none: the page's direction, or that of the text.
+    ["", "", "المريخ هو الكوكب الرابع.", undefined],
+    ["", 'dir="auto"', "المريخ هو الكوكب الرابع.", "rtl"],
+  ] as const) {
+    const { item } = await renderBody(
+      itemMarkup(`<p>${text}</p>`)
+        .replace("<qti-assessment-item", `$& xml:lang="${language}"`)
+        .replace("<qti-item-body", `$& ${stated}`),
+    );
+    for (const page of ["ltr", "rtl"]) {
+      item.dir = page;
+      expect(
+        directionOf(item, text),
+        `${language} ${stated} on a page that is ${page}`,
+      ).toBe(direction ?? page);
+    }
+  }
+});
+
+/** player/rendering#Arabic words in an Indonesian sentence */
+test("words that state another language alone keep their place in the sentence around them", async () => {
+  const { body } = await renderBody(
+    itemMarkup(
+      '<p xml:lang="id">Kata <span xml:lang="ar">كتاب</span>, <span xml:lang="ar">قلم</span></p>',
+    ),
+  );
+  const [first, second] = [...body.querySelectorAll("span")].map((word) =>
+    word.getBoundingClientRect(),
+  );
+  expect(first?.right).toBeLessThan(second?.left ?? 0);
+});
+
+/** player/rendering#Arabic items of an Indonesian list */
+test("the numbers of list items that run the other way than their list stay within its width", async () => {
+  const { item, body } = await renderBody(
+    itemMarkup(
+      '<ol><li xml:lang="ar">المريخ!</li></ol><ol dir="rtl"><li xml:lang="id">Mars!</li></ol>',
+    ),
+  );
+  for (const page of ["ltr", "rtl"]) {
+    item.dir = page;
+    const { scrollWidth, clientWidth } = body.closest("div") as Element;
+    expect(scrollWidth, page).toBe(clientWidth);
+  }
 });
 
 test("an interaction and its prompt are shown in the language and direction they declare", async () => {
@@ -113,7 +171,7 @@ test("an interaction and its prompt are shown in the language and direction they
     throw new Error("the choice interaction shows no prompt");
   }
   expect(shown(prompt)).toBe(
-    '<div class="qti-prompt" lang="en" aria-label="Pick a planet">Which planet?</div>',
+    '<div class="qti-prompt" lang="en" dir="ltr" aria-label="Pick a planet">Which planet?</div>',
   );
 });
 
@@ -136,7 +194,7 @@ test("the reading of ruby follows its base as text that is not seen, and the ann
     ),
   );
   expect(shown(body)).toBe(
-    '<p lang="ja">これは <span><ruby>本<rt aria-hidden="true">ほん</rt></ruby><span class="qti-visually-hidden">(ほん)</span></span>です。<span><ruby>漢<rp>(</rp><rt aria-hidden="true">かん</rt><rp>)</rp>字<rt aria-hidden="true">じ</rt></ruby><span class="qti-visually-hidden">(かんじ)</span></span></p>',
+    '<p lang="ja" dir="ltr">これは <span><ruby>本<rt aria-hidden="true">ほん</rt></ruby><span class="qti-visually-hidden">(ほん)</span></span>です。<span><ruby>漢<rp>(</rp><rt aria-hidden="true">かん</rt><rp>)</rp>字<rt aria-hidden="true">じ</rt></ruby><span class="qti-visually-hidden">(かんじ)</span></span></p>',
   );
 });
 
@@ -419,7 +477,7 @@ function stimulusMarkup(body: string, head = ""): string {
   return `<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="passage-1" title="The orbit of Mars" xml:lang="en">${head}<qti-stimulus-body>${body}</qti-stimulus-body></qti-assessment-stimulus>`;
 }
 
-test("a shared stimulus is shown before the item, labelled by its title, in its language, with its stylesheets in a shadow root of its own", async () => {
+test("a shared stimulus is shown before the item, in a region named in the locale's words, in its language, with its stylesheets in a shadow root of its own", async () => {
   const item = placeItem(
     itemMarkup(
       "<p>How long is a year on Mars?</p>",
@@ -436,15 +494,19 @@ test("a shared stimulus is shown before the item, labelled by its title, in its 
     },
   ];
   await item.updateComplete;
-  const region = item.shadowRoot?.querySelector('[part="stimulus"]');
-  expect(region?.getAttribute("aria-label")).toBe("The orbit of Mars");
-  expect(region?.getAttribute("lang")).toBe("en");
   expect(
-    [...(region?.shadowRoot?.querySelectorAll("link") ?? [])].map((link) =>
+    (await accessibleNodes())
+      .filter(({ role }) => role === "region")
+      .map(({ name }) => name),
+  ).toEqual(["Passage"]);
+  const stimulus = item.shadowRoot?.querySelector('[part="stimulus"]');
+  expect(stimulus?.getAttribute("lang")).toBe("en");
+  expect(
+    [...(stimulus?.shadowRoot?.querySelectorAll("link") ?? [])].map((link) =>
       link.getAttribute("href"),
     ),
   ).toEqual(["https://kernel.example/v1/assets/grant/root/passage.css"]);
-  expect(region?.shadowRoot?.textContent.trim()).toBe(
+  expect(stimulus?.shadowRoot?.textContent.trim()).toBe(
     "Mars takes 687 Earth days to orbit the Sun.",
   );
   expect(
@@ -456,7 +518,7 @@ test("a shared stimulus is shown before the item, labelled by its title, in its 
   expect(
     body !== null &&
       body !== undefined &&
-      region?.compareDocumentPosition(body) ===
+      stimulus?.compareDocumentPosition(body) ===
         Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBe(true);
 });
@@ -889,13 +951,6 @@ test("content laid over the whole question covers none of the item renderer's co
   }
 });
 
-test("the item renderer gives the title of the item it shows", async () => {
-  const item = placeItem(itemMarkup("<p>Mars</p>"));
-  expect(item.itemTitle).toBeUndefined();
-  await item.updateComplete;
-  expect(item.itemTitle).toBe("Item");
-});
-
 /** player/rendering#Question whose time counts */
 test("an item whose time counts for its score says so above the question for as long as it can be answered", async () => {
   const timed = itemMarkup("<p>Which is nearest?</p>").replace(
@@ -932,13 +987,13 @@ test("an item whose time counts for its score says so above the question for as 
   expect(await said()).toEqual(["Which is nearest?"]);
 });
 
-test("a read-only item takes no response, keeps its controls focusable, and shows its modal feedback after its body", async () => {
+test("a read-only item takes no response, keeps its controls focusable, and shows its modal feedback after its body, in its language", async () => {
   const item = placeItem(
     itemMarkup(
       CHOICE_INTERACTION,
       RESPONSE_DECLARATION,
       '<qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="show" identifier="units"><qti-content-body><p>Review the units of your answer</p></qti-content-body></qti-modal-feedback>',
-    ),
+    ).replace("<qti-assessment-item", '$& xml:lang="ar"'),
   );
   item.readOnly = true;
   const reported: unknown[] = [];
@@ -957,7 +1012,9 @@ test("a read-only item takes no response, keeps its controls focusable, and show
   expect(component?.readOnly).toBe(true);
   const feedback = item.shadowRoot?.querySelector('[part="feedback"]');
   expect(feedback?.localName).toBe("div");
-  expect(feedback?.firstElementChild?.shadowRoot?.textContent).toContain(
+  const shown = feedback?.firstElementChild;
+  expect(shown?.matches(":lang(ar):dir(rtl)")).toBe(true);
+  expect(shown?.shadowRoot?.textContent).toContain(
     "Review the units of your answer",
   );
 });
@@ -1188,7 +1245,68 @@ test("an interaction that loads after the asset URLs were renewed shows its imag
     .toBe("https://kernel.example/v1/assets/grant-2/rot_1/mars.png");
 });
 
-/** player/rendering#Image asked for again */
+/** player/rendering#Files asked for again */
+test("the images, recordings, and captions of a question, its passage, its rubric, and their cards that did not load are loaded at the host's word, those of a passage that left once it is back", async () => {
+  const unblock = await withoutFile("?awaited");
+  const image = "/test/images/canvas.png?awaited";
+  const recording = "/gallery/sounds/tone.wav?awaited";
+  const files = `<img src="${image}" alt="Canvas"/><audio src="${recording}"/><video src="${recording}"><track kind="captions" srclang="en" src="/test/captions.vtt?awaited" default="default"/></video>`;
+  const item = placeItem(
+    itemMarkup(`<p data-catalog-idref="card">Mars</p>${files}`),
+  );
+  item.base = location.origin;
+  item.rubricBlocks = [
+    `<qti-rubric-block xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" view="candidate" use="instructions"><qti-content-body>${files}</qti-content-body></qti-rubric-block>`,
+  ];
+  const passages = [
+    {
+      identifier: "passage",
+      markup: `<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="passage" title="Moons"><qti-stimulus-body>${files}</qti-stimulus-body></qti-assessment-stimulus>`,
+    },
+  ];
+  item.stimuli = passages;
+  item.catalogCards = [
+    ["image/png", image],
+    ["audio/wav", recording],
+  ].map(([type = "", href = ""]) => ({
+    document: { kind: "item" },
+    catalog: "card",
+    card: `<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="linguistic-guidance"><qti-file-href mime-type="${type}">${href}</qti-file-href></qti-card>`,
+  }));
+  item.supports = turnedOn(["linguistic-guidance"]);
+  await item.updateComplete;
+  /** The files of `scope` that have loaded, and how many it holds. */
+  const loaded = (scope: Element) => {
+    const all = allThroughShadowRoots(
+      scope.shadowRoot ?? scope,
+      "img, audio, video, track",
+    );
+    return [
+      all.filter((file) =>
+        file instanceof HTMLImageElement
+          ? file.naturalWidth > 0
+          : file instanceof HTMLTrackElement
+            ? file.readyState === HTMLTrackElement.LOADED
+            : (file as HTMLMediaElement).readyState > 0,
+      ).length,
+      all.length,
+    ];
+  };
+  await expect.poll(() => loaded(item)).toEqual([0, 14]);
+  const passage = item.shadowRoot?.querySelector('[part="stimulus"]') ?? item;
+  item.stimuli = [];
+  await item.updateComplete;
+  await unblock();
+  item.loadAgain();
+  await expect.poll(() => loaded(item)).toEqual([10, 10]);
+  expect(loaded(passage)).toEqual([0, 4]);
+  item.stimuli = passages;
+  await item.updateComplete;
+  expect(item.shadowRoot?.querySelector('[part="stimulus"]')).toBe(passage);
+  await expect.poll(() => loaded(passage)).toEqual([4, 4]);
+});
+
+/** player/rendering#Files asked for again */
 test("an image that did not load is asked for again at the host's word, and one that did is not", async () => {
   const { origin } = location;
   const item = placeItem(
@@ -1370,6 +1488,95 @@ test("Arabic inside an Indonesian paragraph takes the Arabic family and runs rig
   range.setEnd(arabic.childNodes[0] as Text, text.length);
   expect(first.left).toBeGreaterThan(range.getBoundingClientRect().left);
 });
+
+/** `markup` of an item that declares `language`. */
+function inLanguage(markup: string, language: string): string {
+  return markup.replace(" title=", ` xml:lang="${language}" title=`);
+}
+
+/** player/design-system#Language that the page alone states */
+test("an item without a language takes the family of the page's", async () => {
+  const { lang } = document.documentElement;
+  onTestFinished(() => {
+    document.documentElement.lang = lang;
+  });
+  document.documentElement.lang = "ja";
+  const { body } = await renderBody(itemMarkup("<p>火星</p>"));
+  expect(getComputedStyle(found(body, "p")).fontFamily).toBe(
+    tokenFamily("japanese"),
+  );
+});
+
+/** player/design-system#Passage in another language than its item */
+test("an item in Indonesian and its passage in Arabic each take the family of their own language", async () => {
+  const item = placeItem(inLanguage(itemMarkup("<p>Bacalah.</p>"), "id"));
+  item.stimuli = [
+    {
+      identifier: "passage-1",
+      markup: stimulusMarkup("<p>بِسْمِ اللَّهِ</p>").replace(
+        'xml:lang="en"',
+        'xml:lang="ar"',
+      ),
+    },
+  ];
+  await item.updateComplete;
+  const passage = item.shadowRoot?.querySelector('[part="stimulus"]');
+  if (!passage?.shadowRoot) {
+    throw new Error("the item shows no passage");
+  }
+  expect(getComputedStyle(found(passage.shadowRoot, "p")).fontFamily).toBe(
+    tokenFamily("arabic"),
+  );
+  expect(getComputedStyle(found(bodyRoot(item), "p")).fontFamily).toBe(
+    tokenFamily("body"),
+  );
+});
+
+test("the prompt of an item in Arabic has the line height of its other text", async () => {
+  const { body } = await renderBody(
+    inLanguage(
+      itemMarkup(
+        `<p>اقرأ</p>${CHOICE_INTERACTION.replace(">", "><qti-prompt>بِسْمِ اللَّهِ</qti-prompt>")}`,
+        RESPONSE_DECLARATION,
+      ),
+      "ar",
+    ),
+  );
+  const [text, prompt] = ["p", '[slot="prompt"]'].map((selector) => {
+    const { fontSize, lineHeight } = getComputedStyle(found(body, selector));
+    return Number.parseFloat(lineHeight) / Number.parseFloat(fontSize);
+  });
+  expect(prompt).toBeCloseTo(text ?? 0);
+});
+
+/** player/rendering#Font of a content stylesheet in an Arabic item */
+test.each(["ja", "ko", "ar"])(
+  "a stylesheet of an item in %s sets the font and the line height of a box and of the paragraph in it",
+  async (language) => {
+    const item = placeItem(
+      inLanguage(
+        itemMarkup(
+          '<div class="passage"><p>text</p></div>',
+          '<qti-stylesheet href="/test/passage.css" type="text/css"/>',
+        ),
+        language,
+      ),
+    );
+    // The test's server serves the stylesheet.
+    item.base = location.origin;
+    await item.updateComplete;
+    const styles = (selector: string) => {
+      const { fontFamily, lineHeight } = getComputedStyle(
+        found(bodyRoot(item), selector),
+      );
+      return { fontFamily, lineHeight };
+    };
+    await expect
+      .poll(() => styles(".passage"))
+      .toEqual({ fontFamily: "Georgia", lineHeight: "48px" });
+    expect(styles("p")).toEqual(styles(".passage"));
+  },
+);
 
 /** At twice the text size wider than a phone in every font. */
 const LONG_WORD = "mempertanggungjawabkannya";

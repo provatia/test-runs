@@ -5,15 +5,17 @@
  */
 import { Fragment, type Mark, type Node } from "prosemirror-model";
 import {
+  AllSelection,
   type Command,
   type EditorState,
   NodeSelection,
   Plugin,
+  type Selection,
+  TextSelection,
 } from "prosemirror-state";
 
-import { drawnName } from "../answers/names.ts";
+import { drawnIdentifier } from "../answers/identifiers.ts";
 import type { PlaceKind } from "../words.ts";
-import { localeOf } from "./direction.ts";
 import { LINE_SCHEMA, readMarkup, TEXT_SCHEMA, writeMarkup } from "./markup.ts";
 
 /** A place that was made. */
@@ -85,27 +87,48 @@ function freeId(
       ids.push(String(each["id"]));
     }
   });
-  return drawnName(ids, `${prefix}${kind.charAt(0)}`);
+  return drawnIdentifier(ids, `${prefix}${kind.charAt(0)}`);
+}
+
+/** What `state` has selected; of a whole text, from its first word to its last. */
+function selectedIn({ selection }: EditorState): Selection {
+  return selection instanceof AllSelection
+    ? TextSelection.between(selection.$from, selection.$to)
+    : selection;
 }
 
 /** The place of `kind` that `state` has selected or is written in. */
 export function placeAt(
-  { doc, selection: { from, to } }: EditorState,
+  state: EditorState,
   kind: PlaceKind,
 ): Standing | undefined {
-  return placesIn(doc, kind).find((place) =>
+  const { from, to } = selectedIn(state);
+  return placesIn(state.doc, kind).find((place) =>
     from === to
       ? kind !== "gap" && place.from <= from && to <= place.to
       : place.from <= from && to <= place.to,
   );
 }
 
+/**
+ * The locale of `language`, the tag of a text, or `undefined` where `Intl`
+ * takes it for none, as it does the `x-school` that an imported item may
+ * state.
+ */
+function localeOf(language: string): Intl.Locale | undefined {
+  try {
+    return new Intl.Locale(language);
+  } catch {
+    return undefined;
+  }
+}
+
 /** What is made a place in `state`: what is selected, or the word around. */
 function chosen(
-  { selection }: EditorState,
+  state: EditorState,
   language: string,
 ): { readonly from: number; readonly to: number } | undefined {
-  const { $from, $to, empty, from, to } = selection;
+  const { $from, $to, empty, from, to } = selectedIn(state);
   if (!$from.sameParent($to) || !$from.parent.isTextblock) {
     return undefined;
   }

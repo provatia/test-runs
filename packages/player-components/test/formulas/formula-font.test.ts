@@ -4,11 +4,11 @@
  * holds.
  */
 import { loadFormulaFont } from "@provatia/tokens/formula-font";
-import { FORMULA } from "@provatia/tokens/parts/formula";
 import { beforeEach, expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 
 import { itemMarkup } from "../../samples/items.ts";
+import { adoptContentStyles } from "../../src/content/content-styles.ts";
 import { placeItem } from "../placed-item.ts";
 
 beforeEach(() => {
@@ -26,16 +26,17 @@ function hasAskedForFont(): boolean {
 }
 
 /**
- * How tall the sign of a root over a fraction is drawn, as a part of the
- * height of the fraction. The box of a root holds the fraction whatever is
- * drawn, so the ink left of the fraction is measured.
+ * How tall the sign of a root over a fraction is drawn in content in
+ * `language`, as a part of the height of the fraction. The box of a root holds
+ * the fraction whatever is drawn, so the ink left of the fraction is measured.
  */
-async function drawnRoot(): Promise<number> {
+async function drawnRoot(language: string): Promise<number> {
   const host = document.createElement("div");
   host.style.cssText =
     "padding: 40px; background: white; color: black; font-size: 40px";
+  host.lang = language;
   const root = host.attachShadow({ mode: "open" });
-  root.adoptedStyleSheets = [FORMULA];
+  adoptContentStyles(root, undefined);
   root.innerHTML =
     "<math><msqrt><mfrac><mi>l</mi><mi>g</mi></mfrac></msqrt></math>";
   document.body.append(host);
@@ -84,7 +85,7 @@ test("a page asks for no font for an item without a formula, nor where the devic
 test("a root is as tall as the fraction it holds where the device has no font for mathematics", async () => {
   await loadFormulaFont([]);
   expect(hasAskedForFont()).toBe(true);
-  expect(await drawnRoot()).toBeGreaterThanOrEqual(1);
+  expect(await drawnRoot("id")).toBeGreaterThanOrEqual(1);
 });
 
 test("a root is as tall as the fraction it holds with the font an item with a formula loads", async () => {
@@ -95,5 +96,14 @@ test("a root is as tall as the fraction it holds with the font an item with a fo
   );
   await item.updateComplete;
   expect(document.fonts.size).toBe(1);
-  expect(await drawnRoot()).toBeGreaterThanOrEqual(1);
+  expect(await drawnRoot("id")).toBeGreaterThanOrEqual(1);
 });
+
+/** player/rendering#Formula in a Japanese item */
+test.each(["ja", "ko", "ar"])(
+  "a root is as tall as the fraction it holds in an item in %s",
+  async (language) => {
+    await loadFormulaFont([]);
+    expect(await drawnRoot(language)).toBeGreaterThanOrEqual(1);
+  },
+);

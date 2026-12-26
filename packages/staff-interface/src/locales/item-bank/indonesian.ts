@@ -51,6 +51,8 @@ export const INDONESIAN: typeof ENGLISH = {
     reachesExaminations: (version) =>
       `Skor semua yang sudah mulai dihitung dengan versi ${String(version)}. Yang belum mulai mendapat versi ${String(version)}.`,
     byAdministrator: "Administrator yang melakukannya.",
+    withoutRightAnswer:
+      "Bila tidak ada jawaban yang benar, semua bisa mendapat poinnya.",
     rescore: "Hitung ulang",
     useVersion: (version) => `Pakai versi ${String(version)}`,
     opens: (moment) => `Mulai ${moment}`,
@@ -61,6 +63,43 @@ export const INDONESIAN: typeof ENGLISH = {
       count === 0
         ? "Belum ada yang mulai"
         : `${shown(count)} orang sudah mulai`,
+    annulled: "Dianulir: semua dapat poinnya",
+    annul: "Semua dapat poinnya",
+    annulOf: (title) => `Semua dapat poinnya di ${title}`,
+    annulment: {
+      title: (title, points) =>
+        `Semua dapat ${points === undefined ? "poinnya" : `${shown(points)} poin`} di ${title}?`,
+      reaches:
+        "Apa pun jawabannya, semua yang mendapat soal ini mendapat poinnya.",
+      released:
+        "Hasilnya sudah dirilis, jadi mereka langsung melihat skor barunya.",
+      stillWriting: (count) =>
+        `${shown(count)} orang masih mengerjakan, dan mendapatnya setelah selesai.`,
+      keepsQuestion: "Soalnya tidak berubah, hanya poinnya.",
+      reason: "Alasan",
+      reasonDescription:
+        "Misalnya \u201cPilihan B dan C sama-sama benar\u201d. Staf membacanya di setiap hasil.",
+      give: (count, points) =>
+        `Beri ${points === undefined ? "poinnya" : `${shown(points)} poin`} ke ${shown(count)} orang`,
+      done: (title) =>
+        `Semua yang mendapat soal ini di ${title} mendapat poinnya.`,
+      doneBefore: (title) =>
+        `Semua yang mendapat soal ini di ${title} sudah diberi poinnya.`,
+      rules: { "/reason": "Isi alasan 1 sampai 500 karakter." },
+      refusals: {
+        marked: {
+          title: "Poin soal ini diberikan oleh penilai",
+          remedy: "Betulkan setiap nilainya di hasil ujian.",
+        },
+        no_highest_score: {
+          title: "Soal ini tidak menyebutkan berapa poinnya",
+          remedy:
+            "Ubah soalnya supaya menyebutkannya, lalu hitung ulang ujian dengan versi itu. Setelah itu semua bisa mendapat poinnya.",
+        },
+      },
+      toResults: "Buka hasil ujian",
+      close: "Tutup",
+    },
   },
   notChanged: {
     reasons: {
@@ -117,7 +156,7 @@ export const INDONESIAN: typeof ENGLISH = {
         : `${shown(count)} soal dipilih`,
     exportSome: "Ekspor beberapa soal",
     exportChosen: "Ekspor yang dipilih",
-    rules: { "/items": "Pilih paling banyak 100 soal." },
+    rules: { "/items": "Pilih paling banyak 1.000 soal." },
     fileDescription: "Paket QTI 3: berkas ZIP, paling besar 128 MiB.",
     importing:
       "Sedang diimpor. Paket besar perlu beberapa menit: biarkan halaman ini terbuka.",
@@ -181,10 +220,6 @@ export const INDONESIAN: typeof ENGLISH = {
       "qti-ordering": "Urutan soal sebuah subbagian",
       "qti-selection": "Pemilihan soal sebuah subbagian",
     },
-    misfitRules:
-      "Aturan berikut tidak pernah memberi nilai pada variabelnya. Ubah nilainya ke tipe yang dinyatakan variabel, atau nyatakan variabel dengan tipe nilainya:",
-    misfitRule: (variable, declared, given, place) =>
-      `${variable}, dinyatakan ${declared}, diberi ${given} ${place}.`,
     outcomes: "Skor",
     outcome: "Skor",
     minimum: "Terkecil",
@@ -204,7 +239,12 @@ export const INDONESIAN: typeof ENGLISH = {
         ? "Ini hilang selamanya. Ekspor dulu bila mungkin masih Anda perlukan."
         : `Seluruh ${String(versions)} versinya hilang selamanya. Ekspor dulu bila mungkin masih Anda perlukan.`,
     isDeleted: (title) => `${title} sudah dihapus.`,
+    deletedAfterPreview:
+      "Sedang dihapus. Pratinjaunya masih terbuka, jadi pratinjau itu diakhiri dulu.",
+    keptByPreview:
+      "Belum dihapus, karena pratinjaunya masih diakhiri. Hapus lagi sebentar lagi.",
     usedByExaminations: "Ujian yang memakainya",
+    usedByNoneNow: "Sudah tidak ada.",
     usedByTests: "Tes yang memakainya",
     usedByDeliveries: "Penyajian program lain yang memakainya",
     preview: "Pratinjau",
@@ -213,6 +253,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "Inilah yang dilihat peserta. Jawaban Anda di sini tidak disimpan.",
     previewStarting: "Sedang dimulai.",
     previewCompleted: "Anda sudah sampai di akhir.",
+    previewDeleted: "Pratinjau ini berakhir, karena isinya sedang dihapus.",
     previewAgain: "Mulai lagi",
     previewOptions: "Atur konteks",
     previewStart: "Mulai",
@@ -351,9 +392,10 @@ export const INDONESIAN: typeof ENGLISH = {
       },
       scoreScales: { out_of_100: "skor dari 100", points: "skor dalam poin" },
       scoresOf: {
-        total: "",
+        total: "peserta melihat totalnya",
         section: "peserta melihat skor tiap bagian",
         topic: "peserta melihat skor tiap topik",
+        passed: "peserta hanya melihat lulus atau tidaknya",
       },
       passScore: (score) => `lulus mulai ${score}`,
       explained: "pembahasan setelah tiap soal",
@@ -393,13 +435,15 @@ export const INDONESIAN: typeof ENGLISH = {
     sectionPassScoreDescription:
       "Disebut juga nilai ambang batas atau passing grade. Yang poinnya kurang tidak lulus tes. Kosongkan jika tidak ada.",
     passLabel: "Tulisan tentang kelulusan bagi peserta",
-    passLabelDescription: "Tertulis sebelum Ya atau Tidak di hasil mereka.",
-    proposed: { total: "Total", passed: "Lulus", withoutTopic: "Lainnya" },
+    passLabelDescription:
+      "Tertulis sebelum Ya atau Tidak di hasil mereka. Kalau kosong, mereka membaca “Lulus” dalam bahasa mereka sendiri.",
+    proposed: { total: "Total", withoutTopic: "Lainnya" },
     scoresShown: "Skor yang dilihat peserta",
     scoresOf: {
       total: "Totalnya",
       section: "Total dan skor tiap bagian",
       topic: "Total dan skor tiap topik",
+      passed: "Hanya lulus atau tidaknya",
     },
     noTopics: "Belum ada soal bertopik di sini.",
     ofTopic: (topic, count) => `${topic}: ${shown(count)} soal`,
@@ -424,6 +468,7 @@ export const INDONESIAN: typeof ENGLISH = {
     itemSettings: "Pengaturan soal",
     testSettings: "Pengaturan tes",
     itemsOf: (section) => `Soal di ${section}`,
+    deletedItem: "Soal yang sudah dihapus",
     noItems: "Belum ada soal.",
     itemsHeld: (count, points) =>
       points === undefined
@@ -466,6 +511,7 @@ export const INDONESIAN: typeof ENGLISH = {
     submitNew: "Buat tes",
     submitRevision: (version) => `Simpan versi ${String(version)}`,
     sending: "Sedang disimpan.",
+    saved: "Tes sudah disimpan.",
     savedAfter: (version) =>
       `Punya Anda menjadi versi ${String(version)}, karena versi lain disimpan sementara itu. Keduanya tetap ada.`,
     rules: {
@@ -481,7 +527,7 @@ export const INDONESIAN: typeof ENGLISH = {
           "Isi poin berupa angka dengan paling banyak 2 desimal, tidak lebih dari poin tes, atau kosongkan.",
         "/score_scale":
           "Sebagian peserta bisa hanya mendapat soal tanpa poin. Pilih Poin, atau tambahkan soal yang memberi poin.",
-        "/pass_label": "Isi 1 sampai 100 karakter.",
+        "/pass_label": "Isi paling banyak 100 karakter.",
         "/scores_shown":
           "Peserta membaca paling banyak 20 skor. Pilih totalnya saja, atau kurangi bagian atau topiknya.",
         "/scores_shown/without_topic_label":

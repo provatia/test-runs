@@ -9,10 +9,10 @@ use provatia_platform::access::Role;
 use provatia_platform::id::{EntryId, OrganizationId};
 use provatia_platform::kernel::Tenant;
 use provatia_platform::results::ranks;
+use provatia_service_testing::database_now;
 use reqwest::header::AUTHORIZATION;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 
 use super::{
     Unserved, access_codes, examination_members, examination_with_entries, kernel, open_window,
@@ -223,14 +223,11 @@ impl Published {
     /// Computes the ranks a change made due, as the queue's worker does
     /// within 30 seconds of it, which no test may wait for.
     pub(crate) async fn compute_ranks(&self) {
-        let later = OffsetDateTime::now_utc() + time::Duration::minutes(1);
-        Box::pin(ranks::compute_due(
-            &self.instance.database.pool,
-            self.organization().await,
-            later,
-        ))
-        .await
-        .expect("the ranks are computed");
+        let pool = &self.instance.database.pool;
+        let later = database_now(pool).await + time::Duration::minutes(1);
+        Box::pin(ranks::compute_due(pool, self.organization().await, later))
+            .await
+            .expect("the ranks are computed");
     }
 
     /// Marks 4 for the essay of `count` responses, as a marker, once the

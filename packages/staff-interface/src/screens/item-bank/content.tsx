@@ -6,7 +6,6 @@
 import type {
   AssembledTest,
   ContentDescription,
-  ItemsOfAssembly,
   ListedContent,
   QuestionSetVersion,
   QuestionsOfTest,
@@ -28,24 +27,14 @@ import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { itemBankStrings } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { part, Parts } from "../../navigation/parts.tsx";
-import {
-  ActionLink,
-  Link,
-  useNavigate,
-  useQuery,
-} from "../../navigation/routing.tsx";
+import { ActionLink, Link, useQuery } from "../../navigation/routing.tsx";
 import { shownDay } from "../../time/shown.ts";
-import { useToast } from "../../toast.tsx";
 import { EachNeeds } from "../examinations/needs.tsx";
 import { offeredPath } from "../examinations/offered.ts";
-import {
-  Faults,
-  KeyRemedy,
-  MisfitRules,
-  NotRun,
-  Scores,
-} from "./description.tsx";
-import { QuestionSetShown } from "./question-set.tsx";
+import { Faults, KeyRemedy, NotRun, Scores } from "./description.tsx";
+import { useDeletion } from "./deletion.ts";
+import { contentsOf, useListed } from "./listed.ts";
+import { QuestionSetShown } from "./question-set-shown.tsx";
 import { NotChangedHere } from "./question/not-changed.tsx";
 import { References } from "./references.tsx";
 import { Structure } from "./structure.tsx";
@@ -151,16 +140,11 @@ function AssemblyOutline({
 }: {
   readonly test: AssembledTest;
 }): ReactNode {
-  const named = useLoaded<ItemsOfAssembly>(
-    `/v1/tests/${test.id}/assembly/items`,
-    { isAside: true },
-  );
-  const titles = new Map(
-    [...(named.value?.items ?? []), ...(named.value?.question_sets ?? [])].map(
-      ({ id, title }) => [id, title] as const,
-    ),
-  );
-  const titled = (id: string) => ({ id, title: titles.get(id) ?? id });
+  const { value: contents, refusal } = useListed(contentsOf(test.assembly));
+  if (contents === undefined) {
+    return <RefusalNotice refusal={refusal} />;
+  }
+  const titled = (id: string) => ({ id, title: contents.get(id)?.title ?? id });
   return (
     <Outline
       parts={test.assembly.parts.map((part) => ({
@@ -257,9 +241,7 @@ function VersionScreen({
   // The kernel holds a version of which the platform kept no record.
   const isCutOff = set.refusal?.problem?.code === "not_found";
   const changed = Number(useQuery().get("changed"));
-  const say = useToast();
-  const deleting = useOperation();
-  const navigate = useNavigate();
+  const deletion = useDeletion(content);
   const parent = { to: "/item-bank", title: strings.areas.itemBank };
   if (
     description.value === undefined ||
@@ -280,17 +262,8 @@ function VersionScreen({
   const obstacles = stored.refusal?.problem;
   const isWrittenHere = stored.value !== undefined;
   const isTaken = content.kind === "item" || content.kind === "test";
-  const referencedBy = deleting.refusal?.problem?.referenced_by;
-  const remove = async () => {
-    const deleted = await deleting.send<undefined>(
-      "DELETE",
-      `/v1/content/${content.id}`,
-    );
-    if (deleted !== undefined) {
-      say(words.isDeleted(content.title));
-      navigate("/item-bank");
-    }
-  };
+  const isRun = description.value.vendor_extensions.length === 0;
+  const referencedBy = deletion.refusal?.problem?.referenced_by;
   return (
     <Page
       title={description.value.title}
@@ -340,7 +313,7 @@ function VersionScreen({
                   title: words.deleteTitle(content.title),
                   consequences: words.deleteConsequences(content.version),
                 }}
-                onConfirm={remove}
+                onConfirm={deletion.remove}
               />
             ) : null}
           </Popover>
@@ -380,12 +353,13 @@ function VersionScreen({
           ) : null}
           {content.kind === "test" &&
           isLatest &&
+          isRun &&
           scopes.includes("examinations:write") ? (
             <ActionLink to={`/examinations/new?test=${content.id}`}>
               {words.useInExamination}
             </ActionLink>
           ) : null}
-          {isTaken && description.value.vendor_extensions.length === 0 ? (
+          {isTaken && isRun ? (
             <ActionLink
               to={`/item-bank/${content.id}/versions/${String(version)}/preview`}
               variant="primary"
@@ -396,7 +370,14 @@ function VersionScreen({
         </>
       }
     >
-      <RefusalNotice refusal={deleting.refusal} />
+      <RefusalNotice refusal={deletion.refusal} />
+      {deletion.preview === undefined ? null : (
+        <Notice tone={deletion.preview === "ending" ? "info" : "error"}>
+          {deletion.preview === "ending"
+            ? words.deletedAfterPreview
+            : words.keptByPreview}
+        </Notice>
+      )}
       <NotRun extensions={description.value.vendor_extensions} />
       {!isWriter ? null : held.refusal?.problem?.code ===
         "questions_not_exchangeable" ? (
@@ -405,7 +386,11 @@ function VersionScreen({
         <RefusalNotice refusal={held.refusal} />
       )}
       {referencedBy === undefined ? null : (
-        <References referencedBy={referencedBy} scopes={scopes} />
+        <References
+          content={content.id}
+          referencedBy={referencedBy}
+          scopes={scopes}
+        />
       )}
       {isLatest && changed > 0 && version > changed + 1 ? (
         <Notice>
@@ -450,7 +435,6 @@ function VersionScreen({
       {assembly.refusal?.problem?.code === "test_not_assembled" ? (
         <NeedsOfTest id={content.id} version={version} />
       ) : null}
-      <MisfitRules rules={description.value.misfit_rules} />
       {description.value.structure === undefined ? null : (
         <Structure structure={description.value.structure} />
       )}

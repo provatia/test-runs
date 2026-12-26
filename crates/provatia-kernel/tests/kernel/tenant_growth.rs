@@ -40,10 +40,11 @@ async fn enlarge(database: &PgPool, attempt: &str) {
          FROM content_objects CROSS JOIN generate_series(1, $2) AS number
          WHERE $1::uuid IS NOT NULL AND kind = 'test'",
         "INSERT INTO content_versions
-             (tenant_id, content_id, version, root_id, path, title, document, external_scored,
-              companion_materials, imported)
+             (tenant_id, content_id, version, root_id, path, title, document, memory, text_bytes,
+              external_scored, companion_materials, imported)
          SELECT object.tenant_id, object.content_id, 1, version.root_id,
-                'copies/' || object.qti_identifier, object.title, version.document, '{}', '{}', false
+                'copies/' || object.qti_identifier, object.title, version.document, version.memory,
+                version.text_bytes, '{}', '{}', false
          FROM content_objects AS object
          CROSS JOIN (SELECT * FROM content_versions WHERE path LIKE 'items/%' LIMIT 1) AS version
          WHERE object.qti_identifier LIKE 'copy-%' AND $1::uuid IS NOT NULL AND $2 > 0",

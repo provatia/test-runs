@@ -1,8 +1,10 @@
 /** Filling a test template with an author's questions, and creating its test. */
 import type { ListedContent, TestTemplate } from "@provatia/platform-client";
+import "@provatia/tokens/tokens.css";
 import { expect, onTestFinished, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
+import "../../../../../src/components/components.css";
 import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as ITEM_BANK } from "../../../../../src/locales/item-bank/english.ts";
 import { ENGLISH as WORDS } from "../../../../../src/locales/new-test/english.ts";
@@ -11,10 +13,17 @@ import { ENGLISH as QUESTION } from "../../../../../src/locales/question/english
 import { SectionScreen } from "../../../../../src/screens/item-bank/new-test/section.tsx";
 import { Template } from "../../../../../src/screens/item-bank/new-test/template.tsx";
 import { PasteQuestions } from "../../../../../src/screens/item-bank/question/paste/paste-questions.tsx";
+import "../../../../../src/staff.css";
+import { Toasts } from "../../../../../src/toast.tsx";
 import {
   answerRequests,
+  arrived,
   buttonOf,
+  enlargeText,
+  keptDrafts,
+  otherTab,
   press,
+  refused,
   type Shown,
   shownButton,
   showScreen,
@@ -195,6 +204,32 @@ async function oneMissing(shown: Shown, bank: Bank): Promise<void> {
   bank.content = [...twk, ...tiu, ...tkp];
 }
 
+/** platform/staff-interface/tests#Seven sections to fill */
+test("of many things that are missing the first three are named, and the others counted", async () => {
+  const template = {
+    ...CIVIL_SERVICE,
+    parts: CIVIL_SERVICE.parts.map((part) => ({
+      ...part,
+      sections: part.sections.slice(0, 1).flatMap((section) =>
+        Array.from("ABCDEFG", (title) => ({
+          ...section,
+          qti_identifier: title,
+          title,
+        })),
+      ),
+    })),
+  };
+  hold({ content: [], templates: [template] });
+
+  const { host } = showScreen(<Template id={template.id} />);
+
+  await expect
+    .poll(() => textOf(host, "[role=status]"))
+    .toBe(
+      `${words.missing}: ${words.theTitle} \u00b7 A \u00b7 B \u00b7 ${words.more(5)}`,
+    );
+});
+
 /** platform/staff-interface/tests#Points still missing */
 test("a section names the points it lacks, and the creation leads to it", async () => {
   const bank: Bank = { content: [] };
@@ -244,6 +279,61 @@ test("a question of another kind says so beside it, and counts", async () => {
   expect(rowOf(host, essay.title)?.textContent).toContain(note);
   expect(rowOf(host, "Question 1")?.textContent).not.toContain(note);
 });
+
+/** platform/staff-interface/accessibility#Long refusal of a list */
+test.each([
+  ["100%", 640, ".staff-sum"],
+  ["200%", 640, ".staff-sum"],
+  ["100%", 256, ".staff-refusal-of-rows"],
+])(
+  "with the text at %s in a window %i pixels high, neither the sum nor what a set is refused for hides a control that has the focus",
+  async (size, height, atTop) => {
+    await page.viewport(320, height);
+    enlargeText(size);
+    hold({
+      content: Array.from({ length: 20 }, (_, index) =>
+        unscored("section", `sec_${String(index)}`, `Set ${String(index)}`),
+      ),
+      sets: { sec_19: { items: 20, select: 5 } },
+    });
+    const { host, show } = showScreen(
+      <div className="staff-main">{sectionOf(CIVIL_SERVICE, "TWK")}</div>,
+    );
+    press(await shownButton(host, sectionWords.sets));
+    press(await shownButton(host, assembly.addItem("Set 19")));
+    await expect
+      .poll(() => textOf(host, "[role=alert]"))
+      .toBe(sectionWords.someOfSet("Set 19", 5, 20));
+    await arrived();
+    const placeOf = (selector: string) =>
+      host.querySelector(selector)?.getBoundingClientRect() ?? new DOMRect(NaN);
+    const buttons = [
+      ...host.querySelectorAll<HTMLElement>(".provatia-row button"),
+    ].reverse();
+    expect(buttons).toHaveLength(20);
+    buttons[0]?.focus();
+    const refused = placeOf(".staff-refusal-of-rows");
+    expect(refused.bottom - placeOf(".staff-sum").bottom).toBeGreaterThan(
+      Math.min(refused.height, 0.33 * height) - 2,
+    );
+    expect(document.elementFromPoint(160, 10)?.closest(atTop)).not.toBeNull();
+    for (const button of buttons.slice(1)) {
+      await userEvent.tab({ shift: true });
+      expect(document.activeElement).toBe(button);
+      const { top } = button.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(
+        placeOf(".staff-refusal-of-rows").bottom,
+      );
+      expect(top).toBeGreaterThanOrEqual(placeOf(".staff-sum").bottom);
+    }
+
+    // What is gone takes no room from the next screen.
+    show(null);
+    expect(document.documentElement.style.getPropertyValue("--staff-sum")).toBe(
+      "",
+    );
+  },
+);
 
 /** platform/staff-interface/tests#Set for a section */
 test("a set of a section's points completes it, and one whose points are not certain says why not", async () => {
@@ -353,23 +443,129 @@ test("what is chosen outlives the browser, and stays with its template", async (
   await expect.poll(chosen).toEqual(["Question 2"]);
 });
 
-test("what is taken out of a section can be put back where it was", async () => {
+/** platform/staff-interface/tests#Two sections in two tabs */
+test("what two tabs choose for two sections is one draft, which each tab shows", async () => {
+  hold({ content: questions(1, 2) });
+  // Each has drafts of its own, as the pages of two tabs have.
+  const { host: first } = showScreen(
+    <Toasts>{sectionOf(CIVIL_SERVICE, "TWK")}</Toasts>,
+  );
+  const { host: second } = showScreen(sectionOf(CIVIL_SERVICE, "TIU"));
+  const [one, two] = ["Question 1", "Question 2"];
+  await shownButton(second, assembly.addItem(two));
+  press(await shownButton(first, assembly.addItem(one)));
+  press(buttonOf(second, assembly.addItem(two)));
+
+  const { host: whole } = showScreen(<Template id={CIVIL_SERVICE.id} />);
+  const values = () =>
+    [...whole.querySelectorAll(".provatia-row-value")].map(
+      ({ textContent }) => textContent,
+    );
+  await expect
+    .poll(values)
+    .toEqual([
+      words.points(5, 150),
+      words.points(5, 175),
+      words.points(0, 225),
+    ]);
+
+  // The browser tells a page of what the pages of other tabs write.
+  const other = otherTab();
+  const [name = ""] = keptDrafts();
+  const tell = () => {
+    const kept = localStorage.getItem(name) ?? "";
+    localStorage.removeItem(name);
+    other.setItem(name, kept);
+  };
+  tell();
+  await expect
+    .poll(() => rowOf(first, two)?.textContent)
+    .toContain(sectionWords.usedIn("Tes Intelegensia Umum"));
+
+  // What one tab takes out, and another chooses, is not put back.
+  press(buttonOf(first.querySelector("ol") ?? first, assembly.removeItem(one)));
+  await shownButton(first, ENGLISH.undo);
+  tell();
+  press(await shownButton(second, assembly.addItem(one)));
+  press(buttonOf(first, ENGLISH.undo));
+  tell();
+  await expect
+    .poll(values)
+    .toEqual([
+      words.points(0, 150),
+      words.points(10, 175),
+      words.points(0, 225),
+    ]);
+
+  other.removeItem(name);
+  await expect.poll(() => second.textContent).toContain(sectionWords.none);
+  expect(values()[1]).toBe(words.points(0, 175));
+});
+
+test("what is taken out of a section is put back where it was, until something is added", async () => {
   hold({ content: questions(1, 3).toReversed() });
-  const { host } = showScreen(sectionOf(CIVIL_SERVICE, "TWK"));
+  const { host } = showScreen(
+    <Toasts>{sectionOf(CIVIL_SERVICE, "TWK")}</Toasts>,
+  );
   await choose(host, assembly.addShown(3), 3);
   const chosen = () =>
     [...host.querySelectorAll(".provatia-ordered-list-content p")].map(
       ({ textContent }) => textContent,
     );
-  await expect.poll(chosen).toEqual(["Question 1", "Question 2", "Question 3"]);
   const inList = host.querySelector<HTMLElement>("ol") ?? host;
+  const removed = assembly.removed("Question 2");
+  const added = assembly.added("Question 2");
+  await expect.poll(chosen).toEqual(["Question 1", "Question 2", "Question 3"]);
   press(buttonOf(inList, assembly.removeItem("Question 2")));
   await expect.poll(chosen).toEqual(["Question 1", "Question 3"]);
+  expect(host.textContent).not.toContain(assembly.addedTogether(3));
+  press(await shownButton(host, ENGLISH.undo));
+  await expect.poll(chosen).toEqual(["Question 1", "Question 2", "Question 3"]);
+
+  press(buttonOf(inList, assembly.removeItem("Question 2")));
+  await expect.poll(() => host.textContent).toContain(removed);
   // Its row in the search offers it again, by the button that took it out.
-  expect(buttonOf(host, assembly.addItem("Question 2"))).toBeDefined();
+  press(await shownButton(host, assembly.addItem("Question 2")));
+  await expect.poll(chosen).toEqual(["Question 1", "Question 3", "Question 2"]);
+  await expect.poll(() => host.textContent).toContain(added);
+  // Taken back now, the removal would put the question in twice.
+  expect(host.textContent).not.toContain(removed);
 });
 
-test("a test is created once however often its button is pressed, and a refusal stands at its section", async () => {
+test("a set that has grown past the places of its section leaves none free", async () => {
+  const set = (id: string, count: number, version = 1): ListedContent => ({
+    ...unscored("section", `sec_${id}`, id),
+    points: 9 * count,
+    version,
+  });
+  const others = [listed(1, { points: 9 }), set("Others", 2)];
+  const bank: Bank = {
+    content: [set("Letters", 2), ...others],
+    sets: { sec_Letters: { items: 2 }, sec_Others: { items: 2 } },
+  };
+  hold(bank);
+  const { host, show } = showScreen(sectionOf(ENGLISH_FOR_GUIDES, "WRITING"));
+  press(await shownButton(host, sectionWords.sets));
+  await choose(host, assembly.addItem("Letters"), 1);
+
+  bank.content = [set("Letters", 3, 2), ...others];
+  bank.sets = { sec_Letters: { items: 3 }, sec_Others: { items: 2 } };
+  show(null);
+  show(sectionOf(ENGLISH_FOR_GUIDES, "WRITING"));
+  await expect
+    .poll(() => textOf(host, ".provatia-ordered-list-content"))
+    .toContain(words.count(3));
+  expect(host.textContent).toContain(sectionWords.allTaken(2));
+  await expect.poll(() => rowOf(host, "Question 1")).toBeDefined();
+  expect(() => buttonOf(host, assembly.addItem("Question 1"))).toThrow();
+  press(buttonOf(host, sectionWords.sets));
+  press(await shownButton(host, assembly.addItem("Others")));
+  await expect
+    .poll(() => textOf(host, "[role=alert]"))
+    .toBe(sectionWords.tooLongSet("Others", 2, 0));
+});
+
+test("a test is created once however often its button is pressed, and a refusal stands at what it names", async () => {
   const bank: Bank = { content: [] };
   const requests = hold(bank);
   const shown = showScreen(null);
@@ -388,18 +584,10 @@ test("a test is created once however often its button is pressed, and a refusal 
   const sent: string[] = [];
   bank.create = (body) => {
     sent.push(body);
-    return Response.json(
-      {
-        status: 422,
-        code: "invalid_request",
-        detail: "no",
-        errors: [{ field: "/sections/0/questions/29", detail: "gone" }],
-      },
-      {
-        status: 422,
-        headers: { "Content-Type": "application/problem+json" },
-      },
-    );
+    return refused(422, "invalid_request", [
+      "/title",
+      "/sections/0/questions/29",
+    ]);
   };
   press(buttonOf(host, words.create));
   await expect
@@ -409,6 +597,13 @@ test("a test is created once however often its button is pressed, and a refusal 
           ?.textContent,
     )
     .toBe(words.refused("Question 30"));
+  // The title stands refused until it is another.
+  const titleRefused = () =>
+    host.querySelector("input")?.getAttribute("aria-invalid");
+  expect(titleRefused()).toBe("true");
+  expect(host.textContent).toContain(words.titleRule);
+  await userEvent.fill(host.querySelector("input") ?? host, " April 2027 ");
+  await expect.poll(titleRefused).not.toBe("true");
 
   const { pathname } = window.location;
   onTestFinished(() => window.history.replaceState(null, "", pathname));
@@ -428,7 +623,7 @@ test("a test is created once however often its button is pressed, and a refusal 
       questions: readonly { item: string }[];
     }[];
   };
-  expect(title).toBe("April");
+  expect(title).toBe("April 2027");
   expect(
     sections.map(({ qti_identifier: id, questions: held }) => [
       id,
@@ -482,15 +677,7 @@ test("a page of instructions stands in its place, with nothing to choose, and is
   let sent = "";
   bank.create = (body) => {
     sent = body;
-    return Response.json(
-      {
-        status: 422,
-        code: "invalid_request",
-        detail: "no",
-        errors: [{ field: "/sections/1/questions/0", detail: "gone" }],
-      },
-      { status: 422, headers: { "Content-Type": "application/problem+json" } },
-    );
+    return refused(422, "invalid_request", ["/sections/1/questions/0"]);
   };
   press(buttonOf(host, words.create));
 

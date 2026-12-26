@@ -10,7 +10,6 @@ import type {
   Entry,
   ExaminationInFull,
   ListedCandidateRecord,
-  Scope,
 } from "@provatia/platform-client";
 import {
   Fragment,
@@ -37,6 +36,7 @@ import {
   Row,
 } from "../../components/index.ts";
 import { ListSteps } from "../../forms/list-entry.tsx";
+import { headingAfter } from "../../heading.ts";
 import {
   candidatesStarting,
   CandidatesToAdd,
@@ -62,7 +62,8 @@ import {
   type NeededScore,
   useScores,
 } from "./needs.tsx";
-import { NO_ROOM, RoomField, roomIn } from "./rooms/room-field.tsx";
+import { ownRoom, type Reach } from "./reach.ts";
+import { RoomField, roomIn } from "./rooms/room-field.tsx";
 import { GroupChoice } from "./sentence.tsx";
 
 /** What an entry is found by: its candidate, and its room. */
@@ -104,7 +105,7 @@ function NotEntered({
     ) : null;
   }
   return (
-    <section className="staff-section">
+    <SteadySection>
       <h2>{label}</h2>
       {room}
       <CandidatesToAdd
@@ -113,7 +114,7 @@ function NotEntered({
         emptyText=""
         onAdd={onAdd}
       />
-    </section>
+    </SteadySection>
   );
 }
 
@@ -123,14 +124,14 @@ function NotEntered({
  */
 function Entered({
   examination,
-  scopes,
+  me,
   listed,
   list,
   onChanged,
 }: {
   readonly examination: ExaminationInFull;
-  readonly scopes: readonly Scope[];
-  /** The entries, as they are read. */
+  readonly me: Reach;
+  /** The entries, read whole. */
   readonly listed: Every<Entry>;
   /** The list of them as a file. */
   readonly list: CandidateList;
@@ -140,8 +141,9 @@ function Entered({
   const words = examinationsStrings.useStrings().examinations;
   const say = useToast();
   const { written } = useScores();
+  const { scopes } = me;
   const { candidate_needs: needs } = examination;
-  const { entries, isRead, refusal: unread, reload } = listed;
+  const { entries, refusal: unread, reload } = listed;
   const isOpen =
     examination.state !== "closed" && scopes.includes("examinations:write");
   // What stands above the first candidate added stays, so that the next one
@@ -172,11 +174,14 @@ function Entered({
   const { found, sought, onSearch } = useFiltered(shown, textOf);
   const pages = usePagedRows(
     `${lackedAlone?.identifier ?? ""} ${sought}`,
-    isRead ? found : undefined,
+    found,
     { refusal: unread, reload },
   );
   const adding = useOperation({ isOfRows: true });
-  const [room, setRoom] = useState(NO_ROOM);
+  const [room, setRoom] = useState(() => ({
+    room: ownRoom(me, examination),
+    isOther: false,
+  }));
   const roomRule = room.isOther ? words.otherRoomRule : words.roomRule;
   const enteredRecords = useMemo(
     () => new Set(entries.map((entry) => entry.candidate_record)),
@@ -188,6 +193,7 @@ function Entered({
       adding.refuse(ROOM);
       return;
     }
+    const focusAfter = headingAfter();
     const added = await adding.send<AddedEntries>(
       "POST",
       `/v1/examinations/${examination.id}/entries`,
@@ -195,6 +201,8 @@ function Entered({
     );
     if (added !== undefined) {
       say(words.entered(added.value.added.length));
+      // The button pressed goes with the row of the candidate.
+      focusAfter({ preventScroll: true });
       reload();
       onChanged();
     }
@@ -335,14 +343,15 @@ function Entered({
             />
           </Popover>
         </div>
-      ) : entries.length < 10 ? null : (
+      ) : entries.length < 10 && !isSought ? null : (
         <SearchField
           label={strings.findPerson}
           sought={sought}
           onSearch={onSearch}
         />
       )}
-      {entries.length === 0 || (isSought && found.length === 0) ? null : (
+      {entries.length === 0 ||
+      (isOpen && isSought && found.length === 0) ? null : (
         <SteadySection>
           <h2>{words.enteredCount(found.length)}</h2>
           {lacked.map(({ score, count }) => (
@@ -395,10 +404,10 @@ function Entered({
 /** The screen of the candidates of the examination `id`. */
 export function ExaminationCandidates({
   id,
-  scopes,
+  me,
 }: {
   readonly id: string;
-  readonly scopes: readonly Scope[];
+  readonly me: Reach;
 }): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
@@ -406,17 +415,19 @@ export function ExaminationCandidates({
     `/v1/examinations/${id}`,
   );
   const listed = useEvery<Entry>(`/v1/examinations/${id}/entries`);
-  return value === undefined ? (
+  // Counted, sought, and saved before its last page is read, the list would
+  // lack candidates and not say so.
+  return value === undefined || !listed.isRead ? (
     <UnreadPage
       title={words.entries}
       parent={{ to: `/examinations/${id}`, title: strings.areas.examinations }}
-      refusal={refusal}
+      refusal={refusal ?? listed.refusal}
     />
   ) : (
     <CandidatesImport
       examination={value}
       entries={listed.entries}
-      scopes={scopes}
+      me={me}
       onTaken={() => {
         listed.reload();
         reload();
@@ -425,7 +436,7 @@ export function ExaminationCandidates({
       {(list) => (
         <Entered
           examination={value}
-          scopes={scopes}
+          me={me}
           listed={listed}
           list={list}
           onChanged={reload}

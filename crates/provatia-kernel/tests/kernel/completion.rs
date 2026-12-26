@@ -1,13 +1,24 @@
 //! What ending an item and an attempt records.
 
+use std::sync::Arc;
+
 use provatia_qti::{Identifier, Single, VariableValue};
 use provatia_qti_runtime::ItemState;
+use provatia_test_cat_engine::TestCatEngine;
 use reqwest::StatusCode;
 use serde_json::json;
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
 
 use crate::candidate::stored_item_sessions;
+use crate::support::adaptive::{
+    adaptive_package, adaptive_section, adaptive_tenant, answer_and_move, engine_credentials,
+    presented,
+};
 use crate::support::documents::{first_asking_nothing, gaps_filled, notes};
-use crate::support::{CandidateAttempt, attempt_uuid, choice, end_now, float, intervene, poll};
+use crate::support::{
+    CANDIDATE, CandidateAttempt, attempt_uuid, choice, end_now, float, intervene, poll,
+};
 
 /// kernel/candidate-session#Submission computes outcomes
 #[tokio::test]
@@ -300,13 +311,8 @@ async fn an_end_waits_for_no_item_whose_section_ended_before_its_answer() {
 /// kernel/candidate-session#Last item of a part whose end waits
 #[tokio::test]
 async fn a_move_that_ends_a_linear_test_waits_for_the_answer_to_its_last_item() {
-    let linear = provatia_service_testing::content::edited(
-        "test.xml",
-        r#"navigation-mode="nonlinear""#,
-        r#"navigation-mode="linear""#,
-    );
     let attempt = CandidateAttempt::start_of_package_delivered_with(
-        &linear,
+        &linear_planets(false, &[]),
         &json!({ "end_waits_for_answers": true }),
     )
     .await;
@@ -337,6 +343,165 @@ async fn a_move_that_ends_a_linear_test_waits_for_the_answer_to_its_last_item() 
     assert_eq!(ended.json()["state"], json!("completed"));
 }
 
+/// kernel/candidate-session#End of the test with questions still to come
+#[tokio::test]
+async fn an_end_that_waits_for_every_answer_is_refused_while_questions_are_still_to_come() {
+    let two_parts = provatia_service_testing::content::edited(
+        "test.xml",
+        r#"<qti-assessment-item-ref identifier="I2""#,
+        r#"</qti-assessment-section></qti-test-part><qti-test-part identifier="P2" navigation-mode="nonlinear" submission-mode="individual"><qti-assessment-section identifier="S2" title="Moons" visible="true"><qti-assessment-item-ref identifier="I2""#,
+    );
+    for files in [linear_planets(false, &[]), two_parts] {
+        let attempt = CandidateAttempt::start_of_package_delivered_with(
+            &files,
+            &json!({ "end_waits_for_answers": true }),
+        )
+        .await;
+        attempt.item().await;
+        attempt.save("I1", "save-1", 0, "ChoiceB").await;
+        let view = attempt.item().await.json();
+        assert_eq!(view["moves"]["end_test"], json!(false));
+        let refused = attempt.end().await;
+        assert_eq!(
+            (
+                refused.status,
+                refused.code(),
+                &refused.json()["unanswered_items"]
+            ),
+            (StatusCode::CONFLICT, json!("items_unanswered"), &json!([]))
+        );
+        let after = attempt.follow(None, 0).await;
+        assert_eq!(
+            (&after["state"], &after["position"]),
+            (&json!("in_progress"), &json!("I1"))
+        );
+    }
+}
+
+/// The planets, `instructions` as [`planets`] takes it, in a test part
+/// navigated in linear mode, with each of `edits` made in the test.
+fn linear_planets(instructions: bool, edits: &[(String, String)]) -> Vec<(String, Vec<u8>)> {
+    planets(instructions, None)
+        .into_iter()
+        .map(|(name, bytes)| {
+            if name != "test.xml" {
+                return (name, bytes);
+            }
+            let test = String::from_utf8(bytes)
+                .expect("the test is UTF-8")
+                .replace("nonlinear", "linear");
+            let edited = edits
+                .iter()
+                .fold(test, |test, (old, new)| test.replace(old, new));
+            (name, edited.into_bytes())
+        })
+        .collect()
+}
+
+/// kernel/candidate-session#Rule that passes over the questions still to come
+#[tokio::test]
+async fn an_end_waits_for_no_question_that_a_rule_passes_over() {
+    let ruled = |item: &str, rule: &str| {
+        (
+            format!(r#"{item}.xml"/>"#),
+            format!(r#"{item}.xml">{rule}</qti-assessment-item-ref>"#),
+        )
+    };
+    let never = r#"<qti-pre-condition><qti-base-value base-type="boolean">false</qti-base-value></qti-pre-condition>"#;
+    let out = r#"<qti-branch-rule target="EXIT_TEST"><qti-base-value base-type="boolean">true</qti-base-value></qti-branch-rule>"#;
+    for edits in [
+        vec![ruled("item-1", out)],
+        vec![ruled("item-2", never), ruled("item-3", never)],
+    ] {
+        let attempt = CandidateAttempt::start_of_package_delivered_with(
+            &linear_planets(false, &edits),
+            &json!({ "end_waits_for_answers": true }),
+        )
+        .await;
+        attempt.item().await;
+        attempt.save("I1", "save-1", 0, "ChoiceB").await;
+        let moved = attempt.move_from("I1", "next").await;
+        assert_eq!(
+            (moved.status, &moved.json()["state"]),
+            (StatusCode::OK, &json!("completed"))
+        );
+    }
+}
+
+/// kernel/candidate-session#Page of instructions after the last question
+#[tokio::test]
+async fn an_end_waits_for_no_page_of_instructions_after_the_last_question() {
+    let swapped = [("I1", "1", "3"), ("I3", "3", "1")].map(|(reference, old, new)| {
+        let to = |item: &str| format!(r#""{reference}" href="items/item-{item}.xml""#);
+        (to(old), to(new))
+    });
+    let attempt = CandidateAttempt::start_of_package_delivered_with(
+        &linear_planets(true, &swapped),
+        &json!({ "end_waits_for_answers": true }),
+    )
+    .await;
+    attempt.item().await;
+    let ends = async || attempt.item().await.json()["moves"]["end_test"] == json!(true);
+    attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    assert!(!ends().await, "I2 is a question");
+    attempt.move_from("I1", "next").await;
+    attempt.save("I2", "save-2", 0, "ChoiceB").await;
+    assert!(ends().await, "I3 is a page of instructions");
+    let ended = attempt.end().await;
+    assert_eq!(
+        (ended.status, &ended.json()["state"]),
+        (StatusCode::OK, &json!("completed"))
+    );
+}
+
+/// kernel/candidate-session#Last item of a stage unanswered
+/// kernel/candidate-session#Last item of a stage
+#[tokio::test]
+async fn a_move_from_the_last_item_of_a_stage_which_may_end_the_test_waits_for_its_answer() {
+    let engine = TestCatEngine::start().await;
+    let url = engine.url().as_str();
+    let tenant = adaptive_tenant().await;
+    let members = json!({
+        "cat_engine_credentials": [engine_credentials(url, &engine)],
+        "end_waits_for_answers": true,
+    });
+    let files = adaptive_package(&[adaptive_section("S1", url, &["Q1", "Q2", "Q3"])]);
+    let (_, delivery) = tenant.client.deliver_with(&files, &members).await;
+    let attempt = CandidateAttempt::start_through(Arc::new(tenant), &delivery, CANDIDATE).await;
+    presented(&attempt, None).await;
+    let waits = async || attempt.item().await.json()["moves"]["next_needs_response"] == json!(true);
+    assert!(waits().await, "Q1 is the first stage");
+    attempt.save("Q1", "save-Q1", 0, "ChoiceB").await;
+    let refused = attempt.end().await;
+    assert_eq!(
+        (refused.code(), &refused.json()["unanswered_items"]),
+        (json!("items_unanswered"), &json!([])),
+        "a stage may follow Q1"
+    );
+    answer_and_move(&attempt, "Q1").await;
+    presented(&attempt, Some("Q1")).await;
+    assert!(!waits().await, "Q3 follows Q2 in the second stage");
+    let passed_over = attempt.move_from("Q2", "next").await;
+    assert_eq!(passed_over.status, StatusCode::OK, "{}", passed_over.text());
+    assert!(waits().await, "the second stage ends with Q3");
+    let refused = attempt.move_from("Q3", "next").await;
+    assert_eq!(
+        (
+            refused.status,
+            refused.code(),
+            &refused.json()["unanswered_items"]
+        ),
+        (StatusCode::CONFLICT, json!("items_unanswered"), &json!([3]))
+    );
+    answer_and_move(&attempt, "Q3").await;
+    let ended = poll(
+        async || attempt.follow(None, 0).await,
+        |state| state["state"] == "completed",
+    )
+    .await;
+    assert_eq!(ended["state"], "completed", "the engine ends the section");
+}
+
 /// kernel/candidate-session#Item without an interaction
 #[tokio::test]
 async fn an_end_that_waits_for_every_answer_leaves_out_a_page_of_instructions() {
@@ -351,6 +516,54 @@ async fn an_end_that_waits_for_every_answer_leaves_out_a_page_of_instructions() 
         (ended.status, &ended.json()["state"]),
         (StatusCode::OK, &json!("completed"))
     );
+}
+
+/// kernel/candidate-session#End of a test part before the next opens
+#[tokio::test]
+async fn a_move_out_of_a_part_waits_for_every_answer_where_the_next_has_yet_to_open() {
+    let two_parts = provatia_service_testing::content::edited(
+        "test.xml",
+        r#"<qti-assessment-item-ref identifier="I3""#,
+        r#"</qti-assessment-section></qti-test-part><qti-test-part identifier="P2" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S2" title="Moons" visible="true"><qti-assessment-item-ref identifier="I3""#,
+    );
+    let at = |hours: i64| {
+        (OffsetDateTime::now_utc() + time::Duration::hours(hours))
+            .format(&Rfc3339)
+            .expect("the time formats")
+    };
+    let attempt = CandidateAttempt::start_of_package_delivered_with(
+        &two_parts,
+        &json!({
+            "end_waits_for_answers": true,
+            "part_schedule": [
+                { "test_part": "P1", "opens_at": at(-1), "closes_at": at(1) },
+                { "test_part": "P2", "opens_at": at(2), "closes_at": at(3) },
+            ],
+        }),
+    )
+    .await;
+    attempt.item().await;
+    attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    let refused = attempt.move_from("I1", "end_test_part").await;
+    assert_eq!(
+        (
+            refused.status,
+            refused.code(),
+            &refused.json()["unanswered_items"]
+        ),
+        (StatusCode::CONFLICT, json!("items_unanswered"), &json!([2]))
+    );
+    attempt.move_to("I1", "I2").await;
+    attempt.save("I2", "save-2", 0, "ChoiceA").await;
+    let left = attempt.move_from("I2", "end_test_part").await;
+    assert_eq!(
+        (
+            left.status,
+            &left.json()["awaiting_test_part"]["identifier"]
+        ),
+        (StatusCode::OK, &json!("P2"))
+    );
+    assert_eq!(attempt.end().await.code(), json!("awaiting_opening"));
 }
 
 /// kernel/candidate-session#Time limit with an item unanswered

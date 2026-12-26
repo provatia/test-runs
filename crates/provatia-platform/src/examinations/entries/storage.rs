@@ -4,12 +4,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 
 use provatia_api::PageRequest;
-use provatia_kernel_client::{AttemptId, CandidateId};
+use provatia_kernel_client::{AttemptId, CandidateId, DeliveryId};
 use sqlx::PgConnection;
 use sqlx::types::Json;
 use time::OffsetDateTime;
 
-use super::{Entry, EntryState, GivenScores, RoomOfEntries};
+use super::{Entry, EntryState, GivenScores, RoomOfEntries, unreleased};
 use crate::examinations::access_codes::IssuedCode;
 use crate::examinations::context::ContextValues;
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
@@ -147,6 +147,23 @@ pub(crate) async fn lock_by_references(
     .execute(transaction)
     .await?;
     Ok(())
+}
+
+/// The entries that [`lock_by_references`] locks, not locked.
+pub(crate) async fn list_by_references(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    references: &[&str],
+) -> Result<Vec<EntryId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT entry.entry_id FROM entries AS entry
+         JOIN candidate_records AS record USING (organization_id, candidate_record_id)
+         WHERE entry.examination_id = $1 AND record.reference = ANY($2)",
+    )
+    .bind(examination)
+    .bind(references)
+    .fetch_all(transaction)
+    .await
 }
 
 /// Those of `entries`, of the organisation `transaction` acts for, that are
@@ -505,8 +522,9 @@ pub(crate) async fn update_additional_seconds(
     Ok(changed.rows_affected() == 1)
 }
 
-/// Holds the additional seconds of `entry` for a start, for `holding` from
-/// now, or lets them go for `None`.
+/// Holds the settings of `entry` for a start that asks the kernel, for
+/// `holding` from now, after which the start is an unanswered one, or lets them
+/// go for `None`.
 pub(crate) async fn update_starting_until(
     transaction: &mut PgConnection,
     entry: EntryId,
@@ -522,18 +540,70 @@ pub(crate) async fn update_starting_until(
     Ok(())
 }
 
-/// Those of `entries` whose settings a start holds now.
+/// Those of `entries` whose settings a start holds, an unanswered one
+/// included.
 pub(crate) async fn list_starting(
     transaction: &mut PgConnection,
     entries: &[EntryId],
 ) -> Result<HashSet<EntryId>, sqlx::Error> {
     let starting: Vec<EntryId> = sqlx::query_scalar(
-        "SELECT entry_id FROM entries WHERE entry_id = ANY($1) AND starting_until > now()",
+        "SELECT entry_id FROM entries WHERE entry_id = ANY($1) AND starting_until IS NOT NULL",
     )
     .bind(entries)
     .fetch_all(transaction)
     .await?;
     Ok(starting.into_iter().collect())
+}
+
+/// A start that ended without an answer of the kernel, which may have started
+/// the attempt.
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct UnansweredStart {
+    /// The entry it was for.
+    #[sqlx(rename = "entry_id")]
+    entry: EntryId,
+    /// The entry's candidate, in the kernel.
+    #[sqlx(try_from = "String")]
+    pub(crate) candidate: CandidateId,
+    /// The delivery of the entry's examination.
+    #[sqlx(rename = "delivery_id", try_from = "String")]
+    pub(crate) delivery: DeliveryId,
+    /// When it became one.
+    starting_until: OffsetDateTime,
+}
+
+/// The unanswered starts of `entries`, of the organisation `transaction` acts
+/// for.
+pub(crate) async fn list_unanswered_starts(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+) -> Result<Vec<UnansweredStart>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT entry.entry_id, record.candidate, examination.delivery_id, entry.starting_until
+         FROM entries AS entry
+         JOIN candidate_records AS record USING (organization_id, candidate_record_id)
+         JOIN examinations AS examination USING (organization_id, examination_id)
+         WHERE entry.entry_id = ANY($1) AND entry.starting_until <= now()",
+    )
+    .bind(entries)
+    .fetch_all(transaction)
+    .await
+}
+
+/// Lets go of the settings that `start` holds, unless another start holds
+/// them since.
+pub(crate) async fn end_unanswered_start(
+    transaction: &mut PgConnection,
+    start: &UnansweredStart,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE entries SET starting_until = NULL WHERE entry_id = $1 AND starting_until = $2",
+    )
+    .bind(start.entry)
+    .bind(start.starting_until)
+    .execute(transaction)
+    .await?;
+    Ok(())
 }
 
 /// Gives each entry of `given` the room and the values of context variables
@@ -542,6 +612,9 @@ pub(crate) async fn update_settings(
     transaction: &mut PgConnection,
     given: &[(EntryId, Option<&str>, ContextValues)],
 ) -> Result<(), sqlx::Error> {
+    if given.is_empty() {
+        return Ok(());
+    }
     let entries: Vec<EntryId> = given.iter().map(|(entry, ..)| *entry).collect();
     let rooms: Vec<Option<&str>> = given.iter().map(|(_, room, _)| *room).collect();
     let values: Vec<String> = (given.iter())
@@ -648,21 +721,17 @@ pub async fn update_released(
 }
 
 /// The entries of `examination`, of the organisation `transaction` acts for,
-/// that are not withdrawn nor released and have a completed attempt whose
-/// result is not cancelled.
-pub(crate) async fn list_unreleased_kept(
+/// that are completed and not released, and not every result of which is
+/// cancelled.
+pub(crate) async fn list_unreleased(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Vec<EntryId>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT entry_id FROM entries AS entry
-         WHERE examination_id = $1 AND state <> 'withdrawn' AND released_at IS NULL
-           AND EXISTS (SELECT FROM entry_attempts AS attempt
-                       WHERE attempt.entry_id = entry.entry_id
-                         AND attempt.completed_at IS NOT NULL
-                         AND attempt.chosen IS DISTINCT FROM 'cancelled')
-         ORDER BY entry_id",
-    )
+    sqlx::query_scalar(concat!(
+        "SELECT entry_id FROM entries WHERE examination_id = $1 AND ",
+        unreleased!(),
+        " ORDER BY entry_id"
+    ))
     .bind(examination)
     .fetch_all(transaction)
     .await
@@ -740,18 +809,6 @@ pub(crate) async fn count_in_room(
     .bind(room.as_str())
     .fetch_one(transaction)
     .await
-}
-
-/// The candidate record of each entry of `examination`, of the organisation
-/// `transaction` acts for.
-pub(crate) async fn list_candidate_records(
-    transaction: &mut PgConnection,
-    examination: ExaminationId,
-) -> Result<Vec<CandidateRecordId>, sqlx::Error> {
-    sqlx::query_scalar("SELECT candidate_record_id FROM entries WHERE examination_id = $1")
-        .bind(examination)
-        .fetch_all(transaction)
-        .await
 }
 
 /// The rooms of the entries of `examination`, of the organisation

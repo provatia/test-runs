@@ -14,12 +14,18 @@ import type { Refusal } from "../api/refusal.tsx";
 import { Button, Notice } from "../components/index.ts";
 import { focusHeading } from "../heading.ts";
 import { useStrings } from "../locales/localization.tsx";
-import { type SaveRequest, useDrafts } from "./draft-store.tsx";
+import {
+  followDraft,
+  isShared,
+  type SaveRequest,
+  useDrafts,
+} from "./draft-store.tsx";
 
 /**
  * A state of a screen that is kept under `key` while it is another than the
  * `initial` the screen started with: the one kept when the screen was left,
- * or `initial`, what changes it, and what discards it.
+ * or `initial`, what changes it, and what discards it. One that all tabs share
+ * is changed as the others left it, and shown as they change it.
  */
 export function useDraft<Value>(
   key: string,
@@ -27,18 +33,37 @@ export function useDraft<Value>(
 ): readonly [Value, Dispatch<SetStateAction<Value>>, () => void] {
   const drafts = useDrafts();
   const [first] = useState(initial);
-  const [draft, setDraft] = useState(
+  const read = useCallback(
     () => (drafts.read(key) as Value | undefined) ?? first,
+    [drafts, key, first],
   );
+  const [draft, show] = useState(read);
   const discard = useCallback(() => drafts.discard(key), [drafts, key]);
-  useEffect(() => {
-    if (draft === first) {
-      discard();
-    } else {
-      drafts.keep(key, draft);
-    }
-  }, [drafts, key, draft, first, discard]);
-  return [draft, setDraft, discard];
+  const keep = useCallback(
+    (value: Value) => {
+      if (value === first) {
+        discard();
+      } else {
+        drafts.keep(key, value);
+      }
+    },
+    [drafts, key, first, discard],
+  );
+  useEffect(() => keep(draft), [keep, draft]);
+  useEffect(
+    () => (isShared(key) ? followDraft(key, () => show(read())) : undefined),
+    [key, read],
+  );
+  const changeShared = useCallback(
+    (change: SetStateAction<Value>) => {
+      const changed = change instanceof Function ? change(read()) : change;
+      // Before another change, of this tab or of another, begins from it.
+      keep(changed);
+      show(changed);
+    },
+    [read, keep],
+  );
+  return [draft, isShared(key) ? changeShared : show, discard];
 }
 
 /** A draft whose fields take no entry while it is sent. */

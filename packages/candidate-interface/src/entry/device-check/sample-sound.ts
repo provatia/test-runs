@@ -12,8 +12,12 @@ const NOTE_SECONDS = 0.4;
 /** How long the sound lasts, in seconds. */
 export const SAMPLE_SOUND_SECONDS = NOTES.length * NOTE_SECONDS;
 
-/** The loudness at full volume, from 0 to 1. */
-const LOUDNESS = 0.4;
+/**
+ * The height of the waves at full volume, from 0 to 1: the sound measures
+ * -17.6 LUFS by it, near the -18 that AES TD1008 recommends for speech, since
+ * a candidate sets by it the volume in which recordings then play.
+ */
+const LOUDNESS = 0.2;
 
 /**
  * The seconds in which the sound rises and falls, so that it starts and

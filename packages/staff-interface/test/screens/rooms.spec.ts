@@ -400,28 +400,46 @@ test("an invigilator assigned to a room prints the slips of its candidates, and 
   await expect(page.getByText(WORDS.otherRoomsPrinted)).toBeVisible();
 });
 
-test("a print waits a bounded time for a photo that gets no answer, and prints the slip without it", async ({
+/** platform/staff-interface/examinations#Photos that come slowly */
+test("a print waits as long as photos come, and prints the slip of one that does not without it", async ({
   page,
   baseURL,
 }) => {
-  const { id, entries } = await examinationOf(2);
+  const { id, entries } = await examinationOf(3);
   await storePhotos(page, baseURL ?? "", entries);
-  const [stalled, loaded] = entries;
-  // The answer for one photo never comes.
-  await page.route(`**/entries/${stalled?.id ?? ""}/photo`, () => undefined);
+  const come = entries.map(() => Promise.withResolvers<undefined>());
+  for (const [place, entry] of entries.entries()) {
+    await page.route(`**/entries/${entry.id}/photo`, async (route) => {
+      await come[place]?.promise;
+      await route.continue();
+    });
+  }
   await page.addInitScript(() => {
     window.print = () => {
       document.body.dataset["printed"] = "";
     };
   });
-
+  await page.clock.install();
   await printSlips(page, id);
-  // The screen waits 10 s for the photos before it prints.
-  await expect(page.locator("body[data-printed]")).toBeAttached({
-    timeout: 15_000,
-  });
-  await expect(page.locator(".staff-slips .staff-slip-photo")).toHaveCount(1);
-  await expect(
-    page.locator(`.staff-slips img[src$="/entries/${loaded?.id ?? ""}/photo"]`),
-  ).toHaveCount(1);
+
+  const photos = page.locator(".staff-slips .staff-slip-photo");
+  for (const count of [1, 2]) {
+    await page.clock.runFor(6_000);
+    come[count - 1]?.resolve(undefined);
+    await expect
+      .poll(() =>
+        photos.evaluateAll(
+          (shown) =>
+            shown.filter(
+              (photo) => (photo as HTMLImageElement).naturalWidth > 0,
+            ).length,
+        ),
+      )
+      .toBe(count);
+  }
+  const printed = page.locator("body[data-printed]");
+  await expect(printed).toHaveCount(0);
+  await page.clock.runFor(10_000);
+  await expect(printed).toBeAttached();
+  await expect(photos).toHaveCount(2);
 });

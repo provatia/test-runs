@@ -372,6 +372,7 @@ async fn a_question_worth_other_points_is_counted_once_the_test_holds_it() {
 /// the assessment platform learns of its end here not at all.
 ///
 /// platform/score-reports#Label corrected
+/// platform/rescoring#Results read while a rescoring goes on
 #[tokio::test]
 async fn a_corrected_label_replaces_each_report_that_shows_it() {
     let labelled = |label: &str| {
@@ -424,6 +425,8 @@ async fn a_corrected_label_replaces_each_report_that_shows_it() {
         shown(second).await,
         (json!("Skor TOEFL ITP"), nothing.clone())
     );
+    let read = read_results(&published, &entry_token).await;
+    assert_eq!(read["results"][0]["outcomes"][0]["label"], "Skor TOEFL ITP");
     assert_eq!(rescored_events(&published).await, [] as [Value; 0]);
 }
 

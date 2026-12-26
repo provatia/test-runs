@@ -235,13 +235,14 @@ fn setting_a_pattern_takes_the_work_of_compiling_it() {
     // automaton is built of a pattern that is none, or of a text no
     // `qti-pattern-match` reads.
     let texts = |count| masks(letters, count).replace("MASK", "TEXT");
+    let unclosed = "[abcdefghijklmnopqrstuvwxyz";
     for (mask, count, processing, within) in [
         (letters, 2, masks(letters, 2), true),
         (letters, 10, masks(letters, 10), false),
         (letters, 10, texts(10), true),
         (r"\p{L}{1,200}", 10, masks(r"\p{L}{1,200}", 10), false),
-        ("[a-", 10, masks("[a-", 10), true),
-        ("[a-", 10_000, masks("[a-", 10_000), false),
+        (unclosed, 10, masks(unclosed, 10), true),
+        (unclosed, 10_000, masks(unclosed, 10_000), false),
     ] {
         let item = item_from(&format!(
             r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="masks" title="Masks" time-dependent="false">

@@ -12,7 +12,7 @@ use harfrust::{Direction, FontRef, ShapeOptions, ShaperData, UnicodeBuffer};
 use krilla::text::{Font, GlyphId, KrillaGlyph};
 use skrifa::MetadataProvider as _;
 use thiserror::Error;
-use unicode_bidi::{BidiInfo, Level};
+use unicode_bidi::{BidiInfo, Level, get_base_direction};
 
 /// The fonts of the document, Regular and static, in the order a letter is
 /// looked for in them: Noto Sans, for Latin, Greek, and Cyrillic, Noto Sans
@@ -122,9 +122,10 @@ impl ReportFonts {
         runs
     }
 
-    /// `text` on one line, in runs from left to right.
-    pub(super) fn line(&self, text: &str, size: f32) -> Line {
-        let info = BidiInfo::new(text, Some(Level::ltr()));
+    /// `text` on one line of a paragraph whose direction is `base`, in runs
+    /// from left to right.
+    pub(super) fn line(&self, text: &str, size: f32, base: Level) -> Line {
+        let info = BidiInfo::new(text, Some(base));
         let mut runs = Vec::new();
         for paragraph in &info.paragraphs {
             let (levels, visual) = info.visual_runs(paragraph, paragraph.range.clone());
@@ -209,10 +210,16 @@ impl ReportFonts {
     /// `text`, its spaces collapsed, in lines of at most `width` points,
     /// broken between words, and within a word wider than a line; each
     /// line but the last keeps the space after it, so that the words of
-    /// two lines are read apart (ISO 32000-1, 14.8.2.5).
+    /// two lines are read apart (ISO 32000-1, 14.8.2.5). Every line has the
+    /// direction of the first letter of the text that has one (UAX #9, P2
+    /// and P3).
     pub(super) fn wrapped(&self, text: &str, size: f32, width: f32) -> Vec<Line> {
         let words: Vec<&str> = text.split_whitespace().collect();
-        let fits = |line: &str| self.line(line, size).width() <= width;
+        let base = match get_base_direction(text) {
+            unicode_bidi::Direction::Rtl => Level::rtl(),
+            unicode_bidi::Direction::Ltr | unicode_bidi::Direction::Mixed => Level::ltr(),
+        };
+        let fits = |line: &str| self.line(line, size, base).width() <= width;
         let mut lines: Vec<String> = Vec::new();
         let mut line = String::new();
         for word in words {
@@ -228,24 +235,35 @@ impl ReportFonts {
             if !line.is_empty() {
                 lines.push(format!("{line} "));
             }
-            let mut rest = word;
+            // The rest of a word wider than a line, line by line: the most of
+            // its characters that fit, and one at least, sought from one on,
+            // so that a long word costs no more than its lines.
+            let ends: Vec<usize> = word
+                .char_indices()
+                .map(|(index, character)| index + character.len_utf8())
+                .collect();
+            let (mut from, mut left) = (0, ends.as_slice());
             loop {
-                // The most characters of the rest that fit, and one at least.
-                let ends: Vec<usize> = rest
-                    .char_indices()
-                    .map(|(index, character)| index + character.len_utf8())
-                    .collect();
-                let fitting = ends.partition_point(|&end| fits(&rest[..end])).max(1);
-                if fitting == ends.len() {
-                    rest.clone_into(&mut line);
+                let is_held = |end: &usize| fits(&word[from..*end]);
+                let mut most = 1;
+                while most < left.len() && is_held(&left[most - 1]) {
+                    most = left.len().min(2 * most);
+                }
+                let fitting = left[..most].partition_point(is_held).max(1);
+                if fitting == left.len() {
+                    word[from..].clone_into(&mut line);
                     break;
                 }
-                lines.push(rest[..ends[fitting - 1]].to_owned());
-                rest = &rest[ends[fitting - 1]..];
+                lines.push(word[from..left[fitting - 1]].to_owned());
+                from = left[fitting - 1];
+                left = &left[fitting..];
             }
         }
         lines.push(line);
-        lines.iter().map(|line| self.line(line, size)).collect()
+        lines
+            .iter()
+            .map(|line| self.line(line, size, base))
+            .collect()
     }
 }
 

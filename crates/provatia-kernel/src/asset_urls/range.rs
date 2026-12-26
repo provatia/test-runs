@@ -1,13 +1,13 @@
 //! The byte ranges of an asset a request asks for with `Range` (RFC 9110,
-//! section 14). One range is served; a request for several, an invalid one,
-//! or a unit other than `bytes` is answered with the whole asset, as a
-//! server may ignore such a `Range` (section 14.2), and so is a request with
-//! `If-Range`, since the route sends no validator for it to match (section
-//! 13.1.5).
+//! section 14). One range of a `GET` is served; a request of another method,
+//! for several ranges, an invalid one, or a unit other than `bytes` is
+//! answered with the whole asset, as a server must or may ignore such a
+//! `Range` (section 14.2), and so is a request with `If-Range`, since the
+//! route sends no validator for it to match (section 13.1.5).
 
 use std::ops::Range;
 
-use axum::http::{HeaderMap, header};
+use axum::http::{HeaderMap, Method, header};
 
 /// What of an asset a request asks for.
 #[derive(Debug, PartialEq, Eq)]
@@ -20,9 +20,10 @@ pub(crate) enum Requested {
     Unsatisfiable,
 }
 
-/// What of an asset of `size` bytes the request with `headers` asks for.
-pub(crate) fn requested(headers: &HeaderMap, size: u64) -> Requested {
-    if headers.contains_key(header::IF_RANGE) {
+/// What of an asset of `size` bytes the request of `method` with `headers`
+/// asks for.
+pub(crate) fn requested(method: &Method, headers: &HeaderMap, size: u64) -> Requested {
+    if *method != Method::GET || headers.contains_key(header::IF_RANGE) {
         return Requested::Whole;
     }
     let mut ranges = headers.get_all(header::RANGE).iter();
@@ -89,9 +90,14 @@ fn parse(value: &str) -> Option<Spec> {
 
 #[cfg(test)]
 mod tests {
-    use axum::http::{HeaderMap, HeaderValue, header};
+    use axum::http::{HeaderMap, HeaderValue, Method, header};
 
-    use super::{Requested, requested};
+    use super::Requested;
+
+    /// What of an asset of `size` bytes a `GET` with `headers` asks for.
+    fn requested(headers: &HeaderMap, size: u64) -> Requested {
+        super::requested(&Method::GET, headers, size)
+    }
 
     fn asking(range: &str) -> HeaderMap {
         let mut headers = HeaderMap::new();
@@ -156,5 +162,9 @@ mod tests {
         let mut conditional = asking("bytes=0-1");
         conditional.insert(header::IF_RANGE, HeaderValue::from_static("\"tag\""));
         assert_eq!(requested(&conditional, size), Requested::Whole);
+        assert_eq!(
+            super::requested(&Method::HEAD, &asking("bytes=0-1"), size),
+            Requested::Whole
+        );
     }
 }

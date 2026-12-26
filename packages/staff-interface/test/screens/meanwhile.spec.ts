@@ -456,10 +456,11 @@ test.describe("the connection is slow or lost meanwhile", () => {
       }
       await route.continue();
     });
+    // By a key: a click on what has just come in another's place does nothing.
     for (const { name } of records) {
       await page
         .getByRole("button", { name: CANDIDATES.addMember(name) })
-        .click();
+        .press("Enter");
     }
     answer.resolve(undefined);
     await expect(page.getByRole("main")).toContainText(words.enteredCount(3));
@@ -648,7 +649,6 @@ test.describe("the screen is left half-way", () => {
     page,
     baseURL,
   }) => {
-    test.setTimeout(180_000);
     const { id, codes } = await writtenExamination(baseURL ?? "", 2, 2);
     const scored = await markEssay(id);
     const { data } = await asStaff<PageOf<ResultsOfEntry>>(

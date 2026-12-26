@@ -6,7 +6,10 @@ import {
   foundOf,
   twinsOf,
 } from "../../../../../../src/screens/item-bank/question/paste/found.tsx";
-import { questionOf } from "../../../../../../src/screens/item-bank/question/paste/plain-question.ts";
+import {
+  askedOf,
+  questionOf,
+} from "../../../../../../src/screens/item-bank/question/paste/plain-question.ts";
 import {
   type Block,
   blocksOf,
@@ -597,6 +600,14 @@ test("a model answer holds lines that begin with a number or a letter, up to its
   const BOTH = "What is rust of? | essay | 1. Iron\n2. Oxygen | \u2192 Both.";
   expect(read(...explained)).toEqual([BOTH]);
   expect(read(...explained, ...second)).toEqual([BOTH, COLD]);
+  expect(
+    read(
+      "5. What is rust of?",
+      ...explained.slice(1),
+      "6. Why is it cold?",
+      "Answer: Far.",
+    ),
+  ).toEqual([BOTH, COLD]);
   expect(read(...first, "a. Iron", "b. Oxygen", ...second)).toEqual([
     "What is rust of? | essay | a. Iron\nb. Oxygen",
     COLD,
@@ -662,6 +673,154 @@ test("a line before the options that only sounds like the name of an answer is o
   ]);
 });
 
+test.for<
+  readonly [
+    what: string,
+    lines: readonly string[],
+    read: string,
+    ...more: readonly string[],
+  ]
+>([
+  [
+    "a table in the text of a question is no spreadsheet",
+    [
+      "1. Which has rings?",
+      "Planet\tMass\tMoons\tRings",
+      "A. Venus",
+      "B. Saturn",
+    ],
+    "Which has rings?\nPlanet Mass Moons Rings | A Venus, B Saturn | ?",
+  ],
+  [
+    "a heading over answers that are not filled in is named, as a question that ends in its last word would be",
+    ["Question\tA\tB\tAnswer", "Red?\tVenus\tMars\t"],
+    "unread: Question A B Answer",
+    "Red? | A Venus, B Mars | ?",
+  ],
+  [
+    "a heading is known by its explanations where it names the answers in a word of its own",
+    ["Question\tA\tB\tSolution\tExplanation", "Red?\tVenus\tMars\tB\tRust."],
+    "Red? | A Venus, B Mars | B | \u2192 Rust.",
+  ],
+  [
+    "statements counted from 1 behind an empty line are of their question",
+    ["1. Which rust?", "", "1. Iron", "2. Gold", "A. The first", "B. Both"],
+    "Which rust?\n1. Iron\n2. Gold | A The first, B Both | ?",
+  ],
+  [
+    "lines that begin with the word of an explanation are of the text before the options",
+    [
+      "1. Which is best?",
+      "Explanation of rust",
+      "Explanation of dust",
+      "A. One",
+      "B. Two",
+    ],
+    "Which is best?\nExplanation of rust\nExplanation of dust | A One, B Two | ?",
+  ],
+  [
+    "an option of two lines is one of those that show a line before them to be of the text",
+    [
+      "1. Which?",
+      "Jawaban yang benar:",
+      "A. Venus,",
+      "which is hot",
+      "B. Mars",
+    ],
+    "Which?\nJawaban yang benar: | A Venus, which is hot, B Mars | ?",
+  ],
+  [
+    "a model answer with one lettered line is no question with an option",
+    ["1. What is rust of?", "Answer: Iron, such as", "a. a nail"],
+    "What is rust of? | essay | Iron, such as\na. a nail",
+  ],
+  [
+    "a model answer of one lettered line, under words that only sound like its name, is no option",
+    ["1. What is rust of?", "Jawaban yang benar:", "a. iron"],
+    "What is rust of? | essay | a. iron",
+  ],
+  [
+    "a line that counts in an explanation begins no essay while its question has no answer",
+    [
+      ...["1. Which rusts?", "A. Iron", "B. Gold"],
+      ...["Explanation: It takes", "5. days or more.", "Answer: Iron"],
+    ],
+    "Which rusts? | A Iron, B Gold | ? | \u2192 It takes\n5. days or more.\nAnswer: Iron",
+  ],
+  [
+    "what reads as keys in a model answer is of it",
+    ["1. Match them.", "Answer: So:", "1. B 2. A"],
+    "Match them. | essay | So:\n1. B 2. A",
+  ],
+  [
+    "keys under a heading follow an explanation",
+    [
+      ...["1. Red?", "A. Venus", "B. Mars", "Explanation: Rust."],
+      ...[
+        "2. Blue?",
+        "A. Neptune",
+        "B. Mars",
+        "Explanation: Gas.",
+        "Kunci: 1. B 2. A",
+      ],
+    ],
+    "Red? | A Venus, B Mars | B | \u2192 Rust.",
+    "Blue? | A Neptune, B Mars | A | \u2192 Gas.",
+  ],
+  [
+    "the key of a question that lost its options is named with the others that are of none",
+    ["1. Red?", "Kunci: 1. B 2. A"],
+    "unread: Red?",
+    "unread: Kunci: 1. B 2. A",
+  ],
+  [
+    "a second answer of a question that lost its options is named",
+    ["1. Red?", "Answer: B", "Answer: Far."],
+    "unread: Red?",
+    "unread: Answer: Far.",
+  ],
+  [
+    "the line of the answer without a colon is no heading of keys",
+    ["1. Red?", "A. Venus", "B. Mars", "Kunci B", "1. A 2. B"],
+    "Red? | A Venus, B Mars | ? B, A",
+    "unread: 2. B",
+  ],
+  [
+    "the answer of a question follows an explanation that counts",
+    [
+      "2. Which rusts?",
+      "A. Iron",
+      "B. Gold",
+      "Explanation:",
+      "1. Iron does.",
+      "Answer: A",
+    ],
+    "Which rusts? | A Iron, B Gold | A | \u2192 1. Iron does.",
+  ],
+  [
+    "a question follows the explanation of another where numbers begin again and neither is answered",
+    [
+      ...["1. Red?", "A. Venus", "B. Mars", "Explanation: Rust."],
+      ...["1. Cold?", "A. Io", "B. Mars", "Explanation: Far."],
+    ],
+    "Red? | A Venus, B Mars | ? | \u2192 Rust.",
+    "Cold? | A Io, B Mars | ? | \u2192 Far.",
+  ],
+  [
+    "a second line that names an explanation is of the first",
+    [
+      "1. Red?",
+      "A. Venus",
+      "B. Mars",
+      "Explanation: Rust.",
+      "Explanation: Much of it.",
+    ],
+    "Red? | A Venus, B Mars | ? | \u2192 Rust.\nExplanation: Much of it.",
+  ],
+])("%s", ([, lines, ...blocks]) => {
+  expect(read(...lines)).toEqual(blocks);
+});
+
 /** platform/staff-interface/questions#Rows of a spreadsheet */
 test("rows of a spreadsheet are each a question", () => {
   expect(
@@ -673,6 +832,10 @@ test("rows of a spreadsheet are each a question", () => {
     "Red? | A Venus, B Mars, C Jupiter, D Saturn | B",
     "Nearest? | A Earth, B Mercury, C Mars, D Venus | B",
   ]);
+  const [row] = blocksOf("Red?\tVenus\tMars\tB");
+  expect(row?.kind === "question" && row.question.labels).toBe(
+    "capital_letters",
+  );
 });
 
 /** platform/staff-interface/questions#Column of explanations under a heading */
@@ -953,9 +1116,11 @@ test("a picture between a question and its options is named beside that question
 });
 
 /** platform/staff-interface/questions#Formula of a word processor */
+/** A formula as Word copies it, with the picture that it shows of it. */
+const FORMULA = `<!--[if gte msEquation 12]><m:oMath><m:r>x</m:r></m:oMath><![endif]--><![if !msEquation]><span><![if !vml]><img src="file:///b.png"><![endif]></span><![endif]>`;
+
 test("a formula that arrives as no text is named beside its question, and not as the picture Word shows of it", () => {
-  const formula = `<!--[if gte msEquation 12]><m:oMath><m:r>x</m:r></m:oMath><![endif]--><![if !msEquation]><span><![if !vml]><img src="file:///b.png"><![endif]></span><![endif]>`;
-  for (const html of [formula, "<math><mfrac><mn></mn></mfrac></math>"]) {
+  for (const html of [FORMULA, "<math><mfrac><mn></mn></mfrac></math>"]) {
     expect(
       blocksOf(pasted(WORD.text, WORD.html("", html)).text).map(told),
     ).toEqual([
@@ -964,6 +1129,16 @@ test("a formula that arrives as no text is named beside its question, and not as
       "What is it worth? | A 1, B 2 | ? | formula",
     ]);
   }
+});
+
+test("an option that is a formula in the HTML is not taken for the same number in the explanation, whose picture stays there", () => {
+  const { text } = pasted(
+    "1. How many?\nA. 12\nB. 13\nAnswer: A\nExplanation: There are 12.",
+    `<p>1. How many?</p><p>A. ${FORMULA}</p><p>B. 13</p><p>Answer: A</p><p>Explanation: ${held(RED)} There are 12.</p>`,
+  );
+  expect(text.split("\n").at(-1)).toBe(
+    "Explanation: [picture 1] There are 12.",
+  );
 });
 
 test("a table is named beside its question, and neither the cells of a spreadsheet nor options or an explanation set out in a table are one", () => {
@@ -1028,6 +1203,22 @@ test("what no file holds is left out before anything is compared, and the lines 
   ).toMatchObject({ options: [{ text: "Venus (hot)" }, { text: "Mars" }] });
 });
 
+test("the last line that says something names the options, and a picture beneath it stands before them", () => {
+  const markup = askedOf(
+    {
+      text: "Look.\nWhich is it?\n[picture 1]",
+      options: [
+        { id: "A", text: "Venus" },
+        { id: "B", text: "Mars" },
+      ],
+      labels: "capital_letters",
+    },
+    { "1": { alt: "Mars", file: "mars.png" } },
+  );
+  expect(markup).toMatch(/^<p>Look\.<\/p><qti-choice-interaction /);
+  expect(markup).toMatch(/<qti-prompt><p>Which is it\?/);
+});
+
 test("what a paste brings that XML does not hold is no part of a question", () => {
   const plain = {
     text: "Is a[b[1]]>2\u0002?",
@@ -1049,7 +1240,7 @@ test("what a paste brings that XML does not hold is no part of a question", () =
 });
 
 test("a text whose lines a pattern could try in many ways is read at once", () => {
-  const many = 50_000;
+  const many = 100_000;
   const asked = "1. Red?\nA. Venus\nB. Mars\n";
   for (const text of [
     `Red${" ".repeat(many)}?`,
@@ -1068,7 +1259,8 @@ test("a text whose lines a pattern could try in many ways is read at once", () =
   ]) {
     const start = performance.now();
     blocksOf(text);
-    // Read once over, each takes under 100 ms; in every way, over 2 s.
-    expect(performance.now() - start).toBeLessThan(1_000);
+    // Read once over, the slowest takes 0.2 s, and ten times that on a busy
+    // machine; in every way, a text takes 4 s and more.
+    expect(performance.now() - start).toBeLessThan(3_000);
   }
 });

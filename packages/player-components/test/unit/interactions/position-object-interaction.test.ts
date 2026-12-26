@@ -8,7 +8,11 @@ import { expect, test } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
-import { placeInteraction, type Placement } from "../../placed-item.ts";
+import {
+  bodyRoot,
+  placeInteraction,
+  type Placement,
+} from "../../placed-item.ts";
 import { standInImages } from "../../stand-in-images.ts";
 import { resizeViewport } from "../../viewport.ts";
 
@@ -89,6 +93,30 @@ test("dragging the object to 200 150 of a stage image shown at its natural size 
   expect(
     ["x", "y", "width", "height"].map((name) => placed.getAttribute(name)),
   ).toEqual(["180", "130", "40", "40"]);
+});
+
+/** player/rendering#Image that a stylesheet sets apart */
+test("an object dropped on an image with a margin of its own records the point of the image, and is shown there", async () => {
+  const { item, component, dragObject, part, reported } =
+    await placeStage(landing());
+  const style = document.createElement("style");
+  style.textContent = "img { margin: 8px; }";
+  bodyRoot(item).prepend(style);
+  // The overlay lies over the margin too.
+  await expect
+    .poll(() =>
+      part(".overlay")
+        .getAttribute("viewBox")
+        ?.split(" ")
+        .map((length) => Math.round(Number(length))),
+    )
+    .toEqual([-8, -8, 416, 316]);
+  await dragObject({ x: 20, y: 20 }, { x: 108, y: 108 });
+  expect(reported.get("RESPONSE")).toEqual({ base: { point: [100, 100] } });
+  await component.updateComplete;
+  const { x, y } = part(".placed").getBoundingClientRect();
+  const image = component.querySelector("img")?.getBoundingClientRect();
+  expect([x - (image?.x ?? 0), y - (image?.y ?? 0)]).toEqual([80, 80]);
 });
 
 test("an object grabbed near its corner and dropped records the point of the stage under its centre, not under the pointer", async () => {

@@ -9,13 +9,12 @@ use serde::Serialize;
 use serde_json::json;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use provatia_api::{EntityTag, IfMatch, MERGE_PATCH, Tagged, member};
 
 use super::{
-    Delivery, DeliveryState, ReviewPolicy, SafeExamBrowser, delivery_columns, ends, future_time,
-    load, not_found, schedules, select_deliveries,
+    Delivery, DeliveryState, ReviewPolicy, SafeExamBrowser, delivery_columns, ends, not_found,
+    schedules, select_deliveries,
 };
 use crate::api::body::MergePatch;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
@@ -23,7 +22,7 @@ use crate::content::cache::ContentCache;
 use crate::content::test_content;
 use crate::database::Transaction;
 use crate::events::{self, EventType, NewEvent, Resource};
-use crate::id::{DeliveryId, TenantId, TestId};
+use crate::id::{DeliveryId, TenantId};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
@@ -79,7 +78,7 @@ impl UpdateDelivery {
             if value.is_null() {
                 Ok(EndChange::Removed)
             } else {
-                future_time(value).map(EndChange::To)
+                member::rfc3339_time(value).map(EndChange::To)
             }
         });
         let part_schedule = schedules::read(&mut members);
@@ -161,25 +160,33 @@ pub(crate) async fn update(
     // closed refuses a change of its end.
     let (mut transaction, _) =
         ends::begin_request(&credential.database, credential.tenant, id).await?;
-    // Locked as the update locks it, so that no other change comes between
-    // the tag compared and the change.
-    let read: Option<Delivery> = sqlx::query_as(select_deliveries!(
+    // Locked as the update locks it, so that no other change, and no closing,
+    // comes between what is read here and the change.
+    let read: Delivery = sqlx::query_as(select_deliveries!(
         "WHERE delivery_id = $1 AND removal IS NULL FOR NO KEY UPDATE"
     ))
     .bind(id.uuid())
     .fetch_optional(&mut *transaction)
-    .await?;
-    if_match.check(&EntityTag::of::<UpdateDelivery>(
-        &read.ok_or_else(|| not_found(id))?,
-    ))?;
-    if request.ends_at.is_some() || request.safe_exam_browser.is_some() {
-        refuse_closed(&mut transaction, id).await?;
+    .await?
+    .ok_or_else(|| not_found(id))?;
+    if_match.check(&EntityTag::of::<UpdateDelivery>(&read))?;
+    if read.state == DeliveryState::Closed
+        && (request.ends_at.is_some() || request.safe_exam_browser.is_some())
+    {
+        return Err(ApiError::new(
+            Code::DeliveryClosed,
+            format!("the delivery {id} is closed, so its end and keys do not change"),
+        ));
     }
     if let Some(change) = request.ends_at {
+        if let EndChange::To(ends_at) = change {
+            ends::check(&mut transaction, ends_at).await?;
+        }
         ends::schedule(&mut transaction, credential.tenant, id, change.ends_at()).await?;
     }
     if let Some(schedule) = &request.part_schedule {
-        check_schedule_change(&mut transaction, &cache, (credential.tenant, id), schedule).await?;
+        let changed = (credential.tenant, &read);
+        check_schedule_change(&mut transaction, &cache, changed, schedule).await?;
     }
     // The update returns the delivery only when the request changes it, so
     // that an event records each change and no other request.
@@ -241,62 +248,36 @@ pub(crate) async fn update(
             .await?;
             delivery
         }
-        None => load(&mut transaction, id)
-            .await?
-            .ok_or_else(|| not_found(id))?,
+        None => read,
     };
     transaction.commit().await?;
     Ok(Tagged::of::<UpdateDelivery>(delivery))
 }
 
-/// Refuses the schedule `schedule` for the delivery `id` of `tenant` unless
-/// it fits the parts of its test version and no attempt of the delivery has
-/// started. The delivery's row is locked FOR UPDATE, which a start's lock
-/// FOR SHARE blocks (PostgreSQL, "Row-Level Locks"), so that a start either
-/// committed first, and is found, or waits for the change and starts with
-/// the new schedule.
+/// Refuses the schedule `schedule` for `delivery`, of `tenant`, unless it fits
+/// the parts of its test version and no attempt of the delivery has started.
+/// The delivery's row is locked, which a start's lock FOR SHARE waits for
+/// (PostgreSQL, "Row-Level Locks"), so that a start either committed first,
+/// and is found, or starts with the new schedule.
 async fn check_schedule_change(
     transaction: &mut Transaction,
     cache: &ContentCache,
-    (tenant, id): (TenantId, DeliveryId),
+    (tenant, delivery): (TenantId, &Delivery),
     schedule: &[schedules::ScheduledPart],
 ) -> Result<(), ApiError> {
-    let (test, version, started): (Uuid, i32, bool) = sqlx::query_as(
-        "SELECT test_id, test_version,
-                EXISTS (SELECT FROM attempts a
-                        WHERE a.tenant_id = d.tenant_id AND a.delivery_id = d.delivery_id)
-         FROM deliveries d WHERE delivery_id = $1 AND removal IS NULL FOR UPDATE",
-    )
-    .bind(id.uuid())
-    .fetch_optional(&mut **transaction)
-    .await?
-    .ok_or_else(|| not_found(id))?;
+    let id = delivery.id;
+    let started: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT FROM attempts WHERE delivery_id = $1)")
+            .bind(id.uuid())
+            .fetch_one(&mut **transaction)
+            .await?;
     if started {
         return Err(ApiError::new(
             Code::AttemptStarted,
             format!("an attempt of the delivery {id} has started, so its schedule does not change"),
         ));
     }
-    let content =
-        test_content::content(transaction, cache, tenant, TestId::from(test), version).await?;
+    let (test, version) = (delivery.test, delivery.test_version);
+    let content = test_content::content(transaction, cache, tenant, test, version).await?;
     schedules::check(schedule, &content)
-}
-
-/// Locks the delivery `id` and refuses a change of its end or its keys of
-/// Safe Exam Browser while it is closed.
-async fn refuse_closed(transaction: &mut Transaction, id: DeliveryId) -> Result<(), ApiError> {
-    let state: DeliveryState = sqlx::query_scalar(
-        "SELECT state FROM deliveries WHERE delivery_id = $1 AND removal IS NULL FOR UPDATE",
-    )
-    .bind(id.uuid())
-    .fetch_optional(&mut **transaction)
-    .await?
-    .ok_or_else(|| not_found(id))?;
-    if state == DeliveryState::Closed {
-        return Err(ApiError::new(
-            Code::DeliveryClosed,
-            format!("the delivery {id} is closed, so its end and keys do not change"),
-        ));
-    }
-    Ok(())
 }

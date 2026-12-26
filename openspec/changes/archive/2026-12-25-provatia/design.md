@@ -605,6 +605,20 @@ A replacement that would still have shown the candidate something else is left o
 
 *Alternative: keep every value the session holds.* Nothing would be drawn or compared; a wrong sum that template processing computed, which a rescoring is asked for to correct, would be kept too.
 
+#### A faulty item is annulled by a rescoring that names no version
+
+A question found without a right answer gives everyone who was given it the points it gives at most (`specs/kernel/results` "Annulling an item"). The rescoring says `annulled` in the place of a version, and the kernel derives what scores by: the item in force, whose response processing gives each numeric outcome its `normal-maximum`. The question itself gains no version, so the item bank holds none that gives points for nothing, and no later test takes one.
+
+The points go to who was given the item, one never opened too. Outcome processing reads every item of the plan, so a version that gives points for any answer also gives them to whom a pre-condition or a branch rule led past it; the runtime alone knows who that is, and scores them by the item as it was. The rescoring keeps the version whose points it gave, so that one who still writes then has the same points in the end as one who had finished.
+
+A person gives the score of an essay, and an item that sets an outcome without a `normal-maximum` does not say what it is worth. Neither can be annulled, and the refusal says what to do in its place: any number the kernel chose would be a guess.
+
+Whom an annulment reaches is counted when it is asked for, from the attempts of one delivery. It is asked for once or twice in the life of an examination, and a count kept beside it would be written at every start.
+
+*Alternative: a version of the item that gives its points to any answer.* No new kind of rescoring; but someone who knows QTI writes it, it reaches those led past the item, and the next test takes it.
+
+*Alternative: a correction of the score in each result.* An item scored by its own rules takes no score from outside, and 640 results would need as many requests.
+
 #### A corrected test gives its scoring, and the delivered one everything shown
 
 A wrong conversion table, weight, or pass mark of a test is corrected as an item's key is: by a rescoring, with a version of the test whose scoring alone differs. The kernel puts the outcome declarations, the outcome processing, and the weights, variable mappings, and categories of the item references of that version into the documents of the version delivered, and gives an attempt that is scored with it the result as its content. A candidate is thus shown the delivered version whole, its title and files included.
@@ -710,6 +724,14 @@ The design tokens name a font family for Japanese, one for Korean, and one for A
 A formula needs a font with mathematics tables, without which a root is drawn too small. On a device that has none, as one with Android, the player loads its own, cut to the characters of formulas, with the first formula (`specs/player/rendering` "Font of formulas").
 
 *Alternative: fonts of every script served with the player.* Every candidate would download fonts of scripts that few of them read, and the player would carry their licences.
+
+#### Content runs in the direction of its language
+
+An imported question may state that it is in Arabic and not that it runs from right to left: the default of `dir` is `auto`, by which QTI leaves the direction to the rendering system. The player takes it from the language, for a body and for each element that states a language of its own (`specs/player/rendering` "Direction of content that states none", INT-139), and the staff interface shows the fields of a question by the same function. What the assessment platform writes states `dir` all the same, for a player that infers nothing.
+
+*Alternative: `auto` as HTML reads it.* It is the direction of the first letter that has one. An Arabic question that begins with "DNA" runs from left to right by it, with its full stop at the wrong end, and an Indonesian one that begins with an Arabic word from right to left.
+
+*Alternative: the direction of the body alone, which what stands in it inherits.* Two Arabic words in an Indonesian sentence, each marked with its language alone, change places in every browser, and the rubric blocks and feedback of a test, which has no language, could state one for their paragraphs in vain.
 
 #### Portable custom interactions run in a sandboxed frame
 
@@ -1457,15 +1479,43 @@ It writes to a test outcome declared `externalMachine`, which QTI 3.0.1 allows, 
 
 An attempt outside the part or section a score names is written NULL, so that its result does not wait for a score it will never get. A standardised score is computed over the last completed attempt of each entry, so that a candidate counts once, and writes the scale's mean where every candidate has the same source, so that a tryout taken by one candidate can still be released. Neither owner publishes its method in full; the format sheets of UTBK SNBT and TKA mark the method each reference simulation uses as a placeholder (`specs/programmes/coverage` "Placeholder values").
 
+A question that an attempt was given and that has no answer counts as not correct in an ability, whether or not its candidate opened it. Estimated from the questions opened alone, TKA's score of a candidate who opened one of 30, and answered it rightly, was 510.83, where the same answer with the other 29 opened gave 235.55. The kernel alone knows which items it gave and which a rule passed over, so its result holds the outcomes of those never opened (`specs/kernel/results` "Items never opened"), and with them their parameters.
+
+*Alternative: leave out of an ability what the candidate never opened, as one leaves out what an adaptive section never chose.* The section chooses for every candidate by the same rule; here the candidate would choose, and the best choice would be to open no question they cannot answer.
+
 *Alternative: fit the item parameters from the cohort.* It needs a cohort far larger than a simulation has, and the owners do not publish how they fit theirs.
 
 #### A result says how it came about from the kernel's revisions
 
-Whoever defends a result reads each thing that made it: the end of the attempt, the marks and their corrections, a score from outside the test and each change of it, a computation of the cohort scores, a rescoring, and the release (`specs/platform/results` "What a revision changed"). The kernel keeps each revision of a result whole, and with a score from outside it who gave it and why (`specs/kernel/results` "Scores taken together"). So the assessment platform stores nothing of its own about a change: it reads the earlier revisions and tells the values before and after by comparing them, and one it did not make, such as a cohort score, is told of alike. The audit trail names the outcome that was changed and neither value, since it is read by staff who may read no result.
+Whoever defends a result reads each thing that made it: the end of the attempt, the marks and their corrections, a score from outside the test and each change of it, a computation of the cohort scores, a rescoring, and the release (`specs/platform/results` "What a revision changed"). The kernel keeps each revision of a result whole, and with a score from outside it who gave it and why (`specs/kernel/results` "Scores taken together"). So the assessment platform stores nothing of its own for the history of a result: it reads the earlier revisions and tells the values before and after by comparing them, and a change it did not make, such as a cohort score, is told of alike. The audit trail names the outcome that was changed and neither value, since it is read by staff who may read no result.
+
+An annulment is the one change it tells from its own tables: one request changes every result of an examination, so who asked and why stand once, with the rescoring that the assessment platform stores before it asks the kernel, and each result that has the question's points reads them there (`specs/platform/rescoring` "Annulling a question").
 
 A result has as many revisions as it had marks, corrections, and changes, and each is a request to the kernel: an examination with 40 essays gives 41. They are read as one result is opened, 8 at a time, and by no list.
 
 *Alternative: a table of the changes in the assessment platform.* It would say the same thing twice, and be empty for what another client of the kernel changed.
+
+#### What a rescoring changed is compared once, as it ends
+
+Whoever corrects a key owes each candidate it touched an answer: those whose score changed, and those who kept their score and lost a place to another (`specs/platform/rescoring` "What a rescoring changed"). The history of a result tells its own change alone, and no rank before, since the assessment platform writes each rank over the last.
+
+It therefore copies the score and the rank of each result in the transaction that stores the request, before the kernel is asked, and compares them in the transaction that takes in the end and has computed the ranks. A row stays for each result whose score or rank differs, in the order of the list, and the copy goes. So a page of the list reads as many rows as it shows, and a mark corrected a week later is not taken for a change of the rescoring. The rows of the rescoring before go too: what it did to a result, the result's history still tells.
+
+Where the examination has cohort scores, each corrected key moves everybody's. The queue computes them after the end, so that computation makes the comparison: it keeps what the results hold once it has written its scores, computes the ranks, and compares in the transaction that ends it. One that is refused, or awaits a mark, compares as well, so that no rescoring stays without its end. Whoever corrects two keys one after the other may ask for the second before that computation: the comparison then waits for the end of both.
+
+The copy is taken with the request, not once the kernel has accepted it, since an answer that was lost is settled up to 2 minutes later, when the first results may have changed. The kernel announces one end for rescorings of which one began before another had ended, so these are compared as one, with what stood before the first. A mark corrected while a rescoring runs is among its changes: to tell the two apart would take the revisions of every result.
+
+*Alternative: compare the revisions the kernel keeps.* It would store nothing, but a list of 500 results would take 500 requests, and would miss whoever lost a place alone.
+
+#### A wrong key is found before the release by what candidates chose
+
+A key that names the wrong option gives every candidate a wrong score, and once the results are released a candidate finds it. The answers show it before: few chose the right option, and most the same wrong one. So the count of a release states the three questions answered right least often, with what was chosen (`specs/platform/results-release` "Questions least often answered right"). A hard question stands there too, and a person who reads it tells the two apart. No discrimination and no other statistic stands beside them, and from fewer than 30 candidates nothing does ("Usage data is not exported").
+
+An answer is right that has the greatest score which the version that scored it declares, as for the kernel. So after a rescoring with the corrected key the question is counted by the new one, and an annulled question, whose points everyone gets, leaves the list. An option goes by its letter only where that letter stood before it for every candidate.
+
+The queue counts, after the close and after each rescoring, from the results the kernel lists, for 10 seconds at a time, and the assessment platform keeps the three with their counts, which name no candidate. Whoever closes an examination opens its results next, so these say while the answers are counted, and show the three as soon as they are. The follower reads each result as its attempt completes, and a count there would spare the second reading. But each cancelled result, further attempt, and withdrawal would have to be read again to be taken out, and after a rescoring every result is read again in any case.
+
+*Alternative: a request of the kernel that counts.* It would read every stored response of the examination within one request, minutes at 100,000 results, for what its public API gives already.
 
 #### Who releases results reads the questions of a result once the examination is closed
 
@@ -1558,7 +1608,7 @@ QTI Usage Data 3.0 carries statistics of items, such as the share of right answe
 
 The limits are the 95% intervals 1.96·√(p(1−p)/n) and 1.96·(1−r²)/√(n−1).
 
-*Alternative: the same numbers on the page of a question.* It is what an author would use, from 30 candidates for the share right and from 100 for the discrimination. It waits until an institution has held its second examination with the same questions.
+*Alternative: the same numbers on the page of a question.* It is what an author would use, from 30 candidates for the share right and from 100 for the discrimination. It waits until an institution has held its second examination with the same questions. What a release needs of them, it shows ("A wrong key is found before the release by what candidates chose").
 
 #### Reading many results takes turns
 

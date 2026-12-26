@@ -40,6 +40,18 @@ export function Marks({
   const language = useLanguage();
   const number = new Intl.NumberFormat(language);
   const outcomes = markedOutcomes(given);
+  // Only where one does not count, which is rare.
+  const refusedIn = (each: readonly (Mark | Correction)[]) =>
+    each.every(({ refused }) => refused === undefined)
+      ? []
+      : [
+          {
+            id: "refused",
+            name: words.doesNotCount,
+            cell: ({ refused }: Mark | Correction) =>
+              refused === undefined ? "" : words.outsideRange,
+          },
+        ];
   return (
     <>
       <Heading>{words.marks}</Heading>
@@ -75,6 +87,7 @@ export function Marks({
               name: words.markedAt,
               cell: (mark) => shownTime(mark.recorded_at, language),
             },
+            ...refusedIn(given.marks),
           ]}
           rows={given.marks}
           rowKey={({ id }) => id}
@@ -121,6 +134,7 @@ export function Marks({
                 cell: (correction) =>
                   shownTime(correction.corrected_at, language),
               },
+              ...refusedIn(given.corrections),
             ]}
             rows={given.corrections}
             rowKey={({ id }) => id}

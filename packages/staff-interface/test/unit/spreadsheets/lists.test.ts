@@ -51,6 +51,23 @@ test("a column is found by its heading in any language, or by the API's name of 
   });
 });
 
+test.each(["\r\n", "\n", "\r"])(
+  "the rows of a list end as the system it was saved on ends a line: %j",
+  async (end) => {
+    const { rows } = await read(["Nomor;Grup", "P001;", "P002;"].join(end));
+    expect(rows.map(({ number, cells }) => [number, cells])).toEqual([
+      [2, { reference: "P001", groups: "" }],
+      [3, { reference: "P002", groups: "" }],
+    ]);
+  },
+);
+
+test("a list of 200,000 rows is read", async () => {
+  const numbers = Array.from({ length: 200_000 }, (_, at) => String(at));
+  const { rows, faults } = await read(["Nomor", ...numbers].join("\n"));
+  expect([rows.length, faults]).toEqual([200_000, []]);
+});
+
 test("a workbook is known by what it holds, whatever its name, and lacks what no column names", async () => {
   const workbook = await writeWorkbook(["Nomor"], [["0042"]]);
   expect((await read(workbook)).rows).toEqual([

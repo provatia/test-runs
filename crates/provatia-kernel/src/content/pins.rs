@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use super::Location;
 use super::versions::HeldVersion;
+use crate::api::problem::{ApiError, Code};
 use crate::database::Transaction;
 use crate::id::{ItemId, RootId, SectionId, StimulusId, TenantId, TestId};
 
@@ -63,6 +64,26 @@ pub(super) struct Pins {
     /// The section and stimulus versions, each a content object and the
     /// number of its version, by path.
     pub(super) documents: BTreeMap<String, (Uuid, i32)>,
+}
+
+/// The versions that the tests and section documents of one creation lead to
+/// at most, each counted for every reference and path of every one that leads
+/// to it. Those that share a section document multiply what it refers to, so
+/// that a small package could pin millions; the largest test of the simulated
+/// programmes pins 738.
+const MAX_PINNED: usize = 100_000;
+
+/// Refuses a creation whose tests and section documents lead to `pinned`
+/// versions, when they are more than [`MAX_PINNED`].
+pub(super) fn refuse_many(pinned: usize) -> Result<(), ApiError> {
+    if pinned <= MAX_PINNED {
+        return Ok(());
+    }
+    Err(ApiError::new(
+        Code::InvalidContent,
+        "the tests and section documents sent lead to more than 100,000 items, section documents, \
+         and stimuli, each counted for every one that leads to it: send fewer at once, or divide them",
+    ))
 }
 
 /// A test version: the test, and the number of the version.
@@ -390,8 +411,7 @@ pub(super) async fn list_held(
 ) -> Result<Vec<HeldVersion>, sqlx::Error> {
     sqlx::query_as(
         "SELECT t.root_id AS held_root, pinned.path AS held_path, o.kind,
-                v.content_id AS id, v.version, v.root_id, v.path,
-                octet_length(v.document)::bigint AS bytes
+                v.content_id AS id, v.version, v.root_id, v.path, v.memory, v.text_bytes
          FROM (SELECT item_id AS content_id, item_version AS version, path FROM test_version_items
                WHERE test_id = $1 AND test_version = $2
                UNION

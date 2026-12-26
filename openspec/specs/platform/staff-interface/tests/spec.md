@@ -14,11 +14,15 @@ The staff interface SHALL ask first whether a new test comes from a template or 
 - **THEN** the list shows the template of Korean for work and that of Korean at school, and no other, and choosing one shows its parts with their times and points
 
 ### Requirement: Filling a template
-The screen that fills a template SHALL show for each section that asks for questions the points it has beside those it asks for, SHALL name what is still missing before the test is created, and SHALL let an author choose for a section questions, question sets, all that a search shows at once, and questions they paste. It SHALL let a question of a kind the section does not have stand, and say so beside it. It SHALL leave the title of the test for the author to enter.
+The screen that fills a template SHALL show for each section that asks for questions the points it has beside those it asks for, SHALL name what is still missing before the test is created, the first three of many, and SHALL let an author choose for a section questions, question sets, all that a search shows at once, and questions they paste. It SHALL let a question of a kind the section does not have stand, and say so beside it. It SHALL leave the title of the test for the author to enter.
 
 #### Scenario: Points still missing
 - **WHEN** an author has given TWK 29 questions of 5 points and the other sections all of theirs
 - **THEN** the screen shows 145 of 150 points at TWK and names TWK as what is missing, and "Create test" leads to it
+
+#### Scenario: Seven sections to fill
+- **WHEN** an author opens a template of seven sections that ask for questions
+- **THEN** the screen names the title and the first two sections as what is missing, and says that five more are
 
 #### Scenario: Page of instructions among the sections
 - **WHEN** an author opens a template that has a page of instructions between two test parts
@@ -44,7 +48,7 @@ A question or a question set that a section of a template cannot take, since its
 - **THEN** the screen shows the points of each place and that the second counts twice, and says beside the question that each must give 9 points here
 
 ### Requirement: Unfinished test of a template
-What an author has chosen for a template SHALL be kept until the test is created or the author discards it, and SHALL be shown as the item bank holds it when they return, a question deleted since without its points.
+What an author has chosen for a template SHALL be kept until the test is created or the author discards it, SHALL be one draft of all the tabs that show it, and SHALL be shown as the item bank holds it when they return, a question deleted since without its points.
 
 #### Scenario: Question deleted since it was chosen
 - **WHEN** an author returns to a template of which a colleague has deleted one chosen question of 5 points
@@ -53,6 +57,10 @@ What an author has chosen for a template SHALL be kept until the test is created
 #### Scenario: Two templates over several days
 - **WHEN** an author fills two templates in turn, closes the browser, and returns the next day
 - **THEN** each template shows what was chosen for it, and nothing of the other
+
+#### Scenario: Two sections in two tabs
+- **WHEN** an author opens two sections of a template in a tab each, and chooses a question in the first and then another in the second
+- **THEN** the page of the template has both, and the first tab says of the other question that the second section uses it
 
 ### Requirement: Exchanging questions on the screen
 The page of a test that was imported or made from a template SHALL offer to exchange questions, showing of each the place, the points asked for, and the question chosen, and SHALL say that examinations already published keep the questions they have. Where the item bank has a later version of the question in a place, it SHALL offer that version for the place. For a test whose questions cannot be exchanged it SHALL say why in place of the offer.
@@ -66,7 +74,7 @@ The page of a test that was imported or made from a template SHALL offer to exch
 - **THEN** it offers the corrected version for the question's place, and the version saved holds it
 
 ### Requirement: Form of a test from scratch
-The screen that assembles a test SHALL show at first a title, a time limit, and the questions, and every other setting behind one row for the test and, once it has questions, one for each section, each row saying in words what holds now.
+The screen that assembles a test SHALL show at first a title, a time limit, and the questions, and every other setting behind one row for the test and, once it has questions, one for each section, each row saying in words what holds now. It SHALL say of a question deleted since it was added that it is.
 
 #### Scenario: Class test
 - **WHEN** an author enters a title and 45 minutes, adds 20 questions, and creates the test without opening a row
@@ -80,8 +88,12 @@ The screen that assembles a test SHALL show at first a title, a time limit, and 
 - **WHEN** an author enters a least time above the time limit, closes the row, and creates the test
 - **THEN** the row opens, the refusal stands beside the least time, and the focus goes there
 
+#### Scenario: Question of an unfinished test deleted
+- **WHEN** an author returns to an unfinished test after a colleague has deleted one of its questions
+- **THEN** the place of that question says that it was deleted, and the author can remove it
+
 ### Requirement: Sections of a test from scratch
-The screen that assembles a test SHALL ask for the title of a section, its time limit, its pass mark, and its instructions only once the test has two sections, or where the one it revises states one of them, and SHALL offer from the second on that candidates cannot go back to the one before. It SHALL show no QTI identifier, and SHALL keep those of a test it revises.
+The screen that assembles a test SHALL ask for the title of a section, its time limit, its pass mark, and its instructions only once the test has two sections, or where the one it revises states one of them, and SHALL offer from the second on that candidates cannot go back to the one before. It SHALL show no QTI identifier, and SHALL keep those of a test it revises, that of a test part for as long as the part keeps a section.
 
 #### Scenario: Section that closes the one before
 - **WHEN** an author adds a second section, chooses that candidates cannot go back to the first, and creates the test
@@ -90,6 +102,25 @@ The screen that assembles a test SHALL ask for the title of a section, its time 
 #### Scenario: Identifiers of a revised test
 - **WHEN** an author opens a test whose first section has the QTI identifier `ALG`, adds a question, and saves it
 - **THEN** the next version still gives that section's score under `ALG`
+
+#### Scenario: First section of a test part removed
+- **WHEN** an author opens a test whose test part `PU` has the sections "Penalaran Umum" and "Pengetahuan Umum", removes the first, and saves it
+- **THEN** the next version still gives the score of what is left of the part under `PU`
+
+### Requirement: Sections moved and removed
+Once an author removes a section of a test, candidates SHALL go back between the others as before, and once two sections change places, between the same places as before. The question sets that candidates move through together SHALL have the answers of the first of them, as their test part states them for all, and each SHALL have its own again once it stands apart from the others.
+
+#### Scenario: Section that closed the one before removed
+- **WHEN** candidates cannot go back from the second of three sections to the first, but from the third to the second, and an author removes the second
+- **THEN** they cannot go back from the third to the first either, and the removal taken back leaves the three as they were
+
+#### Scenario: Two sections of the second test part change places
+- **WHEN** candidates go back between the second and the third of three sections, and from neither to the first, and an author moves the second below the third
+- **THEN** they still go back between the two, and from neither to the first
+
+#### Scenario: Question set moved past others
+- **WHEN** candidates move through the second and the third of four question sets together, the first allows 3 tries and the others one, and an author moves the first below the last
+- **THEN** the set that was moved still allows 3 tries, and each of the others one
 
 ### Requirement: Rules of a test in plain words
 The screen that assembles a test SHALL ask among the settings of a section how many tries a candidate has, whether every question needs a complete answer, and whether comments may be written, the first two only where explanations are read after each question, since they have no effect elsewhere. A new section SHALL begin with the answers of the one before it. Of a test it revises, the screen SHALL say that it holds other rules for answering, and SHALL keep them.
@@ -107,11 +138,15 @@ The screen that assembles a test SHALL ask among the settings of a section how m
 - **THEN** the screen says that the test holds other rules, and the next version still states that one
 
 ### Requirement: Score out of 100 in the assembly
-The screen that assembles a test SHALL ask whether the score of the test is out of 100, which a new test begins with, or its points, and SHALL say beside the pass mark which of the two it is of.
+The screen that assembles a test SHALL ask whether the score of the test is out of 100, which a new test begins with, or its points, and SHALL say beside the pass mark which of the two it is of. It SHALL propose no word for a pass, and SHALL say that candidates read it in their own language unless the author enters one.
 
 #### Scenario: Pass mark of a school
 - **WHEN** an author creates a test of 35 questions, leaves the score out of 100, and enters a pass mark of 75
 - **THEN** the pass mark is taken, and a candidate with 27 right answers reads 77.14 of 100 and that they passed
+
+#### Scenario: Word for a pass left to each candidate
+- **WHEN** an author on the English screen gives a test a pass mark, and enters no word for a pass
+- **THEN** the test is saved without one, so that a candidate whose pages are in Indonesian reads "Lulus"
 
 ### Requirement: Papers of unequal worth in the assembly
 The screen that assembles a test with a score in points SHALL say from how many to how many points the papers of its candidates are worth, where they differ, and which sections make the difference, as soon as it knows the points of every question, and SHALL offer there to score the test out of 100.
@@ -121,11 +156,19 @@ The screen that assembles a test with a score in points SHALL say from how many 
 - **THEN** the screen says "Candidates' papers are worth 18 to 23 points.", and no longer once the author presses "Score out of 100"
 
 ### Requirement: Scores shown to candidates in the assembly
-The screen that assembles a test SHALL ask by one choice which scores candidates see: the total, the total and each section, or the total and each topic. It SHALL send the label of the total in the language of the interface, and with the topics SHALL ask for the name of what has no topic, which it proposes. A test imported in a package SHALL keep what its outcome declarations state.
+The screen that assembles a test SHALL ask by one choice which scores candidates see: the total, alone, with each section, or with each topic, or, where the test has a pass mark, only whether they passed. It SHALL label the total in the language of the interface, and with the topics SHALL ask for the name of what has none, which it proposes. Of a test it revises, it SHALL keep what candidates see until the author chooses otherwise. An imported test SHALL keep what its outcome declarations state.
 
 #### Scenario: Section scores chosen
 - **WHEN** an author chooses the total and each section for a test of the sections "Linear equations" and "Quadratics", and saves it
 - **THEN** its candidates read the total and both sections by their titles, and the screen of its next version shows the choice made
+
+#### Scenario: Only whether they passed
+- **WHEN** an author gives a test the pass mark 75 and chooses that candidates see only whether they passed, creates it, and then takes the pass mark away in its next version
+- **THEN** the candidates of the first version read that they passed and no score, and the screen shows the total as what those of the next will see
+
+#### Scenario: Title of a test whose score is withheld
+- **WHEN** a test with a pass mark was assembled through the API without `scores_shown`, and an author changes its title on the screen and saves it
+- **THEN** the screen says that candidates see only whether they passed, and so it is in the next version
 
 ### Requirement: Explanations in the assembly
 The screen that assembles a test SHALL ask when candidates read the explanation of an item, after the test unless the author chooses after each question, and SHALL say of the second that it shows the explanation during the test whatever the examination states.

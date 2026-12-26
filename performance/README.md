@@ -26,8 +26,8 @@ flowchart LR
 | `node performance/measure.ts` | Makes every check, and exits with status 1 when one misses its budget |
 | `node performance/measure.ts operations player` | Makes the [checks](#checks) named, such as one that missed its budget narrowly |
 | `node performance/measure.ts --short` | Shows in 15 minutes, on a busy computer too, that every check works, and exits with status 1 when one does not. Its results mean nothing, and are not recorded |
-| `pnpm test` | Runs the tests of `lib/`, among those of the repository's checks |
-| `docker compose --file performance/environment/compose.yaml down --volumes` | Removes the environment that a killed run left |
+| `pnpm test` | Runs the tests of `test/`, among those of the repository's checks |
+| `docker compose --file performance/environment/compose.yaml down --volumes --remove-orphans` | Removes the environment that a killed run left |
 
 The computer is idle when its programs together use at most 1 CPU for 10 seconds and no container runs. A check after which it is busy for 5 minutes is not recorded, since what is running may have run during it.
 
@@ -96,5 +96,5 @@ k6 and nginx run on all four. The write-ahead log is in memory, so a latency lea
 | `checks/` | What each check prepares, drives, and compares |
 | `k6/` | The loads, in scripts k6 runs, and the budgets they are held to |
 | `lib/` | What the checks share |
-| `test/` | The tests of `lib/` |
+| `test/` | The tests of `lib/`, and that the budgets of `k6/` are those of the spec |
 | `environment/` | The services of both environments |

@@ -7,7 +7,7 @@ import { TextFields, usePlaceRows } from "../text-fields.tsx";
 import type { PlacesHandle, TextPlaces } from "../text/text-editor.tsx";
 import { FIELDS, HEADS } from "./fields.tsx";
 import { rightOf, withGapFor } from "./gaps.ts";
-import { MARKS } from "./marking.ts";
+import { MARKS } from "./kind-change.ts";
 import type { AnswersProps, RowsProps } from "./props.ts";
 
 /** What loads once its kind is chosen, while the rest stays in its place. */

@@ -12,6 +12,7 @@ import type {
 
 import { CONTENT_STYLES } from "@provatia/player-components/content-styles";
 
+import type { Language } from "../../../../locales/locale.ts";
 import type { TextEditorStrings } from "../../../../locales/part-strings.ts";
 import { rootOf } from "../words.ts";
 
@@ -118,33 +119,36 @@ const SEEN = CONTENT_STYLES.flatMap((styles) =>
   styles instanceof CSSStyleSheet ? styles : (styles.styleSheet ?? []),
 );
 
+/** The name of a piece of a text, in `language`, which may be another's. */
+function drawName(name: string, language: Language): HTMLElement {
+  const label = document.createElement("small");
+  label.lang = language;
+  label.textContent = name;
+  return label;
+}
+
 /**
- * What `node` keeps, as candidates see it, named `name`. Its styles are those
+ * What `node` keeps, as candidates see it, called `name`. Its styles are those
  * of the player, which end where it does.
  */
-function drawKept(node: Node, name: string): HTMLElement {
+function drawKept(node: Node, name: HTMLElement): HTMLElement {
   const kept = document.createElement(node.isInline ? "span" : "div");
   kept.className = "staff-text-kept";
-  const label = document.createElement("small");
-  label.textContent = name;
   const seen = kept.attachShadow({ mode: "open" });
   seen.adoptedStyleSheets = SEEN;
   seen.append(
     ...drawMarkup(node.attrs["markup"] as string),
     document.createElement("slot"),
   );
-  kept.append(label);
+  kept.append(name);
   return kept;
 }
 
-/** The place of a sound or a video, called as it is below the text. */
-function drawMedia(node: Node, words: TextEditorStrings): HTMLElement {
+/** The place of a sound or a video, called `name` as it is below the text. */
+function drawMedia(name: HTMLElement): HTMLElement {
   const place = document.createElement("div");
   place.className = "staff-text-kept";
-  const markup = node.attrs["markup"] as string;
-  const label = document.createElement("small");
-  label.textContent = markup.startsWith("<video") ? words.video : words.sound;
-  place.append(label);
+  place.append(name);
   return place;
 }
 
@@ -163,9 +167,13 @@ export const PLACED_WORDS: Readonly<Record<string, MarkViewConstructor>> = {
   help: drawMark("staff-text-helped"),
 };
 
-/** The drawings of a text editor, whose files `addressOf` finds. */
+/**
+ * The drawings of a text editor, which calls what it draws by `words`, in
+ * `language`, and whose files `addressOf` finds.
+ */
 export function viewsIn(
   words: TextEditorStrings,
+  language: Language,
   addressOf: AddressOf,
   wordsOf: (id: string) => string,
 ): Record<string, NodeViewConstructor> {
@@ -178,10 +186,15 @@ export function viewsIn(
       drawFiles(holder, addressOf);
       return { dom };
     };
-  const kept = drawing((node) => drawKept(node, words.kept));
+  const kept = drawing((node) =>
+    drawKept(node, drawName(words.kept, language)),
+  );
   return {
     picture: (node) => viewPicture(node, addressOf),
-    media: drawing((node) => drawMedia(node, words)),
+    media: drawing(({ attrs }) => {
+      const isVideo = (attrs["markup"] as string).startsWith("<video");
+      return drawMedia(drawName(isVideo ? words.video : words.sound, language));
+    }),
     kept_block: kept,
     kept_words: kept,
     gap: (node) => {

@@ -8,10 +8,10 @@ import type { ReactNode } from "react";
 import { part } from "../../../../navigation/parts.tsx";
 import type { Kind } from "./asked.ts";
 import { isStated } from "./choose.ts";
-import { Essay, Spoken } from "./marked-fields.tsx";
+import { Essay, Spoken } from "./essays-and-speech-fields.tsx";
 import { Options } from "./options-fields.tsx";
 import type { AnswersProps, RowsProps } from "./props.ts";
-import { Choose, PointsFor, WrongAnswers } from "./rows.tsx";
+import { Choose, PointsForField, WrongAnswers } from "./rows.tsx";
 import { Statements } from "./statements-fields.tsx";
 import { Typed } from "./typed-fields.tsx";
 
@@ -45,7 +45,7 @@ export const FIELDS: Readonly<Record<Kind, Shows>> = {
 function OfSeveral(props: RowsProps): ReactNode {
   return (
     <>
-      <PointsFor {...props} />
+      <PointsForField {...props} />
       {props.draft.kind === "several_answers" ||
       props.draft.kind === "words" ||
       isStated(props.draft.choose) ? (
@@ -73,5 +73,5 @@ export const ROWS: Readonly<Record<Kind, (props: RowsProps) => ReactNode>> = {
   words: OfSeveral,
   places: part(async () => (await import("./picture-fields.tsx")).PlaceRows),
   labels: part(async () => (await import("./picture-fields.tsx")).LabelRows),
-  parts: PointsFor,
+  parts: PointsForField,
 };

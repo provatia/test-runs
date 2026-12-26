@@ -73,6 +73,9 @@ CREATE TABLE delivery_replacements (
     rescoring   integer NOT NULL CHECK (rescoring > 0),
     content_id  uuid    NOT NULL,
     version     integer NOT NULL,
+    -- Whether the item is annulled: every answer to it has the points of
+    -- the version, which scored it before, and no version is replaced.
+    annulled    boolean NOT NULL,
     -- Whether it is an item version that the test version of the same
     -- request pins, recorded before that one, and not one asked for alone.
     with_test   boolean NOT NULL,

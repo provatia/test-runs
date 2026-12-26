@@ -108,6 +108,33 @@ async fn the_description_is_served_without_a_credential_and_names_every_endpoint
     }
 }
 
+/// Under a tag it does not list, an operation stands in a group of its own.
+#[test]
+fn every_operation_stands_under_one_tag_that_the_description_lists() {
+    let committed: Value =
+        serde_json::from_str(COMMITTED).expect("the committed description is JSON");
+    let listed: Vec<&Value> = committed["tags"]
+        .as_array()
+        .expect("the description's tags")
+        .iter()
+        .map(|tag| &tag["name"])
+        .collect();
+    let astray: Vec<&Value> = committed["paths"]
+        .as_object()
+        .expect("the description's paths")
+        .values()
+        .flat_map(|item| item.as_object().expect("the operations of a path").values())
+        .filter(
+            |operation| match operation["tags"].as_array().map(Vec::as_slice) {
+                Some([tag]) => !listed.contains(&tag),
+                _ => true,
+            },
+        )
+        .map(|operation| &operation["operationId"])
+        .collect();
+    assert!(astray.is_empty(), "{astray:?}");
+}
+
 /// platform/api-conventions#Operations that take a key
 #[test]
 fn every_operation_that_creates_or_acts_takes_an_idempotency_key_but_those_named() {
@@ -225,8 +252,8 @@ fn is_nullable(property: &Value) -> bool {
 /// identifier, which gives its prefix; the others are an item's key, a
 /// version's number, a content object's identifier, of one of four kinds,
 /// a score report's number, which is printed without a prefix, the
-/// identifier the test gives an outcome, the path of a file in its root, and the signed address of a
-/// configuration of Safe Exam Browser.
+/// identifier the test gives an outcome, the path of a file in its root, and
+/// the signed address of a configuration of Safe Exam Browser.
 #[test]
 fn every_path_parameter_that_names_a_resource_is_a_typed_identifier() {
     let description = description();

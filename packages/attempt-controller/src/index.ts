@@ -50,7 +50,6 @@ export type {
   HighlightId,
   HighlightRegion,
 } from "./highlights.js";
-export { isQtiValue } from "./qti-value.js";
 export type {
   AwaitedTestPart,
   Breaks,

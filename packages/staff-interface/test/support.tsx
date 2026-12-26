@@ -67,6 +67,20 @@ export function showScreen(content: ReactNode, owner = "stf_ani"): Shown {
   return { host, show };
 }
 
+/** Shows the text of the page at `size` until the test finishes. */
+export function enlargeText(size: string): void {
+  const { style } = document.documentElement;
+  style.fontSize = size;
+  onTestFinished(() => {
+    style.fontSize = "";
+  });
+}
+
+/** Resolves once a screen stands still, which moves a little as it arrives. */
+export async function arrived(): Promise<void> {
+  await Promise.all(document.getAnimations().map(({ finished }) => finished));
+}
+
 /**
  * Resolves once the browser has drawn a frame after the next, by when React
  * has run the effects of what is shown and rendered what they change.

@@ -88,6 +88,16 @@ pub enum WindowError {
     EndsBeforeClosing,
 }
 
+impl WindowError {
+    /// The member whose time is out of order.
+    pub(super) const fn member(self) -> &'static str {
+        match self {
+            Self::ClosesBeforeOpening => "closes_at",
+            Self::EndsBeforeClosing => "ends_at",
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use time::macros::datetime;

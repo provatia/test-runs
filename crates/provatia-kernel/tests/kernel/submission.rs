@@ -412,6 +412,20 @@ async fn a_wrong_first_response_of_two_attempts_returns_its_feedback_and_leaves_
     );
 }
 
+#[tokio::test]
+async fn the_result_counts_each_attempt_at_an_item() {
+    let attempt = presented(controlled(r#"max-attempts="2""#), planets(1)).await;
+    for (revision, planet) in [(0, "Jupiter"), (2, "Mars")] {
+        choose(&attempt, revision, &[planet]).await;
+        let submitted = attempt.submit("I1", revision + 1).await;
+        assert_eq!(submitted.status, StatusCode::OK, "{}", submitted.text());
+    }
+    assert_eq!(attempt.end().await.status, StatusCode::OK);
+    let path = format!("/v1/attempts/{}/result", attempt.id);
+    let result = attempt.tenant.client.get(&path).await.json();
+    assert_eq!(result["items"][0]["num_attempts"], 2, "{result}");
+}
+
 /// kernel/candidate-session#Last attempt with feedback enabled
 #[tokio::test]
 async fn the_last_attempt_returns_feedback_where_show_feedback_is_true() {

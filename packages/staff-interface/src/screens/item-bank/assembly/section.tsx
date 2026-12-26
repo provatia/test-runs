@@ -9,13 +9,14 @@ import type { Refusal } from "../../../api/refusal.tsx";
 import { Button, TextField } from "../../../components/index.ts";
 import { itemBankStrings } from "../../../locales/part-strings.ts";
 import { isBlank } from "../question/words.ts";
-import type { Contents } from "./contents.ts";
+import type { Contents } from "../listed.ts";
 import type {
   Change,
   Draft,
   DraftItem,
   DraftSection,
   Place,
+  Rules,
   SectionName,
 } from "./draft.ts";
 import { type Arrival, ItemsEditor } from "./items.tsx";
@@ -42,6 +43,8 @@ function statesItsOwn(section: DraftSection): boolean {
 /** What a section shows and does. */
 export interface SectionProps {
   readonly section: DraftSection;
+  /** The rules that hold in it. */
+  readonly rules: Rules;
   /** Its place among the sections of the test, from 0. */
   readonly index: number;
   /** Whether the test has other sections. */
@@ -60,6 +63,8 @@ export interface SectionProps {
   readonly arrival: Arrival | undefined;
   readonly onChange: (change: Change) => void;
   readonly onFound: (items: readonly ListedContent[]) => void;
+  /** Takes the items of the question set in the section `section`. */
+  readonly onSetRead: (section: string, items: readonly string[]) => void;
   /** Moves an item, which the section it goes to then announces. */
   readonly onItemMoved: (item: DraftItem, name: string, to: Place) => void;
   /** Removes it from its place. */
@@ -69,6 +74,7 @@ export interface SectionProps {
 /** A section. */
 export const SectionEditor = memo(function SectionEditor({
   section,
+  rules,
   index,
   isOfMany,
   explanations,
@@ -80,6 +86,7 @@ export const SectionEditor = memo(function SectionEditor({
   arrival,
   onChange,
   onFound,
+  onSetRead,
   onItemMoved,
   onRemove,
 }: SectionProps): ReactNode {
@@ -139,10 +146,12 @@ export const SectionEditor = memo(function SectionEditor({
         />
       ) : (
         <PlacedSetRow
+          sectionKey={section.key}
           set={set}
           title={section.title}
           content={contents.get(set.id)}
           members={members}
+          onRead={onSetRead}
           onChange={(questionSet) => settings({ questionSet })}
           onRemove={isOfMany ? undefined : () => onRemove(section, index)}
         />
@@ -151,6 +160,7 @@ export const SectionEditor = memo(function SectionEditor({
         <div>
           <SectionSettings
             section={section}
+            rules={rules}
             index={index}
             isOfMany={isOfMany}
             isAsked={isAsked}

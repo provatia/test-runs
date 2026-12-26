@@ -13,55 +13,63 @@ import {
   useState,
 } from "react";
 
+import { disputed, isSame, isStored, rebased } from "../api/merge-patch.ts";
 import type { Operation } from "../api/operation.ts";
 import { type FieldRules, RefusalNotice } from "../api/refusal.tsx";
 import type { Act } from "../components/index.ts";
-
-/** Whether `one` and `other` hold the same JSON. */
-function isSame(one: unknown, other: unknown): boolean {
-  return JSON.stringify(one) === JSON.stringify(other);
-}
+import { useStrings } from "../locales/localization.tsx";
 
 /**
- * A value a staff member enters over `held`, a value as the resource holds it,
- * read with the entity tag `tag`. It follows what is read until it is changed,
- * and again once what is read is the same. Once changed, it stays as entered,
- * and so does the tag of what it was entered over, which a change sends, until
- * the change is refused as `isStale`, after a colleague's: then it is entered
- * over what is read next (`specs/platform/staff-interface/actions` "A
- * colleague's change first"). Gives the value, what sets it, and that tag.
+ * A value a staff member enters over `held`, a value as the resource holds it.
+ * It follows what is read until it is changed, and again once what is read is
+ * the same. Once changed it stays as entered, and so does each member of an
+ * object by itself, while the others follow what is read
+ * (`specs/platform/staff-interface/actions` "A colleague's change first").
+ * Gives the value, what sets it, and what its field says while it would
+ * replace what was changed there meanwhile, in the words of `shown`, or of the
+ * value itself where that is a text.
  */
 export function useEntered<Value>(
   held: Value,
-  {
-    tag,
-    isStale = false,
-  }: { readonly tag?: string | undefined; readonly isStale?: boolean } = {},
+  shown?: (held: Value) => string,
 ): readonly [Value, Dispatch<SetStateAction<Value>>, string | undefined] {
-  const [entered, setEntered] = useState({ held, tag, value: held });
+  const { changedMeanwhile } = useStrings();
+  const [entered, setEntered] = useState({
+    held,
+    value: held,
+    isDisputed: false,
+  });
   let current = entered;
-  if (!isSame(entered.held, held) || entered.tag !== tag) {
-    if (isSame(entered.value, entered.held) || isSame(entered.value, held)) {
-      current = { held, tag, value: held };
-    } else if (isStale) {
-      current = { held, tag, value: entered.value };
-    }
-    if (current !== entered) {
-      setEntered(current);
-    }
+  if (!isSame(entered.held, held)) {
+    const value = rebased(entered.value, entered.held, held);
+    current = isStored(held, value)
+      ? { held, value: held, isDisputed: false }
+      : {
+          held,
+          value,
+          isDisputed:
+            entered.isDisputed ||
+            disputed(entered.value, entered.held, held).length > 0,
+        };
+    setEntered(current);
   }
+  const { value, isDisputed } = current;
   return [
-    current.value,
-    (value) => {
+    value,
+    (given) => {
       setEntered((before) => ({
         ...before,
         value:
-          typeof value === "function"
-            ? (value as (before: Value) => Value)(before.value)
-            : value,
+          typeof given === "function"
+            ? (given as (before: Value) => Value)(before.value)
+            : given,
       }));
     },
-    current.tag,
+    isDisputed && !isStored(held, value)
+      ? changedMeanwhile(
+          shown?.(held) ?? (typeof held === "string" ? held : undefined),
+        )
+      : undefined,
   ];
 }
 
@@ -194,8 +202,8 @@ export function Details({
   onOpen,
   children,
 }: {
-  /** What they are. */
-  readonly label: string;
+  /** What they are, in words. */
+  readonly label: ReactNode;
   /** What they hold in a word, shown beside the label of a setting. */
   readonly value?: ReactNode;
   /** Whether the value says what they lack. */
@@ -232,9 +240,12 @@ export function Details({
       }}
     >
       <summary>
-        {label}
+        {/* Each is one thing in the row, however many parts it has. */}
+        <span>{label}</span>
         {value === undefined ? null : (
-          <span data-lacking={isLacking ? true : undefined}>{value}</span>
+          <span data-lacking={isLacking ? true : undefined}>
+            <span>{value}</span>
+          </span>
         )}
       </summary>
       <div className={LAYOUTS[layout]}>{children}</div>

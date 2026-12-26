@@ -22,14 +22,16 @@ stateDiagram-v2
   waiting --> admitted: refused, with an attempt open
   waiting --> completed: attempt completed while the entry waits
   admitted --> completed: attempt completed
-  admitted --> absent: admission ended, with no attempt made
-  admitted --> completed: admission ended, with every attempt completed
+  admitted --> absent: admission ended or access code replaced, with no attempt made
+  admitted --> completed: admission ended or access code replaced, with every attempt completed
+  waiting --> absent: access code replaced, with no attempt made
   completed --> waiting: access code accepted, with attempts left
   completed --> admitted: access code accepted, with attempts left, in an examination that admits automatically
-  waiting --> completed: refused, with every attempt completed
+  waiting --> completed: refused or access code replaced, with every attempt completed
   absent --> withdrawn: withdrawn
   refused --> withdrawn: withdrawn
   admitted --> withdrawn: withdrawn, with no attempt open
+  admitted --> withdrawn: moved, with an attempt open, which is completed
   completed --> withdrawn: withdrawn
   withdrawn --> absent: reinstated, with no attempt made
   withdrawn --> completed: reinstated, after an attempt
@@ -82,7 +84,7 @@ An accepted access code, and an entry token, SHALL read of the entry its state, 
 - **THEN** the answer names "Northfield Examinations Board" as the organisation of the entry
 
 ### Requirement: Hours of a room
-An examination MAY state, until its close, an `opens_at` and a `closes_at` for rooms, each room once and within its own two. The `opens_at` and `closes_at` of an entry SHALL be those of its room, or else the examination's: its access code is accepted from the one, and after the other it starts no attempt and, within 60 seconds, neither waits nor is admitted, as `specs/platform/examinations` "End of admission" has it for every entry.
+An examination MAY state, until its close, an `opens_at` and a `closes_at` for rooms, each room once and within its own two. The `opens_at` and `closes_at` of an entry SHALL be those of its room, or else the examination's: its access code is accepted from the one, and after the other it starts no attempt and, within 60 seconds of it or of being given the room, neither waits nor is admitted, as `specs/platform/examinations` "End of admission" has it for every entry.
 
 #### Scenario: Room that opens later
 - **WHEN** candidates of the rooms "Lab 2", whose hours are 13:00 to 13:30, and "Lab 3", which has none of its own, enter their access codes at 08:05, in an examination from 08:00 to 17:00
@@ -91,6 +93,10 @@ An examination MAY state, until its close, an `opens_at` and a `closes_at` for r
 #### Scenario: End of a room's hours
 - **WHEN** the hours of "Lab 2" end at 13:30 while one of its entries waits, one is admitted and has not started, and one takes its attempt, and an entry of "Lab 3" waits
 - **THEN** by 13:31 the first is `refused` and the second `absent`, the third takes its attempt until its own time is over, the fourth waits, and the examination admits it
+
+#### Scenario: Room whose hours are over
+- **WHEN** at 14:00 staff give an entry that waits in "Lab 3" the room "Lab 2", whose hours ended at 13:30
+- **THEN** by 14:01 the entry is `refused`
 
 #### Scenario: End of a room's hours beside another close
 - **WHEN** the hours of "Lab 2" end at 13:30 while one of its entries waits and the assessment platform is closing another examination of the organisation
@@ -221,11 +227,15 @@ A request with `admission:write` SHALL be able to admit at once every waiting en
 - **THEN** 2 entries are admitted, the third is still `waiting` and is named in the answer with the reason `attempt_open`, and the browser admitted earlier continues its attempt
 
 ### Requirement: Admitting the entries named
-A request to admit waiting entries at once that names entries, as those an invigilator sees waiting, SHALL admit those alone, and its answer SHALL also name each of them that is not waiting.
+A request to admit waiting entries at once that names entries, as those an invigilator sees waiting, SHALL admit those alone, in whatever room each is by then, and its answer SHALL also name each of them that is not waiting, or that the assignments do not cover (`specs/platform/assignments` "Operations within the assignments"), with that reason. It SHALL be refused with 422 when it names a room as well.
 
 #### Scenario: Candidate who comes as everyone is admitted
 - **WHEN** an invigilator admits the 2 entries they see waiting, by name, as a third begins to wait
 - **THEN** the 2 are admitted and the third is still `waiting`
+
+#### Scenario: Candidate moved to another room meanwhile
+- **WHEN** an administrator admits by name the 2 entries they see waiting in the room "Lab 2", one of which a colleague has just given the room "Lab 3"
+- **THEN** both are admitted
 
 ### Requirement: Refusing a waiting entry
 A request with `admission:write` SHALL refuse a waiting entry, which ends the entry token it waited with. The candidate SHALL be able to enter the access code again.
@@ -235,7 +245,7 @@ A request with `admission:write` SHALL refuse a waiting entry, which ends the en
 - **THEN** the request reports that the entry was refused, the entry token does nothing from then but say so ("How an entry token ended"), and the access code is accepted again
 
 ### Requirement: How an entry token ended
-An entry token that ended by a refusal, a withdrawal, the end of admission, the completion of its attempt, or a later entry token in its place, as after a readmission, SHALL read, until it expires, how it ended, whether or not a request waited at that moment. It SHALL read no more than the page that says so shows, and neither the candidate's name nor their reference. Every other request with it SHALL be refused.
+An entry token that ended by a refusal, a withdrawal, the end of admission, the completion of its attempt, a new access code, or a later entry token in its place, as after a readmission, SHALL read, until it expires, how it ended, whether or not a request waited at that moment. It SHALL read no more than the page that says so shows, and neither the candidate's name nor their reference. Every other request with it SHALL be refused.
 
 #### Scenario: Refused while the page asks nothing
 - **WHEN** an invigilator refuses a waiting entry while the candidate's phone sleeps, and its page asks for the entry 5 minutes later
@@ -449,7 +459,7 @@ The assessment platform SHALL refuse the access code of a withdrawn entry that w
 - **THEN** the assessment platform refuses with `entry_withdrawn`, and gives neither the result, the reason, nor who withdrew the entry
 
 ### Requirement: Code of a moved entry
-The assessment platform SHALL refuse the access code of an entry moved to another examination (`specs/platform/entries` "Moving an entry to another examination") with the code `entry_moved`, that examination's title, the entry's `opens_at` there, and not its access code, changing nothing.
+The assessment platform SHALL refuse the access code of an entry moved to another examination, while its reinstatement would be refused for that (`specs/platform/entries` "Reinstating an entry"), with the code `entry_moved`, the title of the examination its candidate is now entered in, the `opens_at` of the entry there, and not its access code, changing nothing.
 
 #### Scenario: Code of a moved entry
 - **WHEN** a candidate enters the access code of an entry moved to the make-up examination "TKA susulan", which opens at 2027-04-02T00:30:00Z

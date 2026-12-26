@@ -9,6 +9,7 @@ import { ENGLISH as ITEM_BANK } from "@provatia/staff-interface/strings/item-ban
 import { ENGLISH as QUESTION } from "@provatia/staff-interface/strings/question";
 import { ENGLISH as TEXT_EDITOR } from "@provatia/staff-interface/strings/text-editor";
 
+import { press } from "../steps/staff.ts";
 import type { Subject } from "./subjects.ts";
 
 /** A question that is written, answered, and, of some kinds, corrected. */
@@ -49,11 +50,6 @@ export function field(fields: Fields, label: string): Locator {
   return fields.getByLabel(label, { exact: true });
 }
 
-/** Presses the button `name` of `fields`. */
-async function press(fields: Fields, name: string): Promise<void> {
-  await fields.getByRole("button", { name, exact: true }).press("Enter");
-}
-
 /**
  * Fills each field that `label` names by its number with one of `texts`,
  * the button `add` adding those the editor does not show at first.
@@ -73,11 +69,6 @@ export async function fillEach(
     }
     await field(fields, label(index + 1)).fill(text);
   }
-}
-
-/** Marks the field `label`, whose control hides the input it draws. */
-export async function check(fields: Fields, label: string): Promise<void> {
-  await field(fields, label).check({ force: true });
 }
 
 /** The text of the question, in its editor. */
@@ -116,7 +107,7 @@ async function markEdges(
 /** Writes what is chosen of `places`. */
 async function writePlaces(fields: Fields, { places }: Subject): Promise<void> {
   await markEdges(fields, places);
-  await check(fields, onPicture.isRight(1));
+  await field(fields, onPicture.isRight(1)).check();
 }
 
 /** Writes the words of `labels`, each right on one of the places. */
@@ -250,11 +241,11 @@ export function questionsOf(subject: Subject): readonly Written[] {
       points: 1,
       write: async (page) => {
         await fillEach(page, QUESTION.option, one.options);
-        await check(page, QUESTION.isRight(1));
+        await field(page, QUESTION.isRight(1)).check();
       },
       answer: (page) =>
         page.getByRole("radio", { name: one.options[0] }).press(" "),
-      correct: (page) => check(page, QUESTION.isRight(2)),
+      correct: (page) => field(page, QUESTION.isRight(2)).check(),
     },
     {
       ...several,
@@ -262,15 +253,15 @@ export function questionsOf(subject: Subject): readonly Written[] {
       points: 1,
       write: async (page) => {
         await fillEach(page, QUESTION.option, several.options);
-        await check(page, QUESTION.isRight(1));
-        await check(page, QUESTION.isRight(2));
+        await field(page, QUESTION.isRight(1)).check();
+        await field(page, QUESTION.isRight(2)).check();
       },
       answer: async (page) => {
         for (const option of several.options.slice(0, 2)) {
           await page.getByRole("checkbox", { name: option }).press(" ");
         }
       },
-      correct: (page) => check(page, QUESTION.isRight(3)),
+      correct: (page) => field(page, QUESTION.isRight(3)).check(),
     },
     {
       ...statements,
@@ -287,7 +278,7 @@ export function questionsOf(subject: Subject): readonly Written[] {
               exact: true,
             })
             .getByRole("radio", { name: judgement, exact: true })
-            .check({ force: true });
+            .check();
         }
       },
       answer: async (page) => {
@@ -307,7 +298,7 @@ export function questionsOf(subject: Subject): readonly Written[] {
       kind: "typed",
       points: 1,
       write: async (page) => {
-        await check(page, QUESTION.typedText);
+        await field(page, QUESTION.typedText).check();
         // What was copied from a document ends in a space.
         await field(page, QUESTION.accepted(1)).fill(`${typed.accepted} `);
       },
@@ -402,7 +393,7 @@ export function questionsOf(subject: Subject): readonly Written[] {
         const gap = gapsOf(page).first();
         await gap.locator("> summary").press("Enter");
         // The order of the choices was drawn, so either may be the right one.
-        await gap.getByRole("radio", { checked: false }).check({ force: true });
+        await gap.getByRole("radio", { checked: false }).check();
       },
     },
     {
@@ -416,20 +407,14 @@ export function questionsOf(subject: Subject): readonly Written[] {
           await selectWords(questionText(page), word);
           await press(page, QUESTION.markWords);
         }
-        await page
-          .getByRole("checkbox", { name: words.marked[0] })
-          .check({ force: true });
+        await page.getByRole("checkbox", { name: words.marked[0] }).check();
       },
       answer: (page) =>
         page.getByRole("checkbox", { name: words.marked[0] }).press(" "),
       correct: async (page) => {
         const [right, other] = words.marked;
-        await page
-          .getByRole("checkbox", { name: other })
-          .check({ force: true });
-        await page
-          .getByRole("checkbox", { name: right })
-          .uncheck({ force: true });
+        await page.getByRole("checkbox", { name: other }).check();
+        await page.getByRole("checkbox", { name: right }).uncheck();
       },
     },
     {

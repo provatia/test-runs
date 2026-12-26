@@ -304,12 +304,11 @@ pub(crate) fn timed_section_planets(
 }
 
 /// A shared stimulus with the QTI identifier `identifier` and the title
-/// `title`, which shows the image `../images/mars.png`.
+/// `title`.
 pub(crate) fn stimulus(identifier: &str, title: &str) -> String {
     format!(
         r#"<qti-assessment-stimulus xmlns="{QTI}" identifier="{identifier}" title="{title}">
   <qti-stimulus-body>
-    <p><img src="../images/mars.png" alt="A rust-coloured planet"/></p>
     <p>Mars has two moons, Phobos and Deimos.</p>
   </qti-stimulus-body>
 </qti-assessment-stimulus>

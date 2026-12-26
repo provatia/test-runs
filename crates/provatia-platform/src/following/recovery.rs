@@ -4,22 +4,25 @@
 //! on from the log's end. Several rescorings of an examination that ended
 //! meanwhile are taken in as one.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
-    AttemptId, AttemptQuery, AttemptState, Client, Cursor, Delivery, DeliveryId, DeliveryState,
-    Event, EventPosition, EventResource, EventState, EventType, ProblemCode, ResourceId,
-    ResultQuery, ResultStatus,
+    AttemptId, AttemptState, DeliveryId, DeliveryState, Event, EventPosition, EventResource,
+    EventState, EventType, RequestError, ResourceId, ResultQuery, ResultStatus,
 };
 use provatia_service::log;
 use serde_json::json;
-use time::OffsetDateTime;
 
-use super::{Following, apply, effects, update};
+use super::applying::apply;
+use super::effects::effects;
+use super::{Following, update};
 use crate::candidates::erasures;
+use crate::database::read_time;
 use crate::examinations::{self, entries};
-use crate::kernel::{ATTEMPTS_A_REQUEST, REQUESTS_AT_ONCE, Tenant, TenantError};
+use crate::kernel::{
+    ATTEMPTS_A_REQUEST, REQUESTS_AT_ONCE, Tenant, TenantError, every_page, if_held, open_attempts,
+};
 
 /// The events applied in one transaction, as many as a page of the log
 /// holds.
@@ -46,11 +49,12 @@ pub(super) async fn read_again(
     let attempts = attempts_to_read(tenant, &open).await?;
     let revised = list_revised(tenant).await?;
     let rescored = list_rescored(tenant).await?;
+    let occurred_at = read_time(tenant.database.pool()).await?;
 
     let event = |kind: &EventType, resource: &str, state: EventState| Event {
         position: latest.clone(),
         event_type: kind.to_string(),
-        occurred_at: OffsetDateTime::now_utc(),
+        occurred_at,
         actor: None,
         resource: EventResource {
             id: Some(ResourceId::from(resource.to_owned())),
@@ -59,13 +63,9 @@ pub(super) async fn read_again(
     };
     let of_attempts: Vec<Vec<Event>> = stream::iter(attempts)
         .map(async |(attempt, completed)| {
-            let result = match client.get_result_scores(&attempt).await {
-                Ok(result) => result,
+            let Some(result) = if_held(client.get_result_scores(&attempt).await)? else {
                 // It is open, or erased in the kernel.
-                Err(error) if error.is_refused_with(&ProblemCode::NotFound) => {
-                    return Ok(Vec::new());
-                }
-                Err(error) => return Err(error),
+                return Ok::<_, RequestError>(Vec::new());
             };
             let state = EventState {
                 delivery: Some(result.delivery),
@@ -98,7 +98,7 @@ pub(super) async fn read_again(
         }))
         .chain(closed.iter().map(|delivery| {
             let state = EventState::default();
-            event(&EventType::DeliveryClosed, delivery.id.as_str(), state)
+            event(&EventType::DeliveryClosed, delivery.as_str(), state)
         }))
         .chain(rescored.iter().map(|delivery| {
             let state = EventState::default();
@@ -124,26 +124,25 @@ pub(super) async fn read_again(
 }
 
 /// The deliveries of the published examinations of `tenant`: those open in the
-/// kernel, and those closed.
-async fn list_deliveries(tenant: &Tenant) -> Result<(Vec<Delivery>, Vec<Delivery>), TenantError> {
+/// kernel, and those closed or deleted there.
+async fn list_deliveries(
+    tenant: &Tenant,
+) -> Result<(Vec<DeliveryId>, Vec<DeliveryId>), TenantError> {
     let client = tenant.client().await?;
-    let published = tenant.read(examinations::list_published_deliveries).await?;
-    let held: Vec<Option<Delivery>> = stream::iter(published)
-        .map(
-            async |delivery| match client.get_delivery(&delivery).await {
-                Ok(delivery) => Ok(Some(delivery)),
-                // Deleted by another client: no event of it is of use.
-                Err(error) if error.is_refused_with(&ProblemCode::NotFound) => Ok(None),
-                Err(error) => Err(error),
-            },
-        )
-        .buffered(REQUESTS_AT_ONCE)
-        .try_collect()
-        .await?;
-    Ok(held
-        .into_iter()
-        .flatten()
-        .partition(|delivery| delivery.state == DeliveryState::Open))
+    let mut read = stream::iter(tenant.read(examinations::list_published_deliveries).await?)
+        .map(async |delivery| {
+            let held = if_held(client.get_delivery(&delivery).await);
+            (delivery, held)
+        })
+        .buffered(REQUESTS_AT_ONCE);
+    let (mut open, mut closed) = (Vec::new(), Vec::new());
+    while let Some((delivery, held)) = read.next().await {
+        match held? {
+            Some(held) if held.state == DeliveryState::Open => open.push(delivery),
+            _ => closed.push(delivery),
+        }
+    }
+    Ok((open, closed))
 }
 
 /// The deliveries of `tenant` of which a rescoring has ended that is not taken
@@ -152,17 +151,13 @@ async fn list_rescored(tenant: &Tenant) -> Result<Vec<DeliveryId>, TenantError> 
     let client = tenant.client().await?;
     let rescored = tenant.read(examinations::list_rescored_deliveries).await?;
     let read: Vec<Option<DeliveryId>> = stream::iter(rescored)
-        .map(
-            async |(delivery, ended)| match client.get_delivery(&delivery).await {
-                Ok(read) => {
-                    let ended = usize::try_from(ended).unwrap_or(0);
-                    let is_left = read.accepted_rescorings.len() > ended;
-                    Ok((is_left && read.rescoring.is_none()).then_some(delivery))
-                }
-                Err(error) if error.is_refused_with(&ProblemCode::NotFound) => Ok(None),
-                Err(error) => Err(error),
-            },
-        )
+        .map(async |(delivery, ended)| {
+            let ended = usize::try_from(ended).unwrap_or(0);
+            let is_left = if_held(client.get_delivery(&delivery).await)?.is_some_and(|held| {
+                held.rescoring.is_none() && held.accepted_rescorings.len() > ended
+            });
+            Ok::<_, RequestError>(is_left.then_some(delivery))
+        })
         .buffered(REQUESTS_AT_ONCE)
         .try_collect()
         .await?;
@@ -176,11 +171,11 @@ async fn list_rescored(tenant: &Tenant) -> Result<Vec<DeliveryId>, TenantError> 
 /// (`specs/platform/admission` "Start not recorded before the close").
 async fn attempts_to_read(
     tenant: &Tenant,
-    open: &[Delivery],
+    open: &[DeliveryId],
 ) -> Result<BTreeMap<AttemptId, bool>, TenantError> {
     let mut unrecorded = Vec::new();
     for delivery in open {
-        unrecorded.append(&mut list_unrecorded(tenant, &delivery.id).await?);
+        unrecorded.append(&mut list_unrecorded(tenant, delivery).await?);
     }
     // Read after them, so that an attempt whose start is recorded meanwhile
     // is among the one or the other.
@@ -199,25 +194,12 @@ async fn list_unrecorded(
     delivery: &DeliveryId,
 ) -> Result<Vec<AttemptId>, TenantError> {
     let client = tenant.client().await?;
-    let mut unrecorded = Vec::new();
-    let mut cursor: Option<Cursor> = None;
-    loop {
-        let query = AttemptQuery {
-            state: Some(AttemptState::Completed),
-            cursor: cursor.as_ref(),
-            ..AttemptQuery::default()
-        };
-        let page = client.list_attempts(delivery, &query).await?;
-        let mut listed: Vec<AttemptId> = page.data.into_iter().map(|attempt| attempt.id).collect();
-        let list = async |transaction: &mut _| entries::list_by_attempt(transaction, &listed).await;
-        let recorded = tenant.read(list).await?;
-        listed.retain(|attempt| !recorded.contains_key(attempt));
-        unrecorded.append(&mut listed);
-        cursor = page.next_cursor;
-        if cursor.is_none() {
-            return Ok(unrecorded);
-        }
-    }
+    let completed = open_attempts::list_in_state(client, delivery, AttemptState::Completed).await?;
+    let mut completed: Vec<AttemptId> = completed.into_iter().map(|attempt| attempt.id).collect();
+    let list = async |transaction: &mut _| entries::list_by_attempt(transaction, &completed).await;
+    let recorded = tenant.read(list).await?;
+    completed.retain(|attempt| !recorded.contains_key(attempt));
+    Ok(completed)
 }
 
 /// The attempts of `tenant` whose result, known to be final, has a revision in
@@ -226,44 +208,22 @@ async fn list_unrecorded(
 async fn list_revised(tenant: &Tenant) -> Result<Vec<AttemptId>, TenantError> {
     let client = tenant.client().await?;
     let mut revised = Vec::new();
-    for (delivery, kept) in tenant.read(entries::list_kept_revisions).await? {
+    for (delivery, kept) in &tenant.read(entries::list_kept_revisions).await? {
         let attempts: Vec<AttemptId> = kept.keys().cloned().collect();
         for attempts in attempts.chunks(ATTEMPTS_A_REQUEST) {
-            revised.append(&mut revised_among(client, &delivery, (attempts, &kept)).await?);
+            let results = every_page(|cursor| async move {
+                let cursor = cursor.as_ref();
+                let query = ResultQuery { attempts, cursor };
+                client.list_results(delivery, &query).await
+            });
+            // A delivery that another client deleted has none.
+            let results = if_held(results.await)?.unwrap_or_default();
+            revised.extend(
+                (results.into_iter())
+                    .filter(|result| kept.get(&result.attempt) < Some(&result.revision))
+                    .map(|result| result.attempt),
+            );
         }
     }
     Ok(revised)
-}
-
-/// Those of `attempts`, of `delivery`, whose result has a revision later
-/// than the one `kept` holds.
-async fn revised_among(
-    client: &Client,
-    delivery: &DeliveryId,
-    (attempts, kept): (&[AttemptId], &HashMap<AttemptId, u32>),
-) -> Result<Vec<AttemptId>, TenantError> {
-    let mut revised = Vec::new();
-    let mut cursor: Option<Cursor> = None;
-    loop {
-        let query = ResultQuery {
-            attempts,
-            cursor: cursor.as_ref(),
-        };
-        let page = match client.list_results(delivery, &query).await {
-            Ok(page) => page,
-            // Deleted by another client.
-            Err(error) if error.is_refused_with(&ProblemCode::NotFound) => return Ok(revised),
-            Err(error) => return Err(error.into()),
-        };
-        revised.extend(
-            page.data
-                .into_iter()
-                .filter(|result| kept.get(&result.attempt) < Some(&result.revision))
-                .map(|result| result.attempt),
-        );
-        cursor = page.next_cursor;
-        if cursor.is_none() {
-            return Ok(revised);
-        }
-    }
 }

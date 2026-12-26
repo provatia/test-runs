@@ -1,10 +1,15 @@
 //! Deleting a delivery, with its attempts, results, and files.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::support::documents::item_package;
-use crate::support::{BACKENDS, CandidateAttempt, Tenant, attempt_uuid, poll};
+use crate::support::{
+    BACKENDS, CANDIDATE, CandidateAttempt, Tenant, attempt_uuid, lock_table, poll, server_process,
+    waiting_for,
+};
 
 /// The scopes of a client that deletes deliveries and reads them, their
 /// attempts, and the event log.
@@ -40,15 +45,20 @@ async fn a_deleted_delivery_and_its_attempts_and_results_are_not_retrievable_and
     assert_eq!(ended.status, StatusCode::OK);
     let (_, kept) = client.deliver_planets().await;
 
-    let deleted = attempt
-        .tenant
-        .client
-        .delete(&format!("/v1/deliveries/{}", attempt.delivery))
-        .await;
+    // The removal waits for the attempts, so that what is answered until
+    // then is seen, and not that nothing is left.
+    let database = attempt.tenant.database();
+    let mut blocking = database.begin().await.expect("a transaction begins");
+    sqlx::query("SELECT FROM attempts FOR UPDATE")
+        .execute(&mut *blocking)
+        .await
+        .expect("the attempts are locked");
+    let delivery = format!("/v1/deliveries/{}", attempt.delivery);
+    let deleted = client.delete(&delivery).await;
     assert_eq!(deleted.status, StatusCode::ACCEPTED, "{}", deleted.text());
     for path in [
-        format!("/v1/deliveries/{}", attempt.delivery),
-        format!("/v1/deliveries/{}/attempts", attempt.delivery),
+        delivery.clone(),
+        format!("{delivery}/attempts"),
         format!("/v1/attempts/{}", attempt.id),
         format!("/v1/attempts/{}/result", attempt.id),
         format!("/v1/attempts/{other}/trail"),
@@ -60,20 +70,15 @@ async fn a_deleted_delivery_and_its_attempts_and_results_are_not_retrievable_and
             "{path}"
         );
     }
-    // The candidate session token authenticates until the removal deletes it,
-    // and is then unknown (docs/kernel-api/conventions.md), so the review is
-    // refused as not found or as unauthenticated, whichever comes first.
     let review = attempt
         .get(
             &format!("/v1/attempts/{}/review", attempt.id),
             &attempt.token,
         )
         .await;
-    let refused = (review.status, review.code());
-    assert!(
-        refused == (StatusCode::NOT_FOUND, json!("not_found"))
-            || refused == (StatusCode::UNAUTHORIZED, json!("unauthenticated")),
-        "{refused:?}"
+    assert_eq!(
+        (review.status, review.code()),
+        (StatusCode::NOT_FOUND, json!("not_found"))
     );
     let listed = client.get("/v1/deliveries").await.json();
     assert_eq!(
@@ -86,17 +91,15 @@ async fn a_deleted_delivery_and_its_attempts_and_results_are_not_retrievable_and
         [json!(kept)]
     );
     assert_eq!(
-        attempt
-            .tenant
-            .client
-            .delete(&format!("/v1/deliveries/{}", attempt.delivery))
-            .await
-            .status,
+        client.delete(&delivery).await.status,
         StatusCode::NOT_FOUND,
         "a deleted delivery is deleted once"
     );
 
-    let database = attempt.tenant.database();
+    blocking
+        .rollback()
+        .await
+        .expect("the attempts are released");
     let ids = [attempt_uuid(&attempt.id), attempt_uuid(&other)];
     let remaining = poll(
         async || -> (i64, i64) {
@@ -124,33 +127,52 @@ async fn a_deleted_delivery_and_its_attempts_and_results_are_not_retrievable_and
     assert_eq!(results, 0);
 }
 
+/// The candidate had begun when the client asked, though the attempt was not
+/// stored yet.
+///
 /// kernel/deliveries#Open attempt
 #[tokio::test]
-async fn a_delivery_with_an_open_attempt_is_not_deleted() {
-    let attempt = CandidateAttempt::start_with(Tenant::new(&DELETING).await).await;
-    let before = attempt
-        .tenant
-        .client
-        .get(&format!("/v1/deliveries/{}", attempt.delivery))
-        .await
-        .json();
-    let refused = attempt
-        .tenant
-        .client
-        .delete(&format!("/v1/deliveries/{}", attempt.delivery))
-        .await;
+async fn a_deletion_waits_for_a_start_in_progress_and_is_then_refused() {
+    let tenant = Tenant::new(&DELETING).await;
+    let (_, delivery) = tenant.client.deliver_planets().await;
+    let path = format!("/v1/deliveries/{delivery}");
+    let database = tenant.database();
+    // The start has read the delivery open once it waits to store its attempt.
+    let mut blocking = lock_table(&database, "attempts").await;
+    let holder = server_process(&mut blocking).await;
+
+    let start_ended = AtomicBool::new(false);
+    let deletion_ended = AtomicBool::new(false);
+    let (started, (deleted, waited)) = tokio::join!(
+        async {
+            let started = tenant.client.post_attempt(&delivery, CANDIDATE, None).await;
+            start_ended.store(true, Ordering::SeqCst);
+            started
+        },
+        async {
+            let start = waiting_for(&database, holder, &start_ended)
+                .await
+                .expect("the start waits to store its attempt");
+            tokio::join!(
+                async {
+                    let deleted = tenant.client.delete(&path).await;
+                    deletion_ended.store(true, Ordering::SeqCst);
+                    deleted
+                },
+                async {
+                    let waiting = waiting_for(&database, start, &deletion_ended).await;
+                    blocking.rollback().await.expect("the table is let go of");
+                    waiting
+                },
+            )
+        },
+    );
+    assert!(waited.is_some(), "the deletion waits for the start");
+    assert_eq!(started.status, StatusCode::CREATED, "{}", started.text());
     assert_eq!(
-        (refused.status, refused.code()),
+        (deleted.status, deleted.code()),
         (StatusCode::CONFLICT, json!("delivery_in_use"))
     );
-    let after = attempt
-        .tenant
-        .client
-        .get(&format!("/v1/deliveries/{}", attempt.delivery))
-        .await
-        .json();
-    assert_eq!(after, before);
-    assert_eq!(attempt.item().await.status, StatusCode::OK);
 }
 
 /// kernel/events#Delivery created, closed, and deleted

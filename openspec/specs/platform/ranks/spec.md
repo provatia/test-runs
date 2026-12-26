@@ -119,6 +119,21 @@ A rank, and its place as to the cut, SHALL be returned only beside the result it
 - **WHEN** a rescoring turns true the outcome of eligibility of a ranked entry and leaves its scores, and the results are read before the ranks are computed again
 - **THEN** the entry is returned without a rank, and not as outside the cut
 
+### Requirement: No rank while a rescoring goes on
+While a rescoring of its examination goes on ("Progress of a rescoring" of `specs/platform/rescoring`), no entry SHALL be returned with a rank or its place as to the cut: to staff, to its candidate, who reads that it is still to come, and in an export. Until then some scores are those of the corrected version and others are not.
+
+#### Scenario: Ranks read while a rescoring goes on
+- **WHEN** of two entries with every answer right, a rescoring that doubles their points has revised the first alone, and staff read the results, and again once it has ended
+- **THEN** neither entry has a rank in the first reading, and both have the rank 1 in the second
+
+#### Scenario: Rank read by a candidate while a rescoring goes on
+- **WHEN** a candidate reads their result after the close while a rescoring goes on, in an examination whose candidates read their rank, and again once it has ended
+- **THEN** the first reading holds no rank and says that one is still to come, and the second holds the rank
+
+#### Scenario: Ranks after a rescoring the kernel never received
+- **WHEN** the assessment platform has asked for a rescoring that the kernel never received, and finds this out
+- **THEN** each entry is returned with the rank it had
+
 ### Requirement: Ranks computed at once
 As an examination closes, as the rank it states changes, as a request or the close releases its results, as a rescoring of it ends (`specs/platform/rescoring` "Progress of a rescoring"), and as its results are exported, its ranks SHALL hold every change made before, so that no release and no export gives a rank from before a change.
 
@@ -142,7 +157,7 @@ To a request with `results:read`, each entry's rank and the number of entries ra
 - **THEN** the reading holds no rank, and says that one is still to come
 
 ### Requirement: Reading why an entry has no rank
-The results of an examination returned to a request with `results:read` SHALL say of each attempt whether a request terminated it. A candidate whose entry "No rank of a terminated attempt" leaves without a rank SHALL NOT read that one is still to come.
+The results of an examination returned to a request with `results:read` SHALL say of each attempt whether a request terminated it. A candidate who reads their rank SHALL read that it is still to come while their entry is to be ranked and has none, before the close and after it, and SHALL NOT where "No rank of a terminated attempt" leaves it without one.
 
 #### Scenario: Terminated attempt read by staff
 - **WHEN** an administrator reads the results of an examination that ranks, in which an invigilator terminated the attempt of one entry and a close on request ended that of another

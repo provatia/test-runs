@@ -7,7 +7,7 @@ Defines how an author assembles a test of their own from items of the item bank:
 ## Requirements
 
 ### Requirement: Assembly
-The assessment platform SHALL create a test from an assembly: a title, an optional time limit, and 1 to 50 test parts in order, each with a title and 1 or more sections in order, each with a title, an optional time limit, and 1 or more items of the item bank in order. A title SHALL have 1 to 200 characters, and an assembly at most 100 sections and 1,000 items. The test SHALL be stored in the kernel as a QTI 3.0.1 test of those test parts and sections, in that order.
+The assessment platform SHALL create a test from an assembly: a title, an optional time limit, and 1 or more test parts in order, each with a title and 1 or more sections in order, each with a title, an optional time limit, and 1 or more items of the item bank in order. A title SHALL have 1 to 200 characters, and an assembly at most 100 sections and 1,000 items. The test SHALL be stored in the kernel as a QTI 3.0.1 test of those test parts and sections, in that order.
 
 #### Scenario: Two sections
 - **WHEN** an author assembles "Algebra 1" from one test part holding the section "Linear equations" with the items `q1` and `q2` and the section "Quadratics" with `q3`
@@ -104,11 +104,15 @@ An assembly SHALL be able to state when a candidate reads the explanation of an 
 - **THEN** the candidate reads the explanation of that item
 
 ### Requirement: Instructions in a test
-The test and each section of an assembly SHALL be able to state instructions to candidates, under the rules of "Texts of a question" of `specs/platform/questions` but without a picture, a sound, or a video, which candidates read with each question they are at in it.
+The test and each section of an assembly SHALL be able to state instructions to candidates, under the rules of "Texts of a question" of `specs/platform/questions` but without a picture, a sound, or a video, which candidates read with each question they are at in it, written from the side on which their first letter begins.
 
 #### Scenario: Instructions of a section
 - **WHEN** an author assembles a test whose section "Listening" states "You hear each recording once", and a candidate opens its second question
 - **THEN** the candidate reads the instructions with it, and not with the questions of the next section
+
+#### Scenario: Instructions in Arabic
+- **WHEN** an author assembles a test with the instructions "اقرأ النص ثم أجب.", and a candidate whose interface is in English opens its first question
+- **THEN** the instructions run from right to left, with the full stop at their left end
 
 ### Requirement: Time limit
 The test and each section of an assembly SHALL each be able to state a time limit of 1 to 86,400 seconds, which the test SHALL carry as the maximum time of the test or of that section, and of a section alone in its test part as that of the test part, so that the next opens when it ends. A test or section assembled without one SHALL have no time limit of its own.
@@ -171,7 +175,7 @@ An assembly SHALL be able to name a question set in the place of a section it st
 - **THEN** the assessment platform refuses with 422, naming `/parts/0/sections/1/question_set`
 
 ### Requirement: Test score
-An assembled test SHALL declare the outcome `SCORE` as the sum of the `SCORE` outcomes of the items presented, unless "Score out of 100" makes another of it, and, for each test part and each section, an outcome named by its QTI identifier as the sum of the `SCORE` outcomes of the items presented in it, all set by the test's outcome processing. Each SHALL declare as its maximum the sum of the declared maxima of its items when every one of them declares one and no section within it selects.
+An assembled test SHALL declare the outcome `SCORE` as the sum of the `SCORE` outcomes of the items presented, unless "Score out of 100" makes another of it, and, for each test part and each section, an outcome named by its QTI identifier as the sum of those of the items presented in it, all set by the test's outcome processing. Each SHALL declare as its maximum the most points to reach in it, where each of its items declares a maximum and the most is the same for every candidate.
 
 #### Scenario: Three items of one point
 - **WHEN** an author assembles a test of three items in one section, each declaring `SCORE` with a maximum of 1, and a candidate answers two correctly
@@ -188,6 +192,14 @@ An assembled test SHALL declare the outcome `SCORE` as the sum of the `SCORE` ou
 #### Scenario: Item without a declared maximum
 - **WHEN** an author assembles a test of the sections `S1` and `S2` in one test part `P1`, in which one item of `S2` declares `SCORE` without a maximum
 - **THEN** the test declares `SCORE`, `P1`, and `S2` without a maximum, and `S1` with the sum of its items' maxima
+
+#### Scenario: Questions of equal worth drawn
+- **WHEN** an author assembles a test whose section `S1` presents one of two items and whose section `S2` holds one, each declaring `SCORE` with a maximum of 1
+- **THEN** the test declares `SCORE` with the maximum 2, and `S1` with 1
+
+#### Scenario: Questions of unequal worth drawn
+- **WHEN** the section `S1` of the test part `P1` presents one of two items that declare the maxima 4 and 0.5
+- **THEN** the test declares `SCORE`, `P1`, and `S1` without a maximum, and `S2` with the sum of its items' maxima
 
 ### Requirement: Score out of 100
 An assembly SHALL be able to state as `score_scale` that the test's `SCORE` is `points`, the default, or `out_of_100`: the candidate's points, multiplied by 100 and divided by the maximum of all the questions the candidate was given, seen or not, rounded to 2 decimals, a half upwards, and no less than 0. Its maximum is then 100, and the least score of the test ("Pass mark") is one out of 100, compared with the rounded score. The scores of sections and topics SHALL stay points.
@@ -243,7 +255,7 @@ An assembly SHALL be able to state as `scores_shown` the label, of 1 to 100 char
 - **THEN** the assessment platform refuses with 422, naming `/scores_shown/total_label`
 
 ### Requirement: Scores by topic
-Where an assembly states that candidates read the score of each topic ("Scores shown to candidates"), the test SHALL declare, after every other outcome, one outcome for each topic of its items, in the order in which they first occur, as the sum of the `SCORE` outcomes of the presented items of that topic, for the view `candidate`, with the topic as its `interpretation` and a maximum as "Test score" states.
+Where an assembly states that candidates read the score of each topic ("Scores shown to candidates"), the test SHALL declare, after every other outcome, one outcome for each topic of its items, in the order in which they first occur, as the sum of the `SCORE` outcomes of the presented items of that topic, for the view `candidate`, with the topic as its `interpretation`, and with the sum of its items' maxima as its own where each declares one and every candidate is given all of them.
 
 #### Scenario: Two topics
 - **WHEN** an author assembles a test of three items of the topic `Ratios` and two of `Percentages`, each with a maximum of 1, that states scores by topic, and a candidate answers all but one of `Ratios` correctly
@@ -272,7 +284,7 @@ An assembly by whose `scores_shown` candidates would read more than the 20 outco
 - **THEN** the assessment platform refuses with 422, naming `/scores_shown`
 
 ### Requirement: Pass mark
-The assembly and each section or question set in its place SHALL be able to state a least score, of at most 2 decimals and at most the declared maximum where there is one. The test SHALL then declare the boolean outcome `PASS`, for the view `candidate` and directly after the test's `SCORE`, with the label the assembly states for it, of 1 to 100 characters, as its `interpretation`; it SHALL be true only where every score with a least score reaches it.
+The assembly and each section or question set in its place SHALL be able to state a least score, of at most 2 decimals and at most the declared maximum where there is one. The test SHALL then declare the boolean outcome `PASS`, for the view `candidate` and directly after the test's `SCORE`, with the label the assembly states for it, if any, of 1 to 100 characters, as its `interpretation`; it SHALL be true only where every score with a least score reaches it.
 
 #### Scenario: Least score of the test and of its sections
 - **WHEN** an author assembles a test of the sections `PU`, with a least score of 12, and `PK`, with 10, and a least score of 25 for the test, and one candidate scores 12 and 13 and another 16 and 9
@@ -286,16 +298,20 @@ The assembly and each section or question set in its place SHALL be able to stat
 - **WHEN** an author labels the pass mark of a test "Passed", and a candidate who reached it reads their released result in English
 - **THEN** the page shows "Passed" with "Yes" below the total
 
+#### Scenario: Pass mark without a label
+- **WHEN** an author states a pass mark and no label for it, and two candidates who reached it read their released results, one in Indonesian and one in English
+- **THEN** the page shows "Lulus" with "Ya" to the first, and "Passed" with "Yes" to the second
+
 #### Scenario: Least score above the maximum
 - **WHEN** an author assembles a test of 60 points with a least score of 61
 - **THEN** the assessment platform refuses with 422, naming `/pass_score`
 
 #### Scenario: Least score of a section above the maximum
-- **WHEN** an author assembles a test whose first section has 16 points and a least score of 17
+- **WHEN** an author assembles a test whose first section presents one of two items worth 4 points each and has a least score of 5
 - **THEN** the assessment platform refuses with 422, naming `/parts/0/sections/0/pass_score`
 
 ### Requirement: Revising an assembled test
-The assessment platform SHALL return the assembly of a test it assembled, with the QTI identifier of each test part and section, generated ones included, and with the title and the latest version of each item it names on request, and SHALL create a new version of that test from a revised assembly. It SHALL refuse to return or revise the assembly of a test that was imported or made from a template.
+The assessment platform SHALL return the assembly of a test it assembled, with the QTI identifier of each test part and section, generated ones included, and SHALL create a new version of that test from a revised assembly. It SHALL refuse to return or revise the assembly of a test that was imported or made from a template.
 
 #### Scenario: Adding an item
 - **WHEN** an author adds the item `q4` to the first section of the assembly of "Algebra 1" at version 1, whose candidates read the score of each section
@@ -305,13 +321,13 @@ The assessment platform SHALL return the assembly of a test it assembled, with t
 - **WHEN** an author reads the assembly of a test whose test parts received the identifiers `P1` and `P2`, puts `P2` first, and revises the test
 - **THEN** version 2 presents the items of `P2` first, and its outcome `P2` sums the scores of those items
 
+#### Scenario: Revision cut off before a colleague's
+- **WHEN** the assessment platform fails once the kernel has stored an author's revision of a test, a colleague revises the test, and the author's request is repeated with its idempotency key
+- **THEN** the repeat is answered with the test's next version, which holds what the author stated
+
 #### Scenario: Imported test
 - **WHEN** an author requests the assembly of a test that was imported in a package
 - **THEN** the assessment platform refuses with 409 and the code `test_not_assembled`
-
-#### Scenario: Items of an assembly by title
-- **WHEN** an author requests the items of an assembly that names three items, one of them twice
-- **THEN** the response lists each once, in the order of the assembly, with its title and the number of its latest version
 
 ### Requirement: QTI identifier of an assembled test
 An assembly SHALL be able to state the QTI identifier of the test, of each test part, and of each section. A test assembled without one SHALL receive an identifier the assessment platform generates, unique within the item bank, and a test part or section without one an identifier it generates, unique within the test. The assessment platform SHALL refuse with 422 a test part or section whose identifier is `SCORE` or is that of another test part or section of the assembly.

@@ -1,7 +1,8 @@
 /**
  * The results of an examination as a workbook for people: the platform's
  * comma-separated values, with the headings and the states in the language of
- * the interface, and each moment by the clock of whoever saves them.
+ * the interface, and each moment by the clock of whoever saves them, whose
+ * time zone its heading names.
  */
 import type {
   ExaminationsStrings,
@@ -12,9 +13,17 @@ import {
   type CellValue,
   writeWorkbook,
 } from "../../../spreadsheets/workbook.ts";
+import { localTimeZone } from "../../../time/time-zone.ts";
 
 /** A number as the platform writes one, so that a text such as `0042` is none. */
 const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[-+]?\d+)?$/i;
+
+/** The platform's own columns that hold a moment. */
+const MOMENTS: ReadonlySet<string> = new Set([
+  "started_at",
+  "completed_at",
+  "released_at",
+]);
 
 /** The workbook of the results `exported`. */
 export async function resultsWorkbook(
@@ -37,14 +46,18 @@ export async function resultsWorkbook(
     name,
     isOwn: Object.hasOwn(named, name) && names.indexOf(name) === place,
   }));
+  // A cell of a spreadsheet holds no time zone, and the file is passed on.
+  const headingOf = (name: string) =>
+    MOMENTS.has(name)
+      ? `${named[name] ?? name} (${localTimeZone()})`
+      : (named[name] ?? name);
   const valueOf = (cell: string, column?: string): CellValue => {
+    if (column !== undefined && MOMENTS.has(column)) {
+      return cell === "" ? undefined : new Date(cell);
+    }
     switch (column) {
       case "status":
         return statuses[cell] ?? cell;
-      case "started_at":
-      case "completed_at":
-      case "released_at":
-        return cell === "" ? undefined : new Date(cell);
       case "attempt":
       case "rank":
       case "withdrawn":
@@ -69,7 +82,7 @@ export async function resultsWorkbook(
     ),
   );
   return writeWorkbook(
-    columns.map(({ name, isOwn }) => (isOwn ? (named[name] ?? name) : name)),
+    columns.map(({ name, isOwn }) => (isOwn ? headingOf(name) : name)),
     written,
     columns.map((_, column) =>
       written.some((row) => typeof row[column] === "number"),

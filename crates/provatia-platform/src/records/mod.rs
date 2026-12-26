@@ -22,10 +22,10 @@ use sqlx::{FromRow, PgConnection, PgPool, QueryBuilder, Row};
 use thiserror::Error;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
+use uuid::{ContextV7, Timestamp, Uuid};
 
 use self::event_type::EventType;
-use crate::database::organization_transaction;
+use crate::database::{organization_transaction, read_time};
 use crate::id::{AuditRecordId, EntryId, OrganizationId, PlatformCredentialId, StaffMemberId};
 use crate::kernel::HeldIdentifier;
 
@@ -341,7 +341,12 @@ pub async fn write(
     events: &[Event],
 ) -> Result<(), sqlx::Error> {
     if !records.is_empty() {
-        let ids: Vec<AuditRecordId> = records.iter().map(|_| AuditRecordId::generate()).collect();
+        let now = read_time(&mut *transaction).await?;
+        let in_order = ContextV7::new();
+        let ids: Vec<AuditRecordId> = records
+            .iter()
+            .map(|_| identifier_at(now, &in_order))
+            .collect();
         let times: Vec<OffsetDateTime> = ids.iter().map(|id| generated_at(id.uuid())).collect();
         let actions: Vec<&str> = records.iter().map(|record| record.action).collect();
         let resources: Vec<&str> = records
@@ -509,7 +514,9 @@ pub async fn is_recorded_since(
 /// from the first kept without, at most `limit`, in the order they were
 /// recorded. An event is left out while a transaction that may have recorded
 /// one before it is open, so that a reader that has read to a position finds
-/// no event before it later.
+/// no event before it later. Each statement of `transaction` sees what
+/// committed before it: a snapshot would lack an event committed since that
+/// the horizon counts as read.
 ///
 /// # Errors
 ///
@@ -604,11 +611,12 @@ pub(crate) async fn delete_expired_events(
 pub(crate) async fn load_first_event_expiry(
     transaction: &mut PgConnection,
 ) -> Result<OffsetDateTime, sqlx::Error> {
-    let first: Option<OffsetDateTime> =
-        sqlx::query_scalar("SELECT occurred_at FROM events ORDER BY sequence LIMIT 1")
-            .fetch_optional(transaction)
-            .await?;
-    Ok(first.unwrap_or_else(OffsetDateTime::now_utc) + EVENT_LIFETIME)
+    let first: OffsetDateTime = sqlx::query_scalar(
+        "SELECT coalesce((SELECT occurred_at FROM events ORDER BY sequence LIMIT 1), now())",
+    )
+    .fetch_one(transaction)
+    .await?;
+    Ok(first + EVENT_LIFETIME)
 }
 
 /// When `entry`, of the organisation `transaction` acts for, waited, was
@@ -674,6 +682,15 @@ pub(crate) async fn list_waiting_since(
     .fetch_all(transaction)
     .await?;
     Ok(rows.into_iter().collect())
+}
+
+/// The identifier of an audit record made at `now`, the database's time and
+/// not that of this computer, so that the records of every instance stand in
+/// one order: later than each that `in_order` made before it.
+fn identifier_at(now: OffsetDateTime, in_order: &ContextV7) -> AuditRecordId {
+    let seconds = u64::try_from(now.unix_timestamp()).expect("the database's time is after 1970");
+    let made = Timestamp::from_unix(in_order, seconds, now.nanosecond());
+    Uuid::new_v7(made).into()
 }
 
 /// The time a UUIDv7 `id` holds, to the millisecond: an audit record's

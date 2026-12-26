@@ -140,7 +140,8 @@ impl TestSession {
     /// The maximum time of the test, test part, section, or item reference
     /// whose identifier is `scope`, adjusted by the session's additional
     /// testing time and extended by the time granted to it; `None` for a
-    /// unit with no maximum time and for an identifier that names none.
+    /// unit with no maximum time and for an identifier that names none. An
+    /// identifier that the test shares with another unit names the test.
     #[must_use]
     pub fn maximum_time(&self, content: &TestContent, scope: &Identifier) -> Option<Duration> {
         let holder = if *scope == content.test().identifier {
@@ -164,42 +165,33 @@ impl TestSession {
             .min()
     }
 
-    /// Ends each timed unit the item at `position` belongs to whose time
-    /// limits allow late submission and whose maximum time has elapsed by
-    /// `at`, a submission of the item having been accepted.
+    /// Ends the outermost timed unit that holds the item at `position` and
+    /// whose time limits allow late submission and whose maximum time has
+    /// elapsed by `at`, a submission of the item having been accepted. Those
+    /// inside it end with it, so that the candidate goes on after it alone.
     pub(super) fn end_late(&mut self, content: &TestContent, at: Timestamp, position: usize) {
-        let mut units = vec![Unit::Item(position)];
-        units.extend(
-            self.sections_at(content, position)
-                .into_iter()
-                .rev()
-                .map(Unit::Group),
-        );
-        units.push(Unit::Group(self.test_part.clone()));
-        units.push(Unit::Test);
-        for unit in units {
-            let elapsed = self.limits(content, &unit).is_some_and(|limits| {
-                limits.late_submission
-                    && limits
-                        .maximum
-                        .is_some_and(|maximum| self.spent(&unit, at) >= maximum)
+        let sections = self.sections_at(content, position).into_iter();
+        let late = [Unit::Test, Unit::Group(self.test_part.clone())]
+            .into_iter()
+            .chain(sections.map(Unit::Group))
+            .chain([Unit::Item(position)])
+            .find(|unit| {
+                self.limits(content, unit).is_some_and(|limits| {
+                    limits.late_submission
+                        && limits
+                            .maximum
+                            .is_some_and(|maximum| self.spent(unit, at) >= maximum)
+                })
             });
-            let open = match &unit {
-                Unit::Group(group) => {
-                    !self.ended.contains(group) && !self.parts_ended.contains(group)
-                }
-                Unit::Test | Unit::Item(_) => true,
-                Unit::Opening => false,
-            };
-            if elapsed && open && self.phase != Phase::Closed {
-                self.end_unit(content, at, &unit);
-            }
+        if let Some(unit) = late {
+            self.end_unit(content, at, &unit);
         }
     }
 
-    /// Rejects a move from this session to `moved`, at `at`, that leaves the
-    /// test, a test part, or, in a part navigated in linear mode, a section
-    /// before its minimum time has passed.
+    /// Rejects a move at `at` from the current item of a test part navigated
+    /// in linear mode to `moved` before the minimum time of each unit it
+    /// leaves has passed: of the item, and of the sections, the part, and
+    /// the test that it ends or goes out of.
     pub(super) fn require_minimums(
         &self,
         content: &TestContent,
@@ -207,9 +199,7 @@ impl TestSession {
         moved: &TestSession,
     ) -> Result<(), TestInputError> {
         let mut groups = vec![self.test_part.clone()];
-        if content.linear(&self.test_part) {
-            groups.extend(self.current_sections(content));
-        }
+        groups.extend(self.current_sections(content));
         let mut left: Vec<Unit> = groups
             .into_iter()
             .filter(|group| {
@@ -219,6 +209,7 @@ impl TestSession {
             })
             .map(Unit::Group)
             .collect();
+        left.push(Unit::Item(self.position));
         left.extend((moved.phase == Phase::Closed).then_some(Unit::Test));
         self.require_minimum(content, at, &left)
     }
@@ -331,9 +322,11 @@ impl TestSession {
 
     /// Extends the maximum time of the test, the test part, the section, or
     /// the item reference whose identifier is `scope` by `time`, on top of
-    /// the additional testing time the session was created with. Time
-    /// granted to the test also moves the close of the scheduled test part
-    /// the candidate is in.
+    /// the additional testing time the session was created with. Where the
+    /// test bears the identifier of one of the others, both take the time,
+    /// as they do the time added at the start, but for one that rejects it.
+    /// Time granted to the test also moves the close of the scheduled test
+    /// part the candidate is in.
     ///
     /// # Errors
     ///
@@ -358,31 +351,41 @@ impl TestSession {
     }
 
     /// Extends the maximum time of the test, the test part, the section, or
-    /// the item reference whose identifier is `scope` by `time`.
+    /// the item reference whose identifier is `scope` by `time`, or of the
+    /// test and the other where both have it.
     fn add_time(
         &mut self,
         content: &TestContent,
         scope: &Identifier,
         time: Duration,
     ) -> Result<(), TestInputError> {
-        let holder = if *scope == content.test().identifier {
-            None
-        } else {
-            let unit = content.unit(scope);
-            Some(unit.ok_or_else(|| TestInputError::UnknownScope(scope.clone()))?)
-        };
-        if self.maximum_of(content, holder).is_none() {
+        let test = (*scope == content.test().identifier).then_some(None);
+        let mut holders: Vec<Option<&Identifier>> = test
+            .into_iter()
+            .chain(content.unit(scope).map(Some))
+            .collect();
+        if holders.is_empty() {
+            return Err(TestInputError::UnknownScope(scope.clone()));
+        }
+        holders.retain(|holder| self.maximum_of(content, *holder).is_some());
+        if holders.is_empty() {
             return Err(TestInputError::NoMaximum(scope.clone()));
         }
-        if holder.is_some_and(|holder| !self.holds_time(content, holder)) {
+        holders.retain(|holder| holder.is_none_or(|holder| self.holds_time(content, holder)));
+        if holders.is_empty() {
             return Err(TestInputError::UnitEnded(scope.clone()));
         }
-        let granted = match holder {
-            None => &mut self.test_granted,
-            Some(holder) => self.granted.entry(holder.clone()).or_default(),
-        };
-        *granted = granted.saturating_add(time);
-        if holder.is_none_or(|holder| *holder == self.test_part) {
+        for holder in &holders {
+            let granted = match holder {
+                None => &mut self.test_granted,
+                Some(holder) => self.granted.entry((*holder).clone()).or_default(),
+            };
+            *granted = granted.saturating_add(time);
+        }
+        if holders
+            .iter()
+            .any(|holder| holder.is_none_or(|holder| *holder == self.test_part))
+        {
             self.closes_in = self.closes_in.map(|left| left.saturating_add(time));
         }
         Ok(())
@@ -399,7 +402,7 @@ impl TestSession {
                 && !self.parts_ended.contains(&adaptive.test_part)
                 && (adaptive.section == *holder || adaptive.test_part == *holder)
         });
-        let goes_back = !content.linear(&self.test_part);
+        let goes_back = !self.has_left_part() && !content.linear(&self.test_part);
         let next = self.opening.as_ref().map(|(position, _)| *position);
         let next = next.unwrap_or(self.position);
         awaits_items

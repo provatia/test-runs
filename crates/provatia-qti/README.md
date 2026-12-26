@@ -39,9 +39,9 @@ fn main() -> Result<(), DocumentError> {
 
 | Document | Type | Read from | Beside `to_xml`, it gives |
 |---|---|---|---|
-| Item | `AssessmentItem` | Text, tree | `view`, `describe`, `conformance_features`, `vendor_extensions`, `misfit_rules`, `unmatched_keys`, `scores_nobody`, `rewrite_asset_references`, `catalog_cards`, `portable_custom_interactions` |
+| Item | `AssessmentItem` | Text, tree | `view`, `describe`, `conformance_features`, `vendor_extensions`, `unmatched_keys`, `scores_nobody`, `rewrite_asset_references`, `catalog_cards`, `portable_custom_interactions` |
 | Shared stimulus | `AssessmentStimulus` | Text, tree | `describe`, `conformance_features`, `rewrite_asset_references`, `catalog_cards` |
-| Test | `AssessmentTest` | Text; a tree with its section documents, and with the `DeclaredVariables` of its items | `describe`, `conformance_features`, `vendor_extensions`, `misfit_rules`, `item_refs`, `section_refs`, `rubric_blocks_at` |
+| Test | `AssessmentTest` | Text; a tree with its section documents, and with the `DeclaredVariables` of its items | `describe`, `conformance_features`, `vendor_extensions`, `item_refs`, `section_refs`, `rubric_blocks_at` |
 | Section document | `AssessmentSection` | Text, tree | `describe`, `conformance_features`, `vendor_extensions`, `item_refs`, `section_refs` |
 | Response processing template | `ResponseProcessing` | Text, tree | `standard_template` |
 | Outcome declaration | `OutcomeDeclaration` | Tree | |
@@ -68,7 +68,7 @@ flowchart LR
 | Step | Checks | Stops |
 |---|---|---|
 | Parse | Well-formedness, and the limits of `specs/qti/content-model` "Reader limits", "Length of a name", and "Size of a document" | At the first violation |
-| Read | Each element, attribute, and value against the XSD, and the rules about one element alone, such as the names of extension attributes and the length of an identifier | Never: an element that cannot be read is reported, and reading goes on |
+| Read | Each element, attribute, and value against the XSD, the rules about one element alone, such as the names of extension attributes and the length of an identifier, and the number of assets the document refers to | Never: an element that cannot be read is reported, and reading goes on |
 | Check | What one element cannot show: that references name what the document declares, identifiers are unique, an interaction is bound to a variable it can set, branch rules lead forward, and the Schematron assertions hold | Never, and is left out when the model could not be built |
 
 The declaration of an element is one statement after its struct, `element!`, which says what each field holds: an attribute, a group of them, or children. Reading, writing, and the walk over content follow from it. `src/element/statement.rs` explains the statement, and its test shows one with what follows from it. A new element takes its struct, its statement, and its name in each enum of what may stand where it does. An element that no statement fits implements `ElementType` by hand.

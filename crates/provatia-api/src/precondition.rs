@@ -3,8 +3,8 @@
 //! `If-Match` every `PATCH` carries (`specs/services/api-conventions`
 //! "Changes made on what was read").
 //!
-//! A tag is the digest of the members a `PATCH` of the resource changes, as
-//! its answer writes them, so that a member derived from other resources,
+//! The tag of what a `PATCH` changes is the digest of the members it changes,
+//! as its answer writes them, so that a member derived from other resources,
 //! such as an entry's state, changes none.
 
 use std::collections::BTreeMap;
@@ -26,8 +26,7 @@ use utoipa::openapi::{RefOr, Schema};
 use crate::RequestError;
 
 /// The entity tag of a resource, as a header holds it: quoted, of 22
-/// characters, the first 128 bits of the SHA-256 digest of the members a
-/// change of it changes.
+/// characters, the first 128 bits of a SHA-256 digest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntityTag(String);
 
@@ -54,7 +53,12 @@ impl EntityTag {
             .filter_map(|name| members.remove_entry(name))
             .collect();
         let changed = serde_json::to_vec(&changed).expect("members are written as JSON");
-        let digest = Sha256::digest(changed);
+        Self::of_digest(&Sha256::digest(changed).into())
+    }
+
+    /// The tag of a resource whose SHA-256 digest is `digest`.
+    #[must_use]
+    pub fn of_digest(digest: &[u8; 32]) -> Self {
         Self(format!("\"{}\"", URL_SAFE_NO_PAD.encode(&digest[..16])))
     }
 }

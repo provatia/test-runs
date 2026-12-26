@@ -1,5 +1,5 @@
 {
-  "title": "An area holds the points on its edge and has one shape of five, a default one every point; qti-map-response-point adds each area once, the default value for each point in none, 0 where none is given, and bounds the sum of a container alone; qti-inside is true for any point of a container",
+  "title": "An area holds the points on its edge and has one shape of five, a default one every point; qti-map-response-point adds each area once, the default value for each point in none, 0 where none is given, and bounds the sum of a container alone; qti-inside is true where the area holds one of the points of a container",
   "features": ["Q-18", "I-9a"],
   "sources": [
     {
@@ -66,7 +66,8 @@
                 [60, 50],
                 [80, 80],
                 [170, 50],
-                [0, 0],
+                [15, 25],
+                [25, 15],
                 [165, 58]
               ]
             }
@@ -106,7 +107,7 @@
       "expect": {
         "item": {
           "variables": {
-            "SHAPES_SCORE": { "base": { "float": 14 } },
+            "SHAPES_SCORE": { "base": { "float": 13.5 } },
             "UPPER_SCORE": { "base": { "float": 3 } },
             "LOWER_SCORE": { "base": { "float": -1 } },
             "UNBOUNDED_SCORE": { "base": { "float": 2 } },
@@ -115,7 +116,7 @@
             "ANYWHERE_SCORE": { "base": { "float": 3 } },
             "IN_CIRCLE": { "base": { "boolean": true } },
             "BESIDE_CIRCLE": { "base": { "boolean": false } },
-            "IN_RECTANGLE": { "base": { "boolean": false } },
+            "BESIDE_RECTANGLE": { "base": { "boolean": false } },
             "IN_TRIANGLE": { "base": { "boolean": true } },
             "LEFT_OF_TRIANGLE": { "base": { "boolean": false } },
             "IN_ELLIPSE": { "base": { "boolean": true } },

@@ -4,9 +4,10 @@
 
 -- Each suspension, resumption, grant of time, and termination of an entry's
 -- attempt that the kernel is asked for, from before it is asked, with who
--- asks. One the kernel carried out has recorded_at, the time its audit record
--- was written, and stays as long as its entry, since the kernel's activity
--- trail names the organisation's API credential for every one.
+-- asks, but the termination of the attempts still open at a close. One the
+-- kernel carried out has recorded_at, the time its records were written, and
+-- stays as long as its entry, since the kernel's activity trail names the
+-- organisation's API credential for every one.
 CREATE TABLE interventions (
     organization_id uuid        NOT NULL,
     intervention_id uuid        NOT NULL,
@@ -19,10 +20,12 @@ CREATE TABLE interventions (
     -- What the assessment platform makes it for, where no one asked: it
     -- suspends an attempt at a request of its candidate from outside Safe
     -- Exam Browser, or one started while every attempt of its examination
-    -- was being suspended; and a move of the entry completes it, which is no
-    -- termination anyone asked for.
+    -- was being suspended, which it resumes where they were resumed first;
+    -- and a move of the entry completes it, which is no termination anyone
+    -- asked for.
     cause           text        CHECK (cause IN (
-                                    'outside_safe_exam_browser', 'examination_suspended', 'move')),
+                                    'outside_safe_exam_browser', 'examination_suspended',
+                                    'examination_resumed', 'move')),
     actor           text        NOT NULL CHECK (actor IN (
                                     'staff_member', 'platform_credential', 'assessment_platform')),
     actor_id        uuid        CHECK ((actor = 'assessment_platform') = (actor_id IS NULL)),
@@ -34,6 +37,7 @@ CREATE TABLE interventions (
     FOREIGN KEY (organization_id, entry_id) REFERENCES entries ON DELETE CASCADE,
     CHECK ((kind = 'time_grant') = (unit IS NOT NULL AND seconds IS NOT NULL)),
     CHECK (cause IS NULL OR kind = CASE cause WHEN 'move' THEN 'termination'
+                                              WHEN 'examination_resumed' THEN 'resumption'
                                               ELSE 'suspension' END),
     CHECK ((actor = 'assessment_platform') = (cause IS NOT NULL AND cause <> 'move'))
 );

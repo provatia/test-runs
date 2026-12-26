@@ -139,7 +139,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["A", "B"]
+              "identifier": ["B", "E"]
             }
           }
         }
@@ -169,7 +169,7 @@
             "list": {
               "directedPair": [
                 ["P1", "BENAR"],
-                ["P2", "SALAH"],
+                ["P2", "BENAR"],
                 ["P3", "BENAR"]
               ]
             }
@@ -212,9 +212,9 @@
           "RESPONSE": {
             "list": {
               "directedPair": [
-                ["P1", "BENAR"],
-                ["P2", "BENAR"],
-                ["P3", "SALAH"]
+                ["P1", "SALAH"],
+                ["P2", "SALAH"],
+                ["P3", "BENAR"]
               ]
             }
           }
@@ -261,7 +261,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["B", "D"]
+              "identifier": ["D", "E"]
             }
           }
         }
@@ -290,8 +290,8 @@
           "RESPONSE": {
             "list": {
               "directedPair": [
-                ["P1", "SALAH"],
-                ["P2", "BENAR"],
+                ["P1", "BENAR"],
+                ["P2", "SALAH"],
                 ["P3", "BENAR"]
               ]
             }
@@ -327,7 +327,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["A", "D"]
+              "identifier": ["A", "B"]
             }
           }
         }
@@ -356,9 +356,9 @@
           "RESPONSE": {
             "list": {
               "directedPair": [
-                ["P1", "SALAH"],
+                ["P1", "BENAR"],
                 ["P2", "SALAH"],
-                ["P3", "BENAR"]
+                ["P3", "SALAH"]
               ]
             }
           }
@@ -396,7 +396,7 @@
               "directedPair": [
                 ["P1", "SALAH"],
                 ["P2", "BENAR"],
-                ["P3", "BENAR"]
+                ["P3", "SALAH"]
               ]
             }
           }
@@ -431,7 +431,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["A"]
+              "identifier": ["B"]
             }
           }
         }
@@ -471,7 +471,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["A"]
+              "identifier": ["B"]
             }
           }
         }
@@ -505,7 +505,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["A", "B"]
+              "identifier": ["A", "D"]
             }
           }
         }
@@ -534,9 +534,9 @@
           "RESPONSE": {
             "list": {
               "directedPair": [
-                ["P1", "BENAR"],
-                ["P2", "BENAR"],
-                ["P3", "SALAH"]
+                ["P1", "SALAH"],
+                ["P2", "SALAH"],
+                ["P3", "BENAR"]
               ]
             }
           }
@@ -578,7 +578,7 @@
           "RESPONSE": {
             "list": {
               "directedPair": [
-                ["P1", "BENAR"],
+                ["P1", "SALAH"],
                 ["P2", "SALAH"],
                 ["P3", "SALAH"]
               ]
@@ -627,7 +627,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["B", "D"]
+              "identifier": ["C", "D"]
             }
           }
         }
@@ -657,7 +657,7 @@
             "list": {
               "directedPair": [
                 ["P1", "BENAR"],
-                ["P2", "BENAR"],
+                ["P2", "SALAH"],
                 ["P3", "SALAH"]
               ]
             }
@@ -693,7 +693,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["A", "D"]
+              "identifier": ["A", "E"]
             }
           }
         }
@@ -722,9 +722,9 @@
           "RESPONSE": {
             "list": {
               "directedPair": [
-                ["P1", "BENAR"],
-                ["P2", "SALAH"],
-                ["P3", "SALAH"]
+                ["P1", "SALAH"],
+                ["P2", "BENAR"],
+                ["P3", "BENAR"]
               ]
             }
           }
@@ -760,8 +760,8 @@
           "RESPONSE": {
             "list": {
               "directedPair": [
-                ["P1", "SALAH"],
-                ["P2", "SALAH"],
+                ["P1", "BENAR"],
+                ["P2", "BENAR"],
                 ["P3", "BENAR"]
               ]
             }
@@ -797,7 +797,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["A"]
+              "identifier": ["C"]
             }
           }
         }
@@ -837,7 +837,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["A"]
+              "identifier": ["B"]
             }
           }
         }
@@ -871,7 +871,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["A", "B"]
+              "identifier": ["B", "D"]
             }
           }
         }
@@ -944,8 +944,8 @@
           "RESPONSE": {
             "list": {
               "directedPair": [
-                ["P1", "SALAH"],
-                ["P2", "BENAR"],
+                ["P1", "BENAR"],
+                ["P2", "SALAH"],
                 ["P3", "BENAR"]
               ]
             }
@@ -993,7 +993,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["B", "D"]
+              "identifier": ["A", "D"]
             }
           }
         }
@@ -1022,9 +1022,9 @@
           "RESPONSE": {
             "list": {
               "directedPair": [
-                ["P1", "BENAR"],
-                ["P2", "SALAH"],
-                ["P3", "SALAH"]
+                ["P1", "SALAH"],
+                ["P2", "BENAR"],
+                ["P3", "BENAR"]
               ]
             }
           }
@@ -1088,9 +1088,9 @@
           "RESPONSE": {
             "list": {
               "directedPair": [
-                ["P1", "BENAR"],
+                ["P1", "SALAH"],
                 ["P2", "BENAR"],
-                ["P3", "BENAR"]
+                ["P3", "SALAH"]
               ]
             }
           }
@@ -1127,7 +1127,7 @@
             "list": {
               "directedPair": [
                 ["P1", "BENAR"],
-                ["P2", "SALAH"],
+                ["P2", "BENAR"],
                 ["P3", "SALAH"]
               ]
             }
@@ -1163,7 +1163,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["A"]
+              "identifier": ["B"]
             }
           }
         }
@@ -1203,7 +1203,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["A"]
+              "identifier": ["B"]
             }
           }
         }
@@ -1237,7 +1237,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["A", "B"]
+              "identifier": ["C", "D"]
             }
           }
         }
@@ -1266,8 +1266,8 @@
           "RESPONSE": {
             "list": {
               "directedPair": [
-                ["P1", "SALAH"],
-                ["P2", "BENAR"],
+                ["P1", "BENAR"],
+                ["P2", "SALAH"],
                 ["P3", "BENAR"]
               ]
             }

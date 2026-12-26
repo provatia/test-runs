@@ -1,3 +1,5 @@
+import { counted } from "./english.js";
+
 /** The words of the recording interaction, in English. */
 export const ENGLISH_RECORDING = {
   asking:
@@ -11,9 +13,9 @@ export const ENGLISH_RECORDING = {
   askAgain: "Ask again",
   listening: "Listen first. Your preparation starts after the recording.",
   preparing: (seconds: number) =>
-    `Prepare your answer. Recording starts in ${String(seconds)} ${seconds === 1 ? "second" : "seconds"}.`,
+    `Prepare your answer. Recording starts in ${counted(seconds, "second")}.`,
   recording: (seconds: number) =>
-    `Recording. Speak now, for up to ${String(seconds)} ${seconds === 1 ? "second" : "seconds"}.`,
+    `Recording. Speak now, for up to ${counted(seconds, "second")}.`,
   recorded: "Your answer is recorded.",
   empty:
     "Nothing was recorded. Check your microphone, then press Ask again to record once more.",

@@ -1,6 +1,7 @@
 //! Assets: files that content refers to, such as images and stylesheets,
 //! uploaded at a root and path or imported in a package.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use axum::Json;
@@ -9,6 +10,12 @@ use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use provatia_qti::xml::Element;
+use provatia_qti::{
+    CappedList, Diagnostic, DocumentError, MAX_DIAGNOSTICS_REPORTED, Position, excerpt,
+    visit_asset_references,
+};
+use provatia_qti_package::resolve_href;
 use provatia_qti_runtime::{IMAGE_HEADER_BYTES, ImageFile};
 use provatia_service::log;
 use serde::Serialize;
@@ -19,7 +26,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::roots::{self, PathHolder};
-use super::{Location, LocationQuery};
+use super::{Location, LocationQuery, documents};
 use provatia_api::{RequestError, fingerprint};
 
 use crate::api::idempotency::{Claim, IdempotencyKey};
@@ -34,6 +41,9 @@ use crate::tenancy::scope::Scope;
 /// limit `specs/qti/content-packages` "Archive limits" sets for one file of a
 /// package, so that an asset may be as large as one a package brings.
 pub(crate) const MAX_ASSET_BYTES: usize = 100_000_000;
+/// The references of a document whose assets one statement looks for, each
+/// a path of at most 1,024 bytes.
+const NAMED_AT_ONCE: usize = 1000;
 /// The optional whitespace of RFC 9110, section 5.6.3: spaces and tabs.
 const WHITESPACE: [char; 2] = [' ', '\t'];
 
@@ -122,6 +132,71 @@ pub(crate) async fn create(
         .record(&credential, &storage, &idempotency_key)
         .await?;
     Ok((StatusCode::CREATED, Json(asset)))
+}
+
+/// The references to assets that `tree`, a QTI document as a tree, holds,
+/// each once, where it is first written.
+pub(super) fn references(tree: &Element) -> Vec<(Position, String)> {
+    let mut first = BTreeMap::new();
+    visit_asset_references(tree, &mut |position, reference| {
+        first.entry(reference).or_insert(position);
+    });
+    let mut references: Vec<_> = first
+        .into_iter()
+        .map(|(reference, position)| (position, reference.to_owned()))
+        .collect();
+    references.sort_unstable();
+    references
+}
+
+/// Checks that each of `named`, the [`references`] of a document submitted
+/// at `location`, resolves to an asset of its root.
+///
+/// # Errors
+///
+/// Refuses a root the tenant does not have, and a document of which one
+/// resolves to none, as an absolute URL does, or whose file is yet to be
+/// uploaded (`invalid_content`).
+pub(super) async fn require_assets(
+    credential: &Credential,
+    location: &Location,
+    named: &[(Position, String)],
+) -> Result<(), ApiError> {
+    if named.is_empty() {
+        return Ok(());
+    }
+    let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
+    roots::require_root(&mut transaction, location.root).await?;
+    let mut absent = CappedList::new(MAX_DIAGNOSTICS_REPORTED);
+    for named in named.chunks(NAMED_AT_ONCE) {
+        let paths: Vec<Option<String>> = named
+            .iter()
+            .map(|(_, reference)| Some(resolve_href(&location.path, reference)?.to_string()))
+            .collect();
+        let held: Vec<bool> = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT FROM assets a WHERE a.root_id = $1 AND a.path = named.path)
+             FROM unnest($2::text[]) WITH ORDINALITY AS named (path, place) ORDER BY named.place",
+        )
+        .bind(location.root.uuid())
+        .bind(&paths)
+        .fetch_all(&mut *transaction)
+        .await?;
+        for ((position, reference), _) in named.iter().zip(held).filter(|(_, held)| !held) {
+            let detail = format!(
+                "{} names no asset of the root: upload the file first, and name it by its path from the document",
+                excerpt(reference)
+            );
+            absent.push(Diagnostic::new(*position, detail));
+        }
+    }
+    transaction.commit().await?;
+    if absent.is_empty() {
+        return Ok(());
+    }
+    Err(documents::refused(
+        "the document names files that its root does not hold; errors lists each",
+        DocumentError::new(absent),
+    ))
 }
 
 /// An asset to store, whose bytes are already in the object store.

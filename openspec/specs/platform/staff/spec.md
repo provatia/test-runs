@@ -17,6 +17,13 @@ A staff member SHALL belong to one organisation and SHALL have an email address 
 - **WHEN** an administrator creates a staff member with an email address of 255 characters
 - **THEN** the assessment platform refuses it, naming `/email_address`
 
+### Requirement: Listing staff members
+The assessment platform SHALL list the staff members of an organisation to its administrators, filterable by the start of the display name or of the email address, compared without regard to case.
+
+#### Scenario: Search by email address and by name
+- **WHEN** an administrator lists the staff members starting with `SARI`, of "Sari Dewi", `s.dewi@example.org`, "Budi Santoso", `sari.b@example.org`, and "Ani Sari", `ani@example.org`
+- **THEN** the first two are returned and the third is not
+
 ### Requirement: First administrator
 The assessment platform SHALL create a staff member with the administrator role at the operator's command, which prints that staff member's invitation link.
 
@@ -104,6 +111,10 @@ An administrator SHALL be able to give a staff member another email address, ref
 #### Scenario: Email address changed
 - **WHEN** an administrator changes the email address of a signed-in marker from `ani@example.org` to `ani.w@example.org`
 - **THEN** the marker's next request is refused with 401, `ani@example.org` signs nobody in, and the marker signs in as `ani.w@example.org` with the password and the authenticator they have
+
+#### Scenario: Sign-in under way as the address changes
+- **WHEN** a sign-in as `ani@example.org`, with the correct password and code, is still being checked when an administrator changes that address
+- **THEN** the sign-in is refused with 401 and `sign_in_failed`
 
 #### Scenario: Address mistyped in an invitation
 - **WHEN** an administrator corrects the email address of a staff member who has not used their invitation link

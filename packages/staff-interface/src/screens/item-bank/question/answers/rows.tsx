@@ -2,7 +2,8 @@
  * What the answers of several kinds are given beside their fields, each
  * behind its name and its value.
  */
-import type { ReactNode } from "react";
+import { directionOf } from "@provatia/player-components/direction";
+import { Fragment, type ReactNode } from "react";
 
 import {
   Checkbox,
@@ -13,8 +14,8 @@ import {
 import { Details } from "../../../../forms/form.tsx";
 import { useStrings } from "../../../../locales/localization.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
-import { directionOf } from "../text/direction.ts";
-import { nameOf, placesOf } from "../words.ts";
+import { Said } from "../said.tsx";
+import { markedPlacesOf, nameOf } from "../words.ts";
 import {
   type DraftChoose,
   type DraftColumn,
@@ -42,7 +43,7 @@ export function PointsField({
   const words = questionStrings.useStrings();
   const { kind, text, points } = draft;
   const ofGaps = kind === "gaps" && isForEach(draft);
-  const gaps = ofGaps ? placesOf(text, "gap").length : 0;
+  const gaps = ofGaps ? markedPlacesOf(text, "gap").length : 0;
   return (
     <div id={place("points")} className="staff-question-worth">
       <TextField
@@ -123,7 +124,11 @@ export function WrongAnswers({
 }
 
 /** What the points are given for, where several answers may be right. */
-export function PointsFor({ draft, isScored, onChange }: RowsProps): ReactNode {
+export function PointsForField({
+  draft,
+  isScored,
+  onChange,
+}: RowsProps): ReactNode {
   const { kind } = draft;
   const words = questionStrings.useStrings();
   const options = [
@@ -246,32 +251,46 @@ export function Choose({
  */
 export function Shown({
   label,
+  language,
   lines,
   shown,
   onOrder,
 }: {
   readonly label: string;
+  /** The language of `lines`. */
+  readonly language: string;
   readonly lines: readonly DraftOption[];
   readonly shown: readonly string[];
   readonly onOrder: (shown: readonly string[]) => void;
 }): ReactNode {
   const { order } = useStrings();
   const words = questionStrings.useStrings();
-  const name = ({ text }: DraftOption) => nameOf(text) || words.picture;
+  const said = ({ text }: DraftOption) => (
+    <Said words={nameOf(text)} language={language} />
+  );
   const found = inOrder(lines, shown);
   /** Where in `shown`, which has the empty ones too, one that is found is. */
   const placeOf = (index: number) => shown.indexOf(found[index]?.id ?? "");
   return (
     <Details
       label={label}
-      value={found.map(name).join(" \u00b7 ") || words.none}
+      value={
+        found.length === 0
+          ? words.none
+          : found.map((line, index) => (
+              <Fragment key={line.id}>
+                {index === 0 ? null : " \u00b7 "}
+                {said(line)}
+              </Fragment>
+            ))
+      }
       refusal={undefined}
     >
       <OrderedList
         label={label}
         items={found}
         itemKey={({ id }) => id}
-        itemName={name}
+        itemName={({ text }) => nameOf(text) || words.picture}
         moveUpLabel={order.moveUp}
         moveDownLabel={order.moveDown}
         movedText={order.movedTo}
@@ -279,7 +298,7 @@ export function Shown({
           onOrder(withMoved(shown, placeOf(from), placeOf(to)));
         }}
       >
-        {(line) => <p>{name(line)}</p>}
+        {(line) => <p>{said(line)}</p>}
       </OrderedList>
     </Details>
   );

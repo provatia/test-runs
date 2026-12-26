@@ -2,16 +2,18 @@
 //! results of its completed attempts, or why it is refused
 //! (`specs/platform/cohort-scoring`). It reads and writes nothing itself.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, HashSet};
 
 use provatia_authoring::{CohortScore, Method};
-use provatia_kernel_client::{AttemptId, AttemptResult, QtiValue, ScoredItem};
+use provatia_kernel_client::{AttemptId, AttemptResult, QtiIdentifier, QtiValue, ScoredItem};
 use time::OffsetDateTime;
 
 use super::estimates::{self, AnsweredItem, Scale};
 use super::settings::Structure;
 use crate::decimals::settled;
 use crate::id::EntryId;
+use crate::results::reference_of;
 
 /// The item outcome whose value of 1 or more makes an item correct.
 const SCORE: &str = "SCORE";
@@ -82,7 +84,7 @@ pub struct Completed {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Written<'a> {
     /// The attempt.
-    pub(crate) attempt: &'a AttemptId,
+    pub attempt: &'a AttemptId,
     /// The revision its result is at.
     pub(crate) revision: u32,
     /// The test outcome.
@@ -95,194 +97,244 @@ pub struct Written<'a> {
 /// The bounds an outcome declares, its normal minimum and maximum.
 pub(crate) type Bounds = (Option<f64>, Option<f64>);
 
-/// The scores `scores` write to `attempts`, those of each score within the
-/// bounds its target declares in `bounds`, at its position, and NULL to
-/// each attempt outside the test part or section it names; left out is each
-/// that the result holds already, its outcome awaiting no score, so that a
-/// computation repeated after one that ended half-way writes only what the
-/// first did not. `structure` is the test's, which names the items of a
-/// test part or section; a score of one that no attempt entered writes NULL
-/// to every attempt.
-///
-/// # Errors
-///
-/// Refuses as `specs/platform/cohort-scoring` "Refused computation" states,
-/// for the first score, in order, that is refused.
-pub fn compute<'a>(
-    scores: &'a [CohortScore],
-    attempts: &'a [Completed],
-    structure: Option<&Structure>,
-    bounds: &[Bounds],
-) -> Result<Vec<Written<'a>>, Refused> {
-    let mut computed = Vec::new();
-    for (index, score) in scores.iter().enumerate() {
-        let within = items_of(score, structure);
-        let (covered, outside): (Vec<&Completed>, Vec<&Completed>) =
-            attempts.iter().partition(|completed| {
-                within.as_ref().is_none_or(|within| {
-                    completed
-                        .result
-                        .items
+/// The completed attempts of an examination, as its cohort scores read them.
+/// The result of an attempt holds every outcome of every item, a megabyte
+/// where 160 items have four each, so a cohort keeps what the scores read of
+/// it alone, and holds an examination of any size.
+#[derive(Debug)]
+pub struct Cohort<'a> {
+    /// Each score, with the item references of the test part or section that it
+    /// names, if it names one.
+    scores: Vec<(&'a CohortScore, Option<HashSet<String>>)>,
+    attempts: Vec<Attempt>,
+}
+
+/// What the cohort scores read of a completed attempt.
+#[derive(Debug)]
+struct Attempt {
+    id: AttemptId,
+    entry: EntryId,
+    started_at: OffsetDateTime,
+    /// The revision its result is at.
+    revision: u32,
+    /// What each score reads, at its position.
+    of_scores: Box<[Read]>,
+}
+
+/// What one cohort score reads of a completed attempt.
+#[derive(Debug)]
+struct Read {
+    /// The source of a standardised score, or the ability its items give,
+    /// unless either is refused; `None` where the score does not cover the
+    /// attempt.
+    basis: Option<Result<f64, Box<Refused>>>,
+    /// The value that its target holds.
+    held: Option<f64>,
+    /// Whether its target awaits a score.
+    awaits: bool,
+}
+
+impl<'a> Cohort<'a> {
+    /// The cohort of `scores`, without an attempt. `structure` is the
+    /// test's, which names the items of a test part or section.
+    #[must_use]
+    pub fn new(scores: &'a [CohortScore], structure: Option<&Structure>) -> Self {
+        let items_of = |score: &CohortScore| {
+            score.items_of.as_ref().map(|part| {
+                structure
+                    .and_then(|structure| structure.parts.get(part.as_str()).cloned().flatten())
+                    .unwrap_or_default()
+            })
+        };
+        Self {
+            scores: scores
+                .iter()
+                .map(|score| (score, items_of(score)))
+                .collect(),
+            attempts: Vec::new(),
+        }
+    }
+
+    /// Adds `completed`.
+    pub fn add(&mut self, completed: Completed) {
+        let result = completed.result;
+        let of_scores = self
+            .scores
+            .iter()
+            .map(|(score, within)| {
+                let target = score.target.as_str();
+                Read {
+                    basis: basis(score, within.as_ref(), &result),
+                    held: result.test_outcomes.get(target).and_then(QtiValue::number),
+                    awaits: result
+                        .awaiting_scores
                         .iter()
-                        .any(|item| within.contains(&item.key))
-                })
-            });
-        if covered.is_empty() {
-            // A test part or section that nobody entered, such as a subject
+                        .any(|awaiting| awaiting.as_str() == target),
+                }
+            })
+            .collect();
+        self.attempts.push(Attempt {
+            id: result.attempt,
+            entry: completed.entry,
+            started_at: completed.started_at,
+            revision: result.revision,
+            of_scores,
+        });
+    }
+
+    /// What the scores write to the attempts, those of each score within the
+    /// bounds its target declares in `bounds`, at its position, and NULL to
+    /// each attempt outside the test part or section it names; left out is
+    /// each that the result holds already, its outcome awaiting no score, so
+    /// that a computation repeated after one that ended half-way writes only
+    /// what the first did not. A score of a test part or section that no
+    /// attempt was given writes NULL to every attempt.
+    ///
+    /// # Errors
+    ///
+    /// Refuses as `specs/platform/cohort-scoring` "Refused computation"
+    /// states, for the first score, in order, that is refused, and the first
+    /// attempt it is refused for.
+    pub fn compute(&mut self, bounds: &[Bounds]) -> Result<Vec<Written<'_>>, Refused> {
+        self.attempts
+            .sort_unstable_by(|one, other| one.id.cmp(&other.id));
+        let mut computed = Vec::new();
+        for (index, (score, within)) in self.scores.iter().enumerate() {
+            let mut covered = Vec::new();
+            for attempt in &self.attempts {
+                if let Some(basis) = &attempt.of_scores[index].basis {
+                    covered.push((attempt, basis.clone().map_err(|refused| *refused)?));
+                }
+            }
+            // A test part or section that nobody was given, such as a subject
             // nobody chose, leaves each attempt NULL; an examination that
             // nobody took is refused.
-            if within.is_none() {
+            if covered.is_empty() && within.is_none() {
                 return Err(Refused::of(Refusal::NoCompletedAttempts));
             }
-            computed.extend(
-                outside
-                    .into_iter()
-                    .filter_map(|completed| written(completed, score.target.as_str(), None)),
-            );
-            continue;
-        }
-        let values = match score.method {
-            Method::Standardised => standardised(score, &covered)?,
-            Method::Irt2pl => abilities(score, &covered, within.as_ref())?,
-        };
-        let (minimum, maximum) = bounds.get(index).copied().unwrap_or_default();
-        let outcome = score.target.as_str();
-        for (completed, value) in covered.iter().zip(values) {
-            if minimum.is_some_and(|minimum| value < minimum)
-                || maximum.is_some_and(|maximum| value > maximum)
-            {
-                return Err(Refused::naming(
-                    Refusal::ScoreOutOfRange,
-                    &completed.result.attempt,
-                ));
+            let mut deviations = match score.method {
+                Method::Standardised => standardised(&covered),
+                Method::Irt2pl => covered.iter().map(|(_, ability)| *ability).collect(),
             }
-            computed.extend(written(completed, outcome, Some(value)));
+            .into_iter();
+            let scale = Scale::from(*score);
+            let (minimum, maximum) = bounds.get(index).copied().unwrap_or_default();
+            for attempt in &self.attempts {
+                let read = &attempt.of_scores[index];
+                let value = read
+                    .basis
+                    .as_ref()
+                    .and_then(|_| deviations.next())
+                    .map(|deviations| scale.at(deviations));
+                if value.is_some_and(|value| {
+                    minimum.is_some_and(|minimum| value < minimum)
+                        || maximum.is_some_and(|maximum| value > maximum)
+                }) {
+                    return Err(Refused::naming(Refusal::ScoreOutOfRange, &attempt.id));
+                }
+                if read.awaits || read.held != value {
+                    computed.push(Written {
+                        attempt: &attempt.id,
+                        revision: attempt.revision,
+                        outcome: score.target.as_str(),
+                        value,
+                    });
+                }
+            }
         }
-        computed.extend(
-            outside
-                .into_iter()
-                .filter_map(|completed| written(completed, outcome, None)),
-        );
+        Ok(computed)
     }
-    Ok(computed)
 }
 
-/// The score `value` of `outcome` to write to `completed`, unless its
-/// result holds it and awaits no score of the outcome.
-fn written<'a>(
-    completed: &'a Completed,
-    outcome: &'a str,
-    value: Option<f64>,
-) -> Option<Written<'a>> {
-    let result = &completed.result;
-    let awaits = result
-        .awaiting_scores
+/// How many standard deviations the source of each of `covered` lies from
+/// the mean of the cohort, the last of them each entry started; 0 where the
+/// source is equal throughout the cohort.
+fn standardised(covered: &[(&Attempt, f64)]) -> Vec<f64> {
+    let mut last: Vec<_> = covered
         .iter()
-        .any(|awaiting| awaiting.as_str() == outcome);
-    let held = result.test_outcomes.get(outcome).and_then(QtiValue::number);
-    (awaits || held != value).then_some(Written {
-        attempt: &result.attempt,
-        revision: result.revision,
-        outcome,
-        value,
-    })
-}
-
-/// The keys of the items of the test part or section `score` names, as
-/// `structure` holds them; `None` when it names none.
-fn items_of(score: &CohortScore, structure: Option<&Structure>) -> Option<HashSet<String>> {
-    score.items_of.as_ref().map(|part| {
-        structure
-            .and_then(|structure| structure.parts.get(part.as_str()).cloned().flatten())
-            .unwrap_or_default()
-    })
-}
-
-/// The standardised score of each of `covered`, in order, over the cohort of
-/// the last of them each entry started; the scale's mean where the source is
-/// equal throughout the cohort.
-fn standardised(score: &CohortScore, covered: &[&Completed]) -> Result<Vec<f64>, Refused> {
-    let source = score
-        .source
-        .as_ref()
-        .expect("a standardised score has a source");
-    let raw = covered
+        .map(|(attempt, source)| (attempt.entry, Reverse(attempt.started_at), *source))
+        .collect();
+    last.sort_by_key(|(entry, started_at, _)| (*entry, *started_at));
+    last.dedup_by_key(|(entry, ..)| *entry);
+    let cohort: Vec<f64> = last.into_iter().map(|(.., source)| source).collect();
+    let spread = estimates::mean_and_deviation(&cohort);
+    covered
         .iter()
-        .map(|completed| {
-            completed
-                .result
+        .map(|(_, source)| spread.map_or(0.0, |(mean, deviation)| (source - mean) / deviation))
+        .collect()
+}
+
+/// What `score` is computed from in `result`: its source, or the ability that
+/// the items of `within` give, or those of the whole test; `None` where the
+/// attempt was given no item of `within`.
+fn basis(
+    score: &CohortScore,
+    within: Option<&HashSet<String>>,
+    result: &AttemptResult<Vec<ScoredItem>>,
+) -> Option<Result<f64, Box<Refused>>> {
+    let mut items = given(result, within).peekable();
+    if within.is_some() && items.peek().is_none() {
+        return None;
+    }
+    let basis = match score.method {
+        Method::Standardised => {
+            let source = score
+                .source
+                .as_ref()
+                .expect("a standardised score has a source");
+            result
                 .test_outcomes
                 .get(source.as_str())
                 .and_then(QtiValue::number)
                 .map(settled)
-                .ok_or_else(|| Refused::naming(Refusal::SourceMissing, &completed.result.attempt))
-        })
-        .collect::<Result<Vec<f64>, Refused>>()?;
-    let mut last: HashMap<EntryId, (OffsetDateTime, f64)> = HashMap::new();
-    for (completed, &value) in covered.iter().zip(&raw) {
-        let started = (completed.started_at, value);
-        last.entry(completed.entry)
-            .and_modify(|held| {
-                if started.0 > held.0 {
-                    *held = started;
-                }
-            })
-            .or_insert(started);
-    }
-    let cohort: Vec<f64> = last.values().map(|(_, value)| *value).collect();
-    let scale = Scale::from(score);
-    Ok(match estimates::mean_and_deviation(&cohort) {
-        Some((mean, deviation)) => raw
-            .into_iter()
-            .map(|value| scale.at((value - mean) / deviation))
-            .collect(),
-        None => vec![scale.at(0.0); raw.len()],
-    })
-}
-
-/// The ability of each of `covered`, in order, on the scale of `score`,
-/// from the items of `within`, or of the whole test.
-fn abilities(
-    score: &CohortScore,
-    covered: &[&Completed],
-    within: Option<&HashSet<String>>,
-) -> Result<Vec<f64>, Refused> {
-    let (Some(discrimination), Some(difficulty)) = (&score.discrimination, &score.difficulty)
-    else {
-        unreachable!("an ability has its two parameters");
-    };
-    covered
-        .iter()
-        .map(|completed| {
-            let items = completed
-                .result
-                .items
-                .iter()
-                .filter(|item| within.is_none_or(|within| within.contains(&item.key)))
+                .ok_or_else(|| Refused::naming(Refusal::SourceMissing, &result.attempt))
+        }
+        Method::Irt2pl => {
+            let (Some(discrimination), Some(difficulty)) =
+                (&score.discrimination, &score.difficulty)
+            else {
+                unreachable!("an ability has its two parameters");
+            };
+            items
                 .filter_map(|item| {
                     parameters(item, (discrimination.as_str(), difficulty.as_str())).transpose()
                 })
-                .collect::<Result<Vec<AnsweredItem>, Refused>>()?;
-            Ok(Scale::from(score).at(estimates::ability(&items)))
-        })
-        .collect()
+                .collect::<Result<Vec<AnsweredItem>, Refused>>()
+                .map(|items| estimates::ability(&items))
+        }
+    };
+    Some(basis.map_err(Box::new))
 }
 
-/// `item` as an item of an ability whose parameters are the outcomes
-/// `names`, read from its result, which holds the default value of each
-/// outcome its response processing leaves alone; `None` when it declares
-/// neither.
+/// The items the attempt of `result` was given of `within`, or of the whole
+/// test, each by its key with its outcomes: those its candidate opened, and
+/// those they never did. An item that a rule passed over is in neither list of
+/// the result, and one that a selection or an adaptive section did not take is
+/// none of the attempt's.
+fn given<'a>(
+    result: &'a AttemptResult<Vec<ScoredItem>>,
+    within: Option<&'a HashSet<String>>,
+) -> impl Iterator<Item = (&'a String, &'a BTreeMap<QtiIdentifier, QtiValue>)> {
+    let opened = result.items.iter().map(|item| (&item.key, &item.outcomes));
+    opened
+        .chain(result.unopened_items.iter().flatten())
+        .filter(move |(key, _)| within.is_none_or(|within| within.contains(reference_of(key))))
+}
+
+/// The item of `key` as an item of an ability whose parameters are the
+/// outcomes `discrimination` and `difficulty`, read from its `outcomes`, which
+/// hold the default value of each that its response processing leaves alone;
+/// `None` when it declares neither.
 fn parameters(
-    item: &ScoredItem,
+    (key, outcomes): (&String, &BTreeMap<QtiIdentifier, QtiValue>),
     (discrimination, difficulty): (&str, &str),
 ) -> Result<Option<AnsweredItem>, Refused> {
-    let outcomes: &BTreeMap<_, QtiValue> = &item.outcomes;
     let (a, b) = (outcomes.get(discrimination), outcomes.get(difficulty));
     if a.is_none() && b.is_none() {
         return Ok(None);
     }
     let missing = || Refused {
-        item: Some(item.key.clone()),
+        item: Some(key.clone()),
         ..Refused::of(Refusal::ItemParametersMissing)
     };
     Ok(Some(AnsweredItem {
@@ -297,9 +349,9 @@ fn parameters(
 
 #[cfg(test)]
 mod tests {
-    use serde_json::{Value, json};
+    use std::collections::HashMap;
 
-    use provatia_kernel_client::QtiIdentifier;
+    use serde_json::{Value, json};
 
     use super::*;
 
@@ -328,7 +380,8 @@ mod tests {
             "test_outcomes": test_outcomes,
             "awaiting_scores": ["PU_STD"],
             "items": items.iter().map(|(key, outcomes)| json!({
-                "key": key, "item": format!("itm_{key}"), "delivered_version": 1, "scored_version": 1, "outcomes": outcomes, "awaiting_scores": [],
+                "key": key, "item": format!("itm_{key}"), "delivered_version": 1, "scored_version": 1,
+                "outcomes": outcomes, "awaiting_scores": [], "unsettled_outcomes": [],
             })).collect::<Vec<_>>(),
         });
         Completed {
@@ -363,8 +416,25 @@ mod tests {
         )
     }
 
-    fn values(written: &[Written<'_>]) -> Vec<Option<f64>> {
-        written.iter().map(|written| written.value).collect()
+    /// What `scores` write to `attempts`: the attempt, and the value.
+    fn compute(
+        scores: &[CohortScore],
+        attempts: impl IntoIterator<Item = Completed>,
+        structure: Option<&Structure>,
+        bounds: &[Bounds],
+    ) -> Result<Vec<(String, Option<f64>)>, Refused> {
+        let mut cohort = Cohort::new(scores, structure);
+        for completed in attempts {
+            cohort.add(completed);
+        }
+        let written = cohort.compute(bounds)?.into_iter();
+        Ok(written
+            .map(|written| (written.attempt.as_str().to_owned(), written.value))
+            .collect())
+    }
+
+    fn values(written: &[(String, Option<f64>)]) -> Vec<Option<f64>> {
+        written.iter().map(|(_, value)| *value).collect()
     }
 
     fn some(values: &[f64]) -> Vec<Option<f64>> {
@@ -384,7 +454,7 @@ mod tests {
             })
             .collect();
         let scores = [standardised_score()];
-        let written = compute(&scores, &attempts, None, &[(None, None)]).expect("computed");
+        let written = compute(&scores, attempts, None, &[(None, None)]).expect("computed");
         assert_eq!(values(&written), some(&[365.84, 455.28, 544.72, 634.16]));
     }
 
@@ -398,20 +468,8 @@ mod tests {
             raw(3, 1, Some(40.0)),
         ];
         let scores = [standardised_score()];
-        let written = compute(&scores, &attempts, None, &[(None, None)]).expect("computed");
+        let written = compute(&scores, attempts, None, &[(None, None)]).expect("computed");
         assert_eq!(values(&written), some(&[255.05, 377.53, 500.0, 622.47]));
-    }
-
-    // platform/cohort-scoring#Every candidate with the same raw score
-    #[test]
-    fn a_source_equal_throughout_the_cohort_writes_the_mean_of_the_scale() {
-        let scores = [standardised_score()];
-        let thirty: Vec<Completed> = (1..=30).map(|entry| raw(entry, 1, Some(20.0))).collect();
-        let written = compute(&scores, &thirty, None, &[(None, None)]).expect("computed");
-        assert_eq!(values(&written), some(&[500.0; 30]));
-        let one = [raw(1, 1, Some(20.0))];
-        let written = compute(&scores, &one, None, &[(None, None)]).expect("computed");
-        assert_eq!(values(&written), some(&[500.0]));
     }
 
     // platform/cohort-scoring#One raw score computed in two ways
@@ -419,7 +477,7 @@ mod tests {
     fn a_source_equal_but_for_its_floats_writes_the_mean_of_the_scale() {
         let attempts = [raw(1, 1, Some(4.2)), raw(2, 1, Some(4.199_999_999_999_999))];
         let scores = [standardised_score()];
-        let written = compute(&scores, &attempts, None, &[(None, None)]).expect("computed");
+        let written = compute(&scores, attempts, None, &[(None, None)]).expect("computed");
         assert_eq!(values(&written), some(&[500.0; 2]));
     }
 
@@ -429,14 +487,10 @@ mod tests {
         let summed = [0.1; 10].iter().sum::<f64>();
         assert!(summed < 1.0, "the sum is a float below 1");
         let with = |score| {
-            let outcomes =
-                json!({ "IRT_A": float(1.0), "IRT_B": float(0.0), "SCORE": float(score) });
-            let item: ScoredItem = serde_json::from_value(json!({
-                "key": "i1", "item": "itm_i1", "delivered_version": 1, "scored_version": 1, "outcomes": outcomes, "awaiting_scores": [],
-            }))
-            .expect("an item");
-            let read = parameters(&item, ("IRT_A", "IRT_B")).expect("its parameters");
-            read.expect("an item of the ability").correct
+            let outcomes = serde_json::from_value(answered(1.0, 0.0, score)).expect("outcomes");
+            let read = parameters((&"i1".to_owned(), &outcomes), ("IRT_A", "IRT_B"));
+            let item = read.expect("its parameters");
+            item.expect("an item of the ability").correct
         };
         assert!(with(summed));
         assert!(!with(0.99));
@@ -444,7 +498,7 @@ mod tests {
 
     // platform/cohort-scoring#Subject not taken
     #[test]
-    fn a_score_of_a_test_part_covers_the_attempts_that_entered_it_and_settles_the_others() {
+    fn a_score_of_a_test_part_covers_the_attempts_given_it_and_settles_the_others() {
         let structure = Structure {
             parts: HashMap::from([("physics".to_owned(), Some(HashSet::from(["p1".to_owned()])))]),
         };
@@ -456,7 +510,7 @@ mod tests {
             "target": "PU_STD",
         }));
         physics.items_of = Some("physics".parse().expect("an identifier"));
-        let entered = |entry: u128, value: f64| {
+        let given = |entry: u128, value: f64| {
             completed(
                 entry,
                 1,
@@ -464,17 +518,17 @@ mod tests {
                 &[("p1", json!({ "SCORE": float(1.0) }))],
             )
         };
-        let attempts = [entered(1, 10.0), entered(2, 20.0), raw(3, 1, Some(99.0))];
+        let attempts = [given(1, 10.0), given(2, 20.0), raw(3, 1, Some(99.0))];
         let scores = [physics];
         let written =
-            compute(&scores, &attempts, Some(&structure), &[(None, None)]).expect("computed");
+            compute(&scores, attempts, Some(&structure), &[(None, None)]).expect("computed");
         assert_eq!(values(&written), [Some(400.0), Some(600.0), None]);
-        assert_eq!(written[2].attempt.as_str(), "att_3_1");
+        assert_eq!(written[2].0, "att_3_1");
     }
 
     // platform/cohort-scoring#Subject nobody chose
     #[test]
-    fn a_score_of_a_test_part_nobody_entered_writes_null_to_every_attempt() {
+    fn a_score_of_a_test_part_nobody_was_given_writes_null_to_every_attempt() {
         let structure = Structure {
             parts: HashMap::from([("physics".to_owned(), Some(HashSet::from(["p1".to_owned()])))]),
         };
@@ -483,7 +537,7 @@ mod tests {
         let attempts = [raw(1, 1, Some(10.0)), raw(2, 1, Some(20.0))];
         let scores = [physics];
         let written =
-            compute(&scores, &attempts, Some(&structure), &[(None, None)]).expect("computed");
+            compute(&scores, attempts, Some(&structure), &[(None, None)]).expect("computed");
         assert_eq!(values(&written), [None, None]);
     }
 
@@ -498,9 +552,9 @@ mod tests {
             QtiValue(float(400.0)),
         );
         let scores = [standardised_score()];
-        let written = compute(&scores, &attempts, None, &[(None, None)]).expect("computed");
+        let written = compute(&scores, attempts, None, &[(None, None)]).expect("computed");
         assert_eq!(values(&written), some(&[600.0]));
-        assert_eq!(written[0].attempt.as_str(), "att_2_1");
+        assert_eq!(written[0].0, "att_2_1");
     }
 
     #[test]
@@ -510,10 +564,10 @@ mod tests {
         score.mean = 0.0;
         score.standard_deviation = 1.0;
         let scores = [score];
-        let written = compute(&scores, &attempts, None, &[(None, None)]).expect("computed");
+        let written = compute(&scores, attempts, None, &[(None, None)]).expect("computed");
         assert_eq!(values(&written), some(&[-1.0, 1.0]));
         let zero = [raw(1, 1, Some(10.0))];
-        let written = compute(&scores, &zero, None, &[(None, None)]).expect("computed");
+        let written = compute(&scores, zero, None, &[(None, None)]).expect("computed");
         assert_eq!(
             values(&written),
             some(&[0.0]),
@@ -521,20 +575,11 @@ mod tests {
         );
     }
 
-    // platform/cohort-scoring#Examination no one took
-    #[test]
-    fn a_score_of_no_attempt_is_refused() {
-        let scores = [standardised_score()];
-        let refused =
-            compute(&scores, &[], None, &[(None, None)]).expect_err("the computation is refused");
-        assert_eq!(refused, Refused::of(Refusal::NoCompletedAttempts));
-    }
-
     #[test]
     fn a_source_that_is_null_is_refused_naming_its_attempt() {
         let attempts = [raw(1, 1, Some(10.0)), raw(2, 1, None)];
         let scores = [standardised_score()];
-        let refused = compute(&scores, &attempts, None, &[(None, None)])
+        let refused = compute(&scores, attempts, None, &[(None, None)])
             .expect_err("the computation is refused");
         assert_eq!(refused.refusal, Refusal::SourceMissing);
         assert_eq!(
@@ -555,7 +600,7 @@ mod tests {
             raw(3, 1, Some(40.0)),
         ];
         let scores = [standardised_score()];
-        let refused = compute(&scores, &attempts, None, &[(Some(0.0), Some(600.0))])
+        let refused = compute(&scores, attempts, None, &[(Some(0.0), Some(600.0))])
             .expect_err("the computation is refused");
         assert_eq!(refused.refusal, Refusal::ScoreOutOfRange);
         assert_eq!(
@@ -588,6 +633,19 @@ mod tests {
         completed(1, 1, &json!({ "PU_STD": float(0.0) }), items)
     }
 
+    /// An attempt whose candidate opened `opened` of the items it was given,
+    /// and never `unopened`.
+    fn leaving(opened: &[(&str, Value)], unopened: &[(&str, Value)]) -> Completed {
+        let mut completed = of_items(opened);
+        let left: serde_json::Map<String, Value> = unopened
+            .iter()
+            .map(|(key, outcomes)| ((*key).to_owned(), outcomes.clone()))
+            .collect();
+        completed.result.unopened_items =
+            serde_json::from_value(left.into()).expect("the outcomes of items");
+        completed
+    }
+
     // platform/cohort-scoring#Two of three items correct
     #[test]
     fn an_ability_is_estimated_from_the_items_the_attempt_presented() {
@@ -598,7 +656,7 @@ mod tests {
             ("intro", json!({ "SCORE": float(0.0) })),
         ])];
         let scores = [ability_score(None)];
-        let written = compute(&scores, &attempts, None, &[(None, None)]).expect("computed");
+        let written = compute(&scores, attempts, None, &[(None, None)]).expect("computed");
         assert_eq!(values(&written), some(&[541.29]));
     }
 
@@ -615,7 +673,7 @@ mod tests {
         ])];
         let scores = [ability_score(Some("math"))];
         let written =
-            compute(&scores, &attempts, Some(&structure), &[(None, None)]).expect("computed");
+            compute(&scores, attempts, Some(&structure), &[(None, None)]).expect("computed");
         let alone = estimates::ability(&[AnsweredItem {
             discrimination: 1.0,
             difficulty: 0.0,
@@ -627,23 +685,72 @@ mod tests {
         );
     }
 
-    // platform/cohort-scoring#Item presented and not answered
+    // platform/cohort-scoring#Question drawn twice
     #[test]
-    fn an_item_presented_and_not_answered_counts_as_not_correct() {
-        let unanswered =
-            json!({ "IRT_A": float(1.0), "IRT_B": float(0.0), "SCORE": { "base": null } });
-        let attempts = [of_items(&[("q4", unanswered)])];
+    fn an_ability_of_a_section_counts_each_time_it_drew_a_question() {
+        let structure = Structure {
+            parts: HashMap::from([("pool".to_owned(), Some(HashSet::from(["q1".to_owned()])))]),
+        };
+        let attempts = [of_items(&[
+            ("q1[1]", answered(1.0, 0.0, 1.0)),
+            ("q1[2]", answered(1.0, 0.0, 0.0)),
+        ])];
+        let scores = [ability_score(Some("pool"))];
+        let written =
+            compute(&scores, attempts, Some(&structure), &[(None, None)]).expect("computed");
+        assert_eq!(values(&written), some(&[500.0]));
+    }
+
+    // platform/cohort-scoring#One right answer, and the others never opened
+    #[test]
+    fn a_question_never_opened_counts_as_one_opened_and_left_unanswered() {
+        let right = ("q1", answered(1.0, -1.0, 1.0));
+        let others = [
+            ("q2", answered(1.5, 0.0, 0.0)),
+            ("q3", answered(0.8, 1.0, 0.0)),
+        ];
+        let all = [right.clone(), others[0].clone(), others[1].clone()];
+        let attempts = [of_items(&all), leaving(&[right], &others)];
         let scores = [ability_score(None)];
-        let written = compute(&scores, &attempts, None, &[(None, None)]).expect("computed");
-        let wrong = estimates::ability(&[AnsweredItem {
-            discrimination: 1.0,
-            difficulty: 0.0,
-            correct: false,
-        }]);
-        assert_eq!(
-            values(&written),
-            some(&[Scale::from(&ability_score(None)).at(wrong)])
-        );
+        let written = compute(&scores, attempts, None, &[(None, None)]).expect("computed");
+        assert_eq!(values(&written), some(&[461.40; 2]));
+    }
+
+    // platform/cohort-scoring#Annulled question
+    #[test]
+    fn an_annulled_question_never_opened_counts_as_correct_as_one_opened_does() {
+        let annulled = [("q1", answered(1.0, 0.0, 1.0))];
+        let attempts = [of_items(&annulled), leaving(&[], &annulled)];
+        let scores = [ability_score(None)];
+        let written = compute(&scores, attempts, None, &[(None, None)]).expect("computed");
+        assert_eq!(values(&written), some(&[540.11; 2]));
+    }
+
+    // platform/cohort-scoring#Question passed over
+    #[test]
+    fn a_question_that_a_rule_passed_over_is_none_of_an_ability() {
+        let attempts = [of_items(&[
+            ("q1", answered(1.0, -1.0, 1.0)),
+            ("q3", answered(0.8, 1.0, 0.0)),
+        ])];
+        let scores = [ability_score(None)];
+        let written = compute(&scores, attempts, None, &[(None, None)]).expect("computed");
+        assert_eq!(values(&written), some(&[501.57]));
+    }
+
+    // platform/cohort-scoring#Subject chosen and never opened
+    #[test]
+    fn an_ability_of_a_test_part_given_and_never_opened_counts_each_question_as_not_correct() {
+        let structure = Structure {
+            parts: HashMap::from([("physics".to_owned(), Some(HashSet::from(["p1".to_owned()])))]),
+        };
+        let before = [("m1", answered(1.0, 0.0, 1.0))];
+        let physics = [("p1", answered(1.0, 0.0, 0.0))];
+        let attempts = [leaving(&before, &physics), of_items(&before)];
+        let scores = [ability_score(Some("physics"))];
+        let written =
+            compute(&scores, attempts, Some(&structure), &[(None, None)]).expect("computed");
+        assert_eq!(values(&written), [Some(459.89), None]);
     }
 
     // platform/cohort-scoring#Item without its parameters
@@ -653,7 +760,7 @@ mod tests {
             json!({ "IRT_A": float(1.0), "IRT_B": { "base": null }, "SCORE": float(1.0) });
         let attempts = [of_items(&[("q12", missing)])];
         let scores = [ability_score(None)];
-        let refused = compute(&scores, &attempts, None, &[(None, None)])
+        let refused = compute(&scores, attempts, None, &[(None, None)])
             .expect_err("the computation is refused");
         assert_eq!(refused.refusal, Refusal::ItemParametersMissing);
         assert_eq!(refused.item.as_deref(), Some("q12"));

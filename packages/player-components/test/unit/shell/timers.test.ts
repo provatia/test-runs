@@ -1,9 +1,12 @@
+import { layoutFindings } from "@provatia/browser-testing/layout";
 import type { RemainingTime } from "@provatia/kernel-client";
-import { expect, test } from "vitest";
+import "@provatia/tokens/tokens.css";
+import { expect, onTestFinished, test } from "vitest";
 
 import { type ProvatiaTimers } from "../../../src/index.ts";
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
-import { placeInPage } from "../../placed-item.ts";
+import { linesOf, placeInPage } from "../../placed-item.ts";
+import { resizeViewport } from "../../viewport.ts";
 
 /** The time left in the test. */
 function ofTest(seconds: number): RemainingTime {
@@ -44,12 +47,52 @@ function highlighted(element: ProvatiaTimers): string[] {
   );
 }
 
+/** player/design-system#Word wider than the screen */
+test("beside what is saved, on a phone with text at 200%, a section's title breaks where it must, and no other word does", async () => {
+  await resizeViewport(320, 640);
+  const { style } = document.documentElement;
+  onTestFinished(() => {
+    style.fontSize = "";
+  });
+  style.fontSize = "200%";
+  // As the bar of the player holds them.
+  const bar = document.createElement("div");
+  bar.setAttribute(
+    "style",
+    "display: flex; justify-content: space-between; gap: 16px; width: 280px",
+  );
+  const saved = document.createElement("provatia-save-indicator");
+  saved.locale = INDONESIAN;
+  saved.state = "saved";
+  const timers = await placed([
+    { ...ofWarmUp(600), title: "Mempertanggungjawabkan pilihan" },
+  ]);
+  bar.append(saved, timers);
+  placeInPage(bar);
+  await saved.updateComplete;
+  expect(layoutFindings()).toEqual([]);
+  expect(linesOf(saved, "Tersimpan")).toBe(1);
+  expect(linesOf(timers, "10:00")).toBe(1);
+});
+
 /**
  * player/shell#Remaining time shown
  * player/shell#Timer named by its unit's title
  */
 test("the time left in a section stands beside its title", async () => {
   expect(shown(await placed([ofWarmUp(600)]))).toBe("Warm-up 10:00");
+});
+
+test("the time left at a question stands beside its number, or its title where it stands for none", async () => {
+  const element = await placed([
+    { unit: "item", identifier: "I36", title: "Answer: Mars", seconds: 45 },
+  ]);
+  element.place = { first: 36, last: 36 };
+  await element.updateComplete;
+  expect(shown(element)).toBe("Question 36 00:45");
+  element.place = "Petunjuk";
+  await element.updateComplete;
+  expect(shown(element)).toBe("Petunjuk 00:45");
 });
 
 test("the time left in the test stands alone, in minutes and seconds, from an hour on in hours too, rounded up to the second", async () => {

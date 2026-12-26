@@ -76,6 +76,10 @@ The library SHALL enforce the navigation mode of each test part: in `linear` mod
 - **WHEN** a candidate in a linear test part requests an item earlier than the current one
 - **THEN** the library rejects the request and the position is unchanged
 
+#### Scenario: Passing over an item in a linear part
+- **WHEN** a candidate at the first of the items `i1`, `i2`, and `i3` of a linear test part requests `i3`
+- **THEN** the library rejects the request and the position is unchanged
+
 #### Scenario: Returning in a nonlinear part
 - **WHEN** a candidate at the third item `i3` of a nonlinear test part requests the first item `i1`
 - **THEN** the library accepts the move and the position is `i1`
@@ -92,11 +96,15 @@ At every position the library SHALL report the moves available to the candidate:
 - **THEN** the library reports a next item, a previous item, `i1`, `i2`, and `i3` as items to move to directly, and that the test may be ended
 
 ### Requirement: Submission modes
-The library SHALL enforce the submission mode of each test part: in `individual` mode an item's responses are processed when that item is submitted; in `simultaneous` mode all responses in the part are processed when the part ends and each item allows exactly one attempt at it.
+The library SHALL enforce the submission mode of each test part: in `individual` mode an item's responses are processed when that item is submitted; in `simultaneous` mode no item is submitted on its own, all responses in the part are processed when the part ends, and each item allows exactly one attempt at it.
 
 #### Scenario: Simultaneous submission
 - **WHEN** a candidate answers items in a simultaneous test part
 - **THEN** no item outcomes are computed until the part ends, and all are computed when it ends
+
+#### Scenario: Submission of one item in a simultaneous part
+- **WHEN** a candidate submits an item they have answered in a simultaneous test part
+- **THEN** the library rejects it, and the item's attempt stays open
 
 #### Scenario: Second attempt at an item in a simultaneous part
 - **WHEN** a candidate tries to begin a second attempt at an item in a simultaneous test part
@@ -224,11 +232,15 @@ The library SHALL pass over a branch rule whose target the session does not pres
 - **THEN** the session moves on as it would were the rule absent
 
 ### Requirement: Adaptive sections
-For a section declared with adaptive selection, the library SHALL present only the items a CAT engine selects. It SHALL ask its caller for the first stage when the section is entered and for the next when a stage is exhausted, supplying the item results to report; SHALL merge the outcome variables the engine returns with a stage; and SHALL end the section when the engine returns no further items. Pre-conditions and branch rules on its items SHALL be ignored.
+In a section with adaptive selection the library SHALL present only the items a CAT engine selects. It SHALL ask its caller for the first stage when the section is entered and for the next when a stage is exhausted, supplying the item results to report; SHALL merge the outcome variables returned with a stage; and SHALL end the section when the engine returns no further items. While awaiting a stage it SHALL accept no candidate input. Pre-conditions and branch rules on its items SHALL be ignored.
 
 #### Scenario: Stage of two items
 - **WHEN** an adaptive section is entered and the caller supplies a stage of two item identifiers
 - **THEN** the session presents those two items in the order given
+
+#### Scenario: Move while a stage is awaited
+- **WHEN** a candidate who has answered both items of a stage requests the next item again before the next stage arrives
+- **THEN** the library rejects the request, and the session still awaits the stage
 
 #### Scenario: Adaptive section document of another identifier
 - **WHEN** a test part holds an ordinary section, an adaptive section, and a reference `R` to a section document whose section is the adaptive section `A2`, and the first item's branch rule targets `R` or `A2`
@@ -320,12 +332,16 @@ When a session requests a stage of an adaptive section, the library SHALL supply
 - **WHEN** a stage has set `EXPOSURE` for an item that does not declare it, and the item is answered
 - **THEN** the result of the item in the next request holds `EXPOSURE` with its value
 
-### Requirement: Item results in a part that submits simultaneously
-In a test part with `simultaneous` submission, the results a stage request carries SHALL hold the outcomes response processing gives each item's responses so far, and the attempt at the item SHALL stay open until the part ends (CAT 1.0 implementation guide, section 2.4).
+### Requirement: Item results before a submission
+The results a stage request carries SHALL hold, for an item answered and not submitted, as in a test part with `simultaneous` submission or one navigated in nonlinear mode, the outcomes response processing gives its responses so far, with the status `final` (CAT 1.0 implementation guide, section 2.4). The attempt at the item SHALL stay open until the candidate submits it or the part ends, and a later request SHALL report a response changed since.
 
 #### Scenario: Results of a part that submits simultaneously
 - **WHEN** a candidate in a linear part with simultaneous submission answers the only item of a stage correctly and moves on
 - **THEN** the request for the next stage carries the item's result with the status `final` and a `SCORE` of 1, and the item's session is not closed until the part ends
+
+#### Scenario: Results of an item left open in nonlinear mode
+- **WHEN** a candidate in a nonlinear part with individual submission answers the only item of a stage, worth 1 point, correctly and moves on without submitting it, and once the next stage has arrived goes back, changes the answer to a wrong one, and moves on again
+- **THEN** the first request reports the item with the status `final` and its point, and the second with none
 
 ### Requirement: Cutting an adaptive section short
 The library SHALL end an adaptive section that is awaiting a stage when its caller reports that no stage will come, keeping the items already presented and continuing with whatever follows the section.
@@ -353,7 +369,7 @@ The library SHALL accept a response that arrives after the maximum time of its t
 - **THEN** the library rejects the response and the session is unchanged
 
 ### Requirement: End of a timed unit that allows late submission
-A timed unit whose time limits set `allow-late-submission` to true SHALL stay open when its maximum elapses, and SHALL end with the first submission accepted after it, or, in a linear test part with individual submission, with the first move on from an item already submitted.
+A timed unit whose time limits set `allow-late-submission` to true SHALL stay open when its maximum elapses, and SHALL end with the first submission accepted after it, or, in a linear test part with individual submission, with the first move on from an item already submitted. Where that ends a unit and another that holds it, the session SHALL go on after the outer one, and pass by what the outer one still held.
 
 #### Scenario: Late submission allowed
 - **WHEN** a response and its submission arrive after an item's maximum time and `allow-late-submission` is true
@@ -363,8 +379,12 @@ A timed unit whose time limits set `allow-late-submission` to true SHALL stay op
 - **WHEN** a candidate submits the first item of a linear section within the section's maximum time, and requests the next item after it has elapsed, `allow-late-submission` being true
 - **THEN** the section ends, and the session moves to the first item after it
 
+#### Scenario: Late submission after a section and its part have run out
+- **WHEN** a candidate submits the only item of a section after 90 seconds, the section's maximum of 30 seconds and its test part's of 60 having elapsed, both with `allow-late-submission` true, and an adaptive section stands next in the part
+- **THEN** the session asks for no stage and is at the first item of the next test part, whose section with a maximum of 35 seconds ends 35 seconds later
+
 ### Requirement: Minimum time limits
-The library SHALL enforce the minimum time limits declared on the test and its test parts, and those declared on a section or an item reference only in a test part whose navigation mode is `linear`, rejecting a move out of a timed unit before its minimum time has passed. That of an item reference SHALL count from the beginning of the item's first attempt for as long as the candidate is at the item, also once its item session has closed, as entry INT-036 of the interpretation record reads it.
+The library SHALL enforce the minimum time limits declared on the test and its test parts, and those declared on a section or an item reference only in a test part whose navigation mode is `linear`, rejecting a move until the minimum time of each timed unit it leaves has passed, and stating the wait. That of an item reference SHALL count from the beginning of the item's first attempt for as long as the candidate is at the item, also once its item session has closed (interpretation INT-036).
 
 #### Scenario: Minimum time not reached
 - **WHEN** a candidate in a linear part requests the next item before the current item's minimum time has passed
@@ -377,6 +397,10 @@ The library SHALL enforce the minimum time limits declared on the test and its t
 #### Scenario: Minimum time in a nonlinear part
 - **WHEN** a candidate in a nonlinear part requests the next item 10 seconds into an item whose minimum time is 60 seconds
 - **THEN** the library accepts the move
+
+#### Scenario: Several minimum times hold a move
+- **WHEN** a candidate in a linear part requests the next item 10 seconds into the last item of a section, where the minimum time of the item is 20 seconds and that of the section 60 seconds
+- **THEN** the library rejects the move, and states that 50 seconds remain
 
 ### Requirement: Additional testing time
 The library SHALL adjust every maximum time limit of a session by the additional testing time supplied when it is created: a multiplier, a fixed number of additional minutes, or unlimited time.
@@ -394,7 +418,7 @@ The library SHALL adjust every maximum time limit of a session by the additional
 - **THEN** no maximum time limit ends any timed unit of that session
 
 ### Requirement: Time granted during a session
-The library SHALL extend the maximum time of a timed unit of a session in progress by an amount supplied by its caller, and SHALL reject a grant to a test part, a section, or an item reference that has ended, that the candidate has left and cannot return to, or that the session does not present.
+The library SHALL extend the maximum time of a timed unit of a session in progress by an amount supplied by its caller, and SHALL reject a grant to a test part, a section, or an item reference that has ended, that the candidate has left and cannot return to, or that the session does not present, and to a unit that no maximum time holds. Where the test bears the identifier of one of these, time granted to it, as time added to it at the start, SHALL extend both.
 
 #### Scenario: Ten minutes added to a section
 - **WHEN** 10 minutes are granted to the current section with 5 minutes remaining
@@ -404,12 +428,16 @@ The library SHALL extend the maximum time of a timed unit of a session in progre
 - **WHEN** 10 minutes are granted to a section whose maximum time ended it, and then to one of a linear part that the candidate has moved past
 - **THEN** the library rejects both grants, and the session is unchanged
 
+#### Scenario: Time for a test and a section of one identifier
+- **WHEN** a session of a test with a maximum of 600 seconds, whose section with one of 60 bears its identifier, is created with 30 seconds added to that identifier and is then granted 10 seconds there
+- **THEN** 640 seconds remain in the test and 100 in the section
+
 ### Requirement: Suspension
 The library SHALL suspend and resume a test session on request, including one that awaits a stage of an adaptive section. A suspended session SHALL accept no candidate input. A session suspended while it awaits a stage SHALL await it again when resumed; a stage supplied while it is suspended SHALL be taken, and the session SHALL present the stage's first item, or move past the section that a stage of no items ends, when resumed.
 
 #### Scenario: Input while suspended
-- **WHEN** a response is submitted to a suspended session
-- **THEN** the library rejects it and the session is unchanged
+- **WHEN** a candidate responds, submits the item, requests the next one, or ends the test in a suspended session
+- **THEN** the library rejects each and the session is unchanged
 
 #### Scenario: Suspended while awaiting a stage
 - **WHEN** a session that awaits a stage of an adaptive section is suspended and resumed before the stage arrives
@@ -524,11 +552,15 @@ The library SHALL print, after the content of a rubric block of a test, a test p
 - **THEN** the rubric block shows its content alone, and once the essay is scored the outcome after it
 
 ### Requirement: Test completion
-The library SHALL end a test session when its last test part ends, when the candidate ends it, when a branch rule exits the test, when its caller terminates it, or when the test's maximum time elapses, except as "End of a timed unit that allows late submission" states. On ending, the library SHALL close every item session, process the responses that have not been processed, and run outcome processing.
+The library SHALL end a test session when its last test part ends, when the candidate ends it, when a branch rule exits the test, when its caller terminates it, or when the test's maximum time elapses, except as "End of a timed unit that allows late submission" states. On ending, the library SHALL close every item session, process the responses that have not been processed, and run outcome processing. An ended session SHALL accept no candidate input.
 
 #### Scenario: Test ended early by the candidate
 - **WHEN** a candidate ends a test with unanswered items
 - **THEN** every item session is closed, unanswered items are processed with no response, and the test outcomes are computed
+
+#### Scenario: Move after the end of the test
+- **WHEN** a candidate who has ended a test requests its first item
+- **THEN** the library rejects the request, and the session has no position
 
 #### Scenario: Test terminated by the caller
 - **WHEN** the caller terminates a session at the second of three items, with a response held for the second
@@ -552,6 +584,29 @@ The library SHALL accept, into an ended test session, values for externally scor
 #### Scenario: Re-evaluated item
 - **WHEN** an item's outcomes are replaced by those of a re-evaluation
 - **THEN** the test outcomes are recomputed and the list of presented items is unchanged
+
+### Requirement: Annulled item
+Each instance of an annulled item that the candidate was given, opened or not, SHALL have the `normal-maximum` of each numeric outcome that its response processing sets, whatever was answered, and the default of any other, and SHALL count as right. One that a pre-condition or a branch rule passed over SHALL be scored as if the item were not annulled. An item with an externally scored outcome, or whose response processing sets a number without a `normal-maximum`, or none, SHALL NOT be annulled.
+
+#### Scenario: Item annulled for each candidate it was given to
+- **WHEN** an item worth 5 points is annulled in a test that sums its items' scores and counts those right, and one candidate answered it right, one wrong, one left it empty, and one ended the test before it
+- **THEN** each has its 5 points, and it counts as right for each
+
+#### Scenario: Annulled item that declares its difficulty
+- **WHEN** that item also declares a `DIFFICULTY` of 0.5 with a `normal-maximum` of 3, which no rule sets
+- **THEN** its `DIFFICULTY` is 0.5 for each candidate still
+
+#### Scenario: Annulled item on another route
+- **WHEN** a pre-condition passed over the item that is annulled
+- **THEN** the candidate has no point of it, and it does not count as right for them
+
+#### Scenario: Annulled item whose processing stopped
+- **WHEN** an item worth 5 points is annulled for a candidate who answered it after its template processing stopped (`specs/qti/item-processing` "Stopped processing is said"), and a version whose template processing stops too then takes the place of the annulment
+- **THEN** the annulment gives the candidate 5 points and names no processing that stopped, and the version names template processing again
+
+#### Scenario: Item that names no greatest score
+- **WHEN** an item whose response processing sets a `SCORE` without a `normal-maximum`, one whose `SCORE` a person gives, and one that sets no number are to be annulled
+- **THEN** each is refused, the first two naming `SCORE`
 
 ### Requirement: Outcomes of a re-evaluated item
 Outcome processing SHALL read of a re-evaluated item what the version it was re-evaluated against declares: its correct responses, default values, and normal bounds. The library SHALL reject a version that lacks an outcome variable of the item delivered, or declares one with another cardinality or base type, and one that the test cannot run with, as where a rule of the test reads a template variable the version does not declare.

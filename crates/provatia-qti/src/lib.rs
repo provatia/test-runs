@@ -39,9 +39,9 @@ pub use catalog::{
 pub use content::interaction::InteractionKind;
 pub use content_inspection::{
     AdaptiveSection, AssetHref, AssetKind, CatalogCard, ContextVariable, Description, DocumentKind,
-    Feature, MisfitRule, Outcome, PartStructure, SectionStructure, SectionsDescription,
-    TestStructure, TimeLimitsDescription, UnmatchedKey, UsedInteraction, VendorExtension,
-    VendorExtensionKind, rewrite_file_references, visit_asset_references,
+    Feature, Outcome, PartStructure, SectionStructure, SectionsDescription, TestStructure,
+    TimeLimitsDescription, UnmatchedKey, UsedInteraction, VendorExtension, VendorExtensionKind,
+    rewrite_file_references, visit_asset_references,
 };
 pub use diagnostics::{
     Diagnostic, DocumentError, Location, MAX_DIAGNOSTICS_REPORTED, MAX_QUOTED_BYTES, Position,

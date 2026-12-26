@@ -18,7 +18,7 @@ The player SHALL offer only the moves the kernel reports as available, and, in a
 - **THEN** the player first stays and tells them to answer the question, and then shows the next item
 
 ### Requirement: Time follows the kernel
-The player SHALL show the time left in the attempt as the attempt controller exposes it: that of the test or that until the delivery's end, whichever is less, as it ends the attempt; and, beside the title of its unit, that of each test part, section, and item whose time ends before what holds it. It SHALL let the candidate hide the time and show it again, show it itself once the delivery's warning minutes are left, and show the position the kernel moves the attempt to when a limit elapses.
+The player SHALL show the time left as the attempt controller exposes it: that of the test or that until the delivery's end, whichever is less, as it ends the attempt; and, beside its title or number, that of each test part, section, and question that ends before what holds it. It SHALL let the candidate hide it and show it again, show it itself once the delivery's warning minutes are left, and, when a limit elapses, show the position the kernel moves the attempt to and tell whose time is up.
 
 #### Scenario: Remaining time shown
 - **WHEN** the kernel reports 600 seconds remaining in the current section
@@ -39,6 +39,10 @@ The player SHALL show the time left in the attempt as the attempt controller exp
 #### Scenario: Elapsed section time
 - **WHEN** the time limit of the current section elapses
 - **THEN** the player shows the position the kernel moved the attempt to, with the focus on it where what had the focus is gone, and tells the candidate that the section's time ended
+
+#### Scenario: Question closed by the end of a time
+- **WHEN** the time limit of a section elapses in a nonlinear test part, where the kernel leaves the candidate at its question and closes it
+- **THEN** the player tells the candidate that the section's time is up while that question is on screen, and again when they return to it
 
 #### Scenario: Time until the delivery's end shown
 - **WHEN** the attempt controller exposes 1,200 seconds until the delivery's end and 2,400 seconds remaining in the test
@@ -393,6 +397,13 @@ Where the kernel says that an item stands for several questions (`specs/kernel/c
 - **WHEN** that candidate asks for the end
 - **THEN** the page before the end says that 27 questions are not answered, and lists the questions 11 to 20 with 3 of 10 answered
 
+### Requirement: Titles kept from the candidate
+The title of a question and that of a passage SHALL reach the candidate nowhere, neither on the page nor in its accessibility tree, since staff give them for themselves, and one may tell the answer. The player SHALL name a question by its number, and the region of its passages in the words of the locale.
+
+#### Scenario: Title that tells the answer
+- **WHEN** question 1 is titled "Answer: Phobos" and its passage "Text on Phobos", and a candidate opens it with 5 seconds left for it, opens the list, lets the time run out, and ends and reviews the attempt
+- **THEN** the player says "1 minute left for question 1." and then that the time for question 1 is up, and neither title is in the page or its accessibility tree at any time
+
 ### Requirement: Item of no question
 Where the kernel says that an item stands for no question (`specs/kernel/candidate-session` "Items that stand for no question"), the player SHALL name it by its title wherever it names a question by its number, SHALL count it nowhere, and SHALL say of it neither that it is answered nor that it is not.
 
@@ -405,11 +416,15 @@ Where the kernel says that an item stands for no question (`specs/kernel/candida
 - **THEN** the page before the end does not say that a question is not answered
 
 ### Requirement: What is answered
-What is answered SHALL be what the kernel reports, with the candidate's answer to the question on screen. A default value that the author gave a response is no answer until the candidate chooses it.
+What is answered SHALL be what the kernel reports, with the candidate's answer to the question on screen, unless the kernel refused it. A default value that the author gave a response is no answer until the candidate chooses it.
 
 #### Scenario: List after a reload
 - **WHEN** a candidate has answered the first of three questions, goes on to the second, and opens the attempt again on another device
 - **THEN** the list says that the first question is answered and that the others are not
+
+#### Scenario: Answer the kernel refuses
+- **WHEN** a candidate answers a question of a linear test part, the kernel refuses the answer, and the candidate asks for the next question
+- **THEN** the player shows that the question is not answered
 
 ### Requirement: Recording played is no answer
 What the player tells is answered SHALL leave out the plays of a recording in an item that holds an interaction of another kind, as the kernel does (`specs/kernel/candidate-session` "Recording played is no answer"), so that a question whose recording was played and whose option was not chosen is passed over only as "Question about to be passed over" states.
@@ -622,6 +637,10 @@ The player SHALL let the candidate highlight a passage of the text of an item or
 - **WHEN** a candidate, with the keyboard alone, highlights "two moons" in the paragraph "Mars has two moons" of an item
 - **THEN** "two moons" is shown highlighted, and a screen reader reads it as highlighted
 
+#### Scenario: Highlight in a language that only a school knows
+- **WHEN** a candidate, with the keyboard alone, highlights a word of an item whose language is `x-school`
+- **THEN** the word is shown highlighted
+
 #### Scenario: Highlight in a stimulus shared by two items
 - **WHEN** a candidate highlights "Phobos" in the stimulus `passage-1` beside `item-1`, and moves to `item-2`, which references `passage-1`
 - **THEN** "Phobos" is shown highlighted beside `item-2`
@@ -696,6 +715,21 @@ Where the kernel refuses a move from the question on screen for a minimum time, 
 - **WHEN** a candidate who has answered a question that is held while its recording plays asks for the next, and the kernel refuses with `minimum_time_not_elapsed`, stating 45 seconds
 - **THEN** the player still shows the question, says, visibly and to assistive technology, that the candidate can go on in 45 seconds, and does not say to answer it
 
+### Requirement: Minimum time that has passed
+Once a minimum time of which the player told the candidate has passed, the player SHALL say in the same place, and once to assistive technology, that what they asked for is allowed now, and SHALL NOT say so before the kernel allows it. While the attempt is suspended, the time stands still.
+
+#### Scenario: Move allowed once the minimum time has passed
+- **WHEN** a candidate whom the player told that they can go on in 45 seconds stays at the question for as long
+- **THEN** the player says that they can go on now, and the next question opens as they ask for it
+
+#### Scenario: End and next part allowed once the minimum time has passed
+- **WHEN** the end of the test, or the next part, is held back for 45 seconds, and these pass
+- **THEN** the page before the end says that the test can be ended now, or that the next part can be opened now
+
+#### Scenario: Attempt suspended while a minimum time holds
+- **WHEN** a supervisor suspends the attempt 40 seconds after the player told of 45, and resumes it a minute later
+- **THEN** the player says that the candidate can go on only once these 45 seconds have passed since then
+
 ### Requirement: Answer final once chosen
 Where the kernel says that a question's answer is final once chosen (`specs/kernel/candidate-session` "Answer final once chosen"), the player SHALL say so at the question, and SHALL give an option the candidate chooses only once they confirm it by a control beside the options that names it, as WCAG 2.2 success criterion 3.3.4 asks of a response that cannot be changed. The confirmation SHALL be offered only while the attempt takes answers.
 
@@ -761,6 +795,17 @@ The save state and the times above the question, and the notices and the moves b
 #### Scenario: Room at its limit
 - **WHEN** the two bars are 400 pixels high together on a screen 800 pixels high, and then 799
 - **THEN** on the first both stay in place, and on the second the notices and the moves stand after the question
+
+### Requirement: Question read by pages
+What the bars in place cover SHALL count as out of sight to the browser (`scroll-padding`, CSS Scroll Snap 1), beside what the host page states for itself, for as long as the player is shown, so that Page Down and Page Up pass no line unread.
+
+#### Scenario: Page Down where the bars take half of the screen
+- **WHEN** a candidate reads a question longer than the screen with Page Down, and the two bars take half of the screen
+- **THEN** a press goes on by no more than the half that shows the question
+
+#### Scenario: Host page with a bar of its own
+- **WHEN** a host page keeps 80 pixels at its top clear for a bar of its own, shows the player, and removes it
+- **THEN** the 80 pixels and the height of the player's bar are kept clear while the player is shown, and the 80 pixels after it
 
 ### Requirement: Tools that can act
 The player SHALL offer "Highlight" and the supports of a question only while it shows one, and on the page before the end only the colours, which change that page too.

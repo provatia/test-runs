@@ -382,8 +382,11 @@ async fn killed_while_launching() -> Launching {
     let mut launching = Launching::new().await;
     let answer = launching.proxy.hold_answer("/attempts");
     let url = launching.tool.platform.launch_url(&launch_of("learner-1"));
-    let launch = tokio::spawn(async move { Browser::new().open(url).await.is_ok() });
-    answer.arrived().await;
+    let mut launch = tokio::spawn(async move { Browser::new().open(url).await });
+    tokio::select! {
+        () = answer.arrived() => {}
+        page = &mut launch => panic!("the launch started no attempt: {page:?}"),
+    }
     launching.tool.kill();
     launch.abort();
     let recorded: i64 = sqlx::query_scalar("SELECT count(*) FROM attempts")

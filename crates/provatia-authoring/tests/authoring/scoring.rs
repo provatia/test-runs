@@ -215,6 +215,7 @@ fn statements_are_scored_together_or_each() {
 }
 
 /// platform/questions#Number as Indonesian writes it
+/// platform/questions#Whole number of thousands of millions
 /// platform/questions#Typed text
 #[test]
 fn a_typed_answer_is_scored_by_its_letters_or_its_value() {
@@ -280,6 +281,13 @@ fn a_typed_answer_is_scored_by_its_letters_or_its_value() {
             (VariableValue::Null, 0.0),
         ],
     );
+    for accepted in ["3000000000", "-999999999999999"] {
+        let number: i64 = accepted.parse().expect("a whole number");
+        assert_scores(
+            &typed(numbers(&[accepted]), "0"),
+            &[(whole(number), 2.0), (whole(3), 0.0)],
+        );
+    }
     let accepted = typed(numbers(&["42", "43"]), "1");
     assert_scores(
         &accepted,

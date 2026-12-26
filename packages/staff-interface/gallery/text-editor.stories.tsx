@@ -8,7 +8,7 @@ import {
   TextEditor,
   type TextEditorProps,
 } from "../src/screens/item-bank/question/text/text-editor.tsx";
-import { FocusFrame } from "./support.tsx";
+import { DrawingFrame, FocusFrame } from "./support.tsx";
 
 /** The editor in the strings of a screen in English, which holds its text. */
 function Editor(props: TextEditorProps) {
@@ -69,6 +69,18 @@ export const Markup: Story = {
   args: {
     value:
       '<p>Free fall on <em>Mars</em> is 3.7 m/s<sup>2</sup>, and its ice is H<sub>2</sub>O.</p><p>The period is <math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mn>2</mn><mi>π</mi><msqrt><mfrac><mi>l</mi><mi>g</mi></mfrac></msqrt></mrow><annotation encoding="application/x-tex">T=2\\pi\\sqrt{\\frac{l}{g}}</annotation></semantics></math>.</p><ul><li>First</li><li>Second</li></ul><ol><li>One</li><li>Two</li></ol><table><tr><th>Planet</th><th>Moons</th></tr><tr><td>Mars</td><td>2</td></tr></table>',
+  },
+};
+
+/** A picture drawn for a light page, and below the text what it shows. */
+export const Picture: Story = {
+  render: (args) => (
+    <DrawingFrame>
+      <Editor {...args} />
+    </DrawingFrame>
+  ),
+  args: {
+    value: '<p><img src="pendulum.svg" alt="A pendulum held aside"/></p>',
   },
 };
 

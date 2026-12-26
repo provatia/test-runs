@@ -5,6 +5,7 @@
  */
 import { useStableCallback } from "../../../../stable-callback.ts";
 import "./text-editor.css";
+import { directionOf } from "@provatia/player-components/direction";
 import { BOLD, ITALIC, SUBSCRIPT, SUPERSCRIPT } from "@provatia/tokens/icons";
 import type { Node, Slice } from "prosemirror-model";
 import { type Command, EditorState, Selection } from "prosemirror-state";
@@ -36,7 +37,7 @@ import {
 } from "../../../../components/field-parts.tsx";
 import { Icon } from "../../../../components/icon.tsx";
 import { Button, Notice, Popover } from "../../../../components/index.ts";
-import { useStrings } from "../../../../locales/localization.tsx";
+import { useLanguage, useStrings } from "../../../../locales/localization.tsx";
 import { textEditorStrings } from "../../../../locales/part-strings.ts";
 import { Parts } from "../../../../navigation/parts.tsx";
 import { useAddressOf, useStoring } from "../files.tsx";
@@ -57,7 +58,6 @@ import {
   type Writing,
   writingOf,
 } from "./commands.ts";
-import { directionOf } from "./direction.ts";
 import {
   copying,
   LINE_SCHEMA,
@@ -212,6 +212,7 @@ export function TextEditor({
   more,
 }: TextEditorProps): ReactNode {
   const words = textEditorStrings.useStrings();
+  const shown = useLanguage();
   const { more: moreLabel } = useStrings();
   const ids = useFieldIds();
   const labelId = `${ids.control}-label`;
@@ -295,6 +296,7 @@ export function TextEditor({
       markViews: PLACED_WORDS,
       nodeViews: viewsIn(
         words,
+        shown,
         (source) => files.current(source),
         (id) => gapWords.current(id),
       ),
@@ -302,6 +304,8 @@ export function TextEditor({
         passOver(slice, clipboardData),
       handleDrop: (_view, { dataTransfer }, slice) =>
         passOver(slice, dataTransfer),
+      // ProseMirror would keep the key from a menu or a dialog over the text.
+      handleDOMEvents: { keydown: (_view, { key }) => key === "Escape" },
       handleKeyDown: ({ state }, { key }) => {
         const markup = formulaSelected(state);
         if (key !== "Enter" || markup === undefined) {
@@ -338,7 +342,7 @@ export function TextEditor({
       view.destroy();
       editor.current = null;
     };
-  }, [schema, isLine, change, words, follow]);
+  }, [schema, isLine, change, words, shown, follow]);
 
   useLayoutEffect(() => {
     const view = editor.current;

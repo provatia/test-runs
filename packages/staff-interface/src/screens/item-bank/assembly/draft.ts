@@ -61,7 +61,10 @@ export interface DraftSection {
    * a test part begins with it, as one does with the first.
    */
   readonly closesBefore: boolean;
-  /** What the test states of the test part that begins with it. */
+  /**
+   * What the test that is revised states of the test part it is of, which
+   * keeps that while it keeps one of its sections.
+   */
   readonly part?: {
     readonly qtiIdentifier: string;
     /** Its title, where it is another than that of the section. */
@@ -72,7 +75,10 @@ export interface DraftSection {
   readonly timeLimit: string;
   /** The markup of what candidates read with each item, empty for none. */
   readonly instructions: string;
-  /** Its rules, those its test part states for it included. */
+  /**
+   * Its rules, those its test part states for it included. A question set
+   * stands under those of `rulesIn`.
+   */
   readonly rules: Rules;
   /** The least score to pass with, as entered; empty for none. */
   readonly passScore: string;
@@ -85,9 +91,14 @@ export interface DraftSection {
 /** What the score of a test is. */
 export type ScoreScale = Assembly["score_scale"];
 
-/** What candidates read: the total alone, or a score of each of these too. */
+/**
+ * What candidates read: whether they passed alone, the total, or a score of
+ * each of these too.
+ */
 export type ScoresShown =
-  "total" | NonNullable<NonNullable<Assembly["scores_shown"]>["each"]>;
+  | "passed"
+  | "total"
+  | NonNullable<NonNullable<Assembly["scores_shown"]>["each"]>;
 
 /** The assembly. */
 export interface Draft {
@@ -110,9 +121,16 @@ export interface Draft {
   readonly scale: ScoreScale;
   /** The least score to pass with, as entered; empty for none. */
   readonly passScore: string;
-  /** The label by which candidates read whether they passed. */
+  /**
+   * The label by which candidates read whether they passed; empty for their
+   * own language's.
+   */
   readonly passLabel: string;
-  readonly scoresShown: ScoresShown;
+  /**
+   * The scores chosen for candidates to read; `undefined` for a test without
+   * a pass mark that states none, whose total is labelled in their language.
+   */
+  readonly scoresShown: ScoresShown | undefined;
   /** The label by which candidates read the total. */
   readonly totalLabel: string;
   /**
@@ -126,7 +144,6 @@ export interface Draft {
 /** The labels a new test is given until its author enters others. */
 export interface ProposedLabels {
   readonly total: string;
-  readonly passed: string;
   readonly withoutTopic: string;
 }
 
@@ -135,7 +152,7 @@ export interface ProposedLabels {
  * its explanations after it and its score out of 100.
  */
 export function newDraft(
-  { total, passed, withoutTopic }: ProposedLabels,
+  { total, withoutTopic }: ProposedLabels,
   sections: readonly DraftSection[],
 ): Draft {
   return {
@@ -147,7 +164,7 @@ export function newDraft(
     instructions: "",
     scale: "out_of_100",
     passScore: "",
-    passLabel: passed,
+    passLabel: "",
     scoresShown: "total",
     totalLabel: total,
     withoutTopicLabel: withoutTopic,
@@ -174,11 +191,44 @@ export function partsOf(
   return parts;
 }
 
+/** Whether `section` is a question set. */
+function isSet({ questionSet }: DraftSection): boolean {
+  return questionSet !== undefined;
+}
+
+/**
+ * The rules that hold in `section`, one of `sections`: its own, but in a
+ * question set those of the first set of its test part. A set brings none, so
+ * the part states them for all of its sets.
+ */
+export function rulesIn(
+  sections: readonly DraftSection[],
+  section: DraftSection,
+): Rules {
+  const together = isSet(section)
+    ? partsOf(sections).find((part) => part.includes(section))
+    : undefined;
+  return (together?.find(isSet) ?? section).rules;
+}
+
 /** Whether `draft`, or a section of it, has a least score to pass with. */
-export function hasPassScore(draft: Draft): boolean {
+export function hasPassScore(
+  draft: Pick<Draft, "passScore" | "sections">,
+): boolean {
   return [draft, ...draft.sections].some(
     ({ passScore }) => passScore.trim() !== "",
   );
+}
+
+/**
+ * The scores that candidates of `draft` read: the total where nothing is
+ * chosen, or only whether they passed a test that has no pass mark any more.
+ */
+export function scoresShownBy(draft: Draft): ScoresShown {
+  const { scoresShown = "total" } = draft;
+  return scoresShown === "passed" && !hasPassScore(draft)
+    ? "total"
+    : scoresShown;
 }
 
 /**
@@ -251,12 +301,13 @@ export type Change =
       readonly title: string;
     }
   | { readonly kind: "remove section"; readonly section: string }
-  /** Puts back a section that was removed from the place `at`. */
+  /** Puts back a section that was removed from `before`, where it stood. */
   | {
       readonly kind: "return section";
       readonly section: DraftSection;
-      readonly at: number;
+      readonly before: readonly DraftSection[];
     }
+  /** Has the section at `from` and the one beside it at `to` change places. */
   | {
       readonly kind: "move section";
       readonly from: number;
@@ -290,17 +341,6 @@ export type Change =
       readonly item: string;
       readonly settings: Partial<Omit<DraftItem, "key" | "item">>;
     };
-
-/** `entries` with the one at `from` moved to `to`. */
-function moved<Entry>(
-  entries: readonly Entry[],
-  from: number,
-  to: number,
-): readonly Entry[] {
-  const after = [...entries];
-  after.splice(to, 0, ...after.splice(from, 1));
-  return after;
-}
 
 /** The latest version of each of the items `ids`, as a section takes it. */
 function latestOf(ids: readonly string[]): readonly DraftItem[] {
@@ -370,53 +410,65 @@ function withItemMoved(draft: Draft, key: string, to: Place): Draft {
 }
 
 /**
- * `sections` with the one at `from` moved to `to`. The one that was the
- * first is no longer, so that it now closes the one before if that which took
- * its place did.
+ * `sections`, of which the one at `at` and the next have changed places. Where
+ * candidates cannot go back stays between the same places, so that a move the
+ * other way gives back what was.
  */
-function withSectionMoved(
+function withNextMoved(
   sections: readonly DraftSection[],
-  from: number,
-  to: number,
+  at: number,
 ): readonly DraftSection[] {
-  const after = moved(sections, from, to);
-  const [before] = sections;
-  const closesBefore = after[0]?.closesBefore ?? false;
-  return after.map((section, index) =>
-    section === before && index > 0 && section.closesBefore !== closesBefore
-      ? { ...section, closesBefore }
-      : section,
-  );
+  const [first, second] = sections.slice(at, at + 2);
+  return first === undefined || second === undefined
+    ? sections
+    : sections.toSpliced(
+        at,
+        2,
+        { ...second, closesBefore: first.closesBefore },
+        { ...first, closesBefore: second.closesBefore },
+      );
 }
 
 /**
- * `sections`, where the question sets of each test part have the rules of
- * the one with the key `leading`, or of the first of them: a set brings none,
- * and its test part states them for all.
+ * `sections` without the one with the key `removed`, where the next of its test
+ * part begins the part if that did.
  */
+function withoutSection(
+  sections: readonly DraftSection[],
+  removed: string,
+): readonly DraftSection[] {
+  const at = sections.findIndex(({ key }) => key === removed);
+  const beginsPart = sections[at]?.closesBefore ?? false;
+  return sections.flatMap((section, index) =>
+    index === at
+      ? []
+      : index === at + 1 && beginsPart
+        ? { ...section, closesBefore: true }
+        : section,
+  );
+}
+
+/** `sections`, where the question sets of the test part of `set` have `rules`. */
 function withRulesOfSets(
   sections: readonly DraftSection[],
-  leading?: string,
+  set: string,
+  rules: Rules,
 ): readonly DraftSection[] {
-  return partsOf(sections).flatMap((part) => {
-    const sets = part.filter(({ questionSet }) => questionSet !== undefined);
-    const lead = sets.find(({ key }) => key === leading) ?? sets[0];
-    return lead === undefined
-      ? part
-      : part.map((section) =>
-          section.questionSet === undefined || section.rules === lead.rules
-            ? section
-            : { ...section, rules: lead.rules },
-        );
-  });
+  return partsOf(sections).flatMap((part) =>
+    part.some((section) => section.key === set && isSet(section))
+      ? part.map((section) =>
+          isSet(section) ? { ...section, rules } : section,
+        )
+      : part,
+  );
 }
 
 /** `draft` after `change`; what a change leaves alone stays the same object. */
 export function changed(draft: Draft, change: Change): Draft {
   const { sections } = draft;
-  const having = (after: readonly DraftSection[], leading?: string): Draft => ({
+  const having = (after: readonly DraftSection[]): Draft => ({
     ...draft,
-    sections: withRulesOfSets(after, leading),
+    sections: after,
   });
   const inSection = (
     key: string,
@@ -426,8 +478,10 @@ export function changed(draft: Draft, change: Change): Draft {
       sections.map((section) =>
         section.key === key ? edit(section) : section,
       ),
-      key,
     );
+  const last = sections.at(-1);
+  /** The rules of the last section, with which one after it begins. */
+  const rulesOfLast = last === undefined ? {} : rulesIn(sections, last);
   const withItem = (key: string) =>
     sections.find(({ items }) => items.some((each) => each.key === key))?.key ??
     "";
@@ -435,16 +489,13 @@ export function changed(draft: Draft, change: Change): Draft {
     case "settings":
       return { ...draft, ...change.settings };
     case "add section":
-      return having([
-        ...sections,
-        { ...sectionOf([]), rules: sections.at(-1)?.rules ?? {} },
-      ]);
+      return having([...sections, { ...sectionOf([]), rules: rulesOfLast }]);
     case "add question set": {
       const unused = sections.find(isUnused);
       const set = {
         ...sectionOfSet({ id: change.set, version: undefined }, change.title),
         closesBefore: unused?.closesBefore ?? false,
-        rules: (unused ?? sections.at(-1))?.rules ?? {},
+        rules: unused?.rules ?? rulesOfLast,
       };
       return having(
         unused === undefined
@@ -453,24 +504,34 @@ export function changed(draft: Draft, change: Change): Draft {
       );
     }
     case "remove section": {
-      const left = sections.filter(({ key }) => key !== change.section);
+      const left = withoutSection(sections, change.section);
       return having(left.length === 0 ? [sectionOf([])] : left);
     }
     case "return section": {
-      const [only] = sections;
+      const { section, before } = change;
+      const next = before[before.indexOf(section) + 1];
+      // An empty one stands in the place of the only section.
+      const others =
+        before.length === 1 && sections.every(isUnused) ? [] : sections;
       return having(
-        sections.length === 1 && only !== undefined && isUnused(only)
-          ? [change.section]
-          : sections.toSpliced(change.at, 0, change.section),
+        next !== undefined && others.some(({ key }) => key === next.key)
+          ? others.flatMap((each) =>
+              each.key === next.key
+                ? [section, { ...each, closesBefore: next.closesBefore }]
+                : each,
+            )
+          : [...others, section],
       );
     }
     case "move section":
-      return having(withSectionMoved(sections, change.from, change.to));
-    case "section":
-      return inSection(change.section, (section) => ({
-        ...section,
-        ...change.settings,
-      }));
+      return having(withNextMoved(sections, Math.min(change.from, change.to)));
+    case "section": {
+      const { section: key, settings } = change;
+      const after = inSection(key, (section) => ({ ...section, ...settings }));
+      return settings.rules === undefined
+        ? after
+        : having(withRulesOfSets(after.sections, key, settings.rules));
+    }
     case "add items":
       return inSection(change.section, (section) => ({
         ...section,
@@ -504,7 +565,7 @@ export function changed(draft: Draft, change: Change): Draft {
  */
 export function draftOfSet(section: DraftSection): Draft {
   return {
-    ...newDraft({ total: "", passed: "", withoutTopic: "" }, [section]),
+    ...newDraft({ total: "", withoutTopic: "" }, [section]),
     // Only a test asks what its questions give at most.
     scale: "points",
   };

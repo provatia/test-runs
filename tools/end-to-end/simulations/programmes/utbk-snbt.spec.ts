@@ -103,13 +103,13 @@ test("a candidate of UTBK SNBT practises, takes the seven subtests in order, end
   }
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
-  await resultLaterRun(runs, ani);
 
   // Budi and Citra answer nothing.
   await takeUnanswered(await newPage(browser), codeOf(BUDI));
   await takeUnanswered(await newPage(browser), codeOf(CITRA));
 
   await closeExamination(administrator, id);
+  await resultLaterRun(runs, ani, codeOf(ANI));
   await releaseOnceScored(administrator, id, 3);
   await runs.run("result after release", async () => {
     await expectResult(ani, codeOf(ANI), "641.42");

@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::fmt::{self, Write as _};
 use std::iter;
 
-use provatia_qti::{Diagnostic, DocumentError, StandardTemplate, parse_boolean, xml};
+use provatia_qti::{DocumentError, StandardTemplate, parse_boolean, xml};
 use thiserror::Error;
 
 use super::direction::is_right_to_left;
@@ -193,7 +193,7 @@ impl Node {
     }
 
     /// The same, to be changed.
-    fn element_mut(&mut self) -> Option<&mut Element> {
+    pub(super) fn element_mut(&mut self) -> Option<&mut Element> {
         match self {
             Self::Element(element) => Some(element),
             Self::Text(_) => None,
@@ -286,9 +286,6 @@ pub enum Obstacle {
     /// The document is no item that `provatia-qti` reads.
     #[error("the document cannot be read: {0}")]
     Unreadable(String),
-    /// A question that holds the same is no valid item.
-    #[error("a question of the assessment platform would not be valid with it: {0}")]
-    Invalid(String),
     /// An outcome with a value of its own, such as a parameter of item
     /// response theory.
     #[error(
@@ -358,35 +355,20 @@ const SIGNATURE: [&str; 4] = [
 ];
 
 /// The document of the root `element` as `read` gives it back, or as it is
-/// where `read` finds it not valid, with what is not.
+/// where `read` finds it not valid.
 pub(super) fn written(
     element: &Element,
     read: impl Fn(&str) -> Result<String, DocumentError>,
-) -> (String, Option<DocumentError>) {
+) -> String {
     let document = element.to_string();
-    match read(&document) {
-        Ok(document) => (document, None),
-        Err(error) => (document, Some(error)),
-    }
+    read(&document).unwrap_or(document)
 }
 
 /// What was `read` from the document `held`, unless the document `written`
-/// of it lacks something of that one, or is not valid.
-pub(super) fn unless_lost<T>(
-    read: T,
-    held: &Element,
-    (written, invalid): (String, Option<DocumentError>),
-) -> Result<T, Vec<Obstacle>> {
-    let written = Element::parse(&written).map_err(|error| vec![error.into()])?;
-    let mut found = obstacles(held, &written);
-    if let (Some(error), true) = (invalid, found.is_empty()) {
-        let messages: Vec<_> = error
-            .diagnostics()
-            .iter()
-            .map(Diagnostic::message)
-            .collect();
-        found.push(Obstacle::Invalid(messages.join("; ")));
-    }
+/// of it lacks something of that one.
+pub(super) fn unless_lost<T>(read: T, held: &Element, written: &str) -> Result<T, Vec<Obstacle>> {
+    let written = Element::parse(written).map_err(|error| vec![error.into()])?;
+    let found = obstacles(held, &written);
     if found.is_empty() {
         Ok(read)
     } else {

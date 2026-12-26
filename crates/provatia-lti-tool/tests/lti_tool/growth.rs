@@ -21,7 +21,7 @@ use provatia_lti_tool_testing::{DEPLOYMENT_ID, Installation};
 use provatia_service_testing::{LocalServer, StatementLog};
 use tokio::sync::Barrier;
 
-use crate::support::{KERNEL, UNUSED_CREDENTIAL, kernel, stop};
+use crate::support::{KERNEL, UNUSED_CREDENTIAL, kernel, stop, until};
 
 /// The scores of a learning platform published at once
 /// (`specs/lti/score-publication` "Several scores at once").
@@ -118,23 +118,15 @@ async fn the_scores_of_an_examination_are_published_eight_at_once_and_read_its_t
         wait_for(&tool, &service, count).await;
         let before = read();
         let follower = tokio::spawn(score_publication::follow(state.clone(), registration));
-        // The database notifies no one of a change, so it is read every
-        // 10 ms.
-        let published = async {
-            loop {
-                let left: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_scores")
-                    .fetch_one(pool)
-                    .await
-                    .expect("the scores are counted");
-                if left == 0 {
-                    return;
-                }
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
-        };
-        let published = tokio::time::timeout(Duration::from_secs(20), published).await;
+        until(async || {
+            let left: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_scores")
+                .fetch_one(pool)
+                .await
+                .expect("the scores are counted");
+            left == 0
+        })
+        .await;
         stop(follower).await;
-        published.expect("the scores are published, eight at once");
 
         let after = read();
         let sent = [0, 1, 2].map(|place| after[place] - before[place]);

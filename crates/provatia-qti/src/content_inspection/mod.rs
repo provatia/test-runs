@@ -8,20 +8,18 @@ mod catalog_cards;
 mod describe;
 mod feature;
 mod inventory;
-mod misfit_rules;
 mod unmatched_keys;
 mod vendor_extensions;
 mod view;
 
-pub(crate) use asset_references::carries_reference;
 pub use asset_references::{AssetHref, AssetKind, rewrite_file_references, visit_asset_references};
+pub(crate) use asset_references::{carries_reference, check_assets};
 pub use catalog_cards::CatalogCard;
 pub use describe::{
     AdaptiveSection, ContextVariable, Description, DocumentKind, Outcome, PartStructure,
     SectionStructure, SectionsDescription, TestStructure, TimeLimitsDescription, UsedInteraction,
 };
 pub use feature::Feature;
-pub use misfit_rules::MisfitRule;
 pub use unmatched_keys::UnmatchedKey;
 pub use vendor_extensions::{VendorExtension, VendorExtensionKind};
 

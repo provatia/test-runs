@@ -17,6 +17,11 @@ export const ENGLISH = {
     "/reference":
       "Enter a number of 1 to 100 characters that does not start with =, +, -, or @.",
   },
+  /** Of a group. */
+  groupRules: {
+    "/name":
+      "Enter a name of 1 to 200 characters that does not start with =, +, -, or @. Leave out semicolons (;), which stand between two groups in a list.",
+  },
   registered: (name: string) => `${name} is added.`,
   groups: "Groups",
   startsWith: "Find by the start of a name or number",

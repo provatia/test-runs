@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="max-choices" title="Inside the orbit of Earth" adaptive="false" time-dependent="false">
+    identifier="hotspot-max-choices" title="Inside the orbit of Earth" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier">
     <qti-correct-response>
       <qti-value>Mercury</qti-value>
@@ -13,9 +13,9 @@
     <qti-hotspot-interaction response-identifier="RESPONSE" max-choices="2">
       <qti-prompt>Select the two planets whose orbits lie inside the orbit of Earth.</qti-prompt>
       <img src="orbits.png" width="400" height="400" alt="The orbits of the inner planets around the Sun"/>
-      <qti-hotspot-choice identifier="Mercury" shape="circle" coords="230,200,10"/>
-      <qti-hotspot-choice identifier="Venus" shape="circle" coords="260,200,10"/>
-      <qti-hotspot-choice identifier="Mars" shape="circle" coords="340,200,10"/>
+      <qti-hotspot-choice identifier="Mercury" shape="circle" coords="230,200,10" hotspot-label="Mercury"/>
+      <qti-hotspot-choice identifier="Venus" shape="circle" coords="260,200,10" hotspot-label="Venus"/>
+      <qti-hotspot-choice identifier="Mars" shape="circle" coords="340,200,10" hotspot-label="Mars"/>
     </qti-hotspot-interaction>
   </qti-item-body>
   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>

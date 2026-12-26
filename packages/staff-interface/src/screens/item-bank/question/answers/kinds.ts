@@ -16,7 +16,7 @@ import {
   spokenFaults,
   spokenMembers,
   spokenOf,
-} from "./marked.ts";
+} from "./essays-and-speech.ts";
 import { markedWordsOf, wordsFaults, wordsMembers } from "./marked-words.ts";
 import {
   oneAnswerMembers,

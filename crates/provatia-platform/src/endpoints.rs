@@ -1,6 +1,6 @@
 //! The assessment platform's HTTP endpoints: the router of every endpoint
 //! under `/v1`, its OpenAPI description, and a problem document with
-//! `not_found` for every other path under it.
+//! `not_found` for every other path under it and under `/health`.
 //!
 //! The router and the description are built from one list of handlers, so
 //! an endpoint under `/v1` is served exactly when it is described.
@@ -14,7 +14,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use axum::{Router, middleware};
 use provatia_api::{
-    MAX_DOCUMENT_READ_TIME, cors, read_limited, refuse_method, refuse_null_characters,
+    MAX_DOCUMENT_READ_TIME, cors, read_limited, refuse_invalid_query, refuse_method,
 };
 use provatia_service::transactions::end_silent;
 use provatia_service::{headers, telemetry};
@@ -55,17 +55,31 @@ pub static DESCRIPTION: LazyLock<String> = LazyLock::new(|| {
         .expect("the description serialises to JSON")
 });
 
-/// The HTTP API, with `state`: its endpoints under `/v1`, which answer a
-/// path of no endpoint with a problem document.
+/// The paths at which there is no endpoint, unless another route has them:
+/// the staff interface's page, which every other path shows with 200, would
+/// have a client or a monitor that asks a mistyped one believe it answered.
+const WITHOUT_ENDPOINT: [&str; 6] = [
+    "/v1",
+    "/v1/",
+    "/v1/{*path}",
+    "/health",
+    "/health/",
+    "/health/{*path}",
+];
+
+/// The HTTP API, with `state`: its endpoints under `/v1`, and a problem
+/// document at every other path there and under `/health`.
 pub(crate) fn router(state: ApiState) -> Router {
-    let router = router_and_description()
-        .0
-        .route(
-            "/v1/{*path}",
+    let mut router = router_and_description().0;
+    for path in WITHOUT_ENDPOINT {
+        router = router.route(
+            path,
             any(|uri: Uri| async move {
-                ApiError::not_found(format!("no endpoint of the API is at {}", uri.path()))
+                ApiError::not_found(format!("no endpoint is at {}", uri.path()))
             }),
-        )
+        );
+    }
+    let router = router
         .layer(middleware::from_fn(refuse_method::<ApiError>))
         .route_layer(middleware::from_fn(telemetry::record_route))
         .layer(middleware::from_fn(|request, next| {
@@ -150,7 +164,7 @@ fn endpoints() -> OpenApiRouter<ApiState> {
         .merge(examination_endpoints())
         .merge(marking_endpoints())
         .routes(routes!(openapi_document))
-        .route_layer(middleware::from_fn(refuse_null_characters::<ApiError>))
+        .route_layer(middleware::from_fn(refuse_invalid_query::<ApiError>))
         .merge(candidate_endpoints())
 }
 
@@ -216,9 +230,6 @@ fn content_endpoints() -> OpenApiRouter<ApiState> {
         ))
         .routes(routes!(content::test_assembly::endpoints::get))
         .routes(routes!(content::test_assembly::endpoints::get_assembly))
-        .routes(routes!(
-            content::test_assembly::endpoints::list_assembly_items
-        ))
         .routes(routes!(content::test_assembly::endpoints::revise))
         .routes(routes!(content::exchange::list))
         .routes(routes!(content::exchange::exchange))
@@ -231,7 +242,6 @@ fn content_endpoints() -> OpenApiRouter<ApiState> {
         .routes(routes!(content::question_sets::endpoints::create))
         .routes(routes!(content::question_sets::endpoints::get))
         .routes(routes!(content::question_sets::endpoints::change))
-        .routes(routes!(content::question_sets::endpoints::list_items))
         .routes(routes!(content::questions::endpoints::create))
         .routes(routes!(content::questions::endpoints::get))
         .routes(routes!(content::questions::endpoints::change))
@@ -343,6 +353,8 @@ fn marking_endpoints() -> OpenApiRouter<ApiState> {
         ))
         .routes(routes!(results::corrected_content::list))
         .routes(routes!(results::rescorings::rescore))
+        .routes(routes!(results::rescoring_changes::list))
+        .routes(routes!(results::annulments::get))
         .routes(routes!(cohort_scoring::endpoints::compute))
         .routes(routes!(results::endpoints::list_of_candidate_record))
         .routes(routes!(results::endpoints::get))
@@ -385,7 +397,7 @@ fn candidate_endpoints() -> OpenApiRouter<ApiState> {
         .routes(routes!(crate::score_reports::endpoints::download_document))
         .routes(routes!(crate::safe_exam_browser::endpoints::read))
         .route_layer(middleware::from_fn(limit_stranger))
-        .route_layer(middleware::from_fn(refuse_null_characters::<ApiError>))
+        .route_layer(middleware::from_fn(refuse_invalid_query::<ApiError>))
         // A candidate endpoint may take a JSON body, an entry token, and the
         // hashes of Safe Exam Browser a page read.
         .route_layer(middleware::from_fn_with_state(

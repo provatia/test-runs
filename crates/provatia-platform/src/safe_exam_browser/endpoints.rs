@@ -15,11 +15,11 @@ use super::configuration::MEDIA_TYPE;
 use super::quit_passwords;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::authorized;
+use crate::api::change::authorized_transaction;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
-use crate::database::organization_transaction;
+use crate::database::{organization_transaction, read_time};
 use crate::examinations::endpoints::found;
 use crate::examinations::offered_test::described;
 use crate::examinations::{self, Examination, ExaminationState};
@@ -62,7 +62,7 @@ pub(crate) async fn download(
     PathId(examination): PathId<ExaminationId>,
 ) -> Result<Response, ApiError> {
     let organization = authenticated.organization();
-    let (mut transaction, held) = authorized(
+    let (mut transaction, held) = authorized_transaction(
         state.pool(),
         organization,
         authenticated.actor(),
@@ -77,7 +77,7 @@ pub(crate) async fn download(
             format!("the examination {examination} is not taken in Safe Exam Browser"),
         ));
     }
-    let now = OffsetDateTime::now_utc();
+    let now = read.read_at;
     let in_room = (read.settings.window.opens_at() - SERVED_TO_STAFF_BEFORE
         ..read.settings.window.closes_at())
         .contains(&now);
@@ -145,8 +145,9 @@ pub(crate) async fn read(
 ) -> Result<Response, ApiError> {
     let unknown = || ApiError::not_found("no configuration is served at the address");
     let address = address.map_err(|_| unknown())?.0;
+    let now = read_time(state.pool()).await?;
     let (organization, examination) =
-        given(&state.secret_keys, &address, OffsetDateTime::now_utc()).ok_or_else(unknown)?;
+        given(&state.secret_keys, &address, now).ok_or_else(unknown)?;
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let file =
         examinations::load_safe_exam_browser_configuration(&mut transaction, examination).await?;
@@ -155,8 +156,8 @@ pub(crate) async fn read(
 }
 
 /// The absolute address at which the candidates of `examination`, of
-/// `organization`, read its configuration for 10 minutes from `now`,
-/// under the public URL of `state`.
+/// `organization`, read its configuration for 10 minutes from when it was
+/// read, under the public URL of `state`.
 ///
 /// # Panics
 ///
@@ -164,13 +165,16 @@ pub(crate) async fn read(
 pub(crate) fn address(
     state: &ApiState,
     (organization, examination): (OrganizationId, &Examination),
-    now: OffsetDateTime,
 ) -> String {
     let PublicUrl(public_url) = PublicUrl::from_ref(state);
     public_url
         .join(&format!(
             "v1/safe-exam-browser-configurations/{}",
-            signed(&state.secret_keys, (organization, examination.id), now)
+            signed(
+                &state.secret_keys,
+                (organization, examination.id),
+                examination.read_at
+            )
         ))
         .expect("a relative path joins a base URL")
         .to_string()

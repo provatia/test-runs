@@ -1,4 +1,5 @@
 /** The pictures of the content, and what is drawn on them, on a dark page. */
+import { contrastOf } from "@provatia/browser-testing/contrast";
 import type { QtiValue } from "@provatia/kernel-client";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -28,15 +29,9 @@ const DARK: readonly Dark[] = [
   ],
 ];
 
-/** The contrast of the colour `rgb(…)` with white (WCAG 2.2). */
+/** The contrast of `color` with the white under a picture. */
 function contrastWithWhite(color: string): number {
-  const [red = 0, green = 0, blue = 0] = [...color.matchAll(/\d+/g)].map(
-    ([channel]) => {
-      const part = Number(channel) / 255;
-      return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
-    },
-  );
-  return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05);
+  return contrastOf(color, "rgb(255, 255, 255)");
 }
 
 /** The colour of `canvas` in its middle. */

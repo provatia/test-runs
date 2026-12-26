@@ -29,7 +29,6 @@ import type { ListColumn } from "../../../spreadsheets/lists.ts";
 import { readSeparatedValues } from "../../../spreadsheets/separated-values.ts";
 import { writeWorkbook } from "../../../spreadsheets/workbook.ts";
 import { shownMoment } from "../../../time/shown.ts";
-import { ROLES } from "./roles-field.tsx";
 
 /** The invitation links that an import gave. */
 interface Links {
@@ -162,17 +161,19 @@ export function ImportStaffMembers(): ReactNode {
   const { headings } = listEntryStrings.useStrings();
   const parent = { to: "/settings/staff-members", title: staffMembers.title };
   const list = new Intl.ListFormat(useLanguage());
-  const names = list.format(ROLES.map((role) => strings.roleNames[role]));
+  const roleNames = Object.entries(strings.roleNames) as [Role, string][];
+  const names = list.format(roleNames.map(([, name]) => name));
   /** The roles that `content` names, in this language or as the API does. */
   const rolesOf = (content: string): readonly (Role | undefined)[] =>
     content
       .split(";")
       .map((name) => name.trim().toLowerCase())
       .filter((name) => name !== "")
-      .map((name) =>
-        ROLES.find((role) =>
-          [role, strings.roleNames[role].toLowerCase()].includes(name),
-        ),
+      .map(
+        (name) =>
+          roleNames.find(([role, shown]) =>
+            [role, shown.toLowerCase()].includes(name),
+          )?.[0],
       );
   const columns: readonly ListColumn[] = [
     {

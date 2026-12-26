@@ -5,7 +5,7 @@
 //! once no attempt is open, it is closed, both by the queue's worker, as work
 //! of the kind [`Kind::Closes`]. It is closed as well when a request asks for
 //! it, and, by the follower of the kernel's event log, when the kernel has
-//! closed its delivery at `ends_at`.
+//! closed its delivery at `ends_at`, or another client has deleted it.
 //!
 //! A close the assessment platform carries out is stored with who asks for it
 //! before the kernel is asked, from when the examination takes no change a
@@ -18,13 +18,16 @@ use axum::Json;
 use axum::extract::State;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_api::fingerprint;
-use provatia_kernel_client::{Client, DeliveryId, DeliveryState, ProblemCode, RequestError};
+use provatia_kernel_client::{
+    Client, Delivery, DeliveryId, DeliveryState, ProblemCode, RequestError,
+};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
 use super::endpoints::{ExaminationView, current, found, not_published, unknown};
 use super::entries::{self, Entry};
 use super::kernel_requests::{self, Asked, KernelRequest};
+use super::storage::update_closed;
 use super::{Examination, ExaminationState, ResultsReleased, retention};
 use crate::access::Scope;
 use crate::admission::{self, entry_tokens};
@@ -35,14 +38,15 @@ use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems, ROOMS_NOT_ASSIGNED};
 use crate::cohort_scoring;
-use crate::database::organization_transaction;
+use crate::database::{organization_transaction, read_time};
 use crate::id::{EntryId, ExaminationId};
-use crate::kernel::{REQUESTS_AT_ONCE, SETTLING_TIME, Tenant, TenantError, open_attempts};
+use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held, open_attempts};
 use crate::notifications::Subject;
 use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor, AuditRecord, Event};
-use crate::results::ranks;
+use crate::results::{ranks, right_answers};
+use crate::score_reports;
 use crate::staff::assignments;
 use crate::state::ApiState;
 
@@ -67,20 +71,20 @@ pub struct Closed {
 }
 
 /// Has the kernel close `delivery`, the delivery of `examination`, which
-/// starts no attempt from then on, and terminate each attempt still open.
+/// starts no attempt from then on, and terminate each attempt still open. One
+/// that another client deleted is closed for good, with no attempt open.
 pub(crate) async fn ask(
     client: &Client,
     examination: ExaminationId,
     delivery: &DeliveryId,
 ) -> Result<(), RequestError> {
-    client
-        .close_delivery(delivery, &format!("{examination}-close"))
-        .await?;
+    let key = format!("{examination}-close");
+    if_held(client.close_delivery(delivery, &key).await)?;
     terminate_attempts(client, examination, delivery).await
 }
 
 /// Has the kernel terminate each attempt of `delivery`, the delivery of
-/// `examination`, still open.
+/// `examination`, still open: none, once it is deleted.
 ///
 /// # Errors
 ///
@@ -90,8 +94,8 @@ pub async fn terminate_attempts(
     examination: ExaminationId,
     delivery: &DeliveryId,
 ) -> Result<(), RequestError> {
-    let open = open_attempts::list_to_close(client, delivery).await?;
-    stream::iter(open)
+    let open = if_held(open_attempts::list_to_close(client, delivery).await)?;
+    stream::iter(open.into_iter().flatten())
         .map(async |attempt| {
             let key = format!("{examination}-close-{attempt}");
             match client.terminate_attempt(&attempt, &key).await {
@@ -118,32 +122,28 @@ pub async fn record(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Option<Closed>, sqlx::Error> {
-    let Some(closed) = super::update_state(
-        transaction,
-        examination,
-        ExaminationState::Published,
-        ExaminationState::Closed,
-    )
-    .await?
-    else {
+    let Some(closed) = update_closed(transaction, examination).await? else {
         return Ok(None);
     };
     kernel_requests::delete_by_examination(transaction, examination).await?;
     cohort_scoring::make_due(transaction, &[examination]).await?;
+    right_answers::make_due(transaction, examination).await?;
     if closed.settings.results_released == ResultsReleased::AtCompletion
         && closed.settings.candidates_may_cancel
     {
         // The results not chosen are kept, and released
         // (`specs/platform/results-release` "Release at completion").
-        queue::insert(transaction, Kind::Releases, OffsetDateTime::now_utc()).await?;
+        queue::insert_after(transaction, Kind::Releases, Duration::ZERO).await?;
     }
     let mut events = vec![closed.event(EventType::ExaminationClosed)];
     let completed = admission::complete_waiting(transaction, examination).await?;
     events.extend(completed.iter().map(Entry::completed_event));
     let refused = end_admission_of(transaction, examination, |_| true).await?;
     events.extend(refused.1);
-    // The close ends the choice of a result, which a rank waits for.
+    // The close ends the choice of a result, which a rank and a report wait
+    // for.
     ranks::update(transaction, examination).await?;
+    score_reports::queue_kept_at_close(transaction, examination).await?;
     retention::queue_first(transaction).await?;
     Ok(Some(Closed {
         examination: closed,
@@ -177,15 +177,18 @@ async fn end_admission_of(
 ///
 /// As [`Tenant::each`].
 pub async fn close_due(tenant: &Tenant) -> Result<(), TenantError> {
-    let ended_by = OffsetDateTime::now_utc() - ADMISSION_AT_WORK;
-    let ended = tenant
-        .read(async |transaction| super::storage::list_ending_by(transaction, ended_by).await)
+    let (ended_by, ended) = tenant
+        .read(async |transaction| {
+            let ended_by = read_time(&mut *transaction).await? - ADMISSION_AT_WORK;
+            let ended = super::storage::list_ending_by(transaction, ended_by).await?;
+            Ok((ended_by, ended))
+        })
         .await?;
     for examination in ended {
         end_admission(tenant, examination, ended_by).await?;
     }
     let closes = tenant
-        .read(async |transaction| kernel_requests::list(transaction, Asked::Close).await)
+        .read(async |transaction| kernel_requests::list_due(transaction, &[Asked::Close]).await)
         .await?;
     let named = |close: &KernelRequest| close.examination.to_string();
     tenant.each(Kind::Closes, closes, named, settle).await
@@ -203,7 +206,7 @@ pub(crate) async fn load_due(
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     let ended_by = began_at - ADMISSION_AT_WORK;
     let ending = super::storage::load_closes_after(transaction, ended_by).await?;
-    let asked = kernel_requests::load_due(transaction, Asked::Close).await?;
+    let asked = kernel_requests::load_due(transaction, &[Asked::Close]).await?;
     let ended = super::list_closing_by(transaction, ended_by).await?;
     let open = entries::list_with_open_attempt(transaction, &ended).await?;
     // One whose close is asked for is due then, and at once at the latest.
@@ -218,17 +221,35 @@ pub(crate) async fn load_due(
     .min())
 }
 
-/// Queues the close of the examinations of `entries`, of the organisation
-/// `transaction` acts for, an attempt of each of which is completed, when the
-/// admission to one of them has ended: the attempt may have been the last it
-/// waited for.
+/// Queues the end of the admission of entries that `transaction` gives the
+/// rooms `given` of `examination`, or none, when the hours of one of them are
+/// over: the queue has ended the admission of that room without them.
+pub(super) async fn queue_after_rooms_given(
+    transaction: &mut PgConnection,
+    examination: &Examination,
+    given: impl IntoIterator<Item = Option<&str>>,
+) -> Result<(), sqlx::Error> {
+    let ends = |room| examination.settings.window_in(room).closes_at();
+    if (given.into_iter().map(ends)).any(|end| end <= examination.read_at) {
+        queue::insert_after(transaction, Kind::Closes, Duration::ZERO).await?;
+    }
+    Ok(())
+}
+
+/// Queues the close of `examinations`, of the organisation `transaction` acts
+/// for, an attempt of each of which is completed, when the admission to one of
+/// them has ended: the attempt may have been the last it waited for. Queues
+/// the release of the results that the close of one keeps, too: it may have
+/// ended the attempt.
 pub(crate) async fn queue_after_completions(
     transaction: &mut PgConnection,
     examinations: &[ExaminationId],
 ) -> Result<(), sqlx::Error> {
-    let now = OffsetDateTime::now_utc();
-    if super::load_any_closing_by(transaction, examinations, now).await? {
-        queue::insert(transaction, Kind::Closes, now).await?;
+    if super::load_any_past_admission(transaction, examinations).await? {
+        queue::insert_after(transaction, Kind::Closes, Duration::ZERO).await?;
+    }
+    if super::load_any_keeping_results(transaction, examinations).await? {
+        queue::insert_after(transaction, Kind::Releases, Duration::ZERO).await?;
     }
     Ok(())
 }
@@ -277,16 +298,12 @@ async fn end_admission(
 }
 
 /// Carries out the close `close`, recorded with who asked for it. One a
-/// request asked for is left to it for [`SETTLING_TIME`], while it may be at
-/// work, and dropped when the kernel has not closed the delivery by then,
-/// since the request was answered with a failure and changed nothing. An
-/// attempt still open in the kernel when none is in the assessment platform
-/// was started for a start that recorded none.
+/// request asked for, which is no longer at work, is dropped when the kernel
+/// has not closed the delivery, since the request was answered with a failure
+/// and changed nothing. An attempt still open in the kernel when none is in
+/// the assessment platform was started for a start that recorded none.
 async fn settle(tenant: &Tenant, close: &KernelRequest) -> Result<(), TenantError> {
     let asked_by_request = close.actor != Actor::AssessmentPlatform;
-    if asked_by_request && close.asked_at + SETTLING_TIME > OffsetDateTime::now_utc() {
-        return Ok(());
-    }
     let found = tenant
         .read(async |transaction| super::load(transaction, close.examination).await)
         .await?;
@@ -294,7 +311,8 @@ async fn settle(tenant: &Tenant, close: &KernelRequest) -> Result<(), TenantErro
         return Ok(());
     };
     let client = tenant.client().await?;
-    if asked_by_request && client.get_delivery(&delivery).await?.state == DeliveryState::Open {
+    let is_open = |delivery: Delivery| delivery.state == DeliveryState::Open;
+    if asked_by_request && if_held(client.get_delivery(&delivery).await)?.is_some_and(is_open) {
         let mut transaction = tenant.begin().await?;
         kernel_requests::delete(&mut transaction, close.id).await?;
         transaction.commit().await?;
@@ -331,8 +349,9 @@ async fn settle(tenant: &Tenant, close: &KernelRequest) -> Result<(), TenantErro
                    every waiting entry, and makes the examination closed. A closed examination is answered as it \
                    is; a request repeated after a failure closes it once. In an \
                    examination with rooms, an invigilator or a coordinator who is not an administrator closes it only \
-                   with an assignment to the whole of it. An examination also closes by itself, at its `ends_at`, or \
-                   after its `closes_at` once none of its attempts is open.",
+                   with an assignment to the whole of it. An examination also closes by itself, at its `ends_at`, \
+                   after its `closes_at` once none of its attempts is open, or once another client of the kernel \
+                   deletes its delivery.",
     params(("examination" = ExaminationId, Path, description = "The examination"), IdempotencyKey),
     responses(
         (status = 200, description = "The examination, closed", body = ExaminationView),

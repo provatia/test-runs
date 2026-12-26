@@ -1,7 +1,7 @@
 //! The content objects of the item bank, listed, retrieved, read, and
 //! described through the kernel.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use axum::Json;
 use axum::body::Body;
@@ -9,12 +9,10 @@ use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderName;
 use axum::http::header::CONTENT_TYPE;
-use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_api::{InvalidField, Page, PageQuery, Tagged, base32_decode, member};
 use provatia_authoring::{Interactions, QuestionKind};
 use provatia_kernel_client::{
-    Client, ContentObject, ContentOrder, ContentQuery, Cursor, ProblemCode, QtiIdentifier,
-    ResourceId,
+    ContentObject, ContentQuery, Cursor, ListOrder, ProblemCode, ResourceId,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -30,7 +28,6 @@ use crate::api::authenticated::Authenticated;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::api::{filter_text, kernel};
 use crate::database::organization_transaction;
-use crate::kernel::REQUESTS_AT_ONCE;
 use crate::state::ApiState;
 
 /// The media type of a QTI document.
@@ -71,9 +68,9 @@ pub(crate) struct ListedContent {
     #[schema(nullable = false)]
     question_kinds: Option<Vec<QuestionKind>>,
     /// The points that the latest version of an item gives at most, where it
-    /// declares them; those that the items of a question set's latest version
-    /// give together, where it presents all of them and each declares its
-    /// own; absent otherwise, and for content of another kind.
+    /// declares them; the most to reach in a question set's latest version,
+    /// where each of its items declares its own and the most is the same for
+    /// every candidate; absent otherwise, and for content of another kind.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     points: Option<f64>,
@@ -167,7 +164,7 @@ impl ContentFilter {
 
 /// The most identifiers a list is limited to at once, as many as the kernel
 /// takes.
-const MAX_IDS: usize = 100;
+pub(super) const MAX_IDS: usize = 100;
 
 /// Refuses `ids`, separated by commas, where one is not written as the
 /// identifier of a content object, or they are more than [`MAX_IDS`].
@@ -231,12 +228,12 @@ pub(crate) async fn list(
     let page = client
         .list_content(&ContentQuery {
             ids: &ids,
-            kind: filter.kind.map(ContentKind::of_kernel),
+            kind: filter.kind.map(ContentKind::to_kernel),
             title: filter.title.as_deref(),
             interactions: &among,
             interactions_except: &except,
             topic: filter.topic.as_deref(),
-            order: ContentOrder::NewestFirst,
+            order: ListOrder::NewestFirst,
             limit: Some(page.limit()),
             cursor: cursor.as_ref(),
             ..ContentQuery::default()
@@ -245,7 +242,7 @@ pub(crate) async fn list(
         .map_err(|error| kernel::failure(&error))?;
     let sections = page.data.iter();
     let sections: Vec<(String, u32)> = sections
-        .filter(|content| ContentKind::from_kernel(content.kind) == Some(ContentKind::Section))
+        .filter(|content| ContentKind::of_kernel(content.kind) == Some(ContentKind::Section))
         .map(|content| (content.id.to_string(), content.version))
         .collect();
     let mut points = HashMap::new();
@@ -260,7 +257,7 @@ pub(crate) async fn list(
             .into_iter()
             .filter(|content| !previews::is_name(&content.qti_identifier))
             .filter_map(|content| {
-                let kind = ContentKind::from_kernel(content.kind)?;
+                let kind = ContentKind::of_kernel(content.kind)?;
                 Some(ListedContent {
                     question_kinds: (kind == ContentKind::Item)
                         .then(|| QuestionKind::of_content(&content.interactions)),
@@ -324,7 +321,7 @@ pub(crate) async fn get(
     tag = "content",
     summary = "Read a content version",
     description = "The document of a version of a content object of the item bank, byte for byte as it was \
-                   imported. The audit trail holds who read that of an item or a stimulus, as `content.read`.",
+                   stored. The audit trail holds who read that of an item or a stimulus, as `content.read`.",
     params(
         ("content" = String, Path, description = "The content object's identifier in the kernel, with the prefix of its kind"),
         ("version" = u32, Path, minimum = 1, description = "The number of the version"),
@@ -406,25 +403,6 @@ struct VendorExtension {
     column: u32,
 }
 
-/// A processing rule of a content version's document that sets a variable
-/// to a value the variable cannot hold, which leaves it without one.
-#[derive(Debug, Serialize, ToSchema)]
-struct MisfitRule {
-    /// The variable the rule sets.
-    #[schema(value_type = String)]
-    variable: QtiIdentifier,
-    /// The QTI `cardinality` and `base-type` tokens the variable declares,
-    /// such as `single float`.
-    declared: String,
-    /// Those of the value the rule gives, such as `single integer`, each
-    /// where the document tells it.
-    given: String,
-    /// The line the rule is at, counted from 1.
-    line: u32,
-    /// The column it is at, counted from 1 in characters.
-    column: u32,
-}
-
 /// What a content version declares and uses, read without executing it.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct ContentDescription {
@@ -442,9 +420,6 @@ pub(crate) struct ContentDescription {
     declares_context: bool,
     /// Each element of its document whose behaviour QTI leaves to a vendor.
     vendor_extensions: Vec<VendorExtension>,
-    /// Each processing rule of its document that never gives its variable a
-    /// value.
-    misfit_rules: Vec<MisfitRule>,
     /// What is wrong with the key of an item; absent where nothing is.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
@@ -647,17 +622,6 @@ impl ContentDescription {
                     column: extension.column,
                 })
                 .collect(),
-            misfit_rules: described
-                .misfit_rules
-                .into_iter()
-                .map(|rule| MisfitRule {
-                    variable: rule.variable,
-                    declared: rule.declared,
-                    given: rule.given,
-                    line: rule.line,
-                    column: rule.column,
-                })
-                .collect(),
             key_fault: described.key_fault.map(KeyFault::from),
             unmatched_keys: described
                 .unmatched_keys
@@ -743,30 +707,6 @@ pub(crate) fn content_object(content: String) -> Result<(ContentKind, ResourceId
     let kind = ContentKind::of(&content)
         .ok_or_else(|| ApiError::not_found(format!("{content} names no content object")))?;
     Ok((kind, content))
-}
-
-/// The latest version of each of `contents`, content objects of `kind`, once,
-/// in their order, asked of the kernel with `client`.
-pub(crate) async fn latest_of(
-    client: &Client,
-    kind: ContentKind,
-    contents: impl IntoIterator<Item = String>,
-) -> Result<Vec<Content>, ApiError> {
-    let mut named = HashSet::new();
-    let contents: Vec<ResourceId> = contents
-        .into_iter()
-        .filter(|content| named.insert(content.clone()))
-        .map(ResourceId::from)
-        .collect();
-    stream::iter(contents)
-        .map(async |content| {
-            let held = client.get_content(&content).await?;
-            Ok::<_, provatia_kernel_client::RequestError>(Content::new(kind, held))
-        })
-        .buffered(REQUESTS_AT_ONCE)
-        .try_collect()
-        .await
-        .map_err(|error| kernel::failure(&error))
 }
 
 /// The answer to a read of `content` the kernel did not serve: one it found

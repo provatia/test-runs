@@ -1,5 +1,5 @@
 {
-  "title": "A variable mapping on an item reference lets outcome processing sum an outcome declared as POINTS in the item as SCORE, and read it by that name",
+  "title": "Two variable mappings on an item reference let outcome processing sum an outcome declared as POINTS in the item as SCORE, sum its normal maximum and minimum so, read it by that name, and read what the item declares as SCORE by another",
   "features": ["T-9"],
   "sources": [
     {
@@ -96,6 +96,21 @@
             "OF_I2": {
               "base": {
                 "float": 1
+              }
+            },
+            "LEVEL_OF_I2": {
+              "base": {
+                "float": 5
+              }
+            },
+            "MAXIMUM": {
+              "base": {
+                "float": 2
+              }
+            },
+            "MINIMUM": {
+              "base": {
+                "float": -1
               }
             }
           },

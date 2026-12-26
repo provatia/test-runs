@@ -8,6 +8,7 @@ use provatia_kernel_client::{
     ContentQuery, CreateDelivery, DeliveryId, DeliveryQuery, EventQuery, EventType, EventWait,
     ResourceId,
 };
+use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_kernel_testing::{IssuedCredential, move_to_item, send_as_candidate};
 use provatia_platform::access::Role;
 use provatia_platform::id::PreviewId;
@@ -16,12 +17,12 @@ use provatia_test_cat_engine::{CLIENT_ID, CLIENT_SECRET, TestCatEngine};
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 
 use crate::instance::{Answer, Instance};
-use crate::questions::red_planet;
+use crate::questions::{created, red_planet, test_of};
 use crate::support::{
-    adaptive_package, import_package, kernel, package_of, signed_in, within, work_due,
+    Unserved, adaptive_package, import_package, kernel, package_of, signed_in, signed_in_to,
+    within, work_due,
 };
 
 /// The answer to a start of the preview `body` asks for, with `session`.
@@ -289,7 +290,8 @@ async fn the_test_created_for_a_preview_is_in_no_list() {
         let titles: Vec<Value> = listed.iter().map(|each| each["title"].clone()).collect();
         titles
     };
-    let lists = ["/v1/tests", "/v1/content?kind=test"];
+    let using = format!("/v1/content/{}/references", items[0]);
+    let lists = ["/v1/tests", "/v1/content?kind=test", &using];
     let mut before = Vec::new();
     for path in lists {
         before.push(titles(path).await);
@@ -353,6 +355,36 @@ async fn a_preview_with_a_context_shows_the_value_its_item_prints() {
             .is_some_and(|markup| markup.contains("Your cohort is B2.")),
         "{item}"
     );
+}
+
+/// What it created is left to the queue, so that an author waits once for a
+/// kernel that does not answer, and not twice.
+#[tokio::test]
+async fn a_start_that_the_kernel_refuses_is_answered_before_anything_is_removed() {
+    let proxy = RecordingProxy::start().await;
+    let instance = Unserved::new(proxy.url().as_str()).await;
+    let (instance, session, _) = signed_in_to(instance, &[Role::Author]).await;
+    let files = provatia_service_testing::content::files();
+    let items = imported(&instance, &session, &files, "item").await;
+
+    let refused = start(
+        &instance,
+        &session,
+        &json!({
+            "item": items[0], "version": 1,
+            "context_values": { "COHORT": { "base": { "string": "B2" } } },
+        }),
+    )
+    .await;
+
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let asked = proxy.recorded();
+    assert!(!asked.iter().any(|asked| asked.method == Method::DELETE));
+    let left_to_the_queue: bool = sqlx::query_scalar("SELECT ended_at IS NOT NULL FROM previews")
+        .fetch_one(&instance.database.pool)
+        .await
+        .expect("the preview");
+    assert!(left_to_the_queue);
 }
 
 /// platform/item-bank#Preview of an adaptive test
@@ -529,6 +561,65 @@ async fn an_ended_preview_leaves_nothing_in_the_kernel() {
     assert_eq!(records, 1, "ending a preview twice ends it once");
 }
 
+/// Whether the preview `preview` has ended.
+async fn has_ended(instance: &Instance, preview: &str) -> bool {
+    sqlx::query_scalar("SELECT ended_at IS NOT NULL FROM previews WHERE preview_id = $1")
+        .bind(preview.parse::<PreviewId>().expect("a preview").uuid())
+        .fetch_one(&instance.database.pool)
+        .await
+        .expect("the preview")
+}
+
+/// platform/item-bank#Question deleted while it is previewed
+#[tokio::test]
+async fn content_is_deleted_though_it_is_previewed() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let question = created(&instance, &session, &red_planet()).await["id"].clone();
+    let files = provatia_service_testing::content::files();
+    let test = json!(imported(&instance, &session, &files, "test").await[0]);
+
+    for (content, previewed) in [
+        (&question, json!({ "item": question, "version": 1 })),
+        (&test, json!({ "test": test, "test_version": 1 })),
+    ] {
+        let (preview, _, _) = started(&instance, &session, &previewed).await;
+        let path = format!("/v1/content/{}", content.as_str().expect("an identifier"));
+
+        let refused = instance.delete(&path, &session).await;
+
+        assert_eq!(refused.status(), StatusCode::CONFLICT);
+        assert_eq!(
+            refused.json::<Value>()["referenced_by"],
+            json!({ "examinations": 0, "test_versions": [], "deliveries": [] })
+        );
+        assert!(has_ended(&instance, &preview).await);
+        within(Duration::from_secs(15), || async {
+            instance.delete(&path, &session).await.status() == StatusCode::NO_CONTENT
+        })
+        .await;
+    }
+}
+
+/// platform/item-bank#Previewed question of a test
+#[tokio::test]
+async fn a_preview_goes_on_while_a_test_holds_its_question() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let question = created(&instance, &session, &red_planet()).await["id"].clone();
+    let test = test_of(&instance, &session, &question).await;
+    let previewed = json!({ "item": question, "version": 1 });
+    let (preview, _, _) = started(&instance, &session, &previewed).await;
+    let path = format!("/v1/content/{}", question.as_str().expect("an item"));
+
+    let refused = instance.delete(&path, &session).await;
+
+    assert_eq!(refused.status(), StatusCode::CONFLICT);
+    assert_eq!(
+        refused.json::<Value>()["referenced_by"]["test_versions"],
+        json!([{ "test": test["id"], "title": "Planets", "version": 1 }])
+    );
+    assert!(!has_ended(&instance, &preview).await);
+}
+
 /// platform/item-bank#Preview left open
 #[tokio::test]
 async fn a_preview_left_open_is_removed_by_the_queue() {
@@ -545,20 +636,20 @@ async fn a_preview_left_open_is_removed_by_the_queue() {
     // first, for a test it knows by no such identifier: a refusal no request
     // can stage, of a preview older than a test may wait for.
     sqlx::query(
-        "UPDATE previews SET started_at = $2 - interval '25 hours', test_id = 'no test'
+        "UPDATE previews SET started_at = now() - interval '25 hours', test_id = 'no test'
          WHERE preview_id = $1",
     )
     .bind(previews[0].parse::<PreviewId>().expect("a preview").uuid())
-    .bind(OffsetDateTime::now_utc())
     .execute(&instance.database.pool)
     .await
     .expect("the first preview began long ago");
     // A day, which no test may wait for.
-    sqlx::query("UPDATE previews SET started_at = $1 - interval '24 hours' WHERE test_id IS NULL")
-        .bind(OffsetDateTime::now_utc())
-        .execute(&instance.database.pool)
-        .await
-        .expect("the second preview began a day ago");
+    sqlx::query(
+        "UPDATE previews SET started_at = now() - interval '24 hours' WHERE test_id IS NULL",
+    )
+    .execute(&instance.database.pool)
+    .await
+    .expect("the second preview began a day ago");
 
     removed_by_the_queue(&instance, 1).await;
 
@@ -590,8 +681,7 @@ async fn a_preview_whose_request_may_still_be_at_work_is_kept() {
         .expect("a delivery");
 
     // Minutes after its request, which no test may wait for.
-    sqlx::query("UPDATE previews SET started_at = $1 - interval '3 minutes'")
-        .bind(OffsetDateTime::now_utc())
+    sqlx::query("UPDATE previews SET started_at = now() - interval '3 minutes'")
         .execute(&instance.database.pool)
         .await
         .expect("the preview began before any request at work");

@@ -23,6 +23,7 @@ import {
   Popover,
 } from "../../components/index.ts";
 import { SearchField } from "../../lists/search-field.tsx";
+import { useSteady } from "../../lists/steady.tsx";
 import { useLanguage } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 import {
@@ -32,7 +33,7 @@ import {
   shownMinutes,
 } from "../../time/shown.ts";
 import { localTimeZone } from "../../time/time-zone.ts";
-import { DAY_MILLISECONDS, MINUTE_MILLISECONDS } from "../../time/units.ts";
+import { MINUTE_MILLISECONDS } from "../../time/units.ts";
 import {
   instantOf,
   type WallClock,
@@ -65,7 +66,7 @@ function dateOf({ year, month, day }: WallClock): string {
     .join("-");
 }
 
-/** The date `entered` in a date field. */
+/** The day of the date `entered`, as a date field has it. */
 function dayOf(entered: string): Pick<WallClock, "year" | "month" | "day"> {
   const [year = 0, month = 0, day = 0] = entered.split("-").map(Number);
   return { year, month, day };
@@ -101,9 +102,12 @@ export function Options<Value>({
   readonly isChosen?: (value: Value) => boolean;
   readonly onChoose: Act<[value: Value]>;
 }): ReactNode {
+  const [list, leaveOut] = useSteady<HTMLUListElement>();
   return (
     <ul
+      ref={list}
       className="staff-options"
+      onClickCapture={leaveOut}
       aria-busy={isAwaitingOthers}
       data-stays-open={staysOpen || undefined}
     >
@@ -318,17 +322,15 @@ export function Sentence({
   const clock = wallClockOf(opensAt, zone);
   const minutes =
     (Date.parse(closesAt) - Date.parse(opensAt)) / MINUTE_MILLISECONDS;
-  const days = useMemo(
-    () =>
-      Array.from({ length: DAYS }, (_, index) => {
-        const { year, month, day } = wallClockOf(
-          new Date(Date.now() + index * DAY_MILLISECONDS).toISOString(),
-          zone,
-        );
-        return { year, month, day };
-      }),
-    [zone],
-  );
+  const days = useMemo(() => {
+    const { year, month, day } = wallClockOf(new Date().toISOString(), zone);
+    // By the calendar, since a day on which a clock changes has 23 hours or 25.
+    return Array.from({ length: DAYS }, (_, index) =>
+      new Date(Date.UTC(year, month - 1, day + index))
+        .toISOString()
+        .slice(0, 10),
+    );
+  }, [zone]);
   const isUntil = minutes > LONGEST_MINUTES;
   const last = (length: number, from = opensAt) => {
     onChange({
@@ -384,12 +386,10 @@ export function Sentence({
         <Options
           options={days.map((day) => ({
             value: day,
-            label: shownDay(at(day), language),
+            label: shownDay(at(dayOf(day)), language),
           }))}
-          isChosen={({ month, day }) =>
-            month === clock.month && day === clock.day
-          }
-          onChoose={open}
+          isChosen={(day) => day === dateOf(clock)}
+          onChoose={(day) => open(dayOf(day))}
         />
         <Another
           label={words.anotherDay}
@@ -425,7 +425,7 @@ export function Sentence({
         look="blank"
         label={
           isUntil
-            ? words.openUntil(shownEnd(closesAt, language))
+            ? words.until(shownEnd(closesAt, language))
             : words.lasting(shownMinutes(minutes, language))
         }
       >

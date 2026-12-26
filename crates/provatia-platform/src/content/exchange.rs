@@ -21,12 +21,13 @@ use serde_json::json;
 use utoipa::ToSchema;
 
 use super::endpoints::{missing, read_failure, version};
+use super::placing::{MAX_ITEMS, ToPlace, score_maxima};
 use super::questions::places::Place;
 use super::questions::storing::{self, Target, Written};
-use super::test_assembly::endpoints::{Test, read};
+use super::storing::earlier;
+use super::test_assembly::endpoints::{Test, created_version};
 use super::test_assembly::qti_document::SCORE;
-use super::test_storing::{MAX_ITEMS, ToPlace};
-use super::{previews, question_sets, test_assembly};
+use super::{question_sets, test_assembly};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::idempotency::{IdempotencyKey, Once};
@@ -218,7 +219,7 @@ pub(crate) async fn list(
     ),
     request_body(content = QuestionExchange, content_type = "application/json"),
     responses(
-        (status = 201, description = "The test, as of its latest version, the one created by this request or the first with the idempotency key unless another was created since", body = ExchangedTest, headers(("Location" = String, description = "The path of the version created"))),
+        (status = 201, description = "The test as of the version, or of the one the first request with the idempotency key created", body = ExchangedTest, headers(("Location" = String, description = "The path of the version created"))),
         (status = 404, description = "No test of the item bank has the identifier, or it has no such version: `not_found`"),
         (status = 409, description = "The test has a later version than the one named: `test_changed`; it was assembled, so its assembly is revised instead: `test_assembled`; or it uses a file of its package, which its next version would lack, or is too large: `questions_not_exchangeable`"),
         (status = 422, description = "The body is invalid, or names a place the test lacks, an item or a version the item bank lacks, or a question of other points: `invalid_request`; the kernel refused the test: `invalid_content`"),
@@ -240,11 +241,12 @@ pub(crate) async fn exchange(
     let once = key.of(members.fingerprint("exchange questions", &[test.uuid().as_bytes()]));
     let stated = stated(&mut members);
     let QuestionExchange { version, questions } = members.finish(stated)?;
-    let earlier = storing::earlier(&state, organization, &once).await?;
+    let repeated = earlier(&state, organization, &once).await?;
     let asked = (&state, &client);
     let held = exchangeable(asked, organization, test, Some(version)).await?;
-    let before = points(asked, organization, held.in_places(&questions)?).await?;
-    let stored = match earlier {
+    let before = held.in_places(&questions)?;
+    let before = score_maxima(&state, &client, organization, &before).await?;
+    let stored = match repeated {
         Some(stored) => stored,
         None => {
             store(
@@ -259,13 +261,13 @@ pub(crate) async fn exchange(
     };
     let unchecked = questions.iter().zip(before);
     let unchecked = unchecked.filter(|(_, points)| points.is_none());
+    let (test, version): (TestId, u32) = stored;
     let exchanged = ExchangedTest {
-        test: read(&state, &client, organization, test, None).await?,
+        test: created_version(asked, organization, (test, version)).await?,
         unchecked_places: unchecked
             .map(|(question, _)| question.place.to_string())
             .collect(),
     };
-    let (test, version): (TestId, u32) = stored;
     Ok(created(
         format!("/v1/content/{test}/versions/{version}"),
         exchanged,
@@ -394,9 +396,6 @@ async fn exchangeable(
         None => missing(&error, &content),
         Some(version) => read_failure(&error, &content, version),
     })?;
-    if previews::is_name(&held.qti_identifier) {
-        return Err(ApiError::not_found(format!("{test} is of a preview")));
-    }
     let version = |set: &PlacedSection| (set.section.to_string(), Some(set.version));
     let sets: Vec<(String, Option<u32>)> = held.sections.iter().map(version).collect();
     let mut transaction = organization_transaction(state.pool(), organization).await?;
@@ -461,22 +460,6 @@ async fn exchangeable(
     Ok(held)
 }
 
-/// The points that each of `items`, of `organization`, gives, read with
-/// `client`: the maximum its `SCORE` declares, if any.
-async fn points(
-    (state, client): (&ApiState, &Client),
-    organization: OrganizationId,
-    items: Vec<ItemVersion>,
-) -> Result<Vec<Option<f64>>, ApiError> {
-    let described = state
-        .descriptions
-        .of_items(client, organization, items.iter().cloned())
-        .await
-        .map_err(|error| kernel::failure(&error))?;
-    let maximum = |item| described[item].outcome(SCORE)?.maximum;
-    Ok(items.iter().map(maximum).collect())
-}
-
 /// Stores the version after `held` of `test`, in which `questions` stand in
 /// their places, whose questions give the points `before`, once for the
 /// request `once` of `authenticated`, asking the kernel with `client`.
@@ -516,7 +499,8 @@ async fn store(
     let root = to_place.place(asked.1, &key).await?;
     let given = root.items.iter().take(questions.len());
     let given = given.map(|placed| (placed.item.clone(), placed.version));
-    let given = points(asked, organization, given.collect()).await?;
+    let given: Vec<ItemVersion> = given.collect();
+    let given = score_maxima(asked.0, asked.1, organization, &given).await?;
     let mut refused = Vec::new();
     for (index, (given, before)) in given.iter().zip(before).enumerate() {
         let Some(before) = before else { continue };

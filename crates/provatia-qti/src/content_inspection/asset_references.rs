@@ -9,6 +9,7 @@ use crate::content::{
     Object, SSML, Source, TestRubricBlock, Track, Video, Walk,
 };
 use crate::diagnostics::Position;
+use crate::element::read::Reporter;
 use crate::extension::{ExtensionElement, ExtensionNode};
 use crate::item::{
     AssessmentItem, AssessmentStimulus, AssessmentStimulusRef, Calculator, CompanionMaterialsInfo,
@@ -63,6 +64,12 @@ const VOCABULARY_REFERENCES: [(&str, &str, &str); 4] = [
     (SSML, "audio", "src"),
     (SSML, "lexicon", "uri"),
 ];
+
+/// The number of assets and stimuli a document may refer to, a reference
+/// counted each time it is written, since whoever opens the content is sent
+/// a URL for each. No document of the `qti-examples` corpus refers to more
+/// than 35.
+const MAX_ASSETS: usize = 1_000;
 
 /// What an asset reference names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -284,6 +291,27 @@ pub fn visit_asset_references<'e>(element: &'e Element, visit: &mut impl FnMut(P
             Node::Text { .. } => {}
         }
     }
+}
+
+/// Reports the reference past [`MAX_ASSETS`] of the document whose root is
+/// `root`, if there is one: to a stimulus, or to an asset that
+/// [`visit_asset_references`] meets.
+pub(crate) fn check_assets(reporter: &mut Reporter, root: &Element) {
+    let mut count = 0;
+    let mut refer = |position| {
+        count += 1;
+        if count == MAX_ASSETS + 1 {
+            reporter.report(
+                position,
+                "the document refers to more than 1,000 assets and stimuli, \
+                 each image of a srcset counted",
+            );
+        }
+    };
+    root.elements()
+        .filter(|child| child.name.is(Some(QTI), "qti-assessment-stimulus-ref"))
+        .for_each(|stimulus| refer(stimulus.position));
+    visit_asset_references(root, &mut |position, _| refer(position));
 }
 
 /// A part of a model that holds asset references.

@@ -171,7 +171,7 @@ The library SHALL list the companion materials an item declares: its calculators
 - **THEN** the library lists the calculator with its description, a digital material as "A map of Mars", and a digital material without a name
 
 ### Requirement: Keys that no candidate can give
-For any valid item, the library SHALL report each response variable whose key holds a value that no candidate can give to an interaction that lists its options: one that is none of them, or a pair whose ends the interaction does not join in this order. The key is the correct response, unless template processing sets it, and each value that the mapping maps to more than 0. It SHALL give the variable, each such value once, the options, and the location of the declaration.
+For any valid item, the library SHALL report each response variable whose key holds a value that no candidate can give to an interaction that lists its options: one that is none of them, or a pair that the interaction lets nobody make. The key is the correct response, unless template processing sets it, and each value that the mapping maps to more than 0. It SHALL give the variable, each such value once, the options, and the location of the declaration.
 
 #### Scenario: Correct response beside the options
 - **WHEN** a choice interaction offers `A` and `B`, and the correct response of its variable is `C`
@@ -185,6 +185,14 @@ For any valid item, the library SHALL report each response variable whose key ho
 - **WHEN** the correct response of a gap match interaction of the gap text `T1` and the gap `G1` is the pair `G1 T1`
 - **THEN** the library reports `G1 T1`
 
+#### Scenario: Pair outside a match group
+- **WHEN** the correct response of a match interaction pairs `A` with `X`, and the `match-group` of `A` names `Y` alone
+- **THEN** the library reports `A X`
+
+#### Scenario: Choice paired with itself
+- **WHEN** the correct response of an associate interaction is the pair `A A`
+- **THEN** the library reports `A A`
+
 #### Scenario: Key that template processing sets
 - **WHEN** an item's template processing sets the correct response of a variable whose declaration names `C`, which is no option
 - **THEN** the library reports nothing
@@ -194,11 +202,15 @@ For any valid item, the library SHALL report each response variable whose key ho
 - **THEN** the library reports nothing
 
 ### Requirement: Keys of more answers than a candidate can give
-Where a standard response processing template compares the response of an item with a correct response that holds more values than the `max-choices` or `max-associations` of its interaction allows, the library SHALL report the response variable with the number allowed, the options, and the location of the declaration.
+Where a standard response processing template compares the response of an item with a correct response that holds more values than an answer can, by the `max-choices` or `max-associations` of its interaction, by the `match-max` of an option or the one choice that a gap takes, or by a value that an answer holds once, the library SHALL report the response variable with how many of its values an answer holds at most, the options, and the location of the declaration.
 
 #### Scenario: Three correct options of which two may be chosen
 - **WHEN** a choice interaction with a `max-choices` of 2 offers `A`, `B`, and `C`, the correct response is all three, and `match_correct` scores the item
 - **THEN** the library reports the variable with the number 2, and says that no response to the item scores
+
+#### Scenario: Option used more often than its match-max
+- **WHEN** the correct response of a gap match interaction puts the gap text `A`, whose `match-max` is 1, into the gaps `X` and `Y`, and `match_correct` scores the item
+- **THEN** the library reports the variable with the number 1, and says that no response to the item scores
 
 #### Scenario: Three correct options, each worth a point
 - **WHEN** `map_response` scores the same item, with a mapping of each option to 1

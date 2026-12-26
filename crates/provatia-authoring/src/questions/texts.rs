@@ -12,7 +12,7 @@ use thiserror::Error;
 use utoipa::ToSchema;
 
 use super::catalogs;
-use super::formulas::on_one_line;
+use super::formulas::{Script, on_one_line};
 use super::tree::{Element, Node, Obstacle, every, replaced};
 
 /// The characters of a title taken from a text at most.
@@ -237,25 +237,7 @@ impl Text {
     /// text holds no word.
     #[must_use]
     pub fn title(&self) -> Option<String> {
-        let mut words = String::new();
-        collect_words(&self.0, &mut words);
-        let mut title = String::new();
-        for word in words.split_whitespace() {
-            let room = MAX_MADE_TITLE_CHARACTERS.saturating_sub(title.chars().count());
-            let separated = usize::from(!title.is_empty());
-            if word.chars().count() + separated > room {
-                if title.is_empty() {
-                    // One word, or a text in a script without spaces.
-                    title = word.chars().take(MAX_MADE_TITLE_CHARACTERS).collect();
-                }
-                break;
-            }
-            if separated == 1 {
-                title.push(' ');
-            }
-            title.push_str(word);
-        }
-        title.chars().any(char::is_alphanumeric).then_some(title)
+        first_words(&self.0)
     }
 
     /// Where the words in no block begin: after the last block.
@@ -270,6 +252,13 @@ impl Line {
         let markup = markup_of(&self.0);
         let words: Vec<_> = markup.split_whitespace().collect();
         composed(&words.join(" ")).into_owned()
+    }
+
+    /// Its first words, cut as those of a [`Text`] that title a question;
+    /// `None` when it holds no word.
+    #[must_use]
+    pub fn title(&self) -> Option<String> {
+        first_words(&self.0)
     }
 
     /// The line that `nodes` of a document make.
@@ -499,6 +488,30 @@ fn trim(nodes: &mut [Node]) {
     }
 }
 
+/// The first words of `nodes`, cut after a word at 100 characters at most;
+/// `None` when they hold no word.
+fn first_words(nodes: &[Node]) -> Option<String> {
+    let mut words = String::new();
+    collect_words(nodes, &mut words);
+    let mut title = String::new();
+    for word in words.split_whitespace() {
+        let room = MAX_MADE_TITLE_CHARACTERS.saturating_sub(title.chars().count());
+        let separated = usize::from(!title.is_empty());
+        if word.chars().count() + separated > room {
+            if title.is_empty() {
+                // One word, or a text in a script without spaces.
+                title = word.chars().take(MAX_MADE_TITLE_CHARACTERS).collect();
+            }
+            break;
+        }
+        if separated == 1 {
+            title.push(' ');
+        }
+        title.push_str(word);
+    }
+    title.chars().any(char::is_alphanumeric).then_some(title)
+}
+
 /// Adds the words of `nodes` to `words`, those of two blocks apart, without
 /// the annotations over them.
 fn collect_words(nodes: &[Node], words: &mut String) {
@@ -508,6 +521,18 @@ fn collect_words(nodes: &[Node], words: &mut String) {
             Node::Element(element) if matches!(element.name.as_str(), "rt" | "rp") => {}
             Node::Element(element) if element.name == "math" => {
                 words.push_str(&on_one_line(element));
+            }
+            Node::Element(element) if matches!(element.name.as_str(), "sup" | "sub") => {
+                let before = words.chars().last();
+                let start = words.len();
+                collect_words(&element.content, words);
+                let script = words.split_off(start);
+                let place = if element.name == "sup" {
+                    Script::Above
+                } else {
+                    Script::Below
+                };
+                words.push_str(&place.on_one_line(&script, before));
             }
             Node::Element(element) => {
                 let apart =
@@ -579,8 +604,9 @@ mod tests {
     }
 
     /// platform/questions#Formula in the title
+    /// platform/questions#Power in the title
     #[test]
-    fn a_formula_stands_in_a_title_as_people_type_it() {
+    fn a_formula_and_a_script_stand_in_a_title_on_one_line() {
         let formulas: Vec<HashMap<String, String>> =
             serde_json::from_str(include_str!("../../tests/formulas.json")).expect("the formulas");
         for stated in &formulas {

@@ -264,6 +264,10 @@ fn asking_the_kernel(operation: &Operation) -> (&'static [&'static str], Option<
             &[WRITING, ADJUDICATED]
         }
         (_, "/v1/entry/results" | "/v1/entry/attempts/{attempt}/candidate-session-tokens")
+        | (
+            "GET",
+            "/v1/candidate-records/{record}/results" | "/v1/examinations/{examination}/results",
+        )
         | ("POST", "/v1/responses/{response}/corrections") => &[WRITING, RELEASED],
         (_, template) if template.starts_with("/v1/attempts/") => &[WRITING, RELEASED],
         ("GET", "/v1/entry/choice") => &[WRITING, CHOOSING],
@@ -562,13 +566,17 @@ async fn every_endpoint_refuses_a_query_it_cannot_read_or_whose_value_is_out_of_
 /// services/api-conventions#Change without a tag
 #[tokio::test]
 async fn every_endpoint_that_changes_what_was_read_needs_the_version_it_was_read_in() {
-    let stand = Stand::new().await;
+    let published = Stand::new().await;
+    let closed = Stand::after(&[CLOSED]).await;
     let mut departures = Vec::new();
     for operation in &promising("precondition_required") {
-        // The kernel holds the content and its version.
-        if operation.template == "/v1/content/{content}" {
-            continue;
-        }
+        let stand = match operation.template.as_str() {
+            // The kernel holds the content and its version.
+            "/v1/content/{content}" => continue,
+            // Only a closed examination has a report.
+            "/v1/examinations/{examination}/report/signatures" => &closed,
+            _ => &published,
+        };
         for (tag, status, code) in [
             (
                 None,

@@ -77,6 +77,6 @@ A kind of question stands in four places: `AnswerKind` and `Answers` of `questio
 | Module | Checks |
 |---|---|
 | `documents` | Questions and passages of every kind, drawn at random by `any`: each read from its document as it was written, and the document valid against the XSD, with `xmllint` and the schemas that `conformance/fetch-sources.sh` fetches |
-| `stated`, `refused`, `refused_answers` | Each read from the JSON that states it as it was, and what no author may state refused at its member |
+| `stated`, `bounds`, `refused`, `refused_answers` | Each read from the JSON that states it as it was, and what no author may state refused at its member |
 | `scoring`, `points_shown` | The answers to each given the points it states, by the library `provatia-qti-runtime` |
 | `imported` | Items written elsewhere, the reference simulations of `programmes/` among them, read as questions, or named what a question would lose |

@@ -110,7 +110,7 @@ A statement says what the candidate can do or what happens on a screen: how an a
 
 ## References
 
-Where the owner says that two testing programmes share a value, or a sheet has one value in several places, one place holds it and the others refer to it: `{ "$ref": "../ielts-academic/format.json#/parts/0" }` in another sheet, `{ "$ref": "#/parts/0/sections" }` in its own, the path from the sheet and a [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901). A reference stands for the whole value: where one member differs, the sheet writes that member and refers for the others. The value is checked as one of the sheet that refers to it, so its citations name documents of that sheet. Values that are alike by chance are each written.
+Where the owner says that two testing programmes share a value, or a sheet has one value or one reason in several places, one place holds it and the others refer to it: `{ "$ref": "../ielts-academic/format.json#/parts/0" }` in another sheet, `{ "$ref": "#/parts/0/sections" }` in its own, the path from the sheet and a [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901). A reference stands for the whole value: where one member differs, the sheet writes that member and refers for the others. The value is checked as one of the sheet that refers to it, so its citations name documents of that sheet. Values that are alike by chance are each written.
 
 ## Runs and verdicts
 
@@ -140,7 +140,7 @@ Its table "Written or imported" states which questions of each reference simulat
 
 A QTI content package that shows that the form of a testing programme runs on Provatia, and holds nothing of its owner: its questions teach nothing.
 
-A question has the shape of the task it stands for: what is given, the interaction, how many gaps or options, what a candidate is told of the answer, what it shares with other questions, and how it scores. Its words alone are plain.
+A question has the shape of the task it stands for: what is given, the interaction, how many gaps or options, what a candidate is told of the answer, what it shares with other questions, and how it scores. Its words alone are plain. What the owners leave open or vary, the writer settles alike for all: the kinds of a section take turns where its sheet gives none a `count`, a table has three statements, and a question of several answers has two right options unless its sheet states `answers`.
 
 | File | Holds |
 |---|---|
@@ -213,6 +213,7 @@ A template departs from the test of the reference simulation in this:
 
 | Testing programme | Not read | Why |
 |---|---|---|
+| SKD CPNS, SKB CPNS, Seleksi Kedinasan, and PPPK | The decrees and regulations of Kementerian PANRB on `data-jdih.menpan.go.id`, on 25 December 2026 | The ministry's name servers know no such host. The Internet Archive's copies of the decrees on CPNS and on Seleksi Kedinasan, of 16 December and 13 October 2026, hold each quote; of the others it has none |
 | SKD CPNS | BKN's CAT simulation, `https://cat.bkn.go.id/simulasi` | It asks for an account and a captcha |
 | SKD CPNS | The FAQ of SSCASN, `https://sscasn.bkn.go.id/faq` | Its page is drawn by a script and served no text |
 | SKD CPNS | BKN's videos of the technical briefing and of the live score | Videos were not watched |
@@ -233,7 +234,7 @@ A template departs from the test of the reference simulation in this:
 | PTE Academic | The weight of a question, the table from points to 10 to 90, and the Skills Profile | Pearson says that its points and its scores differ, and publishes neither; the sheet holds placeholders, and leaves the profile out |
 | TKA | The booklet that invigilators read aloud | Not found online |
 | TBS LPDP | The points of an answer, the greatest score, and the least score that passes | No document of LPDP read gives them; the sheet holds placeholders |
-| TBS LPDP | The least time of each subtest | The guide says that each has one; its pictures give 5 minutes for the try-out and more for a test of 40 questions, and the sheet holds a placeholder |
+| TBS LPDP | The least time of each subtest | The guide says that each has one; its pictures give 5 minutes for the try-out and more than 18 for a test of 40 questions, and the sheet holds a placeholder |
 | TBS LPDP | The screens as they are today | The guide's pictures are of 2022, of 2024, and without a date, and some are of another test |
 | TBS LPDP | The guide of Tahap 2 of 2026 | It stands in the account of each applicant; the sheets rest on that of Tahap 1 |
 | TBS LPDP | The help site `bantuan.lpdp.kemenkeu.go.id` | Its certificate is of another host, so it was not opened |

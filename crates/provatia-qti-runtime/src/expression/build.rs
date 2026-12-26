@@ -153,10 +153,9 @@ fn map_response(
     identifier: &Identifier,
     scope: &impl Scope,
 ) -> Result<Expression, ItemSupportError> {
-    Ok(Expression::MapResponse(
-        identifier.clone(),
-        Mapping::of(scope.response(identifier)?)?,
-    ))
+    let declaration = scope.response(identifier)?;
+    let mapping = scope.tables().mappings.of(declaration, Mapping::of)?;
+    Ok(Expression::MapResponse(identifier.clone(), mapping))
 }
 
 /// `qti-map-response-point` of the response variable `identifier` names in
@@ -165,10 +164,12 @@ fn map_response_point(
     identifier: &Identifier,
     scope: &impl Scope,
 ) -> Result<Expression, ItemSupportError> {
-    Ok(Expression::MapResponsePoint(
-        identifier.clone(),
-        AreaMapping::of(scope.response(identifier)?, scope.space(identifier))?,
-    ))
+    let (declaration, space) = (scope.response(identifier)?, scope.space(identifier));
+    let areas = &scope.tables().area_mappings;
+    let mapping = areas.of(declaration, |declaration| {
+        AreaMapping::of(declaration, space)
+    })?;
+    Ok(Expression::MapResponsePoint(identifier.clone(), mapping))
 }
 
 /// `qti-any-n` `any_n`, its variables resolved against `scope`.

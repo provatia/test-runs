@@ -31,6 +31,7 @@ export const SCREEN_PATHS = [
   "/examinations/:examination/marking/:item/:taken",
   "/examinations/:examination/results",
   "/examinations/:examination/results/rescoring",
+  "/examinations/:examination/results/rescoring/changes",
   "/examinations/:examination/results/:attempt",
   "/examinations/:examination/results/:attempt/withdrawal",
   "/examinations/:examination/results/:attempt/:scored",

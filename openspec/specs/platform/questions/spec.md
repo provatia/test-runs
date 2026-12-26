@@ -18,7 +18,7 @@ A request with `content:write` SHALL create a question by stating its kind, its 
 - **THEN** the item bank holds the question once, and both answers name it
 
 ### Requirement: Title and identifier of a question
-The title of a question SHALL be the first words of its text, cut after a word at 100 characters at most, unless the request states a title of 1 to 200 characters. A formula SHALL stand in it as people type it on one line, a fraction as `1/2` and a power as `x^2`. A question whose text holds no word SHALL state one. The assessment platform SHALL generate the QTI identifier.
+The title of a question SHALL be the first words of its text, cut after a word at 100 characters at most, unless the request states a title of 1 to 200 characters. A formula, a superscript, and a subscript SHALL stand in it as an option of a list shows them (`specs/player/rendering` "Options that text alone shows"). A question whose text holds no word SHALL state one. The assessment platform SHALL generate the QTI identifier.
 
 #### Scenario: Title from the text
 - **WHEN** an author creates a question whose text is "Which planet is known as the red planet?" and states no title
@@ -27,6 +27,10 @@ The title of a question SHALL be the first words of its text, cut after a word a
 #### Scenario: Formula in the title
 - **WHEN** an author creates a question whose text is "Which is more than 12½?", the number written as the formula `12\frac{1}{2}`, and states no title
 - **THEN** the item bank lists it under "Which is more than 12 1/2?"
+
+#### Scenario: Power in the title
+- **WHEN** an author creates a question whose text is "How many metres are 10<sup>2</sup> cm?", and states no title
+- **THEN** the item bank lists it under "How many metres are 10² cm?"
 
 #### Scenario: Picture alone
 - **WHEN** an author creates a question whose text is one picture, without a title
@@ -54,7 +58,7 @@ A question SHALL be able to be of one of these kinds, of which markers SHALL sco
 
 | Kind | States | A candidate |
 |---|---|---|
-| `typed` | Whether the answer is a number or a text, and 1 to 20 accepted answers, a text of at most 200 characters, trimmed and in any case | Types it |
+| `typed` | Whether a number or a text is typed, and 1 to 20 different accepted answers, a text of up to 200 characters, trimmed and in any case | Types it |
 | `essay` | A least and a greatest number of words, each optional | Writes, and sees the number of words |
 | `spoken` | The seconds to prepare, 0 to 600, and to speak, 1 to 600 | Records an answer |
 
@@ -71,11 +75,19 @@ A question SHALL be able to be of one of these kinds, of which markers SHALL sco
 - **THEN** the response waits for a marker, who may give 0 to 10
 
 ### Requirement: Numbers that are typed
-A number that a candidate types SHALL count by its value: with a point or a comma before its decimals, and with zeros that say nothing. One accepted with decimals SHALL count too with its thousands parted by a space, or by the other of the two marks. Where every accepted number is whole, the item SHALL take whole numbers alone, in digits.
+A number that a candidate types SHALL count by its value: with a point or a comma before its decimals, and with zeros that say nothing. One accepted with decimals SHALL count too with its thousands parted by a space, or by the other of the two marks. Where every accepted number is whole, the item SHALL take whole numbers alone, in digits. An accepted number SHALL have 30 characters at most, and a whole one 15 digits: a longer one, such as the number of an identity card, is accepted as a text.
 
 #### Scenario: Number as Indonesian writes it
 - **WHEN** an author creates a typed question that accepts the number 1384.74, and three candidates type `1.384,74`, `1384.740`, and `1.384.740`
 - **THEN** the first two score the question's points, and the third, whose number is a thousand times as great, scores none
+
+#### Scenario: Whole number of thousands of millions
+- **WHEN** an author creates a typed question that accepts 3000000000, and a candidate types `3000000000`
+- **THEN** the item takes whole numbers alone, and the candidate scores the question's points
+
+#### Scenario: Whole number of more than 15 digits
+- **WHEN** an author states 3201011508990001 as a right answer that is a number
+- **THEN** the question is refused with 422, naming the answer and saying that it is accepted as a text
 
 ### Requirement: Apostrophes that are typed
 A text accepted with an apostrophe SHALL be accepted with the other form of it too, straight or curly, as an accepted answer after those stated, while there are fewer than 20: a word processor writes the one, and a candidate's keyboard types the other.
@@ -83,6 +95,13 @@ A text accepted with an apostrophe SHALL be accepted with the other form of it t
 #### Scenario: Apostrophe of a word processor
 - **WHEN** an author states `Al-Qur’an` as the one right answer, and a candidate types `Al-Qur'an`
 - **THEN** the answer is right, and the question that the assessment platform returns accepts both
+
+### Requirement: Spaces of an accepted text
+The spaces between two words of an accepted text SHALL be kept as one plain space, as the player gives those that a candidate types. The ideographic space of Japanese and Chinese is a character of its own, and SHALL be kept.
+
+#### Scenario: Accepted text with a no-break space
+- **WHEN** an author creates a typed question that accepts "Olympus Mons" with a no-break space in it, as a page that it was copied from has it, and a candidate types it with a plain one
+- **THEN** the candidate scores the question's points, and the question is read back with the plain one
 
 ### Requirement: Pairs to match
 A question of the kind `statements` SHALL be able to state that it is shown as pairs to match, with 2 to 20 columns, how many statements each column takes, and more than one right column of a statement.
@@ -387,7 +406,7 @@ A request with `content:write` SHALL store a changed question as a new version o
 - **THEN** the question has the versions 2 and 3, the second author is answered 3, and both changes can be read
 
 ### Requirement: Identifiers across versions
-An option, a statement, or an accepted answer that stays in a change of a question SHALL keep its identifier, and what the staff interface adds SHALL have one that nothing of the version changed has.
+An option, a statement, or an accepted answer that stays in a change of a question SHALL keep its identifier, and what the staff interface adds SHALL have one that nothing of any version of the question has had.
 
 #### Scenario: Option moved
 - **WHEN** an author moves the last option of a question to the top and marks another option right, and an examination answered with version 1 is rescored with version 2
@@ -395,6 +414,10 @@ An option, a statement, or an accepted answer that stays in a change of a questi
 
 #### Scenario: Option replaced
 - **WHEN** an author removes the first option of a question and adds another, and an examination answered with version 1 is rescored with version 2
+- **THEN** no response that chose the removed option counts as the added one
+
+#### Scenario: Option removed in one version, and another added in the next
+- **WHEN** an author removes the last option of a question in version 2 and adds another in version 3, and an examination answered with version 1 is rescored with version 3
 - **THEN** no response that chose the removed option counts as the added one
 
 ### Requirement: Reading a question

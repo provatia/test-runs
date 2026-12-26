@@ -17,11 +17,11 @@ import {
   bestOf,
   isAnswered,
   isEssay,
-  nameOf,
+  numbersOfPictures,
   paragraphsOf,
-  type Pictures,
-  picturesOf,
+  type PastedPictures,
   type PlainQuestion,
+  titleOf,
 } from "./plain-question.ts";
 import type { Block, LeftOut } from "./reading.ts";
 
@@ -38,7 +38,7 @@ export interface Entered {
   readonly language: string;
   /** The root of their pictures, once one is stored. */
   readonly root?: string;
-  readonly pictures: Pictures;
+  readonly pictures: PastedPictures;
   /** The points each gives that has none in `ownPoints`. */
   readonly points: string;
   /** Those of one question, or of an option by its question and its letter. */
@@ -147,8 +147,8 @@ export function foundOf(
     const points = isByOption
       ? undefined
       : (ownPoints[words] ?? entered.points);
-    const name = nameOf(question, pictures);
-    const shown = picturesOf(question).map((number) => pictures[number]);
+    const name = titleOf(question, pictures);
+    const shown = numbersOfPictures(question).map((number) => pictures[number]);
     const { language, wrongCosts } = entered;
     const content = JSON.stringify([
       question,
@@ -318,7 +318,7 @@ function FoundFields({
   const enterAt = (place: string) => (typed: string) => {
     onChange({ ownPoints: { ...ownPoints, [place]: typed } });
   };
-  const described = picturesOf(question).flatMap((number) => {
+  const described = numbersOfPictures(question).flatMap((number) => {
     const { alt } = pictures[number] ?? {};
     return alt === undefined ? [] : [{ at: Number(number), alt }];
   });

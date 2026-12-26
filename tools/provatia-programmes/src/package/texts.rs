@@ -5,6 +5,7 @@ use std::num::NonZeroUsize;
 
 use super::element::{Element, element, line};
 use super::media::Media;
+use crate::Result;
 use crate::format_sheet::{Language, Material, Sentence};
 use crate::layout::Group;
 
@@ -140,21 +141,19 @@ fn sentences(language: Option<Language>, length: usize) -> Vec<&'static str> {
 }
 
 /// The most sentences of a paragraph, where the sheet does not count the
-/// paragraphs.
+/// paragraphs, so that a long passage is no single block.
 const PARAGRAPH: usize = 6;
 
-/// The length of a passage whose sheet states none.
-const LENGTH: usize = 100;
-
-/// The passage of `group`, whose first question is the `number`-th of the
-/// test: its texts, each with its title, of the length and in the
-/// paragraphs that the sheet states, with a numbered blank for each question
-/// where `gapped`.
-pub(super) fn passage(group: &Group<'_>, number: usize, gapped: bool) -> Element {
+/// The passage `identifier` of `group`: its texts, each with its title, of the
+/// length and in the paragraphs that the sheet states, with a blank for each
+/// question, numbered from 1, where `gapped`.
+pub(super) fn passage(identifier: &str, group: &Group<'_>, gapped: bool) -> Result<Element> {
     let sharing = group.sharing;
     let written = words(sharing.text);
-    let length = sharing.length.map_or(LENGTH, NonZeroUsize::get);
-    let sentences = sentences(sharing.text, length);
+    let length = sharing
+        .length
+        .ok_or_else(|| format!("{identifier}: no length"))?;
+    let sentences = sentences(sharing.text, length.get());
     let texts = sharing.texts.map_or(1, NonZeroUsize::get);
     let paragraphs = sharing
         .paragraphs
@@ -167,8 +166,8 @@ pub(super) fn passage(group: &Group<'_>, number: usize, gapped: bool) -> Element
         let mut said: Vec<String> = sentences[from..to].iter().map(|said| show(said)).collect();
         if gapped {
             let [before, after] = written.gapped;
-            let number = number + place;
-            said.push(format!("{before} ({number}) {BLANK} {}", show(after)));
+            let blank = place + 1;
+            said.push(format!("{before} ({blank}) {BLANK} {}", show(after)));
         }
         let named = sharing.paragraphs.map_or_else(String::new, |_| {
             format!("<strong>{} {letter}</strong> ", written.paragraph)
@@ -186,7 +185,7 @@ pub(super) fn passage(group: &Group<'_>, number: usize, gapped: bool) -> Element
         held.push(line("h3", title));
         held.extend((0..paragraphs).zip(('A'..='Z').cycle()).map(paragraph));
     }
-    element(in_language("div", sharing.text), held)
+    Ok(element(in_language("div", sharing.text), held))
 }
 
 /// The schedule that a group of questions asks about.

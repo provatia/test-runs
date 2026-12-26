@@ -27,6 +27,7 @@ import { NewExamination } from "./new.tsx";
 import { ReportScreen } from "./report.tsx";
 import { ExaminationResults } from "./results/examination-results.tsx";
 import { Rescoring } from "./results/rescoring.tsx";
+import { RescoringChanges } from "./results/rescoring-changes.tsx";
 import { WithdrawalScreen } from "./results/withdrawal.tsx";
 import { RoomsScreen } from "./rooms/list.tsx";
 import { RoomScreen } from "./rooms/room.tsx";
@@ -91,10 +92,10 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
       me.scopes.includes("content:read")) ? (
       <CohortScores id={examination} me={me} />
     ) : undefined,
-  "/examinations/:examination/candidates": ({ examination }, { scopes }) =>
-    scopes.includes("examinations:read") &&
-    scopes.includes("candidates:read") ? (
-      <ExaminationCandidates id={examination} scopes={scopes} />
+  "/examinations/:examination/candidates": ({ examination }, me) =>
+    me.scopes.includes("examinations:read") &&
+    me.scopes.includes("candidates:read") ? (
+      <ExaminationCandidates id={examination} me={me} />
     ) : undefined,
   "/examinations/:examination/candidates/:entry": (
     { examination, entry },
@@ -189,6 +190,13 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
   ) =>
     scopes.includes("results:write") ? (
       <Rescoring id={examination} scopes={scopes} />
+    ) : undefined,
+  "/examinations/:examination/results/rescoring/changes": (
+    { examination },
+    { scopes },
+  ) =>
+    scopes.includes("results:read") ? (
+      <RescoringChanges id={examination} />
     ) : undefined,
   "/examinations/:examination/results/:attempt": (
     { examination, attempt },

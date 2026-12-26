@@ -1,6 +1,6 @@
 /** Whose screens the staff interface shows while its tabs share a session. */
 import type { Me } from "@provatia/platform-client";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { beforeAll, expect, onTestFinished, test, vi } from "vitest";
 
 import { request } from "../../src/api/api.ts";
 import { App } from "../../src/app.tsx";
@@ -19,6 +19,12 @@ import {
 // The Indonesian strings do not load, as when the connection is lost.
 vi.mock(import("../../src/locales/indonesian.ts"), () => {
   throw new TypeError("Failed to fetch");
+});
+
+beforeAll(async () => {
+  // The code of the screens arrives here, and no test waits for it.
+  await import("../../src/screens/item-bank/question/passage.tsx");
+  await import("../../src/screens/examinations/index.tsx");
 });
 
 const ANI: Me = {

@@ -2,9 +2,9 @@
 //! `qti-random`, which draw from the random source of a session.
 
 use provatia_qti::expression::{RandomFloat as FloatModel, RandomInteger as IntegerModel};
-use provatia_qti::{Single, VariableValue};
+use provatia_qti::{Identifier, Single, VariableValue};
 
-use super::{Parameter, Scope, Variables, float, integer};
+use super::{Parameter, Scope, Variables, float, integer, parameter};
 use crate::random::Random;
 use crate::unsupported::ItemSupportError;
 
@@ -31,6 +31,12 @@ impl RandomInteger {
             max: Parameter::of(&model.max, scope)?,
             step: or(model.step.as_ref(), 1)?,
         })
+    }
+
+    /// The variables that its attributes name.
+    pub(super) fn variables(&self) -> Vec<&Identifier> {
+        let Self { min, max, step } = self;
+        parameter::variables([min, max, step])
     }
 
     /// An integer drawn from `random`, or NULL when a parameter's variable
@@ -77,6 +83,12 @@ impl RandomFloat {
                 .map_or(Ok(Parameter::Number(0.0)), |min| Parameter::of(min, scope))?,
             max: Parameter::of(&model.max, scope)?,
         })
+    }
+
+    /// The variables that its attributes name.
+    pub(super) fn variables(&self) -> Vec<&Identifier> {
+        let Self { min, max } = self;
+        parameter::variables([min, max])
     }
 
     /// A float drawn from `random`, or NULL when a parameter's variable holds
@@ -129,8 +141,6 @@ fn fraction(random: &Random) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use provatia_qti::Identifier;
-
     use super::*;
     use crate::expression::{Pattern, Work};
 

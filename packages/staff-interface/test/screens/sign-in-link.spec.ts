@@ -238,6 +238,24 @@ test("an invitation link used up is refused", async ({ page }) => {
   );
 });
 
+test("the right link, opened in the tab that refused another, is taken", async ({
+  page,
+}) => {
+  await page.goto("/invitation#cut-short");
+  await page.locator("input[name=password]").fill(PASSWORD);
+  await page.locator("input[name=password]").press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(
+    ENGLISH.signInLink.linkNotValid,
+  );
+
+  await page.goto(createAdministrator(uniqueEmailAddress(), DISPLAY_NAME));
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page).toHaveURL(/^[^#]*$/);
+  await page.locator("input[name=password]").fill(PASSWORD);
+  await page.locator("input[name=password]").press("Enter");
+  expect(await keyOf(page)).not.toBe("");
+});
+
 test("a sign-in link's page opened without its secret asks for the link", async ({
   page,
 }) => {

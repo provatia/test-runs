@@ -20,6 +20,7 @@ interface TypeAction {
   readonly type: "type";
   readonly interaction: string;
   readonly text: string;
+  readonly string?: number;
 }
 
 /** The candidate arranges choices of an interaction in an order. */
@@ -115,6 +116,20 @@ interface ReturnAction {
 /** A candidate action on the assessment, by a control beside the item. */
 export type BreakAction = PauseAction | ReturnAction;
 
+/** The candidate chooses to see the content `size` times its size. */
+interface MagnifyAction {
+  readonly type: "magnify";
+  readonly size: number;
+}
+
+/** The candidate chooses other colours for the text and for its background. */
+interface RecolorAction {
+  readonly type: "recolor";
+}
+
+/** A candidate action on how the item is shown, by a control beside it. */
+export type DisplayAction = MagnifyAction | RecolorAction;
+
 /** A candidate action on an interaction. */
 type InteractionAction =
   | ChoiceAction
@@ -133,4 +148,4 @@ type InteractionAction =
 export type ItemAction = InteractionAction | OpenAction | ListenAction;
 
 /** A candidate action of the fixture format. */
-export type Action = ItemAction | BreakAction;
+export type Action = ItemAction | BreakAction | DisplayAction;

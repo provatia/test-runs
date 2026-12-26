@@ -62,7 +62,7 @@ test("the control asks for a break by the keyboard, and does nothing until the b
 
   control.breaks = { ...TEN_MINUTES, state: "asked_for" };
   await control.updateComplete;
-  await userEvent.keyboard("{Enter}");
+  button(control).click();
   expect(asked).toEqual([true]);
   expect(offered(control)).toEqual(["Take a break", false]);
   const status = partOf(control, '[role="status"]', "status");
@@ -76,7 +76,7 @@ test("the control asks for a break by the keyboard, and does nothing until the b
   expect(told()).toBe(
     "Your break has not started yet. Until it does, the time runs.",
   );
-  await userEvent.keyboard("{Enter}");
+  button(control).click();
   expect(asked).toEqual([true, false]);
 
   control.breaks = TEN_MINUTES;

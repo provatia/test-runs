@@ -1,0 +1,31 @@
+{
+  "title": "A candidate with magnification in their PNP document, which gives no zoom amount, chooses to see the question at twice its size",
+  "features": ["A-30a"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-30a Magnification",
+      "quote": "Candidates who have magnification in their PNP must have access to a magnification controls in the assessment user interface during the assessment session."
+    }
+  ],
+  "scenarios": ["player/accessibility#Magnification without a zoom amount"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "viewportWidth": 1280,
+  "actions": [
+    {
+      "type": "magnify",
+      "size": 2
+    }
+  ],
+  "expect": {
+    "shown": [
+      {
+        "text": "Saturn has the widest rings of any planet.",
+        "magnified": 2
+      }
+    ]
+  }
+}

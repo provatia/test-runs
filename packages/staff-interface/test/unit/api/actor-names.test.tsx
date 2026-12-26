@@ -8,7 +8,12 @@ import {
   useActorNames,
 } from "../../../src/api/actor-names.tsx";
 import { MeContext } from "../../../src/api/staff-session.ts";
-import { answerRequests, drawn, showScreen } from "../../support.tsx";
+import {
+  answerRequests,
+  drawn,
+  heldAnswer,
+  showScreen,
+} from "../../support.tsx";
 
 /** The administrator `id`, another for each test: the names are kept by it. */
 function administrator(id: string): Me {
@@ -169,4 +174,59 @@ test("names that were refused are asked for again by the next screen, and none a
   show(session(administrator("stf_next"), "third"));
   await drawn();
   expect(host.textContent).toBe("A colleague");
+});
+
+/** The answer of the API that names the staff member `stf_2`. */
+function named(name: string) {
+  return { data: [{ id: "stf_2", display_name: name }] };
+}
+
+test.for([
+  ["for who signed in before", "stf_before", "stf_after"],
+  ["from before a name was given", "stf_giving", "stf_giving"],
+] as const)(
+  "names listed %s are not shown for those listed since, though they come last",
+  async ([, before, after]) => {
+    const [first, second] = [heldAnswer(), heldAnswer()];
+    const asked = [first, second];
+    const requests = answerRequests((path) =>
+      path.startsWith("/v1/staff-members")
+        ? asked.shift()?.answer
+        : { data: [] },
+    );
+    const session = (id: string, name: string) => (
+      <MeContext value={administrator(id)}>
+        <Screen key={name} />
+      </MeContext>
+    );
+    const { host, show } = showScreen(session(before, "first"));
+    await expect.poll(() => requests().length).toBe(2);
+    renewActorNames();
+    show(session(after, "second"));
+    await expect.poll(() => requests().length).toBe(4);
+    await second.give(named("Budi Hartono"));
+    await expect.poll(() => host.textContent).toBe("Budi Hartono");
+
+    await first.give(named("Budi Santoso"));
+    await drawn();
+    show(session(after, "third"));
+    await drawn();
+    expect(host.textContent).toBe("Budi Hartono");
+  },
+);
+
+test("a name given while the names are listed leaves the screen those of the listing", async () => {
+  const held = heldAnswer();
+  const requests = answerRequests((path) =>
+    path.startsWith("/v1/staff-members") ? held.answer : { data: [] },
+  );
+  const { host } = showScreen(
+    <MeContext value={administrator("stf_meanwhile")}>
+      <Screen />
+    </MeContext>,
+  );
+  await expect.poll(() => requests().length).toBe(2);
+  renewActorNames();
+  await held.give(named("Budi Santoso"));
+  await expect.poll(() => host.textContent).toBe("Budi Santoso");
 });

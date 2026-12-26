@@ -1,10 +1,10 @@
 /** The descriptions of the pictures of a text, below its words. */
+import { directionOf } from "@provatia/player-components/direction";
 import type { Node } from "prosemirror-model";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Checkbox, TextField } from "../../../../components/index.ts";
 import { textEditorStrings } from "../../../../locales/part-strings.ts";
-import { directionOf } from "./direction.ts";
 
 /** A picture of a text. */
 export interface Picture {
@@ -39,12 +39,56 @@ export function arePictures(
   );
 }
 
-/** What each of `pictures` shows, as it is said for whoever does not see it. */
-export function Descriptions({
-  pictures,
+/** What the picture `number` of `count` shows, which is `alt`. */
+function Description({
+  alt,
+  number,
+  count,
   language,
   isChecked,
   onDescribe,
+}: {
+  readonly alt: string | null;
+  readonly number: number;
+  readonly count: number;
+  readonly language: string;
+  readonly isChecked: boolean;
+  readonly onDescribe: (alt: string | null) => void;
+}): ReactNode {
+  const words = textEditorStrings.useStrings();
+  // For an author who takes back that it only decorates.
+  const [described, setDescribed] = useState<string | null>(null);
+  return (
+    <div className="staff-text-description">
+      <TextField
+        label={words.describe(number, count)}
+        autoComplete="off"
+        lang={language}
+        dir={directionOf(language)}
+        value={alt ?? ""}
+        isDisabled={alt === ""}
+        onChange={(typed) => onDescribe(typed.trim() === "" ? null : typed)}
+        {...(isChecked && alt === null
+          ? { errorMessage: words.describeRule }
+          : { description: words.describePurpose })}
+      />
+      <Checkbox
+        label={words.decorates(number, count)}
+        isSelected={alt === ""}
+        onChange={(decorates) => {
+          setDescribed(alt);
+          onDescribe(decorates ? "" : described);
+        }}
+      />
+    </div>
+  );
+}
+
+/** What each of `pictures` shows, as it is said for whoever does not see it. */
+export function Descriptions({
+  pictures,
+  onDescribe,
+  ...text
 }: {
   readonly pictures: readonly Picture[];
   /** The language the text and its descriptions are written in. */
@@ -53,31 +97,15 @@ export function Descriptions({
   readonly isChecked: boolean;
   readonly onDescribe: (picture: Picture, alt: string | null) => void;
 }): ReactNode {
-  const words = textEditorStrings.useStrings();
-  return pictures.map((picture, index) => {
-    const { alt } = picture;
-    return (
-      <div key={index} className="staff-text-description">
-        <TextField
-          label={words.describe(index + 1, pictures.length)}
-          autoComplete="off"
-          lang={language}
-          dir={directionOf(language)}
-          value={alt ?? ""}
-          isDisabled={alt === ""}
-          onChange={(described) => {
-            onDescribe(picture, described === "" ? null : described);
-          }}
-          {...(isChecked && alt === null
-            ? { errorMessage: words.describeRule }
-            : { description: words.describePurpose })}
-        />
-        <Checkbox
-          label={words.decorates(index + 1, pictures.length)}
-          isSelected={alt === ""}
-          onChange={(decorates) => onDescribe(picture, decorates ? "" : null)}
-        />
-      </div>
-    );
-  });
+  return pictures.map((picture, index) => (
+    <Description
+      // Another count is another picture at some of the places.
+      key={`${String(index)} of ${String(pictures.length)}`}
+      {...text}
+      alt={picture.alt}
+      number={index + 1}
+      count={pictures.length}
+      onDescribe={(alt) => onDescribe(picture, alt)}
+    />
+  ));
 }

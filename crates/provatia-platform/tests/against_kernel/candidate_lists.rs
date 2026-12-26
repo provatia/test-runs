@@ -220,6 +220,29 @@ async fn a_list_with_a_fault_names_the_place_of_each_and_enters_nobody() {
     assert_eq!(kept, ["Ani Wijaya"]);
 }
 
+/// platform/attempt-settings#Subject misspelt in a list
+#[tokio::test]
+async fn a_list_that_misspells_a_subject_names_who_was_given_it_and_enters_nobody() {
+    let (instance, administrator, draft) = empty_draft(&subjects_package()).await;
+    let choosing = |reference: &str, subject: &str| {
+        json!({
+            "reference": reference, "name": "Dewi",
+            "context_values": { "SUBJECTS": { "list": { "identifier": [subject] } } },
+        })
+    };
+    let list = json!({ "candidates": [
+        choosing("P001", "physics"), choosing("P002", "biologi"),
+    ] });
+
+    let refused = give(&instance, &administrator, &draft, &list).await;
+
+    assert_eq!(
+        invalid_fields(&refused),
+        ["/candidates/1/context_values/SUBJECTS"]
+    );
+    assert_eq!(held(&instance, &administrator, &draft, "").await, json!({}));
+}
+
 /// platform/entries#List after the close
 #[tokio::test]
 async fn a_closed_examination_takes_the_scores_of_a_list_and_no_candidate() {

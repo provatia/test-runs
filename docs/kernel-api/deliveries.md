@@ -46,7 +46,7 @@ A request may also state what the candidate's question screen does:
 | `answers_final_when_chosen` | Whether the first option a candidate chooses in a question of one choice is their final answer ([Saving responses](candidate.md#saving-responses)); `false` unless the request states otherwise |
 | `time_warning_minutes` | The minutes before the end of a time limit at which its candidates are warned, which every answer to a candidate carries ([The attempt in every response](candidate.md#the-attempt-in-every-response)): a whole number from 1 to 60, 5 unless the request states another; one out of range is refused with `invalid_request`, naming `/time_warning_minutes` |
 | `break_seconds` | The seconds the [breaks](candidate.md#taking-a-break) of one attempt may take together, a whole number from 0, which allows none, to 86,400, a day; absent without a limit. One out of range is refused with `invalid_request`, naming `/break_seconds` |
-| `part_schedule` | When each test part opens and closes, as [The schedule of test parts](#the-schedule-of-test-parts) describes: an array of one entry for each test part of the test, in its order, each with the part's QTI identifier in `test_part` and RFC 3339 times in `opens_at` and `closes_at`. Absent without a schedule |
+| `part_schedule` | When each test part opens and closes, as [The schedule of test parts](#the-schedule-of-test-parts) describes: an array of one entry for each test part of the test, 100 at most, in its order, each with the part's QTI identifier in `test_part` and RFC 3339 times in `opens_at` and `closes_at`. Absent without a schedule |
 
 A delivery whose attempts are taken in [Safe Exam Browser](https://safeexambrowser.org/developer/seb-config-key.html) states `safe_exam_browser`, an object of the keys its candidates' requests carry the hashes of, which a request with `deliveries:read` reads and no candidate session token does:
 
@@ -64,7 +64,7 @@ Creation accepts an idempotency key, and is refused when:
 | The tenant has no such test | `invalid_request` | `/test` |
 | The test has no such version | `invalid_request` | `/test_version` |
 | The test version, or a section or item version it pins, holds an element whose behaviour a vendor defines, one of its [`vendor_extensions`](content.md#descriptions) | `content_not_deliverable` | Each use in `errors`: the path of its document within the root in `file`, its place in `line` and `column`, and in `detail` the QTI identifier of the test, section, or item and the element |
-| The test version holds a `pattern-mask`, or a `pattern` of `qti-pattern-match`, beyond the bounds the QTI runtime compiles: longer than 1,024 characters, of more than 1,000 characters and classes once its repetitions are unrolled, or needing an automaton of more than 1 MiB, or 4 MiB for the patterns of one item together | `content_not_deliverable` | The test, the item reference, and the pattern, in `detail` |
+| The test version holds a `pattern-mask`, or a `pattern` of `qti-pattern-match`, beyond the bounds the QTI runtime compiles: longer than 1,024 characters, of more than 1,000 characters and classes once its repetitions are unrolled, or needing an automaton of more than 1 MiB, or 4 MiB for the patterns of one item together, of which each takes at least 40 bytes for each of its characters | `content_not_deliverable` | The test, the item reference, and the pattern, in `detail` |
 | The test presents no item: its sections reference none | `content_not_deliverable` | The test, in `detail` |
 
 A delivery delivers the test version it was created with, and the item versions that version pins, whatever versions are added later.
@@ -75,9 +75,9 @@ A test whose sections a CAT engine selects is delivered with the credentials of 
 
 | Member | Holds |
 |---|---|
-| `engine` | The engine reference: the `href` of the `qti-adaptive-engine-ref` that names the engine, as the [description](content.md) of the test version lists it in `adaptive_sections` |
+| `engine` | The engine reference: the `href` of the `qti-adaptive-engine-ref` that names the engine, as the [description](content.md) of the test version lists it in `adaptive_sections`, of at most 2,048 bytes in UTF-8 |
 | `client_id`, `client_secret` | The OAuth 2.0 client the engine registered the kernel as, and its secret |
-| `token_endpoint` | The `http` or `https` URL of the token endpoint that grants the client access tokens, without a user name or password, which a log could show |
+| `token_endpoint` | The `http` or `https` URL of the token endpoint that grants the client access tokens, of at most 2,048 bytes in UTF-8, without a user name or password, which a log could show |
 
 Before the delivery is created, the kernel asks for an access token with the credentials given, whatever tokens it holds from earlier deliveries, and creates each adaptive section on its engine, sending the files the section's selection names, and reads back the item pool the engine reports for it, which must hold each item the section references and no other. It refuses the delivery when one is not created or its pool differs, and then ends each section it created with the engine's End Section. A delivery names the engines of its sections in `cat_engines`, and no request returns their credentials, which the [kernel guide](../kernel.md#cat-engines) says how the kernel stores. Creation is also refused when:
 
@@ -144,12 +144,15 @@ api --request POST "$PROVATIA_URL/v1/deliveries/$adaptive_id/close" \
 
 ## Retrieving and listing
 
-`GET /v1/deliveries/<delivery>` returns a delivery, and `GET /v1/deliveries` lists the tenant's deliveries, oldest first, a page at a time. Two parameters limit the list:
+`GET /v1/deliveries/<delivery>` returns a delivery, and `GET /v1/deliveries` lists the tenant's deliveries, oldest first, a page at a time. Three parameters limit the list:
 
 | Parameter | Lists only the deliveries |
 |---|---|
 | `state` | In this state, `open` or `closed` |
 | `test` | Of a version of this test |
+| `title` | Whose title contains the text, compared without regard to case or to how an accent is encoded |
+
+`order=newest_first` has the delivery created last lead, in the place of the first.
 
 The open deliveries of the planets test are the one the [walk-through](README.md#deliver-the-test) created and the resit:
 
@@ -162,7 +165,7 @@ api "$PROVATIA_URL/v1/deliveries?state=open&test=$test_id" \
 [ { "title": "Planets", "state": "open", "review_policy": "none" }, { "title": "Planets, resit", "state": "open", "review_policy": "responses" } ]
 ```
 
-A list with a state other than these, or a `test` that is not a test's identifier, is refused with `invalid_request`, which names each parameter.
+A list with a state or an order other than these, or a `test` that is not a test's identifier, is refused with `invalid_request`, which names each parameter.
 
 ## Updating a delivery
 
@@ -235,12 +238,14 @@ An `ends_at` that is not in the future is refused with `invalid_request`, which 
 |---|---|---|
 | `{ "item": "<item>", "version": 2 }` | A version of an item in the place of the one the delivery's test pins | An answer key was wrong |
 | `{ "test_version": 2 }` | The scoring of a version of its test in the place of the delivered one's: the outcome declarations, the outcome processing, and the weights, variable mappings, and categories of the item references. With it, each item of which it pins a later version with another document | A conversion table, a pass mark, or a weight was wrong, or an item is worth other points |
+| `{ "item": "<item>", "annulled": true }` | The highest score of an item for every candidate given it, whatever they answered, as [below](#annulling-an-item) | A question has no right answer |
 
 The answer is `202 Accepted` with the delivery:
 
 | Member | Holds |
 |---|---|
 | `replacements` | The latest version put in the place of each item's |
+| `annulled_items` | The items annulled, each until a later rescoring with it takes the place of that |
 | `scored_test_version` | The version of the test whose scoring a rescoring put in place; absent until one did |
 | `accepted_rescorings` | What every rescoring was asked for with, in order, by which a client whose request was not answered finds whether it took effect |
 | `rescoring` | Until the rescoring ends, the completed attempts re-evaluated, `attempts_rescored`; skipped, `attempts_skipped`; and left, `attempts_remaining` |
@@ -255,7 +260,7 @@ In the background, the responses to the item in every completed attempt are scor
 - An item that the version cannot score is left out: it keeps its score, and its result names the version and the reason in [`left_out`](results.md). The attempt's other items are scored again.
 - An attempt whose stored state cannot be used is skipped, keeps its result, and is logged for the operator.
 - A rescoring asked for while one runs starts the count again, and every attempt is scored against both.
-- `delivery.rescored` records the end, with the number of attempts skipped.
+- `delivery.rescored` records the end, with the attempts skipped.
 
 | Reason | The item left out | What scores it |
 |---|---|---|
@@ -321,6 +326,27 @@ api "$PROVATIA_URL/v1/attempts/$rescored_attempt/result" \
 ```json
 { "title": "Planets, rescored", "replacements": [ { "item": "itm_01m92px12tetsrnqd61a3davm3", "version": 3 } ], "rescoring": { "attempts_rescored": 0, "attempts_skipped": 0, "attempts_remaining": 1 } }
 ```
+
+### Annulling an item
+
+An item annulled gives each numeric outcome that its response processing sets the `normal-maximum` that the version in force declares, in every completed attempt that was given the item, in those open once they complete, and in those started afterwards. The item is presented and answered as before. It is given to a candidate who never opened it too, but not to one whom a pre-condition or a branch rule led past it, whose score stays.
+
+`GET /v1/deliveries/<delivery>/annulments/<item>`, with `deliveries:read`, says before how many candidates were given the item by now, how many of them have an attempt open, and the `maximum_score` each has once it is annulled. Where the kernel would refuse, it says why, as of the red planet item above, which declares no highest score:
+
+```sh
+api "$PROVATIA_URL/v1/deliveries/$rescored_delivery/annulments/$red_planet" \
+  --header "Authorization: Bearer $PROVATIA_CREDENTIAL"
+```
+
+```json
+{ "candidates": 1, "candidates_open": 0, "refusal": "no_highest_score" }
+```
+
+| `refusal` | The item | What to do |
+|---|---|---|
+| `annulled` | Is annulled already | |
+| `scored_externally` | Has an outcome that an external scorer gives | [Correct its score](results.md#external-scores) in each attempt |
+| `no_highest_score` | Sets a numeric outcome without a `normal-maximum`, or sets none | Rescore with a version that declares it, and then annul the item |
 
 ### What was corrected since a delivery
 

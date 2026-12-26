@@ -9,8 +9,8 @@
     },
     {
       "document": "QTI 3.0.1 information model",
-      "section": "2.3.2.8 HTML5 Elements",
-      "quote": "'track';"
+      "section": "5.163 Track Class Description",
+      "quote": "The track tag allows authors to specify explicit external timed text tracks for media elements."
     }
   ],
   "scenarios": [

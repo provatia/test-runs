@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-inline-choice-default" title="Moons of Mars" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+    <qti-default-value>
+      <qti-value>Y</qti-value>
+    </qti-default-value>
+  </qti-response-declaration>
+  <qti-item-body>
+    <p>Mars has <qti-inline-choice-interaction response-identifier="RESPONSE">
+        <qti-inline-choice identifier="X">one moon</qti-inline-choice>
+        <qti-inline-choice identifier="Y">two moons</qti-inline-choice>
+        <qti-inline-choice identifier="Z">no moon</qti-inline-choice>
+      </qti-inline-choice-interaction>, both small and irregular.</p>
+  </qti-item-body>
+</qti-assessment-item>

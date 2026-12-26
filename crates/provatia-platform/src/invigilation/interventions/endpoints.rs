@@ -247,6 +247,10 @@ impl Intervening<'_> {
             .once
             .kernel_key(self.organization, &act.purpose(attempt));
         let mut transaction = organization_transaction(pool, self.organization).await?;
+        // Erased since it was read, or not until the intervention is stored.
+        if (entries::lock_existing(&mut transaction, &[entry.id]).await?).is_empty() {
+            return Err(no_entry(self.examination.id, entry.id));
+        }
         let intervention = super::insert(
             &mut transaction,
             self.organization,
@@ -257,12 +261,12 @@ impl Intervening<'_> {
         )
         .await?;
         transaction.commit().await?;
-        let changed = match act.ask(&self.client, attempt, &kernel_key).await {
+        let changed = match intervention.ask(&self.client).await {
             Ok(changed) => changed,
             Err(error) => {
                 if error.is_refusal() {
                     let mut transaction = organization_transaction(pool, self.organization).await?;
-                    super::delete(&mut transaction, intervention).await?;
+                    super::delete(&mut transaction, intervention.id).await?;
                     transaction.commit().await?;
                 }
                 return Err(refusal(act, entry.id, &error));
@@ -281,10 +285,10 @@ impl Intervening<'_> {
             async |transaction| {
                 // Recorded already when an earlier request with the key lost
                 // the kernel's answer, and the queue's worker settled it.
-                if !super::update_recorded_at(transaction, intervention).await? {
+                if !super::update_recorded_at(transaction, intervention.id).await? {
                     return Ok(Changed::unchanged(()));
                 }
-                let (record, events) = act.records(self.examination.id, entry.id, attempt);
+                let (record, events) = intervention.records(self.examination.id);
                 Ok(Changed::new((), record, events))
             },
             async |_| Ok(()),
@@ -429,8 +433,8 @@ async fn intervene_in_each(
 }
 
 /// Carries out `act` on the open attempt of each of `entered`. One that is
-/// as the act leaves it already, or was completed meanwhile, is neither
-/// changed nor refused.
+/// as the act leaves it already, or was completed or erased meanwhile, is
+/// neither changed nor refused.
 async fn act_on_each(
     intervening: &Intervening<'_>,
     act: &Act,
@@ -470,7 +474,10 @@ async fn act_on_each(
             Err(error)
                 if matches!(
                     error.code(),
-                    Code::NoOpenAttempt | Code::AttemptSuspended | Code::AttemptNotSuspended
+                    Code::NoOpenAttempt
+                        | Code::NotFound
+                        | Code::AttemptSuspended
+                        | Code::AttemptNotSuspended
                 ) => {}
             Err(error) => report.not_changed.push(EntryRefusal::new(entry, error)),
         }
