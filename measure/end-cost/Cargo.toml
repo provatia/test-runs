@@ -1,0 +1,17 @@
+[package]
+name = "end-cost"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+provatia-qti = { path = "../../crates/provatia-qti" }
+provatia-qti-runtime = { path = "../../crates/provatia-qti-runtime" }
+serde_json = "1"
+
+[profile.release]
+debug = 1
+codegen-units = 1
+lto = true
+
+[workspace]

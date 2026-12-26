@@ -75,8 +75,9 @@ const FILLED: [&str; 20] = [
     "INSERT INTO item_modules (tenant_id, item_id, item_version, module, primary_path, primary_wait_seconds)
      SELECT tenant_id, content_id, version, 'module', 'modules/graph.js', 0
      FROM content_versions WHERE tenant_id = $1",
-    "INSERT INTO item_sessions (tenant_id, attempt_id, plan_index, session, revision, interaction_states)
-     SELECT tenant_id, attempt_id, 0, '{}', 0, '{}' FROM attempts WHERE tenant_id = $1",
+    "INSERT INTO item_sessions (tenant_id, attempt_id, plan_index, item_key, item_id, item_version, instance,
+                                session, revision, interaction_states)
+     SELECT tenant_id, attempt_id, 0, 'I1', attempt_id, 1, '{}', '{}', 0, '{}' FROM attempts WHERE tenant_id = $1",
     "INSERT INTO parts (tenant_id, root_id, path, bytes)
      SELECT tenant_id, root_id, path, '' FROM root_paths WHERE tenant_id = $1",
     "INSERT INTO results (tenant_id, result_id, attempt_id, delivery_id, candidate, preview, status, revision, completed_at)

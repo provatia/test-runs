@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::{AttemptSession, Following, ItemRow, index_in};
 use crate::api::problem::ApiError;
 use crate::attempts::interaction_states::InteractionStates;
-use crate::attempts::plan::{self, DeliveredItem, PlannedItem, stored_index};
+use crate::attempts::plan::{self, ItemArrays, PlannedItem, stored_index};
 use crate::attempts::status::AwaitedTestPart;
 use crate::attempts::timers::Timers;
 use crate::attempts::trail::{self, Action};
@@ -72,9 +72,8 @@ impl AttemptSession {
     /// Writes the plan as the stage the session took last left it: the
     /// items of the stage, which `pinned` gives the item versions of by the
     /// identifier of their item reference, join it where the section's next
-    /// stage went, and the plan rows and item sessions of the items after
-    /// them move along with their indexes. The attempt was restored with
-    /// every item.
+    /// stage went, and the item sessions of the items after them move along
+    /// with their indexes. The attempt was restored with every item.
     pub(in crate::attempts) async fn insert_stage(
         &mut self,
         transaction: &mut Transaction,
@@ -98,7 +97,6 @@ impl AttemptSession {
             .zip(&keys)
             .position(|(held, taken)| held.key != *taken)
             .unwrap_or(self.plan.len());
-        plan::delete_from(transaction, self.record.id, stored_index(at)?).await?;
         sqlx::query("DELETE FROM item_sessions WHERE attempt_id = $1 AND plan_index >= $2")
             .bind(self.record.id)
             .bind(stored_index(at)?)
@@ -117,37 +115,18 @@ impl AttemptSession {
         self.record.closed_unanswered.insert(at, count);
         self.record.chosen_labels.insert(at, count);
         self.record.questions_answered.insert(at, count);
-        for (offset, key) in keys[at..at + count].iter().enumerate() {
-            let item = pinned.get(&key.reference).ok_or_else(|| {
-                ApiError::unusable_stored(
-                    "content",
-                    "a test version pins no item for one of its references",
-                )
-            })?;
-            self.plan.insert(
-                at + offset,
-                DeliveredItem {
-                    key: key.clone(),
-                    item: item.item,
-                    version: item.version,
-                },
-            );
-        }
-        let planned = (at..keys.len())
-            .map(|index| {
-                Ok(PlannedItem {
-                    index,
-                    delivered: self.planned(index)?.clone(),
-                    instance: self.session.save_instance(index).ok_or_else(|| {
-                        ApiError::internal(
-                            "a session holds no instance of a planned item",
-                            [("index", json!(index))],
-                        )
-                    })?,
-                })
-            })
-            .collect::<Result<Vec<_>, ApiError>>()?;
-        plan::insert(transaction, self.record.tenant, self.record.id, &planned).await?;
+        let taken = plan::of_session(&self.session, &self.record.content, pinned)
+            .skip(at)
+            .take(count)
+            .collect::<Result<Vec<_>, _>>()?;
+        self.plan.extend((at..).zip(taken));
+        plan::store(
+            transaction,
+            self.record.tenant,
+            self.record.id,
+            self.plan.values(),
+        )
+        .await?;
         let moved: Vec<ItemWrite> = self
             .rows
             .keys()
@@ -346,11 +325,42 @@ impl<P: Following> AttemptSession<P> {
         revision: i32,
     ) -> Result<(), ApiError> {
         let write = ItemWrite { index, revision };
-        self.update_items(transaction, &[write]).await
+        if !self.rows.contains_key(&index) {
+            return self.update_items(transaction, &[write]).await;
+        }
+        let (session, interaction_states) = self.revised(&write)?;
+        sqlx::query(
+            "UPDATE item_sessions
+             SET session = $3::json, revision = $4, interaction_states = $5::json
+             WHERE attempt_id = $1 AND plan_index = $2",
+        )
+        .bind(self.record.id)
+        .bind(stored_index(index)?)
+        .bind(session)
+        .bind(revision)
+        .bind(interaction_states)
+        .execute(&mut **transaction)
+        .await?;
+        Ok(())
+    }
+
+    /// Gives the item session that `write` names its revision, and returns
+    /// the JSON its row holds of the session and of its interaction states.
+    fn revised(&mut self, write: &ItemWrite) -> Result<(String, String), ApiError> {
+        let session = self.session.save_item_session(write.index).ok_or_else(|| {
+            ApiError::unusable_stored("attempt", "the item session to store was not restored")
+        })?;
+        let row = self.rows.entry(write.index).or_insert_with(|| ItemRow {
+            revision: write.revision,
+            interaction_states: InteractionStates::default(),
+        });
+        row.revision = write.revision;
+        let interaction_states = row.interaction_states.stored();
+        Ok((session.to_string(), interaction_states.to_string()))
     }
 
     /// Writes the item sessions `writes` names, in one statement however
-    /// many they are.
+    /// many they are, with their items where they have no row.
     pub(in crate::attempts) async fn update_items(
         &mut self,
         transaction: &mut Transaction,
@@ -363,28 +373,24 @@ impl<P: Following> AttemptSession<P> {
         let mut sessions = Vec::with_capacity(writes.len());
         let mut states = Vec::with_capacity(writes.len());
         for write in writes {
+            let (session, interaction_states) = self.revised(write)?;
             indexes.push(stored_index(write.index)?);
-            sessions.push(self.session.save_item_session(write.index).ok_or_else(|| {
-                ApiError::unusable_stored("attempt", "the item session to store was not restored")
-            })?);
-            let interaction_states = self
-                .rows
-                .remove(&write.index)
-                .map_or_else(InteractionStates::default, |row| row.interaction_states);
-            states.push(interaction_states.stored());
-            self.rows.insert(
-                write.index,
-                ItemRow {
-                    revision: write.revision,
-                    interaction_states,
-                },
-            );
+            sessions.push(session);
+            states.push(interaction_states);
         }
         let revisions: Vec<i32> = writes.iter().map(|write| write.revision).collect();
+        let planned = writes
+            .iter()
+            .map(|write| self.planned(write.index))
+            .collect::<Result<Vec<_>, _>>()?;
+        let planned = ItemArrays::of(planned.into_iter());
         sqlx::query(
             "INSERT INTO item_sessions
-                 (tenant_id, attempt_id, plan_index, session, revision, interaction_states)
-             SELECT $1, $2, * FROM unnest($3::integer[], $4::jsonb[], $5::integer[], $6::jsonb[])
+                 (tenant_id, attempt_id, plan_index, item_key, item_id, item_version, instance,
+                  session, revision, interaction_states)
+             SELECT $1, $2, *
+             FROM unnest($3::integer[], $4::text[], $5::uuid[], $6::integer[], $7::json[],
+                         $8::json[], $9::integer[], $10::json[])
              ON CONFLICT (tenant_id, attempt_id, plan_index)
              DO UPDATE SET session = excluded.session, revision = excluded.revision,
                            interaction_states = excluded.interaction_states",
@@ -392,6 +398,10 @@ impl<P: Following> AttemptSession<P> {
         .bind(self.record.tenant)
         .bind(self.record.id)
         .bind(&indexes)
+        .bind(&planned.keys)
+        .bind(&planned.items)
+        .bind(&planned.versions)
+        .bind(&planned.instances)
         .bind(&sessions)
         .bind(&revisions)
         .bind(&states)
@@ -459,7 +469,7 @@ impl FollowedState {
         (state, on_break): (AttemptState, bool),
         session: &TestSession<P>,
         content: &TestContent,
-        plan: &BTreeMap<usize, DeliveredItem>,
+        plan: &BTreeMap<usize, PlannedItem>,
     ) -> Result<Self, ApiError> {
         let position = session
             .position(content)

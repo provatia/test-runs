@@ -2,11 +2,14 @@
 //! attempt, and downloaded only by its candidate and by clients holding
 //! `results:read`.
 
+use std::pin::pin;
 use std::time::Duration;
 
+use futures_util::future::join_all;
 use provatia_service_testing::pass_time;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
+use tokio::time::timeout;
 
 use crate::breaks::pnp_document;
 use crate::delivery_ends::hold_ends;
@@ -475,6 +478,34 @@ async fn an_upload_the_interaction_refuses_is_refused_before_its_body_is_read() 
         (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_response"))
     );
     assert_nothing_recorded(&attempt).await;
+}
+
+/// An upload that states no length takes the room of a part, 5 MiB, of which
+/// an instance has 51 and 1 MiB.
+///
+/// kernel/candidate-session#File that waits for room
+#[tokio::test]
+async fn a_file_waits_until_another_has_arrived_and_left_it_room() {
+    let attempt = uploading(None).await;
+    let database = attempt.tenant.database();
+    let (save, named) = (("upload-1", 0), ("report.pdf", "application/pdf"));
+    let others = (0..51).map(async |number| {
+        let other = attempt.start_for(&format!("candidate-{number}")).await;
+        other.view().await;
+        let begun = other.begin_upload(&database, "I1", save, named, b"Mars ");
+        begun.await
+    });
+    let mut arriving = join_all(others).await;
+
+    let mut waiting = pin!(attempt.upload("I1", save, named, vec![0; 2_000_000]));
+    let early = timeout(Duration::from_millis(500), &mut waiting).await;
+    if let Ok(early) = early {
+        panic!("answered without room: {}", early.text());
+    }
+    let arrived = arriving.pop().expect("an upload").finish(b"is red.").await;
+    assert!(arrived.starts_with("HTTP/1.1 200"), "{arrived}");
+    let recorded = waiting.await;
+    assert_eq!(recorded.status, StatusCode::OK, "{}", recorded.text());
 }
 
 /// kernel/candidate-session#Media type not accepted

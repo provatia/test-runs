@@ -12,12 +12,17 @@ use utoipa_axum::router::OpenApiRouter;
 use crate::query::TakenParameters;
 use crate::responses::described;
 
+/// Why a body is refused with 408.
+const BODY_STOPPED: &str = "Nothing of the body arrived for 1 minute, or, where the endpoint takes at \
+    most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`";
+
 /// The router of `endpoints`, which tells
 /// [`refuse_invalid_query`](crate::refuse_invalid_query) the query parameters
 /// that each takes, and their description, corrected: a path that
 /// ends in Axum's catch-all `{*path}` is written `{path}`, as OpenAPI writes
-/// a parameter, whose own description says it may contain `/`; and a request
-/// body an operation may omit is described by its schema alone.
+/// a parameter, whose own description says it may contain `/`; a request body
+/// an operation may omit is described by its schema alone; and an operation
+/// that takes a body refuses one that stops arriving.
 ///
 /// utoipa writes the body of an `Option` as its schema or `null`, while a
 /// body that is sent is never `null`: what an omitted body means is that
@@ -32,9 +37,11 @@ where
         .into_iter()
         .map(|(template, item)| (template.replace("{*", "{"), item))
         .collect();
-    for (_, Operation { request_body, .. }) in operations_mut(&mut description) {
-        if let Some(RefOr::T(body)) = request_body {
+    for (_, operation) in operations_mut(&mut description) {
+        if let Some(RefOr::T(body)) = &mut operation.request_body {
             describe_by_schema(body);
+            let (status, refusal) = described(StatusCode::REQUEST_TIMEOUT, BODY_STOPPED);
+            operation.responses.responses.insert(status, refusal);
         }
     }
     (router, description)

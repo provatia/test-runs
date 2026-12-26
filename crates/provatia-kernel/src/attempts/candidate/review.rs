@@ -22,7 +22,7 @@ use super::portable::{self, PortableInteraction};
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Problem};
 use crate::asset_urls::{self, AssetUrls};
 use crate::attempts::accommodations::read_stored;
-use crate::attempts::plan::DeliveredItem;
+use crate::attempts::plan::PlannedItem;
 use crate::attempts::presentation::{
     self, AssetGrant, CardDocument, CatalogCard, Catalogs, PresentedStimulus, last_number,
 };
@@ -312,7 +312,7 @@ impl Reviewed<'_> {
     /// it selects in it.
     fn markup(
         &self,
-        planned: &DeliveredItem,
+        planned: &PlannedItem,
         delivered: &CachedItem,
         catalogs: &mut Catalogs<'_>,
     ) -> Result<String, ApiError> {
@@ -339,7 +339,7 @@ impl Reviewed<'_> {
     /// with the cards `catalogs` collected in its documents.
     fn item(
         &self,
-        (numbers, planned): (RangeInclusive<usize>, &DeliveredItem),
+        (numbers, planned): (RangeInclusive<usize>, &PlannedItem),
         control: ItemControl,
         markup: String,
         (stimuli, portable_custom_interactions): (Vec<PresentedStimulus>, Vec<PortableInteraction>),

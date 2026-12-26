@@ -48,7 +48,7 @@ jq '.errors' <<<"$refused"
 ]
 ```
 
-A package longer than 128 MiB is refused with 413 and `body_too_large`, and one for which other imports leave an instance no room with 503 and `temporarily_unavailable`: it may be repeated after the seconds that the header `Retry-After` names.
+A package longer than 128 MiB is refused with 413 and `body_too_large`, one that is not whole within 10 minutes with 413 and `body_too_slow`, and one for which other imports leave an instance no room with 503 and `temporarily_unavailable`: it may be repeated after the seconds that the header `Retry-After` names.
 
 ## Listing content
 
@@ -769,7 +769,7 @@ jq '{attempt, expires_at}' <<<"$preview"
 { "attempt": "att_01mabnstp5e0hspf0v52h57rpt", "expires_at": "2026-12-22T05:49:38.73055Z" }
 ```
 
-Any version of an item is previewed, in a test of its own that refers to that version as an [assembled test](#assembling-a-test) does, and a version the item bank lacks is refused with 422 and `invalid_request`, naming `/version`. A refusal of the kernel for the delivery or the attempt is answered with its code: `invalid_request` naming the member, as for a context value no variable declares or a CAT engine without credentials, `content_not_deliverable`, `cat_engine_refused`, `item_pool_mismatch`, or `cat_engine_failed`.
+Any version of an item is previewed, in a test of its own that refers to that version as an [assembled test](#assembling-a-test) does, and a version the item bank lacks is refused with 422 and `invalid_request`, naming `/version`. A refusal of the kernel for the delivery or the attempt is answered with its code: `invalid_request` naming the member, as for a context value no variable declares or a CAT engine without credentials, `nothing_presented`, as for a test whose every part is one that a candidate chooses, without a value that names one, `content_not_deliverable`, `cat_engine_refused`, `item_pool_mismatch`, or `cat_engine_failed`.
 
 `POST /v1/previews/{preview}/end` ends a preview and answers with 204. Its attempt is terminated if open and its delivery deleted at once, and the test of one item, with the item of a question that is not saved, once the kernel has removed the delivery's data; until then no list holds either. A preview left open is removed 23 hours after it began, within the 24 hours `specs/platform/item-bank` "Previews are removed" allows:
 

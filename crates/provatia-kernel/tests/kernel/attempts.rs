@@ -9,13 +9,14 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::results::supply;
+use crate::schedules::schedule_of;
 use crate::support::documents::{
-    ESSAY, ITEM_TYPE, TEST_TYPE, essays, item_package, item_ref, package, processed_item_of, test,
-    timed_planets,
+    ESSAY, ITEM_TYPE, QTI, TEST_TYPE, essays, item, item_package, item_ref, package,
+    processed_item_of, test, timed_planets,
 };
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
-    CANDIDATE, CandidateAttempt, Tenant, choice, lock_table_against_changes, time_left,
+    CANDIDATE, CandidateAttempt, Tenant, choice, kernel_time, lock_table_against_changes, time_left,
 };
 
 /// The scopes of the tenant that starts attempts.
@@ -148,18 +149,17 @@ async fn a_new_attempt_is_in_progress_with_no_item_presented_and_a_token_of_its_
 }
 
 /// What the runtime keeps of each item before it is presented never
-/// changes, so it is stored once, in the item's plan row, beside the item
-/// key, whose reference it does not repeat, and the attempt record that
-/// every change writes holds only the test-level part.
+/// changes, so it is stored with the plan, beside the item keys, whose
+/// references it does not repeat, and the attempt record that every change
+/// writes holds only the test-level part.
 #[tokio::test]
 async fn the_item_instances_are_stored_with_the_plan_and_not_in_the_record() {
     let attempt = CandidateAttempt::start().await;
     let database = attempt.tenant.database();
-    let instances: Vec<Value> =
-        sqlx::query_scalar("SELECT instance FROM attempt_plans ORDER BY plan_index")
-            .fetch_all(&database)
-            .await
-            .expect("the plan is read");
+    let instances: Vec<Value> = sqlx::query_scalar("SELECT unnest(instances) FROM attempt_plans")
+        .fetch_all(&database)
+        .await
+        .expect("the plan is read");
     assert_eq!(
         instances.len(),
         3,
@@ -168,7 +168,7 @@ async fn the_item_instances_are_stored_with_the_plan_and_not_in_the_record() {
     for instance in &instances {
         let fields: Vec<&String> = instance["state"]
             .as_object()
-            .expect("a plan row holds the runtime's instance part")
+            .expect("the plan holds the runtime's instance parts")
             .keys()
             .collect();
         assert_eq!(fields, ["seed"]);
@@ -207,16 +207,11 @@ async fn the_item_instances_are_stored_with_the_plan_and_not_in_the_record() {
 #[tokio::test]
 async fn an_attempt_whose_stored_plan_is_out_of_order_is_not_restored() {
     let attempt = CandidateAttempt::start().await;
-    // No kernel stores a plan out of order, so only the database makes one,
-    // in three steps, since a plan names each item key once at every step.
-    for (from, to) in [("I1", "I0"), ("I2", "I1"), ("I0", "I2")] {
-        sqlx::query("UPDATE attempt_plans SET item_key = $2 WHERE item_key = $1")
-            .bind(from)
-            .bind(to)
-            .execute(&attempt.tenant.database())
-            .await
-            .expect("the plan is reordered");
-    }
+    // No kernel stores a plan out of order, so only the database makes one.
+    sqlx::query("UPDATE attempt_plans SET item_keys = ARRAY['I2', 'I1', 'I3']")
+        .execute(&attempt.tenant.database())
+        .await
+        .expect("the plan is reordered");
     let response = attempt.item().await;
     assert_eq!(
         (response.status, response.code()),
@@ -423,6 +418,106 @@ async fn a_start_with_context_values_its_test_does_not_declare_is_refused_naming
         ]
     );
     assert_eq!(attempts(&tenant, &delivery).await, Vec::<Value>::new());
+}
+
+/// A package of a test of the parts `physics`, of the item `I1`, and
+/// `chemistry`, of the item `I2`, each presented to whoever's context variable
+/// `SUBJECTS` holds its identifier.
+fn subjects() -> Vec<(String, Vec<u8>)> {
+    let part = |subject: &str, reference: &str| {
+        format!(
+            r#"<qti-test-part identifier="{subject}" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-pre-condition>
+      <qti-and>
+        <qti-not><qti-is-null><qti-variable identifier="SUBJECTS"/></qti-is-null></qti-not>
+        <qti-member><qti-base-value base-type="identifier">{subject}</qti-base-value><qti-variable identifier="SUBJECTS"/></qti-member>
+      </qti-and>
+    </qti-pre-condition>
+    <qti-assessment-section identifier="S-{subject}" title="{subject}" visible="true">{}</qti-assessment-section>
+  </qti-test-part>"#,
+            item_ref(reference, "items/item.xml")
+        )
+    };
+    let test = format!(
+        r#"<qti-assessment-test xmlns="{QTI}" identifier="subjects" title="Subjects">
+  <qti-context-declaration identifier="SUBJECTS" cardinality="multiple" base-type="identifier"/>
+  {}
+  {}
+</qti-assessment-test>"#,
+        part("physics", "I1"),
+        part("chemistry", "I2")
+    );
+    package(&[
+        (TEST_TYPE, "test.xml".to_owned(), test),
+        (
+            ITEM_TYPE,
+            "items/item.xml".to_owned(),
+            item("planet", "Red planet", None),
+        ),
+    ])
+}
+
+/// The body of a start for a candidate who chose the test parts `subjects`.
+fn of_subjects(subjects: &[&str]) -> Value {
+    json!({
+        "candidate": CANDIDATE,
+        "context_values": { "SUBJECTS": { "list": { "identifier": subjects } } },
+    })
+}
+
+/// The refused start leaves its idempotency key free as well.
+///
+/// kernel/attempts#Candidate who has chosen no part
+#[tokio::test]
+async fn a_start_that_would_present_nothing_starts_no_attempt_until_a_part_is_chosen() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let (_, delivery) = tenant.client.deliver(&subjects()).await;
+    let start = async |body: &Value| {
+        let key = Some("start-1");
+        tenant.client.post_attempt_with(&delivery, body, key).await
+    };
+
+    for body in [json!({ "candidate": CANDIDATE }), of_subjects(&[])] {
+        let refused = start(&body).await;
+        assert_eq!(
+            (refused.status, refused.code()),
+            (StatusCode::CONFLICT, json!("nothing_presented"))
+        );
+    }
+    assert_eq!(attempts(&tenant, &delivery).await, Vec::<Value>::new());
+
+    let started = start(&of_subjects(&["chemistry"])).await;
+    assert_eq!(started.status, StatusCode::CREATED, "{}", started.text());
+    assert_eq!(started.json()["attempt"]["position"], "I2");
+}
+
+/// kernel/attempts#Chosen part that closed before the start
+#[tokio::test]
+async fn a_start_after_every_part_its_candidate_chose_has_closed_is_refused() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let now = kernel_time(&tenant.database()).await;
+    let schedule = schedule_of(["physics", "chemistry"], now, [-60, -30, 600]);
+    let (_, delivery) = tenant
+        .client
+        .deliver_with(&subjects(), &json!({ "part_schedule": schedule }))
+        .await;
+    let start = async |chosen: &[&str]| {
+        let body = of_subjects(chosen);
+        tenant
+            .client
+            .post_attempt_with(&delivery, &body, None)
+            .await
+    };
+
+    let late = start(&["physics"]).await;
+    let in_time = start(&["physics", "chemistry"]).await;
+
+    assert_eq!(
+        (late.status, late.code()),
+        (StatusCode::CONFLICT, json!("nothing_presented"))
+    );
+    assert_eq!(in_time.status, StatusCode::CREATED, "{}", in_time.text());
+    assert_eq!(in_time.json()["attempt"]["position"], "I2");
 }
 
 /// kernel/attempts#Preview of a test by an author

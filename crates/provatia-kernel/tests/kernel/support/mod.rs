@@ -28,7 +28,8 @@ pub(crate) use installation::{
 };
 pub(crate) use observed::ObservedKernel;
 pub(crate) use statements::{
-    assert_acting_for, assert_constant, pages_read, reads_attempt_state, rows_passed_over,
+    assert_acting_for, assert_constant, item_sessions_read, pages_read, reads_attempt_state,
+    reads_item_sessions, reads_plan, rows_passed_over, values_bound,
 };
 pub(crate) use tenant::Tenant;
 

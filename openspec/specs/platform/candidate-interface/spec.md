@@ -165,9 +165,16 @@ The start page SHALL say that a candidate whose details these are not presses no
 - **WHEN** a candidate enters the access code of an examination that admits automatically
 - **THEN** the start page is shown at once, with no waiting page, and says that a candidate whose details these are not tells whoever gave them the access code
 
+### Requirement: Start that staff have to mend
+When a start is refused for what staff gave the examination or the entry, the start page SHALL stay and offer Start again. It SHALL say that the examination could not start, or, where the test has no part for the candidate (`specs/platform/attempt-settings` "Entry without a part"), that no part of it is open for them, and to tell the invigilator, or, where entries are admitted automatically, whoever gave them the access code.
+
 #### Scenario: Start that the kernel refuses
 - **WHEN** a candidate presses Start and the assessment platform answers with the kernel's refusal of the examination's context
 - **THEN** the page says that the examination could not start and that the candidate should tell the invigilator, or whoever gave them the access code where the examination admits automatically, keeps the start page, and offers Start again
+
+#### Scenario: Candidate whose parts nobody entered
+- **WHEN** a candidate whose entry names no part presses Start in an examination whose every test part is one that candidates choose, and presses it again once a coordinator has entered theirs
+- **THEN** the page first says that no part of the examination is open for them, and to tell the invigilator, and then shows the first item
 
 ### Requirement: Start code on the start page
 Where the examination states a start code (`specs/platform/admission` "Start code setting"), the start page SHALL take it in a field beside Start, SHALL say that the invigilator announces it, and, when the start is refused for it, SHALL say under the field whether the code is wrong or not yet released, keeping the code typed.

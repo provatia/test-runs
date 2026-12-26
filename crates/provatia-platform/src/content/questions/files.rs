@@ -233,7 +233,7 @@ pub(crate) struct RootQuery {
     request_body(content = Vec<u8>, content_type = "application/octet-stream", description = "A JPEG or PNG picture of at most 10 MiB and 10,000 pixels on a side, an MP3, M4A, or WAV sound of at most 50 MiB, an MP4 video of at most 95 MiB, or WebVTT captions of at most 1 MiB"),
     responses(
         (status = 201, description = "Where the file is stored", body = QuestionFile),
-        (status = 413, description = "The body is longer than 95 MiB: `body_too_large`"),
+        (status = 413, description = "The body is longer than 95 MiB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`"),
         (status = 422, description = "The file is of no format taken or beyond its bounds, naming `/file`, the root is none of the organisation's, naming `/root`: `invalid_request`"),
         KernelProblems,
         (status = 503, description = "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or other files leave no room for this one: `temporarily_unavailable`; the request may be repeated"),

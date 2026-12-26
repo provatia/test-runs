@@ -31,7 +31,7 @@ use super::breaks::Breaks;
 use super::completion;
 use super::effects::{self, Effect};
 use super::interaction_states::InteractionStates;
-use super::plan::DeliveredItem;
+use super::plan::PlannedItem;
 use super::recorded;
 use super::reevaluation::{LeftOut, Refused};
 use super::rejections::{awaiting_opening, awaiting_stage, completed, suspended};
@@ -225,8 +225,8 @@ pub(super) struct AttemptSession<P: Following = WholePlan> {
     /// The attempt apart from its items, which a session holding fewer
     /// items keeps whole.
     pub(super) record: AttemptRecord,
-    /// The items the attempt delivers of the items restored, by plan index.
-    pub(super) plan: BTreeMap<usize, DeliveredItem>,
+    /// The items restored, as the plan holds them, by plan index.
+    pub(super) plan: BTreeMap<usize, PlannedItem>,
     /// The runtime's session.
     pub(super) session: TestSession<P>,
     /// What the row of each item session restored that has one records
@@ -581,9 +581,9 @@ impl AttemptSession<HeldKeys> {
     /// Opens a transaction for a candidate's change to the item of `key` of
     /// the attempt `id` of `tenant`, once what is due is applied
     /// ([`StoredAttempt::begin`]), and restores the attempt in it with its
-    /// record locked: with the current item and that item, whose plan rows
-    /// are read by index and by key, and without the plan, so that nothing
-    /// the request reads grows with the length of the test.
+    /// record locked: with the current item and that item, and without the
+    /// plan, whose row is read only for an item that the candidate is not
+    /// at.
     pub(super) async fn begin_item(
         opening: impl Into<Opening<'_>>,
         cache: &Arc<ContentCache>,
@@ -834,7 +834,7 @@ impl<P: Following> AttemptSession<P> {
 
     /// The item the attempt delivers at `index`, which the attempt was
     /// restored with.
-    pub(super) fn planned(&self, index: usize) -> Result<&DeliveredItem, ApiError> {
+    pub(super) fn planned(&self, index: usize) -> Result<&PlannedItem, ApiError> {
         self.plan.get(&index).ok_or_else(|| {
             ApiError::internal(
                 "an item the request needs was not restored",
@@ -846,7 +846,7 @@ impl<P: Following> AttemptSession<P> {
     /// The number of the version of the item `planned` whose processing gave
     /// its session's outcomes: the replacement its session was re-evaluated
     /// against, or else the version delivered.
-    pub(super) fn scored_version(&self, planned: &DeliveredItem) -> i32 {
+    pub(super) fn scored_version(&self, planned: &PlannedItem) -> i32 {
         let replacement = self.record.replacements.of(planned.item);
         replacement.version.unwrap_or(planned.version)
     }
@@ -861,7 +861,7 @@ impl<P: Following> AttemptSession<P> {
 
     /// The last rescoring of the item `planned`, where its sessions refused
     /// it.
-    pub(super) fn left_out(&self, planned: &DeliveredItem) -> Option<LeftOut> {
+    pub(super) fn left_out(&self, planned: &PlannedItem) -> Option<LeftOut> {
         self.record
             .left_out
             .iter()
@@ -988,7 +988,7 @@ struct ItemRow {
 }
 
 /// The plan index of the item of `key` among the items of `plan`.
-fn index_in(plan: &BTreeMap<usize, DeliveredItem>, key: &ItemKey) -> Option<usize> {
+fn index_in(plan: &BTreeMap<usize, PlannedItem>, key: &ItemKey) -> Option<usize> {
     plan.iter()
         .find(|(_, item)| item.key == *key)
         .map(|(index, _)| *index)

@@ -490,6 +490,7 @@ async fn a_launch_without_a_subject_starts_no_attempt() {
 ///
 /// lti/launches#Credential revoked
 /// lti/launches#Assessment closed before the first attempt
+/// lti/launches#Assessment whose every part is chosen
 /// lti/launches#Assessment deleted
 #[tokio::test]
 async fn a_launch_the_kernel_refuses_says_whom_to_ask() {
@@ -499,6 +500,7 @@ async fn a_launch_the_kernel_refuses_says_whom_to_ask() {
         (401, "unauthenticated", 502, administrator, 1),
         (403, "tenant_suspended", 502, administrator, 0),
         (409, "delivery_closed", 409, "Ask your teacher if", 0),
+        (409, "nothing_presented", 409, "Tell your teacher", 0),
         (404, "not_found", 404, "A teacher can choose it again", 0),
     ] {
         let problem = json!({ "status": refused, "code": code, "detail": detail });

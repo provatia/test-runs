@@ -345,6 +345,9 @@ pub(crate) enum Code {
     /// No endpoint at the path takes the request's method; `Allow` names
     /// those that one takes.
     MethodNotAllowed,
+    /// The body stopped arriving, or a short one did not arrive in time; the
+    /// request may be sent again.
+    RequestTimeout,
     /// No password was set through the sign-in link, so no enrolment in
     /// two-step verification starts.
     PasswordNotSet,
@@ -471,6 +474,11 @@ pub(crate) enum Code {
     /// examination or of the entry, which `errors` names, such as a value of
     /// a context variable; staff correct them.
     ExaminationSettingsRefused,
+    /// The test would present the attempt no question with the context values
+    /// of the examination and of the entry, or of the preview, so it does not
+    /// start: its candidate has chosen none of its parts, or those they chose
+    /// have closed.
+    NothingPresented,
     /// The entry was moved to another examination, which `examination_title`
     /// and `opens_at` name.
     EntryMoved,
@@ -523,6 +531,9 @@ pub(crate) enum Code {
     PreconditionFailed,
     /// The body is longer than the endpoint takes.
     BodyTooLarge,
+    /// A package or a file did not arrive in the time the endpoint gives it,
+    /// so it is too long for the client's connection.
+    BodyTooSlow,
     /// The body is not in the media type the endpoint takes.
     UnsupportedMediaType,
     /// Request fields are missing or invalid.
@@ -577,6 +588,7 @@ pub(crate) enum Code {
 
 impl Code {
     /// The status a problem with this code is answered with.
+    #[expect(clippy::too_many_lines, reason = "a line for each code")]
     pub(crate) const fn status(self) -> StatusCode {
         match self {
             Self::MalformedRequest => StatusCode::BAD_REQUEST,
@@ -592,6 +604,7 @@ impl Code {
             | Self::OrganizationSuspended => StatusCode::FORBIDDEN,
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
+            Self::RequestTimeout => StatusCode::REQUEST_TIMEOUT,
             Self::PasswordNotSet
             | Self::EnrollmentNotStarted
             | Self::EmailAddressInUse
@@ -638,6 +651,7 @@ impl Code {
             | Self::AttemptNotStarted
             | Self::ExaminationSuspended
             | Self::ExaminationSettingsRefused
+            | Self::NothingPresented
             | Self::EntryMoved
             | Self::EntryWithdrawn
             | Self::EntryExists
@@ -657,7 +671,7 @@ impl Code {
             | Self::ContentInUse => StatusCode::CONFLICT,
             Self::PositionExpired => StatusCode::GONE,
             Self::PreconditionFailed => StatusCode::PRECONDITION_FAILED,
-            Self::BodyTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::BodyTooLarge | Self::BodyTooSlow => StatusCode::PAYLOAD_TOO_LARGE,
             Self::UnsupportedMediaType => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::InvalidRequest
             | Self::TooManyRows
@@ -687,7 +701,9 @@ impl From<RequestCode> for Code {
             RequestCode::MalformedRequest => Self::MalformedRequest,
             RequestCode::NotFound => Self::NotFound,
             RequestCode::MethodNotAllowed => Self::MethodNotAllowed,
+            RequestCode::RequestTimeout => Self::RequestTimeout,
             RequestCode::BodyTooLarge => Self::BodyTooLarge,
+            RequestCode::BodyTooSlow => Self::BodyTooSlow,
             RequestCode::UnsupportedMediaType => Self::UnsupportedMediaType,
             RequestCode::InvalidRequest => Self::InvalidRequest,
             RequestCode::PreconditionFailed => Self::PreconditionFailed,
@@ -966,7 +982,17 @@ mod tests {
     async fn every_shared_refusal_has_the_status_of_its_code() {
         for (failure, status, code) in [
             (RequestError::TooDeep, 400, "malformed_request"),
+            (
+                RequestError::Silent(Duration::from_secs(60)),
+                408,
+                "request_timeout",
+            ),
             (RequestError::TooLarge, 413, "body_too_large"),
+            (
+                RequestError::Slow(Duration::from_secs(600)),
+                413,
+                "body_too_slow",
+            ),
             (
                 RequestError::UnsupportedMediaType {
                     expected: "the body is JSON",

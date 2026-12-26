@@ -13,7 +13,7 @@ use provatia_qti::binding::from_json;
 use provatia_qti::pnp::AdditionalTime;
 use provatia_qti::{ContextDeclaration, Identifier, VariableValue};
 use provatia_qti_runtime::{
-    Context, PartWindow, TestContent, TestInputError, TestSession, TestSetup,
+    Context, PartWindow, TestContent, TestInputError, TestSession, TestSetup, TestState,
 };
 use provatia_service::log;
 use serde::Serialize;
@@ -28,7 +28,7 @@ use crate::api::idempotency::{self, Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
 use crate::attempts::accommodations::{self, Granted};
 use crate::attempts::candidate_session_tokens::{self, CandidateSessionToken};
-use crate::attempts::plan::{self, DeliveredItem, PlannedItem, stored_index};
+use crate::attempts::plan::{self, stored_index};
 use crate::attempts::reevaluation::{self, Refused};
 use crate::attempts::session::{AttemptSession, Restore};
 use crate::attempts::status::{AwaitedTestPart, NamedTestPart, PositionChange};
@@ -145,7 +145,7 @@ pub(crate) struct StartedAttempt {
         (status = 200, description = "The candidate's open attempt, or the attempt the first request with the idempotency key started, with a new candidate session token", body = StartedAttempt),
         (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The delivery is closed and the candidate has no open attempt in it: `delivery_closed`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The candidate has no open attempt in the delivery, and the delivery is closed: `delivery_closed`; or the attempt would present no item: `nothing_presented`", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The body or the idempotency key is invalid, a context value is not one of a variable the test declares, additional seconds name a unit the test does not hold, or the PNP document violates its profile or declares a time multiplier below 1, one not finite, or negative fixed minutes: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
@@ -360,13 +360,16 @@ async fn insert(
         (granted.additional_time, schedules::windows(schedule)),
         now,
     )?;
-    let planned = planned_items(&session, &content, pinned)?;
+    // Nothing would ever end an attempt that has ended as it begins, and it
+    // would count for a candidate who may yet be given a part.
+    if session.state() == TestState::Closed {
+        return Err(nothing_presented(delivery).into());
+    }
+    let plan = plan::of_session(&session, &content, pinned).collect::<Result<Vec<_>, _>>()?;
     let deadline = session.next_expiry(&content).and_then(moment);
-    let position = session.position(&content).and_then(|position| {
-        planned
-            .iter()
-            .position(|planned| planned.delivered.key == *position.key)
-    });
+    let position = session
+        .position(&content)
+        .and_then(|position| plan.iter().position(|planned| planned.key == *position.key));
     let awaited = session.stage_request(&content);
     sqlx::query(
         "INSERT INTO attempts
@@ -393,7 +396,7 @@ async fn insert(
     .bind(granted.breaks)
     .execute(&mut **transaction)
     .await?;
-    plan::insert(transaction, tenant, id, &planned).await?;
+    plan::store(transaction, tenant, id, plan.iter()).await?;
     if deadline.is_some() {
         deadlines::update(transaction, (tenant, id), now, deadline).await?;
     }
@@ -447,43 +450,16 @@ fn closed_before_start(
         .collect())
 }
 
-/// The items of the new `session` of `content`, in the order presented,
-/// each with its instance and the item version `pinned` gives its
-/// reference.
-fn planned_items(
-    session: &TestSession,
-    content: &TestContent,
-    pinned: &BTreeMap<Identifier, PinnedItem>,
-) -> Result<Vec<PlannedItem>, ApiError> {
-    // The plan lists the items in the order the session presents them, so
-    // each one's index is the position of its instance there.
-    session
-        .presented_items(content)
-        .enumerate()
-        .map(|(index, (key, _))| {
-            let pinned = pinned.get(&key.reference).ok_or_else(|| {
-                ApiError::unusable_stored(
-                    "content",
-                    "a test version pins no item for one of its references",
-                )
-            })?;
-            let instance = session.save_instance(index).ok_or_else(|| {
-                ApiError::internal(
-                    "a new test session holds no instance of a planned item",
-                    [("item", json!(key.to_string()))],
-                )
-            })?;
-            Ok(PlannedItem {
-                index,
-                delivered: DeliveredItem {
-                    key: key.clone(),
-                    item: pinned.item,
-                    version: pinned.version,
-                },
-                instance,
-            })
-        })
-        .collect()
+/// The refusal of a start of an attempt of `delivery` whose test would end as
+/// it begins.
+fn nothing_presented(delivery: DeliveryId) -> ApiError {
+    ApiError::new(
+        Code::NothingPresented,
+        format!(
+            "an attempt of the delivery {delivery} with these context values would present no \
+             item: the pre-conditions of the test pass over every test part that has not closed"
+        ),
+    )
 }
 
 /// A new test session of `content` as of `now`, whose context `request`

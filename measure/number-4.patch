@@ -1,0 +1,2041 @@
+diff --git a/crates/provatia-kernel/migrations/0005_attempts.sql b/crates/provatia-kernel/migrations/0005_attempts.sql
+index d8c74bab8..061fe94a4 100644
+--- a/crates/provatia-kernel/migrations/0005_attempts.sql
++++ b/crates/provatia-kernel/migrations/0005_attempts.sql
+@@ -150,42 +150,46 @@ CREATE VIEW retrievable_attempts WITH (security_invoker = true) AS
+ CREATE VIEW open_attempts WITH (security_invoker = true) AS
+     SELECT * FROM attempts WHERE state <> 'completed' AND removal_job IS NULL;
+ 
+--- An item of the plan: what the attempt delivers of one item, fixed when it
+--- starts, so that a request reads the rows of only the items it restores.
+--- The item version has no foreign key: a test version pins an item of each
+--- version an attempt of its delivery delivers, and the attempt refers to the
+--- delivery, so what it delivers is kept without a lock on each version and
+--- an index entry for each row at every start.
++-- The plan of an attempt: what it delivers of each item, in the order the test
++-- presents its items, fixed when it starts and extended by each stage of an
++-- adaptive section. It is one row, so that a start writes one and a request
++-- that needs the plan reads one, however long the test. The item versions have
++-- no foreign key: a test version pins an item of each version an attempt of
++-- its delivery delivers, and the attempt refers to the delivery, so what it
++-- delivers is kept without a lock on each version at every start.
+ CREATE TABLE attempt_plans (
+-    tenant_id    uuid    NOT NULL,
+-    attempt_id   uuid    NOT NULL,
+-    -- The item's position in the order the test presents its items.
+-    plan_index   integer NOT NULL CHECK (plan_index >= 0),
+-    -- The item's key: the identifier of its item reference, followed, in a
+-    -- section that selects with replacement, by the number of its instance
+-    -- in brackets, as `I1[2]`.
+-    item_key     text    NOT NULL,
+-    item_id      uuid    NOT NULL,
+-    item_version integer NOT NULL,
+-    -- The item's instance part of the runtime's serialised test session: its
+-    -- seed, which no change alters.
+-    instance     jsonb   NOT NULL,
+-    PRIMARY KEY (tenant_id, attempt_id, plan_index),
+-    FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id)
++    tenant_id     uuid      NOT NULL,
++    attempt_id    uuid      NOT NULL,
++    -- The key of each item: the identifier of its item reference, followed, in
++    -- a section that selects with replacement, by the number of its instance
++    -- in brackets, as `I1[2]`, since such a section makes "each element ...
++    -- eligible for selection multiple times" (QTI 3.0.1 information model,
++    -- section 5.129.2).
++    item_keys     text[]    NOT NULL,
++    item_ids      uuid[]    NOT NULL,
++    item_versions integer[] NOT NULL,
++    -- The instance part of each item in the runtime's serialised test session:
++    -- its seed, which no change alters.
++    instances     json[]    NOT NULL,
++    PRIMARY KEY (tenant_id, attempt_id),
++    FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id),
++    CHECK (cardinality(item_keys) = cardinality(item_ids)
++           AND cardinality(item_keys) = cardinality(item_versions)
++           AND cardinality(item_keys) = cardinality(instances))
+ );
+ 
+--- A change to one item reads its row by its key, which names one item of
+--- the plan: a section that selects with replacement makes "each element
+--- ... eligible for selection multiple times" (QTI 3.0.1 information model,
+--- section 5.129.2), and the key numbers each instance of the reference.
+-CREATE UNIQUE INDEX attempt_plans_key ON attempt_plans (tenant_id, attempt_id, item_key);
+-
+ -- An item session: one item's session part of the runtime's serialised test
+--- session, written when the item is first presented and when it changes.
++-- session, written when the item is first presented and when it changes, with
++-- what the plan holds of the item, so that a save reads this row and not the
++-- plan.
+ -- An item the candidate was never at has no row: the seed of its instance
+ -- in the plan gives its session, closed once the test, its test part, or a
+ -- section that holds it has ended.
+ --
++-- Its JSON is `json`, kept as it was written, since no statement looks into it:
++-- as `jsonb`, 100 sessions take PostgreSQL 1.5 times as long to write, and 2.4
++-- times as long to read.
++--
+ -- Every save updates a row, whose new version stays in the row's page, out of
+ -- the index, while the page has room: 99 % of the updates of saves find it
+ -- with a tenth and a half of each page left free, and 80 % with none, of the
+@@ -193,14 +197,18 @@ CREATE UNIQUE INDEX attempt_plans_key ON attempt_plans (tenant_id, attempt_id, i
+ CREATE TABLE item_sessions (
+     tenant_id          uuid    NOT NULL,
+     attempt_id         uuid    NOT NULL,
+-    -- The item's index in the plan.
++    -- The item's index in the plan, and what the plan holds of it there.
+     plan_index         integer NOT NULL CHECK (plan_index >= 0),
+-    session            jsonb   NOT NULL,
++    item_key           text    NOT NULL,
++    item_id            uuid    NOT NULL,
++    item_version       integer NOT NULL,
++    instance           json    NOT NULL,
++    session            json    NOT NULL,
+     revision           integer NOT NULL CHECK (revision >= 0),
+     -- The state each portable custom interaction of the item last reported,
+     -- in its stored form, `src/attempts/interaction_states.rs`, which
+     -- carries the version of the form.
+-    interaction_states jsonb   NOT NULL,
++    interaction_states json    NOT NULL,
+     PRIMARY KEY (tenant_id, attempt_id, plan_index),
+     FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id)
+ ) WITH (fillfactor = 85);
+@@ -296,12 +304,10 @@ CREATE POLICY tenant_isolation ON candidate_session_tokens
+     USING (tenant_id = (SELECT provatia_current_tenant()))
+     WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
+ 
+--- A plan's rows are never updated: those after an adaptive section's stage
+--- are deleted and inserted again as the stage joins the plan. Tokens are
+--- added and expire. Every row of an attempt is deleted when a bulk job
+--- removes it. A lock taken through the view of retrievable attempts needs
+--- UPDATE on it.
+-GRANT SELECT, INSERT, UPDATE, DELETE ON attempts, item_sessions TO provatia_tenant;
+-GRANT SELECT, INSERT, DELETE ON attempt_plans, break_requests, candidate_session_tokens TO provatia_tenant;
++-- Tokens are added and expire, and the answer to a request for a break stays.
++-- Every row of an attempt is deleted when a bulk job removes it. A lock taken
++-- through the view of retrievable attempts needs UPDATE on it.
++GRANT SELECT, INSERT, UPDATE, DELETE ON attempts, attempt_plans, item_sessions TO provatia_tenant;
++GRANT SELECT, INSERT, DELETE ON break_requests, candidate_session_tokens TO provatia_tenant;
+ GRANT SELECT, INSERT, UPDATE, DELETE ON attempt_deadlines TO provatia_tenant;
+ GRANT SELECT, UPDATE ON retrievable_attempts, open_attempts TO provatia_tenant;
+diff --git a/crates/provatia-kernel/src/attempts/candidate/review.rs b/crates/provatia-kernel/src/attempts/candidate/review.rs
+index d5ae46b82..071cc8372 100644
+--- a/crates/provatia-kernel/src/attempts/candidate/review.rs
++++ b/crates/provatia-kernel/src/attempts/candidate/review.rs
+@@ -22,7 +22,7 @@ use super::portable::{self, PortableInteraction};
+ use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Problem};
+ use crate::asset_urls::{self, AssetUrls};
+ use crate::attempts::accommodations::read_stored;
+-use crate::attempts::plan::DeliveredItem;
++use crate::attempts::plan::PlannedItem;
+ use crate::attempts::presentation::{
+     self, AssetGrant, CardDocument, CatalogCard, Catalogs, PresentedStimulus, last_number,
+ };
+@@ -312,7 +312,7 @@ impl Reviewed<'_> {
+     /// it selects in it.
+     fn markup(
+         &self,
+-        planned: &DeliveredItem,
++        planned: &PlannedItem,
+         delivered: &CachedItem,
+         catalogs: &mut Catalogs<'_>,
+     ) -> Result<String, ApiError> {
+@@ -339,7 +339,7 @@ impl Reviewed<'_> {
+     /// with the cards `catalogs` collected in its documents.
+     fn item(
+         &self,
+-        (numbers, planned): (RangeInclusive<usize>, &DeliveredItem),
++        (numbers, planned): (RangeInclusive<usize>, &PlannedItem),
+         control: ItemControl,
+         markup: String,
+         (stimuli, portable_custom_interactions): (Vec<PresentedStimulus>, Vec<PortableInteraction>),
+diff --git a/crates/provatia-kernel/src/attempts/management/annulment.rs b/crates/provatia-kernel/src/attempts/management/annulment.rs
+index 415ae51d2..c6646a28f 100644
+--- a/crates/provatia-kernel/src/attempts/management/annulment.rs
++++ b/crates/provatia-kernel/src/attempts/management/annulment.rs
+@@ -187,12 +187,12 @@ async fn count_candidates(
+     sqlx::query_as(
+         "SELECT count(DISTINCT attempt.candidate),
+                 count(DISTINCT attempt.candidate) FILTER (WHERE attempt.state <> 'completed')
+-         FROM attempts attempt JOIN attempt_plans planned USING (tenant_id, attempt_id)
++         FROM attempts attempt JOIN attempt_plans plan USING (tenant_id, attempt_id),
++              unnest(array_positions(plan.item_ids, $2)) AS place
+          WHERE attempt.delivery_id = $1 AND attempt.removal_job IS NULL AND NOT attempt.preview
+-           AND planned.item_id = $2
+            AND jsonb_path_exists(attempt.test_session,
+                                  'strict $.state.given[*] ? (@[0] <= $place && $place < @[1])',
+-                                 jsonb_build_object('place', planned.plan_index), true)",
++                                 jsonb_build_object('place', place - 1), true)",
+     )
+     .bind(delivery.uuid())
+     .bind(item.uuid())
+diff --git a/crates/provatia-kernel/src/attempts/management/starting.rs b/crates/provatia-kernel/src/attempts/management/starting.rs
+index 8bacabd98..7438efc3e 100644
+--- a/crates/provatia-kernel/src/attempts/management/starting.rs
++++ b/crates/provatia-kernel/src/attempts/management/starting.rs
+@@ -28,7 +28,7 @@ use crate::api::idempotency::{self, Claim, IdempotencyKey};
+ use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
+ use crate::attempts::accommodations::{self, Granted};
+ use crate::attempts::candidate_session_tokens::{self, CandidateSessionToken};
+-use crate::attempts::plan::{self, DeliveredItem, PlannedItem, stored_index};
++use crate::attempts::plan::{self, stored_index};
+ use crate::attempts::reevaluation::{self, Refused};
+ use crate::attempts::session::{AttemptSession, Restore};
+ use crate::attempts::status::{AwaitedTestPart, NamedTestPart, PositionChange};
+@@ -365,13 +365,11 @@ async fn insert(
+     if session.state() == TestState::Closed {
+         return Err(nothing_presented(delivery).into());
+     }
+-    let planned = planned_items(&session, &content, pinned)?;
++    let plan = plan::of_session(&session, &content, pinned).collect::<Result<Vec<_>, _>>()?;
+     let deadline = session.next_expiry(&content).and_then(moment);
+-    let position = session.position(&content).and_then(|position| {
+-        planned
+-            .iter()
+-            .position(|planned| planned.delivered.key == *position.key)
+-    });
++    let position = session
++        .position(&content)
++        .and_then(|position| plan.iter().position(|planned| planned.key == *position.key));
+     let awaited = session.stage_request(&content);
+     sqlx::query(
+         "INSERT INTO attempts
+@@ -398,7 +396,7 @@ async fn insert(
+     .bind(granted.breaks)
+     .execute(&mut **transaction)
+     .await?;
+-    plan::insert(transaction, tenant, id, &planned).await?;
++    plan::store(transaction, tenant, id, plan.iter()).await?;
+     if deadline.is_some() {
+         deadlines::update(transaction, (tenant, id), now, deadline).await?;
+     }
+@@ -464,45 +462,6 @@ fn nothing_presented(delivery: DeliveryId) -> ApiError {
+     )
+ }
+ 
+-/// The items of the new `session` of `content`, in the order presented,
+-/// each with its instance and the item version `pinned` gives its
+-/// reference.
+-fn planned_items(
+-    session: &TestSession,
+-    content: &TestContent,
+-    pinned: &BTreeMap<Identifier, PinnedItem>,
+-) -> Result<Vec<PlannedItem>, ApiError> {
+-    // The plan lists the items in the order the session presents them, so
+-    // each one's index is the position of its instance there.
+-    session
+-        .presented_items(content)
+-        .enumerate()
+-        .map(|(index, (key, _))| {
+-            let pinned = pinned.get(&key.reference).ok_or_else(|| {
+-                ApiError::unusable_stored(
+-                    "content",
+-                    "a test version pins no item for one of its references",
+-                )
+-            })?;
+-            let instance = session.save_instance(index).ok_or_else(|| {
+-                ApiError::internal(
+-                    "a new test session holds no instance of a planned item",
+-                    [("item", json!(key.to_string()))],
+-                )
+-            })?;
+-            Ok(PlannedItem {
+-                index,
+-                delivered: DeliveredItem {
+-                    key: key.clone(),
+-                    item: pinned.item,
+-                    version: pinned.version,
+-                },
+-                instance,
+-            })
+-        })
+-        .collect()
+-}
+-
+ /// A new test session of `content` as of `now`, whose context `request`
+ /// gives with the test's QTI identifier, the values of its context
+ /// variables read as [`context_values`] reads them from the items of
+diff --git a/crates/provatia-kernel/src/attempts/mod.rs b/crates/provatia-kernel/src/attempts/mod.rs
+index 3c2db87c0..8d850f79b 100644
+--- a/crates/provatia-kernel/src/attempts/mod.rs
++++ b/crates/provatia-kernel/src/attempts/mod.rs
+@@ -3,23 +3,27 @@
+ //! three needs another. What they share, an attempt and the ways it changes,
+ //! stands beside them and needs none of them.
+ //!
+-//! An attempt is stored in three kinds of row: one plan row per item, fixed
+-//! when the attempt starts, which holds what is kept of the item before it
+-//! is presented; its record, which every change locks first and whose size
+-//! does not grow with the test's length; and one item session row per item
+-//! once the item is presented. A change reads the record and the rows of
+-//! the items it restores, and writes the record and the rows of the items it
+-//! changes, so neither grows with the test's length.
++//! An attempt is stored in three kinds of row: its record, which every change
++//! locks first and whose size does not grow with the test's length; its plan,
++//! one row, fixed when the attempt starts, which holds what is kept of each
++//! item before it is presented; and one item session row per item once the
++//! item is presented, which holds what the plan does of its item. A change
++//! reads the record and the item sessions of the items it restores, with the
++//! plan where it may go to another item, and writes the record and the item
++//! sessions it changes: a save reads and writes one of each, however long the
++//! test.
+ 
+-/// The attempts that requests retrieve, as `attempt`, each joined with the
+-/// plan row of the item at its position, as `planned`, completed by the
+-/// conditions and order given.
++/// The attempts that requests retrieve, as `attempt`, each with the key of
++/// the item at its position, as `item_key`, completed by the conditions and
++/// order given.
+ macro_rules! from_attempts_at_position {
+     ($rest:literal) => {
+         concat!(
+             "FROM retrievable_attempts attempt
+-             LEFT JOIN attempt_plans planned ON planned.tenant_id = attempt.tenant_id
+-                 AND planned.attempt_id = attempt.attempt_id AND planned.plan_index = attempt.position ",
++             LEFT JOIN LATERAL (
++                 SELECT item_keys[attempt.position + 1] AS item_key FROM attempt_plans plan
++                 WHERE plan.tenant_id = attempt.tenant_id AND plan.attempt_id = attempt.attempt_id
++             ) AS planned ON true ",
+             $rest
+         )
+     };
+diff --git a/crates/provatia-kernel/src/attempts/plan.rs b/crates/provatia-kernel/src/attempts/plan.rs
+index d75a144e9..79850f5e4 100644
+--- a/crates/provatia-kernel/src/attempts/plan.rs
++++ b/crates/provatia-kernel/src/attempts/plan.rs
+@@ -1,190 +1,153 @@
+ //! An attempt's plan, fixed when the attempt starts and extended when an
+-//! adaptive stage arrives: one row per item, in the order the attempt
+-//! presents them, holding the item's key, the item version delivered, and
+-//! the item's instance part of the runtime's serialised test session, which
+-//! no change alters. A request reads the rows of only the items it
+-//! restores, by index or by item key, which no plan repeats, and a request
+-//! that gives the runtime the plan with some of its items reads the key of
+-//! every row.
++//! adaptive stage arrives: the items the attempt presents, in order, each
++//! with its key, the item version delivered, and its instance part of the
++//! runtime's serialised test session, which no change alters. One row holds
++//! it whole, so that a start writes one row, and a request that walks the
++//! plan reads one, however long the test. The row of an item session holds
++//! the same of its item, so that a save reads that row alone.
+ 
+-use provatia_qti_runtime::ItemKey;
+-use serde_json::Value;
++use std::collections::BTreeMap;
++
++use provatia_qti::Identifier;
++use provatia_qti_runtime::{ItemKey, TestContent, TestSession};
++use serde_json::json;
++use serde_json::value::RawValue;
++use sqlx::types::Json;
+ 
+ use crate::api::problem::ApiError;
++use crate::content::pins::PinnedItem;
+ use crate::database::Transaction;
+ use crate::id::{AttemptId, ItemId, TenantId};
+ 
+-/// The item an attempt delivers at an index of its plan.
++/// What an attempt delivers at an index of its plan, which is the item's
++/// position in the order the attempt presents its items.
+ #[derive(Debug, Clone)]
+-pub(super) struct DeliveredItem {
++pub(super) struct PlannedItem {
+     pub(super) key: ItemKey,
+     pub(super) item: ItemId,
+     /// The number of the item version delivered.
+     pub(super) version: i32,
++    /// The JSON of the item's instance part of the runtime's serialised test
++    /// session, which carries the version of its form. A request parses that
++    /// of the items it restores alone.
++    pub(super) instance: String,
+ }
+ 
+-/// One row of an attempt's plan.
+-pub(super) struct PlannedItem {
+-    /// The item's index: its position in the order the attempt presents
+-    /// its items.
+-    pub(super) index: usize,
+-    pub(super) delivered: DeliveredItem,
+-    /// The item's instance part of the runtime's serialised test session,
+-    /// which carries the version of its form.
+-    pub(super) instance: Value,
++/// The plan of `session` of `content`, in order: the items in the order that
++/// the session presents them, each with the item version that `pinned` gives
++/// its reference.
++pub(super) fn of_session(
++    session: &TestSession,
++    content: &TestContent,
++    pinned: &BTreeMap<Identifier, PinnedItem>,
++) -> impl Iterator<Item = Result<PlannedItem, ApiError>> {
++    let presented = session.presented_items(content).enumerate();
++    presented.map(|(index, (key, _))| {
++        let pinned = pinned.get(&key.reference).ok_or_else(|| {
++            ApiError::unusable_stored(
++                "content",
++                "a test version pins no item for one of its references",
++            )
++        })?;
++        let instance = session.save_instance(index).ok_or_else(|| {
++            ApiError::internal(
++                "a test session holds no instance of an item it presents",
++                [("item", json!(key.to_string()))],
++            )
++        })?;
++        Ok(PlannedItem {
++            key: key.clone(),
++            item: pinned.item,
++            version: pinned.version,
++            instance: instance.to_string(),
++        })
++    })
++}
++
++/// Items of a plan as the arrays that a statement writes them from.
++pub(super) struct ItemArrays<'a> {
++    pub(super) keys: Vec<String>,
++    pub(super) items: Vec<ItemId>,
++    pub(super) versions: Vec<i32>,
++    pub(super) instances: Vec<&'a str>,
+ }
+ 
+-/// The rows of a plan a request reads.
+-#[derive(Debug, Clone, Copy)]
+-pub(super) enum Rows<'a> {
+-    /// Every row.
+-    Every,
+-    /// Every row but those at these indexes, which the request has read.
+-    Except(&'a [i32]),
+-    /// The rows at these indexes.
+-    At(&'a [i32]),
+-    /// The rows at these indexes, and the row of the item of this key.
+-    AtAndKey(&'a [i32], &'a ItemKey),
++impl<'a> ItemArrays<'a> {
++    /// The arrays of `planned`, in its order.
++    pub(super) fn of(planned: impl Iterator<Item = &'a PlannedItem> + Clone) -> Self {
++        Self {
++            keys: planned.clone().map(|item| item.key.to_string()).collect(),
++            items: planned.clone().map(|item| item.item).collect(),
++            versions: planned.clone().map(|item| item.version).collect(),
++            instances: planned.map(|item| item.instance.as_str()).collect(),
++        }
++    }
+ }
+ 
+-/// Stores `plan` as the plan of `attempt`.
+-pub(super) async fn insert(
++/// Stores `plan`, every item in order, as the plan of `attempt`, in place of
++/// the one that a stage extended.
++pub(super) async fn store<'a>(
+     transaction: &mut Transaction,
+     tenant: TenantId,
+     attempt: AttemptId,
+-    plan: &[PlannedItem],
+-) -> Result<(), ApiError> {
+-    let indexes = plan
+-        .iter()
+-        .map(|planned| stored_index(planned.index))
+-        .collect::<Result<Vec<_>, _>>()?;
+-    let keys: Vec<String> = plan
+-        .iter()
+-        .map(|planned| planned.delivered.key.to_string())
+-        .collect();
+-    let items: Vec<ItemId> = plan.iter().map(|planned| planned.delivered.item).collect();
+-    let versions: Vec<i32> = plan
+-        .iter()
+-        .map(|planned| planned.delivered.version)
+-        .collect();
+-    let instances: Vec<&Value> = plan.iter().map(|planned| &planned.instance).collect();
++    plan: impl Iterator<Item = &'a PlannedItem> + Clone,
++) -> Result<(), sqlx::Error> {
++    let plan = ItemArrays::of(plan);
+     sqlx::query(
+-        "INSERT INTO attempt_plans (tenant_id, attempt_id, plan_index, item_key, item_id, item_version, instance)
+-         SELECT $1, $2, * FROM unnest($3::integer[], $4::text[], $5::uuid[], $6::integer[], $7::jsonb[])",
++        "INSERT INTO attempt_plans
++             (tenant_id, attempt_id, item_keys, item_ids, item_versions, instances)
++         VALUES ($1, $2, $3, $4, $5, $6::json[])
++         ON CONFLICT (tenant_id, attempt_id)
++         DO UPDATE SET item_keys = excluded.item_keys, item_ids = excluded.item_ids,
++                       item_versions = excluded.item_versions, instances = excluded.instances",
+     )
+     .bind(tenant)
+     .bind(attempt)
+-    .bind(&indexes)
+-    .bind(&keys)
+-    .bind(&items)
+-    .bind(&versions)
+-    .bind(&instances)
++    .bind(plan.keys)
++    .bind(plan.items)
++    .bind(plan.versions)
++    .bind(plan.instances)
+     .execute(&mut **transaction)
+     .await?;
+     Ok(())
+ }
+ 
+-/// The rows `rows` names of the plan of `attempt`.
++/// The plan of `attempt`, in order.
+ ///
+ /// # Errors
+ ///
+-/// Returns a 500 problem when the plan cannot be read, or a row holds an
+-/// index or an item key out of its range.
+-pub(super) async fn list(
++/// Returns a 500 problem when the attempt has no plan, or one that holds
++/// what is no item key.
++pub(super) async fn read(
+     transaction: &mut Transaction,
+     attempt: AttemptId,
+-    rows: Rows<'_>,
+ ) -> Result<Vec<PlannedItem>, ApiError> {
+-    // A statement for each kind of read, so that a plan PostgreSQL keeps for
+-    // the statement, which knows nothing of the values bound, reads the
+-    // rows at indexes through the primary key, and the row of a key through
+-    // `attempt_plans_key`, rather than every row of the attempt.
+-    let rows: Vec<Row> =
+-        match rows {
+-            Rows::Every => sqlx::query_as(
+-                "SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
+-                 WHERE attempt_id = $1",
+-            )
+-            .bind(attempt)
+-            .fetch_all(&mut **transaction)
+-            .await?,
+-            Rows::Except(indexes) => sqlx::query_as(
+-                "SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
+-                 WHERE attempt_id = $1 AND plan_index <> ALL ($2)",
+-            )
+-            .bind(attempt)
+-            .bind(indexes)
+-            .fetch_all(&mut **transaction)
+-            .await?,
+-            Rows::At(indexes) => sqlx::query_as(
+-                "SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
+-                 WHERE attempt_id = $1 AND plan_index = ANY ($2)",
+-            )
+-            .bind(attempt)
+-            .bind(indexes)
+-            .fetch_all(&mut **transaction)
+-            .await?,
+-            Rows::AtAndKey(indexes, key) => sqlx::query_as(
+-                "SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
+-                 WHERE attempt_id = $1 AND plan_index = ANY ($2)
+-                 UNION ALL
+-                 SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
+-                 WHERE attempt_id = $1 AND item_key = $3 AND plan_index <> ALL ($2)",
+-            )
+-            .bind(attempt)
+-            .bind(indexes)
+-            .bind(key.to_string())
+-            .fetch_all(&mut **transaction)
+-            .await?,
+-        };
+-    rows.into_iter()
+-        .map(|row| {
++    let row: Option<Row> = sqlx::query_as(
++        "SELECT item_keys, item_ids, item_versions, instances
++         FROM attempt_plans WHERE attempt_id = $1",
++    )
++    .bind(attempt)
++    .fetch_optional(&mut **transaction)
++    .await?;
++    let (keys, items, versions, instances) =
++        row.ok_or_else(|| ApiError::unusable_stored("attempt", "it has no plan"))?;
++    // The table holds the four to one length.
++    let columns = keys.iter().zip(items).zip(versions).zip(instances);
++    columns
++        .map(|(((key, item), version), instance)| {
+             Ok(PlannedItem {
+-                index: row.plan_index,
+-                delivered: DeliveredItem {
+-                    key: stored_key(&row.item_key)?,
+-                    item: row.item_id,
+-                    version: row.item_version,
+-                },
+-                instance: row.instance,
++                key: stored_key(key)?,
++                item,
++                version,
++                instance: stored_instance(instance),
+             })
+         })
+         .collect()
+ }
+ 
+-/// The key of the item at each index of the plan of `attempt`, in order:
+-/// the plan a session restored with some of its items runs.
+-///
+-/// # Errors
+-///
+-/// Returns a 500 problem when the plan cannot be read, or a row holds an
+-/// item key out of its range.
+-pub(super) async fn keys(
+-    transaction: &mut Transaction,
+-    attempt: AttemptId,
+-) -> Result<Vec<ItemKey>, ApiError> {
+-    let keys: Vec<String> = sqlx::query_scalar(
+-        "SELECT item_key FROM attempt_plans WHERE attempt_id = $1 ORDER BY plan_index",
+-    )
+-    .bind(attempt)
+-    .fetch_all(&mut **transaction)
+-    .await?;
+-    keys.iter().map(|key| stored_key(key)).collect()
+-}
+-
+-/// Deletes the rows of the plan of `attempt` from the index `from` on.
+-pub(super) async fn delete_from(
+-    transaction: &mut Transaction,
+-    attempt: AttemptId,
+-    from: i32,
+-) -> Result<(), sqlx::Error> {
+-    sqlx::query("DELETE FROM attempt_plans WHERE attempt_id = $1 AND plan_index >= $2")
+-        .bind(attempt)
+-        .bind(from)
+-        .execute(&mut **transaction)
+-        .await?;
+-    Ok(())
+-}
++/// The keys, the items, their versions, and the instance parts of a plan's
++/// row.
++type Row = (Vec<String>, Vec<ItemId>, Vec<i32>, Vec<Json<Box<RawValue>>>);
+ 
+ /// The plan index `index` as the database stores it.
+ pub(super) fn stored_index(index: usize) -> Result<i32, ApiError> {
+@@ -198,13 +161,7 @@ pub(super) fn stored_key(text: &str) -> Result<ItemKey, ApiError> {
+         .map_err(|_| ApiError::unusable_stored("attempt", "an item key is not one"))
+ }
+ 
+-/// A row of the plans [`list`] reads.
+-#[derive(sqlx::FromRow)]
+-struct Row {
+-    #[sqlx(try_from = "i32")]
+-    plan_index: usize,
+-    item_key: String,
+-    item_id: ItemId,
+-    item_version: i32,
+-    instance: Value,
++/// The JSON of the instance part a stored column holds as `instance`.
++pub(super) fn stored_instance(Json(instance): Json<Box<RawValue>>) -> String {
++    Box::<str>::from(instance).into()
+ }
+diff --git a/crates/provatia-kernel/src/attempts/session/mod.rs b/crates/provatia-kernel/src/attempts/session/mod.rs
+index 1a25a895d..748c9ef0c 100644
+--- a/crates/provatia-kernel/src/attempts/session/mod.rs
++++ b/crates/provatia-kernel/src/attempts/session/mod.rs
+@@ -31,7 +31,7 @@ use super::breaks::Breaks;
+ use super::completion;
+ use super::effects::{self, Effect};
+ use super::interaction_states::InteractionStates;
+-use super::plan::DeliveredItem;
++use super::plan::PlannedItem;
+ use super::recorded;
+ use super::reevaluation::{LeftOut, Refused};
+ use super::rejections::{awaiting_opening, awaiting_stage, completed, suspended};
+@@ -225,8 +225,8 @@ pub(super) struct AttemptSession<P: Following = WholePlan> {
+     /// The attempt apart from its items, which a session holding fewer
+     /// items keeps whole.
+     pub(super) record: AttemptRecord,
+-    /// The items the attempt delivers of the items restored, by plan index.
+-    pub(super) plan: BTreeMap<usize, DeliveredItem>,
++    /// The items restored, as the plan holds them, by plan index.
++    pub(super) plan: BTreeMap<usize, PlannedItem>,
+     /// The runtime's session.
+     pub(super) session: TestSession<P>,
+     /// What the row of each item session restored that has one records
+@@ -581,9 +581,9 @@ impl AttemptSession<HeldKeys> {
+     /// Opens a transaction for a candidate's change to the item of `key` of
+     /// the attempt `id` of `tenant`, once what is due is applied
+     /// ([`StoredAttempt::begin`]), and restores the attempt in it with its
+-    /// record locked: with the current item and that item, whose plan rows
+-    /// are read by index and by key, and without the plan, so that nothing
+-    /// the request reads grows with the length of the test.
++    /// record locked: with the current item and that item, and without the
++    /// plan, whose row is read only for an item that the candidate is not
++    /// at.
+     pub(super) async fn begin_item(
+         opening: impl Into<Opening<'_>>,
+         cache: &Arc<ContentCache>,
+@@ -834,7 +834,7 @@ impl<P: Following> AttemptSession<P> {
+ 
+     /// The item the attempt delivers at `index`, which the attempt was
+     /// restored with.
+-    pub(super) fn planned(&self, index: usize) -> Result<&DeliveredItem, ApiError> {
++    pub(super) fn planned(&self, index: usize) -> Result<&PlannedItem, ApiError> {
+         self.plan.get(&index).ok_or_else(|| {
+             ApiError::internal(
+                 "an item the request needs was not restored",
+@@ -846,7 +846,7 @@ impl<P: Following> AttemptSession<P> {
+     /// The number of the version of the item `planned` whose processing gave
+     /// its session's outcomes: the replacement its session was re-evaluated
+     /// against, or else the version delivered.
+-    pub(super) fn scored_version(&self, planned: &DeliveredItem) -> i32 {
++    pub(super) fn scored_version(&self, planned: &PlannedItem) -> i32 {
+         let replacement = self.record.replacements.of(planned.item);
+         replacement.version.unwrap_or(planned.version)
+     }
+@@ -861,7 +861,7 @@ impl<P: Following> AttemptSession<P> {
+ 
+     /// The last rescoring of the item `planned`, where its sessions refused
+     /// it.
+-    pub(super) fn left_out(&self, planned: &DeliveredItem) -> Option<LeftOut> {
++    pub(super) fn left_out(&self, planned: &PlannedItem) -> Option<LeftOut> {
+         self.record
+             .left_out
+             .iter()
+@@ -988,7 +988,7 @@ struct ItemRow {
+ }
+ 
+ /// The plan index of the item of `key` among the items of `plan`.
+-fn index_in(plan: &BTreeMap<usize, DeliveredItem>, key: &ItemKey) -> Option<usize> {
++fn index_in(plan: &BTreeMap<usize, PlannedItem>, key: &ItemKey) -> Option<usize> {
+     plan.iter()
+         .find(|(_, item)| item.key == *key)
+         .map(|(index, _)| *index)
+diff --git a/crates/provatia-kernel/src/attempts/session/stored.rs b/crates/provatia-kernel/src/attempts/session/stored.rs
+index 8883b0134..5ebfc4784 100644
+--- a/crates/provatia-kernel/src/attempts/session/stored.rs
++++ b/crates/provatia-kernel/src/attempts/session/stored.rs
+@@ -1,5 +1,5 @@
+-//! The rows an attempt's session is restored from: its record, and the plan
+-//! rows and item sessions of the items a change needs.
++//! The rows an attempt's session is restored from: its record, its plan, and
++//! the item sessions of the items a change needs.
+ 
+ use std::collections::{BTreeMap, BTreeSet};
+ use std::sync::Arc;
+@@ -11,13 +11,15 @@ use provatia_qti_runtime::{
+ };
+ use provatia_service::log;
+ use serde_json::Value;
++use serde_json::value::RawValue;
++use sqlx::types::Json;
+ use time::{Duration, OffsetDateTime};
+ 
+ use super::{AttemptSession, ItemRow};
+ use crate::api::problem::ApiError;
+ use crate::attempts::breaks::Breaks;
+ use crate::attempts::interaction_states::InteractionStates;
+-use crate::attempts::plan::{self, DeliveredItem, Rows, stored_index};
++use crate::attempts::plan::{self, PlannedItem, stored_index, stored_instance, stored_key};
+ use crate::attempts::reevaluation::{self, LeftOut, Refused};
+ use crate::attempts::responded::{ChosenLabels, ItemSet, QuestionsAnswered};
+ use crate::attempts::status::{NamedTestPart, PositionChange};
+@@ -31,9 +33,9 @@ use crate::deliveries::ReviewPolicy;
+ use crate::id::{AttemptId, DeliveryId, ItemId, TenantId, TestId};
+ use crate::timestamps::timestamp;
+ 
+-/// Which items a change restores with the attempt, their plan rows and
+-/// item sessions: those it reads or changes, so that its cost does not
+-/// grow with the length of the test.
++/// Which items a change restores with the attempt, whose item sessions it
++/// reads: those it reads or changes, so that its cost does not grow with the
++/// length of the test.
+ #[derive(Debug, Clone, Copy)]
+ pub(in crate::attempts) enum Restore<'a> {
+     /// The item the candidate is at.
+@@ -332,19 +334,19 @@ pub(in crate::attempts) async fn begin_reading(
+ /// every item, by plan index.
+ pub(super) struct RestoredItems<P: Plan> {
+     pub(super) session: TestSession<P>,
+-    /// The item each item restored delivers.
+-    pub(super) plan: BTreeMap<usize, DeliveredItem>,
++    /// The items restored, as the plan holds them.
++    pub(super) plan: BTreeMap<usize, PlannedItem>,
+     /// What each restored item's session row records beside the session,
+     /// for the items that have one.
+     pub(super) rows: BTreeMap<usize, ItemRow>,
+ }
+ 
+ impl RestoredItems<WholePlan> {
+-    /// The session of the attempt `stored`, restored with the items `restore`
+-    /// names, and with every other, each row read once, where the runtime
+-    /// finds that the change needs them all or a maximum time has elapsed by
+-    /// `now`, which the second member says, and never of a session restored
+-    /// as ended.
++    /// The session of the attempt `stored`, restored with its plan and the
++    /// items `restore` names, and with every other, each row read once, where
++    /// the runtime finds that the change needs them all or a maximum time has
++    /// elapsed by `now`, which the second member says, and never of a session
++    /// restored as ended.
+     pub(super) async fn for_change(
+         transaction: &mut Transaction,
+         stored: &StoredAttempt,
+@@ -358,11 +360,11 @@ impl RestoredItems<WholePlan> {
+                 .is_some_and(|moment| moment <= timestamp(now))
+         };
+         let mut items = StoredItems::of(&stored.record.test_session);
+-        let keys = match restore {
+-            Restore::All | Restore::Ending => Vec::new(),
+-            _ => plan::keys(transaction, id).await?,
+-        };
++        let plan = plan::read(transaction, id).await?;
++        let keys: Vec<ItemKey> = plan.iter().map(|planned| planned.key.clone()).collect();
++        let mut others: BTreeMap<usize, PlannedItem> = plan.into_iter().enumerate().collect();
+         let Some(indexes) = restore.indexes(&keys, stored.position()?) else {
++            items.hold(others)?;
+             items.read(transaction, id, content, Rows::Every).await?;
+             let mut session =
+                 items.session(|saved| TestSession::restore(content, saved, Restored::All));
+@@ -375,6 +377,11 @@ impl RestoredItems<WholePlan> {
+         };
+         let held =
+             |saved: &SavedTestSession| TestSession::restore(content, saved, Restored::Held(&keys));
++        items.hold(
++            indexes
++                .iter()
++                .filter_map(|index| others.remove_entry(index)),
++        )?;
+         let indexes = stored_indexes(indexes)?;
+         items
+             .read(transaction, id, content, Rows::At(&indexes))
+@@ -390,10 +397,10 @@ impl RestoredItems<WholePlan> {
+                     ItemsNeeded::Positions(Vec::new())
+                 }
+             } == ItemsNeeded::Every;
+-        if every && items.plan.len() < keys.len() {
+-            let read = stored_indexes(items.plan.keys().copied())?;
++        if every && !others.is_empty() {
++            items.hold(others)?;
+             items
+-                .read(transaction, id, content, Rows::Except(&read))
++                .read(transaction, id, content, Rows::Except(&indexes))
+                 .await?;
+             session = items.session(held)?;
+         }
+@@ -403,29 +410,60 @@ impl RestoredItems<WholePlan> {
+ 
+ impl RestoredItems<HeldKeys> {
+     /// The session of the attempt `stored`, restored without its plan with
+-    /// the item of `key` and the item the candidate is at: their plan rows,
+-    /// read by key and by index, and item sessions.
++    /// the item of `key` and the item the candidate is at. The row of an item
++    /// session holds all of an item that was presented, so a change to the
++    /// item the candidate is at reads that row alone; the plan is read for
++    /// another, whose place it gives, and for one that was not presented.
+     pub(super) async fn of_item(
+         transaction: &mut Transaction,
+         stored: &StoredAttempt,
+         key: &ItemKey,
+     ) -> Result<Self, ApiError> {
+         let (id, content): (_, &TestContent) = (stored.id, &stored.content);
+-        let indexes = stored_indexes(stored.position()?)?;
++        let position = stored.position()?;
+         let mut items = StoredItems::of(&stored.record.test_session);
+-        items
+-            .read(transaction, id, content, Rows::AtAndKey(&indexes, key))
+-            .await?;
++        if let Some(position) = position {
++            items
++                .read_presented(transaction, id, content, position)
++                .await?;
++        }
++        if !items.plan.values().any(|held| held.key == *key) {
++            let lacking: BTreeMap<usize, PlannedItem> = plan::read(transaction, id)
++                .await?
++                .into_iter()
++                .enumerate()
++                .filter(|(index, planned)| {
++                    (planned.key == *key || Some(*index) == position)
++                        && !items.plan.contains_key(index)
++                })
++                .collect();
++            let indexes = stored_indexes(lacking.keys().copied())?;
++            items.hold(lacking)?;
++            items
++                .read(transaction, id, content, Rows::At(&indexes))
++                .await?;
++        }
+         let session = items.session(|saved| TestSession::restore_items(content, saved))?;
+         Ok(items.with(session))
+     }
+ }
+ 
++/// The item sessions a request reads of an attempt, by plan index.
++#[derive(Clone, Copy)]
++enum Rows<'a> {
++    /// Every one.
++    Every,
++    /// Every one but those at these indexes, which the request has read.
++    Except(&'a [i32]),
++    /// Those at these indexes.
++    At(&'a [i32]),
++}
++
+ /// The stored parts of the items a request restores, as the runtime
+ /// restores them, with what their rows hold beside them.
+ struct StoredItems {
+     saved: SavedTestSession,
+-    plan: BTreeMap<usize, DeliveredItem>,
++    plan: BTreeMap<usize, PlannedItem>,
+     rows: BTreeMap<usize, ItemRow>,
+ }
+ 
+@@ -442,8 +480,27 @@ impl StoredItems {
+         }
+     }
+ 
+-    /// Adds the plan rows `rows` names of the attempt `id`, a session of
+-    /// `content`, and the item sessions at their indexes.
++    /// Adds the items `planned`, each by its plan index, without a session.
++    fn hold(
++        &mut self,
++        planned: impl IntoIterator<Item = (usize, PlannedItem)>,
++    ) -> Result<(), ApiError> {
++        for (index, planned) in planned {
++            let instance = serde_json::from_str(&planned.instance)
++                .map_err(|_| ApiError::unusable_stored("attempt", "an item instance is no JSON"))?;
++            let item = SavedItem {
++                reference: planned.key.reference.clone(),
++                instance,
++                session: None,
++            };
++            self.saved.items.insert(index, item);
++            self.plan.insert(index, planned);
++        }
++        Ok(())
++    }
++
++    /// Gives the items held the sessions that `rows` names of the attempt
++    /// `id`, a session of `content`.
+     async fn read(
+         &mut self,
+         transaction: &mut Transaction,
+@@ -451,8 +508,10 @@ impl StoredItems {
+         content: &TestContent,
+         rows: Rows<'_>,
+     ) -> Result<(), ApiError> {
+-        let planned = plan::list(transaction, id, rows).await?;
+-        // A statement for each kind of read, as for the plan's rows.
++        // A statement for each kind of read. PostgreSQL keeps the plan of one
++        // that names its places one by one, and plans one that takes them in
++        // an array anew at each call, since it knows of no array how long it
++        // is: every request but a grant of time names one or two.
+         let sessions: Vec<StoredSession> = match rows {
+             Rows::Every => {
+                 sqlx::query_as(
+@@ -473,9 +532,19 @@ impl StoredItems {
+                 .fetch_all(&mut **transaction)
+                 .await?
+             }
+-            Rows::At(_) | Rows::AtAndKey(..) => {
+-                let read: BTreeSet<usize> = planned.iter().map(|planned| planned.index).collect();
+-                let indexes = stored_indexes(read)?;
++            Rows::At(&[]) => Vec::new(),
++            Rows::At(indexes) if let Some((one, other)) = pair(indexes) => {
++                sqlx::query_as(
++                    "SELECT plan_index, session, revision, interaction_states
++                     FROM item_sessions WHERE attempt_id = $1 AND plan_index IN ($2, $3)",
++                )
++                .bind(id)
++                .bind(one)
++                .bind(other)
++                .fetch_all(&mut **transaction)
++                .await?
++            }
++            Rows::At(indexes) => {
+                 sqlx::query_as(
+                     "SELECT plan_index, session, revision, interaction_states
+                      FROM item_sessions WHERE attempt_id = $1 AND plan_index = ANY ($2)",
+@@ -486,42 +555,73 @@ impl StoredItems {
+                 .await?
+             }
+         };
+-        for planned in planned {
+-            let item = SavedItem {
+-                reference: planned.delivered.key.reference.clone(),
+-                instance: planned.instance,
+-                session: None,
+-            };
+-            self.saved.items.insert(planned.index, item);
+-            self.plan.insert(planned.index, planned.delivered);
+-        }
+-        for (index, session, revision, interaction_states) in sessions {
+-            let item = usize::try_from(index)
+-                .ok()
+-                .and_then(|index| Some((index, self.saved.items.get_mut(&index)?)));
+-            let Some((index, item)) = item else {
+-                return Err(ApiError::unusable_stored(
+-                    "attempt",
+-                    "an item session lies outside the plan",
+-                ));
+-            };
+-            let content = content.item(&item.reference).ok_or_else(|| {
+-                ApiError::unusable_stored("attempt", "a planned item is not in its test")
+-            })?;
+-            let interaction_states =
+-                InteractionStates::from_stored(content.item(), interaction_states)?;
+-            item.session = Some(session);
+-            self.rows.insert(
+-                index,
+-                ItemRow {
+-                    revision,
+-                    interaction_states,
+-                },
+-            );
++        for session in sessions {
++            self.add(content, session)?;
+         }
+         Ok(())
+     }
+ 
++    /// Adds the item at the plan index `index` of the attempt `id`, a session
++    /// of `content`, from the row of its session, if it was presented.
++    async fn read_presented(
++        &mut self,
++        transaction: &mut Transaction,
++        id: AttemptId,
++        content: &TestContent,
++        index: usize,
++    ) -> Result<(), ApiError> {
++        let stored = stored_index(index)?;
++        let row: Option<PresentedItem> = sqlx::query_as(
++            "SELECT item_key, item_id, item_version, instance, session, revision, interaction_states
++             FROM item_sessions WHERE attempt_id = $1 AND plan_index = $2",
++        )
++        .bind(id)
++        .bind(stored)
++        .fetch_optional(&mut **transaction)
++        .await?;
++        let Some(row) = row else {
++            return Ok(());
++        };
++        let planned = PlannedItem {
++            key: stored_key(&row.item_key)?,
++            item: row.item_id,
++            version: row.item_version,
++            instance: stored_instance(row.instance),
++        };
++        self.hold([(index, planned)])?;
++        let session = (stored, row.session, row.revision, row.interaction_states);
++        self.add(content, session)
++    }
++
++    /// Gives an item held the session of the row `stored`, one of a session
++    /// of `content`.
++    fn add(&mut self, content: &TestContent, stored: StoredSession) -> Result<(), ApiError> {
++        let (index, session, revision, interaction_states) = stored;
++        let item = usize::try_from(index)
++            .ok()
++            .and_then(|index| Some((index, self.saved.items.get_mut(&index)?)));
++        let Some((index, item)) = item else {
++            return Err(ApiError::unusable_stored(
++                "attempt",
++                "an item session lies outside the plan",
++            ));
++        };
++        let content = content.item(&item.reference).ok_or_else(|| {
++            ApiError::unusable_stored("attempt", "a planned item is not in its test")
++        })?;
++        let interaction_states =
++            InteractionStates::from_stored(content.item(), interaction_states)?;
++        item.session = Some(session);
++        self.rows.insert(
++            index,
++            ItemRow {
++                revision,
++                interaction_states,
++            },
++        );
++        Ok(())
++    }
++
+     /// The session `restore` restores from the parts read.
+     fn session<P: Plan>(
+         &self,
+@@ -541,6 +641,16 @@ impl StoredItems {
+     }
+ }
+ 
++/// `indexes` as the two places that a statement names one by one, the same
++/// twice where there is one, or `None` where there are more.
++const fn pair(indexes: &[i32]) -> Option<(i32, i32)> {
++    match *indexes {
++        [one] => Some((one, one)),
++        [one, other] => Some((one, other)),
++        _ => None,
++    }
++}
++
+ /// An attempt's record with the fields of its delivery and its next
+ /// deadline, as the query `select_record!` reads them. What each holds
+ /// stands at [`AttemptRecord`](super::AttemptRecord).
+@@ -586,6 +696,18 @@ pub(super) struct StoredRecord {
+ /// the states of its portable custom interactions in their stored form.
+ type StoredSession = (i32, Value, i32, Value);
+ 
++/// An item session's row with what it repeats of the plan.
++#[derive(sqlx::FromRow)]
++struct PresentedItem {
++    item_key: String,
++    item_id: ItemId,
++    item_version: i32,
++    instance: Json<Box<RawValue>>,
++    session: Value,
++    revision: i32,
++    interaction_states: Value,
++}
++
+ /// The QTI identifiers of the adaptive sections `stored` names, as an
+ /// attempt's record stores them.
+ pub(super) fn stored_sections(stored: &[String]) -> Result<Vec<Identifier>, ApiError> {
+diff --git a/crates/provatia-kernel/src/attempts/session/writes.rs b/crates/provatia-kernel/src/attempts/session/writes.rs
+index c9b3bc23e..c6e860e18 100644
+--- a/crates/provatia-kernel/src/attempts/session/writes.rs
++++ b/crates/provatia-kernel/src/attempts/session/writes.rs
+@@ -10,7 +10,7 @@ use serde_json::{Value, json};
+ use super::{AttemptSession, Following, ItemRow, index_in};
+ use crate::api::problem::ApiError;
+ use crate::attempts::interaction_states::InteractionStates;
+-use crate::attempts::plan::{self, DeliveredItem, PlannedItem, stored_index};
++use crate::attempts::plan::{self, ItemArrays, PlannedItem, stored_index};
+ use crate::attempts::status::AwaitedTestPart;
+ use crate::attempts::timers::Timers;
+ use crate::attempts::trail::{self, Action};
+@@ -72,9 +72,8 @@ impl AttemptSession {
+     /// Writes the plan as the stage the session took last left it: the
+     /// items of the stage, which `pinned` gives the item versions of by the
+     /// identifier of their item reference, join it where the section's next
+-    /// stage went, and the plan rows and item sessions of the items after
+-    /// them move along with their indexes. The attempt was restored with
+-    /// every item.
++    /// stage went, and the item sessions of the items after them move along
++    /// with their indexes. The attempt was restored with every item.
+     pub(in crate::attempts) async fn insert_stage(
+         &mut self,
+         transaction: &mut Transaction,
+@@ -98,7 +97,6 @@ impl AttemptSession {
+             .zip(&keys)
+             .position(|(held, taken)| held.key != *taken)
+             .unwrap_or(self.plan.len());
+-        plan::delete_from(transaction, self.record.id, stored_index(at)?).await?;
+         sqlx::query("DELETE FROM item_sessions WHERE attempt_id = $1 AND plan_index >= $2")
+             .bind(self.record.id)
+             .bind(stored_index(at)?)
+@@ -117,37 +115,18 @@ impl AttemptSession {
+         self.record.closed_unanswered.insert(at, count);
+         self.record.chosen_labels.insert(at, count);
+         self.record.questions_answered.insert(at, count);
+-        for (offset, key) in keys[at..at + count].iter().enumerate() {
+-            let item = pinned.get(&key.reference).ok_or_else(|| {
+-                ApiError::unusable_stored(
+-                    "content",
+-                    "a test version pins no item for one of its references",
+-                )
+-            })?;
+-            self.plan.insert(
+-                at + offset,
+-                DeliveredItem {
+-                    key: key.clone(),
+-                    item: item.item,
+-                    version: item.version,
+-                },
+-            );
+-        }
+-        let planned = (at..keys.len())
+-            .map(|index| {
+-                Ok(PlannedItem {
+-                    index,
+-                    delivered: self.planned(index)?.clone(),
+-                    instance: self.session.save_instance(index).ok_or_else(|| {
+-                        ApiError::internal(
+-                            "a session holds no instance of a planned item",
+-                            [("index", json!(index))],
+-                        )
+-                    })?,
+-                })
+-            })
+-            .collect::<Result<Vec<_>, ApiError>>()?;
+-        plan::insert(transaction, self.record.tenant, self.record.id, &planned).await?;
++        let taken = plan::of_session(&self.session, &self.record.content, pinned)
++            .skip(at)
++            .take(count)
++            .collect::<Result<Vec<_>, _>>()?;
++        self.plan.extend((at..).zip(taken));
++        plan::store(
++            transaction,
++            self.record.tenant,
++            self.record.id,
++            self.plan.values(),
++        )
++        .await?;
+         let moved: Vec<ItemWrite> = self
+             .rows
+             .keys()
+@@ -346,11 +325,42 @@ impl<P: Following> AttemptSession<P> {
+         revision: i32,
+     ) -> Result<(), ApiError> {
+         let write = ItemWrite { index, revision };
+-        self.update_items(transaction, &[write]).await
++        if !self.rows.contains_key(&index) {
++            return self.update_items(transaction, &[write]).await;
++        }
++        let (session, interaction_states) = self.revised(&write)?;
++        sqlx::query(
++            "UPDATE item_sessions
++             SET session = $3::json, revision = $4, interaction_states = $5::json
++             WHERE attempt_id = $1 AND plan_index = $2",
++        )
++        .bind(self.record.id)
++        .bind(stored_index(index)?)
++        .bind(session)
++        .bind(revision)
++        .bind(interaction_states)
++        .execute(&mut **transaction)
++        .await?;
++        Ok(())
++    }
++
++    /// Gives the item session that `write` names its revision, and returns
++    /// the JSON its row holds of the session and of its interaction states.
++    fn revised(&mut self, write: &ItemWrite) -> Result<(String, String), ApiError> {
++        let session = self.session.save_item_session(write.index).ok_or_else(|| {
++            ApiError::unusable_stored("attempt", "the item session to store was not restored")
++        })?;
++        let row = self.rows.entry(write.index).or_insert_with(|| ItemRow {
++            revision: write.revision,
++            interaction_states: InteractionStates::default(),
++        });
++        row.revision = write.revision;
++        let interaction_states = row.interaction_states.stored();
++        Ok((session.to_string(), interaction_states.to_string()))
+     }
+ 
+     /// Writes the item sessions `writes` names, in one statement however
+-    /// many they are.
++    /// many they are, with their items where they have no row.
+     pub(in crate::attempts) async fn update_items(
+         &mut self,
+         transaction: &mut Transaction,
+@@ -363,28 +373,24 @@ impl<P: Following> AttemptSession<P> {
+         let mut sessions = Vec::with_capacity(writes.len());
+         let mut states = Vec::with_capacity(writes.len());
+         for write in writes {
++            let (session, interaction_states) = self.revised(write)?;
+             indexes.push(stored_index(write.index)?);
+-            sessions.push(self.session.save_item_session(write.index).ok_or_else(|| {
+-                ApiError::unusable_stored("attempt", "the item session to store was not restored")
+-            })?);
+-            let interaction_states = self
+-                .rows
+-                .remove(&write.index)
+-                .map_or_else(InteractionStates::default, |row| row.interaction_states);
+-            states.push(interaction_states.stored());
+-            self.rows.insert(
+-                write.index,
+-                ItemRow {
+-                    revision: write.revision,
+-                    interaction_states,
+-                },
+-            );
++            sessions.push(session);
++            states.push(interaction_states);
+         }
+         let revisions: Vec<i32> = writes.iter().map(|write| write.revision).collect();
++        let planned = writes
++            .iter()
++            .map(|write| self.planned(write.index))
++            .collect::<Result<Vec<_>, _>>()?;
++        let planned = ItemArrays::of(planned.into_iter());
+         sqlx::query(
+             "INSERT INTO item_sessions
+-                 (tenant_id, attempt_id, plan_index, session, revision, interaction_states)
+-             SELECT $1, $2, * FROM unnest($3::integer[], $4::jsonb[], $5::integer[], $6::jsonb[])
++                 (tenant_id, attempt_id, plan_index, item_key, item_id, item_version, instance,
++                  session, revision, interaction_states)
++             SELECT $1, $2, *
++             FROM unnest($3::integer[], $4::text[], $5::uuid[], $6::integer[], $7::json[],
++                         $8::json[], $9::integer[], $10::json[])
+              ON CONFLICT (tenant_id, attempt_id, plan_index)
+              DO UPDATE SET session = excluded.session, revision = excluded.revision,
+                            interaction_states = excluded.interaction_states",
+@@ -392,6 +398,10 @@ impl<P: Following> AttemptSession<P> {
+         .bind(self.record.tenant)
+         .bind(self.record.id)
+         .bind(&indexes)
++        .bind(&planned.keys)
++        .bind(&planned.items)
++        .bind(&planned.versions)
++        .bind(&planned.instances)
+         .bind(&sessions)
+         .bind(&revisions)
+         .bind(&states)
+@@ -459,7 +469,7 @@ impl FollowedState {
+         (state, on_break): (AttemptState, bool),
+         session: &TestSession<P>,
+         content: &TestContent,
+-        plan: &BTreeMap<usize, DeliveredItem>,
++        plan: &BTreeMap<usize, PlannedItem>,
+     ) -> Result<Self, ApiError> {
+         let position = session
+             .position(content)
+diff --git a/crates/provatia-kernel/tests/kernel/attempts.rs b/crates/provatia-kernel/tests/kernel/attempts.rs
+index 658d651fc..402d20ea9 100644
+--- a/crates/provatia-kernel/tests/kernel/attempts.rs
++++ b/crates/provatia-kernel/tests/kernel/attempts.rs
+@@ -149,18 +149,17 @@ async fn a_new_attempt_is_in_progress_with_no_item_presented_and_a_token_of_its_
+ }
+ 
+ /// What the runtime keeps of each item before it is presented never
+-/// changes, so it is stored once, in the item's plan row, beside the item
+-/// key, whose reference it does not repeat, and the attempt record that
+-/// every change writes holds only the test-level part.
++/// changes, so it is stored with the plan, beside the item keys, whose
++/// references it does not repeat, and the attempt record that every change
++/// writes holds only the test-level part.
+ #[tokio::test]
+ async fn the_item_instances_are_stored_with_the_plan_and_not_in_the_record() {
+     let attempt = CandidateAttempt::start().await;
+     let database = attempt.tenant.database();
+-    let instances: Vec<Value> =
+-        sqlx::query_scalar("SELECT instance FROM attempt_plans ORDER BY plan_index")
+-            .fetch_all(&database)
+-            .await
+-            .expect("the plan is read");
++    let instances: Vec<Value> = sqlx::query_scalar("SELECT unnest(instances) FROM attempt_plans")
++        .fetch_all(&database)
++        .await
++        .expect("the plan is read");
+     assert_eq!(
+         instances.len(),
+         3,
+@@ -169,7 +168,7 @@ async fn the_item_instances_are_stored_with_the_plan_and_not_in_the_record() {
+     for instance in &instances {
+         let fields: Vec<&String> = instance["state"]
+             .as_object()
+-            .expect("a plan row holds the runtime's instance part")
++            .expect("the plan holds the runtime's instance parts")
+             .keys()
+             .collect();
+         assert_eq!(fields, ["seed"]);
+@@ -208,16 +207,11 @@ async fn the_item_instances_are_stored_with_the_plan_and_not_in_the_record() {
+ #[tokio::test]
+ async fn an_attempt_whose_stored_plan_is_out_of_order_is_not_restored() {
+     let attempt = CandidateAttempt::start().await;
+-    // No kernel stores a plan out of order, so only the database makes one,
+-    // in three steps, since a plan names each item key once at every step.
+-    for (from, to) in [("I1", "I0"), ("I2", "I1"), ("I0", "I2")] {
+-        sqlx::query("UPDATE attempt_plans SET item_key = $2 WHERE item_key = $1")
+-            .bind(from)
+-            .bind(to)
+-            .execute(&attempt.tenant.database())
+-            .await
+-            .expect("the plan is reordered");
+-    }
++    // No kernel stores a plan out of order, so only the database makes one.
++    sqlx::query("UPDATE attempt_plans SET item_keys = ARRAY['I2', 'I1', 'I3']")
++        .execute(&attempt.tenant.database())
++        .await
++        .expect("the plan is reordered");
+     let response = attempt.item().await;
+     assert_eq!(
+         (response.status, response.code()),
+diff --git a/crates/provatia-kernel/tests/kernel/completion.rs b/crates/provatia-kernel/tests/kernel/completion.rs
+index c2a320fec..b6c8cbe63 100644
+--- a/crates/provatia-kernel/tests/kernel/completion.rs
++++ b/crates/provatia-kernel/tests/kernel/completion.rs
+@@ -649,10 +649,13 @@ async fn out_of_order() -> CandidateAttempt {
+             attempt.move_from(item, "next").await;
+         }
+     }
+-    // Past the indexes in use first, since each row is checked alone.
+     for statement in [
+-        "UPDATE attempt_plans SET plan_index = plan_index + 3",
+-        "UPDATE attempt_plans SET plan_index = 5 - plan_index",
++        "UPDATE attempt_plans SET (item_keys, item_ids, item_versions, instances) = (
++             SELECT array_agg(key ORDER BY place DESC), array_agg(id ORDER BY place DESC),
++                    array_agg(version ORDER BY place DESC), array_agg(instance ORDER BY place DESC)
++             FROM unnest(item_keys, item_ids, item_versions, instances)
++                  WITH ORDINALITY AS planned (key, id, version, instance, place))",
++        // Past the places in use first, since each row is checked alone.
+         "UPDATE item_sessions SET plan_index = plan_index + 3",
+         "UPDATE item_sessions SET plan_index = 5 - plan_index",
+     ] {
+diff --git a/crates/provatia-kernel/tests/kernel/deletion.rs b/crates/provatia-kernel/tests/kernel/deletion.rs
+index 4562f71bb..1577563ad 100644
+--- a/crates/provatia-kernel/tests/kernel/deletion.rs
++++ b/crates/provatia-kernel/tests/kernel/deletion.rs
+@@ -160,8 +160,9 @@ async fn an_item_an_attempt_delivers_is_not_deleted_once_its_delivery_is_closed(
+     for (delete, table) in [
+         ("DELETE FROM deliveries", "attempts"),
+         (
+-            "DELETE FROM content_versions v USING attempt_plans p
+-             WHERE v.content_id = p.item_id AND v.version = p.item_version",
++            "DELETE FROM content_versions v
++             USING attempt_plans, unnest(item_ids, item_versions) AS planned (item, version)
++             WHERE v.content_id = planned.item AND v.version = planned.version",
+             "test_version_items",
+         ),
+     ] {
+diff --git a/crates/provatia-kernel/tests/kernel/erasure.rs b/crates/provatia-kernel/tests/kernel/erasure.rs
+index 234d2b977..dccc88d57 100644
+--- a/crates/provatia-kernel/tests/kernel/erasure.rs
++++ b/crates/provatia-kernel/tests/kernel/erasure.rs
+@@ -276,7 +276,7 @@ async fn a_start_repeated_after_its_candidate_was_erased_is_not_found_until_the_
+         .as_str()
+         .map(attempt_uuid)
+         .expect("the attempt has an identifier");
+-    // The removal deletes the attempt's plan rows, so it waits for this
++    // The removal deletes the attempt's plan, so it waits for this
+     // transaction, and the repeat below comes before the data is removed.
+     let mut held = tenant
+         .database()
+@@ -287,7 +287,7 @@ async fn a_start_repeated_after_its_candidate_was_erased_is_not_found_until_the_
+         .bind(attempt)
+         .execute(&mut *held)
+         .await
+-        .expect("the plan rows are locked");
++        .expect("the plan is locked");
+     let erasure = erase(client, CANDIDATE, Some("erase-7f3a")).await;
+     assert_eq!(
+         erase(client, CANDIDATE, Some("erase-7f3a")).await,
+diff --git a/crates/provatia-kernel/tests/kernel/growth.rs b/crates/provatia-kernel/tests/kernel/growth.rs
+index 5d1fdb6df..3f9ccd196 100644
+--- a/crates/provatia-kernel/tests/kernel/growth.rs
++++ b/crates/provatia-kernel/tests/kernel/growth.rs
+@@ -14,7 +14,7 @@ use crate::support::documents::{
+ };
+ use crate::support::{
+     CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, assert_constant, attempt_uuid, float,
+-    pages_read,
++    item_sessions_read, pages_read, reads_plan,
+ };
+ 
+ /// The lengths of the tests whose requests are compared.
+@@ -347,27 +347,9 @@ async fn a_move_that_needs_every_item_reads_each_row_once() {
+         .iter()
+         .find(|(request, _)| *request == "move")
+         .expect("the candidate moves");
+-    for table in ["attempt_plans", "item_sessions"] {
+-        let reads: Vec<&str> = moved
+-            .iter()
+-            .filter(|statement| {
+-                statement.message.contains("SELECT plan_index")
+-                    && statement.message.contains(&format!("FROM {table}"))
+-            })
+-            .map(|statement| {
+-                let (_, indexes) = statement
+-                    .message
+-                    .rsplit_once("AND ")
+-                    .expect("the read names the indexes it takes or leaves");
+-                indexes
+-            })
+-            .collect();
+-        assert_eq!(
+-            reads,
+-            ["plan_index = ANY ($2)", "plan_index <> ALL ($2)"],
+-            "the reads of {table}"
+-        );
+-    }
++    assert_eq!(item_sessions_read(moved), ["0 1", "all but 0 1"]);
++    let plans_read = moved.iter().filter(|read| reads_plan(read)).count();
++    assert_eq!(plans_read, 1);
+ }
+ 
+ /// What a request costs the database.
+@@ -559,15 +541,11 @@ async fn a_request_for_one_item_reads_and_writes_no_other_in_a_long_test() {
+     }
+     for ((operation, short), (_, long)) in tests[0].iter().zip(&tests[1]) {
+         match *operation {
+-            "save" => long.assert_constant(operation, *short),
+-            // They also read the key of every item, from the index that holds
+-            // the keys: fewer than a page for ten more.
+-            "retrieval" | "submission" | "move" => {
+-                let pages = long.pages - (300 - 10) / 10;
+-                Cost { pages, ..*long }.assert_constant(operation, *short);
+-            }
+-            // A start and an end write what they record of every item.
+-            _ => {}
++            // Its plan is one row, which names every item.
++            "start" => assert_eq!(long.rows, short.rows, "the rows a start writes"),
++            // It writes the result of every item.
++            "end" => {}
++            _ => long.assert_constant(operation, *short),
+         }
+     }
+ }
+@@ -635,7 +613,8 @@ async fn a_save_and_a_view_cost_as_much_after_every_item_has_a_response_as_befor
+              WHERE attempt_id = $1)
+          INSERT INTO item_sessions SELECT copy.* FROM item_sessions AS copied
+          CROSS JOIN generate_series(1, $2 - 2) AS number
+-         CROSS JOIN LATERAL jsonb_populate_record(copied, jsonb_build_object('plan_index', number)) AS copy
++         CROSS JOIN LATERAL jsonb_populate_record(copied, jsonb_build_object(
++             'plan_index', number, 'item_key', 'I' || number + 1)) AS copy
+          WHERE copied.attempt_id = $1",
+     )
+     .bind(attempt_uuid(&attempt.id))
+diff --git a/crates/provatia-kernel/tests/kernel/interventions.rs b/crates/provatia-kernel/tests/kernel/interventions.rs
+index 1f493ab9c..555ee9eae 100644
+--- a/crates/provatia-kernel/tests/kernel/interventions.rs
++++ b/crates/provatia-kernel/tests/kernel/interventions.rs
+@@ -9,7 +9,7 @@ use reqwest::StatusCode;
+ use serde_json::{Value, json};
+ use time::OffsetDateTime;
+ 
+-use provatia_service_testing::{LoggedStatement, database_now};
++use provatia_service_testing::database_now;
+ use provatia_test_cat_engine::{Operation, TestCatEngine};
+ 
+ use crate::schedules::scheduled;
+@@ -20,7 +20,7 @@ use crate::support::adaptive::{
+ use crate::support::documents::{item_ref, timed_planets};
+ use crate::support::{
+     CANDIDATE, CandidateAttempt, Checked, Tenant, WAIT_SECONDS, attempt_uuid, choice, intervene,
+-    poll, seconds_left,
++    item_sessions_read, poll, seconds_left,
+ };
+ 
+ /// The scopes of a client that also follows the event log.
+@@ -673,24 +673,13 @@ async fn suspension_and_resumption_restore_only_the_current_item() {
+     assert_eq!(attempt.item().await.status, StatusCode::OK);
+     intervened(&attempt, "suspension").await;
+     intervened(&attempt, "resumption").await;
+-    // The plan indexes each read of the plan binds as `$2`.
+-    let indexes = |statements: &[LoggedStatement]| -> Vec<String> {
+-        statements
+-            .iter()
+-            .filter(|statement| statement.message.contains("FROM attempt_plans"))
+-            .filter_map(|statement| {
+-                let (_, indexes) = statement.detail.split_once("$2 = '")?;
+-                Some(indexes.split('\'').next()?.to_owned())
+-            })
+-            .collect()
+-    };
+     let statements = attempt
+         .tenant
+-        .statements_once(|statements| indexes(statements).len() == 3)
++        .statements_once(|statements| item_sessions_read(statements).len() == 3)
+         .await;
+     assert_eq!(
+-        indexes(&statements),
+-        ["{0}", "{0}", "{0}"],
++        item_sessions_read(&statements),
++        ["0", "0", "0"],
+         "the item view, the suspension, and the resumption"
+     );
+ }
+diff --git a/crates/provatia-kernel/tests/kernel/long_tests.rs b/crates/provatia-kernel/tests/kernel/long_tests.rs
+index 8df0be88b..98cd0f66f 100644
+--- a/crates/provatia-kernel/tests/kernel/long_tests.rs
++++ b/crates/provatia-kernel/tests/kernel/long_tests.rs
+@@ -8,41 +8,31 @@ use sqlx::PgPool;
+ use provatia_service_testing::LoggedStatement;
+ 
+ use crate::support::documents::{item_package, item_ref};
+-use crate::support::{CandidateAttempt, SCOPES, Tenant, attempt_uuid, float};
++use crate::support::{
++    CandidateAttempt, SCOPES, Tenant, attempt_uuid, float, item_sessions_read, reads_item_sessions,
++    reads_plan, values_bound,
++};
+ 
+-/// The rows of its table that `statement`, a read of plan rows or item
+-/// sessions at the plan indexes it binds as `$2`, and of the plan row of
+-/// the item key it binds as `$3` if it binds one, logged with its
+-/// parameters, reads when it runs again in a transaction of `tenant` with a
+-/// generic plan, the one PostgreSQL keeps for a statement whatever values
+-/// are bound: each row the plan's scans return or filter out, from
+-/// `EXPLAIN (ANALYZE)`. The planner chooses among the indexes by the
+-/// statistics [`gather_statistics`] left; it is kept from reading a whole
+-/// table, which costs less than any index in a table of a test's few rows
+-/// and more in one of a running kernel's.
++/// The rows of its table that `statement`, logged with its parameters, reads
++/// when it runs again in a transaction of `tenant` with a generic plan, the one
++/// PostgreSQL keeps for a statement whatever values are bound: each row the
++/// plan's scans return or filter out, from `EXPLAIN (ANALYZE)`. The planner
++/// chooses among the indexes by the statistics [`gather_statistics`] left; it is
++/// kept from reading a whole table, which costs less than any index in a table
++/// of a test's few rows and more in one of a running kernel's.
+ async fn rows_read_generically(
+     database: &PgPool,
+     tenant: &str,
+     statement: &LoggedStatement,
+-) -> u64 {
++) -> usize {
+     let (_, sql) = statement
+         .message
+         .split_once(": ")
+         .expect("a statement is logged after its name");
+-    let (_, parameters) = statement
+-        .detail
+-        .split_once("$1 = ")
+-        .expect("the statement is logged with its parameters");
+-    let (attempt, bound) = parameters
+-        .split_once(", $2 = ")
+-        .expect("the statement binds the plan indexes as $2");
+-    let (types, arguments) = match bound.split_once(", $3 = ") {
+-        Some((indexes, key)) => (
+-            "uuid, integer[], text",
+-            format!("{attempt}, {indexes}, {key}"),
+-        ),
+-        None => ("uuid, integer[]", format!("{attempt}, {bound}")),
+-    };
++    let arguments: Vec<String> = values_bound(statement)
++        .iter()
++        .map(|value| format!("'{value}'"))
++        .collect();
+     let tenant = tenant
+         .parse::<TenantId>()
+         .expect("a tenant identifier")
+@@ -65,14 +55,13 @@ async fn rows_read_generically(
+         .expect("the tenant is set");
+     // The statement and its parameters come from the server's log of the
+     // kernel's own statements.
+-    sqlx::query(sqlx::AssertSqlSafe(format!(
+-        "PREPARE generic ({types}) AS {sql}"
+-    )))
+-    .execute(&mut *transaction)
+-    .await
+-    .expect("the logged statement is prepared");
++    sqlx::query(sqlx::AssertSqlSafe(format!("PREPARE generic AS {sql}")))
++        .execute(&mut *transaction)
++        .await
++        .expect("the logged statement is prepared");
+     let plan: Value = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+-        "EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE generic ({arguments})"
++        "EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE generic ({})",
++        arguments.join(", ")
+     )))
+     .fetch_one(&mut *transaction)
+     .await
+@@ -85,6 +74,26 @@ async fn rows_read_generically(
+     rows_scanned(&plan[0]["Plan"])
+ }
+ 
++/// Asserts that each read of the plan among `statements`, those of an attempt
++/// of `tenant` all of whose items have a session, reads one row, and each read
++/// of item sessions those of the places it names, even with the generic plan
++/// that PostgreSQL may keep for it.
++async fn assert_no_other_row_read(database: &PgPool, tenant: &str, statements: &[LoggedStatement]) {
++    let mut places = item_sessions_read(statements).into_iter();
++    for statement in statements {
++        let expected = if reads_plan(statement) {
++            1
++        } else if reads_item_sessions(statement) {
++            let places = places.next().expect("each read names its places");
++            places.split(' ').count()
++        } else {
++            continue;
++        };
++        let read = rows_read_generically(database, tenant, statement).await;
++        assert_eq!(read, expected, "the rows read by {statement:?}");
++    }
++}
++
+ /// Gathers the statistics of the tables of plans and item sessions from the
+ /// rows they hold, as autovacuum does on a running kernel's database.
+ async fn gather_statistics(database: &PgPool) {
+@@ -96,7 +105,7 @@ async fn gather_statistics(database: &PgPool) {
+ 
+ /// The rows the scans of `node`, a plan node of `EXPLAIN (ANALYZE, FORMAT
+ /// JSON)`, and of the nodes below it return or filter out.
+-fn rows_scanned(node: &Value) -> u64 {
++fn rows_scanned(node: &Value) -> usize {
+     let count = |name: &str| node[name].as_f64().unwrap_or(0.0);
+     let own = if node.get("Relation Name").is_some() {
+         count("Actual Rows") * count("Actual Loops")
+@@ -105,7 +114,7 @@ fn rows_scanned(node: &Value) -> u64 {
+     } else {
+         0.0
+     };
+-    let below: u64 = node["Plans"]
++    let below: usize = node["Plans"]
+         .as_array()
+         .map_or(0, |plans| plans.iter().map(rows_scanned).sum());
+     #[expect(
+@@ -113,7 +122,7 @@ fn rows_scanned(node: &Value) -> u64 {
+         clippy::cast_sign_loss,
+         reason = "a count of rows, whole and not negative"
+     )]
+-    let own = own as u64;
++    let own = own as usize;
+     own + below
+ }
+ 
+@@ -128,11 +137,10 @@ fn long_planets() -> Vec<(String, Vec<u8>)> {
+ }
+ 
+ /// A request restores only the items it reads or changes, so in a test of
+-/// 300 items each request reads the plan rows and item sessions of the item
+-/// it reads or changes, and a move of the two it leaves and reaches, at the
+-/// first item as at the 300th, and each of those reads reads only those
+-/// rows even with the generic plan PostgreSQL may keep for it. A save reads
+-/// the row of the item it names by its key, and no other key of the plan.
++/// 300 items each request reads the item sessions of the item it reads or
++/// changes, and a move of the two it leaves and reaches, at the first item as
++/// at the 300th. A save to the item the candidate is at reads nothing of the
++/// plan, and one to another finds it there by its key.
+ #[tokio::test]
+ async fn a_request_in_a_long_test_reads_the_rows_of_the_items_it_changes() {
+     let attempt = CandidateAttempt::start_logging_statements_of(&long_planets()).await;
+@@ -146,47 +154,28 @@ async fn a_request_in_a_long_test_reads_the_rows_of_the_items_it_changes() {
+     let saved = attempt.save("I1", "save-1-again", 1, "ChoiceB").await;
+     assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+ 
+-    // The plan indexes each read of `table` binds, as `$2`.
+-    let indexes = |statements: &[LoggedStatement], table: &str| -> Vec<String> {
+-        statements
+-            .iter()
+-            .filter(|statement| statement.message.contains(&format!("FROM {table}")))
+-            .filter_map(|statement| {
+-                let (_, indexes) = statement.detail.split_once("$2 = '")?;
+-                Some(indexes.split('\'').next()?.to_owned())
+-            })
+-            .collect()
+-    };
+     let statements = attempt
+         .tenant
+-        .statements_once(|statements| indexes(statements, "attempt_plans").len() == 5)
++        .statements_once(|statements| item_sessions_read(statements).len() == 6)
+         .await;
+-    // The item view and the save at I1, then the move to I300, which leaves
+-    // I1, the save at I300, and the save at I1 from I300, which reads I1's
+-    // row by its key.
+     assert_eq!(
+-        indexes(&statements, "attempt_plans"),
+-        ["{0}", "{0}", "{0,299}", "{299}", "{299}"]
++        item_sessions_read(&statements),
++        ["0", "0", "0 299", "299", "299", "0"],
++        "the item view and the save at I1, the move to I300, the save there, and the save at I1 \
++         from I300, which looks for it where the candidate is first"
+     );
++    let plans_read = statements.iter().filter(|read| reads_plan(read)).count();
+     assert_eq!(
+-        indexes(&statements, "item_sessions"),
+-        ["{0}", "{0}", "{0,299}", "{299}", "{0,299}"]
++        plans_read, 3,
++        "the item view, the move, and the save at an item left"
+     );
+-    let keys_read = statements
+-        .iter()
+-        .filter(|statement| {
+-            statement
+-                .message
+-                .contains("SELECT item_key FROM attempt_plans")
+-        })
+-        .count();
+-    assert_eq!(keys_read, 2, "the item view and the move read every key");
+     let database = attempt.tenant.database();
+     // Every item presented, as late in a long attempt: the first item's
+     // session copied, for this check alone, to each plan index without one.
+     sqlx::query(
+         "INSERT INTO item_sessions
+-         SELECT tenant_id, attempt_id, copy, session, revision, interaction_states
++         SELECT tenant_id, attempt_id, copy, item_key, item_id, item_version, instance, session,
++                revision, interaction_states
+          FROM item_sessions, generate_series(1, 298) AS copy
+          WHERE attempt_id = $1 AND plan_index = 0",
+     )
+@@ -195,22 +184,7 @@ async fn a_request_in_a_long_test_reads_the_rows_of_the_items_it_changes() {
+     .await
+     .expect("the first item's session is copied");
+     gather_statistics(&database).await;
+-    let tenant = attempt.tenant.client.tenant();
+-    // A save reads the plan row at the current index and the row of the
+-    // key it names, which is the same row when it names the current item.
+-    for (table, read) in [
+-        ("attempt_plans", [1, 2, 2, 2, 2]),
+-        ("item_sessions", [1, 1, 2, 1, 2]),
+-    ] {
+-        let mut rows = Vec::new();
+-        for statement in statements.iter().filter(|statement| {
+-            statement.message.contains(&format!("FROM {table}"))
+-                && statement.detail.contains("$2 = '")
+-        }) {
+-            rows.push(rows_read_generically(&database, tenant, statement).await);
+-        }
+-        assert_eq!(rows, read, "the rows of {table} read");
+-    }
++    assert_no_other_row_read(&database, attempt.tenant.client.tenant(), &statements).await;
+ }
+ 
+ /// A tenant that starts its attempts after the statistics were gathered is
+@@ -235,23 +209,13 @@ async fn a_tenant_absent_from_the_statistics_reads_only_the_rows_of_its_attempt(
+     let saved = attempt.save("I1", "save-1", 0, "ChoiceA").await;
+     assert_eq!(saved.status, StatusCode::OK);
+ 
+-    let uuid = attempt_uuid(&attempt.id).to_string();
+-    let reads_the_plan = |statement: &&LoggedStatement| {
+-        statement.message.contains("FROM attempt_plans")
+-            && statement.detail.contains(&uuid)
+-            && statement.detail.contains("$2 = '")
+-    };
+     let statements = attempt
+         .tenant
+-        .statements_once(|statements| statements.iter().filter(reads_the_plan).count() == 2)
++        .statements_once(|statements| item_sessions_read(statements).len() == 2)
+         .await;
+-    let mut rows = Vec::new();
+-    for statement in statements.iter().filter(reads_the_plan) {
+-        rows.push(
+-            rows_read_generically(&database, attempt.tenant.client.tenant(), statement).await,
+-        );
+-    }
+-    assert_eq!(rows, [1, 2], "the item view's rows and the save's");
++    assert_no_other_row_read(&database, attempt.tenant.client.tenant(), &statements).await;
++    let plans_read = statements.iter().filter(|read| reads_plan(read)).count();
++    assert_eq!(plans_read, 1, "the item view reads the plan");
+ }
+ 
+ /// Ending an attempt writes the session of every item presented, in one
+@@ -295,10 +259,9 @@ async fn the_end_of_a_long_test_writes_the_items_presented_in_one_statement() {
+ 
+ /// In a linear test that reads no outcome before its end, a move submits
+ /// the item left and needs no other but the one it reaches, and neither
+-/// does a submission: a move in a test of 300 items reads the plan rows and
+-/// item sessions of those two, and stores no session of an item the
+-/// candidate has not reached. The outcomes of the ended test count the
+-/// items the moves submitted.
++/// does a submission: a move in a test of 300 items reads the item sessions of
++/// those two, and stores no session of an item the candidate has not reached.
++/// The outcomes of the ended test count the items the moves submitted.
+ ///
+ /// kernel/performance#Move in a linear test
+ #[tokio::test]
+@@ -331,32 +294,14 @@ async fn a_move_in_a_long_linear_test_reads_only_the_items_it_leaves_and_reaches
+     let moved = attempt.move_from("I2", "next").await;
+     assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
+ 
+-    // The plan indexes each read of `table` binds, or `every` for a read
+-    // of every row.
+-    let indexes = |statements: &[LoggedStatement], table: &str| -> Vec<String> {
+-        statements
+-            .iter()
+-            .filter(|statement| {
+-                statement.message.contains(&format!("FROM {table}"))
+-                    && statement.message.contains("SELECT plan_index")
+-            })
+-            .map(|statement| match statement.detail.split_once("$2 = '") {
+-                Some((_, bound)) => bound.split('\'').next().unwrap_or_default().to_owned(),
+-                None => "every".to_owned(),
+-            })
+-            .collect()
+-    };
+     let statements = attempt
+         .tenant
+-        .statements_once(|statements| indexes(statements, "item_sessions").len() == 5)
++        .statements_once(|statements| item_sessions_read(statements).len() == 5)
+         .await;
+-    for table in ["attempt_plans", "item_sessions"] {
+-        assert_eq!(
+-            indexes(&statements, table),
+-            ["{0}", "{0}", "{0,1}", "{1}", "{1,2}"],
+-            "the reads of {table}"
+-        );
+-    }
++    assert_eq!(
++        item_sessions_read(&statements),
++        ["0", "0", "0 1", "1", "1 2"]
++    );
+     let stored: i64 =
+         sqlx::query_scalar("SELECT count(*) FROM item_sessions WHERE attempt_id = $1")
+             .bind(attempt_uuid(&attempt.id))
+@@ -373,12 +318,11 @@ async fn a_move_in_a_long_linear_test_reads_only_the_items_it_leaves_and_reaches
+     assert_eq!(result.json()["test_outcomes"]["SCORE"], float(1.0));
+ }
+ 
+-/// A play, an upload, and a save in a test of 300 items read the plan rows
+-/// of the current item and of the item they change, the latter by its key,
+-/// and no other key of the plan, at the first item as at the 300th and for
+-/// an item left.
++/// A play, an upload, and a save in a test of 300 items read the item sessions
++/// of the current item and of the item they change, at the first item as at the
++/// 300th, and the plan only where the two differ, to find the item by its key.
+ #[tokio::test]
+-async fn a_change_to_one_item_of_a_long_test_reads_no_other_key_of_the_plan() {
++async fn a_change_to_one_item_of_a_long_test_reads_the_plan_only_for_an_item_left() {
+     let one = item_ref("I1", "items/item.xml");
+     let references: Vec<String> = (1..=300)
+         .map(|n| item_ref(&format!("I{n}"), "items/item.xml"))
+@@ -433,52 +377,29 @@ async fn a_change_to_one_item_of_a_long_test_reads_no_other_key_of_the_plan() {
+     changes("I300", 0).await;
+     changes("I1", 3).await;
+ 
+-    // The plan index and the item key each read of a change binds, as `$2`
+-    // and `$3`.
+-    let reads = |statements: &[LoggedStatement]| -> Vec<(String, String)> {
+-        statements
+-            .iter()
+-            .filter(|statement| statement.message.contains("FROM attempt_plans"))
+-            .filter_map(|statement| {
+-                let (_, bound) = statement.detail.split_once("$2 = '")?;
+-                let (indexes, key) = bound.split_once("', $3 = '")?;
+-                Some((indexes.to_owned(), key.trim_end_matches('\'').to_owned()))
+-            })
+-            .collect()
+-    };
++    // A play, an upload, which reads the item once to check the upload and
++    // again to record it, and a save of each item in turn, after the item view
++    // and around the move.
++    let read = [
++        vec!["0"; 5],
++        vec!["0 299"],
++        vec!["299"; 4],
++        ["299", "0"].repeat(4),
++    ]
++    .concat();
+     let statements = attempt
+         .tenant
+-        .statements_once(|statements| reads(statements).len() == 12)
++        .statements_once(|statements| item_sessions_read(statements).len() == read.len())
+         .await;
+-    // A play, an upload, which reads the item once to check the upload and
+-    // again to record it, and a save of each item in turn.
+-    let at = |indexes: &str, key: &str| vec![(indexes.to_owned(), key.to_owned()); 4];
++    assert_eq!(item_sessions_read(&statements), read);
++    let plans_read = statements.iter().filter(|read| reads_plan(read)).count();
+     assert_eq!(
+-        reads(&statements),
+-        [at("{0}", "I1"), at("{299}", "I300"), at("{299}", "I1")].concat()
++        plans_read, 6,
++        "the item view, the move, and each change to the item left"
+     );
+-    let keys_read = statements
+-        .iter()
+-        .filter(|statement| {
+-            statement
+-                .message
+-                .contains("SELECT item_key FROM attempt_plans")
+-        })
+-        .count();
+-    assert_eq!(keys_read, 2, "the item view and the move read every key");
+     let database = attempt.tenant.database();
+     gather_statistics(&database).await;
+-    let tenant = attempt.tenant.client.tenant();
+-    let mut rows = Vec::new();
+-    for statement in statements.iter().filter(|statement| {
+-        statement.message.contains("FROM attempt_plans") && statement.detail.contains("$3 = '")
+-    }) {
+-        rows.push(rows_read_generically(&database, tenant, statement).await);
+-    }
+-    assert_eq!(
+-        rows, [2; 12],
+-        "the row at the current index and the row of the key"
+-    );
++    assert_no_other_row_read(&database, attempt.tenant.client.tenant(), &statements).await;
+ }
+ 
+ /// A move in a linear part with simultaneous submission restores the item
+@@ -497,27 +418,13 @@ async fn a_move_restores_every_item_only_when_it_can_end_the_test_part() {
+         let moved = attempt.move_from(from, "next").await;
+         assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
+     }
+-    // The plan indexes each read of the plan's rows binds as `$2`, or
+-    // `every other` for a read of the rows not at them.
+-    let indexes = |statements: &[LoggedStatement]| -> Vec<String> {
+-        statements
+-            .iter()
+-            .filter(|statement| statement.message.contains("SELECT plan_index, item_key"))
+-            .map(|statement| match statement.detail.split_once("$2 = '") {
+-                Some((_, bound)) if statement.message.contains("= ANY") => {
+-                    bound.split('\'').next().unwrap_or_default().to_owned()
+-                }
+-                _ => "every other".to_owned(),
+-            })
+-            .collect()
+-    };
+     let statements = attempt
+         .tenant
+-        .statements_once(|statements| indexes(statements).len() == 5)
++        .statements_once(|statements| item_sessions_read(statements).len() == 5)
+         .await;
+     assert_eq!(
+-        indexes(&statements),
+-        ["{0}", "{0,1}", "{1,2}", "{2,3}", "every other"],
++        item_sessions_read(&statements),
++        ["0", "0 1", "1 2", "2 3", "all but 2 3"],
+         "the item view, two ordinary moves, and the move from the last item"
+     );
+ }
+diff --git a/crates/provatia-kernel/tests/kernel/support/mod.rs b/crates/provatia-kernel/tests/kernel/support/mod.rs
+index ecdd02c6f..3f4e102c3 100644
+--- a/crates/provatia-kernel/tests/kernel/support/mod.rs
++++ b/crates/provatia-kernel/tests/kernel/support/mod.rs
+@@ -28,7 +28,8 @@ pub(crate) use installation::{
+ };
+ pub(crate) use observed::ObservedKernel;
+ pub(crate) use statements::{
+-    assert_acting_for, assert_constant, pages_read, reads_attempt_state, rows_passed_over,
++    assert_acting_for, assert_constant, item_sessions_read, pages_read, reads_attempt_state,
++    reads_item_sessions, reads_plan, rows_passed_over, values_bound,
+ };
+ pub(crate) use tenant::Tenant;
+ 
+diff --git a/crates/provatia-kernel/tests/kernel/support/statements.rs b/crates/provatia-kernel/tests/kernel/support/statements.rs
+index aa5bd0537..6be4ffbec 100644
+--- a/crates/provatia-kernel/tests/kernel/support/statements.rs
++++ b/crates/provatia-kernel/tests/kernel/support/statements.rs
+@@ -1,7 +1,7 @@
+ //! What the statements PostgreSQL logs for a test's database show of the
+ //! kernel.
+ 
+-use std::collections::BTreeMap;
++use std::collections::{BTreeMap, BTreeSet};
+ 
+ use provatia_service_testing::LoggedStatement;
+ use serde_json::Value;
+@@ -15,6 +15,50 @@ pub(crate) fn reads_attempt_state(statement: &LoggedStatement) -> bool {
+         .contains("SELECT attempt.state, attempt.awaiting_stage, attempt.version")
+ }
+ 
++/// Whether `statement` reads the plan of an attempt, as a request does that
++/// may need an item the candidate is not at.
++pub(crate) fn reads_plan(statement: &LoggedStatement) -> bool {
++    statement
++        .message
++        .contains("FROM attempt_plans WHERE attempt_id = $1")
++}
++
++/// Whether `statement` reads item sessions of an attempt to restore them.
++pub(crate) fn reads_item_sessions(statement: &LoggedStatement) -> bool {
++    statement.message.contains("revision, interaction_states")
++        && statement.message.contains("FROM item_sessions")
++}
++
++/// The places in the plan at which each read of item sessions among
++/// `statements` looks, as `0 299`, or, where it reads the others, as
++/// `all but 0 299`.
++pub(crate) fn item_sessions_read(statements: &[LoggedStatement]) -> Vec<String> {
++    let reads = statements.iter().filter(|read| reads_item_sessions(read));
++    reads
++        .map(|read| {
++            let places: BTreeSet<i32> = values_bound(read)
++                .iter()
++                .skip(1)
++                .flat_map(|value| value.trim_matches(['{', '}']).split(','))
++                .map(|place| place.parse().expect("a place in the plan is bound"))
++                .collect();
++            let places: Vec<String> = places.iter().map(ToString::to_string).collect();
++            let others = if read.message.contains("<> ALL") {
++                "all but "
++            } else {
++                ""
++            };
++            format!("{others}{}", places.join(" "))
++        })
++        .collect()
++}
++
++/// The values that `statement` binds, none of which holds a quotation mark, in
++/// order.
++pub(crate) fn values_bound(statement: &LoggedStatement) -> Vec<&str> {
++    statement.detail.split('\'').skip(1).step_by(2).collect()
++}
++
+ /// The statements of `statements` that transactions acting for a tenant
+ /// sent, their opening and their end included, in order: those of requests
+ /// and of the work on a tenant's rows, without what an instance reads while
+diff --git a/crates/provatia-kernel/tests/kernel/tenant_deletion.rs b/crates/provatia-kernel/tests/kernel/tenant_deletion.rs
+index c2a31b7d5..4b9464021 100644
+--- a/crates/provatia-kernel/tests/kernel/tenant_deletion.rs
++++ b/crates/provatia-kernel/tests/kernel/tenant_deletion.rs
+@@ -75,8 +75,9 @@ const FILLED: [&str; 20] = [
+     "INSERT INTO item_modules (tenant_id, item_id, item_version, module, primary_path, primary_wait_seconds)
+      SELECT tenant_id, content_id, version, 'module', 'modules/graph.js', 0
+      FROM content_versions WHERE tenant_id = $1",
+-    "INSERT INTO item_sessions (tenant_id, attempt_id, plan_index, session, revision, interaction_states)
+-     SELECT tenant_id, attempt_id, 0, '{}', 0, '{}' FROM attempts WHERE tenant_id = $1",
++    "INSERT INTO item_sessions (tenant_id, attempt_id, plan_index, item_key, item_id, item_version, instance,
++                                session, revision, interaction_states)
++     SELECT tenant_id, attempt_id, 0, 'I1', attempt_id, 1, '{}', '{}', 0, '{}' FROM attempts WHERE tenant_id = $1",
+     "INSERT INTO parts (tenant_id, root_id, path, bytes)
+      SELECT tenant_id, root_id, path, '' FROM root_paths WHERE tenant_id = $1",
+     "INSERT INTO results (tenant_id, result_id, attempt_id, delivery_id, candidate, preview, status, revision, completed_at)

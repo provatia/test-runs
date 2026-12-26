@@ -9,7 +9,7 @@ use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
-use provatia_service_testing::{LoggedStatement, database_now};
+use provatia_service_testing::database_now;
 use provatia_test_cat_engine::{Operation, TestCatEngine};
 
 use crate::schedules::scheduled;
@@ -20,7 +20,7 @@ use crate::support::adaptive::{
 use crate::support::documents::{item_ref, timed_planets};
 use crate::support::{
     CANDIDATE, CandidateAttempt, Checked, Tenant, WAIT_SECONDS, attempt_uuid, choice, intervene,
-    poll, seconds_left,
+    item_sessions_read, poll, seconds_left,
 };
 
 /// The scopes of a client that also follows the event log.
@@ -673,24 +673,13 @@ async fn suspension_and_resumption_restore_only_the_current_item() {
     assert_eq!(attempt.item().await.status, StatusCode::OK);
     intervened(&attempt, "suspension").await;
     intervened(&attempt, "resumption").await;
-    // The plan indexes each read of the plan binds as `$2`.
-    let indexes = |statements: &[LoggedStatement]| -> Vec<String> {
-        statements
-            .iter()
-            .filter(|statement| statement.message.contains("FROM attempt_plans"))
-            .filter_map(|statement| {
-                let (_, indexes) = statement.detail.split_once("$2 = '")?;
-                Some(indexes.split('\'').next()?.to_owned())
-            })
-            .collect()
-    };
     let statements = attempt
         .tenant
-        .statements_once(|statements| indexes(statements).len() == 3)
+        .statements_once(|statements| item_sessions_read(statements).len() == 3)
         .await;
     assert_eq!(
-        indexes(&statements),
-        ["{0}", "{0}", "{0}"],
+        item_sessions_read(&statements),
+        ["0", "0", "0"],
         "the item view, the suspension, and the resumption"
     );
 }

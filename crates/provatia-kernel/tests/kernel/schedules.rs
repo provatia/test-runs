@@ -80,10 +80,20 @@ fn after(now: OffsetDateTime, seconds: i64) -> String {
 /// The schedule of `math` from `opens` to `turn` and `english` from `turn`
 /// to `closes`, each a number of seconds after `now`.
 fn schedule(now: OffsetDateTime, opens: i64, turn: i64, closes: i64) -> Value {
+    schedule_of(["math", "english"], now, [opens, turn, closes])
+}
+
+/// The schedule of `first` from `opens` to `turn` and `second` from `turn` to
+/// `closes`, each a number of seconds after `now`.
+pub(crate) fn schedule_of(
+    [first, second]: [&str; 2],
+    now: OffsetDateTime,
+    [opens, turn, closes]: [i64; 3],
+) -> Value {
     let turn = after(now, turn);
     json!([
-        { "test_part": "math", "opens_at": after(now, opens), "closes_at": turn },
-        { "test_part": "english", "opens_at": turn, "closes_at": after(now, closes) },
+        { "test_part": first, "opens_at": after(now, opens), "closes_at": turn },
+        { "test_part": second, "opens_at": turn, "closes_at": after(now, closes) },
     ])
 }
 

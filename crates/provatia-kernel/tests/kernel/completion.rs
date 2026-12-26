@@ -649,10 +649,13 @@ async fn out_of_order() -> CandidateAttempt {
             attempt.move_from(item, "next").await;
         }
     }
-    // Past the indexes in use first, since each row is checked alone.
     for statement in [
-        "UPDATE attempt_plans SET plan_index = plan_index + 3",
-        "UPDATE attempt_plans SET plan_index = 5 - plan_index",
+        "UPDATE attempt_plans SET (item_keys, item_ids, item_versions, instances) = (
+             SELECT array_agg(key ORDER BY place DESC), array_agg(id ORDER BY place DESC),
+                    array_agg(version ORDER BY place DESC), array_agg(instance ORDER BY place DESC)
+             FROM unnest(item_keys, item_ids, item_versions, instances)
+                  WITH ORDINALITY AS planned (key, id, version, instance, place))",
+        // Past the places in use first, since each row is checked alone.
         "UPDATE item_sessions SET plan_index = plan_index + 3",
         "UPDATE item_sessions SET plan_index = 5 - plan_index",
     ] {

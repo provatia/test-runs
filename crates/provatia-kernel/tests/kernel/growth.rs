@@ -14,7 +14,7 @@ use crate::support::documents::{
 };
 use crate::support::{
     CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, assert_constant, attempt_uuid, float,
-    pages_read,
+    item_sessions_read, pages_read, reads_plan,
 };
 
 /// The lengths of the tests whose requests are compared.
@@ -347,27 +347,9 @@ async fn a_move_that_needs_every_item_reads_each_row_once() {
         .iter()
         .find(|(request, _)| *request == "move")
         .expect("the candidate moves");
-    for table in ["attempt_plans", "item_sessions"] {
-        let reads: Vec<&str> = moved
-            .iter()
-            .filter(|statement| {
-                statement.message.contains("SELECT plan_index")
-                    && statement.message.contains(&format!("FROM {table}"))
-            })
-            .map(|statement| {
-                let (_, indexes) = statement
-                    .message
-                    .rsplit_once("AND ")
-                    .expect("the read names the indexes it takes or leaves");
-                indexes
-            })
-            .collect();
-        assert_eq!(
-            reads,
-            ["plan_index = ANY ($2)", "plan_index <> ALL ($2)"],
-            "the reads of {table}"
-        );
-    }
+    assert_eq!(item_sessions_read(moved), ["0 1", "all but 0 1"]);
+    let plans_read = moved.iter().filter(|read| reads_plan(read)).count();
+    assert_eq!(plans_read, 1);
 }
 
 /// What a request costs the database.
@@ -559,15 +541,11 @@ async fn a_request_for_one_item_reads_and_writes_no_other_in_a_long_test() {
     }
     for ((operation, short), (_, long)) in tests[0].iter().zip(&tests[1]) {
         match *operation {
-            "save" => long.assert_constant(operation, *short),
-            // They also read the key of every item, from the index that holds
-            // the keys: fewer than a page for ten more.
-            "retrieval" | "submission" | "move" => {
-                let pages = long.pages - (300 - 10) / 10;
-                Cost { pages, ..*long }.assert_constant(operation, *short);
-            }
-            // A start and an end write what they record of every item.
-            _ => {}
+            // Its plan is one row, which names every item.
+            "start" => assert_eq!(long.rows, short.rows, "the rows a start writes"),
+            // It writes the result of every item.
+            "end" => {}
+            _ => long.assert_constant(operation, *short),
         }
     }
 }
@@ -635,7 +613,8 @@ async fn a_save_and_a_view_cost_as_much_after_every_item_has_a_response_as_befor
              WHERE attempt_id = $1)
          INSERT INTO item_sessions SELECT copy.* FROM item_sessions AS copied
          CROSS JOIN generate_series(1, $2 - 2) AS number
-         CROSS JOIN LATERAL jsonb_populate_record(copied, jsonb_build_object('plan_index', number)) AS copy
+         CROSS JOIN LATERAL jsonb_populate_record(copied, jsonb_build_object(
+             'plan_index', number, 'item_key', 'I' || number + 1)) AS copy
          WHERE copied.attempt_id = $1",
     )
     .bind(attempt_uuid(&attempt.id))

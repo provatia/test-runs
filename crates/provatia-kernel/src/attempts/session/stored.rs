@@ -1,5 +1,5 @@
-//! The rows an attempt's session is restored from: its record, and the plan
-//! rows and item sessions of the items a change needs.
+//! The rows an attempt's session is restored from: its record, its plan, and
+//! the item sessions of the items a change needs.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -11,13 +11,15 @@ use provatia_qti_runtime::{
 };
 use provatia_service::log;
 use serde_json::Value;
+use serde_json::value::RawValue;
+use sqlx::types::Json;
 use time::{Duration, OffsetDateTime};
 
 use super::{AttemptSession, ItemRow};
 use crate::api::problem::ApiError;
 use crate::attempts::breaks::Breaks;
 use crate::attempts::interaction_states::InteractionStates;
-use crate::attempts::plan::{self, DeliveredItem, Rows, stored_index};
+use crate::attempts::plan::{self, PlannedItem, stored_index, stored_instance, stored_key};
 use crate::attempts::reevaluation::{self, LeftOut, Refused};
 use crate::attempts::responded::{ChosenLabels, ItemSet, QuestionsAnswered};
 use crate::attempts::status::{NamedTestPart, PositionChange};
@@ -31,9 +33,9 @@ use crate::deliveries::ReviewPolicy;
 use crate::id::{AttemptId, DeliveryId, ItemId, TenantId, TestId};
 use crate::timestamps::timestamp;
 
-/// Which items a change restores with the attempt, their plan rows and
-/// item sessions: those it reads or changes, so that its cost does not
-/// grow with the length of the test.
+/// Which items a change restores with the attempt, whose item sessions it
+/// reads: those it reads or changes, so that its cost does not grow with the
+/// length of the test.
 #[derive(Debug, Clone, Copy)]
 pub(in crate::attempts) enum Restore<'a> {
     /// The item the candidate is at.
@@ -332,19 +334,19 @@ pub(in crate::attempts) async fn begin_reading(
 /// every item, by plan index.
 pub(super) struct RestoredItems<P: Plan> {
     pub(super) session: TestSession<P>,
-    /// The item each item restored delivers.
-    pub(super) plan: BTreeMap<usize, DeliveredItem>,
+    /// The items restored, as the plan holds them.
+    pub(super) plan: BTreeMap<usize, PlannedItem>,
     /// What each restored item's session row records beside the session,
     /// for the items that have one.
     pub(super) rows: BTreeMap<usize, ItemRow>,
 }
 
 impl RestoredItems<WholePlan> {
-    /// The session of the attempt `stored`, restored with the items `restore`
-    /// names, and with every other, each row read once, where the runtime
-    /// finds that the change needs them all or a maximum time has elapsed by
-    /// `now`, which the second member says, and never of a session restored
-    /// as ended.
+    /// The session of the attempt `stored`, restored with its plan and the
+    /// items `restore` names, and with every other, each row read once, where
+    /// the runtime finds that the change needs them all or a maximum time has
+    /// elapsed by `now`, which the second member says, and never of a session
+    /// restored as ended.
     pub(super) async fn for_change(
         transaction: &mut Transaction,
         stored: &StoredAttempt,
@@ -358,11 +360,11 @@ impl RestoredItems<WholePlan> {
                 .is_some_and(|moment| moment <= timestamp(now))
         };
         let mut items = StoredItems::of(&stored.record.test_session);
-        let keys = match restore {
-            Restore::All | Restore::Ending => Vec::new(),
-            _ => plan::keys(transaction, id).await?,
-        };
+        let plan = plan::read(transaction, id).await?;
+        let keys: Vec<ItemKey> = plan.iter().map(|planned| planned.key.clone()).collect();
+        let mut others: BTreeMap<usize, PlannedItem> = plan.into_iter().enumerate().collect();
         let Some(indexes) = restore.indexes(&keys, stored.position()?) else {
+            items.hold(others)?;
             items.read(transaction, id, content, Rows::Every).await?;
             let mut session =
                 items.session(|saved| TestSession::restore(content, saved, Restored::All));
@@ -375,6 +377,11 @@ impl RestoredItems<WholePlan> {
         };
         let held =
             |saved: &SavedTestSession| TestSession::restore(content, saved, Restored::Held(&keys));
+        items.hold(
+            indexes
+                .iter()
+                .filter_map(|index| others.remove_entry(index)),
+        )?;
         let indexes = stored_indexes(indexes)?;
         items
             .read(transaction, id, content, Rows::At(&indexes))
@@ -390,10 +397,10 @@ impl RestoredItems<WholePlan> {
                     ItemsNeeded::Positions(Vec::new())
                 }
             } == ItemsNeeded::Every;
-        if every && items.plan.len() < keys.len() {
-            let read = stored_indexes(items.plan.keys().copied())?;
+        if every && !others.is_empty() {
+            items.hold(others)?;
             items
-                .read(transaction, id, content, Rows::Except(&read))
+                .read(transaction, id, content, Rows::Except(&indexes))
                 .await?;
             session = items.session(held)?;
         }
@@ -403,29 +410,60 @@ impl RestoredItems<WholePlan> {
 
 impl RestoredItems<HeldKeys> {
     /// The session of the attempt `stored`, restored without its plan with
-    /// the item of `key` and the item the candidate is at: their plan rows,
-    /// read by key and by index, and item sessions.
+    /// the item of `key` and the item the candidate is at. The row of an item
+    /// session holds all of an item that was presented, so a change to the
+    /// item the candidate is at reads that row alone; the plan is read for
+    /// another, whose place it gives, and for one that was not presented.
     pub(super) async fn of_item(
         transaction: &mut Transaction,
         stored: &StoredAttempt,
         key: &ItemKey,
     ) -> Result<Self, ApiError> {
         let (id, content): (_, &TestContent) = (stored.id, &stored.content);
-        let indexes = stored_indexes(stored.position()?)?;
+        let position = stored.position()?;
         let mut items = StoredItems::of(&stored.record.test_session);
-        items
-            .read(transaction, id, content, Rows::AtAndKey(&indexes, key))
-            .await?;
+        if let Some(position) = position {
+            items
+                .read_presented(transaction, id, content, position)
+                .await?;
+        }
+        if !items.plan.values().any(|held| held.key == *key) {
+            let lacking: BTreeMap<usize, PlannedItem> = plan::read(transaction, id)
+                .await?
+                .into_iter()
+                .enumerate()
+                .filter(|(index, planned)| {
+                    (planned.key == *key || Some(*index) == position)
+                        && !items.plan.contains_key(index)
+                })
+                .collect();
+            let indexes = stored_indexes(lacking.keys().copied())?;
+            items.hold(lacking)?;
+            items
+                .read(transaction, id, content, Rows::At(&indexes))
+                .await?;
+        }
         let session = items.session(|saved| TestSession::restore_items(content, saved))?;
         Ok(items.with(session))
     }
+}
+
+/// The item sessions a request reads of an attempt, by plan index.
+#[derive(Clone, Copy)]
+enum Rows<'a> {
+    /// Every one.
+    Every,
+    /// Every one but those at these indexes, which the request has read.
+    Except(&'a [i32]),
+    /// Those at these indexes.
+    At(&'a [i32]),
 }
 
 /// The stored parts of the items a request restores, as the runtime
 /// restores them, with what their rows hold beside them.
 struct StoredItems {
     saved: SavedTestSession,
-    plan: BTreeMap<usize, DeliveredItem>,
+    plan: BTreeMap<usize, PlannedItem>,
     rows: BTreeMap<usize, ItemRow>,
 }
 
@@ -442,8 +480,27 @@ impl StoredItems {
         }
     }
 
-    /// Adds the plan rows `rows` names of the attempt `id`, a session of
-    /// `content`, and the item sessions at their indexes.
+    /// Adds the items `planned`, each by its plan index, without a session.
+    fn hold(
+        &mut self,
+        planned: impl IntoIterator<Item = (usize, PlannedItem)>,
+    ) -> Result<(), ApiError> {
+        for (index, planned) in planned {
+            let instance = serde_json::from_str(&planned.instance)
+                .map_err(|_| ApiError::unusable_stored("attempt", "an item instance is no JSON"))?;
+            let item = SavedItem {
+                reference: planned.key.reference.clone(),
+                instance,
+                session: None,
+            };
+            self.saved.items.insert(index, item);
+            self.plan.insert(index, planned);
+        }
+        Ok(())
+    }
+
+    /// Gives the items held the sessions that `rows` names of the attempt
+    /// `id`, a session of `content`.
     async fn read(
         &mut self,
         transaction: &mut Transaction,
@@ -451,8 +508,10 @@ impl StoredItems {
         content: &TestContent,
         rows: Rows<'_>,
     ) -> Result<(), ApiError> {
-        let planned = plan::list(transaction, id, rows).await?;
-        // A statement for each kind of read, as for the plan's rows.
+        // A statement for each kind of read. PostgreSQL keeps the plan of one
+        // that names its places one by one, and plans one that takes them in
+        // an array anew at each call, since it knows of no array how long it
+        // is: every request but a grant of time names one or two.
         let sessions: Vec<StoredSession> = match rows {
             Rows::Every => {
                 sqlx::query_as(
@@ -473,9 +532,19 @@ impl StoredItems {
                 .fetch_all(&mut **transaction)
                 .await?
             }
-            Rows::At(_) | Rows::AtAndKey(..) => {
-                let read: BTreeSet<usize> = planned.iter().map(|planned| planned.index).collect();
-                let indexes = stored_indexes(read)?;
+            Rows::At(&[]) => Vec::new(),
+            Rows::At(indexes) if let Some((one, other)) = pair(indexes) => {
+                sqlx::query_as(
+                    "SELECT plan_index, session, revision, interaction_states
+                     FROM item_sessions WHERE attempt_id = $1 AND plan_index IN ($2, $3)",
+                )
+                .bind(id)
+                .bind(one)
+                .bind(other)
+                .fetch_all(&mut **transaction)
+                .await?
+            }
+            Rows::At(indexes) => {
                 sqlx::query_as(
                     "SELECT plan_index, session, revision, interaction_states
                      FROM item_sessions WHERE attempt_id = $1 AND plan_index = ANY ($2)",
@@ -486,39 +555,70 @@ impl StoredItems {
                 .await?
             }
         };
-        for planned in planned {
-            let item = SavedItem {
-                reference: planned.delivered.key.reference.clone(),
-                instance: planned.instance,
-                session: None,
-            };
-            self.saved.items.insert(planned.index, item);
-            self.plan.insert(planned.index, planned.delivered);
+        for session in sessions {
+            self.add(content, session)?;
         }
-        for (index, session, revision, interaction_states) in sessions {
-            let item = usize::try_from(index)
-                .ok()
-                .and_then(|index| Some((index, self.saved.items.get_mut(&index)?)));
-            let Some((index, item)) = item else {
-                return Err(ApiError::unusable_stored(
-                    "attempt",
-                    "an item session lies outside the plan",
-                ));
-            };
-            let content = content.item(&item.reference).ok_or_else(|| {
-                ApiError::unusable_stored("attempt", "a planned item is not in its test")
-            })?;
-            let interaction_states =
-                InteractionStates::from_stored(content.item(), interaction_states)?;
-            item.session = Some(session);
-            self.rows.insert(
-                index,
-                ItemRow {
-                    revision,
-                    interaction_states,
-                },
-            );
-        }
+        Ok(())
+    }
+
+    /// Adds the item at the plan index `index` of the attempt `id`, a session
+    /// of `content`, from the row of its session, if it was presented.
+    async fn read_presented(
+        &mut self,
+        transaction: &mut Transaction,
+        id: AttemptId,
+        content: &TestContent,
+        index: usize,
+    ) -> Result<(), ApiError> {
+        let stored = stored_index(index)?;
+        let row: Option<PresentedItem> = sqlx::query_as(
+            "SELECT item_key, item_id, item_version, instance, session, revision, interaction_states
+             FROM item_sessions WHERE attempt_id = $1 AND plan_index = $2",
+        )
+        .bind(id)
+        .bind(stored)
+        .fetch_optional(&mut **transaction)
+        .await?;
+        let Some(row) = row else {
+            return Ok(());
+        };
+        let planned = PlannedItem {
+            key: stored_key(&row.item_key)?,
+            item: row.item_id,
+            version: row.item_version,
+            instance: stored_instance(row.instance),
+        };
+        self.hold([(index, planned)])?;
+        let session = (stored, row.session, row.revision, row.interaction_states);
+        self.add(content, session)
+    }
+
+    /// Gives an item held the session of the row `stored`, one of a session
+    /// of `content`.
+    fn add(&mut self, content: &TestContent, stored: StoredSession) -> Result<(), ApiError> {
+        let (index, session, revision, interaction_states) = stored;
+        let item = usize::try_from(index)
+            .ok()
+            .and_then(|index| Some((index, self.saved.items.get_mut(&index)?)));
+        let Some((index, item)) = item else {
+            return Err(ApiError::unusable_stored(
+                "attempt",
+                "an item session lies outside the plan",
+            ));
+        };
+        let content = content.item(&item.reference).ok_or_else(|| {
+            ApiError::unusable_stored("attempt", "a planned item is not in its test")
+        })?;
+        let interaction_states =
+            InteractionStates::from_stored(content.item(), interaction_states)?;
+        item.session = Some(session);
+        self.rows.insert(
+            index,
+            ItemRow {
+                revision,
+                interaction_states,
+            },
+        );
         Ok(())
     }
 
@@ -538,6 +638,16 @@ impl StoredItems {
             plan: self.plan,
             rows: self.rows,
         }
+    }
+}
+
+/// `indexes` as the two places that a statement names one by one, the same
+/// twice where there is one, or `None` where there are more.
+const fn pair(indexes: &[i32]) -> Option<(i32, i32)> {
+    match *indexes {
+        [one] => Some((one, one)),
+        [one, other] => Some((one, other)),
+        _ => None,
     }
 }
 
@@ -585,6 +695,18 @@ pub(super) struct StoredRecord {
 /// An item session's row: its plan index, its session, its revision, and
 /// the states of its portable custom interactions in their stored form.
 type StoredSession = (i32, Value, i32, Value);
+
+/// An item session's row with what it repeats of the plan.
+#[derive(sqlx::FromRow)]
+struct PresentedItem {
+    item_key: String,
+    item_id: ItemId,
+    item_version: i32,
+    instance: Json<Box<RawValue>>,
+    session: Value,
+    revision: i32,
+    interaction_states: Value,
+}
 
 /// The QTI identifiers of the adaptive sections `stored` names, as an
 /// attempt's record stores them.

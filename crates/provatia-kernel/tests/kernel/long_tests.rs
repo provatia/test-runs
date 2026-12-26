@@ -8,41 +8,31 @@ use sqlx::PgPool;
 use provatia_service_testing::LoggedStatement;
 
 use crate::support::documents::{item_package, item_ref};
-use crate::support::{CandidateAttempt, SCOPES, Tenant, attempt_uuid, float};
+use crate::support::{
+    CandidateAttempt, SCOPES, Tenant, attempt_uuid, float, item_sessions_read, reads_item_sessions,
+    reads_plan, values_bound,
+};
 
-/// The rows of its table that `statement`, a read of plan rows or item
-/// sessions at the plan indexes it binds as `$2`, and of the plan row of
-/// the item key it binds as `$3` if it binds one, logged with its
-/// parameters, reads when it runs again in a transaction of `tenant` with a
-/// generic plan, the one PostgreSQL keeps for a statement whatever values
-/// are bound: each row the plan's scans return or filter out, from
-/// `EXPLAIN (ANALYZE)`. The planner chooses among the indexes by the
-/// statistics [`gather_statistics`] left; it is kept from reading a whole
-/// table, which costs less than any index in a table of a test's few rows
-/// and more in one of a running kernel's.
+/// The rows of its table that `statement`, logged with its parameters, reads
+/// when it runs again in a transaction of `tenant` with a generic plan, the one
+/// PostgreSQL keeps for a statement whatever values are bound: each row the
+/// plan's scans return or filter out, from `EXPLAIN (ANALYZE)`. The planner
+/// chooses among the indexes by the statistics [`gather_statistics`] left; it is
+/// kept from reading a whole table, which costs less than any index in a table
+/// of a test's few rows and more in one of a running kernel's.
 async fn rows_read_generically(
     database: &PgPool,
     tenant: &str,
     statement: &LoggedStatement,
-) -> u64 {
+) -> usize {
     let (_, sql) = statement
         .message
         .split_once(": ")
         .expect("a statement is logged after its name");
-    let (_, parameters) = statement
-        .detail
-        .split_once("$1 = ")
-        .expect("the statement is logged with its parameters");
-    let (attempt, bound) = parameters
-        .split_once(", $2 = ")
-        .expect("the statement binds the plan indexes as $2");
-    let (types, arguments) = match bound.split_once(", $3 = ") {
-        Some((indexes, key)) => (
-            "uuid, integer[], text",
-            format!("{attempt}, {indexes}, {key}"),
-        ),
-        None => ("uuid, integer[]", format!("{attempt}, {bound}")),
-    };
+    let arguments: Vec<String> = values_bound(statement)
+        .iter()
+        .map(|value| format!("'{value}'"))
+        .collect();
     let tenant = tenant
         .parse::<TenantId>()
         .expect("a tenant identifier")
@@ -65,14 +55,13 @@ async fn rows_read_generically(
         .expect("the tenant is set");
     // The statement and its parameters come from the server's log of the
     // kernel's own statements.
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        "PREPARE generic ({types}) AS {sql}"
-    )))
-    .execute(&mut *transaction)
-    .await
-    .expect("the logged statement is prepared");
+    sqlx::query(sqlx::AssertSqlSafe(format!("PREPARE generic AS {sql}")))
+        .execute(&mut *transaction)
+        .await
+        .expect("the logged statement is prepared");
     let plan: Value = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE generic ({arguments})"
+        "EXPLAIN (ANALYZE, FORMAT JSON) EXECUTE generic ({})",
+        arguments.join(", ")
     )))
     .fetch_one(&mut *transaction)
     .await
@@ -83,6 +72,26 @@ async fn rows_read_generically(
         .expect("the statement is deallocated");
     transaction.rollback().await.expect("the transaction ends");
     rows_scanned(&plan[0]["Plan"])
+}
+
+/// Asserts that each read of the plan among `statements`, those of an attempt
+/// of `tenant` all of whose items have a session, reads one row, and each read
+/// of item sessions those of the places it names, even with the generic plan
+/// that PostgreSQL may keep for it.
+async fn assert_no_other_row_read(database: &PgPool, tenant: &str, statements: &[LoggedStatement]) {
+    let mut places = item_sessions_read(statements).into_iter();
+    for statement in statements {
+        let expected = if reads_plan(statement) {
+            1
+        } else if reads_item_sessions(statement) {
+            let places = places.next().expect("each read names its places");
+            places.split(' ').count()
+        } else {
+            continue;
+        };
+        let read = rows_read_generically(database, tenant, statement).await;
+        assert_eq!(read, expected, "the rows read by {statement:?}");
+    }
 }
 
 /// Gathers the statistics of the tables of plans and item sessions from the
@@ -96,7 +105,7 @@ async fn gather_statistics(database: &PgPool) {
 
 /// The rows the scans of `node`, a plan node of `EXPLAIN (ANALYZE, FORMAT
 /// JSON)`, and of the nodes below it return or filter out.
-fn rows_scanned(node: &Value) -> u64 {
+fn rows_scanned(node: &Value) -> usize {
     let count = |name: &str| node[name].as_f64().unwrap_or(0.0);
     let own = if node.get("Relation Name").is_some() {
         count("Actual Rows") * count("Actual Loops")
@@ -105,7 +114,7 @@ fn rows_scanned(node: &Value) -> u64 {
     } else {
         0.0
     };
-    let below: u64 = node["Plans"]
+    let below: usize = node["Plans"]
         .as_array()
         .map_or(0, |plans| plans.iter().map(rows_scanned).sum());
     #[expect(
@@ -113,7 +122,7 @@ fn rows_scanned(node: &Value) -> u64 {
         clippy::cast_sign_loss,
         reason = "a count of rows, whole and not negative"
     )]
-    let own = own as u64;
+    let own = own as usize;
     own + below
 }
 
@@ -128,11 +137,10 @@ fn long_planets() -> Vec<(String, Vec<u8>)> {
 }
 
 /// A request restores only the items it reads or changes, so in a test of
-/// 300 items each request reads the plan rows and item sessions of the item
-/// it reads or changes, and a move of the two it leaves and reaches, at the
-/// first item as at the 300th, and each of those reads reads only those
-/// rows even with the generic plan PostgreSQL may keep for it. A save reads
-/// the row of the item it names by its key, and no other key of the plan.
+/// 300 items each request reads the item sessions of the item it reads or
+/// changes, and a move of the two it leaves and reaches, at the first item as
+/// at the 300th. A save to the item the candidate is at reads nothing of the
+/// plan, and one to another finds it there by its key.
 #[tokio::test]
 async fn a_request_in_a_long_test_reads_the_rows_of_the_items_it_changes() {
     let attempt = CandidateAttempt::start_logging_statements_of(&long_planets()).await;
@@ -146,47 +154,28 @@ async fn a_request_in_a_long_test_reads_the_rows_of_the_items_it_changes() {
     let saved = attempt.save("I1", "save-1-again", 1, "ChoiceB").await;
     assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
 
-    // The plan indexes each read of `table` binds, as `$2`.
-    let indexes = |statements: &[LoggedStatement], table: &str| -> Vec<String> {
-        statements
-            .iter()
-            .filter(|statement| statement.message.contains(&format!("FROM {table}")))
-            .filter_map(|statement| {
-                let (_, indexes) = statement.detail.split_once("$2 = '")?;
-                Some(indexes.split('\'').next()?.to_owned())
-            })
-            .collect()
-    };
     let statements = attempt
         .tenant
-        .statements_once(|statements| indexes(statements, "attempt_plans").len() == 5)
+        .statements_once(|statements| item_sessions_read(statements).len() == 6)
         .await;
-    // The item view and the save at I1, then the move to I300, which leaves
-    // I1, the save at I300, and the save at I1 from I300, which reads I1's
-    // row by its key.
     assert_eq!(
-        indexes(&statements, "attempt_plans"),
-        ["{0}", "{0}", "{0,299}", "{299}", "{299}"]
+        item_sessions_read(&statements),
+        ["0", "0", "0 299", "299", "299", "0"],
+        "the item view and the save at I1, the move to I300, the save there, and the save at I1 \
+         from I300, which looks for it where the candidate is first"
     );
+    let plans_read = statements.iter().filter(|read| reads_plan(read)).count();
     assert_eq!(
-        indexes(&statements, "item_sessions"),
-        ["{0}", "{0}", "{0,299}", "{299}", "{0,299}"]
+        plans_read, 3,
+        "the item view, the move, and the save at an item left"
     );
-    let keys_read = statements
-        .iter()
-        .filter(|statement| {
-            statement
-                .message
-                .contains("SELECT item_key FROM attempt_plans")
-        })
-        .count();
-    assert_eq!(keys_read, 2, "the item view and the move read every key");
     let database = attempt.tenant.database();
     // Every item presented, as late in a long attempt: the first item's
     // session copied, for this check alone, to each plan index without one.
     sqlx::query(
         "INSERT INTO item_sessions
-         SELECT tenant_id, attempt_id, copy, session, revision, interaction_states
+         SELECT tenant_id, attempt_id, copy, item_key, item_id, item_version, instance, session,
+                revision, interaction_states
          FROM item_sessions, generate_series(1, 298) AS copy
          WHERE attempt_id = $1 AND plan_index = 0",
     )
@@ -195,22 +184,7 @@ async fn a_request_in_a_long_test_reads_the_rows_of_the_items_it_changes() {
     .await
     .expect("the first item's session is copied");
     gather_statistics(&database).await;
-    let tenant = attempt.tenant.client.tenant();
-    // A save reads the plan row at the current index and the row of the
-    // key it names, which is the same row when it names the current item.
-    for (table, read) in [
-        ("attempt_plans", [1, 2, 2, 2, 2]),
-        ("item_sessions", [1, 1, 2, 1, 2]),
-    ] {
-        let mut rows = Vec::new();
-        for statement in statements.iter().filter(|statement| {
-            statement.message.contains(&format!("FROM {table}"))
-                && statement.detail.contains("$2 = '")
-        }) {
-            rows.push(rows_read_generically(&database, tenant, statement).await);
-        }
-        assert_eq!(rows, read, "the rows of {table} read");
-    }
+    assert_no_other_row_read(&database, attempt.tenant.client.tenant(), &statements).await;
 }
 
 /// A tenant that starts its attempts after the statistics were gathered is
@@ -235,23 +209,13 @@ async fn a_tenant_absent_from_the_statistics_reads_only_the_rows_of_its_attempt(
     let saved = attempt.save("I1", "save-1", 0, "ChoiceA").await;
     assert_eq!(saved.status, StatusCode::OK);
 
-    let uuid = attempt_uuid(&attempt.id).to_string();
-    let reads_the_plan = |statement: &&LoggedStatement| {
-        statement.message.contains("FROM attempt_plans")
-            && statement.detail.contains(&uuid)
-            && statement.detail.contains("$2 = '")
-    };
     let statements = attempt
         .tenant
-        .statements_once(|statements| statements.iter().filter(reads_the_plan).count() == 2)
+        .statements_once(|statements| item_sessions_read(statements).len() == 2)
         .await;
-    let mut rows = Vec::new();
-    for statement in statements.iter().filter(reads_the_plan) {
-        rows.push(
-            rows_read_generically(&database, attempt.tenant.client.tenant(), statement).await,
-        );
-    }
-    assert_eq!(rows, [1, 2], "the item view's rows and the save's");
+    assert_no_other_row_read(&database, attempt.tenant.client.tenant(), &statements).await;
+    let plans_read = statements.iter().filter(|read| reads_plan(read)).count();
+    assert_eq!(plans_read, 1, "the item view reads the plan");
 }
 
 /// Ending an attempt writes the session of every item presented, in one
@@ -295,10 +259,9 @@ async fn the_end_of_a_long_test_writes_the_items_presented_in_one_statement() {
 
 /// In a linear test that reads no outcome before its end, a move submits
 /// the item left and needs no other but the one it reaches, and neither
-/// does a submission: a move in a test of 300 items reads the plan rows and
-/// item sessions of those two, and stores no session of an item the
-/// candidate has not reached. The outcomes of the ended test count the
-/// items the moves submitted.
+/// does a submission: a move in a test of 300 items reads the item sessions of
+/// those two, and stores no session of an item the candidate has not reached.
+/// The outcomes of the ended test count the items the moves submitted.
 ///
 /// kernel/performance#Move in a linear test
 #[tokio::test]
@@ -331,32 +294,14 @@ async fn a_move_in_a_long_linear_test_reads_only_the_items_it_leaves_and_reaches
     let moved = attempt.move_from("I2", "next").await;
     assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
 
-    // The plan indexes each read of `table` binds, or `every` for a read
-    // of every row.
-    let indexes = |statements: &[LoggedStatement], table: &str| -> Vec<String> {
-        statements
-            .iter()
-            .filter(|statement| {
-                statement.message.contains(&format!("FROM {table}"))
-                    && statement.message.contains("SELECT plan_index")
-            })
-            .map(|statement| match statement.detail.split_once("$2 = '") {
-                Some((_, bound)) => bound.split('\'').next().unwrap_or_default().to_owned(),
-                None => "every".to_owned(),
-            })
-            .collect()
-    };
     let statements = attempt
         .tenant
-        .statements_once(|statements| indexes(statements, "item_sessions").len() == 5)
+        .statements_once(|statements| item_sessions_read(statements).len() == 5)
         .await;
-    for table in ["attempt_plans", "item_sessions"] {
-        assert_eq!(
-            indexes(&statements, table),
-            ["{0}", "{0}", "{0,1}", "{1}", "{1,2}"],
-            "the reads of {table}"
-        );
-    }
+    assert_eq!(
+        item_sessions_read(&statements),
+        ["0", "0", "0 1", "1", "1 2"]
+    );
     let stored: i64 =
         sqlx::query_scalar("SELECT count(*) FROM item_sessions WHERE attempt_id = $1")
             .bind(attempt_uuid(&attempt.id))
@@ -373,12 +318,11 @@ async fn a_move_in_a_long_linear_test_reads_only_the_items_it_leaves_and_reaches
     assert_eq!(result.json()["test_outcomes"]["SCORE"], float(1.0));
 }
 
-/// A play, an upload, and a save in a test of 300 items read the plan rows
-/// of the current item and of the item they change, the latter by its key,
-/// and no other key of the plan, at the first item as at the 300th and for
-/// an item left.
+/// A play, an upload, and a save in a test of 300 items read the item sessions
+/// of the current item and of the item they change, at the first item as at the
+/// 300th, and the plan only where the two differ, to find the item by its key.
 #[tokio::test]
-async fn a_change_to_one_item_of_a_long_test_reads_no_other_key_of_the_plan() {
+async fn a_change_to_one_item_of_a_long_test_reads_the_plan_only_for_an_item_left() {
     let one = item_ref("I1", "items/item.xml");
     let references: Vec<String> = (1..=300)
         .map(|n| item_ref(&format!("I{n}"), "items/item.xml"))
@@ -433,52 +377,29 @@ async fn a_change_to_one_item_of_a_long_test_reads_no_other_key_of_the_plan() {
     changes("I300", 0).await;
     changes("I1", 3).await;
 
-    // The plan index and the item key each read of a change binds, as `$2`
-    // and `$3`.
-    let reads = |statements: &[LoggedStatement]| -> Vec<(String, String)> {
-        statements
-            .iter()
-            .filter(|statement| statement.message.contains("FROM attempt_plans"))
-            .filter_map(|statement| {
-                let (_, bound) = statement.detail.split_once("$2 = '")?;
-                let (indexes, key) = bound.split_once("', $3 = '")?;
-                Some((indexes.to_owned(), key.trim_end_matches('\'').to_owned()))
-            })
-            .collect()
-    };
+    // A play, an upload, which reads the item once to check the upload and
+    // again to record it, and a save of each item in turn, after the item view
+    // and around the move.
+    let read = [
+        vec!["0"; 5],
+        vec!["0 299"],
+        vec!["299"; 4],
+        ["299", "0"].repeat(4),
+    ]
+    .concat();
     let statements = attempt
         .tenant
-        .statements_once(|statements| reads(statements).len() == 12)
+        .statements_once(|statements| item_sessions_read(statements).len() == read.len())
         .await;
-    // A play, an upload, which reads the item once to check the upload and
-    // again to record it, and a save of each item in turn.
-    let at = |indexes: &str, key: &str| vec![(indexes.to_owned(), key.to_owned()); 4];
+    assert_eq!(item_sessions_read(&statements), read);
+    let plans_read = statements.iter().filter(|read| reads_plan(read)).count();
     assert_eq!(
-        reads(&statements),
-        [at("{0}", "I1"), at("{299}", "I300"), at("{299}", "I1")].concat()
+        plans_read, 6,
+        "the item view, the move, and each change to the item left"
     );
-    let keys_read = statements
-        .iter()
-        .filter(|statement| {
-            statement
-                .message
-                .contains("SELECT item_key FROM attempt_plans")
-        })
-        .count();
-    assert_eq!(keys_read, 2, "the item view and the move read every key");
     let database = attempt.tenant.database();
     gather_statistics(&database).await;
-    let tenant = attempt.tenant.client.tenant();
-    let mut rows = Vec::new();
-    for statement in statements.iter().filter(|statement| {
-        statement.message.contains("FROM attempt_plans") && statement.detail.contains("$3 = '")
-    }) {
-        rows.push(rows_read_generically(&database, tenant, statement).await);
-    }
-    assert_eq!(
-        rows, [2; 12],
-        "the row at the current index and the row of the key"
-    );
+    assert_no_other_row_read(&database, attempt.tenant.client.tenant(), &statements).await;
 }
 
 /// A move in a linear part with simultaneous submission restores the item
@@ -497,27 +418,13 @@ async fn a_move_restores_every_item_only_when_it_can_end_the_test_part() {
         let moved = attempt.move_from(from, "next").await;
         assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
     }
-    // The plan indexes each read of the plan's rows binds as `$2`, or
-    // `every other` for a read of the rows not at them.
-    let indexes = |statements: &[LoggedStatement]| -> Vec<String> {
-        statements
-            .iter()
-            .filter(|statement| statement.message.contains("SELECT plan_index, item_key"))
-            .map(|statement| match statement.detail.split_once("$2 = '") {
-                Some((_, bound)) if statement.message.contains("= ANY") => {
-                    bound.split('\'').next().unwrap_or_default().to_owned()
-                }
-                _ => "every other".to_owned(),
-            })
-            .collect()
-    };
     let statements = attempt
         .tenant
-        .statements_once(|statements| indexes(statements).len() == 5)
+        .statements_once(|statements| item_sessions_read(statements).len() == 5)
         .await;
     assert_eq!(
-        indexes(&statements),
-        ["{0}", "{0,1}", "{1,2}", "{2,3}", "every other"],
+        item_sessions_read(&statements),
+        ["0", "0 1", "1 2", "2 3", "all but 2 3"],
         "the item view, two ordinary moves, and the move from the last item"
     );
 }

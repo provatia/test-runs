@@ -160,8 +160,9 @@ async fn an_item_an_attempt_delivers_is_not_deleted_once_its_delivery_is_closed(
     for (delete, table) in [
         ("DELETE FROM deliveries", "attempts"),
         (
-            "DELETE FROM content_versions v USING attempt_plans p
-             WHERE v.content_id = p.item_id AND v.version = p.item_version",
+            "DELETE FROM content_versions v
+             USING attempt_plans, unnest(item_ids, item_versions) AS planned (item, version)
+             WHERE v.content_id = planned.item AND v.version = planned.version",
             "test_version_items",
         ),
     ] {

@@ -187,12 +187,12 @@ async fn count_candidates(
     sqlx::query_as(
         "SELECT count(DISTINCT attempt.candidate),
                 count(DISTINCT attempt.candidate) FILTER (WHERE attempt.state <> 'completed')
-         FROM attempts attempt JOIN attempt_plans planned USING (tenant_id, attempt_id)
+         FROM attempts attempt JOIN attempt_plans plan USING (tenant_id, attempt_id),
+              unnest(array_positions(plan.item_ids, $2)) AS place
          WHERE attempt.delivery_id = $1 AND attempt.removal_job IS NULL AND NOT attempt.preview
-           AND planned.item_id = $2
            AND jsonb_path_exists(attempt.test_session,
                                  'strict $.state.given[*] ? (@[0] <= $place && $place < @[1])',
-                                 jsonb_build_object('place', planned.plan_index), true)",
+                                 jsonb_build_object('place', place - 1), true)",
     )
     .bind(delivery.uuid())
     .bind(item.uuid())

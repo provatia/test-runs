@@ -1,190 +1,153 @@
 //! An attempt's plan, fixed when the attempt starts and extended when an
-//! adaptive stage arrives: one row per item, in the order the attempt
-//! presents them, holding the item's key, the item version delivered, and
-//! the item's instance part of the runtime's serialised test session, which
-//! no change alters. A request reads the rows of only the items it
-//! restores, by index or by item key, which no plan repeats, and a request
-//! that gives the runtime the plan with some of its items reads the key of
-//! every row.
+//! adaptive stage arrives: the items the attempt presents, in order, each
+//! with its key, the item version delivered, and its instance part of the
+//! runtime's serialised test session, which no change alters. One row holds
+//! it whole, so that a start writes one row, and a request that walks the
+//! plan reads one, however long the test. The row of an item session holds
+//! the same of its item, so that a save reads that row alone.
 
-use provatia_qti_runtime::ItemKey;
-use serde_json::Value;
+use std::collections::BTreeMap;
+
+use provatia_qti::Identifier;
+use provatia_qti_runtime::{ItemKey, TestContent, TestSession};
+use serde_json::json;
+use serde_json::value::RawValue;
+use sqlx::types::Json;
 
 use crate::api::problem::ApiError;
+use crate::content::pins::PinnedItem;
 use crate::database::Transaction;
 use crate::id::{AttemptId, ItemId, TenantId};
 
-/// The item an attempt delivers at an index of its plan.
+/// What an attempt delivers at an index of its plan, which is the item's
+/// position in the order the attempt presents its items.
 #[derive(Debug, Clone)]
-pub(super) struct DeliveredItem {
+pub(super) struct PlannedItem {
     pub(super) key: ItemKey,
     pub(super) item: ItemId,
     /// The number of the item version delivered.
     pub(super) version: i32,
+    /// The JSON of the item's instance part of the runtime's serialised test
+    /// session, which carries the version of its form. A request parses that
+    /// of the items it restores alone.
+    pub(super) instance: String,
 }
 
-/// One row of an attempt's plan.
-pub(super) struct PlannedItem {
-    /// The item's index: its position in the order the attempt presents
-    /// its items.
-    pub(super) index: usize,
-    pub(super) delivered: DeliveredItem,
-    /// The item's instance part of the runtime's serialised test session,
-    /// which carries the version of its form.
-    pub(super) instance: Value,
+/// The plan of `session` of `content`, in order: the items in the order that
+/// the session presents them, each with the item version that `pinned` gives
+/// its reference.
+pub(super) fn of_session(
+    session: &TestSession,
+    content: &TestContent,
+    pinned: &BTreeMap<Identifier, PinnedItem>,
+) -> impl Iterator<Item = Result<PlannedItem, ApiError>> {
+    let presented = session.presented_items(content).enumerate();
+    presented.map(|(index, (key, _))| {
+        let pinned = pinned.get(&key.reference).ok_or_else(|| {
+            ApiError::unusable_stored(
+                "content",
+                "a test version pins no item for one of its references",
+            )
+        })?;
+        let instance = session.save_instance(index).ok_or_else(|| {
+            ApiError::internal(
+                "a test session holds no instance of an item it presents",
+                [("item", json!(key.to_string()))],
+            )
+        })?;
+        Ok(PlannedItem {
+            key: key.clone(),
+            item: pinned.item,
+            version: pinned.version,
+            instance: instance.to_string(),
+        })
+    })
 }
 
-/// The rows of a plan a request reads.
-#[derive(Debug, Clone, Copy)]
-pub(super) enum Rows<'a> {
-    /// Every row.
-    Every,
-    /// Every row but those at these indexes, which the request has read.
-    Except(&'a [i32]),
-    /// The rows at these indexes.
-    At(&'a [i32]),
-    /// The rows at these indexes, and the row of the item of this key.
-    AtAndKey(&'a [i32], &'a ItemKey),
+/// Items of a plan as the arrays that a statement writes them from.
+pub(super) struct ItemArrays<'a> {
+    pub(super) keys: Vec<String>,
+    pub(super) items: Vec<ItemId>,
+    pub(super) versions: Vec<i32>,
+    pub(super) instances: Vec<&'a str>,
 }
 
-/// Stores `plan` as the plan of `attempt`.
-pub(super) async fn insert(
+impl<'a> ItemArrays<'a> {
+    /// The arrays of `planned`, in its order.
+    pub(super) fn of(planned: impl Iterator<Item = &'a PlannedItem> + Clone) -> Self {
+        Self {
+            keys: planned.clone().map(|item| item.key.to_string()).collect(),
+            items: planned.clone().map(|item| item.item).collect(),
+            versions: planned.clone().map(|item| item.version).collect(),
+            instances: planned.map(|item| item.instance.as_str()).collect(),
+        }
+    }
+}
+
+/// Stores `plan`, every item in order, as the plan of `attempt`, in place of
+/// the one that a stage extended.
+pub(super) async fn store<'a>(
     transaction: &mut Transaction,
     tenant: TenantId,
     attempt: AttemptId,
-    plan: &[PlannedItem],
-) -> Result<(), ApiError> {
-    let indexes = plan
-        .iter()
-        .map(|planned| stored_index(planned.index))
-        .collect::<Result<Vec<_>, _>>()?;
-    let keys: Vec<String> = plan
-        .iter()
-        .map(|planned| planned.delivered.key.to_string())
-        .collect();
-    let items: Vec<ItemId> = plan.iter().map(|planned| planned.delivered.item).collect();
-    let versions: Vec<i32> = plan
-        .iter()
-        .map(|planned| planned.delivered.version)
-        .collect();
-    let instances: Vec<&Value> = plan.iter().map(|planned| &planned.instance).collect();
+    plan: impl Iterator<Item = &'a PlannedItem> + Clone,
+) -> Result<(), sqlx::Error> {
+    let plan = ItemArrays::of(plan);
     sqlx::query(
-        "INSERT INTO attempt_plans (tenant_id, attempt_id, plan_index, item_key, item_id, item_version, instance)
-         SELECT $1, $2, * FROM unnest($3::integer[], $4::text[], $5::uuid[], $6::integer[], $7::jsonb[])",
+        "INSERT INTO attempt_plans
+             (tenant_id, attempt_id, item_keys, item_ids, item_versions, instances)
+         VALUES ($1, $2, $3, $4, $5, $6::json[])
+         ON CONFLICT (tenant_id, attempt_id)
+         DO UPDATE SET item_keys = excluded.item_keys, item_ids = excluded.item_ids,
+                       item_versions = excluded.item_versions, instances = excluded.instances",
     )
     .bind(tenant)
     .bind(attempt)
-    .bind(&indexes)
-    .bind(&keys)
-    .bind(&items)
-    .bind(&versions)
-    .bind(&instances)
+    .bind(plan.keys)
+    .bind(plan.items)
+    .bind(plan.versions)
+    .bind(plan.instances)
     .execute(&mut **transaction)
     .await?;
     Ok(())
 }
 
-/// The rows `rows` names of the plan of `attempt`.
+/// The plan of `attempt`, in order.
 ///
 /// # Errors
 ///
-/// Returns a 500 problem when the plan cannot be read, or a row holds an
-/// index or an item key out of its range.
-pub(super) async fn list(
+/// Returns a 500 problem when the attempt has no plan, or one that holds
+/// what is no item key.
+pub(super) async fn read(
     transaction: &mut Transaction,
     attempt: AttemptId,
-    rows: Rows<'_>,
 ) -> Result<Vec<PlannedItem>, ApiError> {
-    // A statement for each kind of read, so that a plan PostgreSQL keeps for
-    // the statement, which knows nothing of the values bound, reads the
-    // rows at indexes through the primary key, and the row of a key through
-    // `attempt_plans_key`, rather than every row of the attempt.
-    let rows: Vec<Row> =
-        match rows {
-            Rows::Every => sqlx::query_as(
-                "SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
-                 WHERE attempt_id = $1",
-            )
-            .bind(attempt)
-            .fetch_all(&mut **transaction)
-            .await?,
-            Rows::Except(indexes) => sqlx::query_as(
-                "SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
-                 WHERE attempt_id = $1 AND plan_index <> ALL ($2)",
-            )
-            .bind(attempt)
-            .bind(indexes)
-            .fetch_all(&mut **transaction)
-            .await?,
-            Rows::At(indexes) => sqlx::query_as(
-                "SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
-                 WHERE attempt_id = $1 AND plan_index = ANY ($2)",
-            )
-            .bind(attempt)
-            .bind(indexes)
-            .fetch_all(&mut **transaction)
-            .await?,
-            Rows::AtAndKey(indexes, key) => sqlx::query_as(
-                "SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
-                 WHERE attempt_id = $1 AND plan_index = ANY ($2)
-                 UNION ALL
-                 SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
-                 WHERE attempt_id = $1 AND item_key = $3 AND plan_index <> ALL ($2)",
-            )
-            .bind(attempt)
-            .bind(indexes)
-            .bind(key.to_string())
-            .fetch_all(&mut **transaction)
-            .await?,
-        };
-    rows.into_iter()
-        .map(|row| {
+    let row: Option<Row> = sqlx::query_as(
+        "SELECT item_keys, item_ids, item_versions, instances
+         FROM attempt_plans WHERE attempt_id = $1",
+    )
+    .bind(attempt)
+    .fetch_optional(&mut **transaction)
+    .await?;
+    let (keys, items, versions, instances) =
+        row.ok_or_else(|| ApiError::unusable_stored("attempt", "it has no plan"))?;
+    // The table holds the four to one length.
+    let columns = keys.iter().zip(items).zip(versions).zip(instances);
+    columns
+        .map(|(((key, item), version), instance)| {
             Ok(PlannedItem {
-                index: row.plan_index,
-                delivered: DeliveredItem {
-                    key: stored_key(&row.item_key)?,
-                    item: row.item_id,
-                    version: row.item_version,
-                },
-                instance: row.instance,
+                key: stored_key(key)?,
+                item,
+                version,
+                instance: stored_instance(instance),
             })
         })
         .collect()
 }
 
-/// The key of the item at each index of the plan of `attempt`, in order:
-/// the plan a session restored with some of its items runs.
-///
-/// # Errors
-///
-/// Returns a 500 problem when the plan cannot be read, or a row holds an
-/// item key out of its range.
-pub(super) async fn keys(
-    transaction: &mut Transaction,
-    attempt: AttemptId,
-) -> Result<Vec<ItemKey>, ApiError> {
-    let keys: Vec<String> = sqlx::query_scalar(
-        "SELECT item_key FROM attempt_plans WHERE attempt_id = $1 ORDER BY plan_index",
-    )
-    .bind(attempt)
-    .fetch_all(&mut **transaction)
-    .await?;
-    keys.iter().map(|key| stored_key(key)).collect()
-}
-
-/// Deletes the rows of the plan of `attempt` from the index `from` on.
-pub(super) async fn delete_from(
-    transaction: &mut Transaction,
-    attempt: AttemptId,
-    from: i32,
-) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM attempt_plans WHERE attempt_id = $1 AND plan_index >= $2")
-        .bind(attempt)
-        .bind(from)
-        .execute(&mut **transaction)
-        .await?;
-    Ok(())
-}
+/// The keys, the items, their versions, and the instance parts of a plan's
+/// row.
+type Row = (Vec<String>, Vec<ItemId>, Vec<i32>, Vec<Json<Box<RawValue>>>);
 
 /// The plan index `index` as the database stores it.
 pub(super) fn stored_index(index: usize) -> Result<i32, ApiError> {
@@ -198,13 +161,7 @@ pub(super) fn stored_key(text: &str) -> Result<ItemKey, ApiError> {
         .map_err(|_| ApiError::unusable_stored("attempt", "an item key is not one"))
 }
 
-/// A row of the plans [`list`] reads.
-#[derive(sqlx::FromRow)]
-struct Row {
-    #[sqlx(try_from = "i32")]
-    plan_index: usize,
-    item_key: String,
-    item_id: ItemId,
-    item_version: i32,
-    instance: Value,
+/// The JSON of the instance part a stored column holds as `instance`.
+pub(super) fn stored_instance(Json(instance): Json<Box<RawValue>>) -> String {
+    Box::<str>::from(instance).into()
 }

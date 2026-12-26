@@ -150,41 +150,45 @@ CREATE VIEW retrievable_attempts WITH (security_invoker = true) AS
 CREATE VIEW open_attempts WITH (security_invoker = true) AS
     SELECT * FROM attempts WHERE state <> 'completed' AND removal_job IS NULL;
 
--- An item of the plan: what the attempt delivers of one item, fixed when it
--- starts, so that a request reads the rows of only the items it restores.
--- The item version has no foreign key: a test version pins an item of each
--- version an attempt of its delivery delivers, and the attempt refers to the
--- delivery, so what it delivers is kept without a lock on each version and
--- an index entry for each row at every start.
+-- The plan of an attempt: what it delivers of each item, in the order the test
+-- presents its items, fixed when it starts and extended by each stage of an
+-- adaptive section. It is one row, so that a start writes one and a request
+-- that needs the plan reads one, however long the test. The item versions have
+-- no foreign key: a test version pins an item of each version an attempt of
+-- its delivery delivers, and the attempt refers to the delivery, so what it
+-- delivers is kept without a lock on each version at every start.
 CREATE TABLE attempt_plans (
-    tenant_id    uuid    NOT NULL,
-    attempt_id   uuid    NOT NULL,
-    -- The item's position in the order the test presents its items.
-    plan_index   integer NOT NULL CHECK (plan_index >= 0),
-    -- The item's key: the identifier of its item reference, followed, in a
-    -- section that selects with replacement, by the number of its instance
-    -- in brackets, as `I1[2]`.
-    item_key     text    NOT NULL,
-    item_id      uuid    NOT NULL,
-    item_version integer NOT NULL,
-    -- The item's instance part of the runtime's serialised test session: its
-    -- seed, which no change alters.
-    instance     jsonb   NOT NULL,
-    PRIMARY KEY (tenant_id, attempt_id, plan_index),
-    FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id)
+    tenant_id     uuid      NOT NULL,
+    attempt_id    uuid      NOT NULL,
+    -- The key of each item: the identifier of its item reference, followed, in
+    -- a section that selects with replacement, by the number of its instance
+    -- in brackets, as `I1[2]`, since such a section makes "each element ...
+    -- eligible for selection multiple times" (QTI 3.0.1 information model,
+    -- section 5.129.2).
+    item_keys     text[]    NOT NULL,
+    item_ids      uuid[]    NOT NULL,
+    item_versions integer[] NOT NULL,
+    -- The instance part of each item in the runtime's serialised test session:
+    -- its seed, which no change alters.
+    instances     json[]    NOT NULL,
+    PRIMARY KEY (tenant_id, attempt_id),
+    FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id),
+    CHECK (cardinality(item_keys) = cardinality(item_ids)
+           AND cardinality(item_keys) = cardinality(item_versions)
+           AND cardinality(item_keys) = cardinality(instances))
 );
 
--- A change to one item reads its row by its key, which names one item of
--- the plan: a section that selects with replacement makes "each element
--- ... eligible for selection multiple times" (QTI 3.0.1 information model,
--- section 5.129.2), and the key numbers each instance of the reference.
-CREATE UNIQUE INDEX attempt_plans_key ON attempt_plans (tenant_id, attempt_id, item_key);
-
 -- An item session: one item's session part of the runtime's serialised test
--- session, written when the item is first presented and when it changes.
+-- session, written when the item is first presented and when it changes, with
+-- what the plan holds of the item, so that a save reads this row and not the
+-- plan.
 -- An item the candidate was never at has no row: the seed of its instance
 -- in the plan gives its session, closed once the test, its test part, or a
 -- section that holds it has ended.
+--
+-- Its JSON is `json`, kept as it was written, since no statement looks into it:
+-- as `jsonb`, 100 sessions take PostgreSQL 1.5 times as long to write, and 2.4
+-- times as long to read.
 --
 -- Every save updates a row, whose new version stays in the row's page, out of
 -- the index, while the page has room: 99 % of the updates of saves find it
@@ -193,14 +197,18 @@ CREATE UNIQUE INDEX attempt_plans_key ON attempt_plans (tenant_id, attempt_id, i
 CREATE TABLE item_sessions (
     tenant_id          uuid    NOT NULL,
     attempt_id         uuid    NOT NULL,
-    -- The item's index in the plan.
+    -- The item's index in the plan, and what the plan holds of it there.
     plan_index         integer NOT NULL CHECK (plan_index >= 0),
-    session            jsonb   NOT NULL,
+    item_key           text    NOT NULL,
+    item_id            uuid    NOT NULL,
+    item_version       integer NOT NULL,
+    instance           json    NOT NULL,
+    session            json    NOT NULL,
     revision           integer NOT NULL CHECK (revision >= 0),
     -- The state each portable custom interaction of the item last reported,
     -- in its stored form, `src/attempts/interaction_states.rs`, which
     -- carries the version of the form.
-    interaction_states jsonb   NOT NULL,
+    interaction_states json    NOT NULL,
     PRIMARY KEY (tenant_id, attempt_id, plan_index),
     FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id)
 ) WITH (fillfactor = 85);
@@ -296,12 +304,10 @@ CREATE POLICY tenant_isolation ON candidate_session_tokens
     USING (tenant_id = (SELECT provatia_current_tenant()))
     WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
 
--- A plan's rows are never updated: those after an adaptive section's stage
--- are deleted and inserted again as the stage joins the plan. Tokens are
--- added and expire. Every row of an attempt is deleted when a bulk job
--- removes it. A lock taken through the view of retrievable attempts needs
--- UPDATE on it.
-GRANT SELECT, INSERT, UPDATE, DELETE ON attempts, item_sessions TO provatia_tenant;
-GRANT SELECT, INSERT, DELETE ON attempt_plans, break_requests, candidate_session_tokens TO provatia_tenant;
+-- Tokens are added and expire, and the answer to a request for a break stays.
+-- Every row of an attempt is deleted when a bulk job removes it. A lock taken
+-- through the view of retrievable attempts needs UPDATE on it.
+GRANT SELECT, INSERT, UPDATE, DELETE ON attempts, attempt_plans, item_sessions TO provatia_tenant;
+GRANT SELECT, INSERT, DELETE ON break_requests, candidate_session_tokens TO provatia_tenant;
 GRANT SELECT, INSERT, UPDATE, DELETE ON attempt_deadlines TO provatia_tenant;
 GRANT SELECT, UPDATE ON retrievable_attempts, open_attempts TO provatia_tenant;

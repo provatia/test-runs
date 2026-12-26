@@ -53,6 +53,17 @@ The kernel SHALL start an attempt in an open delivery for a candidate identifier
 - **WHEN** two clients start an attempt for the same candidate in the same delivery at the same moment
 - **THEN** both receive the same attempt, each with its own candidate session token
 
+### Requirement: Start of an attempt that would present nothing
+The kernel SHALL refuse with 409 and `nothing_presented`, and SHALL record nothing of, a start of an attempt that would present no item, since the pre-conditions of its test, with the context values given, pass over every test part that has not closed.
+
+#### Scenario: Candidate who has chosen no part
+- **WHEN** a client starts an attempt of a test whose parts `physics` and `chemistry` are each presented where the context variable `SUBJECTS` holds their identifier, first with no value for it, and then with `chemistry`
+- **THEN** the kernel refuses the first start with 409 and `nothing_presented`, starting no attempt, and the second starts one at the first item of `chemistry`
+
+#### Scenario: Chosen part that closed before the start
+- **WHEN** a client starts an attempt for a candidate who chose `physics` alone, 30 seconds after `physics` closed and while `chemistry` is open
+- **THEN** the kernel refuses with 409 and `nothing_presented`
+
 ### Requirement: Admission
 The kernel SHALL NOT decide who may attempt a delivery, when, or how many times: a start request for an open delivery SHALL be accepted whatever attempts the candidate has made before.
 
