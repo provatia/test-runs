@@ -16,6 +16,7 @@ The assessment platform's HTTP API, for clients: the staff interface, the candid
 | [Marking](marking.md) | The examinations to mark and their progress, taking, reading, and returning a response, recording a mark, adjudicating two marks, reading the marks of a response, and correcting a score |
 | [Platform credentials](platform-credentials.md) | Issuing, listing, retrieving, and revoking the credentials a client of the organisation sends to the staff endpoints, and acting with one |
 | [Results](results.md) | The results of an examination, of a candidate record, and of an attempt, their export, rescoring an examination, the release, the score board, score reports and their keys, and what a candidate reads and reviews |
+| [Selling a tryout](selling.md) | Entering each buyer from a shop's own system, handing them their link, and taking a sale back |
 | [Taking data out](data-export.md) | Everything held of one candidate, or of a whole organisation before it is removed, and how many responses each marker marked |
 
 The OpenAPI description, [`openapi.json`](openapi.json), lists every endpoint, parameter, and response.
@@ -87,6 +88,12 @@ change() {
 }
 ```
 
+`at` prints the time so many seconds from now, or before now where they are negative:
+
+```sh
+at() { jq --null-input --raw-output "now + $1 | floor | todate"; }
+```
+
 ### Enrol and sign in
 
 The administrator sets a password with the invitation link, whose fragment is the secret the link's requests carry as a bearer token, enrols in two-step verification, and confirms the enrolment with the code their authenticator app shows for the key disclosed, which signs them in and sets the staff session's cookie:
@@ -127,8 +134,7 @@ record=$(staff "$PROVATIA_PLATFORM_URL/v1/candidate-records" \
   --json '{"name": "Ani Wulandari", "reference": "2027-0041"}' | jq --raw-output '.id')
 examination=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations" --json "{
   \"title\": \"Mars\", \"test\": \"$test\", \"test_version\": $test_version,
-  \"opens_at\": \"$(jq --null-input --raw-output 'now | floor | todate')\",
-  \"closes_at\": \"$(jq --null-input --raw-output 'now + 7200 | floor | todate')\",
+  \"opens_at\": \"$(at 0)\", \"closes_at\": \"$(at 7200)\",
   \"attempt_limit\": 1, \"candidates_read\": \"score\"}" | jq --raw-output '.id')
 entry=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$examination/entries" \
   --json "{\"candidate_records\": [\"$record\"]}" | jq --raw-output '.added[0].id')
@@ -246,8 +252,7 @@ held() {
   local created
   created=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations" --json "{
     \"title\": \"$title\", \"test\": \"$test\", \"test_version\": $test_version,
-    \"opens_at\": \"$(jq --null-input --raw-output 'now | floor | todate')\",
-    \"closes_at\": \"$(jq --null-input --raw-output 'now + 7200 | floor | todate')\",
+    \"opens_at\": \"$(at 0)\", \"closes_at\": \"$(at 7200)\",
     \"attempt_limit\": 1, \"marking\": $settings, \"candidates_read\": \"score\",
     \"admitted_by\": \"$admitted\"}" | jq --raw-output '.id')
   staff "$PROVATIA_PLATFORM_URL/v1/examinations/$created/entries" --json "{\"candidate_records\": $records}" >/dev/null
