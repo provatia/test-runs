@@ -15,7 +15,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../../support.tsx";
-import { choose, DRAFT } from "../support.ts";
+import { choose, DRAFT, EMPTY_ROOM } from "../support.ts";
 
 const WORDS = EXAMINATIONS.invigilation;
 
@@ -28,18 +28,10 @@ const INVIGILATOR = {
 /** The room of one who writes, whose time runs in `units`. */
 function counted(units: readonly string[]): ObservationCounts {
   return {
-    waiting: 0,
-    suspended: 0,
-    on_break: 0,
+    ...EMPTY_ROOM,
     writing: 1,
-    not_started: 0,
-    absent: 0,
-    refused: 0,
-    completed: 0,
-    withdrawn: 0,
     longest_remaining_seconds: 1200,
     timed_units: units,
-    examination_suspended: false,
   };
 }
 

@@ -552,13 +552,14 @@ async fn an_imported_tests_description_gives_its_test_parts_and_sections() {
             &session,
         )
         .await;
-    let section = |identifier: &str, items: u32| {
+    let section = |identifier: &str, questions: u32| {
         json!({
             "depth": 0,
             "identifier": identifier,
             "title": identifier,
             "time_limits": {},
-            "item_references": items,
+            "questions": questions,
+            "questions_given": questions,
         })
     };
     assert_eq!(
@@ -570,6 +571,8 @@ async fn an_imported_tests_description_gives_its_test_parts_and_sections() {
                 "navigation_mode": "nonlinear",
                 "submission_mode": "individual",
                 "time_limits": { "maximum_seconds": 6000.0 },
+                "questions": 110,
+                "questions_given": 110,
                 "sections": [section("TWK", 30), section("TIU", 35), section("TKP", 45)],
             }],
         })

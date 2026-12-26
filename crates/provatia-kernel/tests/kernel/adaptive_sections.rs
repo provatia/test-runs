@@ -569,6 +569,35 @@ async fn a_section_created_stays_claimed_while_its_engine_takes_long_to_report_i
     assert_eq!(engine.received_for(Operation::EndSection).len(), 0);
 }
 
+/// kernel/operations#Adaptive delivery without the object store
+#[tokio::test]
+async fn a_delivery_whose_section_files_cannot_be_read_may_be_requested_again() {
+    let engine = TestCatEngine::start().await;
+    let tenant = adaptive_tenant().await;
+    let reference = engine.url().as_str();
+    let section = adaptive_section("S1", reference, &["Q1", "Q2"]);
+    let test = imported_test(&tenant.client, &[section]).await;
+    let body = delivery_request(&test, &[engine_credentials(reference, &engine)]);
+    let request = async || tenant.client.post_json("/v1/deliveries", &body, None).await;
+
+    let unmounted = tenant.installation().unmount_object_store();
+    let refused = request().await;
+    unmounted.mount();
+
+    assert_eq!(
+        (refused.status, refused.code()),
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            json!("temporarily_unavailable")
+        ),
+        "{}",
+        refused.text()
+    );
+    assert_eq!(engine.received_for(Operation::CreateSection).len(), 0);
+    let created = request().await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
+}
+
 /// The answer to a request of `tenant` for a delivery of a test of the one
 /// adaptive section `section`, with the CAT engine credentials `credentials`.
 async fn create(tenant: &Tenant, section: AdaptiveSection<'_>, credentials: &[Value]) -> Checked {

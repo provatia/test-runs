@@ -17,8 +17,12 @@ source scripts/lib/services.sh
 # A variable already set keeps its value, so that another database, object
 # store, address, or port can be named. The secret key, the bytes 0 to 31,
 # is the same in every run, since the database records the first it is given.
+# The bucket is kept and deleted with the database, which names its objects.
 : "${PROVATIA_DATABASE_URL:=postgres://provatia:provatia@127.0.0.1:5433/provatia_kernel}"
-: "${PROVATIA_OBJECT_STORE_URL:=file://$PWD/target/objects}"
+: "${PROVATIA_OBJECT_STORE_URL:=s3://provatia-kernel}"
+: "${PROVATIA_S3_ENDPOINT:=http://127.0.0.1:8334}"
+: "${PROVATIA_S3_ACCESS_KEY_ID:=provatia}"
+: "${PROVATIA_S3_SECRET_ACCESS_KEY:=provatia}"
 : "${PROVATIA_LISTEN_ADDRESS:=127.0.0.1:8080}"
 : "${PROVATIA_PAGE_PORT:=8081}"
 : "${PROVATIA_PLATFORM_DATABASE_URL:=postgres://provatia:provatia@127.0.0.1:5433/provatia_platform}"
@@ -29,6 +33,7 @@ page=http://127.0.0.1:$PROVATIA_PAGE_PORT/
 platform=http://$PROVATIA_PLATFORM_LISTEN_ADDRESS/
 : "${PROVATIA_PLATFORM_PUBLIC_URL:=$platform}"
 export PROVATIA_DATABASE_URL PROVATIA_OBJECT_STORE_URL PROVATIA_LISTEN_ADDRESS
+export PROVATIA_S3_ENDPOINT PROVATIA_S3_ACCESS_KEY_ID PROVATIA_S3_SECRET_ACCESS_KEY
 export PROVATIA_PLATFORM_DATABASE_URL PROVATIA_PLATFORM_SECRET_KEY PROVATIA_PLATFORM_LISTEN_ADDRESS
 export PROVATIA_PLATFORM_KERNEL_URL=$kernel PROVATIA_PLATFORM_PUBLIC_URL
 export PROVATIA_PLATFORM_STAFF_INTERFACE_DIRECTORY=$PWD/packages/staff-interface/dist
@@ -70,13 +75,14 @@ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'database')
 SQL
   fi
 done
+if [[ $PROVATIA_S3_ENDPOINT == http://127.0.0.1:8334 && $PROVATIA_OBJECT_STORE_URL == s3://* ]]; then
+  # Refused where the bucket is there.
+  probe --request PUT "$PROVATIA_S3_ENDPOINT/${PROVATIA_OBJECT_STORE_URL#s3://}"
+fi
 cargo build --quiet --locked --package provatia-kernel --package provatia-platform
 crates/provatia-platform/fonts/fetch-fonts.sh >/dev/null
 pnpm --silent install --frozen-lockfile
 pnpm --silent --filter "@provatia/staff-interface..." --filter "@provatia/candidate-interface..." build >/dev/null
-if [[ $PROVATIA_OBJECT_STORE_URL == file://* ]]; then
-  mkdir -p "${PROVATIA_OBJECT_STORE_URL#file://}"
-fi
 target/debug/provatia-kernel migrate >/dev/null
 target/debug/provatia-platform migrate >/dev/null
 tenant=$(target/debug/provatia-kernel tenant create --name "Sample School")

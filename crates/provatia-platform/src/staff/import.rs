@@ -1,10 +1,10 @@
 //! The import of staff members from a file of comma-separated values, whose
 //! first record names the columns `name`, `email_address`, `roles`,
 //! `examination`, and `room`: it creates the staff members and gives them
-//! their assignments in one transaction, and answers with the invitation links
-//! it issued (`specs/platform/staff` "Import of staff members"). It changes no
-//! name and no role of a staff member, so that an address that was given to
-//! someone else hands them nobody's access.
+//! their assignments in one transaction, and answers with whoever has not
+//! enrolled and the invitation links it issued (`specs/platform/staff` "Import
+//! of staff members"). It changes no name and no role of a staff member, so
+//! that an address that was given to someone else hands them nobody's access.
 
 use std::collections::{HashMap, HashSet};
 use std::iter;
@@ -21,6 +21,7 @@ use reqwest::Url;
 use serde::Deserialize;
 use serde_json::json;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 
 use super::assignments::{self, MAX_ASSIGNMENTS, Room};
 use super::{DisplayName, EmailAddress, MAX_DISPLAY_NAME_CHARACTERS, NewStaffMember, links};
@@ -47,7 +48,8 @@ const ROLES: &str = "roles";
 const EXAMINATION: &str = "examination";
 /// The column of rooms.
 const ROOM: &str = "room";
-/// The columns that the answer alone has: the link, and when it expires.
+/// The columns that the answer alone has: the link that the import gave, and
+/// when that of the staff member expires.
 const LINK_COLUMNS: [&str; 2] = ["invitation_link", "expires_at"];
 /// The columns, as the first record names them.
 const COLUMNS: [&str; 5] = [NAME, EMAIL_ADDRESS, ROLES, EXAMINATION, ROOM];
@@ -134,8 +136,9 @@ fn given(field: &str) -> Option<&str> {
 #[into_params(parameter_in = Query)]
 pub(crate) struct ImportQuery {
     /// With `true`, each staff member of the file who has not enrolled
-    /// receives an invitation link, in place of any sign-in link of theirs.
-    /// With `false`, or when omitted, only one the import creates does.
+    /// receives an invitation link, in place of any sign-in link of theirs
+    /// and of a password set through it. With `false`, or when omitted, only
+    /// one the import creates does.
     #[param(value_type = Option<bool>, nullable = false)]
     new_links: Option<String>,
 }
@@ -149,13 +152,15 @@ pub(crate) struct ImportQuery {
     description = "Creates a staff member for each email address of a file that no staff member has, and adds the \
                    assignment of each row to those its staff member holds: rows with one address, compared without \
                    regard to case, are one staff member. A row that is invalid leaves everything as it was, as \
-                   does one whose name or roles are not those its staff member has: an import changes neither. \
-                   Returns the invitation links it issued, which no other response discloses. A repeat creates \
-                   nobody and changes nothing more, but for the links that `new_links` asks for.",
+                   does one whose name or roles are not those its staff member has, since an import changes \
+                   neither, and one whose address a deactivated staff member has, or another organisation's. \
+                   Returns who of them has not enrolled, with the invitation links it issued, which no other \
+                   response discloses. A repeat creates nobody and changes nothing more, but for the links that \
+                   `new_links` asks for.",
     params(ImportQuery),
     request_body(content = String, content_type = "text/csv", description = "Comma-separated values in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `name,email_address,roles,examination,room`; `roles` holds one or more roles separated by `;`; `examination` holds the title of an examination that is not closed, or its identifier where several have the title, and `room` a room of it, each of which may be empty"),
     responses(
-        (status = 200, description = "The rows whose staff member received an invitation link, with two columns more: `invitation_link`, usable once, and `expires_at`", body = String, content_type = "text/csv"),
+        (status = 200, description = "The rows whose staff member has not enrolled, with two columns more: `invitation_link`, usable once, or nothing for one who received none, since they were given theirs before; and `expires_at`, when the link of theirs expires, or nothing for one who has none that works", body = String, content_type = "text/csv"),
         (status = 403, description = NO_CONFIRMED_ADMINISTRATOR),
         (status = 413, description = "The file is longer than 2 MiB: `body_too_large`"),
         (status = 415, description = "The body is not `text/csv`: `unsupported_media_type`"),
@@ -204,8 +209,8 @@ pub(crate) async fn import(
 /// Creates for `actor` in the organisation `organization`, which
 /// `transaction` acts for, the staff members of `rows` it does not hold, adds
 /// the assignment of each row, and issues the invitations, to those not
-/// enrolled again when `new_links`; returns the file of the links on the
-/// staff interface at `public_url`.
+/// enrolled again when `new_links`; returns the file of those not enrolled,
+/// with the links on the staff interface at `public_url`.
 async fn apply(
     transaction: &mut PgConnection,
     organization: OrganizationId,
@@ -282,14 +287,16 @@ async fn apply(
             .collect();
         invited.extend(links::take_back(transaction, &known).await?);
     }
-    let links: HashMap<StaffMemberId, [String; 2]> =
+    let issued: HashMap<StaffMemberId, String> =
         links::issue_invitations(transaction, organization, &invited)
             .await?
             .into_iter()
-            .map(|(member, secret, expires_at)| {
-                let link = links::invitation_url(public_url, &secret).to_string();
-                (member, [link, time(expires_at)])
-            })
+            .map(|(member, secret)| (member, links::invitation_url(public_url, &secret).into()))
+            .collect();
+    let expiries: HashMap<StaffMemberId, Option<OffsetDateTime>> =
+        links::list_not_enrolled(transaction, &staff)
+            .await?
+            .into_iter()
             .collect();
 
     let mut trail = Vec::new();
@@ -302,12 +309,12 @@ async fn apply(
         if assigned.contains(member) {
             trail.push(AuditRecord::new("staff.update", member));
         }
-        if links.contains_key(member) {
+        if issued.contains_key(member) {
             trail.push(AuditRecord::new("staff.reset", member));
         }
     }
     Ok(Changed::of_each(
-        file_of_links(rows, &staff, &links),
+        file_of_links(rows, &staff, &issued, &expiries),
         trail,
         Vec::new(),
     ))
@@ -520,12 +527,14 @@ async fn load_examinations(
     Ok(examinations)
 }
 
-/// Each of `rows` whose staff member, of `staff`, has one of `links`, with
-/// the link and when it expires, as comma-separated values.
+/// Each of `rows` whose staff member, of `staff`, is one of `expiries`, with
+/// their link of `issued`, if they have one, and when their link expires, as
+/// comma-separated values.
 fn file_of_links(
     rows: &[ImportRow],
     staff: &[StaffMemberId],
-    links: &HashMap<StaffMemberId, [String; 2]>,
+    issued: &HashMap<StaffMemberId, String>,
+    expiries: &HashMap<StaffMemberId, Option<OffsetDateTime>>,
 ) -> String {
     let [link, expires_at] = LINK_COLUMNS;
     let columns = [
@@ -537,8 +546,8 @@ fn file_of_links(
         link,
         expires_at,
     ];
-    let invited = rows.iter().zip(staff).filter_map(|(row, member)| {
-        let [link, expires_at] = links.get(member)?;
+    let waiting = rows.iter().zip(staff).filter_map(|(row, member)| {
+        let expires_at = expiries.get(member)?;
         Some([
             row.name.as_str().to_owned(),
             row.email_address.as_str().to_owned(),
@@ -549,11 +558,11 @@ fn file_of_links(
                 .join(";"),
             row.examination.clone().unwrap_or_default(),
             row.room.as_ref().map_or("", Room::as_str).to_owned(),
-            link.clone(),
-            expires_at.clone(),
+            issued.get(member).cloned().unwrap_or_default(),
+            expires_at.map(time).unwrap_or_default(),
         ])
     });
-    csv::write(iter::once(columns.map(str::to_owned)).chain(invited))
+    csv::write(iter::once(columns.map(str::to_owned)).chain(waiting))
 }
 
 #[cfg(test)]

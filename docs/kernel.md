@@ -77,6 +77,7 @@ The object store holds what is too large for a row. An object is written before 
 | An asset's bytes, once for all assets of the tenant that share them | `tenants/<tenant>/objects/<SHA-256 digest>/<object>` |
 | An upload, until its digest is known | `tenants/<tenant>/uploads/<upload>` |
 | A candidate file | `tenants/<tenant>/attempts/<attempt>/files/<file>` |
+| An empty one that the first instance stores, by which every later one [knows the store](operating.md#health) | `installations/<installation>` |
 
 ### Collection
 
@@ -351,7 +352,8 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 
 | Size | At most |
 |---|---|
-| A package, and one an export writes | 128 MiB; its files uncompressed, 100 MB each and 500 MB together |
+| A package | 128 MiB; its files uncompressed, 100 MB each and 500 MB together |
+| An export | 1,000 item versions; its files uncompressed, 128 MiB together, and its package, 128 MiB |
 | Packages an instance works on at once | 1; a further request waits, and an instance holds at most 256 MiB of packages, those it receives and the exports it sends included. An import goes on when its client leaves, and a repeat with the same idempotency key is answered with what it stored |
 | The documents of a package, read | 256 MiB of memory less the length of the package, or of the files of an export ([below](#the-memory-of-a-packages-documents)) |
 | A QTI document, with what it includes | 100,000 elements and attributes; the largest of the conformance fixtures has 4,602. 1,000 references to assets and stimuli, each image of a `srcset` counted. 2 MiB when it is sent alone |
@@ -366,7 +368,6 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | A page of results | 8 MiB, or one result of more |
 | An asset | 100 MB |
 | Items placed when a root is created, and sections | 1,000 of each |
-| Item versions of an export | 100 |
 | A file of an adaptive section | 16 MiB |
 | The files of adaptive sections that an instance sends CAT engines at once | 48 MiB, those of one section at least; a further section waits, and after 10 seconds its delivery is refused with 503 and `Retry-After` |
 | The module resolution files that an item created through the API names, together | 1 MiB |

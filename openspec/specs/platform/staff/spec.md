@@ -80,15 +80,15 @@ A row of an import SHALL name an examination of the organisation that is not clo
 - **THEN** the assessment platform refuses with 422, naming each of the rows and `examination`, and says of all three the same
 
 ### Requirement: Invitation links of an import
-An import SHALL answer, as comma-separated values, with each row whose staff member it gave an invitation link, the link in a sixth column `invitation_link`, disclosed in that response only, and when it expires in a seventh, `expires_at`. It SHALL give one to each staff member it creates and, when the request asks for new links, to each of the file who has not enrolled, in place of any link of theirs; any other link SHALL stay usable.
+An import SHALL answer, as comma-separated values, with each row whose staff member has not enrolled, the invitation link it gave them, disclosed in that response only, in a sixth column, `invitation_link`, and when the link of theirs that works expires in a seventh, `expires_at`. It SHALL give one to each staff member it creates and, when the request asks for new links, to each of the file who has not enrolled, in place of any link of theirs; any other link SHALL stay usable.
 
 #### Scenario: Links handed out before a second import
 - **WHEN** a file is imported again, with another room for a staff member whose invitation link awaits use
-- **THEN** the answer holds the first line alone, and the link handed out still sets a password
+- **THEN** the answer holds their rows with nothing in `invitation_link` and when the link handed out expires, and that link still sets a password
 
 #### Scenario: Answer that was lost
-- **WHEN** the answer to an import of 3 staff members is lost, one of them being enrolled already, and the administrator imports the file again and asks for new links
-- **THEN** the answer holds the 2 who have not enrolled, each with a link that sets a password, the links of the first answer are refused, and nobody is created
+- **WHEN** the answer to an import of 3 staff members is lost, one of them being enrolled already, and the administrator imports the file again, and then once more, asking for new links
+- **THEN** the second answer holds the 2 who have not enrolled, without a link, and the third gives each of them one that sets a password, the links of the first answer are refused, and nobody is created
 
 ### Requirement: Rows that differ from the staff member
 An import SHALL change no name, no role, and no deactivation, since an address given to someone else would else hand them a colleague's access: it SHALL refuse a row whose name or roles are not those of the staff member with its address, or of an earlier row with it, naming the column, and one whose address a deactivated staff member has, or one of another organisation, naming `email_address`. Of the latter, the log SHALL say who sent them and in how many rows, and name none.
