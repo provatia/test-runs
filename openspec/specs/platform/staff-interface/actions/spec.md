@@ -165,6 +165,10 @@ A change SHALL send only what the staff member changed, on the resource as the s
 - **WHEN** a staff member moves the start of an examination, whose title and start a colleague has changed since the screen was opened, and saves
 - **THEN** the interface shows the colleague's title, keeps the start entered, and says there that it was changed meanwhile, and not at any other field
 
+#### Scenario: Score from elsewhere changed by two people
+- **WHEN** a staff member enters 355 as the "Nilai SKD" of a candidate whose screen shows 350, a colleague has given 450 since it was opened, and the staff member saves
+- **THEN** the interface keeps the 355 and says there that it was changed to 450 meanwhile, and gives 355 once the staff member saves again
+
 #### Scenario: Role taken away meanwhile
 - **WHEN** an administrator changes the name of a staff member on a screen opened before a colleague took a role from them, and saves
 - **THEN** the interface says that the staff member was changed meanwhile, and shows the new name with the roles left by the colleague; once saved again, the staff member has the new name, and not the role
@@ -197,12 +201,12 @@ An admission or a release of several entries SHALL be of those its control count
 - **THEN** the question is still whether to close it, and its confirmation deletes nothing
 
 #### Scenario: Test changed by two authors
-- **WHEN** an author saves a change of a test of which a colleague has saved a version since
-- **THEN** both versions are kept, and the interface says that the author's is the later of two
+- **WHEN** an author saves a change of version 1 of a test of which a colleague has saved version 2
+- **THEN** both are kept, and the page of the test says that the author's is version 3, and leads to version 2
 
 #### Scenario: Change returned to after a colleague's
 - **WHEN** an author leaves the screen of version 1 of a test half changed, a colleague saves version 2, and the author returns and saves
-- **THEN** the screen says that the change began from version 1, and then that the author's version 3 is the later of two
+- **THEN** the screen says that the change began from version 1, and the page of the test then that the author's is version 3, and leads to version 2
 
 ### Requirement: Refusals are shown where they apply
 When the API refuses a request, the staff interface SHALL keep what the staff member entered and SHALL show each reason beside the field it names, or at the head of the form when it names none. The long forms of a question, a passage, a question set, and a test SHALL show the latter beside the button that saves. A problem of one field alone, such as a number that another candidate has, SHALL stand beside that field, which takes the focus.

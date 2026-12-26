@@ -18,7 +18,7 @@ use serde_json::Value;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
-use super::endpoints::{AdmittedEntry, marked, published_or_closed, with_attempts};
+use super::endpoints::{AdmittedEntry, load_awaiting_marks, published_or_closed, with_attempts};
 use super::ranks;
 use super::{NumberedAttempt, Results, Standing, TestResult, Values, read_named};
 use crate::access::Scope;
@@ -36,15 +36,16 @@ use crate::examinations::offered_test::described_scoring;
 use crate::examinations::rank::Rank;
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
 use crate::imports;
+use crate::kernel::ATTEMPTS_A_REQUEST;
 use crate::records::AuditRecord;
 use crate::results;
 use crate::state::ApiState;
 use crate::text::{starts_as_formula, time};
 use crate::turns::SharedTurn;
 
-/// The entries of a part: as many as one request for results names, where
-/// each has one attempt.
-const ENTRIES_A_PART: usize = 100;
+/// The entries of a part, whose results one request names where each has one
+/// attempt.
+const ENTRIES_A_PART: usize = ATTEMPTS_A_REQUEST;
 
 /// The entries whose attempts are held at once as the ranks are read. Chosen,
 /// not measured.
@@ -313,7 +314,7 @@ impl Ranking {
 
     /// Gives `attempt`, read since, the termination and the cancellation it
     /// had at the moment of the ranks.
-    fn restate(&self, attempt: &mut AdmittedAttempt) {
+    fn restore(&self, attempt: &mut AdmittedAttempt) {
         attempt.terminated = self.terminated.contains(&attempt.id);
         if attempt.cancelled() && !self.cancelled.contains(&attempt.id) {
             attempt.chosen = None;
@@ -360,7 +361,8 @@ impl Export {
             .iter()
             .flat_map(|entered| &entered.admitted)
             .collect();
-        let marked = marked(&mut transaction, &[&self.examination], &admitted).await?;
+        let awaiting_marks =
+            load_awaiting_marks(&mut transaction, &[&self.examination], &admitted).await?;
         let records: Vec<CandidateRecordId> = entries
             .iter()
             .map(|entered| entered.entry.candidate_record)
@@ -369,7 +371,7 @@ impl Export {
         transaction.commit().await?;
         if let Some(ranking) = &self.ranking {
             for attempt in entries.iter_mut().flat_map(|entered| &mut entered.admitted) {
-                ranking.restate(attempt);
+                ranking.restore(attempt);
             }
         }
         entries.sort_by(|a, b| a.record.reference.cmp(&b.record.reference));
@@ -393,7 +395,7 @@ impl Export {
         for result in read.values_mut() {
             result.leave_out_unsettled(&outcomes);
         }
-        results::restate(&mut read, &self.examination, &marked);
+        results::restate(&mut read, &self.examination, &awaiting_marks);
         Ok(Some(written(
             entries,
             (&held, &groups),

@@ -1,9 +1,10 @@
 //! The assignments of staff members to examinations, or to one room of one,
-//! which an administrator gives as a change of the staff member; and what they
-//! cover: in an examination one of whose entries has a room, an invigilator or
-//! a coordinator who is not an administrator acts on and reads only the
-//! entries their assignments cover (`specs/platform/assignments` "Operations
-//! within the assignments"). Every other request is bound by none.
+//! which an administrator gives as a change of the staff member, and the
+//! creation of an examination to who creates it; and what they cover: in an
+//! examination one of whose entries has a room, an invigilator or a
+//! coordinator who is not an administrator acts on and reads only the entries
+//! their assignments cover (`specs/platform/assignments` "Operations within
+//! the assignments"). Every other request is bound by none.
 
 use std::collections::HashSet;
 use std::str::FromStr;
@@ -184,6 +185,36 @@ pub(super) async fn insert_each(
     .bind(&rooms)
     .fetch_all(transaction)
     .await
+}
+
+/// Assigns `actor` to the whole of the examination `examination`, which
+/// `transaction` creates for them, and returns the staff member it assigned:
+/// none where assignments do not bind the actor, or where they hold
+/// [`MAX_ASSIGNMENTS`], since a change of theirs could not name one more
+/// (`specs/platform/assignments` "Assignment of who creates an examination").
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub(crate) async fn insert_for_creator(
+    transaction: &mut PgConnection,
+    actor: Actor,
+    examination: ExaminationId,
+) -> Result<Option<StaffMemberId>, sqlx::Error> {
+    let Some(creator) = bound_staff_member(transaction, actor).await? else {
+        return Ok(None);
+    };
+    let held: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM staff_assignments WHERE staff_member_id = $1")
+            .bind(creator)
+            .fetch_one(&mut *transaction)
+            .await?;
+    if usize::try_from(held).is_ok_and(|held| held < MAX_ASSIGNMENTS) {
+        insert_each(transaction, &[(creator, examination, None)]).await?;
+        Ok(Some(creator))
+    } else {
+        Ok(None)
+    }
 }
 
 /// Those of `staff_members`, of the organisation `transaction` acts for,

@@ -479,7 +479,7 @@ CI writes both reports of Provatia's own, and fails unless every fixture passed.
 
 `S-0`, which the Basic level requires, counts at the Advanced one, since a section document reaches a session through a reference, `S-9`. `P-7`, which the Advanced level requires, counts at none, since the fields of its metadata are elective, `M-1` to `M-10`.
 
-No fixture asks for what the information model leaves open: the direction of a slider whose `reverse` is true, "a hint to rendering systems" (5.134.6); the refusal of a file that an upload interaction does not name among "The expected set of mime-types" (5.165.1); and that a section draws its items at random, of which `select`, "The number of child elements to be selected" (5.129.1), says nothing.
+No fixture asks for what the information model leaves open: the direction of a slider whose `reverse` is true, "a hint to rendering systems" (5.134.6); the refusal of a file that an upload interaction does not name among "The expected set of mime-types" (5.165.1); and that a section draws its items at random, of which `select`, "The number of child elements to be selected" (5.129.1), says nothing. Nor for what the best practices guide leaves open: that a test whose draw a vendor's algorithm makes is refused, where "A delivery engine [...] should ignore the qti-selection entirely" (4.5.1, INT-132); and the words of the "clue to the student" that time counts (4.3).
 
 ## Coverage exclusions
 

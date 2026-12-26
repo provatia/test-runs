@@ -128,9 +128,12 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
         ("POST", "/v1/examinations/{examination}/room-change") => {
             Some(json!({ "from": "Lab 2", "to": "Lab 3" }))
         }
-        ("POST", "/v1/examinations/{examination}/entries/{entry}/move") => {
-            Some(json!({ "examination": "exm_01m9tjss3kekb9a7qh5bhk1t0n", "reason": "Taken ill" }))
-        }
+        ("POST", "/v1/examinations/{examination}/entries/{entry}/move") => Some(json!({
+            "examination": "exm_01m9tjss3kekb9a7qh5bhk1t0n",
+            "reason": "Taken ill",
+            "attempt": null,
+            "attempt_open": false,
+        })),
         (
             "POST",
             "/v1/examinations/{examination}/entries/{entry}/withdrawal"

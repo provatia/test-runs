@@ -8,10 +8,8 @@
 //! is one whose organisation is suspended in the kernel, which is no failure
 //! to report.
 
-use std::panic::AssertUnwindSafe;
 use std::time::Duration;
 
-use futures_util::FutureExt;
 use provatia_service::log;
 use provatia_service::transactions::unless_server_gone;
 use serde_json::json;
@@ -29,7 +27,7 @@ use crate::examinations::kernel_requests::{self, Asked};
 use crate::examinations::{changes, closing, deletion, publication};
 use crate::expiry;
 use crate::invigilation::interventions;
-use crate::kernel::{Kernel, Tenant, TenantError};
+use crate::kernel::{Kernel, Tenant, TenantError, with_cause};
 use crate::marking::settlements;
 use crate::metrics;
 use crate::queue::{self, Claim, Kind, PROCESSING_TIMEOUT};
@@ -218,26 +216,21 @@ fn record_failure(claim: &Claim, message: &str, cause: &str) {
     );
 }
 
-/// Carries out `work`, and returns why it failed, or `None` in place of a cause
-/// when the kernel refused it since the organisation is suspended. A panic is
-/// a failure, and so is work that has not ended by `ends_at`, so that it ends
-/// within the lease of its row, and no row keeps another from its processing
-/// for longer.
+/// Carries out `work` as [`with_cause`] does, for which work that has not
+/// ended by `ends_at` has failed too, so that it ends within the lease of its
+/// row, and no row keeps another from its processing for longer.
 async fn ended(
     work: impl Future<Output = Result<(), TenantError>>,
     ends_at: Instant,
 ) -> Result<(), Option<String>> {
-    match tokio::time::timeout_at(ends_at, AssertUnwindSafe(work).catch_unwind()).await {
-        Ok(Ok(Ok(()))) => Ok(()),
-        Ok(Ok(Err(error))) if error.is_suspension() => Err(None),
-        Ok(Ok(Err(error))) => Err(Some(log::chain(&error))),
-        // The panic has printed why.
-        Ok(Err(_)) => Err(Some("the processing ended in a panic".to_owned())),
-        Err(_) => Err(Some(format!(
-            "the processing did not end within {} s of the claim",
-            PROCESSING_TIMEOUT.as_secs()
-        ))),
-    }
+    tokio::time::timeout_at(ends_at, with_cause(work))
+        .await
+        .unwrap_or_else(|_| {
+            Err(Some(format!(
+                "the processing did not end within {} s of the claim",
+                PROCESSING_TIMEOUT.as_secs()
+            )))
+        })
 }
 
 /// Carries out what is due of the work `kind` of `tenant`.
@@ -268,7 +261,7 @@ async fn carry_out(tenant: &Tenant, kind: Kind) -> Result<(), TenantError> {
 
 #[cfg(test)]
 mod tests {
-    use std::future::{pending, poll_fn};
+    use std::future::pending;
 
     use super::*;
 
@@ -284,15 +277,5 @@ mod tests {
             cause.as_deref(),
             Some("the processing did not end within 50 s of the claim")
         );
-    }
-
-    #[tokio::test]
-    async fn work_that_panics_fails_as_any_other() {
-        let work = poll_fn(|_| panic!("a defect"));
-
-        let cause = ended(work, Instant::now() + PROCESSING_TIMEOUT).await;
-
-        let cause = cause.expect_err("the work panics");
-        assert_eq!(cause.as_deref(), Some("the processing ended in a panic"));
     }
 }

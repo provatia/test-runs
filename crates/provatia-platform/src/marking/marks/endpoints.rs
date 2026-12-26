@@ -1,37 +1,35 @@
 //! The marks of a response: recorded by the marker it is reserved to, which
-//! settles the response or leaves it to another marker, with what a mark's
-//! values may be, and read with their markers.
+//! settles the response or leaves it to another marker, and read with their
+//! markers.
 
-use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
+use std::collections::HashMap;
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use provatia_api::{InvalidField, Members, RequestError, json_pointer, member};
-use provatia_kernel_client::{
-    BaseType, Cardinality, Client, ContentDescription, ItemVersion, OutcomeDescription, QtiValue,
-    ScoredItem,
-};
+use provatia_api::{Members, Tagged, member};
+use provatia_kernel_client::Client;
 use serde::Serialize;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::{Mark, OutcomeValues};
+use super::Mark;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change_once};
 use crate::api::idempotency::{IdempotencyKey, Once, recorded};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::api::problem::{ApiError, KernelProblems};
 use crate::database::{organization_transaction, read_time};
 use crate::examinations;
-use crate::id::{ExaminationId, MarkId, OrganizationId, ResponseToMarkId};
+use crate::id::{ExaminationId, MarkId, ResponseToMarkId};
 use crate::marking::corrections::{self, CorrectionView};
-use crate::marking::settlements;
+use crate::marking::outcome_values::{checked_values, described_item, numbers, within_ranges};
+use crate::marking::settlements::{self, Given};
+use crate::marking::taking::not_reserved;
 use crate::marking::{self, HeldResponse, MAX_COMMENT_CHARACTERS, ResponseState};
 use crate::records::AuditRecord;
 use crate::state::ApiState;
@@ -66,163 +64,6 @@ impl RecordMark {
     }
 }
 
-/// Whether a marker can give `outcome` a value: a single `float` or
-/// `integer`.
-pub(crate) fn is_markable(outcome: &OutcomeDescription) -> bool {
-    outcome.cardinality == Cardinality::Single
-        && matches!(outcome.base_type, Some(BaseType::Float | BaseType::Integer))
-}
-
-/// The outcome `identifier` of `described`, when a marker can give it a
-/// value.
-pub(crate) fn markable<'d>(
-    described: &'d ContentDescription,
-    identifier: &str,
-) -> Option<&'d OutcomeDescription> {
-    let outcome = described.outcome(identifier);
-    outcome.filter(|outcome| is_markable(outcome))
-}
-
-/// The item of `held`, of `organization`, as the kernel's result holds it now,
-/// and the description of the version whose range its scores keep to
-/// ([`version_of_scores`]). The result names the version of a rescoring only
-/// once that has reached the attempt, so the delivery is asked.
-pub(crate) async fn described_item(
-    state: &ApiState,
-    client: &Client,
-    organization: OrganizationId,
-    held: &HeldResponse,
-) -> Result<(ScoredItem, Arc<ContentDescription>), ApiError> {
-    let failed = |error| kernel::failure(&error);
-    let (delivery, item) = marking::scored_item(client, held).await.map_err(failed)?;
-    let delivery = client.get_delivery(&delivery).await.map_err(failed)?;
-    let version = version_of_scores(&item, &delivery.replacements);
-    let described = state
-        .descriptions
-        .of_item(client, organization, (&item.item, version))
-        .await
-        .map_err(failed)?;
-    Ok((item, described))
-}
-
-/// The version of `item`, of a delivery whose rescorings put `replacements` in
-/// place, that scores of it keep to the range of: the replacement, since a
-/// score outside its range would have the rescoring leave the item out, or
-/// the version that scores the item, where there is none or it was left out.
-fn version_of_scores(item: &ScoredItem, replacements: &[ItemVersion]) -> u32 {
-    replacements
-        .iter()
-        .find(|replacement| replacement.item == item.item)
-        .map(|replacement| replacement.version)
-        .filter(|version| item.left_out.is_none_or(|by| by.version != *version))
-        .unwrap_or(item.scored_version)
-}
-
-/// The value given for each outcome of `held`, as a QTI value of the type
-/// `described` declares, or each value that is missing, not of its
-/// outcome's type, outside its range, or of no outcome to mark.
-fn checked_values(
-    held: &HeldResponse,
-    described: &ContentDescription,
-    values: &Map<String, Value>,
-) -> Result<OutcomeValues, ApiError> {
-    let mut checked = BTreeMap::new();
-    let mut invalid = Vec::new();
-    let field = |identifier: &str| json_pointer(&["values", identifier]);
-    for identifier in &held.outcomes {
-        let Some(outcome) = markable(described, identifier) else {
-            return Err(ApiError::internal(
-                "an outcome to mark is not a single float or integer",
-                [("outcome", json!(identifier)), ("response", json!(held.id))],
-            ));
-        };
-        let Some(given) = values.get(identifier) else {
-            invalid.push(InvalidField::new(field(identifier), "is required"));
-            continue;
-        };
-        match outcome_value(outcome, outcome.minimum, given) {
-            Ok(value) => {
-                checked.insert(identifier.clone(), value);
-            }
-            Err(detail) => invalid.push(InvalidField::new(field(identifier), detail)),
-        }
-    }
-    for given in values.keys() {
-        if !held.outcomes.contains(given) {
-            invalid.push(InvalidField::new(field(given), "is no outcome to mark"));
-        }
-    }
-    if invalid.is_empty() {
-        Ok(checked)
-    } else {
-        Err(RequestError::Invalid(invalid).into())
-    }
-}
-
-/// `given` as a value of `outcome`, a single float or integer, from `minimum`
-/// to its greatest, each where there is one.
-pub(crate) fn outcome_value(
-    outcome: &OutcomeDescription,
-    minimum: Option<f64>,
-    given: &Value,
-) -> Result<QtiValue, String> {
-    let (value, number) = if outcome.base_type == Some(BaseType::Integer) {
-        let integer = given
-            .as_i64()
-            .ok_or_else(|| "must be a whole number".to_owned())?;
-        let number = given.as_f64().expect("a whole number is a number");
-        (json!({ "base": { "integer": integer } }), number)
-    } else {
-        let number = given
-            .as_f64()
-            .ok_or_else(|| "must be a number".to_owned())?;
-        (json!({ "base": { "float": number } }), number)
-    };
-    if is_within(number, minimum, outcome.maximum) {
-        return Ok(QtiValue(value));
-    }
-    Err(match (minimum, outcome.maximum) {
-        (Some(minimum), Some(maximum)) => format!("must be from {minimum} to {maximum}"),
-        (Some(minimum), None) => format!("must be at least {minimum}"),
-        (None, Some(maximum)) => format!("must be at most {maximum}"),
-        (None, None) => unreachable!("a value with no bound is within its range"),
-    })
-}
-
-/// Whether `number` lies from `minimum` to `maximum`, each where there is one.
-fn is_within(number: f64, minimum: Option<f64>, maximum: Option<f64>) -> bool {
-    minimum.is_none_or(|minimum| number >= minimum)
-        && maximum.is_none_or(|maximum| number <= maximum)
-}
-
-/// Whether each of `scores` lies within the range that `described` declares of
-/// its outcome.
-fn within_ranges(described: &ContentDescription, scores: &OutcomeValues) -> bool {
-    scores.iter().all(|(outcome, score)| {
-        let declared = markable(described, outcome).zip(score.number());
-        declared
-            .is_some_and(|(outcome, number)| is_within(number, outcome.minimum, outcome.maximum))
-    })
-}
-
-/// The number `values` gives each outcome, as a request gives it.
-pub(crate) fn numbers(values: &OutcomeValues) -> Map<String, Value> {
-    values
-        .iter()
-        .map(|(outcome, value)| (outcome.clone(), number(value)))
-        .collect()
-}
-
-/// The number `value`, a single float or integer, holds, as a request gives
-/// it.
-pub(crate) fn number(value: &QtiValue) -> Value {
-    let base = &value.0["base"];
-    base.get("integer")
-        .or_else(|| base.get("float"))
-        .cloned()
-        .unwrap_or_default()
-}
-
 /// A mark recorded.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct RecordedMark {
@@ -230,17 +71,9 @@ pub(crate) struct RecordedMark {
     id: MarkId,
     /// The response it marks.
     response: ResponseToMarkId,
-    /// Whether the response's marks give it its scores; one whose marks do not
-    /// awaits another marker.
-    settled: bool,
-}
-
-/// The refusal of a marker's request on a response not reserved to them.
-pub(crate) fn not_reserved(response: ResponseToMarkId) -> ApiError {
-    ApiError::new(
-        Code::ResponseNotReserved,
-        format!("the response {response} is not reserved to the marker"),
-    )
+    /// Where the response stands with it: `settling` or `settled` when its
+    /// marks give it its scores, and otherwise what it awaits.
+    state: ResponseState,
 }
 
 #[utoipa::path(
@@ -294,7 +127,8 @@ pub(crate) async fn record(
     let recorded = RecordedMark {
         id: mark,
         response,
-        settled: held.is_none_or(|held| !held.awaits_mark()),
+        // One erased since awaits nothing.
+        state: held.map_or(ResponseState::Settled, |held| held.state),
     };
     Ok((StatusCode::CREATED, Json(recorded)))
 }
@@ -344,11 +178,11 @@ async fn give(
             let mark = Mark {
                 id: MarkId::generate(),
                 response,
-                marker,
+                marked_by: marker,
                 values,
                 comment: request.comment.clone(),
                 comment_shown: held.comment_shown,
-                recorded_at: read_time(&mut *transaction).await?,
+                marked_at: read_time(&mut *transaction).await?,
                 refusal: None,
             };
             super::insert(transaction, organization, &mark).await?;
@@ -377,7 +211,7 @@ struct MarkView {
     id: MarkId,
     /// Who gave it: the identifier of a staff member or of a platform
     /// credential.
-    marker: String,
+    marked_by: String,
     /// The value of each outcome, by its identifier.
     #[schema(value_type = BTreeMap<String, f64>)]
     values: Map<String, Value>,
@@ -387,7 +221,7 @@ struct MarkView {
     comment: Option<String>,
     /// When.
     #[serde(with = "time::serde::rfc3339")]
-    recorded_at: OffsetDateTime,
+    marked_at: OffsetDateTime,
     /// Why the mark counts no more, and the response awaited another, where
     /// its scores lie outside the range that a rescoring has given an outcome
     /// meanwhile.
@@ -400,10 +234,10 @@ impl From<Mark> for MarkView {
     fn from(mark: Mark) -> Self {
         Self {
             id: mark.id,
-            marker: mark.marker.to_string(),
+            marked_by: mark.marked_by.to_string(),
             values: numbers(&mark.values),
             comment: mark.comment,
-            recorded_at: mark.recorded_at,
+            marked_at: mark.marked_at,
             refused: mark.refusal,
         }
     }
@@ -472,7 +306,9 @@ impl MarksOfResponse {
                    correction of the scores they gave.",
     params(("response" = ResponseToMarkId, Path, description = "The response, which the result of its attempt names")),
     responses(
-        (status = 200, description = "The marks and the corrections", body = MarksOfResponse),
+        (status = 200, description = "The marks and the corrections", body = MarksOfResponse, headers(
+            ("ETag" = String, description = "The entity tag of what a correction of a score is made on"),
+        )),
     ),
     security(("staff_session" = ["marks:read"]), ("platform_credential" = ["marks:read"])),
 )]
@@ -480,7 +316,7 @@ pub(crate) async fn list(
     State(pool): State<PgPool>,
     authenticated: Authenticated,
     PathId(response): PathId<ResponseToMarkId>,
-) -> Result<Json<MarksOfResponse>, ApiError> {
+) -> Result<Tagged<MarksOfResponse>, ApiError> {
     let organization = authenticated.organization();
     let (mut transaction, _) =
         authorized(&pool, organization, authenticated.actor(), Scope::MarksRead).await?;
@@ -491,6 +327,7 @@ pub(crate) async fn list(
         .await?
         .remove(&response)
         .expect("the marks of each response named are read");
+    let counted = Given::load(&mut transaction, response).await?;
     transaction.commit().await?;
-    Ok(Json(given))
+    Ok(Tagged::new(counted.entity_tag(), given))
 }

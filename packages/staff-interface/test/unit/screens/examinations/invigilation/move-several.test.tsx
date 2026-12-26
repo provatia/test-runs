@@ -68,25 +68,23 @@ interface Asked {
 
 /**
  * Shows the move of those of "Lab 2" whose test is open, as the platform
- * answers it: `waiting` wait for admission, `since` says how an entry stands
- * when it is moved, `leftOut` what the test there does not take, and `move`
- * answers the request to move a candidate.
+ * answers it: `waiting` wait for admission, `leftOut` says what the test there
+ * does not take, and `move` answers the request to move a candidate.
  */
 function showMoves({
   paused = [ANI, BUDI],
   waiting = [],
-  since = {},
   leftOut = [],
   move = (name) => ({
     added: absentEntry(name, {
       id: `ent_new_${name}`,
       access_code: `AAAABBBB${name.slice(0, 3).toUpperCase()}2`,
     }),
+    left_out: leftOut.map((left) => ({ ...left, entries: 1 })),
   }),
 }: {
   readonly paused?: readonly ObservedEntry[];
   readonly waiting?: readonly ObservedEntry[];
-  readonly since?: Readonly<Record<string, Partial<ObservedEntry>>>;
   readonly leftOut?: AddedEntries["left_out"];
   readonly move?: (name: string, sent: number) => unknown;
 } = {}): {
@@ -118,10 +116,6 @@ function showMoves({
     const { searchParams, pathname } = new URL(path, window.location.href);
     if (pathname.endsWith("/exm_1/observation")) {
       return { data: standing[searchParams.get("standing") ?? ""] ?? [] };
-    }
-    if (pathname.endsWith("/observation")) {
-      const held = [ANI, BUDI, CITRA].find((entry) => path.includes(entry.id));
-      return { ...held, ...since[name] };
     }
     if (pathname.startsWith("/v1/tests/")) {
       return { timed_units: [{ identifier: "P1", title: "Mathematics" }] };
@@ -183,16 +177,24 @@ test("those paused in a room are chosen, and moved to the make-up examination at
     .poll(() => headingOf(host))
     .toBe(WORDS.movedCount(2, MAKE_UP.title));
   expect(asked.map(({ path, body }) => [path, body])).toEqual(
-    [ANI, BUDI].map(({ id }) => [
+    [ANI, BUDI].map(({ id, attempt }) => [
       `/v1/examinations/exm_1/entries/${id}/move`,
-      { examination: MAKE_UP.id, reason: REASON },
+      {
+        examination: MAKE_UP.id,
+        reason: REASON,
+        attempt: attempt?.id,
+        attempt_open: true,
+      },
     ]),
   );
   expect(host.textContent).toContain(WORDS.formerCodes);
   expect(host.querySelectorAll(".staff-slips li")).toHaveLength(2);
 });
 
-/** platform/staff-interface/examinations#Time that the other test does not limit */
+/**
+ * platform/staff-interface/examinations#Time that the other test does not limit
+ * platform/staff-interface/examinations#Named again once they are moved
+ */
 test("what the test there does not take is named first, and nobody goes until the next press", async () => {
   const { host, asked, paths } = showMoves({
     leftOut: [{ field: "/additional_seconds/P1", entries: 2 }],
@@ -214,23 +216,26 @@ test("what the test there does not take is named first, and nobody goes until th
     .poll(() => headingOf(host))
     .toBe(WORDS.movedCount(2, MAKE_UP.title));
   expect(asked).toHaveLength(2);
+  await expect
+    .poll(() => host.querySelector("[role=status]")?.textContent)
+    .toBe(`${title(MAKE_UP.title)}${time("Mathematics")}`);
   const { pathname } = new URL(`/v1/examinations/${MAKE_UP.id}/entries`, "x:/");
   expect(paths().filter((path) => path === pathname)).toHaveLength(1);
 });
 
 /** platform/staff-interface/examinations#One who ended the test before the move */
 test("whoever has ended the test meanwhile is not moved, and is named", async () => {
-  const { host, asked } = showMoves({
-    since: { Budi: { state: "completed" } },
+  const { host } = showMoves({
+    move: (name) =>
+      name === "Budi"
+        ? refused(409, "attempt_changed")
+        : { added: absentEntry(name), left_out: [] },
   });
   await chooseMakeUp(host);
   press(await shownButton(host, moving(2)));
   await expect
     .poll(() => headingOf(host))
     .toBe(WORDS.moved("Ani", MAKE_UP.title));
-  expect(asked.map(({ path }) => path)).toEqual([
-    "/v1/examinations/exm_1/entries/ent_Ani/move",
-  ]);
   expect(host.textContent).toContain(`Budi: ${WORDS.hasEnded}`);
 });
 
@@ -240,7 +245,10 @@ test("one who is not moved for a cause of their own does not keep the others", a
     move: (name) =>
       name === "Ani"
         ? refused(409, "entry_exists")
-        : { added: absentEntry(name, { access_code: "AAAABBBBCCC2" }) },
+        : {
+            added: absentEntry(name, { access_code: "AAAABBBBCCC2" }),
+            left_out: [],
+          },
   });
   await chooseMakeUp(host);
   press(buttonOf(host, WORDS.chooseAll(3)));
@@ -261,7 +269,7 @@ test("a press after an answer was lost moves the rest, and nobody twice", async 
       }
       // A code is disclosed once for an idempotency key.
       const code = sent === 3 ? {} : { access_code: "AAAABBBBCCC2" };
-      return { added: absentEntry(name, code) };
+      return { added: absentEntry(name, code), left_out: [] };
     },
   });
   await chooseMakeUp(host);
@@ -298,7 +306,10 @@ test("whoever was left out before an answer was lost is named at once, and not c
       }
       return name === "Ani"
         ? refused(409, "entry_exists")
-        : { added: absentEntry(name, { access_code: "AAAABBBBCCC2" }) };
+        : {
+            added: absentEntry(name, { access_code: "AAAABBBBCCC2" }),
+            left_out: [],
+          };
     },
   });
   await chooseMakeUp(host);

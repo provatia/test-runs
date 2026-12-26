@@ -123,6 +123,9 @@ async fn the_first_examination_to_be_deleted_is_told_with_its_day_and_how_many_f
     closed(&instance, "Planets 2025", 400).await;
     closed(&instance, "Planets 2024", 800).await;
     closed(&instance, "Planets 2025, resit", 370).await;
+    // Deleted 1 day, less the time this test takes, after the first, and 2.
+    closed(&instance, "Planets 2025, third", 357).await;
+    closed(&instance, "Planets 2025, fourth", 356).await;
     closed(&instance, "Planets 2026", 1).await;
 
     let given = retain(&instance, &administrator, Some(365)).await;
@@ -135,7 +138,7 @@ async fn the_first_examination_to_be_deleted_is_told_with_its_day_and_how_many_f
     );
     assert_eq!(
         (&next["title"], &next["count"]),
-        (&json!("Planets 2024"), &json!(3))
+        (&json!("Planets 2024"), &json!(4))
     );
 
     // Lengthened, the first goes alone, after its days.

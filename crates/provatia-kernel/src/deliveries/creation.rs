@@ -20,7 +20,7 @@ use super::{
 };
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiError, Code, ContentTurnProblems, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
 use crate::cat_engines::sections::{CreatedSection, Creation, EngineCredentials};
 use crate::cat_engines::{self, CatEngines, CredentialKeys, Credentials};
 use crate::content::cache::ContentCache;
@@ -225,7 +225,7 @@ impl CreateDelivery {
         (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Members of the body or the idempotency key are invalid, `ends_at` is not in the future, the test version does not exist, it uses a feature the kernel does not deliver, a CAT engine or token endpoint is at an address the kernel does not call, or the item pool an engine reports differs from its section's: `invalid_request`, `idempotency_key_reused`, `content_not_deliverable`, `cat_engine_refused`, `item_pool_mismatch`", body = Problem, content_type = "application/problem+json"),
         (status = 502, description = "A CAT engine or its token endpoint could not be reached, or did not create or report a section: `cat_engine_failed`", body = Problem, content_type = "application/problem+json"),
-        ContentTurnProblems,
+        ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:write"])),
 )]

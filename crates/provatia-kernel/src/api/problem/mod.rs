@@ -24,8 +24,8 @@ use serde_json::{Value, json};
 use utoipa::ToSchema;
 
 pub(crate) use self::responses::{
-    ApiCredentialProblems, BreakProblems, CandidateSessionTokenProblems, ContentTurnProblems,
-    InternalErrorProblem, OperatorCredentialProblems,
+    ApiCredentialProblems, BreakProblems, CandidateSessionTokenProblems, InternalErrorProblem,
+    OperatorCredentialProblems,
 };
 use crate::id::{ContentId, DeliveryId, TestId};
 use crate::storage::NamingLate;
@@ -107,14 +107,6 @@ impl ApiError {
     #[must_use]
     pub(crate) fn with_position(mut self, position: String) -> Self {
         self.problem.position = Some(position);
-        self
-    }
-
-    /// The problem answered with the header `Accept-Patch`, which names
-    /// `media_type`, the patch format the endpoint takes.
-    #[must_use]
-    fn with_accept_patch(mut self, media_type: &'static str) -> Self {
-        self.header = Some(ProblemHeader::AcceptPatch(media_type));
         self
     }
 
@@ -264,6 +256,14 @@ impl ApiError {
     /// after the other.
     pub(crate) fn is_service_failure(&self) -> bool {
         self.service_failed
+    }
+
+    /// The problem answered with the header `Accept-Patch`, which names
+    /// `media_type`, the patch format the endpoint takes.
+    #[must_use]
+    fn with_accept_patch(mut self, media_type: &'static str) -> Self {
+        self.header = Some(ProblemHeader::AcceptPatch(media_type));
+        self
     }
 }
 

@@ -13,3 +13,14 @@ test.each([
     secretFindings({ path: "a.rs", text }).map(({ place }) => place),
   ).toEqual(places);
 });
+
+test.each([
+  ["#[derive(Debug)]", "pub struct Password(String);", ["a.rs:2"]],
+  ["#[derive(Clone)]", "pub struct Password(String);", []],
+  ["#[derive(Debug)]", "struct IdempotencyKey(Option<String>);", []],
+])("a type with %s that is %s is found at %j", (derive, type, places) => {
+  const text = `${derive}\n${type}\n`;
+  expect(
+    secretFindings({ path: "a.rs", text }).map(({ place }) => place),
+  ).toEqual(places);
+});

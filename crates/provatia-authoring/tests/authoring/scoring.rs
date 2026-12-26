@@ -217,6 +217,7 @@ fn statements_are_scored_together_or_each() {
 /// platform/questions#Number as Indonesian writes it
 /// platform/questions#Whole number of thousands of millions
 /// platform/questions#Typed text
+/// platform/questions#Whole number beside one with decimals
 #[test]
 fn a_typed_answer_is_scored_by_its_letters_or_its_value() {
     let typed = |accepted, cost: &str| {
@@ -269,6 +270,22 @@ fn a_typed_answer_is_scored_by_its_letters_or_its_value() {
             (text("1.384.740"), 0.0),
             (text("1,384,740"), 0.0),
             (text("13.84,74"), 0.0),
+        ],
+    );
+    assert_scores(
+        &typed(numbers(&["3000000", "1384", "2.5"]), "0"),
+        &[
+            (text("3000000"), 2.0),
+            (text("3.000.000"), 2.0),
+            (text("3,000,000.00"), 2.0),
+            (text("3 000 000"), 2.0),
+            (text("1 384"), 2.0),
+            (text("1.384,0"), 2.0),
+            (text("1.384"), 0.0),
+            (text("1,384"), 0.0),
+            (text("3.000000"), 0.0),
+            (text("3.000,000"), 0.0),
+            (text("30.00.000"), 0.0),
         ],
     );
     let whole = |number| VariableValue::Single(Single::Integer(number));

@@ -73,7 +73,7 @@ pub(crate) async fn lock_for_rescoring(
     let locked: Option<LockedDelivery> = sqlx::query_as(concat!(
         "SELECT ",
         delivery_columns!(),
-        ", rescoring_job FROM deliveries WHERE delivery_id = $1 AND removal IS NULL FOR UPDATE"
+        ", rescoring_job FROM deliveries WHERE delivery_id = $1 AND removal_job IS NULL FOR UPDATE"
     ))
     .bind(id.uuid())
     .fetch_optional(&mut **transaction)
@@ -227,7 +227,7 @@ pub(crate) async fn load_by_rescoring(
 ) -> Result<Option<RunningRescoring>, sqlx::Error> {
     let running: Option<(Uuid, i32, Option<Uuid>)> = sqlx::query_as(
         "SELECT delivery_id, latest_rescoring, rescoring_visited FROM deliveries
-         WHERE rescoring_job = $1 AND removal IS NULL FOR SHARE",
+         WHERE rescoring_job = $1 AND removal_job IS NULL FOR SHARE",
     )
     .bind(job)
     .fetch_optional(&mut **transaction)
@@ -255,7 +255,7 @@ pub(crate) async fn end_rescoring(
     let ended: Option<(Uuid, i32, i32)> = sqlx::query_as(
         "WITH running AS (
              SELECT delivery_id, attempts_skipped FROM deliveries
-             WHERE rescoring_job = $1 AND removal IS NULL FOR UPDATE
+             WHERE rescoring_job = $1 AND removal_job IS NULL FOR UPDATE
          )
          UPDATE deliveries delivery
          SET rescoring_job = NULL, attempts_rescored = NULL, attempts_skipped = NULL,

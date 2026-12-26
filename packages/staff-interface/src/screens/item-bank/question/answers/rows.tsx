@@ -10,6 +10,7 @@ import {
   OrderedList,
   RadioGroup,
   TextField,
+  withMoved,
 } from "../../../../components/index.ts";
 import { Details } from "../../../../forms/form.tsx";
 import { useStrings } from "../../../../locales/localization.tsx";
@@ -27,7 +28,6 @@ import {
   pointsForIn,
   pointsOf,
   takesAway,
-  withMoved,
 } from "./asked.ts";
 import { choosesNoMoreThanRight, isStated } from "./choose.ts";
 import type { RowsProps } from "./props.ts";

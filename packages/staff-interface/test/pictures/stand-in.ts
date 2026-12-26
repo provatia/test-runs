@@ -1069,8 +1069,8 @@ const MARKS: MarksOfResponse = {
   marks: [
     {
       id: identifier("mrk", 1),
-      marker: ADMINISTRATOR.id,
-      recorded_at: "2027-01-09T02:00:00Z",
+      marked_by: ADMINISTRATOR.id,
+      marked_at: "2027-01-09T02:00:00Z",
       values: { SCORE: 3 },
       comment: "It names scattering, and not its cause.",
     },

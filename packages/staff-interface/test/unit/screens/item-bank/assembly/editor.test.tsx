@@ -7,6 +7,7 @@ import { ReadsOfScreen } from "../../../../../src/api/reads.tsx";
 import "../../../../../src/components/components.css";
 import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as ITEM_BANK } from "../../../../../src/locales/item-bank/english.ts";
+import { ENGLISH as TEXT_EDITOR } from "../../../../../src/locales/text-editor/english.ts";
 import {
   changed,
   type Draft,
@@ -18,6 +19,7 @@ import {
 import { AssemblyEditor } from "../../../../../src/screens/item-bank/assembly/editor.tsx";
 import { NewAssembly } from "../../../../../src/screens/item-bank/assembly/screens.tsx";
 import "../../../../../src/screens/item-bank/item-bank.css";
+import { mathmlOf } from "../../../../../src/screens/item-bank/question/formula/convert.ts";
 import type { Contents } from "../../../../../src/screens/item-bank/listed.ts";
 import "../../../../../src/staff.css";
 import { Toasts } from "../../../../../src/toast.tsx";
@@ -544,6 +546,31 @@ test("a rule that the form does not ask is said and kept", async () => {
   });
 });
 
+/** platform/staff-interface/questions#Instructions with a formula that cannot be read */
+test("a test is not sent while the instructions of its section hold a formula that cannot be read, which its row opens on", async () => {
+  const { assembly: words } = ITEM_BANK;
+  const draft = draftOf(1);
+  const { host, sent } = showEditor(
+    {
+      ...draft,
+      sections: draft.sections.map((section) => ({
+        ...section,
+        instructions: `<p>${mathmlOf(String.raw`\unknown`)}</p>`,
+      })),
+    },
+    [],
+  );
+  buttonOf(host, words.submitNew).click();
+  await expect
+    .poll(() => document.activeElement?.textContent)
+    .toContain(words.rules.instructions);
+  expect(document.activeElement?.closest("details")?.open).toBe(true);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(TEXT_EDITOR.unreadFormula);
+  expect(sent()).toBeUndefined();
+});
+
 /** platform/staff-interface/tests#Refusal behind a closed row */
 test("each refused time and text of instructions opens its row, and the first takes the focus", async () => {
   const { assembly: words } = ITEM_BANK;
@@ -757,9 +784,7 @@ test("a test whose saving was not answered is changed once it is known to be sto
   )?.control;
   await userEvent.fill(field as HTMLInputElement, "Mars and its moons");
   buttonOf(host, submitNew).click();
-  await expect
-    .poll(() => window.location.pathname)
-    .toBe("/item-bank/tst_1/versions/2");
+  await expect.poll(() => window.location.pathname).toBe("/item-bank/tst_1");
   expect(host.textContent).toContain(ITEM_BANK.assembly.saved);
   expect(sent).toEqual(["/v1/tests", "/v1/tests", "/v1/tests/tst_1/versions"]);
 });

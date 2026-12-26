@@ -1,15 +1,8 @@
-/** The scripts written from right to left that a living language uses. */
-const RIGHT_TO_LEFT = new Set([
-  "Adlm",
-  "Arab",
-  "Aran",
-  "Hebr",
-  "Mand",
-  "Nkoo",
-  "Rohg",
-  "Syrc",
-  "Thaa",
-]);
+/**
+ * The scripts written from right to left that a living language uses, and
+ * Western Punjabi, of which WebKit on a Mac knows no script.
+ */
+const RIGHT_TO_LEFT = /^(Adlm|Ara[bn]|Hebr|Mand|Nkoo|Rohg|Syrc|Thaa|pnb)$/;
 
 /**
  * The direction in which `language`, a BCP 47 language tag, is written: that
@@ -19,8 +12,8 @@ const RIGHT_TO_LEFT = new Set([
  */
 export function directionOf(language: string): "ltr" | "rtl" {
   try {
-    const { script = "" } = new Intl.Locale(language).maximize();
-    return RIGHT_TO_LEFT.has(script) ? "rtl" : "ltr";
+    const locale = new Intl.Locale(language).maximize();
+    return RIGHT_TO_LEFT.test(locale.script ?? locale.language) ? "rtl" : "ltr";
   } catch {
     return "ltr";
   }

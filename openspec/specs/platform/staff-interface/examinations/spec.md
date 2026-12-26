@@ -276,6 +276,17 @@ The settings of an examination SHALL name each score a rank compares, and the ou
 - **WHEN** an author assembles a test of the sections "Reading" and "Listening" without scores for candidates, and it is offered
 - **THEN** the settings offer "Reading" and "Listening" to rank by, and no identifier such as `S1`
 
+### Requirement: Rank that is full
+Where the rank of an examination compares as many scores as it may, or every score of the test, its settings SHALL say so beside the button that adds one, and a screen reader SHALL say it as the last is added. The button SHALL keep the focus and SHALL add nothing more.
+
+#### Scenario: Fifth score of a rank
+- **WHEN** an invigilator adds a fifth score to a rank, of a test that declares six
+- **THEN** "Rank by 5 scores at most." stands beside the button, which has the focus, and no score is offered
+
+#### Scenario: Every score of the test in the rank
+- **WHEN** an invigilator adds both scores of a test that declares two to a rank
+- **THEN** "Every score of the test is in the rank." stands beside the button, which has the focus
+
 ### Requirement: Quit password in the staff interface
 The invigilation screen of an examination taken in Safe Exam Browser, and its settings beside the configuration, SHALL show the quit password (`specs/platform/safe-exam-browser` "Reading the quit password") to a staff member whose roles give `invigilation:write`, once they ask for it, and SHALL say before that that the audit trail names who reads it. It SHALL be shown as the browser takes it, and SHALL be hidden again at a press.
 
@@ -484,11 +495,18 @@ The time of their own on the screen of a candidate SHALL be taken for the test a
 - **THEN** "Moons: 7:30" is shown, and there is no field for it
 
 ### Requirement: Rooms of an examination
-Until the close, the page of an examination SHALL lead whoever may change it to its rooms: those of its entries, those with hours of their own, and those staff are assigned to, in the order they open, each with the number of its candidates, its hours, and, for an administrator, who watches over it. A room with candidates that nobody watches over SHALL stand out, and so SHALL how many candidates have no room where others have one.
+Until the close, the page of an examination SHALL lead whoever may change it to its rooms: those of its entries, those with hours of their own, and those staff are assigned to, in the order they open, each with the number of its candidates and its hours. How many candidates have no room SHALL stand out where others have one.
 
 #### Scenario: Rooms of two sessions
 - **WHEN** an administrator opens the rooms of an examination of 340 candidates, where "Bandung 2" has 158 of them, the hours 13:00 to 13:30, and nobody assigned, and "Bandung 1" 180, the hours 08:00 to 08:30, and "Ani"
-- **THEN** "Bandung 1" stands first with 180, 08:00 – 08:30, and "Ani", and "Bandung 2" after it with 158, 13:00 – 13:30, and that it has no invigilator yet, and 2 candidates are said to have no room yet
+- **THEN** "Bandung 1" stands first with 180, 08:00 – 08:30, and "Ani", and "Bandung 2" after it with 158, 13:00 – 13:30, and that it has no invigilator of its own yet, and 2 candidates are said to have no room yet
+
+### Requirement: Staff of the rooms of an examination
+To an administrator, each room of an examination SHALL show who is assigned to the room itself, and a room with candidates that nobody is assigned to itself SHALL stand out. Whoever is assigned to the whole examination SHALL be named once, above the rooms.
+
+#### Scenario: Rooms of who created the examination
+- **WHEN** an administrator opens the rooms "Bandung 1", to which "Ani" is assigned, and "Bandung 2" of an examination that the coordinator "Citra" created
+- **THEN** "Citra" is named once, as assigned to the whole examination, and "Bandung 2" still stands out as without an invigilator of its own
 
 ### Requirement: Page of a room
 The page of a room SHALL change its hours, saying when the last of its candidates finishes by the time of the test, and, for an administrator, who is assigned to it, leaving their other assignments as they are. Once it has changed the hours of a room with candidates in a published examination, it SHALL say what the slips printed before say, and lead to printing that room's again.
@@ -580,6 +598,13 @@ The screen of an entry neither waiting nor withdrawn, of a published examination
 - **WHEN** an invigilator opens the screen of a candidate taken ill during their attempt and chooses to move them
 - **THEN** the move opens without the confirmation of an ending, and once confirmed the candidate has an entry in the make-up examination and their attempt is completed, not terminated
 
+### Requirement: Move of a candidate who has begun or ended the test since
+The screen that moves a candidate SHALL say whether they have the test open, have ended it, or have not begun it, and what becomes of their attempt. Where they have begun or ended it since the screen was read, a press SHALL move nobody: the screen SHALL say so, and where they stand now, and SHALL move them at the next press.
+
+#### Scenario: One who ended the test before the press
+- **WHEN** an invigilator opens the move of a candidate who is writing, the candidate ends the test, and the invigilator presses the button
+- **THEN** the candidate is not moved, the screen says that they have ended the test and that its result leaves the examination with them, and keeps the reason, and the next press moves them
+
 ### Requirement: Several candidates moved at once
 From the invigilation of a room, or of every room, a staff member whose roles give `examinations:write` SHALL be able to move those whose attempt is open to another examination at once, as when the ministry held the TKA of 27 October 2026 again after a fault (circular 22/2026). The page SHALL tick those paused, say where each stands and what time is left, say that each attempt ends with its saved answers and is not taken up again, and name on its button how many go where, and when.
 
@@ -592,11 +617,15 @@ From the invigilation of a room, or of every room, a staff member whose roles gi
 - **THEN** the page says that 1 candidate with a test open is to be admitted first
 
 ### Requirement: What the other test does not take told first
-Before candidates are moved to another examination, or entered there as the absent of one are, the staff interface SHALL name, as the test they leave does, each additional time, value of a context variable, and score from elsewhere of theirs that the test there does not take, with how many of those chosen it is of, and SHALL let them go only at a press after that. Where the test there takes everything, it SHALL ask nothing.
+Before candidates are moved to another examination, or entered there as the absent of one are, the staff interface SHALL name, as the test they leave does, each additional time, value of a context variable, and score from elsewhere of theirs that the test there does not take, with how many of those chosen it is of, and SHALL let them go only at a press after that. Where the test there takes everything, it SHALL ask nothing. Once they are moved, it SHALL name what was left behind.
 
 #### Scenario: Time that the other test does not limit
 - **WHEN** a coordinator moves 3 candidates, 2 of whom have additional time in the part "Mathematics", to an examination whose test does not limit it
 - **THEN** the page says that the additional time in "Mathematics" of 2 candidates is left behind, and nobody is moved until the button is pressed again
+
+#### Scenario: Named again once they are moved
+- **WHEN** a coordinator has moved 2 candidates with additional time in the part "Mathematics" to an examination whose test does not limit it
+- **THEN** the page that shows their new codes says that the additional time in "Mathematics" was left behind
 
 #### Scenario: Absent of two examinations of one test
 - **WHEN** a coordinator enters the absent in a make-up examination of the same test

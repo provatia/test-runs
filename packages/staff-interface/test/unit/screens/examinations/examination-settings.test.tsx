@@ -1,4 +1,9 @@
-import type { ExaminationInFull, Scope, Test } from "@provatia/platform-client";
+import type {
+  CohortScore,
+  ExaminationInFull,
+  Scope,
+  Test,
+} from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -159,7 +164,10 @@ test("a new examination takes nothing while it is created and its group is enter
   window.history.replaceState(null, "", "/examinations/new?test=tst_1");
   onTestFinished(() => window.history.replaceState(null, "", "/"));
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   await expect.poll(() => host.querySelector("form") === null).toBe(false);
   press(buttonOf(host, WORDS.whom));
@@ -478,7 +486,10 @@ test("an examination whose creation was not answered is changed, and not created
   window.history.replaceState(null, "", "/examinations/new?test=tst_2");
   onTestFinished(() => window.history.replaceState(null, "", "/"));
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   await expect.poll(() => host.querySelector("form") === null).toBe(false);
   press(buttonOf(host, WORDS.whom));
@@ -565,7 +576,10 @@ async function pick(host: HTMLElement, label: string): Promise<void> {
 /** platform/staff-interface/examinations#Practice examination of an invigilator */
 test("an invigilator has the results of a practice examination released as each ends, until it is one no more", async () => {
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   expect(host.textContent).toContain(WORDS.releasedForPractice);
 
@@ -679,8 +693,22 @@ test("what candidates read, the rank, and the cohort scores stay once a result i
   expect(() => buttonOf(host, WORDS.removeRankOutcome("SCORE"))).toThrow();
 });
 
-/** platform/staff-interface/questions#Fifth score of a rank */
-/** platform/staff-interface/questions#Every score of the test in the rank */
+/** platform/staff-interface/results#Make-up of an examination with a standardised score */
+test("the settings say whom standardised scores compare, where the examination has one", async () => {
+  const shown = async (method: "standardised" | "irt_2pl") => {
+    const host = await settingsShown(["content:read", "examinations:write"], {
+      ...DRAFT,
+      cohort_scores: [{ method } as CohortScore],
+    });
+    return host.textContent;
+  };
+
+  expect(await shown("standardised")).toContain(WORDS.standardisedCompare);
+  expect(await shown("irt_2pl")).not.toContain(WORDS.standardisedCompare);
+});
+
+/** platform/staff-interface/examinations#Fifth score of a rank */
+/** platform/staff-interface/examinations#Every score of the test in the rank */
 test.for([
   [6, 5, WORDS.rules["/rank/outcomes"]],
   [2, 2, WORDS.rankHasAll],
@@ -720,6 +748,19 @@ test.for([
     press(button);
     await drawn();
     expect(host.querySelectorAll(".staff-entry")).toHaveLength(taken);
+
+    press(buttonOf(host, WORDS.removeRankOutcome("S1")));
+    const removals = () =>
+      [...host.querySelectorAll(".staff-entry button")]
+        .map(({ textContent }) => textContent)
+        .filter((text) => text.startsWith(WORDS.removeRankOutcome("")));
+    await expect
+      .poll(removals)
+      .toEqual(
+        Array.from({ length: taken - 1 }, (_, index) =>
+          WORDS.removeRankOutcome(`S${String(index + 2)}`),
+        ),
+      );
   },
 );
 
@@ -811,7 +852,10 @@ test("another version of the test leaves the settings as they stand until it is 
   window.history.replaceState(null, "", "/examinations/new?test=tst_1");
   onTestFinished(() => window.history.replaceState(null, "", "/"));
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   await expect.poll(() => host.querySelector("summary")).not.toBeNull();
   await userEvent.click(host.querySelector("summary") ?? host);
@@ -832,7 +876,11 @@ test.for([
   ],
   [
     "of a new one like it",
-    <NewExamination key="" scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      key=""
+      scopes={["examinations:write"]}
+    />,
   ],
 ] as const)(
   "the settings %s are shown once the version it offers is read, and with what depends on it",
@@ -1091,7 +1139,9 @@ test("the creation of an examination offers every setting that its settings do, 
     "results:release",
   ] as const;
   const settings = groups(await settingsShown(scopes));
-  const { host, show } = showScreen(<NewExamination scopes={scopes} />);
+  const { host, show } = showScreen(
+    <NewExamination onMeChanged={() => undefined} scopes={scopes} />,
+  );
   expect(settings).toContain(WORDS.results);
   expect(groups(host)).toEqual(
     settings.filter((title) => title !== WORDS.cohortScores),
@@ -1101,7 +1151,12 @@ test("the creation of an examination offers every setting that its settings do, 
   expect(host.textContent).not.toContain(WORDS.candidatesRead);
 
   show(null);
-  show(<NewExamination scopes={["examinations:write"]} />);
+  show(
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
+  );
   expect(radios(host)).not.toContain(WORDS.releasedWhen.at_completion);
   expect(host.textContent).toContain(WORDS.releasedByReleasers);
 });
@@ -1383,7 +1438,10 @@ test("another examination like one has its settings and neither its title nor it
 /** platform/staff-interface/examinations#Practice test open for months */
 test("an examination is open until the end of a last day, which stays as its opening moves", async () => {
   const { host } = showScreen(
-    <NewExamination scopes={["examinations:write"]} />,
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
   );
   const blank = (index: number) => {
     const blanks = host.querySelectorAll(".staff-sentence .staff-blank");

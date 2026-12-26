@@ -7,11 +7,13 @@ import type {
   AddedEntries,
   Examination,
   ExaminationInFull,
+  Me,
   Scope,
   Test,
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
+import { request } from "../../api/api.ts";
 import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
@@ -142,20 +144,30 @@ interface Model {
   readonly isForAbsent: boolean;
 }
 
+/** Who creates an examination. */
+interface Creator {
+  readonly scopes: readonly Scope[];
+  /**
+   * Is given the staff member again once they have created one, which may
+   * have assigned them to it.
+   */
+  readonly onMeChanged: (me: Me) => void;
+}
+
 /** The sentence and what waits under it. */
 function NewExaminationForm({
   model,
   offered = model?.test,
   draftKey,
   scopes,
-}: {
+  onMeChanged,
+}: Creator & {
   /** What the new examination starts as another of. */
   readonly model?: Model;
   /** The test it starts with. */
   readonly offered?: Test | undefined;
   /** The key under which it is kept while it is not created. */
   readonly draftKey: string;
-  readonly scopes: readonly Scope[];
 }): ReactNode {
   const areaStrings = examinationsStrings.useStrings();
   const needs = accessNeedsStrings.useStrings();
@@ -232,6 +244,11 @@ function NewExaminationForm({
           ? words.notEnteredOfOtherRooms(names)
           : words.notEntered(names),
       );
+    }
+    // Not read, they are told by a refusal, or by the page read anew.
+    const own = await request<Me>("GET", "/v1/me");
+    if (own.ok) {
+      onMeChanged(own.value);
     }
     navigate(
       model?.isForAbsent === true
@@ -312,11 +329,10 @@ function NewExaminationForm({
 function LikeExamination({
   id,
   isForAbsent,
-  scopes,
-}: {
+  ...creator
+}: Creator & {
   readonly id: string;
   readonly isForAbsent: boolean;
-  readonly scopes: readonly Scope[];
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   const read = useLoaded<ExaminationInFull>(`/v1/examinations/${id}`);
@@ -335,7 +351,7 @@ function LikeExamination({
         <NewExaminationForm
           model={{ examination, test: test.value, isForAbsent }}
           draftKey={draftKey}
-          scopes={scopes}
+          {...creator}
         />
       </Restorable>
     </>
@@ -348,10 +364,9 @@ const DRAFT = "examination";
 /** The creation of an examination of the test `id`. */
 function ExaminationOfTest({
   id,
-  scopes,
-}: {
+  ...creator
+}: Creator & {
   readonly id: string;
-  readonly scopes: readonly Scope[];
 }): ReactNode {
   const { value: test, refusal } = useLoaded<Test>(`/v1/tests/${id}`);
   const draftKey = `${DRAFT} of ${id}`;
@@ -359,7 +374,7 @@ function ExaminationOfTest({
     <RefusalNotice refusal={refusal} />
   ) : (
     <Restorable draftKey={draftKey}>
-      <NewExaminationForm offered={test} draftKey={draftKey} scopes={scopes} />
+      <NewExaminationForm offered={test} draftKey={draftKey} {...creator} />
     </Restorable>
   );
 }
@@ -368,11 +383,7 @@ function ExaminationOfTest({
  * The screen, whose address may name an examination to make another like, one
  * whose absent it is for, or the test to offer.
  */
-export function NewExamination({
-  scopes,
-}: {
-  readonly scopes: readonly Scope[];
-}): ReactNode {
+export function NewExamination(creator: Creator): ReactNode {
   const strings = useStrings();
   const areaStrings = examinationsStrings.useStrings();
   const query = useQuery();
@@ -389,13 +400,13 @@ export function NewExamination({
           key={like}
           id={like}
           isForAbsent={absent !== null}
-          scopes={scopes}
+          {...creator}
         />
       ) : test !== null ? (
-        <ExaminationOfTest key={test} id={test} scopes={scopes} />
+        <ExaminationOfTest key={test} id={test} {...creator} />
       ) : (
         <Restorable draftKey={DRAFT}>
-          <NewExaminationForm draftKey={DRAFT} scopes={scopes} />
+          <NewExaminationForm draftKey={DRAFT} {...creator} />
         </Restorable>
       )}
     </Page>

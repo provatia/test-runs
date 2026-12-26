@@ -1034,13 +1034,10 @@ async fn a_score_is_checked_against_the_version_a_rescoring_put_in_place() {
     assert_eq!(essay_score(&published).await, Some(8.0));
 
     rescore_essay(&published, &administrator, 20).await;
+    let correction = json!({ "outcome": "SCORE", "value": 15, "reason": "Appeal 2027-014 upheld" });
     let corrected = published
         .instance
-        .post(
-            &format!("{path}/corrections"),
-            &administrator,
-            &json!({ "outcome": "SCORE", "value": 15, "reason": "Appeal 2027-014 upheld" }),
-        )
+        .correct(response, &administrator, &correction)
         .await;
 
     assert_eq!(

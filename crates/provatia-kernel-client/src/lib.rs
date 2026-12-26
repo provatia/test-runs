@@ -4,6 +4,7 @@ mod client;
 mod connection;
 mod error;
 mod identifiers;
+mod lists;
 
 pub use client::{
     ANY_TAG, AdaptiveSectionDescription, Annulment, AnnulmentRefusal, Attempt, AttemptQuery,
@@ -15,15 +16,15 @@ pub use client::{
     DeliveryQuery, DeliveryState, DescribedItem, Download, EarlierTokens, Erasure, Event,
     EventActor, EventPage, EventQuery, EventResource, EventState, EventType, EventWait,
     ExportContent, ExportedItem, ExternalScored, HttpClient, Import, ItemAnswer, ItemProcessing,
-    ItemToPlace, ItemVersion, KeyFault, LeftOut, LeftOutReason, ListQuery, NavigationMode,
-    OutcomeDescription, OutcomeScore, PartStructure, PinnedItem, PlacedItem, PlacedSection,
-    PresentedStimulus, QtiValue, RecordedItem, ReferringContent, ReferringSection, RemainingTime,
-    RequestCredential, Rescoring, RescoringProgress, ResultItem, ResultQuery, ResultStatus,
-    ReviewPolicy, RevisionChange, RevisionReason, RoleView, Root, SafeExamBrowserKeys,
-    ScheduledPart, Scope, ScoredItem, ScoredOutcome, SectionStructure, SectionToPlace,
-    StartAttempt, StartedAttempt, SubmissionMode, SupplyScores, SuspensionReason, Tagged,
-    TestQuery, TestStructure, TestSummary, TimeLimits, Topic, TrailActor, TrailEntry, TrailKind,
-    UnmatchedKeyDescription, UpdateDelivery, VendorExtensionDescription,
+    ItemToPlace, ItemVersion, KeyFault, LeftOut, LeftOutReason, NavigationMode, OutcomeDescription,
+    OutcomeScore, PartStructure, PinnedItem, PlacedItem, PlacedSection, PresentedStimulus,
+    QtiValue, RecordedItem, ReferringContent, ReferringSection, RemainingTime, RequestCredential,
+    Rescoring, RescoringProgress, ResultItem, ResultQuery, ResultStatus, ReviewPolicy,
+    RevisionChange, RevisionReason, RoleView, Root, SafeExamBrowserKeys, ScheduledPart, Scope,
+    ScoredItem, ScoredOutcome, SectionStructure, SectionToPlace, StartAttempt, StartedAttempt,
+    SubmissionMode, SupplyScores, SuspensionReason, Tagged, TestQuery, TestStructure, TestSummary,
+    TimeLimits, Topic, TrailActor, TrailEntry, TrailKind, UnmatchedKeyDescription, UpdateDelivery,
+    VendorExtensionDescription,
 };
 pub use connection::{ApiCredential, ApiCredentialError, KernelUrl, KernelUrlError};
 pub use error::{
@@ -32,6 +33,7 @@ pub use error::{
 };
 pub use identifiers::{
     AttemptId, CandidateId, ContentIdentifier, CredentialId, Cursor, DeliveryId, ErasureId,
-    EventPosition, FileId, ItemId, ListOrder, Page, QtiIdentifier, ResourceId, RootId, SectionId,
-    StimulusId, TenantId, TestId,
+    EventPosition, FileId, ItemId, QtiIdentifier, ResourceId, RootId, SectionId, StimulusId,
+    TenantId, TestId,
 };
+pub use lists::{ListOrder, ListQuery, Page};

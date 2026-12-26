@@ -553,7 +553,8 @@ fn stated_supports(members: &mut Members<ApiError>) -> Option<OfferedSupports> {
     tag = "examinations",
     summary = "Create an examination",
     description = "Creates an examination as a draft, which offers one version of a test of the item bank within \
-                   its window.",
+                   its window. An invigilator or a coordinator who creates one and is no administrator is assigned \
+                   to the whole of it, unless they hold 1,000 assignments.",
     params(IdempotencyKey),
     request_body(content = CreateExamination, content_type = "application/json"),
     responses(
@@ -615,13 +616,16 @@ pub(crate) async fn create(
         async |transaction| {
             deletion::refuse_deleted_test(transaction, request.test).await?;
             let examination = super::insert(transaction, organization, &request).await?;
-            let record = AuditRecord::new("examination.create", &examination.id);
+            let mut records = vec![AuditRecord::new("examination.create", &examination.id)];
+            let assigned =
+                assignments::insert_for_creator(transaction, actor, examination.id).await?;
+            records.extend(assigned.map(|creator| AuditRecord::new("staff.update", &creator)));
             let created = examination.event(EventType::ExaminationCreated);
             Ok((
                 examination.id.to_string(),
-                Changed::new(
+                Changed::of_each(
                     (StatusCode::CREATED, Json(examination.into())),
-                    record,
+                    records,
                     vec![created],
                 ),
             ))
@@ -984,10 +988,10 @@ pub(crate) struct ExaminationInFull {
     /// The entries it has, without those withdrawn.
     #[schema(minimum = 0)]
     entries: i64,
-    /// Those of them whose candidates never entered their access code, and
-    /// are absent once it is closed: in an examination with rooms, those in
-    /// the rooms that `rooms` names, for a staff member who is not an
-    /// administrator.
+    /// Those of them that are `absent`, whose candidates have not entered
+    /// their access code, or made no attempt before their admission ended:
+    /// in an examination with rooms, those in the rooms that `rooms` names,
+    /// for a staff member who is not an administrator.
     #[schema(minimum = 0)]
     entries_absent: i64,
     /// The rooms of its entries, in order of their names: in an examination

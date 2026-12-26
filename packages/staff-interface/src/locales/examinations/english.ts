@@ -249,6 +249,8 @@ export const ENGLISH = {
       count === 0
         ? "No score is computed over all its candidates."
         : `${counted(count, "cohort score")} ${count === 1 ? "is" : "are"} computed over all its candidates once it closes.`,
+    standardisedCompare:
+      "Standardised scores compare the candidates of this examination alone. Sessions to be compared belong in one examination, each in a room with hours of its own.",
     changeCohortScores: "Change the cohort scores",
     cohortLost: (count: number) =>
       `With this test, the examination loses the ${counted(count, "cohort score")} set for the test before. It takes those of this test's template, if there are any.`,
@@ -570,7 +572,7 @@ export const ENGLISH = {
     mayStart: "May start",
     candidates: (count: number) => counted(count, "candidate"),
     watchedBy: (names: string) => `watched over by ${names}`,
-    unwatched: "no invigilator yet",
+    unwatched: "no invigilator of its own yet",
     withoutRoom: (count: number) =>
       `${counted(count, "candidate")} ${count === 1 ? "has" : "have"} no room yet`,
     name: "Name of the room",
@@ -699,7 +701,7 @@ export const ENGLISH = {
   },
   leftOut: {
     title: (title: string) =>
-      `This does not go with them, as the test of ${title} has no use for it:`,
+      `Left behind, as the test of ${title} has no use for it:`,
     time: (unit: string) => `Additional time in ${unit}`,
     of: (value: string, count: number) =>
       `${value}: ${counted(count, "candidate")}`,
@@ -711,6 +713,13 @@ export const ENGLISH = {
     heading: (name: string) => `Move ${name} to another examination`,
     purpose:
       "For a candidate who could not finish, as one taken ill. Their answers so far are kept, they leave this examination, and the other gives them a new code. To take it back, withdraw them there and reinstate them here.",
+    /** Where the candidate stands, and what the move does to their attempt. */
+    standing: {
+      notBegun: "They have not begun the test.",
+      open: "They have the test open. It ends here with the answers saved so far.",
+      ended:
+        "They have ended the test. Its result leaves this examination with them.",
+    },
     to: "Examination",
     choose: "Choose the make-up examination",
     noneToMoveTo: "Create the make-up examination first.",
@@ -1098,8 +1107,6 @@ export const ENGLISH = {
     },
     yes: "Yes",
     no: "No",
-    exportStandardised:
-      "Its standardised scores compare the candidates of this examination alone.",
     exportDocuments: (count: number) =>
       `Download ${counted(count, "result")} as QTI`,
     documentsPurpose:
@@ -1207,6 +1214,12 @@ export const ENGLISH = {
         "Enter another score than the one now, within its range, with at most 2 decimals, and write a thousand as 1000.",
       "/reason": "Enter a reason of 1 to 2,000 characters.",
     },
+    /**
+     * Of the score of a form that `who` changed after it was opened, to
+     * `score`, or so that the result goes without it.
+     */
+    changedFirst: (who: string, score?: string, reason?: string) =>
+      `${who} ${score === undefined ? "took this score out" : `changed this score to ${score}`} after you opened it${reason === undefined ? "" : `: “${reason}”`}. Yours was not saved. Check it, and press again to put it in place of theirs.`,
     engine: {
       heading: "Score that did not arrive",
       awaited: (names: string) =>
@@ -1228,7 +1241,7 @@ export const ENGLISH = {
     rescore: "Rescore",
     cohort: {
       explanation:
-        "A cohort score is computed over every candidate's attempt once the examination is closed and every response is marked, and written to a test outcome. A standardised one compares the candidates of this examination alone. Results wait for it before they can be released.",
+        "A cohort score is computed over every candidate's attempt once the examination is closed and every response is marked, and written to a test outcome. Results wait for it before they can be released.",
       scores: "Scores",
       none: "This examination states no cohort score.",
       target: "Written to",

@@ -115,15 +115,6 @@ async fn attempt_events(published: &Published) -> Vec<String> {
     .expect("the events")
 }
 
-/// The code of the conflict `answer` refuses with.
-fn conflict(answer: &Answer) -> String {
-    assert_eq!(answer.status(), StatusCode::CONFLICT, "{}", answer.text());
-    answer.json::<Value>()["code"]
-        .as_str()
-        .expect("a code")
-        .to_owned()
-}
-
 /// platform/invigilation#Candidate taken ill
 #[tokio::test]
 async fn a_suspended_attempt_goes_on_with_the_time_it_had() {
@@ -131,6 +122,7 @@ async fn a_suspended_attempt_goes_on_with_the_time_it_had() {
 
     let answered = published.act(&format!("{entry}/suspension")).await;
     let suspended = observed_entry(&published, &entry).await;
+    // Time that the kernel would take off, whose clock the suite cannot move.
     tokio::time::sleep(Duration::from_secs(3)).await;
     let meanwhile = observed(&published).await;
     let again = published.act(&format!("{entry}/suspension")).await;
@@ -151,8 +143,8 @@ async fn a_suspended_attempt_goes_on_with_the_time_it_had() {
     assert_eq!(resumed["attempt"]["state"], "in_progress");
     let lost = left(&suspended, "timed") - left(&resumed, "timed");
     assert!((0.0..1.0).contains(&lost), "{lost} seconds were lost");
-    assert_eq!(conflict(&again), "attempt_suspended");
-    assert_eq!(conflict(&running), "attempt_not_suspended");
+    assert_eq!(again.conflict(), "attempt_suspended");
+    assert_eq!(running.conflict(), "attempt_not_suspended");
     assert_eq!(
         audited(&published, "attempt.suspend", "staff_member").await,
         1
@@ -436,7 +428,7 @@ async fn time_for_a_section_that_has_ended_is_refused_and_each_entry_named() {
     let refused = grant(&published, &format!("entries/{entry}/time"), &section).await;
     let of_all = grant(&published, "time", &section).await;
 
-    assert_eq!(conflict(&refused), "timed_unit_ended");
+    assert_eq!(refused.conflict(), "timed_unit_ended");
     assert_eq!(of_all.status(), StatusCode::OK, "{}", of_all.text());
     let report = of_all.json::<Value>();
     assert_eq!(
@@ -527,7 +519,7 @@ async fn time_is_granted_to_a_timed_section_and_to_no_unit_without_a_limit() {
     ] {
         for path in [&path, "time"] {
             let answer = grant(&published, path, &refused).await;
-            assert_eq!(conflict(&answer), "no_time_limit", "{refused} at {path}");
+            assert_eq!(answer.conflict(), "no_time_limit", "{refused} at {path}");
         }
     }
     for seconds in [0, 86_401] {
@@ -596,7 +588,7 @@ async fn a_terminated_attempt_is_completed_with_the_responses_it_held() {
         1
     );
     let again = published.act(&format!("entries/{entry}/termination")).await;
-    assert_eq!(conflict(&again), "no_open_attempt");
+    assert_eq!(again.conflict(), "no_open_attempt");
 }
 
 /// Once the kernel stops, each attempt it was not asked for, or did not

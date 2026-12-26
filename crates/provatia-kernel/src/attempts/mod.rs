@@ -1,5 +1,7 @@
-//! Attempts: what a candidate, an invigilator, and a client do with one, a
-//! module each.
+//! Attempts: what a [`candidate`], a client through the [`management`]
+//! endpoints, and the kernel in the [`background`] do with one. None of the
+//! three needs another. What they share, an attempt and the ways it changes,
+//! stands beside them and needs none of them.
 //!
 //! An attempt is stored in three kinds of row: one plan row per item, fixed
 //! when the attempt starts, which holds what is kept of the item before it
@@ -23,43 +25,30 @@ macro_rules! from_attempts_at_position {
     };
 }
 
-mod accommodations;
-pub(crate) mod annulment;
-pub(crate) mod authentication;
-pub(crate) mod breaks;
-pub(crate) mod bulk_jobs;
+pub(crate) mod background;
 pub(crate) mod candidate;
-pub(crate) mod candidate_session_tokens;
-mod changes;
-pub(crate) mod comments;
-pub(crate) mod completion;
-pub(crate) mod corrected_content;
-pub(crate) mod deadlines;
-pub(crate) mod engine_calls;
-pub(crate) mod erasure;
-pub(crate) mod files;
-pub(crate) mod following;
+pub(crate) mod management;
+
+mod accommodations;
+mod breaks;
+mod candidate_session_tokens;
+mod completion;
+mod deadlines;
+mod effects;
+mod files;
 mod interaction_states;
-pub(crate) mod interventions;
-pub(crate) mod moves;
-pub(crate) mod observation;
 mod plan;
-pub(crate) mod portable;
 mod presentation;
 mod recorded;
+mod reevaluation;
 mod rejections;
-pub(crate) mod removal;
-pub(crate) mod rescoring;
 mod responded;
-pub(crate) mod responses;
-pub(crate) mod result;
-pub(crate) mod review;
+mod result;
 mod session;
-pub(crate) mod stages;
-pub(crate) mod starting;
-pub(crate) mod submission;
+mod stages;
+mod status;
 mod timers;
-pub(crate) mod trail;
+mod trail;
 
 use provatia_api::member;
 use serde::{Deserialize, Serialize};

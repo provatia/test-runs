@@ -72,10 +72,8 @@ test("a candidate of TOEFL iBT takes Reading and Listening in two stages, writes
   await runs.run("kinds of question", async () => {
     const gaps = ani.getByRole("textbox");
     await expect(gaps).toHaveCount(10);
-    const color = ani.getByRole("textbox", {
-      name: "co, kata 1 dari 10, kurang 2 huruf",
-    });
-    await expect(color).toHaveAttribute("placeholder", "--");
+    const color = ani.getByRole("textbox", { name: "co, kata 1 dari 10" });
+    await expect(color).toHaveAccessibleDescription("2 characters");
     await color.fill("ol");
     await expectSaved(ani);
     await open(ani, 11, 20);

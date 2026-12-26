@@ -13,7 +13,10 @@ import {
   type EditorState,
   NodeSelection,
   Plugin,
+  Selection,
+  type SelectionBookmark,
   TextSelection,
+  type Transaction,
 } from "prosemirror-state";
 import { isInTable, tableEditing } from "prosemirror-tables";
 
@@ -164,17 +167,40 @@ export function formulaSelected({
     : undefined;
 }
 
-/** Puts the formula `markup` where the selection is; an empty one, nothing. */
-export function putFormula(markup: string): Command {
-  return (state, dispatch) => {
-    const { formula } = state.schema.nodes;
-    dispatch?.(
-      markup === "" || formula === undefined
-        ? state.tr.deleteSelection()
-        : state.tr.replaceSelectionWith(formula.create({ markup })),
-    );
-    return true;
-  };
+/** Goes behind a formula that is selected, whose place typing would take. */
+export const leaveFormula: Command = (state, dispatch) => {
+  if (formulaSelected(state) === undefined) {
+    return false;
+  }
+  dispatch?.(state.tr.setSelection(Selection.near(state.selection.$to)));
+  return true;
+};
+
+/**
+ * The change of `state` that puts the formula `markup` where `place` is, takes
+ * out what stands there for an empty one, and leaves it for none. A selection
+ * elsewhere stays, and one there goes behind the formula.
+ */
+export function formulaPut(
+  state: EditorState,
+  place: SelectionBookmark,
+  markup: string | undefined,
+): Transaction {
+  const { doc, schema, selection, tr } = state;
+  const { formula } = schema.nodes;
+  const there = place.resolve(doc);
+  tr.setSelection(there);
+  if (markup === "") {
+    tr.deleteSelection();
+  } else if (markup !== undefined && formula !== undefined) {
+    tr.replaceSelectionWith(formula.create({ markup }));
+  }
+  if (!selection.eq(there)) {
+    tr.setSelection(selection.map(tr.doc, tr.mapping));
+  } else if (tr.selection instanceof NodeSelection) {
+    tr.setSelection(Selection.near(tr.selection.$to));
+  }
+  return tr;
 }
 
 /**

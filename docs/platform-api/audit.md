@@ -71,7 +71,7 @@ Every change to an organisation's data writes its audit record and its events in
 | What is held about a candidate exported | `candidate.export` | |
 | Candidate record erased, by a request or with the last examination a retention deletes | `candidate.erase`; `candidate.expire` | `candidate.erased`, once the kernel has removed the data |
 | Group | `group.create`, `group.update`, `group.delete`, `group.add_members`, `group.remove_members` | |
-| Examination | `examination.create`, `examination.update`, `examination.delete` | `examination.created`, `examination.changed`, `examination.deleted` |
+| Examination | `examination.create`, with `staff.update` of its creator where that [assigns](staff.md#assignments) them to it; `examination.update`, `examination.delete` | `examination.created`, `examination.changed`, `examination.deleted` |
 | Closed examination deleted once its retention has passed | `examination.expire` | `examination.deleted` |
 | Examination published | `examination.publish` | `examination.published`, with the delivery |
 | Examination closed | `examination.close`, when a request asked for it | `examination.closed`, and `entry.refused` or `entry.completed` for each entry that waits, or is admitted with no open attempt |

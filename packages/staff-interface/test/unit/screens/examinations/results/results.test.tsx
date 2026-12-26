@@ -1109,11 +1109,12 @@ test("the results say that the cohort scores are computed after a rescoring, and
   expect(said()).toBe(WORDS.computingCohortScores);
 
   computing = false;
-  await vi.advanceTimersByTimeAsync(2000);
-
-  await vi.waitFor(() => {
-    expect(said()).toBe("Last rescoring: 812 scores changed");
-  });
+  await expect
+    .poll(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      return said();
+    })
+    .toBe("Last rescoring: 812 scores changed");
 });
 
 /** platform/staff-interface/results#Results opened as the examination closes */
@@ -1152,11 +1153,12 @@ test("the results say that the answers are being counted, beside what the last r
   expect(counted()).toBe(1);
 
   counting = false;
-  await vi.advanceTimersByTimeAsync(2000);
-
-  await vi.waitFor(() => {
-    expect(host.textContent).toContain(WORDS.leastRight.share("5%"));
-  });
+  await expect
+    .poll(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      return host.textContent;
+    })
+    .toContain(WORDS.leastRight.share("5%"));
   expect(said()).toBe(changed);
   expect(counted()).toBe(2);
 });
@@ -1180,8 +1182,9 @@ test("the download says that standardised scores compare within one examination,
     return shown?.textContent;
   };
 
-  expect(await more("standardised")).toContain(WORDS.exportStandardised);
-  expect(await more("irt_2pl")).not.toContain(WORDS.exportStandardised);
+  const said = EXAMINATIONS.examinations.standardisedCompare;
+  expect(await more("standardised")).toContain(said);
+  expect(await more("irt_2pl")).not.toContain(said);
 });
 
 /** platform/staff-interface/results#Download chosen */

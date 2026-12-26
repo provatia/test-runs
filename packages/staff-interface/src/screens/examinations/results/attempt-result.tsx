@@ -42,8 +42,10 @@ export function AttemptResult({
   const names = useActorNames();
   const {
     value: result,
+    tag,
     refusal,
     reload,
+    renew,
   } = useLoaded<ResultOfOneAttempt>(`/v1/attempts/${id}/result`);
   // It says what candidates read, what the test needs of them, and whether it
   // is closed: until then, a candidate is withdrawn on their own screen.
@@ -61,7 +63,8 @@ export function AttemptResult({
   if (result === undefined) {
     return <UnreadPage title={words.title} parent={parent} refusal={refusal} />;
   }
-  const scores = { result, examination: held, scopes, onChanged: reload };
+  const read = { tag, renew };
+  const scores = { result, read, examination: held, scopes, onChanged: reload };
   return (
     <Page
       title={result.name}
@@ -94,6 +97,7 @@ export function AttemptResult({
       <WithdrawnNotice result={result} names={names} />
       <AwaitedScores
         result={result}
+        read={read}
         needed={held?.candidate_needs?.scores ?? []}
         scopes={scopes}
         onGiven={reload}

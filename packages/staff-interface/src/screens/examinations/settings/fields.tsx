@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
 import type { Offered } from "../offered.ts";
+import { StandardisedNote } from "../standardised-note.tsx";
 import { AdmissionFields, SafeExamBrowserField } from "./admission.tsx";
 import { type FieldsProps, SettingsGroup } from "./group.tsx";
 import { MarkingFields } from "./offer.tsx";
@@ -110,6 +111,7 @@ function CohortScoresGroup({
           words.fixedByRelease
         )}
       </p>
+      <StandardisedNote scores={examination.cohort_scores} />
     </SettingsGroup>
   );
 }

@@ -7,7 +7,7 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use provatia_qti::content::TestRubricBlock;
-use provatia_qti::{AssessmentSection, Identifier, View};
+use provatia_qti::{Identifier, View};
 use provatia_qti_package::resolve_href;
 use provatia_qti_runtime::{ItemContent, TestContent};
 
@@ -15,6 +15,7 @@ use super::Location;
 use super::cache::Weighed;
 use super::modules::StoredLocations;
 use super::pins::PinnedItem;
+use super::references::HeldSection;
 use crate::api::problem::ApiError;
 use crate::id::{ItemId, RootId, StimulusId};
 
@@ -44,17 +45,6 @@ impl CachedItem {
                     .map(|path| path.as_str().to_owned())
             })
     }
-}
-
-/// A section document that a test version pins.
-#[derive(Debug, Clone)]
-pub(super) struct HeldSection {
-    /// The path at which the root of the test holds it.
-    pub(super) path: String,
-    /// Where it was stored, which its assets lie beside.
-    pub(super) location: Location,
-    /// The section.
-    pub(super) section: AssessmentSection,
 }
 
 /// A test version, with the item versions rescorings put in the place of

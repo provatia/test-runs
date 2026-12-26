@@ -26,7 +26,7 @@ use axum::Router;
 use axum::http::{HeaderName, HeaderValue, header};
 use provatia_kernel_client::KernelUrl;
 use provatia_service::bundle;
-use provatia_service::frame_scripts::{self, FrameScriptHashes, FrameScriptsError, asset_route};
+use provatia_service::frame_scripts::{self, FrameScriptHashes, FrameScriptsFailure, asset_route};
 use tower_http::set_header::SetResponseHeaderLayer;
 
 /// The permissions policy of the candidate interface's pages (Permissions
@@ -72,7 +72,7 @@ impl Pages {
         staff: &Path,
         candidate: &Path,
         kernel: &KernelUrl,
-    ) -> Result<Self, FrameScriptsError> {
+    ) -> Result<Self, FrameScriptsFailure> {
         Ok(Self {
             staff: Bundle::read(staff, kernel).await?,
             candidate: Bundle::read(candidate, kernel).await?,
@@ -108,7 +108,7 @@ struct Bundle {
 impl Bundle {
     /// The bundle in `directory`, whose pages show the player's elements
     /// with the kernel `kernel`.
-    async fn read(directory: &Path, kernel: &KernelUrl) -> Result<Self, FrameScriptsError> {
+    async fn read(directory: &Path, kernel: &KernelUrl) -> Result<Self, FrameScriptsFailure> {
         let frame_scripts = frame_scripts::read(directory).await?;
         Ok(Self {
             directory: directory.to_owned(),

@@ -119,6 +119,22 @@ test("read-only, the list is marked aria-readonly and an option picked with the 
   expect(list.getAttribute("aria-readonly")).toBe("true");
 });
 
+test("an option picked again, once the host has shown another response in its place, is recorded again", async () => {
+  const { item, list, reported } = await placeList(moons());
+  list.focus();
+  await userEvent.keyboard("o");
+  expect(reported.get("RESPONSE")).toEqual({ base: { identifier: "X" } });
+  reported.clear();
+  item.responses = {
+    ["RESPONSE" as ResponseId]: { base: { identifier: "Y" } },
+  };
+  await item.updateComplete;
+  await expect.poll(() => list.value).toBe("Y");
+  await userEvent.keyboard("o");
+  expect(list.value).toBe("X");
+  expect(reported.get("RESPONSE")).toEqual({ base: { identifier: "X" } });
+});
+
 test("the first option shows the interaction's data-prompt, and the list the response recorded", async () => {
   const { item, list } = await placeList(moons(' data-prompt="Pick one"'));
   expect(list.options[0]?.text).toBe("Pick one");

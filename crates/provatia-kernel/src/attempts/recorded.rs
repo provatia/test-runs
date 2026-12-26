@@ -1,9 +1,12 @@
 //! The values an item session records, as the API returns them.
 
 use std::collections::BTreeMap;
+use std::slice;
 
 use provatia_qti::binding::to_json;
-use provatia_qti::{AssessmentItem, BaseType, Cardinality, Identifier, Single, VariableValue};
+use provatia_qti::{
+    AssessmentItem, BaseType, Cardinality, Identifier, OutcomeDeclaration, Single, VariableValue,
+};
 use provatia_qti_runtime::{ItemContent, ItemSession};
 use serde_json::Value;
 
@@ -112,6 +115,50 @@ pub(super) fn template_values(
             .iter()
             .map(|declaration| (&declaration.identifier, declaration.cardinality)),
     )
+}
+
+/// Why `value` lies outside the range of the outcome `declaration`: a float
+/// that is not finite (`NaN`, `INF`, `-INF`), or a number beyond its
+/// `normal-minimum` or `normal-maximum`; `None` when it lies within it or
+/// the outcome is not numeric.
+pub(super) fn outside_normal_range(
+    declaration: &OutcomeDeclaration,
+    value: &VariableValue,
+) -> Option<String> {
+    let singles = match value {
+        VariableValue::Single(single) => slice::from_ref(single),
+        VariableValue::Multiple(singles) | VariableValue::Ordered(singles) => singles,
+        VariableValue::Null | VariableValue::Record(_) => &[],
+    };
+    singles.iter().find_map(|single| {
+        let number = match single {
+            Single::Integer(integer) => {
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "an integer score is compared with the bounds, which are floats"
+                )]
+                let number = *integer as f64;
+                number
+            }
+            Single::Float(float) if !float.is_finite() => {
+                return Some(format!("{float} is not a finite number"));
+            }
+            Single::Float(float) => *float,
+            _ => return None,
+        };
+        if let Some(maximum) = declaration
+            .normal_maximum
+            .as_ref()
+            .filter(|maximum| number > *maximum.value())
+        {
+            return Some(format!("{number} exceeds the declared maximum {maximum}"));
+        }
+        declaration
+            .normal_minimum
+            .as_ref()
+            .filter(|minimum| number < *minimum.value())
+            .map(|minimum| format!("{number} is below the declared minimum {minimum}"))
+    })
 }
 
 /// Adds to each file of `bound`, the binding of `value`, a single or

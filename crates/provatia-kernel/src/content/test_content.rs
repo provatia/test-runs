@@ -17,12 +17,14 @@ use provatia_qti_runtime::{
     TestSupportError, image_files,
 };
 use provatia_service::log;
+use tokio::sync::OwnedSemaphorePermit;
 use uuid::Uuid;
 
 use super::cache::{CachedStimulus, ContentCache, DeliveredRoots, held_by};
-use super::cached_test::{CachedItem, CachedTest, HeldSection};
+use super::cached_test::{CachedItem, CachedTest};
 use super::modules::{self, StoredLocations};
 use super::pins::{self, PinnedItem};
+use super::references::HeldSection;
 use super::{Location, parts, versions};
 use crate::api::blocking;
 use crate::api::problem::{ApiError, Code, Invalid};
@@ -99,6 +101,14 @@ impl Replacements {
         let mut items = self.reevaluated.iter().chain(&self.pinned);
         let replaced = items.find(|(replaced, _)| *replaced == item);
         replaced.map_or_else(ItemReplacement::default, |(_, replacement)| *replacement)
+    }
+
+    /// The item versions they name.
+    fn item_versions(&self) -> impl Iterator<Item = (ItemId, i32)> {
+        let items = self.pinned.iter().chain(&self.reevaluated);
+        items
+            .flat_map(|(item, it)| [it.version, it.annulled].map(|named| Some((*item, named?))))
+            .flatten()
     }
 
     /// The version of the test whose scoring stands in the place of that of
@@ -367,6 +377,7 @@ pub(crate) async fn stimuli(
             let stored = versions::load_located(transaction, stimulus.uuid(), version)
                 .await?
                 .ok_or_else(|| unusable("a pinned stimulus is not stored"))?;
+            let _room = cache.room_to_read(stored.memory).await?;
             let stimulus =
                 parts::read_stored_one(transaction, &stored.location, &stored.document).await?;
             Ok(CachedStimulus {
@@ -379,20 +390,39 @@ pub(crate) async fn stimuli(
     Ok(stimuli)
 }
 
+/// Room in `cache` to read versions `versions` of `test`, with all that they
+/// pin, and the item versions `items`, held until what they make is built.
+///
+/// It is taken once for all that a request reads, since two that each held
+/// a part and waited for more would wait for each other. The items that
+/// another test version kept holds count too, though none reads them again.
+async fn room_to_read(
+    transaction: &mut Transaction,
+    cache: &ContentCache,
+    test: (TestId, &[i32]),
+    items: impl IntoIterator<Item = (ItemId, i32)>,
+) -> Result<OwnedSemaphorePermit, ApiError> {
+    let memory = pins::load_memory(transaction, test, items).await?;
+    cache.room_to_read(memory).await
+}
+
 /// A version of an item, or the refusal to deliver it.
 pub(crate) type Deliverable = Result<CachedItem, ApiError>;
 
-/// Those of `versions`, item versions, that the tenant has, each as the
-/// runtime runs it, read with their parts off the asynchronous workers. They
-/// are not kept in a cache. One the kernel does not deliver is refused
-/// (`content_not_deliverable`): one that uses `qti-custom-interaction` or
-/// `qti-custom-operator`, each use listed, or a pattern beyond the bounds the
-/// runtime compiles. Storing the version refused what else the runtime does
-/// not run.
+/// Those of `versions`, versions of items that `test` pins, that the tenant
+/// has, each as the runtime runs it, read with their parts off the
+/// asynchronous workers. They are not kept in `cache`, whose room they take.
+/// One the kernel does not deliver is refused (`content_not_deliverable`):
+/// one that uses `qti-custom-interaction` or `qti-custom-operator`, each use
+/// listed, or a pattern beyond the bounds the runtime compiles. Storing the
+/// version refused what else the runtime does not run.
 pub(crate) async fn item_versions(
     transaction: &mut Transaction,
+    cache: &ContentCache,
+    test: TestId,
     versions: &BTreeSet<(ItemId, i32)>,
 ) -> Result<BTreeMap<(ItemId, i32), Deliverable>, ApiError> {
+    let _room = room_to_read(transaction, cache, (test, &[]), versions.iter().copied()).await?;
     let read = read_items(transaction, versions).await?;
     blocking::run(move || {
         Ok(read
@@ -435,9 +465,12 @@ pub(crate) async fn unpinned_stimuli(
 /// by it; or `None` when the test has no version `corrected`.
 pub(crate) async fn compare_scoring(
     transaction: &mut Transaction,
+    cache: &ContentCache,
     test: TestId,
     (delivered, scored, corrected): (i32, i32, i32),
 ) -> Result<Option<ScoringComparison>, ApiError> {
+    let versions = [delivered, scored, corrected];
+    let _room = room_to_read(transaction, cache, (test, &versions), []).await?;
     let missing = || ApiError::unusable_stored("content", "a delivered version is not stored");
     let Some(corrected) = StoredTest::read(transaction, (test, corrected)).await? else {
         return Ok(None);
@@ -577,6 +610,9 @@ async fn load(
     replacements: &Replacements,
 ) -> Result<CachedTest, ApiError> {
     let missing = || ApiError::unusable_stored("content", "a delivered version is not stored");
+    let versions = [test_version, replacements.scoring.unwrap_or(test_version)];
+    let items = replacements.item_versions();
+    let _room = room_to_read(transaction, cache, (test, &versions), items).await?;
     let mut delivered = StoredTest::read(transaction, (test, test_version))
         .await?
         .ok_or_else(missing)?;

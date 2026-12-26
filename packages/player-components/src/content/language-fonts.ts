@@ -5,7 +5,10 @@ import { css } from "lit";
  * line in Arabic, which has vowel marks over and under its letters: on the
  * host, where a shadow root holds the content, and on what declares the
  * language within it, there weaker than any other rule, so that a stylesheet of
- * the content can set another for an element and all that it holds.
+ * the content can set another for an element and all that it holds. A question
+ * and the title of feedback take the height from their tokens, which reach the
+ * shadow root of an interaction, where Firefox and WebKit match no `:lang()` of
+ * a language stated outside it.
  */
 export const LANGUAGE_FONTS = css`
   :host(:lang(ja)),
@@ -20,5 +23,11 @@ export const LANGUAGE_FONTS = css`
   :where([lang|="ar"]) {
     font-family: var(--provatia-semantic-font-family-arabic);
     line-height: var(--provatia-semantic-font-line-height-arabic);
+    --provatia-semantic-font-line-height-heading: var(
+      --provatia-semantic-font-line-height-arabic
+    );
+    --provatia-semantic-font-line-height-question: var(
+      --provatia-semantic-font-line-height-arabic
+    );
   }
 `;

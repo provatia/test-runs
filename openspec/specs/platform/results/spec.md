@@ -108,6 +108,10 @@ To a request with `results:read` that also has `content:read`, or `results:relea
 - **WHEN** an administrator reads the result of an attempt in which the candidate uploaded a file to one item and saved a comment on another
 - **THEN** the first item is returned with the file and the second with the comment
 
+#### Scenario: File of another attempt
+- **WHEN** an administrator asks for a file as one of an attempt, which another attempt holds
+- **THEN** the assessment platform refuses with 404, as for a file that does not exist
+
 #### Scenario: Question as it was asked
 - **WHEN** an administrator reads the essay item, the third of its test, of a completed attempt whose essay was marked 4 of 5
 - **THEN** the item is returned with the question, its rubric, the candidate's text, and `SCORE` with the value 4 and the maximum 5, and the result gives it the number 3
@@ -162,6 +166,29 @@ A request with `results:write` SHALL give an outcome that a result names so ("Ou
 #### Scenario: Outcome the test computes
 - **WHEN** an administrator gives the test outcome `SCORE`, which outcome processing sets, the value 5
 - **THEN** the assessment platform refuses with 404, and the result is unchanged
+
+### Requirement: Scores replaced as they were read
+A request that corrects a score of a response, gives an outcome a CAT engine left out, or gives an entry a score from elsewhere SHALL be conditional as a `PATCH` is (`specs/services/api-conventions` "Changes made on what was read"), on the `ETag` of the marks of the response, of the result, or of the entry. A `PUT` of the score held already SHALL be answered as carried out, whatever tag it sends, since the answer to it may have been lost.
+
+#### Scenario: Two people correct one score
+- **WHEN** two administrators read the marks of a response whose score is 3, the first corrects it to 4 with "Appeal 2027-014 upheld", and the second then to 5 on what they read
+- **THEN** the second is refused with 412 and `precondition_failed`, the result holds 4, and the marks read again name the first administrator and their reason
+
+#### Scenario: Two people give one ability at the same moment
+- **WHEN** two administrators read a result that awaits `THETA`, and one gives it 0.7 while the kernel is taking the 0.9 of the other
+- **THEN** the first is refused with 412 and `precondition_failed`, and the result holds 0.9 and one revision more
+
+#### Scenario: Two people give an entry one score
+- **WHEN** two administrators read an entry that holds 350 for `SKD`, the first gives it 450, and the second 355 on what they read
+- **THEN** the second is refused with 412 and `precondition_failed`, and the entry holds 450
+
+#### Scenario: Score of a program that has not read the entry
+- **WHEN** a program gives an entry that holds 350 for `SKD` the score 398 without `If-Match`, and then with `If-Match: *`
+- **THEN** the first is refused with 428 and `precondition_required`, and the second gives the entry 398
+
+#### Scenario: Score sent again after a lost answer
+- **WHEN** a program gives an entry that it read 398 for `SKD`, gets no answer, and sends the same request again
+- **THEN** the second is answered with the entry and its 398, and the audit trail holds one `outcome.supply`
 
 ### Requirement: Export
 The assessment platform SHALL return to a request with `results:read` the results of an examination as UTF-8 comma-separated values, a row for each attempt, with the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, `started_at`, `completed_at`, `released_at`, `withdrawn`, and one for each outcome the test declares, `groups` holding the names of the candidate's groups with `;` between two.
@@ -251,3 +278,7 @@ An instance SHALL answer at most 2 readings of one organisation's results at onc
 #### Scenario: A third organisation beside two busy ones
 - **WHEN** two organisations have each sent 100 readings of their results, and a third organisation sends one
 - **THEN** it waits behind no more than the two turns of each of them
+
+#### Scenario: Every turn of an instance taken
+- **WHEN** two lists of each of two organisations' results wait for the kernel, and a third organisation asks for a list of its own
+- **THEN** it is refused with 503, `temporarily_unavailable`, and `Retry-After: 10` after 10 seconds, and has asked the kernel nothing

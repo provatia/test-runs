@@ -62,10 +62,12 @@ export function Marks({
           label={words.marksOf(question)}
           columns={[
             {
-              id: "marker",
+              id: "marked_by",
               name: words.marker,
               isRowHeader: true,
-              cell: ({ marker }) => <ActorName actor={marker} names={names} />,
+              cell: ({ marked_by }) => (
+                <ActorName actor={marked_by} names={names} />
+              ),
             },
             ...outcomes.map((outcome) => ({
               id: `outcome-${outcome}`,
@@ -83,9 +85,9 @@ export function Marks({
               ),
             },
             {
-              id: "recorded_at",
+              id: "marked_at",
               name: words.markedAt,
-              cell: (mark) => shownTime(mark.recorded_at, language),
+              cell: (mark) => shownTime(mark.marked_at, language),
             },
             ...refusedIn(given.marks),
           ]}

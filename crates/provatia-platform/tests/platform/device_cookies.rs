@@ -225,6 +225,11 @@ async fn failures_from_browsers_without_a_device_cookie_leave_the_staff_members_
     .await;
     assert_eq!(yesterday.status(), StatusCode::NO_CONTENT);
     let her_browser = cookie_of(&yesterday, DEVICE_COOKIE);
+    // The last of the 90 days, longer than a test may wait.
+    sqlx::query("UPDATE sign_in_counts SET expires_at = expires_at - interval '89 days 23 hours'")
+        .execute(&instance.database.pool)
+        .await
+        .expect("the days pass");
     move_codes_back(&instance, "ani@example.org").await;
     fail_ten(&instance, &enrolled, None).await;
 

@@ -350,6 +350,39 @@ pub(super) async fn list_paths(
     .await
 }
 
+/// The memory that versions `versions` of `test`, all that they pin, and the
+/// item versions `items` take once read, in bytes, each counted once.
+pub(super) async fn load_memory(
+    transaction: &mut Transaction,
+    (test, versions): (TestId, &[i32]),
+    items: impl IntoIterator<Item = (ItemId, i32)>,
+) -> Result<u64, sqlx::Error> {
+    let (items, numbers): (Vec<Uuid>, Vec<i32>) = items
+        .into_iter()
+        .map(|(item, version)| (item.uuid(), version))
+        .unzip();
+    let memory: i64 = sqlx::query_scalar(
+        "SELECT coalesce(sum(memory), 0)::bigint FROM content_versions
+         WHERE (content_id, version) IN (
+             SELECT $1, unnest($2::integer[])
+             UNION ALL
+             SELECT item_id, item_version FROM test_version_items
+             WHERE test_id = $1 AND test_version = ANY($2)
+             UNION ALL
+             SELECT content_id, content_version FROM test_version_documents
+             WHERE test_id = $1 AND test_version = ANY($2)
+             UNION ALL
+             SELECT * FROM unnest($3::uuid[], $4::integer[]))",
+    )
+    .bind(test.uuid())
+    .bind(versions)
+    .bind(&items)
+    .bind(&numbers)
+    .fetch_one(&mut **transaction)
+    .await?;
+    Ok(u64::try_from(memory).unwrap_or(u64::MAX))
+}
+
 /// The roots that hold version `version` of `test` and what it pins.
 pub(super) async fn list_roots(
     transaction: &mut Transaction,

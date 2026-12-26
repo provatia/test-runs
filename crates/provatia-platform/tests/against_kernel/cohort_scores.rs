@@ -1582,13 +1582,10 @@ async fn an_ability_is_written_once_the_essay_is_marked_and_again_once_its_score
         .expect("the response");
     let response: uuid::Uuid = response.parse().expect("an identifier");
     let response = provatia_platform::id::ResponseToMarkId::from(response);
+    let correction = json!({ "outcome": "SCORE", "value": 0, "reason": "Copied from a book" });
     let corrected = published
         .instance
-        .post(
-            &format!("/v1/responses/{response}/corrections"),
-            &administrator,
-            &json!({ "outcome": "SCORE", "value": 0, "reason": "Copied from a book" }),
-        )
+        .correct(&response.to_string(), &administrator, &correction)
         .await;
     assert_eq!(corrected.status(), StatusCode::CREATED);
     within(ABILITY_DEADLINE, || async { ability().await < marked }).await;

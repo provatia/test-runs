@@ -4,7 +4,7 @@
  */
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
-import { Button } from "../../../../components/index.ts";
+import { Button, withMoved } from "../../../../components/index.ts";
 import { AddButtons } from "../../../../forms/add-buttons.tsx";
 import { useRemoval } from "../../../../forms/form.tsx";
 import { useStrings } from "../../../../locales/localization.tsx";
@@ -12,7 +12,7 @@ import { questionStrings } from "../../../../locales/part-strings.ts";
 import type { Faults } from "../faults.ts";
 import { TextEditor } from "../text/text-editor.tsx";
 import { nameOf } from "../words.ts";
-import { type DraftOption, type Place, twinOf, withMoved } from "./asked.ts";
+import { type DraftOption, type Place, twinOf } from "./asked.ts";
 
 /** The properties of the lines of a question. */
 export interface LinesProps<Line extends DraftOption> {

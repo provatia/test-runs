@@ -6,7 +6,7 @@ pub(crate) mod endpoints;
 
 use std::collections::BTreeMap;
 
-use provatia_kernel_client::{AttemptId, QtiValue};
+use provatia_kernel_client::AttemptId;
 use serde_json::Value;
 use sqlx::PgConnection;
 use sqlx::types::Json;
@@ -14,11 +14,8 @@ use time::OffsetDateTime;
 
 use super::HeldNumber;
 use crate::id::{EntryId, MarkId, OrganizationId, ResponseToMarkId};
+use crate::marking::outcome_values::OutcomeValues;
 use crate::records::StaffActor;
-
-/// A value for each outcome of a response, by its identifier, each in the
-/// JSON binding of QTI values.
-pub type OutcomeValues = BTreeMap<String, QtiValue>;
 
 /// A mark.
 #[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
@@ -31,7 +28,7 @@ pub struct Mark {
     pub response: ResponseToMarkId,
     /// The marker.
     #[sqlx(flatten)]
-    pub marker: StaffActor,
+    pub marked_by: StaffActor,
     /// A value for each outcome.
     #[sqlx(rename = "outcome_values", json)]
     pub values: OutcomeValues,
@@ -40,7 +37,7 @@ pub struct Mark {
     /// Whether the marker was told that the candidate may read the comment.
     pub comment_shown: bool,
     /// When the marker gave it.
-    pub recorded_at: OffsetDateTime,
+    pub marked_at: OffsetDateTime,
     /// Why the kernel refused its scores, if it did.
     pub refusal: Option<String>,
 }
@@ -63,19 +60,19 @@ pub async fn insert(
         .collect();
     sqlx::query(
         "INSERT INTO marks
-           (organization_id, mark_id, response_id, marker, marker_id, outcome_values, comment,
-            comment_shown, recorded_at, refusal)
+           (organization_id, mark_id, response_id, marked_by, marked_by_id, outcome_values,
+            comment, comment_shown, marked_at, refusal)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
     )
     .bind(organization)
     .bind(mark.id)
     .bind(mark.response)
-    .bind(mark.marker.kind())
-    .bind(mark.marker.uuid())
+    .bind(mark.marked_by.kind())
+    .bind(mark.marked_by.uuid())
     .bind(Json(values))
     .bind(&mark.comment)
     .bind(mark.comment_shown)
-    .bind(mark.recorded_at)
+    .bind(mark.marked_at)
     .bind(&mark.refusal)
     .execute(transaction)
     .await?;
@@ -88,9 +85,9 @@ pub(crate) async fn list(
     responses: &[ResponseToMarkId],
 ) -> Result<Vec<Mark>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT mark_id, response_id, marker AS actor, marker_id AS actor_id, outcome_values,
-                comment, comment_shown, recorded_at, refusal
-         FROM marks WHERE response_id = ANY($1) ORDER BY recorded_at",
+        "SELECT mark_id, response_id, marked_by AS actor, marked_by_id AS actor_id,
+                outcome_values, comment, comment_shown, marked_at, refusal
+         FROM marks WHERE response_id = ANY($1) ORDER BY marked_at",
     )
     .bind(responses)
     .fetch_all(transaction)
@@ -161,7 +158,7 @@ pub(crate) async fn list_shown(
          CROSS JOIN LATERAL (
              SELECT mark.comment
              FROM (SELECT comment, comment_shown,
-                          row_number() OVER (ORDER BY recorded_at) AS place,
+                          row_number() OVER (ORDER BY marked_at) AS place,
                           count(*) OVER () AS marks
                    FROM marks
                    WHERE marks.response_id = response.response_id AND refusal IS NULL) AS mark

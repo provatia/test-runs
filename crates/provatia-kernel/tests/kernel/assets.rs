@@ -8,6 +8,7 @@ use reqwest::{Method, StatusCode, Url};
 use serde_json::json;
 use time::{Duration, OffsetDateTime};
 
+use crate::support::documents::{ITEM_TYPE, TEST_TYPE, item, item_ref, package, test};
 use crate::support::{
     BACKENDS, Backend, CANDIDATE, CandidateAttempt, SCOPES, Tenant, image_source,
 };
@@ -546,6 +547,75 @@ async fn a_stylesheets_relative_image_reference_resolves() {
     }
 }
 
+/// kernel/candidate-session#File name that a URL would read otherwise
+#[tokio::test]
+async fn a_file_whose_name_a_url_would_read_otherwise_loads_by_each_url_of_the_view() {
+    let named = [
+        (
+            "images/mars.png",
+            "images/mars #1, 100%?.png",
+            "images/mars%20%231%2C%20100%25%3F.png",
+        ),
+        (
+            "styles/planets.css",
+            "styles/50% [a].css",
+            "styles/50%25%20%5Ba%5D.css",
+        ),
+    ];
+    let files: Vec<(String, Vec<u8>)> = provatia_service_testing::content::files()
+        .into_iter()
+        .map(|(path, bytes)| {
+            if let Some((_, name, _)) = named.iter().find(|(before, ..)| *before == path) {
+                return ((*name).to_owned(), bytes);
+            }
+            let Ok(text) = String::from_utf8(bytes.clone()) else {
+                return (path, bytes);
+            };
+            let shown_twice = r#"<p><picture><source srcset="../images/mars.png 1x, ../images/mars.png 2x"/><img src="../images/mars.png" alt="Mars"/></picture><img src="#;
+            let text = named.iter().fold(
+                text.replace("<p><img src=", shown_twice),
+                |text, (before, _, reference)| text.replace(before, reference),
+            );
+            (path, text.into_bytes())
+        })
+        .collect();
+    let attempt = CandidateAttempt::start_of_package(&files).await;
+    let view = attempt.view().await;
+    let markup = view["markup"].as_str().expect("the view has markup");
+    let urls: Vec<&str> = markup
+        .split(['"', ' '])
+        .filter(|part| part.starts_with("/v1/assets/"))
+        .collect();
+    assert_eq!(urls.len(), 5, "{markup}");
+    for url in urls {
+        let loaded = attempt.tenant.client.api.load(url).await;
+        assert_eq!(loaded.status, StatusCode::OK, "{url}");
+    }
+}
+
+/// kernel/candidate-session#Part of a recording
+#[tokio::test]
+async fn the_url_of_an_asset_keeps_the_fragment_of_its_reference() {
+    let playing = item("talk", "Talk", None).replace(
+        "<qti-item-body>",
+        r#"<qti-item-body><audio src="../sounds/talk.mp3#t=10,20" controls="controls"/>"#,
+    );
+    let test = test("talks", &item_ref("I1", "items/talk.xml"));
+    let files = package(&[
+        (TEST_TYPE, "test.xml".to_owned(), test),
+        (ITEM_TYPE, "items/talk.xml".to_owned(), playing),
+        (
+            "webcontent",
+            "sounds/talk.mp3".to_owned(),
+            "talk".to_owned(),
+        ),
+    ]);
+    let attempt = CandidateAttempt::start_of_package(&files).await;
+    let view = attempt.view().await;
+    let markup = view["markup"].as_str().expect("the view has markup");
+    assert!(markup.contains(r#"/sounds/talk.mp3#t=10,20""#), "{markup}");
+}
+
 /// kernel/candidate-session#Reference that spells an accent as a character of its own
 #[tokio::test]
 async fn an_asset_is_found_by_either_encoding_of_its_accents() {
@@ -622,10 +692,14 @@ async fn a_grant_reaches_only_its_deliverys_assets_under_its_own_signature() {
     let delivery = Delivery::new().await;
     let now = OffsetDateTime::now_utc();
     let url = delivery.url(&delivery.root, "images/mars.png", now);
+    let of_root = format!("/{}/", delivery.root);
+    let (granted, asset) = url
+        .split_once(&of_root)
+        .expect("the root follows the grant");
     let (prefix, signature) =
-        url.split_at(url.rfind('.').expect("a grant ends with its signature") + 1);
+        granted.split_at(granted.rfind('.').expect("a grant ends with its signature") + 1);
     let forged = format!(
-        "{prefix}{}{}",
+        "{prefix}{}{}{of_root}{asset}",
         if signature.starts_with('0') { '1' } else { '0' },
         &signature[1..]
     );

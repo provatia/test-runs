@@ -35,7 +35,7 @@ use super::versions::{self, ExportedVersion, VersionSize};
 use super::{modules, packages, pins, references, topics};
 use crate::api::blocking;
 use crate::api::body::Members;
-use crate::api::problem::{ApiError, ContentTurnProblems, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentKind, ItemId, RootId, TenantId, TestId};
 use crate::storage::{AssetObject, Storage};
@@ -302,7 +302,7 @@ struct ExportedItem {
         (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The body names a version the tenant lacks, an item that refers to a stimulus its root lacks, content whose roots hold different files at one path, content whose files exceed the 128 MiB an import takes, whose package would be longer than those 128 MiB, or whose documents take more memory than an import may: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ContentTurnProblems,
+        ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:read"])),
 )]

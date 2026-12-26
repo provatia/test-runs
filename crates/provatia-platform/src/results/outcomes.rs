@@ -8,18 +8,20 @@ use std::collections::BTreeSet;
 use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
-use provatia_api::{InvalidField, Members, from_path, json_pointer};
+use provatia_api::{
+    EntityTag, IfMatch, InvalidField, Members, RequestError, from_path, json_pointer,
+};
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
-    AttemptResult, BaseType, Cardinality, ContentDescription, ExternalScored, OutcomeDescription,
-    OutcomeScore, QtiValue, SupplyScores,
+    AttemptResult, BaseType, Cardinality, Client, ContentDescription, ExternalScored,
+    OutcomeDescription, OutcomeScore, ProblemCode, QtiValue, SupplyScores,
 };
 use serde::Serialize;
 use serde_json::Value;
 use sqlx::PgConnection;
 use utoipa::ToSchema;
 
-use super::endpoints::{TestOutcome, completed};
+use super::endpoints::TestOutcome;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change};
@@ -66,7 +68,7 @@ impl NumberType {
 
 /// An outcome of the test that its CAT engine sets, and that staff may give.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct EngineOutcome {
+pub(super) struct EngineOutcome {
     /// The outcome's identifier, such as `THETA`.
     identifier: String,
     /// What the test says it means, its `interpretation`, when it does.
@@ -124,6 +126,27 @@ impl EngineOutcome {
     }
 }
 
+/// The entity tag of `result`, of the test `description` describes, on which
+/// staff give one of its outcomes in an examination that states `scores`: of
+/// the value of each that staff may give, or that it is awaited, and not of
+/// what marks and other scores change.
+pub(super) fn entity_tag<Items>(
+    result: &AttemptResult<Items>,
+    description: &ContentDescription,
+    scores: &[CohortScore],
+) -> EntityTag {
+    let given: Vec<_> = (description.outcomes.iter())
+        .filter(|outcome| is_given_by_staff(description, outcome, scores))
+        .map(|outcome| &outcome.identifier)
+        .map(|outcome| {
+            let is_awaited = result.awaiting_scores.contains(outcome);
+            let held = result.test_outcomes.get(outcome).map(|held| &held.0);
+            (outcome.as_str(), is_awaited, held)
+        })
+        .collect();
+    EntityTag::of_value(&given)
+}
+
 /// Whether staff may give `outcome`, of the test `description` describes, for
 /// one attempt: a CAT engine sets it, and none of `scores`, the cohort scores
 /// of the examination, targets it. A score from elsewhere is given to the
@@ -171,33 +194,79 @@ fn value_of(outcome: &OutcomeDescription, given: &Value) -> Result<QtiValue, Api
     read.map_err(|detail| refused("value", detail))
 }
 
-/// The idempotency key of giving `attempt`, whose result is as of `revision`,
-/// `value` for `outcome` with `reason`, so that a request sent twice adds one
-/// revision.
-fn kernel_key(
-    attempt: &provatia_kernel_client::AttemptId,
+/// A value of an outcome, as staff give it for one attempt.
+struct GivenOutcome<'a> {
+    attempt: &'a provatia_kernel_client::AttemptId,
+    /// The revision of the result it is given on.
     revision: u32,
-    outcome: &str,
-    value: &QtiValue,
-    reason: Option<&str>,
-) -> String {
-    let key = provatia_api::fingerprint(
-        "give an outcome",
-        &[
-            attempt.as_str().as_bytes(),
-            &revision.to_be_bytes(),
-            outcome.as_bytes(),
-            value.0.to_string().as_bytes(),
-            reason.unwrap_or_default().as_bytes(),
-        ],
-    );
-    format!("give-outcome-{}", base16ct::lower::encode_string(&key))
+    outcome: &'a str,
+    value: &'a QtiValue,
+    reason: Option<&'a str>,
+}
+
+/// Has the kernel take `given`, from `authenticated`, and returns the key
+/// under which it is on record as `resource` until the change is made.
+///
+/// The key by which the kernel knows the request names the revision and the
+/// outcome alone. So the kernel takes one request on each revision, answers it
+/// again without another, and refuses what a colleague sent at the same moment.
+///
+/// # Errors
+///
+/// Returns 412 and `precondition_failed` for what the kernel so refuses.
+async fn have_taken(
+    state: &ApiState,
+    client: &Client,
+    authenticated: &Authenticated,
+    resource: &str,
+    given: &GivenOutcome<'_>,
+) -> Result<String, ApiError> {
+    let key_of = |parts: &[&[u8]]| {
+        let key = provatia_api::fingerprint("give an outcome", parts);
+        format!("give-outcome-{}", base16ct::lower::encode_string(&key))
+    };
+    let scorer = authenticated.staff_actor().to_string();
+    let value = given.value.0.to_string();
+    let revision = given.revision.to_be_bytes();
+    let given_on = [
+        given.attempt.as_str().as_bytes(),
+        &revision,
+        given.outcome.as_bytes(),
+    ];
+    let stated = [scorer.as_str(), &value, given.reason.unwrap_or_default()].map(str::as_bytes);
+    let recorded = key_of(&[given_on, stated].concat());
+    let supplied = SupplyScores {
+        scorer: &scorer,
+        explanation: given.reason,
+        scores: &[OutcomeScore {
+            key: None,
+            outcome: given.outcome,
+            value: given.value,
+        }],
+    };
+    unconfirmed::ask(
+        state.pool(),
+        authenticated.organization(),
+        authenticated.staff_actor(),
+        &recorded,
+        &AuditRecord::new(UNCONFIRMED, &resource),
+        client.supply_external_scores(given.attempt, &supplied, &key_of(&given_on)),
+    )
+    .await?
+    .map_err(|error| {
+        if error.is_refused_with(&ProblemCode::IdempotencyKeyReused) {
+            RequestError::PreconditionFailed.into()
+        } else {
+            kernel::failure(&error)
+        }
+    })?;
+    Ok(recorded)
 }
 
 /// The refusal of the member `member` of a request, for `detail`.
 fn refused(member: &str, detail: String) -> ApiError {
     let field = InvalidField::new(json_pointer(&[member]), detail);
-    provatia_api::RequestError::Invalid(vec![field]).into()
+    RequestError::Invalid(vec![field]).into()
 }
 
 #[utoipa::path(
@@ -212,10 +281,11 @@ fn refused(member: &str, detail: String) -> ApiError {
                    from elsewhere that its entry holds included, and no mark. A value given again replaces the \
                    earlier one, or the one the CAT engine set, which takes a `reason` once the entry's results are \
                    released, and the same value again changes nothing. The result's `revisions` hold each, with who \
-                   gave it and why.",
+                   gave it and why. It is given on the result as it was read, by its entity tag.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt, completed"),
         ("outcome" = String, Path, description = "The outcome's identifier, as `engine_outcomes` lists it, such as `THETA`"),
+        IfMatch,
     ),
     request_body(content = GiveOutcome, content_type = "application/json"),
     responses(
@@ -230,6 +300,7 @@ pub(crate) async fn give(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     path: Result<Path<(String, String)>, PathRejection>,
+    if_match: IfMatch,
     members: Members<ApiError>,
 ) -> Result<Json<TestOutcome>, ApiError> {
     let Path((attempt, identifier)) = path?;
@@ -254,7 +325,7 @@ pub(crate) async fn give(
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let failed = |error| kernel::failure(&error);
-    let result = completed(client.get_result_scores(&attempt).await)?.ok_or_else(unknown)?;
+    let result = kernel::if_held(client.get_result_scores(&attempt).await)?.ok_or_else(unknown)?;
     let scored_by = (&examination.settings.tested().0, result.scored_test_version);
     let description = (state.descriptions)
         .of_test(&client, organization, scored_by)
@@ -273,6 +344,8 @@ pub(crate) async fn give(
         *held == value || (held.number().is_some() && held.number() == value.number())
     };
     let changes = awaited || !held.map_or(given.value.is_null(), is_given);
+    let current = entity_tag(&result, &description, &examination.settings.cohort_scores);
+    if_match.check_put(&current, !changes)?;
     if changes && entry.released_at.is_some() && given.reason.is_none() {
         return Err(refused(
             "reason",
@@ -281,29 +354,18 @@ pub(crate) async fn give(
     }
     // An outcome is named by the attempt whose result holds it.
     let resource = format!("{id}/outcomes/{identifier}");
-    let reason = given.reason.as_deref();
-    let key = kernel_key(&attempt, result.revision, &identifier, &value, reason);
-    if changes {
-        let supplied = SupplyScores {
-            scorer: &authenticated.staff_actor().to_string(),
-            explanation: reason,
-            scores: &[OutcomeScore {
-                key: None,
-                outcome: &identifier,
-                value: &value,
-            }],
+    let asked = if changes {
+        let given = GivenOutcome {
+            attempt: &attempt,
+            revision: result.revision,
+            outcome: &identifier,
+            value: &value,
+            reason: given.reason.as_deref(),
         };
-        unconfirmed::ask(
-            state.pool(),
-            organization,
-            authenticated.staff_actor(),
-            &key,
-            &AuditRecord::new(UNCONFIRMED, &resource),
-            client.supply_external_scores(&attempt, &supplied, &key),
-        )
-        .await?
-        .map_err(failed)?;
-    }
+        Some(have_taken(&state, &client, &authenticated, &resource, &given).await?)
+    } else {
+        None
+    };
     let answer = TestOutcome {
         identifier: identifier.clone(),
         value: Some(value.0),
@@ -315,8 +377,8 @@ pub(crate) async fn give(
         actor,
         Access::Scope(Scope::ResultsWrite),
         async |transaction| {
-            if changes {
-                unconfirmed::delete(transaction, &key).await?;
+            if let Some(asked) = &asked {
+                unconfirmed::delete(transaction, asked).await?;
                 entries::remove_awaiting_outcome(transaction, &attempt, &identifier).await?;
                 cohort_scoring::make_due(transaction, &[examination.id]).await?;
             }

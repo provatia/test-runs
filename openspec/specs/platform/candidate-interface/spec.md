@@ -502,6 +502,10 @@ Every candidate page, the score board, and the lookup page of score reports SHAL
 - **WHEN** a candidate in a browser that prefers English types 4 symbols of their code, and chooses Bahasa Indonesia on the entry page
 - **THEN** the entry page is in Indonesian with the 4 symbols in the field, and so are the pages, the score board, and the lookup page opened after it in the tab
 
+#### Scenario: Language named with enlarged text
+- **WHEN** a candidate opens the entry page in Indonesian in a viewport 360 CSS pixels wide with the text of their browser at 200%
+- **THEN** the choice names Bahasa Indonesia whole
+
 #### Scenario: Language chosen on a closed examination
 - **WHEN** a candidate enters the access code of a closed examination whose results are not released
 - **THEN** the page that says so offers the choice of the language

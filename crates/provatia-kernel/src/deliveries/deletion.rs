@@ -49,7 +49,7 @@ pub(crate) async fn delete(
     // The row's lock waits for the starts that hold it FOR SHARE, as
     // `load_open` states, so an attempt they start is seen open below.
     let found: Option<Uuid> = sqlx::query_scalar(
-        "SELECT delivery_id FROM deliveries WHERE delivery_id = $1 AND removal IS NULL FOR UPDATE",
+        "SELECT delivery_id FROM deliveries WHERE delivery_id = $1 AND removal_job IS NULL FOR UPDATE",
     )
     .bind(id.uuid())
     .fetch_optional(&mut *transaction)
@@ -57,7 +57,7 @@ pub(crate) async fn delete(
     found.ok_or_else(|| not_found(id))?;
     let open: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM attempts
-                        WHERE delivery_id = $1 AND state <> 'completed' AND removal IS NULL)",
+                        WHERE delivery_id = $1 AND state <> 'completed' AND removal_job IS NULL)",
     )
     .bind(id.uuid())
     .fetch_one(&mut *transaction)
@@ -76,7 +76,7 @@ pub(crate) async fn delete(
         Job::DeliveryDeletion,
     )
     .await?;
-    sqlx::query("UPDATE deliveries SET removal = $2 WHERE delivery_id = $1")
+    sqlx::query("UPDATE deliveries SET removal_job = $2 WHERE delivery_id = $1")
         .bind(id.uuid())
         .bind(job)
         .execute(&mut *transaction)
@@ -106,7 +106,7 @@ pub(crate) async fn load_by_removal(
     job: Uuid,
 ) -> Result<Option<DeliveryId>, sqlx::Error> {
     let delivery: Option<Uuid> =
-        sqlx::query_scalar("SELECT delivery_id FROM deliveries WHERE removal = $1")
+        sqlx::query_scalar("SELECT delivery_id FROM deliveries WHERE removal_job = $1")
             .bind(job)
             .fetch_optional(&mut **transaction)
             .await?;

@@ -156,7 +156,7 @@ pub(crate) struct ReplacedItem {
 /// The last rescoring of an item of a result, which left the item's score as
 /// it was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-pub(crate) struct NotRescored {
+pub(super) struct NotRescored {
     /// The version of the item the examination was rescored with.
     #[schema(minimum = 1)]
     version: u32,

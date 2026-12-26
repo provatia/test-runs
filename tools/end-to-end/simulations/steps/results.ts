@@ -10,7 +10,7 @@ import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { enterCode, expectPage } from "../../steps/candidate.ts";
-import { newPage, publishExamination } from "../../steps/simulation.ts";
+import { newPage } from "../../steps/simulation.ts";
 import {
   closeExamination,
   confirm,
@@ -18,7 +18,7 @@ import {
   press,
   releaseOnceScored,
 } from "../../steps/staff.ts";
-import { entriesOf } from "./delivery.ts";
+import { entriesOf, examinationOfDewi } from "./delivery.ts";
 import type { Runs } from "./runs.ts";
 
 /** The score board as anyone opened it, and the rows it showed then. */
@@ -370,13 +370,9 @@ export async function terminatedRuns(
     readonly rank?: readonly string[];
   },
 ): Promise<void> {
-  const mark = crypto.randomUUID().slice(0, 8);
-  const dewi = { name: "Dewi Lestari", reference: `${mark}-1` };
-  const { administrator, id, codeOf } = await publishExamination(browser, {
+  const { administrator, id, codeOf, dewi } = await examinationOfDewi(browser, {
     programme,
     test,
-    candidates: [dewi],
-    mark,
     ...(rank === undefined ? {} : { rank: { outcomes: rank, isRead: false } }),
     scoreReports: true,
   });

@@ -412,7 +412,8 @@ pub(crate) struct Section {
     pub(crate) time_limit: Option<Cited<Seconds>>,
     /// The time limit of each question.
     pub(crate) question_time_limit: Option<Cited<Seconds>>,
-    /// The time before which none of its questions is left.
+    /// The time before which none of its questions is left: that of the
+    /// recording it plays, on whose length the time limit then rests too.
     pub(crate) question_minimum_time: Option<Cited<Seconds>>,
     /// Present where each candidate is given its questions in another order.
     pub(crate) shuffled: Option<Cited<Mark>>,
@@ -1007,6 +1008,17 @@ impl FormatSheet {
             if let Scoring::Traits { traits } = &**scoring {
                 let marked_out_of = Positive(of_traits(traits));
                 **scoring = Scoring::Marked { marked_out_of };
+            }
+        }
+    }
+
+    /// Leaves out both times of each question that has a least time, since
+    /// they rest on the length of the recording that the reference simulation
+    /// plays in it.
+    pub(crate) fn leave_out_recording_times(&mut self) {
+        for section in self.parts.iter_mut().flat_map(|part| &mut part.sections) {
+            if section.question_minimum_time.take().is_some() {
+                section.question_time_limit = None;
             }
         }
     }

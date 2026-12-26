@@ -59,6 +59,7 @@ mod report_keys;
 mod request_records;
 mod rescoring_changes;
 mod rescorings;
+mod results;
 mod retention;
 mod right_answers;
 mod roles;

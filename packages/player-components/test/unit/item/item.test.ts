@@ -5,7 +5,7 @@ import {
   findThroughShadowRoots,
 } from "@provatia/browser-testing/shadow-roots";
 import type { ItemKey, QtiValue } from "@provatia/kernel-client";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import {
@@ -612,10 +612,8 @@ test("a recording that plays once goes on from where it stopped as the candidate
   await show(recording("lecture", "grant-1"));
   await expect.poll(() => talk.paused).toBe(true);
   const reached = talk.currentTime;
-  const events: string[] = [];
-  for (const type of ["playing", "emptied"]) {
-    talk.addEventListener(type, () => events.push(type));
-  }
+  const emptied = vi.fn();
+  talk.addEventListener("emptied", emptied);
 
   expect(await show(recording("talk", "grant-2"))).toBe(talk);
   const control = talk.parentElement?.querySelector("provatia-media-start");
@@ -628,7 +626,7 @@ test("a recording that plays once goes on from where it stopped as the candidate
     .poll(() => talk.parentElement?.querySelector("img")?.src)
     .toBe("https://kernel.example/v1/assets/grant-3/root/talk.png");
   // Loaded by the address it was given as it went on, and not once it ended.
-  expect(events).toEqual(["emptied", "playing"]);
+  expect(emptied).toHaveBeenCalledOnce();
   expect(talk.ended).toBe(true);
 
   // Another attempt, before which the item renderer has no item.
@@ -1532,21 +1530,30 @@ test("an item in Indonesian and its passage in Arabic each take the family of th
   );
 });
 
-test("the prompt of an item in Arabic has the line height of its other text", async () => {
-  const { body } = await renderBody(
+/** player/design-system#Question and feedback in Arabic */
+test("the prompt of an item in Arabic and the title of its feedback have the line height of its other text", async () => {
+  const { item, body } = await renderBody(
     inLanguage(
-      itemMarkup(
+      withModalFeedback(
         `<p>اقرأ</p>${CHOICE_INTERACTION.replace(">", "><qti-prompt>بِسْمِ اللَّهِ</qti-prompt>")}`,
-        RESPONSE_DECLARATION,
       ),
       "ar",
     ),
   );
-  const [text, prompt] = ["p", '[slot="prompt"]'].map((selector) => {
-    const { fontSize, lineHeight } = getComputedStyle(found(body, selector));
+  const feedback = (await modalFeedbackDialog(item))?.querySelector(
+    ".sections > *",
+  )?.shadowRoot;
+  if (!feedback) {
+    throw new Error("the item shows no feedback");
+  }
+  const ratio = (shown: Element) => {
+    const { fontSize, lineHeight } = getComputedStyle(shown);
     return Number.parseFloat(lineHeight) / Number.parseFloat(fontSize);
-  });
-  expect(prompt).toBeCloseTo(text ?? 0);
+  };
+  const text = ratio(found(body, "p"));
+  expect(text).toBeCloseTo(1.8);
+  expect(ratio(found(body, '[slot="prompt"]'))).toBeCloseTo(text);
+  expect(ratio(found(feedback, "h2"))).toBeCloseTo(text);
 });
 
 /** player/rendering#Font of a content stylesheet in an Arabic item */

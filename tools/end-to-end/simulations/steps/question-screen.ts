@@ -5,7 +5,15 @@
 import { expect, type Page } from "@playwright/test";
 import { checkAnswers } from "@provatia/player-testing/end-test";
 
-import { endControl, option, place } from "../../steps/simulation.ts";
+import {
+  answer,
+  endControl,
+  expectPlace,
+  open,
+  option,
+  place,
+  questionShown,
+} from "../../steps/simulation.ts";
 import type { Runs } from "./runs.ts";
 
 /**
@@ -196,6 +204,46 @@ export async function beforeEndRuns(
     await expect(endControl(page)).toHaveCount(0);
   });
   await page.getByRole("button", { name: "Back to the questions" }).click();
+}
+
+/**
+ * The label of the option that scores most in the question `key`, such as
+ * `TIU-07`: `A` in the first of a section, `B` in the second, and so on round
+ * the five, as the reference simulations are written; or of the option `after`
+ * places from it.
+ */
+export function optionOf(key: string, after = 0): string {
+  return "ABCDE"[(Number(key.split("-")[1]) - 1 + after) % 5] ?? "";
+}
+
+/** The key of the question shown, once one is. */
+export async function keyShown(page: Page): Promise<string> {
+  await expect.poll(() => questionShown(page)).toBeDefined();
+  return (await questionShown(page)) ?? "";
+}
+
+/**
+ * Answers each of the `count` questions on `page` from the first, with the
+ * option that `chosen` gives its key, and returns the keys in the order in
+ * which the candidate meets the questions, which is one of their own.
+ */
+export async function answerEach(
+  page: Page,
+  count: number,
+  chosen: (key: string) => string,
+): Promise<string[]> {
+  const keys: string[] = [];
+  await open(page, 1, count);
+  for (let number = 1; number <= count; number += 1) {
+    await expectPlace(page, number, count);
+    const key = await keyShown(page);
+    keys.push(key);
+    await answer(page, chosen(key));
+    if (number < count) {
+      await page.locator('[part="next"]').click();
+    }
+  }
+  return keys;
 }
 
 /**

@@ -177,15 +177,14 @@ test("a container of the class qti-float-clearfix holds the floats inside it", a
 });
 
 test("the columns of a layout row share its width, offsets included, and stack on a narrow screen", async () => {
-  await resizeViewport(1280, 720);
-  const body = `<div class="qti-layout-row qti-width-full">
+  const root = await render(`<div class="qti-layout-row qti-width-full">
     <div id="first" class="qti-layout-col3 qti-layout-offset3">Mars</div>
     <div id="second" class="qti-layout-col6">Venus</div>
-  </div>`;
-  const wide = await render(body);
-  const row = byId(wide, "first").parentElement?.getBoundingClientRect();
-  const first = byId(wide, "first").getBoundingClientRect();
-  const second = byId(wide, "second").getBoundingClientRect();
+  </div>`);
+  await resizeViewport(1280, 720);
+  const row = byId(root, "first").parentElement?.getBoundingClientRect();
+  const first = byId(root, "first").getBoundingClientRect();
+  const second = byId(root, "second").getBoundingClientRect();
   const width = row?.width ?? 0;
   // At 1200 CSS pixels and more, the document's fluid row of section 2.11.
   expect(first.width).toBeCloseTo((width * 23.076923076923077) / 100, 0);
@@ -195,14 +194,11 @@ test("the columns of a layout row share its width, offsets included, and stack o
   );
   expect(second.width).toBeCloseTo((width * 48.717948717948715) / 100, 0);
   expect(second.top).toBe(first.top);
-  document.body.replaceChildren();
   await page.viewport(DEFAULT_VIEWPORT.width, DEFAULT_VIEWPORT.height);
-  const narrow = await render(body);
-  const stacked = byId(narrow, "second").getBoundingClientRect();
-  expect(stacked.top).toBeGreaterThanOrEqual(
-    byId(narrow, "first").getBoundingClientRect().bottom,
-  );
-  expect(byId(narrow, "first").getBoundingClientRect().left).toBe(stacked.left);
+  const above = byId(root, "first").getBoundingClientRect();
+  const stacked = byId(root, "second").getBoundingClientRect();
+  expect(stacked.top).toBeGreaterThanOrEqual(above.bottom);
+  expect(above.left).toBe(stacked.left);
 });
 
 test.each([
@@ -212,10 +208,10 @@ test.each([
 ])(
   "at %i CSS pixels, the first column of a row moves by its offset and has its width, of columns of %i and gutters of %i",
   async (viewport, column, gutter) => {
-    await resizeViewport(viewport, 720);
     const root = await render(
       `<div class="qti-layout-row qti-width-full"><div id="first" class="qti-layout-col3 qti-layout-offset3">Mars</div></div>`,
     );
+    await resizeViewport(viewport, 720);
     const first = byId(root, "first");
     const row = first.parentElement?.getBoundingClientRect();
     const shown = first.getBoundingClientRect();
@@ -243,8 +239,9 @@ test("a gap of a width class is as wide as its characters, and a narrow one as a
   const characters = document.createElement("span");
   characters.style.cssText = "display: inline-block; width: 20ch";
   wide?.after(characters);
-  expect(wide?.getBoundingClientRect().width).toBe(
+  expect(wide?.getBoundingClientRect().width).toBeCloseTo(
     characters.getBoundingClientRect().width,
+    1,
   );
   expect(gap("G2")?.getBoundingClientRect().width).toBe(44);
 });

@@ -6,7 +6,8 @@ use provatia_kernel_client::{AttemptId, QtiValue};
 use provatia_platform::access::Role;
 use provatia_platform::examinations::entries;
 use provatia_platform::id::{EntryId, MarkId, ResponseToMarkId, StaffMemberId};
-use provatia_platform::marking::marks::{self, Mark, OutcomeValues};
+use provatia_platform::marking::marks::{self, Mark};
+use provatia_platform::marking::outcome_values::OutcomeValues;
 use provatia_platform::marking::{self, NewResponse, TakenFor, settlements};
 use provatia_platform::records::StaffActor;
 use provatia_service_testing::database_now;
@@ -107,7 +108,7 @@ async fn give_marks(instance: &Instance, marker: &str, responses: &[ResponseToMa
         QtiValue(json!({ "base": { "float": 4.0 } })),
     )]
     .into();
-    let recorded_at = database_now(&instance.database.pool).await;
+    let marked_at = database_now(&instance.database.pool).await;
     let (mut transaction, organization) = transaction_of_the_organization(instance).await;
     for response in responses {
         marks::insert(
@@ -116,11 +117,11 @@ async fn give_marks(instance: &Instance, marker: &str, responses: &[ResponseToMa
             &Mark {
                 id: MarkId::generate(),
                 response: *response,
-                marker: StaffActor::StaffMember(marker.parse().expect("an identifier")),
+                marked_by: StaffActor::StaffMember(marker.parse().expect("an identifier")),
                 values: values.clone(),
                 comment: None,
                 comment_shown: false,
-                recorded_at,
+                marked_at,
                 refusal: None,
             },
         )
@@ -435,7 +436,7 @@ async fn each_mark_of_a_deactivated_marker_still_names_them() {
         let marks = instance
             .read(&format!("/v1/responses/{response}/marks"), &administrator)
             .await;
-        assert_eq!(marks["marks"][0]["marker"], ani, "{marks}");
+        assert_eq!(marks["marks"][0]["marked_by"], ani, "{marks}");
         assert_eq!(marks["marks"][0]["values"], json!({ "SCORE": 4.0 }));
     }
 }

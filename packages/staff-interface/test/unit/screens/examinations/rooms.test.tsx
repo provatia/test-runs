@@ -144,12 +144,32 @@ test("the rooms stand in the order they open, each with its candidates, its hour
     .poll(() => rows(host))
     .toEqual([
       "Bandung 1180 candidates, watched over by Ani08:00 – 08:30",
-      "Bandung 2158 candidates, no invigilator yet13:00 – 13:30",
+      "Bandung 2158 candidates, no invigilator of its own yet13:00 – 13:30",
     ]);
   expect(
     [...host.querySelectorAll("mark")].map((mark) => mark.textContent),
   ).toEqual([WORDS.withoutRoom(2), WORDS.unwatched]);
   expect(host.querySelector("h2")?.textContent).toBe("2 rooms, 338 candidates");
+});
+
+/** platform/staff-interface/examinations#Rooms of who created the examination */
+test("whoever is assigned to every room is named once, and leaves a room without an invigilator of its own", async () => {
+  answerFor(MARS, [
+    member("Ani", "invigilator", "Bandung 1"),
+    member("Citra", "coordinator", null),
+  ]);
+  const { host } = showScreen(<RoomsScreen id="exm_1" me={ADMINISTRATOR} />);
+  await expect
+    .poll(() => rows(host))
+    .toEqual([
+      "Bandung 1180 candidates, watched over by Ani08:00 – 08:30",
+      "Bandung 2158 candidates, no invigilator of its own yet13:00 – 13:30",
+    ]);
+  expect(
+    [...host.querySelectorAll("p")].filter(
+      (paragraph) => paragraph.textContent === WORDS.watchEverywhere("Citra"),
+    ),
+  ).toHaveLength(1);
 });
 
 /** platform/staff-interface/loading#List of examinations that is not read */

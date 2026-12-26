@@ -137,30 +137,6 @@ impl Installation {
         Self::migrated(vec![(DatabaseName::main(), database)], Backend::Filesystem).await
     }
 
-    /// An installation with `databases`, which it migrates, storing on
-    /// `backend`.
-    async fn migrated(databases: Vec<(DatabaseName, TestDatabase)>, backend: Backend) -> Self {
-        let databases = databases
-            .into_iter()
-            .map(|(name, database)| InstalledDatabase {
-                name,
-                pool: database.pool(),
-                database,
-            })
-            .collect();
-        let object_store = match backend {
-            Backend::Filesystem => InstalledObjectStore::Directory(ObjectStoreDirectory::new()),
-            Backend::S3 => InstalledObjectStore::Bucket(TestBucket::create().await),
-        };
-        let installation = Self {
-            databases,
-            object_store,
-            sensitive: Sensitive::default(),
-        };
-        installation.run(&["migrate"]);
-        installation
-    }
-
     /// The installation as its backup restores it on other databases and
     /// another object store: each database dumped, and then every object
     /// copied, as `docs/operating.md#backup` describes.
@@ -256,7 +232,6 @@ impl Installation {
             .expect("the object is removed");
     }
 
-    /// The database configured as `name`.
     pub(crate) fn database(&self, name: &DatabaseName) -> &TestDatabase {
         &self.installed(name).database
     }
@@ -326,65 +301,6 @@ impl Installation {
         self.spawn_with(Path::new(KERNEL_BINARY), environment).await
     }
 
-    /// Starts `serve` of `binary`, a build of the kernel, on a free local
-    /// port, with `environment`, and registers what its records may not
-    /// hold of the installation's.
-    async fn spawn_with(&self, binary: &Path, environment: Vec<(String, String)>) -> KernelProcess {
-        let secrets: Vec<String> = environment
-            .iter()
-            .filter(|(name, _)| SECRET_VARIABLES.contains(&name.as_str()))
-            .map(|(_, value)| value.clone())
-            .collect();
-        let mut child = kernel_command(binary, &["serve"])
-            .envs(environment)
-            .env(configuration::LISTEN_ADDRESS, "127.0.0.1:0")
-            .stdout(Stdio::piped())
-            .spawn()
-            .expect("provatia-kernel serve starts");
-        let stdout = child.stdout.take().expect("the standard output is piped");
-        let (lines, mut received) = mpsc::unbounded_channel();
-        std::thread::spawn(move || {
-            // Reading fails only once the process has closed its output,
-            // which `stop` waits for.
-            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                if lines.send(line).is_err() {
-                    break;
-                }
-            }
-        });
-        // The records logged before the kernel listens, such as a warning
-        // about its configuration, are kept with the later ones.
-        let mut lines = Vec::new();
-        let record = tokio::time::timeout(PROCESS_DEADLINE, async {
-            while let Some(line) = received.recv().await {
-                let record: serde_json::Value =
-                    serde_json::from_str(&line).expect("a log record is JSON");
-                lines.push(line);
-                if record["message"] == "listening" {
-                    return record;
-                }
-            }
-            panic!("the kernel exits before it logs that it listens: {lines:?}")
-        })
-        .await
-        .unwrap_or_else(|_| panic!("the kernel listens within {PROCESS_DEADLINE:?}"));
-        let address = record["address"]
-            .as_str()
-            .expect("the record names the address");
-        let url = Url::parse(&format!("http://{address}/")).expect("a local URL");
-        self.sensitive.serve(&url);
-        for secret in &secrets {
-            sensitive::register(&url, secret);
-        }
-        KernelProcess {
-            url,
-            child,
-            lines,
-            received,
-            sensitive: self.sensitive.texts(),
-        }
-    }
-
     /// What the clients of the installation's kernels sent or received that
     /// its records may not hold.
     pub(crate) fn sensitive_texts(&self) -> Texts {
@@ -451,6 +367,128 @@ impl Installation {
         self.serve_configured(configuration).await
     }
 
+    /// Runs `provatia-kernel` configured with the installation's databases,
+    /// which must fail, returning its standard error.
+    pub(crate) fn run_failing(&self, arguments: &[&str]) -> String {
+        self.run_ending_with(1, arguments)
+    }
+
+    /// [`Self::run_failing`], for a command that must refuse, having changed
+    /// nothing.
+    pub(crate) fn run_refused(&self, arguments: &[&str]) -> String {
+        self.run_ending_with(2, arguments)
+    }
+
+    /// The command `provatia-kernel` with `arguments`, configured with the
+    /// installation's variables.
+    pub(crate) fn command(&self, arguments: &[&str]) -> Command {
+        let mut command = kernel_binary_command(arguments);
+        command.envs(self.variables());
+        command
+    }
+
+    /// Runs `provatia-kernel`, a command other than `serve`, configured with
+    /// the installation's database URLs alone, returning its standard output.
+    pub(crate) fn run(&self, arguments: &[&str]) -> String {
+        let mut environment = self.variables();
+        environment.retain(|(name, _)| name.starts_with(configuration::DATABASE_URL));
+        Self::run_with(Path::new(KERNEL_BINARY), arguments, environment)
+    }
+
+    /// [`Self::run`], configured with the installation's object store too.
+    pub(crate) fn run_with_stores(&self, arguments: &[&str]) -> String {
+        self.run_build(Path::new(KERNEL_BINARY), arguments)
+    }
+
+    /// Runs `binary`, a build of the kernel, configured with every variable
+    /// of the installation, returning its standard output.
+    pub(crate) fn run_build(&self, binary: &Path, arguments: &[&str]) -> String {
+        Self::run_with(binary, arguments, self.variables())
+    }
+
+    /// An installation with `databases`, which it migrates, storing on
+    /// `backend`.
+    async fn migrated(databases: Vec<(DatabaseName, TestDatabase)>, backend: Backend) -> Self {
+        let databases = databases
+            .into_iter()
+            .map(|(name, database)| InstalledDatabase {
+                name,
+                pool: database.pool(),
+                database,
+            })
+            .collect();
+        let object_store = match backend {
+            Backend::Filesystem => InstalledObjectStore::Directory(ObjectStoreDirectory::new()),
+            Backend::S3 => InstalledObjectStore::Bucket(TestBucket::create().await),
+        };
+        let installation = Self {
+            databases,
+            object_store,
+            sensitive: Sensitive::default(),
+        };
+        installation.run(&["migrate"]);
+        installation
+    }
+
+    /// Starts `serve` of `binary`, a build of the kernel, on a free local
+    /// port, with `environment`, and registers what its records may not
+    /// hold of the installation's.
+    async fn spawn_with(&self, binary: &Path, environment: Vec<(String, String)>) -> KernelProcess {
+        let secrets: Vec<String> = environment
+            .iter()
+            .filter(|(name, _)| SECRET_VARIABLES.contains(&name.as_str()))
+            .map(|(_, value)| value.clone())
+            .collect();
+        let mut child = kernel_command(binary, &["serve"])
+            .envs(environment)
+            .env(configuration::LISTEN_ADDRESS, "127.0.0.1:0")
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("provatia-kernel serve starts");
+        let stdout = child.stdout.take().expect("the standard output is piped");
+        let (lines, mut received) = mpsc::unbounded_channel();
+        std::thread::spawn(move || {
+            // Reading fails only once the process has closed its output,
+            // which `stop` waits for.
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if lines.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        // The records logged before the kernel listens, such as a warning
+        // about its configuration, are kept with the later ones.
+        let mut lines = Vec::new();
+        let record = tokio::time::timeout(PROCESS_DEADLINE, async {
+            while let Some(line) = received.recv().await {
+                let record: serde_json::Value =
+                    serde_json::from_str(&line).expect("a log record is JSON");
+                lines.push(line);
+                if record["message"] == "listening" {
+                    return record;
+                }
+            }
+            panic!("the kernel exits before it logs that it listens: {lines:?}")
+        })
+        .await
+        .unwrap_or_else(|_| panic!("the kernel listens within {PROCESS_DEADLINE:?}"));
+        let address = record["address"]
+            .as_str()
+            .expect("the record names the address");
+        let url = Url::parse(&format!("http://{address}/")).expect("a local URL");
+        self.sensitive.serve(&url);
+        for secret in &secrets {
+            sensitive::register(&url, secret);
+        }
+        KernelProcess {
+            url,
+            child,
+            lines,
+            received,
+            sensitive: self.sensitive.texts(),
+        }
+    }
+
     /// Serves the API as `configuration` configures it, as [`Self::serve`]
     /// does, registering what is sent to it as the installation's.
     async fn serve_configured(&self, configuration: Configuration) -> LocalServer {
@@ -472,26 +510,6 @@ impl Installation {
     }
 
     /// Runs `provatia-kernel` configured with the installation's databases,
-    /// which must fail, returning its standard error.
-    pub(crate) fn run_failing(&self, arguments: &[&str]) -> String {
-        self.run_ending_with(1, arguments)
-    }
-
-    /// [`Self::run_failing`], for a command that must refuse, having changed
-    /// nothing.
-    pub(crate) fn run_refused(&self, arguments: &[&str]) -> String {
-        self.run_ending_with(2, arguments)
-    }
-
-    /// The command `provatia-kernel` with `arguments`, configured with the
-    /// installation's variables.
-    pub(crate) fn command(&self, arguments: &[&str]) -> Command {
-        let mut command = kernel_binary_command(arguments);
-        command.envs(self.variables());
-        command
-    }
-
-    /// Runs `provatia-kernel` configured with the installation's databases,
     /// which must exit with `status`, returning its standard error.
     fn run_ending_with(&self, status: i32, arguments: &[&str]) -> String {
         let output = output(&mut self.command(arguments)).expect("provatia-kernel runs");
@@ -502,25 +520,6 @@ impl Installation {
             String::from_utf8_lossy(&output.stderr)
         );
         String::from_utf8(output.stderr).expect("provatia-kernel prints text")
-    }
-
-    /// Runs `provatia-kernel`, a command other than `serve`, configured with
-    /// the installation's database URLs alone, returning its standard output.
-    pub(crate) fn run(&self, arguments: &[&str]) -> String {
-        let mut environment = self.variables();
-        environment.retain(|(name, _)| name.starts_with(configuration::DATABASE_URL));
-        Self::run_with(Path::new(KERNEL_BINARY), arguments, environment)
-    }
-
-    /// [`Self::run`], configured with the installation's object store too.
-    pub(crate) fn run_with_stores(&self, arguments: &[&str]) -> String {
-        self.run_build(Path::new(KERNEL_BINARY), arguments)
-    }
-
-    /// Runs `binary`, a build of the kernel, configured with every variable
-    /// of the installation, returning its standard output.
-    pub(crate) fn run_build(&self, binary: &Path, arguments: &[&str]) -> String {
-        Self::run_with(binary, arguments, self.variables())
     }
 
     /// Runs `binary`, a build of the kernel, with `arguments` and
@@ -702,16 +701,6 @@ impl Drop for KernelProcess {
     }
 }
 
-/// The arguments of the command that issues `tenant` an API credential with
-/// `scopes`.
-fn issue_arguments<'a>(tenant: &'a str, scopes: &[&'a str]) -> Vec<&'a str> {
-    let mut arguments = vec!["credential", "issue", "--tenant", tenant];
-    for scope in scopes {
-        arguments.extend(["--scope", scope]);
-    }
-    arguments
-}
-
 /// The kernel's binary run with `arguments`, in an environment holding no
 /// variable until the caller adds some.
 pub(crate) fn kernel_binary_command(arguments: &[&str]) -> Command {
@@ -727,6 +716,16 @@ pub(crate) fn test_s3_endpoint() -> String {
              as docs/testing.md describes"
         )
     })
+}
+
+/// The arguments of the command that issues `tenant` an API credential with
+/// `scopes`.
+fn issue_arguments<'a>(tenant: &'a str, scopes: &[&'a str]) -> Vec<&'a str> {
+    let mut arguments = vec!["credential", "issue", "--tenant", tenant];
+    for scope in scopes {
+        arguments.extend(["--scope", scope]);
+    }
+    arguments
 }
 
 /// [`kernel_binary_command`], of `binary`, a build of the kernel.
@@ -752,14 +751,12 @@ struct InstalledDatabase {
     pool: PgPool,
 }
 
-/// The object store of an installation.
 enum InstalledObjectStore {
     Directory(ObjectStoreDirectory),
     Bucket(TestBucket),
 }
 
 impl InstalledObjectStore {
-    /// A client of the object store.
     fn client(&self) -> Box<dyn ObjectStore> {
         match self {
             InstalledObjectStore::Directory(directory) => Box::new(

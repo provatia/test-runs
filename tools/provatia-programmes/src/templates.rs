@@ -233,13 +233,15 @@ fn seconds(limit: Option<&Cited<Seconds>>) -> Option<u32> {
 
 /// The format sheet `whole` with the test `parts` named, or with each that
 /// no candidate chooses where none is: without the sections that neither
-/// count nor hold instructions and the versions of a question, with one
-/// score for a response that has several traits, with the scores of the
-/// sections kept alone, and with cohort scores that need no parameters of an
-/// item, since an author's questions carry none.
+/// count nor hold instructions, the versions of a question, and the times
+/// that its recording sets, with one score for a response that has several
+/// traits, with the scores of the sections kept alone, and with cohort
+/// scores that need no parameters of an item, since an author's questions
+/// carry none.
 pub(crate) fn kept(whole: &FormatSheet, parts: Option<&[String]>) -> Result<FormatSheet> {
     let mut sheet = whole.clone();
     sheet.join_traits();
+    sheet.leave_out_recording_times();
     let known = |named: &&String| sheet.parts.iter().any(|part| part.identifier == **named);
     if let Some(unknown) = parts.into_iter().flatten().find(|named| !known(named)) {
         return Err(format!("no part {unknown}").into());
@@ -354,9 +356,7 @@ fn section(section: &Section) -> Result<TemplateSection> {
 
 /// Whether each question of `section` has a weight or a time of its own.
 fn has_places(section: &Section) -> bool {
-    section.question_weights.is_some()
-        || section.question_time_limit.is_some()
-        || section.question_minimum_time.is_some()
+    section.question_weights.is_some() || section.question_time_limit.is_some()
 }
 
 /// The places of the items of `section`, in order.
@@ -572,7 +572,7 @@ pub(crate) fn total_of_choices(sheet: &FormatSheet) -> bool {
 }
 
 /// What the templates leave out.
-const LEFT_OUT: [LeftOut; 6] = [
+const LEFT_OUT: [LeftOut; 7] = [
     LeftOut {
         what: "Sections that count for nothing, such as practice and surveys",
         why: "An author fills what gives points.",
@@ -614,6 +614,16 @@ const LEFT_OUT: [LeftOut; 6] = [
                 .any(|section| section.parallel_forms.is_some())
         },
         names: &["qti-selection"],
+    },
+    LeftOut {
+        what: "The times of a question that its recording sets",
+        why: "An author's recordings have lengths of their own, and the time of the test part stays.",
+        of: |sheet| {
+            sheet
+                .sections()
+                .any(|section| section.question_minimum_time.is_some())
+        },
+        names: &["min-time"],
     },
     LeftOut {
         what: "A score for each trait of a response",
@@ -863,6 +873,7 @@ mod tests {
         let parts = programme.format["parts"].as_array_mut().expect("the parts");
         parts.push(practice);
         parts[0]["sections"][0]["parallelForms"] = cited(json!({ "count": 2 }));
+        parts[0]["sections"][0]["questionMinimumTime"] = cited(json!({ "seconds": 20 }));
         parts[1]["chosen"] = cited(json!({}));
         parts[1]["sections"][0]["scoring"] =
             cited(json!({ "traits": [{ "outcome": "CONTENT", "maximum": 1 }] }));
@@ -1012,6 +1023,29 @@ mod tests {
         assert!((section.points - 27.0).abs() < f64::EPSILON);
         assert_eq!(document.matches("<qti-assessment-item-ref").count(), 2);
         assert!(document.contains(r#"<qti-weight identifier="WEIGHT" value="2"/>"#));
+    }
+
+    #[test]
+    fn a_question_has_no_time_that_rests_on_the_recording_of_the_simulation() {
+        // programmes/coverage#Times that a recording sets
+        let mut format = programme().format;
+        for part in [0, 1] {
+            format["parts"][part]["sections"][0]["questionTimeLimit"] =
+                cited(json!({ "seconds": 27 }));
+        }
+        format["parts"][0]["sections"][0]["questionMinimumTime"] = cited(json!({ "seconds": 20 }));
+
+        let Template {
+            stated, document, ..
+        } = whole(&format);
+
+        let [heard, read] = [0, 1].map(|part| &stated.parts[part].sections[0].places);
+        assert_eq!((heard.len(), read.len()), (0, 50));
+        assert!(!document.contains("min-time"), "{document}");
+        assert!(
+            document.contains(r#"<qti-time-limits max-time="2550"/>"#),
+            "{document}"
+        );
     }
 
     #[test]

@@ -135,6 +135,7 @@ async fn a_tenant_transaction_sees_and_writes_its_own_rows_only() {
     assert_eq!(refused.code().as_deref(), Some("42501"), "{refused}");
 }
 
+/// kernel/access#Transaction that names no tenant
 #[tokio::test]
 async fn the_application_role_without_the_setting_sees_no_rows() {
     let installation = Installation::new().await;
@@ -163,6 +164,7 @@ async fn the_application_role_without_the_setting_sees_no_rows() {
     }
 }
 
+/// kernel/access#Transaction that names no tenant
 #[tokio::test]
 async fn the_directory_role_cannot_read_tenant_data() {
     let installation = Installation::new().await;

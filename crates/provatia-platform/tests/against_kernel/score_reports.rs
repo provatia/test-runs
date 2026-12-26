@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 
 use crate::instance::{SendChecked, Served, sealing_key};
 use crate::lost_key::run;
+use crate::moves::move_entry;
 use crate::organizations::{rename, the_organization};
 use crate::score_board::{board, choose, ended};
 use crate::support::{EXECUTABLE, OTHER_KEY};
@@ -523,13 +524,10 @@ async fn a_report_waits_for_the_mark_and_is_replaced_when_a_score_is_corrected()
         .find_map(|item| item["response"].as_str())
         .expect("the response to mark")
         .to_owned();
+    let correction = json!({ "outcome": "SCORE", "value": 3, "reason": "Rubric misread" });
     let corrected = published
         .instance
-        .post(
-            &format!("/v1/responses/{response}/corrections"),
-            &administrator,
-            &json!({ "outcome": "SCORE", "value": 3, "reason": "Rubric misread" }),
-        )
+        .correct(&response, &administrator, &correction)
         .await;
     assert!(corrected.status().is_success(), "{}", corrected.text());
 
@@ -990,19 +988,10 @@ async fn make_up(published: &Published, members: &Value, position: usize) -> Str
 /// The answer to the move of the entry at `position` of `published` to
 /// `to` for `reason`.
 async fn moved(published: &Published, position: usize, to: &str, reason: &str) -> Value {
-    let moved = published
-        .instance
-        .post(
-            &format!(
-                "/v1/examinations/{}/entries/{}/move",
-                published.examination, published.codes[position].0
-            ),
-            &published.session,
-            &json!({ "examination": to, "reason": reason }),
-        )
-        .await;
-    assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
-    moved.json()
+    let entry = published.codes[position].0.to_string();
+    move_entry(published, &published.session, (&entry, to), reason)
+        .await
+        .json_with(StatusCode::OK)
 }
 
 /// platform/score-reports#Entry moved after its report

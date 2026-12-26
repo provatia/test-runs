@@ -354,10 +354,15 @@ fn traits(sheet: &FormatSheet) -> BTreeMap<String, &[Trait]> {
 /// The differences of the templates that serve `programme`, below `root`,
 /// from its scripts.
 fn of_programme(root: &Path, programme: &Programme, templates: &Templates) -> Vec<String> {
+    // The simulation, without the times that no template has, so that both
+    // take the same inputs.
+    let mut sheet = programme.sheet.clone();
+    sheet.leave_out_recording_times();
+    let sheet = &sheet;
     let written = tempfile::tempdir().expect("a directory");
-    package::write_simulation(programme, written.path()).expect("the simulation is written");
-    let package = written.path().join(package::PACKAGE);
-    let sheet = &programme.sheet;
+    let package = written.path();
+    let files = package::files(&programme.name, sheet).expect("the simulation");
+    package::write(package, &files).expect("the simulation is written");
     let test = crate::read(&package.join(package::TEST)).expect("the package's test");
     let simulation = AssessmentTest::read(&test).expect("the test reads");
     let filled = super::filled(programme, templates, &test).expect("the templates are filled");
@@ -409,7 +414,7 @@ fn of_programme(root: &Path, programme: &Programme, templates: &Templates) -> Ve
             })
         });
         let mut beside: Vec<Beside<'_>> = beside.collect();
-        let of = differences(&script, &package, &mut beside, left_out);
+        let of = differences(&script, package, &mut beside, left_out);
         let named = |line| format!("{}/{name}: {line}", programme.name);
         found.extend(of.into_iter().map(named));
     }
