@@ -19,11 +19,12 @@ No self-hostable service stores QTI 3 content without loss, executes all of it, 
   | Questions | Questions written without a word of QTI on the screen, in six kinds and six more behind one step; passages that several questions share; pictures, sounds, videos with captions, formulas, and help with words; a preview before the save; imported questions changed where nothing of them would be lost; many questions pasted at once |
   | Item bank | Content packages imported and exported; questions found by words, kind, topic, and use; question sets that several tests share |
   | Tests | Tests made from the template of a testing programme, whose structure, times, and scoring stay while an organisation puts its own questions in their places; questions of an imported test exchanged; tests assembled from sections, each with its time, rules for answering, instructions, and score; scores by topic, and pass marks |
-  | Candidates and examinations | Candidate records, added one by one or from a file, with groups, access needs, and, by choice, photos; examinations with their window, rooms, subjects, and rules of the question screen, and, by choice, a retention once they are closed |
+  | Candidates and examinations | Candidate records, added one by one or from a file, with groups, access needs, and, by choice, photos, of which a candidate can be given a copy or have the whole erased; examinations with their window, rooms, subjects, and rules of the question screen, and, by choice, a retention once they are closed |
   | Starting | Entry by access code; admission by an invigilator or automatic; a device check, a start code that a coordinator releases, and the candidate's own Start |
   | Conduct | Invigilation, breaks that a candidate granted them takes alone within a limit, incidents, moves to a make-up examination, the report of an examination, and Safe Exam Browser |
-  | Marking and results | Blind marking by item, recorded spoken answers, results released by staff or as each attempt ends, the outcomes candidates read, scores corrected or computed again from a mended question, a candidate withdrawn after the close, rank and its cut, a result its candidate cancels, scores computed over a cohort, a public score board, signed score reports, and results as documents of QTI Results Reporting |
+  | Marking and results | Blind marking by item, recorded spoken answers, results released by staff or as each attempt ends, the outcomes candidates read, scores corrected, computed again from a mended question, or given to everybody for a faulty one, a candidate withdrawn after the close, rank and its cut, a result its candidate cancels, scores computed over a cohort, a public score board, signed score reports, and results as documents of QTI Results Reporting |
 
+- Add a script that installs the three services on one machine, behind a proxy and with their databases, creates organisations, writes and restores backups, and upgrades.
 - Support what QTI 3.0.1 content depends on: portable custom interactions, adaptive sections driven by CAT 1.0 engines, and the QTI 3 profile of AccessForAll PNP 3.0.
 - Add `programmes/`, which states what testing programmes ask of what delivers them and shows, by runs, that Provatia meets it: SKD CPNS, PPPK, SKB CPNS, Seleksi Kedinasan, UTBK SNBT, TKA, TKA SD/MI and SMP/MTs, SIMAK UI, TBS LPDP, UKBI Adaptif, TOEFL ITP, TOEFL iBT, TOEIC, PTE Academic, IELTS Academic, IELTS General Training, IELTS for UKVI, JFT-Basic, JLPT, and EPS-TOPIK. For each, a format sheet and a journey sheet drawn from what its owner publishes, a reference simulation that holds nothing of the owner, and a verdict on each demand; one list of demands, those of delivering a real examination included; templates by which an organisation gives the programme with its own questions, named by what they are for; and a coverage matrix generated from the sheets and the verdicts. Rekrutmen Bersama BUMN, UM-PTKIN, UM UGM, and UKOM and UKMPPD wait for sources their owners publish in a form that can be read.
 
@@ -31,7 +32,8 @@ Not in this change:
 
 - What a client can build on either public API: webhooks and notifications; rostering, analytics, and credentials (OneRoster, Caliper, Open Badges, CLR, CASE, LTI Names and Role Provisioning Services); a proctoring service and an adapter for the 1EdTech Proctoring Services specification; psychometric analysis, marker calibration, and agreement statistics; scoring engines; candidate tools such as calculators.
 - Of the standards:
-  - The execution of `qti-custom-interaction` and `qti-custom-operator`, whose behaviour QTI leaves to a vendor: content that uses them is stored and exported without loss, and is not delivered.
+  - The execution of what QTI leaves to a vendor, `qti-custom-interaction`, `qti-custom-operator`, and a `qti-selection` or a `qti-ordering` that a vendor extends: content that uses them is stored and exported without loss, and is not delivered.
+  - The conversion of content of QTI 1 or 2 to QTI 3: such content is refused, and is converted before it is imported. No simulated programme asks for it.
   - An engine for adaptive tests: it needs calibrated items and a psychometrician, and the CAT standard joins the engines that have both.
   - 1EdTech certification, which is an agreement renewed each year, and anything that needs consortium membership.
 - Of organisations and staff:
@@ -46,6 +48,7 @@ Not in this change:
   | Several topics on a question, or a tree of them | Scores by topic would count a question twice. No demand of a simulated programme asks for it |
   | Search of the text of questions | The title is the question's first words, and the item bank finds titles |
   | Writing the interactions the guide calls elective: associate, graphic associate, order, graphic order, position object, select point, slider, drawing, upload, end attempt, and custom ones | Two items of the reference simulations hold one, paragraphs that PTE Academic has put in order; they are imported, previewed, and delivered. A sound played a stated number of times and the recording of a spoken answer are elective too, and are written, since programmes use them |
+  | Writing some attributes of an interaction, such as a pattern for a typed answer or a least number of pairs, which design decision "The editor and the assembly write what the Advanced level requires" lists | No demand of a simulated programme needs one. An item that states one is imported, previewed, and delivered |
   | Feedback chosen by an answer, feedback of a test, and sections within sections | The guide requires none of them. No simulation holds the first two, and three of them, IELTS Academic, IELTS General Training, and TKA SD/MI and SMP/MTs, nest sections and are imported |
   | Templated and adaptive questions, and parameters for scoring over a cohort | They are written by those who know QTI, and imported |
   | Files of a word processor or a spreadsheet | Pasting takes the text of both |
@@ -84,7 +87,7 @@ Not in this change:
 | `qti/item-processing` | An item session: templates, response validation, response processing, adaptive attempts, outcomes, and feedback |
 | `qti/test-processing` | A test session: structure, selection and ordering, navigation, branching, adaptive sections, time, outcome processing with test outcomes scored outside it, and test feedback |
 | `qti/content-packages` | Content packages and their manifests, read and written |
-| `qti/conformance-suite` | The public fixtures and coverage matrix against which an implementation of QTI 3.0.1 is verified |
+| `qti/conformance-suite` | The public fixtures against which an implementation of QTI 3.0.1 is verified |
 | `services/operations` | What the three services do alike: configuration, migrations, health, stopping, telemetry, and what a browser may do with an answer |
 | `services/secrets` | The secrets that a service reads back, encrypted under a key that can be replaced |
 | `services/api-conventions` | The rules of every endpoint of both HTTP APIs: paths, names, representation, errors, pagination, changes, and idempotency |
