@@ -1,6 +1,6 @@
 -- Leases: the work that one kernel instance of an installation does at a
 -- time, for every instance, which the instance holding its lease does
--- until the lease ends. Only the database named main uses it.
+-- until the lease ends.
 
 -- A lease, held by the instance `holder` until `held_until`, by the
 -- kernel's clock; another instance takes it once it has ended, as when its

@@ -51,6 +51,11 @@
         "base": {
           "integer": 687
         }
+      },
+      "OCTAL": {
+        "base": {
+          "integer": 12
+        }
       }
     },
     "shown": [

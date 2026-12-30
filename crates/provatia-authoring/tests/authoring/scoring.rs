@@ -18,8 +18,8 @@ use provatia_authoring::questions::texts::Text;
 use provatia_authoring::questions::typed::{Accepted, Typed};
 use provatia_authoring::questions::words::Words;
 use provatia_authoring::questions::{Answers, Asked, Common, Question};
+use provatia_conformance::score_by;
 use provatia_qti::{Identifier, Pair, Single, VariableValue};
-use provatia_runtime_adapter::score_by;
 
 use crate::support::{
     answer_option, column, identifier, picture, points, question, three, three_places,
