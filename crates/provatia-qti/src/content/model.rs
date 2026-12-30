@@ -60,16 +60,13 @@ impl ContentModel {
     pub(crate) const GAP: Self = Self(1 << 21);
     /// `qti-position-object-stage`.
     pub(crate) const POSITION_OBJECT_STAGE: Self = Self(1 << 22);
-    /// `xi:include`, which the XSD admits wherever it admits `math`, except
-    /// in the content of a catalog's card.
-    pub(crate) const INCLUDE: Self = Self(1 << 23);
     /// `qti-feedback-block` of a template block's content body, of
     /// `TemplateBlockFeedbackBlockDType`, whose content body is that of the
     /// template block.
-    pub(crate) const TEMPLATE_FEEDBACK_BLOCK: Self = Self(1 << 24);
+    pub(crate) const TEMPLATE_FEEDBACK_BLOCK: Self = Self(1 << 23);
 
     /// `source` and `track`, the content of `AudioDType` and `VideoDType`.
-    pub(crate) const MEDIA_CONTENT: Self = Self(1 << 25);
+    pub(crate) const MEDIA_CONTENT: Self = Self(1 << 24);
 
     /// Any element, the content of `CustomInteractionDType` and
     /// `TemplateDType`.
@@ -78,10 +75,8 @@ impl ContentModel {
     /// The content of `BDODType`.
     pub(crate) const BDO: Self = Self::PHRASING.with(Self::OBSOLETE).with(Self::SSML);
     /// The content of `RubricBlockTemplateInlineDType`.
-    pub(crate) const RUBRIC_TEMPLATE_INLINE_CONTENT: Self = Self::BDO
-        .with(Self::MATH)
-        .with(Self::INCLUDE)
-        .with(Self::PRINTED_VARIABLE);
+    pub(crate) const RUBRIC_TEMPLATE_INLINE_CONTENT: Self =
+        Self::BDO.with(Self::MATH).with(Self::PRINTED_VARIABLE);
     /// The content of `FeedbackInlineDType`.
     pub(crate) const FEEDBACK_INLINE_CONTENT: Self =
         Self::RUBRIC_TEMPLATE_INLINE_CONTENT.with(Self::TEMPLATE_INLINE);
@@ -103,7 +98,7 @@ impl ContentModel {
         .with(Self::BLOCK)
         .with(Self::DETAILS);
     /// The content of `PromptDType`.
-    pub(crate) const PROMPT: Self = Self::HTML_CONTENT.with(Self::INCLUDE);
+    pub(crate) const PROMPT: Self = Self::HTML_CONTENT;
     /// The content body of test feedback, `TestFeedbackFlowContentBodyDType`.
     pub(crate) const TEST_FEEDBACK: Self = Self::PROMPT;
     /// The content body of a rubric block of a test, a test part, or a
@@ -161,17 +156,13 @@ impl ContentModel {
     /// The content of `DivDType`.
     pub(crate) const DIV: Self = Self::FLOW.with(Self::POSITION_OBJECT_STAGE);
     /// The content of `StimulusBodyDType`.
-    pub(crate) const STIMULUS_BODY: Self = Self::BLOCK
-        .with(Self::MEDIA)
-        .with(Self::MATH)
-        .with(Self::INCLUDE);
+    pub(crate) const STIMULUS_BODY: Self = Self::BLOCK.with(Self::MEDIA).with(Self::MATH);
     /// The blocks other than interactions of the `blockStaticGroup` of the
     /// QTI 3.0.1 information model, the content of a gap match or hottext
     /// interaction after its choices.
     pub(crate) const BLOCK_STATIC: Self = Self::BLOCK
         .with(Self::MEDIA)
         .with(Self::MATH)
-        .with(Self::INCLUDE)
         .with(Self::FEEDBACK_BLOCK)
         .with(Self::TEMPLATE_BLOCK);
     /// The content of `ItemBodyDType`.

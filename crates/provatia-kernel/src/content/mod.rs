@@ -11,6 +11,18 @@ macro_rules! topic_of_object {
     };
 }
 
+/// The number of the version that the path `p`, a row of `root_paths` that
+/// holds a content object, holds: the one placed there, or the latest stored
+/// there, or else the one that an import found its document to be already.
+macro_rules! held_version {
+    () => {
+        "coalesce(p.placed_version, (
+             SELECT max(stored.version) FROM content_versions stored
+             WHERE stored.tenant_id = p.tenant_id AND stored.content_id = p.content_id
+               AND stored.root_id = p.root_id AND stored.path = p.path), p.unchanged_version)"
+    };
+}
+
 /// A query selecting content objects `o`, each as of the latest of its
 /// versions `v` that meet the further condition `$as_of`, with the
 /// conditions and the order that follow it.
@@ -50,7 +62,6 @@ pub(crate) mod listing;
 pub(crate) mod modules;
 pub(crate) mod objects;
 pub(crate) mod packages;
-mod parts;
 pub(crate) mod pins;
 mod references;
 pub(crate) mod referrers;
@@ -87,7 +98,12 @@ pub(crate) struct LocationQuery {
     /// The root it is placed in.
     #[param(required = true, value_type = RootId)]
     root: Option<String>,
-    /// Its path within the root, in canonical form.
+    /// Its path within the root, in canonical form: relative, with `/`
+    /// between its segments, of at most 1,024 bytes in Unicode Normalization
+    /// Form C, and without an empty, `.`, or `..` segment, a `\`, a `:`, or a
+    /// control character; and not `imsmanifest.xml`, where a package holds its
+    /// manifest. The refusal of a path in another form names the canonical
+    /// one.
     #[param(required = true, value_type = String)]
     path: Option<String>,
 }
@@ -141,5 +157,29 @@ fn canonical_path(path: String) -> Result<String, String> {
         None => Err(
             "must be a relative path of at most 1,024 bytes that stays within the root".to_owned(),
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::canonical_path;
+
+    #[test]
+    fn a_path_in_another_form_is_refused_with_the_canonical_one() {
+        for (sent, canonical) in [
+            ("images//mars.png", "images/mars.png"),
+            ("./images/mars.png", "images/mars.png"),
+            ("images/pe\u{301}tanque.png", "images/p\u{e9}tanque.png"),
+        ] {
+            assert_eq!(
+                canonical_path(sent.to_owned()),
+                Err(format!("is not in canonical form, which is {canonical}")),
+                "{sent}"
+            );
+            assert_eq!(
+                canonical_path(canonical.to_owned()),
+                Ok(canonical.to_owned())
+            );
+        }
     }
 }

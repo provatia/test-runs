@@ -13,7 +13,7 @@ use provatia_qti::{AssessmentItem, Identifier};
 use provatia_qti_package::{ModuleLocations, ModuleResolution, PackagePath, package_path};
 use uuid::Uuid;
 
-use super::{Location, packages, parts, roots};
+use super::{Location, documents, packages, roots};
 use crate::api::blocking;
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::database::{Transaction, tenant_transaction};
@@ -233,7 +233,7 @@ pub(super) async fn list_files(
         .iter()
         .map(|(location, _)| location.root)
         .collect();
-    let read: Vec<AssessmentItem> = parts::read_stored(transaction, documents).await?;
+    let read: Vec<AssessmentItem> = documents::read_stored(documents, |item| item).await?;
     for (root, item) in roots.into_iter().zip(read) {
         let resolution_files = ModuleResolution::resolution_files(&item);
         files.extend(

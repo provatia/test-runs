@@ -1,7 +1,7 @@
 /**
  * The settings of an examination that no longer change, each with its value:
- * those that its publication fixes (`docs/platform-api/examinations.md`
- * "Changing an examination"), named before it for a last look, and beside the
+ * those that its publication fixes (`specs/platform/examinations` "Changes to
+ * a published examination"), named before it for a last look, and beside the
  * fields of the others from then on, with those that its close fixes.
  */
 import type { ExaminationInFull, Test } from "@provatia/platform-client";
@@ -72,7 +72,6 @@ function fixedByPublication(
     (isWhole || deviceCheck !== "none") &&
       line(words.deviceCheck, words.deviceChecks[deviceCheck]),
     either(settings.endWaits, words.endWaitsFixed, words.endFreeFixed),
-    settings.finalWhenChosen && words.finalWhenChosenFixed,
     (isWhole || settings.warningMinutes !== NEW_SETTINGS.warningMinutes) &&
       words.warningMinutesFixed(Number(settings.warningMinutes)),
     either(

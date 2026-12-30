@@ -13,7 +13,7 @@ flowchart LR
   closed --> released["Dirilis<br/>peserta melihat<br/>hasilnya"]
 ```
 
-Nama yang dicetak tebal adalah tombol, isian, atau judul, persis seperti di layar. "…" adalah bagian yang diisi layar, misalnya angka atau nama. Semua waktu memakai zona waktu browser Anda, yang disebut di kaki setiap layar: "Waktu yang ditampilkan adalah waktu …".
+Nama yang dicetak tebal adalah tombol, isian, atau judul, persis seperti di layar. "…" adalah bagian yang diisi layar, misalnya angka atau nama. Semua waktu memakai zona waktu browser Anda, yang disebut di kaki setiap layar: "Semua waktu dalam …".
 
 ## Peran
 
@@ -285,7 +285,7 @@ Di halaman soal, **Lainnya** › **Buat soal lain seperti ini** membuka soal bar
 
 1. Di **Soal**, tekan **Tempel soal**.
 2. Salin soal dari dokumen atau spreadsheet, paling banyak 200 sekaligus, lalu tempel di **Soal Anda**. Kebanyakan naskah soal tidak perlu diubah: yang terbaca tercantum di bawah.
-3. Periksa hasilnya. Tekan baris sebuah soal, **Soal …**, untuk melihatnya seperti yang dilihat peserta: dengan huruf pilihannya, jawaban yang benar terpilih, dan pembahasannya. Soal pertama sudah terbuka, begitu juga setiap soal yang masih kurang sesuatu. Bila tertulis **Tidak ada baris jawaban** atau **Jawaban tidak jelas**, pilih **Pilihan yang benar** atau, bila beberapa pilihan benar, sebutkan semuanya di **Soal Anda**. Di tabel, pilih kolom setiap pernyataan yang jawabannya belum jelas. Bila tertulis **Belum ada poin untuk** sebuah pilihan, isi poinnya. Bila sebuah pilihan atau pernyataan **sama bunyinya dengan** yang lain, ubah salah satunya di **Soal Anda**. Bila tertulis **Penskorannya lain dari subbagiannya**, ubah baris jawabannya di sana, atau keluarkan soalnya. Yang ada di bawah **Tidak terbaca sebagai soal** tidak disimpan: perbaiki di teks di atasnya.
+3. Periksa hasilnya. Tekan baris sebuah soal, **Soal …**, untuk melihatnya seperti yang dilihat peserta: dengan huruf pilihannya, jawaban yang benar terpilih, dan pembahasannya. Soal pertama sudah terbuka, begitu juga setiap soal yang masih kurang sesuatu. Bila tertulis **Tidak ada baris jawaban** atau **Jawaban tidak jelas**, pilih **Pilihan yang benar** atau, bila beberapa pilihan benar, sebutkan semuanya di **Soal Anda**. Di tabel, pilih kolom setiap pernyataan yang jawabannya belum jelas. Bila tertulis **Belum ada poin untuk** sebuah pilihan, isi poinnya. Bila **Jawaban tidak jelas** tertulis di samping poin, perbaiki baris jawabannya di **Soal Anda**. Bila sebuah pilihan atau pernyataan **sama bunyinya dengan** yang lain, ubah salah satunya di **Soal Anda**. Bila tertulis **Penskorannya lain dari subbagiannya**, ubah baris jawabannya di sana, atau keluarkan soalnya. Yang ada di bawah **Tidak terbaca sebagai soal** tidak disimpan: perbaiki di teks di atasnya.
 4. Isi **Poin per soal**, dan **Topik** untuk semua soal itu bila perlu. **Poin** di baris sebuah soal mengubah poin soal itu saja.
 5. Tekan **Simpan … soal**. Bila koneksi terputus, tekan **Simpan … lainnya** setelah tersambung lagi: tidak ada yang tersimpan dua kali.
 6. Soal yang kehilangan sesuatu tercantum di **Tersimpan tanpa sebagian isinya**, juga saat Anda kembali ke halaman ini di browser yang sama. Buka soalnya untuk melihat apakah tetap bisa dijawab, atau tekan **Kesampingkan**. Daftar ini terhapus saat Anda keluar.
@@ -318,7 +318,9 @@ Rumus menjadi teks satu baris, misalnya "1/3", dengan "[rumus]" di belakangnya, 
 
 **… perlu diperiksa**, di atas isi lainnya, mencantumkan yang tersimpan tetapi tidak akan berfungsi: soal yang tidak bisa memberi poin kepada siapa pun, yang kuncinya memuat jawaban yang tidak bisa diberikan siapa pun, atau yang membawa kalkulator atau dokumen, yang tidak ditampilkan Provatia kepada peserta. Buka soalnya untuk membaca apa yang salah.
 
-Paket yang diimpor lagi dengan soal yang berubah memberi soal itu versi baru. Ujian tetap memakai versi yang sudah diberikan kepadanya.
+Paket yang diimpor lagi memberi versi baru kepada setiap soal yang berubah; soal lainnya tetap. Ujian tetap memakai versi yang sudah diberikan kepadanya.
+
+**… kembali ke versi lama** muncul paling atas bila paketnya lebih lama daripada yang ada di sini: impornya membatalkan perubahan sesudahnya, misalnya kunci yang sudah dibetulkan. Tekan **Lihat versi …** untuk melihat versi yang digantikan, lalu ubah lagi bila perubahan itu benar.
 
 ### Menukar soal
 
@@ -415,7 +417,7 @@ Pengawas, koordinator, dan administrator. Peserta didaftarkan satu kali, lalu bi
 
 | Untuk | Lakukan |
 |---|---|
-| Mendaftarkan banyak peserta | **Peserta** › **Masukkan daftar**. Tekan **Unduh daftar kosong**, tulis satu baris untuk setiap peserta, dengan `;` di antara dua grup, lalu tekan **Masukkan daftar** dan pilih berkas Anda, buku kerja Excel atau CSV. Halamannya menyebut berapa yang baru sebelum tombol di bawahnya memasukkan mereka. Nomor yang sudah ada mendapat grup di barisnya. Satu baris yang tidak diterima menahan seluruh daftar, seperti [pada staf](#memasukkan-daftar-staf) |
+| Mendaftarkan banyak peserta | **Peserta** › **Masukkan daftar** menerima [daftar yang sudah ada di sekolah](#memasukkan-daftar-peserta) |
 | Mengganti nama peserta yang nomornya sudah milik orang lain di sini | Halamannya menyebut mereka satu per satu sebelum dimasukkan, misalnya "Budi Santoso menjadi Siti Aminah". Centang **Ganti nama … peserta ini** hanya bila orangnya memang sama: semua hasil mereka lalu memakai nama baru. Bila bukan, beri mereka nomor lain, misalnya dengan tahun di depannya |
 | Mendaftarkan satu peserta | **Tambah peserta**: isi **Nama** dan **Nomor**, misalnya nomor induk siswa, lalu tekan **Tambahkan** |
 | Membedakan peserta dari beberapa sekolah | Awali setiap nomor dengan sekolahnya, misalnya `SMA1-0001`. Lalu ketik `SMA1-` di kolom pencarian **Peserta**, atau **Hasil** sebuah ujian, untuk melihat sekolah itu saja |
@@ -428,6 +430,14 @@ Pengawas, koordinator, dan administrator. Peserta didaftarkan satu kali, lalu bi
 | Menyimpan satu foto, atau menghapusnya | Buka halaman pesertanya. Di **Foto**, tekan **Pilih foto**, lalu **Simpan foto**, atau **Hapus foto** |
 | Memberi seseorang salinan data tentang dirinya, sebagai administrator | Buka halaman pesertanya, lalu tekan **Lainnya** › **Unduh semua tentang orang ini**. Berkas ZIP itu memuat nama, foto, kebutuhan, apa yang terjadi di setiap ujian, serta jawaban, nilai, hasil, dan berkas yang diunggahnya. Hasil suatu ujian ikut termuat setelah dirilis. Baca isinya sebelum diserahkan: komentar penilai dan alasan yang ditulis staf ada di dalamnya |
 | Menghapus peserta, sebagai administrator | Buka halaman pesertanya, tekan **Hapus semua tentang orang ini**, lalu pastikan. Jawaban, nilai, dan hasilnya ikut terhapus |
+
+### Memasukkan daftar peserta
+
+1. Di **Peserta**, tekan **Masukkan daftar**, lalu **Masukkan daftar** sekali lagi, dan pilih berkas Anda, buku kerja Excel atau CSV. Setiap peserta perlu nomor dan nama, di kolom **Nomor** dan **Nama**, atau dengan sebutan yang biasa dipakai sekolah, misalnya "NIS", "NISN", "Nomor Peserta", dan "Nama Siswa". Kolom seperti "Kelas" atau "Rombel" memberi grupnya, dengan `;` di antara dua grup. Di atas kolom-kolom itu boleh ada judul, dan di sebelahnya boleh ada kolom lain. Bila belum punya daftar, **Unduh daftar kosong** memberi daftar untuk diisi.
+2. Halamannya menampilkan beberapa baris pertama seperti yang terbaca, beserta judul setiap kolom di berkas Anda, dan menyebut kolom yang tidak dibaca. Dari beberapa nomor, nomor dari sekolah dibaca lebih dulu daripada NISN. Bila yang dimaksud nomor lain, tulis "Nomor" di atasnya di berkas itu, lalu pilih berkasnya lagi. Dari buku kerja dengan satu lembar untuk setiap kelas, lembar pertama yang dibaca. Untuk memasukkan kelas berikutnya, pindahkan lembarnya ke urutan pertama, simpan, lalu pilih berkasnya lagi.
+3. Halaman itu juga menyebut berapa peserta yang baru. Tombol di bawahnya memasukkan mereka.
+
+Nomor yang sudah ada mendapat grup di barisnya, dan tetap di grupnya bila daftarnya tidak memuat grup. Satu baris yang tidak diterima menahan seluruh daftar, seperti [pada staf](#memasukkan-daftar-staf).
 
 ## Menyiapkan ujian
 
@@ -445,13 +455,13 @@ Isian Anda tetap ada selama halaman terbuka, dan muncul lagi bila Anda kembali. 
 ### Memasukkan peserta
 
 1. Di halaman ujian, tekan **Tambah peserta**, atau buka **Peserta**.
-2. Untuk memasukkan banyak orang sekaligus, tekan **Unduh daftar kosong**, atau **Unduh daftar** bila sudah ada yang dimasukkan, tulis satu baris untuk setiap peserta, lalu tekan **Masukkan daftar** dan pilih berkas Anda, buku kerja Excel atau CSV. Kolomnya nomor, nama, ruang, dan yang diperlukan tesnya, misalnya "Nilai SKD". Siapa yang belum terdaftar ikut didaftarkan. Bila ada baris yang perlu diperbaiki, belum ada yang dimasukkan, dan halamannya menyebut tiap baris. Bila ujiannya sudah punya ruang, halaman itu menyebut ruang baru di berkas Anda. Periksa apakah ada nama yang salah tulis: nama itu akan menjadi ruang tersendiri, yang dibuka pada jam ujiannya.
+2. Untuk memasukkan banyak orang sekaligus, tekan **Unduh daftar kosong**, atau **Unduh daftar** bila sudah ada yang dimasukkan, tulis satu baris untuk setiap peserta, lalu tekan **Masukkan daftar** dan pilih berkas Anda, buku kerja Excel atau CSV. Kolomnya nomor, nama, ruang, dan yang diperlukan tesnya, misalnya "Nilai SKD". Daftar yang sudah ada di sekolah juga bisa dipakai, seperti [untuk mendaftarkan peserta](#memasukkan-daftar-peserta). Siapa yang belum terdaftar ikut didaftarkan. Bila ada baris yang perlu diperbaiki, belum ada yang dimasukkan, dan halamannya menyebut tiap baris. Bila ujiannya sudah punya ruang, halaman itu menyebut ruang baru di berkas Anda. Periksa apakah ada nama yang salah tulis: nama itu akan menjadi ruang tersendiri, yang dibuka pada jam ujiannya.
 3. Untuk menambah orang yang sudah terdaftar, ketik awal nama atau nomor di kotak pencarian. Di **Belum terdaftar di ujian ini**, tekan **Tambah**, atau **Tambah semua … yang tampil**. **Tambah satu grup** memasukkan satu grup sekaligus.
 4. Untuk memasukkan grup atau peserta ke suatu ruang, pilih **Ruang** di tempat Anda memilihnya, atau **Ruang lain** lalu ketik namanya. Ruang pertama sebuah ujian diketik, atau ditambahkan di [**Ruang**](#menyelenggarakannya-di-beberapa-ruang), oleh pembuatnya, oleh yang [ditugaskan](#menugaskan-ke-ujian-atau-ruang) di sana, atau oleh administrator. Di sana juga peserta yang belum punya ruang dibagi. Bila Anda hanya ditugaskan di satu ruang, ruang itu sudah terpilih, dan peserta di daftar Anda yang tidak diberi ruang juga masuk ke sana.
 5. Tekan nama peserta untuk membuka halamannya di ujian ini, lalu **Simpan** yang Anda ubah:
    - **Ruang**;
    - **Bagian pilihan**, bila tesnya punya bagian yang dipilih tiap peserta. Bisa diubah sampai ia mulai;
-   - skor dari luar yang ikut dihitung tes, misalnya "Nilai SKD". Administrator mengisinya, sebelum atau sesudah tes, dan hasilnya dihitung ulang. Daftar peserta menampilkannya di ujung baris, atau **Belum ada**. Setelah hasilnya dirilis, halaman itu meminta **Alasan perubahan**;
+   - skor dari luar yang ikut dihitung tes, misalnya "Nilai SKD". Administrator mengisinya, sebelum atau sesudah tes, dan hasilnya dihitung ulang. Untuk peserta yang memang tidak punya, misalnya yang tidak diwawancarai, centang **Tanpa …**, dengan nama skornya, di **Tidak punya skornya**: hasilnya tidak menunggu skor itu lagi. Daftar peserta menampilkannya di ujung baris, atau **Belum ada**. Setelah hasilnya dirilis, halaman itu meminta **Alasan perubahan**;
    - **Waktu tambahan sendiri**, dalam menit yang ditambahkan pada tesnya, atau pada bagian atau subbagian yang punya batas waktu sendiri. Menit ini menggantikan tambahan dari kebutuhan khususnya. Bila pengerjaannya sudah dimulai, tekan **Tambah waktu**, seperti di [Membantu satu peserta](#membantu-satu-peserta).
 
 Bila masih ada yang belum punya skor yang diperlukan, daftarnya menyebut berapa, dan **Tampilkan mereka saja** menampilkan mereka. **Unduh daftar** memberi buku kerja berisi peserta yang sedang tampil. Isi atau betulkan skornya di sana, lalu **Masukkan daftar** lagi: halamannya menunjukkan yang berubah, dari berapa menjadi berapa, sebelum tombol di bawahnya mengubahnya. Sel yang kosong tidak mengubah apa pun.
@@ -473,7 +483,6 @@ Di halaman seorang peserta, **Keluarkan dari ujian ini** mengeluarkannya dari uj
 | | **Menit sampai token berganti** | Dari 5 sampai 120. Peserta hanya bisa mulai dengan [token](#token). Kosongkan bila tanpa token |
 | | **Uji perangkat sebelum Mulai ujian** | **Tidak ada**; **Suara: peserta mendengar bunyi contoh**; atau **Suara dan mikrofon: peserta juga merekam suaranya dan mendengarnya diputar kembali**. Ujian baru dimulai dengan uji yang sesuai dengan tesnya |
 | **Layar soal** | **Ujian baru bisa diakhiri setelah semua soal dijawab** | Sebelum itu, ujian berakhir pada batas waktu atau saat semua berhenti, bila ada |
-| | **Jadikan opsi pertama yang dikonfirmasi sebagai jawaban final** | Peserta mengonfirmasi satu opsi, dan tidak bisa mengubahnya |
 | | **Sisa menit saat peserta diingatkan** | Waktu lalu tampil sendiri |
 | | **Setiap peserta boleh menyalakan** | Dukungan dari [kebutuhan khusus](#peserta), dengan sebutan yang sama: **Teks lebih besar**, **Kontras tinggi**, **Pembacaan nyaring**, dan sisanya di **Dukungan lainnya** |
 | | **Setiap bagian dibuka dan ditutup pada waktunya sendiri** | Waktu untuk tiap bagian tes |
@@ -649,7 +658,7 @@ Setelah ujian ditutup, **Berita acara** di halaman ujian menampilkan siapa yang 
 
 1. Baca berita acaranya. **Cetak** mencetaknya.
 2. Tekan **Tandatangani berita acara**. Nama Anda dan waktunya ditambahkan. Bila berita acara berubah setelah Anda membukanya, halaman menampilkan yang terbaru dan belum menandatanganinya: baca lagi, lalu tekan sekali lagi.
-3. Tanda tangan bertuliskan "Sesuai dengan yang ditandatangani." sampai berita acara berubah, lalu "Berita acara sudah berubah sejak itu." Tandatangani lagi bila begitu.
+3. Tanda tangan bertuliskan "Tidak berubah sejak itu." sampai berita acara berubah, lalu "Berita acara sudah berubah sejak itu." Tandatangani lagi bila begitu.
 
 ### Memasukkan peserta ke ujian lain
 

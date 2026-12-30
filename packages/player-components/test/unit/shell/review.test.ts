@@ -381,7 +381,7 @@ test("the review shows its items with the supports turned on and the catalog car
       item: "MARS" as ItemKey,
       number: 1,
       markup: itemMarkup(
-        '<p>Mars has an <span data-catalog-idref="orbit">orbit</span>.</p>',
+        '<p>Mars has an <span data-catalog-idref="orbit">orbit</span>.</p><qti-feedback-block outcome-identifier="FEEDBACK" identifier="EXPLANATION" show-hide="show"><qti-content-body><p>It takes 687 days.</p></qti-content-body></qti-feedback-block>',
       ),
       stimuli: [],
       responses: {},
@@ -397,12 +397,16 @@ test("the review shows its items with the supports turned on and the catalog car
   ]);
   placeInPage(element);
   await element.updateComplete;
-  const item = element.shadowRoot?.querySelector("provatia-item");
+  const items = itemsOf(element);
+  const [item] = items;
   if (!item) {
     throw new Error("the review shows no item");
   }
   await item.updateComplete;
-  expect(getComputedStyle(item).zoom).toBe("2");
+  expect(items.map((shown) => getComputedStyle(shown).zoom)).toEqual([
+    "2",
+    "2",
+  ]);
   const control = bodyRoot(item)
     .querySelector('[data-support="glossary-on-screen"]')
     ?.shadowRoot?.querySelector("button");

@@ -76,13 +76,22 @@ struct StartAttempt {
     preview: Option<bool>,
     /// The candidate's PNP document, which applies to this attempt alone:
     /// XML text in the QTI 3 profile of AccessForAll PNP 3.0, of at most
-    /// 65,536 bytes of UTF-8.
-    #[schema(nullable = false)]
+    /// 65,536 bytes of UTF-8, in the namespace that the profile's XSD
+    /// declares; another, such as that of the examples in the QTI 3 Best
+    /// Practices and Implementation Guide, is refused. Of its additional
+    /// testing time, `time-multiplier` multiplies each maximum time,
+    /// `fixed-minutes` is added to each, and `unlimited` removes them, though
+    /// the document only offers it, unless the document prohibits it.
+    #[schema(
+        nullable = false,
+        example = "<access-for-all-pnp xmlns=\"http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0\"><additional-testing-time><fixed-minutes>15</fixed-minutes></additional-testing-time></access-for-all-pnp>"
+    )]
     pnp_document: Option<String>,
     /// Seconds added to the maximum time of each timed unit named, the test
     /// or a test part, section, or item reference by its identifier, in
     /// place of the additional testing time of the PNP document, which
-    /// applies to every other unit.
+    /// applies to every other unit. Where the test shares its identifier with
+    /// one of these, both take them.
     #[schema(value_type = Option<BTreeMap<String, u32>>, nullable = false)]
     additional_seconds: Option<BTreeMap<String, u32>>,
 }

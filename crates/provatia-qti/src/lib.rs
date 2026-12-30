@@ -48,9 +48,7 @@ pub use diagnostics::{
     excerpt,
 };
 pub use element::unsafe_markup::is_scripting_url;
-pub use extension::{
-    ExtensionElement, ExtensionNode, Fallback, FallbackNode, Include, IncludeNode, IncludeParse,
-};
+pub use extension::{ExtensionElement, ExtensionNode};
 pub use item::{
     AssessmentItem, AssessmentStimulus, AssessmentStimulusRef, Calculator, CalculatorType,
     CompanionMaterialKind, CompanionMaterialsInfo, FileInfo, Increments, ItemBody, Measure,

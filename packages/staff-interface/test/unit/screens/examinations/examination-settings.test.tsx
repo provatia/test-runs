@@ -873,18 +873,19 @@ test.for([
     expect(choice()).toBeNull();
     press(button);
     await drawn();
-    expect(host.querySelectorAll(".staff-entry")).toHaveLength(taken);
+    const ranked = () =>
+      [...host.querySelectorAll("ol .provatia-ordered-list-content p")].map(
+        ({ textContent }) => textContent,
+      );
+    expect(ranked()).toHaveLength(taken);
 
     press(buttonOf(host, WORDS.removeRankOutcome("S1")));
-    const removals = () =>
-      [...host.querySelectorAll(".staff-entry button")]
-        .map(({ textContent }) => textContent)
-        .filter((text) => text.startsWith(WORDS.removeRankOutcome("")));
     await expect
-      .poll(removals)
+      .poll(ranked)
       .toEqual(
-        Array.from({ length: taken - 1 }, (_, index) =>
-          WORDS.removeRankOutcome(`S${String(index + 2)}`),
+        Array.from(
+          { length: taken - 1 },
+          (_, index) => `S${String(index + 2)}`,
         ),
       );
   },
@@ -1425,7 +1426,6 @@ const OTHERWISE: readonly Partial<ExaminationInFull>[] = [
   { device_check: "sound" },
   { start_code_minutes: 15 },
   { end_waits_for_answers: true },
-  { answers_final_when_chosen: true },
   { time_warning_minutes: 10 },
   { break_minutes: 10 },
   {
@@ -1510,7 +1510,6 @@ test("before its publication, a draft names each setting that then stays, and wh
         start_code_minutes: 15,
         device_check: "sound",
         end_waits_for_answers: true,
-        answers_final_when_chosen: true,
         time_warning_minutes: 10,
         marking: { markers: 2, tolerance: 1, resolution: "mean" },
       }}
@@ -1518,7 +1517,7 @@ test("before its publication, a draft names each setting that then stays, and wh
     />,
   );
   // The title of the test is absent where the kernel did not answer with it.
-  expect(lines()).toHaveLength(14);
+  expect(lines()).toHaveLength(13);
   expect(lines()).toContain(WORDS.endWaitsFixed);
 });
 

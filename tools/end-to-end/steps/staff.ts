@@ -334,8 +334,6 @@ export interface ExaminationSettings {
   readonly warningMinutes?: number;
   /** Whether every candidate may turn on contrast, larger text, and notes. */
   readonly offersSupports?: boolean;
-  /** Whether the first option a candidate confirms is their final answer. */
-  readonly finalWhenChosen?: boolean;
   /** The minutes the start code changes after, where it has one. */
   readonly startCodeMinutes?: number;
   /** What candidates check before Start, where anything. */
@@ -362,7 +360,6 @@ export async function createExamination(
     endWaits = false,
     warningMinutes,
     offersSupports = false,
-    finalWhenChosen = false,
     startCodeMinutes,
     deviceCheck,
     breakMinutes,
@@ -409,9 +406,6 @@ export async function createExamination(
   await check(invigilator, "radio", words.deviceChecks[deviceCheck ?? "none"]);
   if (warningMinutes !== undefined) {
     await fill(invigilator, words.warningMinutes, warningMinutes);
-  }
-  if (finalWhenChosen) {
-    await check(invigilator, "checkbox", words.finalWhenChosen);
   }
   if (offersSupports) {
     await invigilator

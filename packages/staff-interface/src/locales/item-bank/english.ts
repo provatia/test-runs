@@ -50,12 +50,13 @@ export const ENGLISH = {
     examinations: (count: number) => counted(count, "examination"),
     changeTest: "Change the test",
     changeSet: "Change the set",
+    of: (action: string, title: string) => `${action}: ${title}`,
     setFirst: (sets: string) => `Takes it from ${sets}: change the set first`,
     examinationsOf: "Examinations with this question",
     noneOnPage: "None on this page.",
     useCorrected: "Use the corrected question",
     reachesExaminations: (version: number) =>
-      `The answers of everyone who has started are scored by version ${String(version)}. Whoever has not started gets version ${String(version)}.`,
+      `The answers of everyone who has started are scored by version ${String(version)}. Candidates who have not started get the corrected version.`,
     byAdministrator: "An administrator does this.",
     withoutRightAnswer: "If no answer is right, everyone can get its points.",
     rescore: "Rescore",
@@ -174,7 +175,17 @@ export const ENGLISH = {
     unreadPackage:
       "This is no QTI 3 package that can be read, or it is too large. Choose the ZIP file as the program that made it saved it.",
     imported: (count: number) => `${shown(count)} imported.`,
+    nothingNew: "Nothing new: everything in this package was here already.",
     storedHeading: "What was in it",
+    broughtBack: (count: number) =>
+      `${shown(count)} put back to an earlier version`,
+    broughtBackWarning:
+      "The package is older than what was here, and undid what was changed since. Where the change was right, see the version it replaced, and make the change again.",
+    isAgain: (earlier: number) => `The same as version ${String(earlier)}`,
+    replacedVersion: (version: number) => `See version ${String(version)}`,
+    replacedVersionOf: (version: number, title: string) =>
+      `See version ${String(version)} of ${title}`,
+    unchanged: "Unchanged, as it was here",
     toCheck: (count: number) => `${shown(count)} to check`,
     rest: "The rest",
     faults: {

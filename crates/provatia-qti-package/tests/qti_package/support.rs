@@ -79,7 +79,7 @@ pub(crate) fn manifest(resources: &str) -> String {
 /// after it.
 pub(crate) fn item(identifier: &str, before_body: &str, body: &str, after_body: &str) -> String {
     format!(
-        r#"<qti-assessment-item {QTI} xmlns:xi="http://www.w3.org/2001/XInclude"
+        r#"<qti-assessment-item {QTI}
     identifier="{identifier}" title="{identifier}" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration>
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>

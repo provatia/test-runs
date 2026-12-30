@@ -13,7 +13,7 @@ flowchart LR
   closed --> released["Released<br/>candidates see<br/>their results"]
 ```
 
-A name in bold is a button, a field, or a heading as the screen shows it. "…" stands for what the screen fills in, such as a number or a name. Every time is in your browser's time zone, which the foot of each screen names: "Times are those of …".
+A name in bold is a button, a field, or a heading as the screen shows it. "…" stands for what the screen fills in, such as a number or a name. Every time is in your browser's time zone, which the foot of each screen names: "Times are in …".
 
 ## Roles
 
@@ -285,7 +285,7 @@ On a question's page, **More** › **Make another like this** opens a new one th
 
 1. In **Questions**, press **Paste questions**.
 2. Copy the questions from a document or a spreadsheet, up to 200 at once, and paste them in **Your questions**. Most papers can stay as they are: what is read stands below.
-3. Look through what was found. Press the row of one, **Question …**, to see it as candidates will, with the letters of its options, each right one chosen, and its explanation. The first is open, and so is each that lacks something. Where it says **No answer line** or **Answer not clear**, choose **The right option** or, where several are right, name them in **Your questions**. Of a table, choose the column of each statement that has no clear answer. Where it says **No points for** an option, enter them. Where one option or statement **reads the same as** another, change one of them in **Your questions**. Where it says **Scores another way than its section**, change its answer line there, or take the question out. What is under **Not read as questions** is not saved: correct it in the text above.
+3. Look through what was found. Press the row of one, **Question …**, to see it as candidates will, with the letters of its options, each right one chosen, and its explanation. The first is open, and so is each that lacks something. Where it says **No answer line** or **Answer not clear**, choose **The right option** or, where several are right, name them in **Your questions**. Of a table, choose the column of each statement that has no clear answer. Where it says **No points for** an option, enter them. Where it says **Answer not clear** beside points, correct the answer line in **Your questions**. Where one option or statement **reads the same as** another, change one of them in **Your questions**. Where it says **Scores another way than its section**, change its answer line there, or take the question out. What is under **Not read as questions** is not saved: correct it in the text above.
 4. Enter the **Points for each question**, and a **Topic** to file them all under. **Points** in the row of a question gives that one others.
 5. Press **Save … questions**. If the connection is lost, press **Save the other …** once it is back: none is saved twice.
 6. A question that lost something is listed under **Saved without a part**, also when you return to the page in this browser. Open it to see whether it can be answered without it, or press **Put aside**. The list goes when you sign out.
@@ -318,7 +318,9 @@ A formula comes as text on one line, such as "1/3", with "[formula]" behind it, 
 
 **… to check**, above the rest, lists what was stored and will not work: a question on which nobody can score, whose key has an answer that nobody can give, or that comes with a calculator or a document, which Provatia does not show to candidates. Open it to read what is wrong.
 
-A package imported again with a changed question gives that question a new version. Examinations keep the version they were given.
+A package imported again gives a new version to each question that changed; the others stay as they were. Examinations keep the version they were given.
+
+**… put back to an earlier version** stands first where the package is older than what is here: it undid a change made since, such as a corrected key. Press **See version …** to see the version it replaced, and make it again where it was right.
 
 ### Exchange questions
 
@@ -415,7 +417,7 @@ Invigilators, coordinators, and administrators. A candidate is registered once, 
 
 | To | Do |
 |---|---|
-| Register many | **Candidates** › **Enter a list**. Press **Download the empty list**, write one line for each candidate, with `;` between two groups, then press **Enter the list** and choose your file, an Excel workbook or a CSV. The page says how many are new before the button below it enters them. A number already there takes the groups of its line. One refused line holds back the whole list, as [with staff](#enter-a-list-of-staff) |
+| Register many | **Candidates** › **Enter a list** takes [the list your school has](#enter-a-list-of-candidates) |
 | Rename those whose number is somebody else's here | The page names each before it enters them, such as "Budi Santoso becomes Siti Aminah". Tick **Rename … candidates** only if they are the same people: every result of theirs then shows the new name. If not, give them other numbers, such as with the year in front |
 | Register one | **Add a candidate**: enter **Name** and **Number**, such as a student number, and press **Add** |
 | Tell the candidates of several schools apart | Begin each number with the school, such as `SMA1-0001`. Then type `SMA1-` into the search of **Candidates**, or of an examination's **Results**, to see that school alone |
@@ -428,6 +430,14 @@ Invigilators, coordinators, and administrators. A candidate is registered once, 
 | Store one photo, or remove it | Open the candidate. Under **Photo**, press **Choose a photo**, then **Store the photo**, or **Remove the photo** |
 | Give a person a copy of what is held about them, as an administrator | Open the candidate, and press **More** › **Download everything about them**. The ZIP file holds their name, their photo, their needs, what happened in each examination, and their answers, marks, results, and uploaded files. The results of an examination are in it once they are released. Read it before you hand it over: the comments of markers and the reasons of staff are in it too |
 | Erase a candidate, as an administrator | Open the candidate, press **Erase everything about them**, and confirm. Their answers, marks, and results go too |
+
+### Enter a list of candidates
+
+1. In **Candidates**, press **Enter a list**, then **Enter the list**, and choose your file, an Excel workbook or a CSV. It needs a number and a name for each candidate, in columns called **Number** and **Name**, or as schools call them, such as "NIS", "NISN", "Nomor Peserta", and "Nama Siswa". A column such as "Kelas" or "Rombel" gives the groups, with `;` between two. A title may stand above the columns, and others beside them. If you have no list yet, **Download the empty list** gives one to fill in.
+2. The page shows the first lines as they were read, with what your file calls each column, and names each column that was not read. Of several numbers it reads the school's own before the NISN. To have another one read, write "Number" above it in the file, and choose the file again. Of a workbook with a sheet for each class it reads the first. To enter the next, move that sheet to the first place, save, and choose the file again.
+3. The page also says how many candidates are new. The button below it enters them.
+
+A number already there takes the groups of its line, and keeps those it has where the list has none. One refused line holds back the whole list, as [with staff](#enter-a-list-of-staff).
 
 ## Preparing an examination
 
@@ -445,13 +455,13 @@ What you entered stays while the page is open, and comes back if you return. Unt
 ### Enter its candidates
 
 1. On the examination's page, press **Add candidates**, or open **Candidates**.
-2. To enter many people at once, press **Download the empty list**, or **Download the list** once some are entered, write one line for each candidate, then press **Enter the list** and choose your file, an Excel workbook or a CSV. Its columns are the number, the name, the room, and what the test needs, such as "Nilai SKD". Whoever is not registered yet is registered too. Where a line needs correcting, nobody is entered yet, and the page names each such line. If the examination has rooms already, the page names those of your file that are new. Look there for a name spelt otherwise: it would be a room of its own, open at the examination's times.
+2. To enter many people at once, press **Download the empty list**, or **Download the list** once some are entered, write one line for each candidate, then press **Enter the list** and choose your file, an Excel workbook or a CSV. Its columns are the number, the name, the room, and what the test needs, such as "Nilai SKD". The list your school has will do too, as [for candidates](#enter-a-list-of-candidates). Whoever is not registered yet is registered too. Where a line needs correcting, nobody is entered yet, and the page names each such line. If the examination has rooms already, the page names those of your file that are new. Look there for a name spelt otherwise: it would be a room of its own, open at the examination's times.
 3. To add people who are registered already, type the start of a name or number in the search field. Under **Not entered yet**, press **Add**, or **Add all … shown**. **Add a group** enters a whole group.
 4. To enter a group or a candidate in a room, choose the **Room** where you choose them, or **Another room** and type it. The first room of an examination is typed, or added under [**Rooms**](#hold-it-in-several-rooms), by whoever created it or is [assigned](#assign-to-an-examination-or-a-room) to it, or by an administrator. Whoever has no room is divided among them there. If you are assigned to a room alone, it is chosen already, and also takes those whom your list gives no room.
 5. Press a candidate for their own page in the examination, and **Save** there what you change:
    - their **Room**;
    - the **Parts they chose**, where the test lets each candidate choose. They can be changed until the candidate starts;
-   - a score from elsewhere that the test weighs, such as "Nilai SKD". Administrators enter it, before the test or after it, and the results are computed again. The list shows it at the end of the row, or **None yet**. Once the results are released, the page asks **Why it changes**;
+   - a score from elsewhere that the test weighs, such as "Nilai SKD". Administrators enter it, before the test or after it, and the results are computed again. For a candidate who has none, such as one without an interview, tick **No …**, with the name of the score, under **Has no such score**: their result then waits for none. The list shows it at the end of the row, or **None yet**. Once the results are released, the page asks **Why it changes**;
    - **Time of their own**, in minutes added to the test, or to a part or section that has a time limit of its own. They stand in place of what the candidate's access needs add. Once the attempt has started, press **More time** instead, under [Help one candidate](#help-one-candidate).
 
 While someone has no score that the test needs, the list says how many, and **Show only them** shows them. **Download the list** gives a workbook of the candidates shown. Enter or correct the scores there, then **Enter the list** again: the page shows what changes, from what to what, before the button below it changes them. An empty cell changes nothing.
@@ -473,7 +483,6 @@ On the page of a candidate, **Take out of this examination** takes them off a dr
 | | **Minutes after which the start code changes** | From 5 to 120. Candidates then start only with the [start code](#start-code). Empty for none |
 | | **Device check before Start** | **None**; **Sound: they hear a sample sound**; or **Sound and microphone: they also record their voice and hear it played back**. A new examination starts with the one that fits its test |
 | **The question screen** | **End only once every question is answered** | Until then, it ends at a time limit or when everyone stops, where there is one |
-| | **Make the first option confirmed the final answer** | The candidate confirms one option, and cannot change it |
 | | **Minutes left when candidates are warned** | The time shows itself then |
 | | **Every candidate may turn on** | The supports of [access needs](#candidates), in the same words: **Larger text**, **High contrast**, **Reading aloud**, and, under **More supports**, the others |
 | | **Each part opens and closes at its own time** | Times for each part of the test |
@@ -649,7 +658,7 @@ Once it is closed, **Report** on its page shows who did not take it, the **Atten
 
 1. Read the report. **Print** prints it.
 2. Press **Sign the report**. Your name and the time are added. If the report changed after you opened it, the page shows it as it is now and signs nothing: read it again, and press once more.
-3. A signature reads "Holds what was signed." until something changes the report, and then "The report has changed since." Sign again then.
+3. A signature reads "Unchanged since." until something changes the report, and then "The report has changed since." Sign again then.
 
 ### Enter candidates in another examination
 

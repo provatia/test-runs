@@ -88,7 +88,6 @@ pub async fn get(
                 (SELECT coalesce(sum(bytes), 0)::bigint FROM (
                      SELECT sum(size) FROM (SELECT DISTINCT digest, object_id, size FROM assets) object
                      UNION ALL SELECT sum(octet_length(document)) FROM content_versions
-                     UNION ALL SELECT sum(octet_length(bytes)) FROM parts
                      UNION ALL SELECT sum(octet_length(manifest)) FROM package_imports
                      UNION ALL SELECT sum(size) FROM candidate_files) stored (bytes))",
     )

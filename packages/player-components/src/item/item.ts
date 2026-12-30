@@ -28,7 +28,6 @@ import { loadPartAgain } from "../content/content-part.js";
 import { CONTENT_STYLES } from "../content/content-styles.js";
 import { Loads } from "../content/loads.js";
 import { defaultRegistry } from "./default-registry.js";
-import type { FinalAnswer } from "./final-answer.js";
 import type { Highlights } from "../highlights/highlights.js";
 import { loadLaterComponents } from "../shell/later-components-loading.js";
 import {
@@ -128,8 +127,6 @@ export class ProvatiaItem extends LocalizedElement {
     portableCustomInteractions: { attribute: false },
     status: { attribute: false },
     secondsLeft: { attribute: false },
-    finalOnceChosen: { attribute: false },
-    answered: { attribute: false },
     readOnly: { attribute: false },
     highlights: { attribute: false },
     supports: { attribute: false },
@@ -173,8 +170,7 @@ export class ProvatiaItem extends LocalizedElement {
         isolation: isolate;
       }
       [part="read-aloud"],
-      [part="unloaded"],
-      [part="final-answer"] {
+      [part="unloaded"] {
         position: relative;
         z-index: 1;
       }
@@ -331,21 +327,6 @@ export class ProvatiaItem extends LocalizedElement {
   declare secondsLeft: () => number;
 
   /**
-   * Whether the first option the candidate chooses is the item's final
-   * answer, as the item view's `answer_final_once_chosen` says: a choice is
-   * given once the candidate confirms it, by the code of `final-answer.js`,
-   * which loads with the first such item, and which the choice waits for.
-   */
-  declare finalOnceChosen: boolean;
-
-  /**
-   * Whether the candidate has answered the item, which is then final where
-   * {@link ProvatiaItem.finalOnceChosen}: a response that holds only the
-   * default its author gave it is no answer.
-   */
-  declare answered: boolean;
-
-  /**
    * The kernel's base URL, against which the path-absolute asset URLs of
    * the markup resolve.
    */
@@ -391,9 +372,6 @@ export class ProvatiaItem extends LocalizedElement {
   #readAloud: ReadAloudControl | undefined;
   /** The highlights, once their code is asked for. */
   #highlights: Promise<Highlights> | undefined;
-  /** The confirmation of a final answer, once its code has loaded. */
-  #finalAnswer: FinalAnswer | undefined;
-  readonly #loadFinalAnswer: () => Promise<void>;
   /** Loads what shows modal feedback, once some is to be shown. */
   readonly #loadFeedback: () => Promise<unknown>;
   /** Settles once the highlights last asked for are shown. */
@@ -441,8 +419,6 @@ export class ProvatiaItem extends LocalizedElement {
     this.portableCustomInteractions = [];
     this.status = "interacting";
     this.secondsLeft = () => Infinity;
-    this.finalOnceChosen = false;
-    this.answered = false;
     this.readOnly = false;
     this.highlights = [];
     this.supports = NO_SUPPORTS;
@@ -450,11 +426,6 @@ export class ProvatiaItem extends LocalizedElement {
     this.base = undefined;
     this.registry = defaultRegistry;
     this.#loadFeedback = () => loadLaterComponents(this.locale);
-    this.#loadFinalAnswer = async () => {
-      const { FinalAnswer } = await import("./final-answer.js");
-      this.#finalAnswer = await FinalAnswer.of(this);
-      this.requestUpdate();
-    };
     // On the host, before any listener of the page, so that a response
     // reported while the rendering of an item stays for its portable custom
     // interactions to complete is given for that item, and not for the
@@ -626,9 +597,6 @@ export class ProvatiaItem extends LocalizedElement {
       // it was made with, so an item that holds one is rendered again.
       this.#replace();
     }
-    if (this.finalOnceChosen) {
-      this.#loads.waitFor(this.#loadFinalAnswer);
-    }
     if (
       this.#rendering.modalFeedback.isHeld &&
       this.showsModalFeedback &&
@@ -639,12 +607,10 @@ export class ProvatiaItem extends LocalizedElement {
     if (this.#leaving === this.#rendering) {
       return;
     }
-    const { interactions, choices, portable } = this.#rendering;
+    const { interactions, portable } = this.#rendering;
     const framed = framedComponents(this.#rendering);
     for (const component of interactions) {
-      const response =
-        this.#finalAnswer?.waiting(component.responseIdentifier) ??
-        heldFor(this.responses, component.responseIdentifier);
+      const response = heldFor(this.responses, component.responseIdentifier);
       // One retrieved again as it was, as with renewed asset URLs, changes
       // nothing that the candidate sees or types.
       if (!isSame(component.response, response)) {
@@ -659,14 +625,6 @@ export class ProvatiaItem extends LocalizedElement {
       if (!framed.includes(component)) {
         component.supports = this.supports;
       }
-    }
-    for (const component of choices) {
-      // A final answer locks the choice alone, so that a recording beside it
-      // still plays; nor does it take one that nothing would confirm.
-      component.readOnly ||=
-        this.finalOnceChosen &&
-        (this.answered || this.#finalAnswer === undefined);
-      component.finalOnceChosen = this.finalOnceChosen;
     }
     for (const component of portable) {
       component.portable = this.portableCustomInteractions.find(
@@ -1000,7 +958,7 @@ export class ProvatiaItem extends LocalizedElement {
   /**
    * Gives the focus of a control that is gone to what stands in its place: the
    * control that asks for what did not load, where it did not this time
-   * either, or the words on a final answer, or else the question.
+   * either, or else the question.
    */
   async #keepFocus(): Promise<void> {
     // What does not load is told as it fails.
@@ -1008,7 +966,7 @@ export class ProvatiaItem extends LocalizedElement {
     if (document.activeElement === document.body) {
       (
         this.renderRoot.querySelector<HTMLElement>(
-          '[part="unloaded"] button, [part="final-answer"] [role="status"]',
+          '[part="unloaded"] button',
         ) ?? this
       ).focus();
     }
@@ -1086,9 +1044,7 @@ export class ProvatiaItem extends LocalizedElement {
           : nothing
       }
       ${
-        rendering.isTimeDependent &&
-        this.#isOpen &&
-        !(this.finalOnceChosen && this.answered)
+        rendering.isTimeDependent && this.#isOpen
           ? html`<div
               part="time-counts"
               class="provatia-notice"
@@ -1126,7 +1082,6 @@ export class ProvatiaItem extends LocalizedElement {
           html`<section part="body" class="qti-item-body"></section>`
         }
       </div>
-      ${this.#finalAnswer?.template() ?? nothing}
       ${
         !rendering.modalFeedback.isHeld || !this.showsModalFeedback
           ? nothing

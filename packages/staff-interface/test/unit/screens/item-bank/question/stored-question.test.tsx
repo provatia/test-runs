@@ -697,12 +697,17 @@ test("the page of a question names each examination that holds it, and leads to 
   expect(host.textContent).toContain(
     `${used.holds("3")}. ${used.unclosed}. ${used.started(5)}.`,
   );
-  const opens = shownMoment("2126-07-01T01:00:00Z", "en", false);
+  const opens = shownMoment("2126-07-01T01:00:00Z", "en");
   expect(host.textContent).toContain(
     `${used.holds("2")}. ${used.opens(opens)}.`,
   );
   const rescoring = (id: string) => `/examinations/${id}/results/rescoring`;
   expect(linkTo(host, rescoring("exm_1"))).toBe(used.rescore);
+  expect(
+    host
+      .querySelector(`a[href="${rescoring("exm_1")}"]`)
+      ?.getAttribute("aria-label"),
+  ).toBe(used.of(used.rescore, "Planets, June"));
   expect(linkTo(host, rescoring("exm_2"))).toBe(used.useVersion(3));
   expect(linkTo(host, rescoring("exm_3"))).toBeUndefined();
   expect(linkTo(host, "/examinations/exm_1")).toBe("Planets, June");

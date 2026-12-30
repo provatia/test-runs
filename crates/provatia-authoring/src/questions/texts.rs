@@ -108,8 +108,12 @@ impl TextError {
     }
 }
 
-/// The text of a question, as the markup of its blocks. The last of them
-/// may be words in no paragraph.
+/// A text, as the markup of its blocks, such as `<p>`, in the HTML that QTI
+/// takes; the last of them may be words in no paragraph. An `<img>` states
+/// its `alt`, empty where it only decorates. An `<audio>` or a `<video>`
+/// stands between the blocks and holds nothing, with its file as its `src`:
+/// in the text that asks and in that of a passage, and a video in an
+/// explanation too.
 #[derive(Debug, Clone, Default, PartialEq, Eq, ToSchema)]
 #[schema(
     as = QuestionText,
@@ -152,7 +156,9 @@ impl Mark<'_> {
     }
 }
 
-/// One line of text, such as an option's, as markup.
+/// One line of text, such as an option's, as markup without a line break or
+/// a block, such as a table: words, a formula, or a picture that its `alt`
+/// describes.
 #[derive(Debug, Clone, PartialEq, Eq, ToSchema)]
 #[schema(value_type = String, example = "Mars")]
 pub struct Line(Vec<Node>);
@@ -545,8 +551,8 @@ fn first_words(nodes: &[Node]) -> Option<String> {
     title.chars().any(char::is_alphanumeric).then_some(title)
 }
 
-/// Adds the words of `nodes` to `words`, those of two blocks apart, without
-/// the annotations over them.
+/// Adds the words of `nodes` to `words`, those of two blocks apart, with an
+/// ellipsis for a gap, without the annotations over them.
 fn collect_words(nodes: &[Node], words: &mut String) {
     for node in nodes {
         match node {
@@ -554,6 +560,9 @@ fn collect_words(nodes: &[Node], words: &mut String) {
             Node::Element(element) if matches!(element.name.as_str(), "rt" | "rp") => {}
             Node::Element(element) if element.name == "math" => {
                 words.push_str(&formula_on_one_line(element));
+            }
+            Node::Element(element) if element.name == "span" && element.content.is_empty() => {
+                words.push('\u{2026}');
             }
             Node::Element(element) if matches!(element.name.as_str(), "sup" | "sub") => {
                 let before = words.chars().last();
@@ -634,6 +643,15 @@ mod tests {
         assert_eq!(title(&format!("<p>{unbroken}</p>")), Some("火".repeat(100)));
         assert_eq!(title("<p> … ?</p>"), None);
         assert_eq!(title("<p><img src=\"mars.png\" alt=\"Mars\"/></p>"), None);
+    }
+
+    /// platform/questions#Gap in the title
+    #[test]
+    fn a_gap_stands_in_a_title_as_an_ellipsis() {
+        assert_eq!(
+            title("<p>Water boils at <span id=\"G1\"/> and freezes at <span id=\"G2\"/>.</p>"),
+            Some("Water boils at \u{2026} and freezes at \u{2026}.".to_owned())
+        );
     }
 
     /// platform/questions#Formula in the title

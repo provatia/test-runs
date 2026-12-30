@@ -68,6 +68,12 @@ One reading of QTI holds throughout, and a wrong one is mended in one place. Any
 
 *Alternative: what the certification guide asks at the Advanced level.* Valid content would be refused at its delivery, and what is supported would follow whichever client is in view.
 
+#### A document holds all of its content itself
+
+An `xi:include` is refused, and an import writes the rules of a package's own response processing template into each item that names it.
+
+*Alternative: read both from files beside the document, each time.* What a candidate is shown, and how an answer is scored, would hang on files that no version names, and whoever reads a stored document would have to find them.
+
 #### Reading a document validates it
 
 The types of `provatia-qti` follow the XSD, so a document that was read is valid but for what `specs/qti/content-model` "What reading leaves to a validator" names, and each fault has its line and column. The XSD serves the tests alone.
@@ -182,7 +188,6 @@ One package then serves examinations that differ in them. QTI comes near each ru
 
 | Rule | In the QTI 3.0.1 information model | What that leaves open |
 |---|---|---|
-| An answer is final once chosen | `max-attempts`, in a part that submits each question by itself (2.2.1, 7.19.1) | The question closes with its answer, and its recording with it, which EPS-TOPIK plays twice (`programmes/eps-topik/format.json`) |
 | The end waits until every question is answered | `allow-skipping`, in such a part too (7.19.6) | The candidate can end the part while questions are neither submitted nor answered |
 | A test part opens and closes at a time of day | Time limits, which count how long a part takes (7.40) | When it begins |
 
@@ -318,6 +323,12 @@ QTI lets a key name an option that the question does not have, and an item ask f
 
 *Alternative: refuse the package.* Such a document is valid QTI, the package may come whole from elsewhere, and the rest of it is wanted.
 
+#### An import stores no version of what did not change
+
+A package holds a whole test, and is imported again for one corrected question. A version for each document would name every question corrected, and each examination would be offered them all. A document that is as the latest version is, with all it refers to, therefore gains none, and the import's root holds that version at its path. An older package still stores what differs, and the answer names what it put back.
+
+*Alternative: refuse a package that would bring an earlier document back.* Whoever wants the earlier question again could not import it.
+
 #### A question has one topic, held by the kernel
 
 A content package has a place for it, so the topic survives an export, and the kernel narrows its pages by it.
@@ -364,6 +375,12 @@ The [QTI 3 Conformance Certification Guide](https://www.imsglobal.org/spec/qti/v
 An item in which one of them says something is imported, previewed, and delivered, and is not opened as a question. An assessor who holds the editor to section 3.1.1 finds them missing.
 
 *Alternative: a member for each.* Every author would meet them, and no demand of a testing programme needs one.
+
+#### An import without groups leaves them
+
+The import of candidate records takes a file without the column `groups`, and then changes no membership.
+
+*Alternative: read a missing column as an empty one.* It would take everyone in the file out of all their groups.
 
 ### Examinations
 
@@ -510,6 +527,24 @@ One result can move every rank, so a computation reads every attempt of the exam
 A school's list is an Excel file, and Excel in Indonesian writes CSV with semicolons. The staff interface turns both into what the API takes from any program, so no file of a person's is unpacked on a server. In Chromium on a MacBook, on 2026-12-25, 5,000 rows of 200 columns were read in 2.1 s.
 
 *Alternative: on the server, with `rust_xlsxwriter` 0.107.0 and `calamine` 0.41.0.* It reads that list in 0.2 s, takes 71 MB for each file at once of an instance's 256 MiB, and needs an endpoint for people beside the one for programs.
+
+#### A list is read by the headings that schools give it
+
+Schools call the same columns by a few names, which the interface holds in both languages. A list of a school also holds the gender, the date of birth, or the address, which Provatia does not keep. The page before the entry shows what each column was taken for, and names each that it left out, so that a misspelt heading is seen before anything is entered.
+
+*Alternative: ask what each column holds, or refuse a list with another.* It is a step more for everyone, with every list, for what the heading says.
+
+#### The first sheet of a workbook alone is read
+
+A workbook of a school may hold a sheet for each class, and also last year's, or one that sums them up. The page names each that it did not read, and whoever wants it moves it to the first place.
+
+*Alternative: read every sheet that has the columns.* Whoever means one class would enter the whole school.
+
+#### The number that a school gives comes first, as the spreadsheet shows it
+
+Of several numbers in a list, the school's own is read before the national one, and both before that of one examination, which is another at the next. One that counts the lines is read last. Excel holds a national number typed as `0051234567` as 51234567, and shows its zeros where the format is made of them; it is read as it is shown.
+
+*Alternative: the first number in the file, and every number as its format shows it.* Two lists of one class whose columns stand otherwise would register everyone twice, and rounded scores would be entered as such.
 
 #### The same behaviour, not the same look
 

@@ -312,7 +312,7 @@ One organisation reads, changes, or learns of another's data in the assessment p
 | The staff or a platform credential of one organisation reads its results without end, which takes an instance's memory and the time of the kernel from every other organisation | `specs/platform/results` "Turns of reading results" |
 | A platform credential sent in a URL is kept by a proxy's log | `specs/platform/api-conventions` "Platform credentials are sent as bearer tokens" |
 
-Not ruled out: whoever takes the credential of a [shop](platform-api/selling.md) reads each candidate's access code, which the shop has to hand on, and enters as them: at once where an examination admits automatically, and elsewhere once an invigilator lets them in. The audit trail names the credential and the examination at each reading of codes, so that whoever revokes it knows which codes to [replace](platform-api/examinations.md#access-codes).
+Not ruled out: whoever takes the credential of a [shop](platform-api/selling.md) reads each candidate's access code, which the shop has to hand on, and enters as them: at once where an examination admits automatically, and elsewhere once an invigilator lets them in. The audit trail names the credential and the examination at each reading of codes, so that whoever revokes it knows which codes to [replace](staff-guide.md#access-codes).
 
 ## Marking
 

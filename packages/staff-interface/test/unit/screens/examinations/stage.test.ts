@@ -25,6 +25,8 @@ test("a closed examination is marked first, then released, then done", () => {
   } as const;
   expect(stageOf({ ...closed, responses_to_mark: 2 })).toBe("marking");
   expect(stageOf({ ...closed, responses_to_mark: 0 })).toBe("releasing");
+  expect(stageOf({ ...closed, entries_not_final: 2 })).toBe("releasing");
+  expect(stageOf({ ...closed, entries_not_final: 3 })).toBe("awaiting");
   expect(stageOf({ ...closed, entries_unreleased: 0 })).toBe("done");
 });
 

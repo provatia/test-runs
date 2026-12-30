@@ -322,7 +322,7 @@ export const INDONESIAN: typeof ENGLISH = {
   language: "Bahasa",
   languageDescription:
     "Bahasa yang dipakai di soal ini, yang juga menentukan arah bacanya.",
-  kept: "Tersimpan di browser ini sampai Anda menyimpan soalnya.",
+  kept: "Tersimpan di browser ini sampai Anda menyimpannya.",
   keptOfChange: "Hanya ada selama halaman ini terbuka.",
   saveChange: "Simpan perubahan",
   save: "Simpan soal",

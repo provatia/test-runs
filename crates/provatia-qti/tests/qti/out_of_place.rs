@@ -1,7 +1,7 @@
 //! An element out of place is told once, at its place, and what cannot be
 //! read brings no report of what the document holds.
 
-use provatia_qti::{AssessmentItem, AssessmentTest};
+use provatia_qti::{AssessmentItem, AssessmentStimulus, AssessmentTest};
 
 use crate::support;
 
@@ -234,5 +234,78 @@ fn of_two_contents_that_exclude_each_other_the_first_is_the_one_meant() {
             "1:{}: qti-ordering is not allowed here in qti-assessment-section",
             support::column(test, "<qti-ordering")
         )]
+    );
+}
+
+/// An inclusion of a file by XInclude, on a line of its own.
+const INCLUDE: &str = r#"
+<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="moons.xml"><xi:fallback><p>No moons</p></xi:fallback></xi:include>
+"#;
+
+/// The one diagnostic of [`INCLUDE`], at the start of the line `line`.
+fn included(line: usize) -> [String; 1] {
+    [format!(
+        "{line}:1: xi:include includes a file, and a document holds all of its content itself: \
+         write what the file holds in the place of xi:include"
+    )]
+}
+
+/// qti/content-model#File included into an item
+/// qti/content-model#File included into what the library keeps as written
+#[test]
+fn a_file_that_an_item_includes_is_named_wherever_it_stands() {
+    const DECLARED: &str =
+        r#"<qti-response-declaration identifier="R" cardinality="single" base-type="string"/>"#;
+    for content in [
+        body(INCLUDE),
+        body(&format!("<p>Mars has {INCLUDE} moons.</p>")),
+        body(&format!(
+            "<math xmlns=\"http://www.w3.org/1998/Math/MathML\">{INCLUDE}</math>"
+        )),
+        format!(
+            "{DECLARED}{}",
+            body(&format!(
+                r#"<qti-extended-text-interaction response-identifier="R"><qti-prompt>{INCLUDE}</qti-prompt></qti-extended-text-interaction>"#
+            ))
+        ),
+        format!(
+            "{DECLARED}{}",
+            body(&format!(
+                r#"<qti-custom-interaction response-identifier="R"><v:moon xmlns:v="urn:example:vendor">{INCLUDE}</v:moon></qti-custom-interaction>"#
+            ))
+        ),
+        format!("<qti-response-processing>{INCLUDE}</qti-response-processing>"),
+    ] {
+        let item = format!("{ITEM}{content}</qti-assessment-item>");
+        assert_eq!(
+            support::diagnostics(AssessmentItem::read(&item)),
+            included(2),
+            "{content}"
+        );
+    }
+}
+
+#[test]
+fn a_file_that_a_test_or_a_stimulus_includes_is_named() {
+    const NAMESPACE: &str = r#"xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0""#;
+    let test = |members: &str, rules: &str| {
+        format!(
+            r#"<qti-assessment-test {NAMESPACE} identifier="planets" title="Planets"><qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S" title="Planets" visible="true">{members}</qti-assessment-section></qti-test-part><qti-outcome-processing>{rules}</qti-outcome-processing></qti-assessment-test>"#
+        )
+    };
+    let rule = "<qti-exit-test/>";
+    for test in [test(INCLUDE, rule), test("", INCLUDE)] {
+        assert_eq!(
+            support::diagnostics(AssessmentTest::read(&test)),
+            included(2),
+            "{test}"
+        );
+    }
+    let stimulus = format!(
+        r#"<qti-assessment-stimulus {NAMESPACE} identifier="s" title="Moons"><qti-stimulus-body>{INCLUDE}</qti-stimulus-body></qti-assessment-stimulus>"#
+    );
+    assert_eq!(
+        support::diagnostics(AssessmentStimulus::read(&stimulus)),
+        included(2)
     );
 }

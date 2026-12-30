@@ -18,7 +18,7 @@ A request with `content:write` SHALL create a question by stating its kind, its 
 - **THEN** the item bank holds the question once, and both answers name it
 
 ### Requirement: Title and identifier of a question
-The title of a question SHALL be the first words of its text, cut after a word at 100 characters at most, unless the request states a title of 1 to 200 characters. A formula, a superscript, and a subscript SHALL stand in it as an option of a list shows them (`specs/player/rendering` "Options that text alone shows"). A question whose text holds no word SHALL state one. The assessment platform SHALL generate the QTI identifier.
+The title of a question SHALL be the first words of its text, cut after a word at 100 characters at most, unless the request states a title of 1 to 200 characters. A formula, a superscript, and a subscript SHALL stand in it as an option of a list shows them (`specs/player/rendering` "Options that text alone shows"), and a gap as "…". A question whose text holds no word SHALL state one. The assessment platform SHALL generate the QTI identifier.
 
 #### Scenario: Title from the text
 - **WHEN** an author creates a question whose text is "Which planet is known as the red planet?" and states no title
@@ -31,6 +31,10 @@ The title of a question SHALL be the first words of its text, cut after a word a
 #### Scenario: Power in the title
 - **WHEN** an author creates a question whose text is "How many metres are 10<sup>2</sup> cm?", and states no title
 - **THEN** the item bank lists it under "How many metres are 10² cm?"
+
+#### Scenario: Gap in the title
+- **WHEN** an author creates a question whose text is "Water boils at", a gap, "and freezes at", and another gap, and states no title
+- **THEN** the item bank lists it under "Water boils at … and freezes at …."
 
 #### Scenario: Picture alone
 - **WHEN** an author creates a question whose text is one picture, without a title

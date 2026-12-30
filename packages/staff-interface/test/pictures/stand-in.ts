@@ -253,7 +253,6 @@ export const OPEN: ExaminationInFull = {
   admitted_by: "invigilator",
   device_check: "none",
   end_waits_for_answers: false,
-  answers_final_when_chosen: false,
   time_warning_minutes: 5,
   results_released: "by_staff",
   candidates_may_cancel: false,
@@ -320,6 +319,7 @@ export const CLOSED: ExaminationInFull = {
   entries_waiting: 0,
   responses_to_mark: 0,
   entries_unreleased: 4,
+  entries_not_final: 1,
 };
 
 /** One whose candidates enter alone, open for months. */

@@ -129,7 +129,7 @@ fn questions(section: &AssessmentSection) -> Vec<Vec<(&str, &str)>> {
     let members = section.members.iter().filter_map(|member| match member {
         SectionMember::ItemRef(item) => Some(vec![(item.identifier.as_str(), item.href.as_str())]),
         SectionMember::Section(versions) => Some(questions(versions).concat()),
-        SectionMember::SectionRef(_) | SectionMember::Include(_) => None,
+        SectionMember::SectionRef(_) => None,
     });
     members.collect()
 }

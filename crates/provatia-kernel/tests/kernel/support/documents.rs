@@ -1,6 +1,6 @@
 //! QTI documents the tests create through the API or import in packages,
-//! each with a QTI identifier and references the test chooses, the parts
-//! of items, and packages of them.
+//! each with a QTI identifier and references the test chooses, and packages
+//! of them.
 
 use std::fmt::Write;
 
@@ -18,12 +18,8 @@ pub(crate) const TEST_TYPE: &str = "imsqti_test_xmlv3p0";
 pub(crate) const SECTION_TYPE: &str = "imsqti_section_xmlv3p0";
 /// The resource type of a shared stimulus.
 pub(crate) const STIMULUS_TYPE: &str = "imsqti_stimulus_xmlv3p0";
-/// The resource type of a fragment.
-pub(crate) const FRAGMENT_TYPE: &str = "imsqti_fragment_xmlv3p0";
 /// The resource type of a response processing template.
 pub(crate) const TEMPLATE_TYPE: &str = "imsqti_rptemplate_xmlv3p0";
-/// The text of the fragment [`with_parts`] includes.
-pub(crate) const MOONS: &str = "Mars has two moons, Phobos and Deimos.";
 /// The first line of a PDF document of version 1.7, the file a candidate
 /// uploads.
 pub(crate) const PDF: &[u8] = b"%PDF-1.7\n";
@@ -362,25 +358,13 @@ pub(crate) fn half_credit() -> String {
     )
 }
 
-/// A fragment: a paragraph holding [`MOONS`].
-pub(crate) fn moons() -> String {
-    format!("<p xmlns=\"{QTI}\">{MOONS}</p>\n")
-}
-
-/// `item`, made by [`item`], with an `xi:include` of the fragment at
-/// `fragment` at the start of its body, and scored by the template at
-/// `template` in the place of `match_correct`, both relative to the item.
-pub(crate) fn with_parts(item: &str, fragment: &str, template: &str) -> String {
+/// `item`, made by [`item`], scored by the template at `location`, relative
+/// to the item, in the place of `match_correct`.
+pub(crate) fn scored_by_template(item: &str, location: &str) -> String {
     item.replace(
-        "<qti-item-body>",
-        &format!(
-            r#"<qti-item-body><xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="{fragment}"/>"#
-        ),
-    )
-    .replace(
         r#"template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml""#,
         &format!(
-            r#"template="https://example.org/rptemplates/half-credit.xml" template-location="{template}""#
+            r#"template="https://example.org/rptemplates/half-credit.xml" template-location="{location}""#
         ),
     )
 }
@@ -428,13 +412,11 @@ pub(crate) fn package(resources: &[(&str, String, String)]) -> Vec<(String, Vec<
         .collect()
 }
 
-/// A package of a test of the item at `items/half.xml`, which includes the
-/// fragment at `fragments/moons.xml` and is scored by the template at
-/// `rptemplates/half-credit.xml`, both parts of the package.
-pub(crate) fn package_with_parts() -> Vec<(String, Vec<u8>)> {
-    let half = with_parts(
+/// A package of a test of the item at `items/half.xml`, which `template`, at
+/// `rptemplates/half-credit.xml` of the package, scores.
+pub(crate) fn package_with_template(template: String) -> Vec<(String, Vec<u8>)> {
+    let half = scored_by_template(
         &item("half", "Red planet", None),
-        "../fragments/moons.xml",
         "../rptemplates/half-credit.xml",
     );
     package(&[
@@ -444,11 +426,10 @@ pub(crate) fn package_with_parts() -> Vec<(String, Vec<u8>)> {
             test("half", &item_ref("I1", "items/half.xml")),
         ),
         (ITEM_TYPE, "items/half.xml".to_owned(), half),
-        (FRAGMENT_TYPE, "fragments/moons.xml".to_owned(), moons()),
         (
             TEMPLATE_TYPE,
             "rptemplates/half-credit.xml".to_owned(),
-            half_credit(),
+            template,
         ),
     ])
 }

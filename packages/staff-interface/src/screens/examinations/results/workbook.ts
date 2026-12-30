@@ -4,6 +4,7 @@
  * the interface, and each moment by the clock of whoever saves them, whose
  * time zone its heading names.
  */
+import type { Language } from "../../../locales/locale.ts";
 import type {
   ExaminationsStrings,
   ListEntryStrings,
@@ -13,7 +14,7 @@ import {
   type CellValue,
   writeWorkbook,
 } from "../../../spreadsheets/workbook.ts";
-import { localTimeZone } from "../../../time/time-zone.ts";
+import { timeZoneName } from "../../../time/time-zone.ts";
 
 /** A number as the platform writes one, so that a text such as `0042` is none. */
 const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[-+]?\d+)?$/i;
@@ -30,6 +31,7 @@ export async function resultsWorkbook(
   exported: Blob,
   words: ExaminationsStrings["results"],
   { headings }: ListEntryStrings,
+  language: Language,
 ): Promise<Blob> {
   const [first, ...rows] = readSeparatedValues(await exported.text());
   const named: Readonly<Record<string, string>> = {
@@ -49,7 +51,7 @@ export async function resultsWorkbook(
   // A cell of a spreadsheet holds no time zone, and the file is passed on.
   const headingOf = (name: string) =>
     MOMENTS.has(name)
-      ? `${named[name] ?? name} (${localTimeZone()})`
+      ? `${named[name] ?? name} (${timeZoneName(language)})`
       : (named[name] ?? name);
   const valueOf = (cell: string, column?: string): CellValue => {
     if (column !== undefined && MOMENTS.has(column)) {

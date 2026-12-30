@@ -122,12 +122,12 @@ test("an entry's results list each of its score reports with its number, its sta
   expect(reports()).toEqual([
     WORDS.reportWithdrawn(
       "7K3M 9QX2 T4HW 8RNC",
-      shownMoment("2027-02-03T08:00:30Z", "en", false),
-      shownMoment("2027-02-03T10:00:00Z", "en", false),
+      shownMoment("2027-02-03T08:00:30Z", "en"),
+      shownMoment("2027-02-03T10:00:00Z", "en"),
     ),
     WORDS.reportIssued(
       "4PQR 8MZ3 K7WD 2HXT",
-      shownMoment("2027-02-03T10:00:20Z", "en", false),
+      shownMoment("2027-02-03T10:00:20Z", "en"),
     ),
   ]);
 });
@@ -663,6 +663,7 @@ const answersSaid = (host: HTMLElement) =>
 
 /**
  * platform/staff-interface/results#Points that add up
+ * platform/staff-interface/results#Pairs that a candidate left out
  * platform/staff-interface/results#Results role before the close
  */
 test("a result says of each question the answer, the right one, and the points, of one never opened too", async () => {
@@ -698,6 +699,12 @@ test("a result says of each question the answer, the right one, and the points, 
       chosen_labels: undefined,
       correct_labels: undefined,
     }),
+    question(7, {
+      chosen_labels: undefined,
+      correct_labels: undefined,
+      responses: { RESPONSE: { list: null } },
+      correct_responses: { RESPONSE: { list: { pair: [["A", "B"]] } } },
+    }),
   ];
   const host = resultShown({ items }, ["results:read", "results:release"]);
 
@@ -710,9 +717,10 @@ test("a result says of each question the answer, the right one, and the points, 
       "Question 4 Answered Venus. Mars is right. 0 of 5",
       "Question 5 Right. 5 of 5",
       "Question 6 Never opened. 0 of 5",
+      "Question 7 Not answered. 0 of 5",
     ]);
   expect(host.textContent).toContain(
-    "2 of 6 right. 1 was never opened, worth 5 points.",
+    "2 of 7 right. 1 was never opened, worth 5 points.",
   );
   expect(host.textContent).not.toContain(WORDS.answersAfterClose);
 
@@ -980,6 +988,8 @@ test("a score nobody gave, one that counts it, and a question not scored yet wai
     .poll(() => othersOf(cancelled))
     .toBe(`${WORDS.otherScores}LEVELNoneNILAI_AKHIRNoneNilai SKDNone`);
   expect(cancelled.textContent).not.toContain(WORDS.engine.heading);
+  expect(cancelled.textContent).toContain(WORDS.neverReleased);
+  expect(cancelled.textContent).not.toContain(WORDS.candidateReads);
 });
 
 /** platform/staff-interface/results#Score of an earlier stage */

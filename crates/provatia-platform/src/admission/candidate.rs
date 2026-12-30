@@ -71,7 +71,7 @@ impl fmt::Debug for EnterWithCode {
 struct StartWithCode {
     /// The start code the invigilator announces, in an examination that
     /// asks for one, read as an access code is.
-    #[schema(min_length = 1, max_length = 100)]
+    #[schema(required = false, nullable = false, min_length = 1, max_length = 100)]
     start_code: Option<String>,
 }
 

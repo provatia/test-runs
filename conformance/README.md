@@ -65,7 +65,6 @@ Every fixture cites one of these documents and a section of it.
 | CAT 1.0 information model | https://www.imsglobal.org/spec/cat/v1p0/info |
 | CAT 1.0 REST binding | https://www.imsglobal.org/spec/cat/v1p0/bind |
 | QTI examples | https://github.com/1EdTech/qti-examples |
-| XML Inclusions (XInclude) 1.0, Second Edition | https://www.w3.org/TR/2006/REC-xinclude-20061115 |
 | XML Schema Part 1: Structures, Second Edition | https://www.w3.org/TR/2004/REC-xmlschema-1-20041028 |
 | XML Schema Part 2: Datatypes, Second Edition | https://www.w3.org/TR/2004/REC-xmlschema-2-20041028 |
 | Extensible Markup Language (XML) 1.0, Second Edition | https://www.w3.org/TR/2000/REC-xml-20001006 |
@@ -96,7 +95,7 @@ flowchart LR
 | Source | Note |
 |---|---|
 | The QTI 3.0.1 XSD, the PNP profile's, and the content package manifest's, with every schema they import | A schema's absolute `schemaLocation` maps to its local file by prefix |
-| The QTI 3.0.1 information model, the QTI 3 Best Practices and Implementation Guide, Conformance Certification Guide, and shared vocabulary, the three CAT 1.0 documents, the AccessForAll PNP 3.0 information model, XInclude 1.0, XML Schema Parts 1 and 2, the Second and Fifth Editions of XML 1.0, Namespaces in XML 1.0, and XML Base | A page of HTML each, those the site renders under `www.imsglobal.org/spec/` without the line of the token that changes with each request. The other specifications are cited and not fetched |
+| The QTI 3.0.1 information model, the QTI 3 Best Practices and Implementation Guide, Conformance Certification Guide, and shared vocabulary, the three CAT 1.0 documents, the AccessForAll PNP 3.0 information model, XML Schema Parts 1 and 2, the Second and Fifth Editions of XML 1.0, Namespaces in XML 1.0, and XML Base | A page of HTML each, those the site renders under `www.imsglobal.org/spec/` without the line of the token that changes with each request. The other specifications are cited and not fetched |
 | The six standard response processing templates | |
 | `1EdTech/qti-examples` | Also unpacked to `sources/qti-examples/`, with its commit in `.commit` |
 | The PNP examples of the Best Practices guide, extracted from its page into `sources/pnp-examples/` | The no-break spaces that indent them become spaces, since XML does not read them as whitespace |

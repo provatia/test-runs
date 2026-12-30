@@ -92,7 +92,9 @@ pub(crate) async fn get(
     description = "Creates a test of the item bank that has the test parts, the times, the rules, and the scoring of a \
                    template, and in each of its sections the questions and the question sets named, in order, each in \
                    the version named or its latest at that moment. The questions of a section give together the \
-                   points it asks for, or each those of its place where the section has places.",
+                   points it asks for, or each those of its place where the section has places. Each declares the \
+                   most points it gives, and gives for one answer what the section's `answer_points` say, where it \
+                   shows that; a question set presents all of its items.",
     params(
         ("template" = TemplateId, Path, description = "The template's identifier"),
         IdempotencyKey,

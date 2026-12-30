@@ -258,7 +258,7 @@ export function MoveCandidatesScreen({
             submit={(to) =>
               words.moveCount(
                 chosen.length,
-                to && `${to.title}, ${shownDay(to.opens_at, language, false)}`,
+                to && `${to.title}, ${shownDay(to.opens_at, language)}`,
               )
             }
             onMove={moveChosen}

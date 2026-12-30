@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import {
   minutesSince,
+  printedMoment,
   printedWindow,
   shownAt,
   shownDay,
@@ -13,6 +14,7 @@ import {
   shownTime,
   shownWindow,
 } from "../../../src/time/shown.ts";
+import { timeZoneName } from "../../../src/time/time-zone.ts";
 
 /** The time `hour` on the day `days` after Wednesday, 16 December 2026. */
 function at(days: number, hour: number): string {
@@ -29,39 +31,39 @@ afterEach(() => {
 
 test("a day is called as a person calls it: by its place beside today, its weekday, or its year", () => {
   expect([-1, 0, 1, 2].map((days) => shownDay(at(days, 8), "en"))).toEqual([
-    "Yesterday",
-    "Today",
-    "Tomorrow",
+    "yesterday",
+    "today",
+    "tomorrow",
     "Fri 18 Dec",
   ]);
   expect([0, 1, 2].map((days) => shownDay(at(days, 8), "id"))).toEqual([
-    "Hari ini",
-    "Besok",
+    "hari ini",
+    "besok",
     "Jum, 18 Des",
   ]);
-  expect(shownDay(at(0, 8), "en", false)).toBe("today");
   expect(shownDay(new Date(2027, 0, 11, 15).toISOString(), "en")).toBe(
     "Mon, 11 Jan 2027",
   );
 });
 
 test("a time names its day unless it is today, and a window names a day it keeps to once", () => {
-  expect(shownMoment(at(1, 8), "en")).toBe("Tomorrow, 08:00");
+  expect(shownMoment(at(1, 8), "en")).toBe("tomorrow, 08:00");
   expect(shownEnd(at(0, 11), "en")).toBe("11:00");
   expect(shownEnd(at(1, 11), "en")).toBe("tomorrow, 11:00");
   expect(shownAt(at(0, 11), "en")).toBe("at 11:00");
   expect(shownAt(at(1, 1), "id")).toBe("besok pukul 01.00");
   expect(shownWindow(at(1, 8), at(1, 11), "en")).toBe(
-    "Tomorrow, 08:00 – 11:00",
+    "tomorrow, 08:00 – 11:00",
   );
   expect(shownWindow(at(0, 8), at(1, 11), "id")).toBe(
-    "Hari ini, 08.00 – besok, 11.00",
+    "hari ini, 08.00 – besok, 11.00",
   );
   expect(shownTime(at(0, 8), "en", "second")).toBe("16 Dec 2026, 08:00:00");
 });
 
-test("a window that is printed has its weekday and its date, also when it is today", () => {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+test("what is printed has its weekday, its date, and the time zone, also when it is today", () => {
+  const zone = timeZoneName("en");
+  expect(printedMoment(at(0, 8), "en")).toBe(`Wed, 16 Dec 2026, 08:00 ${zone}`);
   expect(printedWindow(at(0, 8), at(0, 11), "en")).toEqual({
     day: `Wed, 16 Dec 2026, ${zone}`,
     from: "08:00",

@@ -3,6 +3,7 @@
 
 use provatia_qti::pnp::{MagnificationScope, PnpDocument, PnpEntry, Support};
 use provatia_qti::xml::{self, Element, Node};
+use provatia_service_testing::{LogCapture, content};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
@@ -302,6 +303,25 @@ async fn a_pnp_document_is_accepted_up_to_the_limit_and_refused_beyond_it() {
     assert_eq!(longest.len(), 65_536);
     let started = start(&tenant, &delivery, Some(&longest), None).await;
     assert_eq!(started.status, StatusCode::CREATED, "{}", started.text());
+}
+
+#[tokio::test]
+async fn a_stored_document_that_no_longer_reads_is_logged_by_the_places_of_its_violations_alone() {
+    let document = pnp_document("  <sign-language xml:lang=\"ase\"/>");
+    let attempt =
+        CandidateAttempt::start_of_package_with_pnp_document(&content::files(), &document).await;
+    sqlx::query("UPDATE attempts SET pnp_document = $1")
+        .bind(pnp_document("  <needs-a-scribe/>"))
+        .execute(&attempt.tenant.database())
+        .await
+        .expect("the stored document is replaced");
+    let log = LogCapture::start();
+    let session = attempt.get("/v1/candidate-session", &attempt.token).await;
+    assert_eq!(session.status, StatusCode::INTERNAL_SERVER_ERROR);
+    let logged = log
+        .record(|record| record["message"] == "stored PNP document cannot be used")
+        .await;
+    assert_eq!(logged["reason"], "1 violations, at 2:3");
 }
 
 /// services/api-conventions#PNP document in a JSON body

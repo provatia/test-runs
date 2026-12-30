@@ -274,15 +274,27 @@ async fn a_later_score_replaces_one_held_back_and_is_claimed_at_once() {
     queue::update_failure(pool, &held, &RETRIES)
         .await
         .expect("the database answers");
+    sqlx::query("UPDATE pending_scores SET first_failed_at = now() - interval '7 days'")
+        .execute(pool)
+        .await
+        .expect("a week of failures passes");
 
     let rescored = score_at("att_a", 60);
     add(pool, registration, Some(FIRST), SECOND, &[rescored]).await;
     let claimed = queue::update_claim(pool, registration, LEASE)
         .await
         .expect("the database answers")
-        .map(|claimed| claimed.score);
-    assert_eq!(claimed, Some(waiting(score_at("att_a", 60))));
+        .expect("the later score");
+    assert_eq!(claimed.score, waiting(score_at("att_a", 60)));
     assert_eq!(pending(pool).await, ["att_a"]);
+    let retry = queue::update_failure(pool, &claimed, &RETRIES)
+        .await
+        .expect("the database answers");
+    assert_eq!(
+        retry,
+        Retry::Scheduled,
+        "its week begins with its own failure"
+    );
 }
 
 #[tokio::test]

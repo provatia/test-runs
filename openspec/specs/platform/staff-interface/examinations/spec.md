@@ -13,6 +13,10 @@ The examinations SHALL be listed by when they need someone: those that are open 
 - **WHEN** an invigilator opens the staff interface while one examination is open, with a candidate who waits, and another is a draft
 - **THEN** the first stands under "Now", says that 1 waits, and leads to its invigilation screen, and the draft stands under "Next"
 
+#### Scenario: Results that wait for others
+- **WHEN** a staff member holding only the results role opens the list and the page of a closed examination in which 27 results are final and 3 wait for a mark, and again once the 27 are released
+- **THEN** both say that 27 are to be released, that 3 wait for a mark or a score, and lead to the release, and later that 3 wait, and lead to none
+
 #### Scenario: One filled button of the list
 - **WHEN** candidates wait in two of the examinations under "Now", and later in none
 - **THEN** the one filled button of the list is that of the first of the two, and later the one that creates an examination
@@ -514,6 +518,10 @@ The candidates of an examination SHALL be saved as a file with the number, name,
 - **WHEN** an administrator saves the list of 3 candidates, writes 387 in the place of 377 for Budi, and 366 for Citra, who has no "Nilai SKD", and enters the file
 - **THEN** the screen shows "377 becomes 387" for Budi and "Nothing becomes 366" for Citra, says that 1 line says what is there already, and enters the list once "Change 2 scores" is pressed
 
+#### Scenario: First list of an examination
+- **WHEN** a coordinator enters a list of 2 candidates in an examination without any
+- **THEN** the page shows both, offers the list of them as a file, and no longer the empty one to fill in
+
 #### Scenario: Scores and parts of one name in a list
 - **WHEN** the test calls two scores from elsewhere "Nilai SKD" and two of its parts "Fisika", and an administrator saves the list of a candidate who chose the second part, and enters it as it is
 - **THEN** both scores and the second part are entered as they were
@@ -568,11 +576,15 @@ The list of the candidates of an examination, and the screen of one of them, SHA
 - **THEN** the row of Ani says "absent", where it said "not here yet" before the close
 
 ### Requirement: What changes after the start of one candidate
-The screen of a candidate SHALL say that the parts can be changed until they start, and SHALL show the parts and the time of their own as text from then on. A score from elsewhere SHALL be entered by a staff member whose roles give `results:write`, before the start and after it, and be shown to another as text. The screen SHALL ask for the reason of a score it changes once the results of the candidate are released (`specs/platform/entries` "Score changed after the release").
+The screen of a candidate SHALL say that the parts can be changed until they start, and SHALL show the parts and their own time as text from then on. A score from elsewhere, or that they have none, SHALL be entered by a staff member whose roles give `results:write`, before the start and after it, and be shown to another as text. The screen SHALL ask for the reason of a score it changes once the results of the candidate are released (`specs/platform/entries` "Score changed after the release").
 
 #### Scenario: Score read by an invigilator
 - **WHEN** an invigilator opens the screen of a candidate whose attempt has started, who chose "Psikotes tambahan" and has no "Nilai SKD"
 - **THEN** it reads "Nilai SKD: None yet" and "Parts they chose: Psikotes tambahan", and has no field for either
+
+#### Scenario: Candidate without a score from elsewhere
+- **WHEN** an administrator says of a candidate that they have no "Nilai SKD", and presses Save, and later enters 412 for them
+- **THEN** the entry goes without the score, the screen says so when it is opened again, and holds 412 later
 
 #### Scenario: Score put right after the release
 - **WHEN** an administrator enters 450 in place of 350 for a candidate whose results are released, and presses Save

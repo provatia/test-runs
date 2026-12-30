@@ -85,11 +85,9 @@ export type Move =
 /**
  * The refusals of what the candidate asks for that something else has
  * overtaken: the attempt stands at another item, at its end, or before a stage
- * or a test part that it awaits, or the item has changed, or has closed, as by
- * its final answer.
+ * or a test part that it awaits, or the item has changed, or has closed.
  */
 const OVERTAKEN: ReadonlySet<ProblemCode | undefined> = new Set([
-  "answer_final",
   "attempt_not_in_progress",
   "awaiting_opening",
   "awaiting_stage",

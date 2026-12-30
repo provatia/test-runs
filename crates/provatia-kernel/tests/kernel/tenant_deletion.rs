@@ -32,11 +32,11 @@ const UPLOAD: &str = r#"<qti-upload-interaction response-identifier="RESPONSE">
 /// Adds rows of the tenant `$1` to every table its requests leave empty, and
 /// more rows than one transaction deletes to a table of each kind. What is
 /// queued is never due.
-const FILLED: [&str; 20] = [
+const FILLED: [&str; 19] = [
     "INSERT INTO deliveries (tenant_id, delivery_id, test_id, test_version, title, review_policy, state,
-                             end_waits_for_answers, answers_final_when_chosen, time_warning_minutes)
+                             end_waits_for_answers, time_warning_minutes)
      SELECT tenant_id, gen_random_uuid(), test_id, test_version, title, 'none', 'closed',
-            end_waits_for_answers, answers_final_when_chosen, time_warning_minutes
+            end_waits_for_answers, time_warning_minutes
      FROM (SELECT * FROM deliveries WHERE tenant_id = $1 LIMIT 1) one, generate_series(1, 25)",
     "INSERT INTO attempts (tenant_id, attempt_id, delivery_id, candidate, preview, state, position_change,
                            awaiting_stage, test_session, timers, breaks_granted, pinned_rescoring,
@@ -77,8 +77,6 @@ const FILLED: [&str; 20] = [
     "INSERT INTO item_sessions (tenant_id, attempt_id, plan_index, item_key, item_id, item_version, instance,
                                 session, revision, interaction_states)
      SELECT tenant_id, attempt_id, 0, 'I1', attempt_id, 1, '{}', '{}', 0, '{}' FROM attempts WHERE tenant_id = $1",
-    "INSERT INTO parts (tenant_id, root_id, path, bytes)
-     SELECT tenant_id, root_id, path, '' FROM root_paths WHERE tenant_id = $1",
     "INSERT INTO results (tenant_id, result_id, attempt_id, delivery_id, candidate, preview, status, revision, completed_at)
      SELECT tenant_id, attempt_id, attempt_id, delivery_id, candidate, preview, 'final', 1, now()
      FROM attempts WHERE tenant_id = $1",

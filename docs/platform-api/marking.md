@@ -23,6 +23,8 @@ stateDiagram-v2
 The examination of this page admits automatically. Ani Wulandari has taken it, with an essay that awaits a mark, and Budi Santoso's attempt is in progress:
 
 ```sh
+budi=$(staff "$PROVATIA_PLATFORM_URL/v1/candidate-records" \
+  --json '{"name": "Budi Santoso", "reference": "2027-0042"}' | jq --raw-output '.id')
 sitting=$(admitted_by=automatic held "Mars, second sitting" "$record" "$budi")
 sit "$(enter "$sitting" 2027-0041)"
 entry_token=$(enter "$sitting" 2027-0042)
@@ -31,7 +33,7 @@ api --request POST "$PROVATIA_PLATFORM_URL/v1/entry/attempts" --header "Authoriz
 
 ## The marking settings
 
-An examination states `marking`, how each response of it is marked, when it is [created](examinations.md#creating-an-examination) and, while it is a draft, in a change:
+An examination states `marking`, how each response of it is marked, when it is created and, while it is a draft, in a change:
 
 | Member | Value |
 |---|---|
@@ -86,7 +88,7 @@ choose '{"markers": []}'
 
 ## The examinations to mark
 
-`GET /v1/examinations-to-mark`, with `marks:write`, lists each examination that has a response the marker who asks can mark or adjudicate, oldest first and a page at a time, with its title and every response of it counted by where it stands for them, and nothing of its entries or its window. `awaiting_others` counts those they have marked that still await a second mark, and `marked` those that no one is to mark any more. A marker is not told that a colleague's mark differs from theirs: a response of the two that awaits an adjudicator is counted to both as `marked`. Nobody is given a response, or counted one as to mark, whose candidate [cancelled](results.md#cancelling-a-result) the result, or whose entry is [withdrawn](examinations.md#withdrawal), as by a move, until it is reinstated:
+`GET /v1/examinations-to-mark`, with `marks:write`, lists each examination that has a response the marker who asks can mark or adjudicate, oldest first and a page at a time, with its title and every response of it counted by where it stands for them, and nothing of its entries or its window. `awaiting_others` counts those they have marked that still await a second mark, and `marked` those that no one is to mark any more. A marker is not told that a colleague's mark differs from theirs: a response of the two that awaits an adjudicator is counted to both as `marked`. Nobody is given a response, or counted one as to mark, whose candidate [cancelled](results.md#cancelling-a-result) the result, or whose entry is withdrawn, as by a move, until it is reinstated:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations-to-mark" | jq '.data[] | {title, responses}'
@@ -99,7 +101,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations-to-mark" | jq '.data[] | {title, r
 }
 ```
 
-`GET /v1/examinations/{examination}/marking-progress` gives the examination's `title`, and those counts for each item of it that has responses to mark, by the item's key in the test, with which a marker takes its next response. `title` is the item's, and `number` that of its first question in the test, counted from 1 as its candidates read it, an item that [stands for several questions](item-bank.md#questions) counting as many; a test that selects or shuffles its items, leaves them to a CAT engine, may pass over one by a pre-condition or a branch rule, or includes sections from documents of their own gives its items no number:
+`GET /v1/examinations/{examination}/marking-progress` gives the examination's `title`, and those counts for each item of it that has responses to mark, by the item's key in the test, with which a marker takes its next response. `title` is the item's, and `number` that of its first question in the test, counted from 1 as its candidates read it, an item that stands for several questions counting as many; a test that selects or shuffles its items, leaves them to a CAT engine, may pass over one by a pre-condition or a branch rule, or includes sections from documents of their own gives its items no number:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/marking-progress" | jq '.items[] | {item, number, title, responses}'
@@ -132,7 +134,7 @@ jq '{responses, outcomes, comment_shown, stands_at_once}' <<<"$taken"
 }
 ```
 
-An outcome a marker records is a single `float` or `integer`. Where the item says by an `interpretation` what one means, as one of several criteria, `label` holds it. An examination whose test holds an item with another externally scored outcome is refused [publication](examinations.md#publication).
+An outcome a marker records is a single `float` or `integer`. Where the item says by an `interpretation` what one means, as one of several criteria, `label` holds it. An examination whose test holds an item with another externally scored outcome is refused publication.
 
 A file the candidate uploaded is named in their response by its `id` and its media type, `mime`, without the name the candidate gave it, which may be their own. Of that name `extension` holds the extension, such as `docx`, by which the marker's device finds the program that opens the file; it is absent when the name has none of at most 10 ASCII letters and digits. `GET /v1/responses/{response}/files/{file}` downloads it for the marker the response is reserved to; a file of another response is answered as not found. A recorded spoken answer is such a file, of a media type under `audio/`, which the marking screen plays beside the outcomes to mark, with its length as the marker's browser reads it.
 
@@ -273,7 +275,7 @@ api "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/marks" --header "Authori
 
 ## Who reads a comment
 
-Staff with `marks:read` read every comment. With their [released result](results.md#what-a-candidate-reads), a candidate reads one where the examination states [`marker_comments_shown`](examinations.md#creating-an-examination):
+Staff with `marks:read` read every comment. With their [released result](results.md#what-a-candidate-reads), a candidate reads one where the examination states `marker_comments_shown`:
 
 | Response settled by | The candidate reads |
 |---|---|
@@ -455,7 +457,7 @@ A result with a response that nobody has marked is not final:
 | `by_staff` | [A release](results.md#release) leaves the entry out, with `result_not_final` |
 | `at_completion` | The candidate reads the result as `awaiting_marking` ([Release at completion](results.md#release-at-completion)) |
 
-This example then deletes its examination, with the two answers and their marks ([Deleting an examination](examinations.md#deleting-an-examination)):
+This example then deletes its examination, with the two answers and their marks:
 
 ```sh
 staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$spoken/close" >/dev/null

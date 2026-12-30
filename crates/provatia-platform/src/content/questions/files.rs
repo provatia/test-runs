@@ -230,7 +230,7 @@ pub(crate) struct RootQuery {
                    side and without the file's metadata; any other file is stored as it is. It is recorded nowhere and \
                    shown to nobody until a question or a passage of its root refers to its path.",
     params(IdempotencyKey, RootQuery),
-    request_body(content = Vec<u8>, content_type = "application/octet-stream", description = "A JPEG or PNG picture of at most 10 MiB and 10,000 pixels on a side, an MP3, M4A, or WAV sound of at most 50 MiB, an MP4 video of at most 95 MiB, or WebVTT captions of at most 1 MiB"),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream", description = "A JPEG or PNG picture of at most 10 MiB and 10,000 pixels on a side, an MP3, M4A, or WAV sound of at most 50 MiB, an MP4 video of at most 95 MiB, or WebVTT captions of at most 1 MiB. A PNG and a progressive JPEG, which are held whole while they are copied, take at most 96 MiB then: 25 million pixels of a PNG with transparency"),
     responses(
         (status = 201, description = "Where the file is stored", body = QuestionFile),
         (status = 413, description = "The body is longer than 95 MiB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`"),
@@ -344,7 +344,7 @@ pub(crate) async fn store(
         (status = 200, description = "The file", content(("*/*")), headers(
             ("X-Content-Type-Options" = String, description = "`nosniff`"),
         )),
-        (status = 404, description = "The organisation has no such root, or no file at the path: `not_found`"),
+        (status = 404, description = "The organisation has no such root, or no file at the path but a document, such as that of a question: `not_found`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),

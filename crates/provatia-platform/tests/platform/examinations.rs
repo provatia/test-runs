@@ -8,6 +8,7 @@ use provatia_service_testing::{database_now, http_client};
 use reqwest::StatusCode;
 use reqwest::header::CONTENT_TYPE;
 use serde_json::{Value, json};
+use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::instance::{Answer, Instance, sealing_key, wait_for_locks};
@@ -1075,21 +1076,11 @@ async fn a_listed_examination_names_its_test_and_whether_an_access_code_of_it_wa
     }
 }
 
-/// platform/examinations#Examinations that await the staff
-/// platform/examinations#What an invigilator is told
-#[tokio::test]
-async fn examinations_that_await_the_staff_are_listed_with_what_the_scopes_read_of_it() {
-    let (instance, organization, _, _) = published_entries(KERNEL, 1).await;
-    let administrator = instance
-        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
-        .await;
-    let invigilator = instance
-        .staff_session(organization, "rina@example.org", &[Role::Invigilator])
-        .await;
-    // The entry of the published examination is the pattern of the others,
-    // each with the state of the examination, what its candidates read, the
-    // state of its entry, and whether its results are released.
-    let pool = &instance.database.pool;
+/// Makes five examinations after the pattern of the one in `pool`, each of
+/// one entry, and returns their identifiers in order: each with its state, what
+/// its candidates read, the state of its entry, and whether its results are
+/// released.
+async fn five_that_differ(pool: &PgPool) -> Vec<String> {
     for (state, reads, entry, released) in [
         ("published", "score", "waiting", false),
         ("published", "score", "admitted", false),
@@ -1125,7 +1116,7 @@ async fn examinations_that_await_the_staff_are_listed_with_what_the_scopes_read_
         .await
         .expect("the examination and its entry");
     }
-    let examinations: Vec<String> = sqlx::query_scalar::<_, Uuid>(
+    sqlx::query_scalar::<_, Uuid>(
         "SELECT examination_id FROM examinations ORDER BY examination_id OFFSET 1",
     )
     .fetch_all(pool)
@@ -1133,7 +1124,22 @@ async fn examinations_that_await_the_staff_are_listed_with_what_the_scopes_read_
     .expect("the examinations")
     .into_iter()
     .map(|id| ExaminationId::from(id).to_string())
-    .collect();
+    .collect()
+}
+
+/// platform/examinations#Examinations that await the staff
+/// platform/examinations#What an invigilator is told
+#[tokio::test]
+async fn examinations_that_await_the_staff_are_listed_with_what_the_scopes_read_of_it() {
+    let (instance, organization, _, _) = published_entries(KERNEL, 1).await;
+    let administrator = instance
+        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
+        .await;
+    let invigilator = instance
+        .staff_session(organization, "rina@example.org", &[Role::Invigilator])
+        .await;
+    let pool = &instance.database.pool;
+    let examinations = five_that_differ(pool).await;
     // A response to mark comes from an attempt in a kernel, which this suite runs without.
     sqlx::query(
         "INSERT INTO responses
@@ -1147,6 +1153,24 @@ async fn examinations_that_await_the_staff_are_listed_with_what_the_scopes_read_
     .execute(pool)
     .await
     .expect("the responses");
+    // The entries completed first made two attempts: one result is final, and
+    // the other awaits a mark, unless its candidate cancelled it.
+    let attempts = async |chosen: Option<&str>| {
+        sqlx::query(
+            "INSERT INTO entry_attempts
+                 (organization_id, attempt_id, entry_id, started_at, completed_at, finalized_at,
+                  chosen)
+             SELECT organization_id, 'att_' || attempt || entry_id, entry_id, now(), now(),
+                    CASE WHEN attempt = 1 THEN now() END, CASE WHEN attempt = 2 THEN $1 END
+             FROM entries, generate_series(1, 2) AS attempt WHERE state = 'completed'
+             ON CONFLICT (organization_id, attempt_id) DO UPDATE SET chosen = excluded.chosen",
+        )
+        .bind(chosen)
+        .execute(pool)
+        .await
+        .expect("the attempts");
+    };
+    attempts(None).await;
     let listed = async |session: &str, query: &str| -> Value {
         let path = format!("/v1/examinations?{query}");
         instance.get(&path, session).await.json()
@@ -1162,6 +1186,8 @@ async fn examinations_that_await_the_staff_are_listed_with_what_the_scopes_read_
         )
         .await
         .json();
+    attempts(Some("cancelled")).await;
+    let cancelled = listed(&administrator, "awaiting=true").await;
 
     assert_eq!(ids(&awaiting), examinations[..3]);
     let counts: Vec<_> = awaiting["data"]
@@ -1169,16 +1195,24 @@ async fn examinations_that_await_the_staff_are_listed_with_what_the_scopes_read_
         .expect("a page")
         .iter()
         .map(|listed| {
-            ["entries_waiting", "responses_to_mark", "entries_unreleased"]
-                .map(|count| listed[count].as_i64().expect("a count"))
+            [
+                "entries_waiting",
+                "responses_to_mark",
+                "entries_unreleased",
+                "entries_not_final",
+            ]
+            .map(|count| listed[count].as_i64().expect("a count"))
         })
         .collect();
-    assert_eq!(counts, [[1, 0, 0], [0, 2, 0], [0, 0, 1]]);
+    assert_eq!(counts, [[1, 0, 0, 0], [0, 2, 0, 0], [0, 0, 1, 1]]);
+    assert_eq!(cancelled["data"][2]["entries_unreleased"], 1);
+    assert_eq!(cancelled["data"][2]["entries_not_final"], 0);
     assert_eq!(ids(&others), examinations[3..]);
     assert_eq!(ids(&told), examinations[..1]);
     assert_eq!(told["data"][0]["entries_waiting"], 1);
     assert_eq!(told["data"][0].get("responses_to_mark"), None);
     assert_eq!(told["data"][0].get("entries_unreleased"), None);
+    assert_eq!(told["data"][0].get("entries_not_final"), None);
     assert_eq!(alone["entries"], 1);
     assert_eq!(alone["entries_unreleased"], 1);
 }

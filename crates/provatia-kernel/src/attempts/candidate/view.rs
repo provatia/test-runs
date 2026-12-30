@@ -19,7 +19,6 @@ use utoipa::ToSchema;
 
 use super::authentication::Candidate;
 use super::portable::{self, PortableInteraction};
-use super::submission;
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems};
 use crate::asset_urls::AssetUrls;
 use crate::attempts::accommodations::{self, Supports};
@@ -86,10 +85,6 @@ pub(crate) async fn session(
 
 /// The current item of an attempt, as a candidate sees it.
 #[derive(Debug, Serialize, ToSchema)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each holds of the item or its delivery, apart from the others"
-)]
 pub(crate) struct ItemView {
     #[serde(flatten)]
     status: AttemptStatus,
@@ -164,14 +159,8 @@ pub(crate) struct ItemView {
     /// interaction, and `simultaneous` where the part's responses are
     /// processed together when it ends, and a submission is refused.
     submission_mode: SubmissionMode,
-    /// The item session's state: `closed` once its attempts are over, or
-    /// once its answer is final and it holds no media interaction.
+    /// The item session's state: `closed` once its attempts are over.
     item_state: ItemSessionState,
-    /// Whether the first option the candidate chooses is the item's final
-    /// answer, as the delivery makes it in a question of one choice; once
-    /// one is chosen, every save and submission of the item is refused with
-    /// `answer_final`, and a recording beside it still plays.
-    answer_final_once_chosen: bool,
     /// Whether the item's session control allows the candidate to comment
     /// on it.
     comments_allowed: bool,
@@ -463,15 +452,6 @@ pub(super) async fn current_view(
         (&key, &numbers),
         (needs_response, end_needs_response),
     );
-    let answer_final_once_chosen = submission::answer_final_once_chosen(attempt, item);
-    // In a part that submits simultaneously, a final answer leaves the item
-    // session interacting until the part ends, and takes no change; beside a
-    // media interaction it leaves the item open for the recording's plays.
-    let item_state = if answer_final_once_chosen && session.answered(item) && !item.holds_media() {
-        ItemSessionState::Closed
-    } else {
-        ItemSessionState::of_begun(session.state())?
-    };
     Ok(ItemView {
         status: attempt.status(),
         item: key.to_string(),
@@ -488,8 +468,7 @@ pub(super) async fn current_view(
         portable_custom_interactions,
         validate_responses,
         submission_mode,
-        item_state,
-        answer_final_once_chosen,
+        item_state: ItemSessionState::of_begun(session.state())?,
         comments_allowed,
         end_waits_for_answers: attempt.record.end_waits_for_answers,
         comment: session.comment().map(str::to_owned),

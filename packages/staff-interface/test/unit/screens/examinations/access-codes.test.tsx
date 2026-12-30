@@ -135,7 +135,7 @@ test("the codes are saved as a workbook, each with whose it is", async () => {
 
   await expect.poll(() => saved.mock.calls.length).toBe(1);
   const workbook = await readWorkbook(saved.mock.calls[0]?.[0] as Blob);
-  expect(workbook.map(({ cells }) => cells)).toEqual([
+  expect(workbook.rows.map(({ cells }) => cells)).toEqual([
     ["Nomor", "Nama", "Ruang", "Nomor ujian", "Kode akses", "Tautan"],
     ["0042", "Budi Santoso", "Lab 1", "73104", "AAAA BBBB CCCC", LINK],
   ]);
