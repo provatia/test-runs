@@ -13,7 +13,7 @@ use utoipa::ToSchema;
 use super::corrected_content::load_current;
 use super::rescoring::{invalid, not_pinned};
 use super::result::answers::maximum_score;
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
 use crate::database::Transaction;
@@ -34,8 +34,7 @@ pub(crate) struct Annulment {
     #[schema(minimum = 0)]
     candidates_open: i64,
     /// The `SCORE` each of them has: the greatest that the version which
-    /// scores the item declares. Absent for an item that declares none, or
-    /// that is not annulled.
+    /// scores the item declares. Absent where the kernel would refuse.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     maximum_score: Option<f64>,
@@ -46,19 +45,25 @@ pub(crate) struct Annulment {
     refusal: Option<AnnulmentRefusal>,
 }
 
-/// Why an item cannot be annulled.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-enum AnnulmentRefusal {
-    /// It is annulled already.
-    Annulled,
-    /// An outcome of it is scored externally: a client supplies another score
-    /// in the place of each.
-    ScoredExternally,
-    /// It does not say how many points it gives at most: no outcome of it is a
-    /// number, or its response processing sets one that declares no
-    /// `normal-maximum`, as a version of it can.
-    NoHighestScore,
+provatia_api::named_values! {
+    /// Why an item cannot be annulled.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum AnnulmentRefusal(
+        "a reason an item cannot be annulled",
+        "Why an item cannot be annulled."
+    ) {
+        /// It is annulled already.
+        Annulled = "annulled",
+        /// An external scorer gives an outcome of it: correct that score in
+        /// each attempt, with `POST /v1/attempts/{attempt}/result/scores`.
+        ScoredExternally = "scored_externally",
+        /// It does not say how many points it gives at most: its response
+        /// processing sets no `SCORE` that declares a `normal-maximum`, or
+        /// sets another number beside it, such as a penalty. Rescore the
+        /// delivery with a version of it that sets no number but `SCORE` and
+        /// declares its `normal-maximum`, and then annul it.
+        NoHighestScore = "no_highest_score",
+    }
 }
 
 /// The points that every candidate given an item has once it is annulled.
@@ -100,8 +105,7 @@ pub(crate) struct AnnulmentPath {
     ),
     responses(
         (status = 200, description = "What annulling the item would do", body = Annulment),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such delivery, an item that its test version does not pin, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such delivery, an item that its test version does not pin, or an identifier of another type: `not_found`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:read"])),
@@ -167,7 +171,8 @@ fn read(
                 ),
                 AnnulmentError::NoHighestScore(_) | AnnulmentError::NoScore => (
                     AnnulmentRefusal::NoHighestScore,
-                    "rescore the delivery with a version of the item that declares it first",
+                    "first rescore the delivery with a version of the item that sets no number but \
+                     SCORE and declares its normal-maximum",
                 ),
             };
             Err((refusal, format!("{error}: {remedy}")))
@@ -187,12 +192,12 @@ async fn count_candidates(
     sqlx::query_as(
         "SELECT count(DISTINCT attempt.candidate),
                 count(DISTINCT attempt.candidate) FILTER (WHERE attempt.state <> 'completed')
-         FROM attempts attempt JOIN attempt_plans planned USING (tenant_id, attempt_id)
+         FROM attempts attempt JOIN attempt_plans plan USING (tenant_id, attempt_id),
+              unnest(array_positions(plan.item_ids, $2)) AS place
          WHERE attempt.delivery_id = $1 AND attempt.removal_job IS NULL AND NOT attempt.preview
-           AND planned.item_id = $2
            AND jsonb_path_exists(attempt.test_session,
                                  'strict $.state.given[*] ? (@[0] <= $place && $place < @[1])',
-                                 jsonb_build_object('place', planned.plan_index), true)",
+                                 jsonb_build_object('place', place - 1), true)",
     )
     .bind(delivery.uuid())
     .bind(item.uuid())

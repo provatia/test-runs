@@ -29,18 +29,24 @@ pub(super) struct LeftOut {
     pub(super) reason: LeftOutReason,
 }
 
-/// Why a rescoring left an item out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum LeftOutReason {
-    /// The version is adaptive, and the candidate made several attempts:
-    /// its score builds on every attempt, and only the responses of the
-    /// last are kept.
-    SeveralAdaptiveAttempts,
-    /// The version's template processing would have shown the candidate
-    /// other values, so that it scores answers to a question they never
-    /// saw.
-    OtherValues,
+provatia_api::named_values! {
+    /// Why a rescoring left an item out.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(super) enum LeftOutReason(
+        "a reason an item was left out",
+        "Why a rescoring left an item out."
+    ) {
+        /// The version is adaptive, and the candidate made more than one
+        /// attempt, or took a hint that counts as none: its score builds on
+        /// each, and only the responses of the last are kept. A version that is
+        /// not adaptive scores the item, from those.
+        SeveralAdaptiveAttempts = "several_adaptive_attempts",
+        /// The version would have shown the candidate another question, such as
+        /// another printed number, template block, or choice, so that it scores
+        /// answers to one they never saw. A version that leaves what the item
+        /// shows as it was scores the item.
+        OtherValues = "other_values",
+    }
 }
 
 /// The rescorings of a delivery that left an item of one attempt out, by

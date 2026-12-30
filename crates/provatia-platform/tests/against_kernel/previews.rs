@@ -5,8 +5,8 @@
 use std::time::Duration;
 
 use provatia_kernel_client::{
-    ContentQuery, CreateDelivery, DeliveryId, DeliveryQuery, EventQuery, EventType, EventWait,
-    ResourceId,
+    ContentId, ContentQuery, CreateDelivery, DeliveryId, DeliveryQuery, EventQuery, EventType,
+    EventWait,
 };
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_kernel_testing::{IssuedCredential, move_to_item, send_as_candidate};
@@ -18,6 +18,7 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use crate::context::subjects_package;
 use crate::instance::{Answer, Instance};
 use crate::questions::{created, red_planet, test_of};
 use crate::support::{
@@ -80,7 +81,7 @@ async fn answer(token: &str, attempt: &str, key: &str, choice: &str) -> Value {
 
 /// The deliveries and the tests of one item that the kernel, asked with
 /// `credential`, holds for `preview`, whose name they bear.
-async fn held(credential: &IssuedCredential, preview: &str) -> (Vec<DeliveryId>, Vec<ResourceId>) {
+async fn held(credential: &IssuedCredential, preview: &str) -> (Vec<DeliveryId>, Vec<ContentId>) {
     let client = kernel(credential);
     let name = format!("preview-{preview}");
     let deliveries = client
@@ -357,6 +358,30 @@ async fn a_preview_with_a_context_shows_the_value_its_item_prints() {
     );
 }
 
+/// platform/item-bank#Preview of a test whose parts are chosen
+#[tokio::test]
+async fn a_preview_to_which_the_test_would_present_nothing_is_refused() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let test = imported(&instance, &session, &subjects_package(), "test")
+        .await
+        .remove(0);
+    let choosing = |subjects: &[&str]| {
+        json!({
+            "test": test, "test_version": 1,
+            "context_values": { "SUBJECTS": { "list": { "identifier": subjects } } },
+        })
+    };
+
+    let without = json!({ "test": test, "test_version": 1 });
+    let refused = start(&instance, &session, &without).await;
+
+    assert_eq!(refused.conflict(), "nothing_presented");
+    let (_, attempt, token) = started(&instance, &session, &choosing(&["chemistry"])).await;
+    let path = ["v1", "attempts", &attempt, "item"];
+    let first = send_as_candidate(&token, Method::GET, &path, None).await;
+    assert_eq!(first["position"], "I2", "{first}");
+}
+
 /// What it created is left to the queue, so that an author waits once for a
 /// kernel that does not answer, and not twice.
 #[tokio::test]
@@ -478,7 +503,7 @@ async fn an_item_version_a_later_one_replaced_at_its_path_is_previewed() {
     let item = imported(&instance, &session, &package("First"), "item")
         .await
         .remove(0);
-    let id = ResourceId::from(item.clone());
+    let id = ContentId::from(item.clone());
     let stored = kernel(&credential)
         .describe_content_version(&id, 1)
         .await
@@ -672,7 +697,7 @@ async fn a_preview_whose_request_may_still_be_at_work_is_kept() {
     kernel(&credential)
         .create_delivery(
             &CreateDelivery {
-                title: Some(&name),
+                title: Some(name),
                 ..CreateDelivery::of(&test, 1)
             },
             "late-creation",

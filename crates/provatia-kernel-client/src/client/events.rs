@@ -1,6 +1,5 @@
 //! The event log.
 
-use std::fmt;
 use std::time::Duration;
 
 use reqwest::RequestBuilder;
@@ -9,74 +8,15 @@ use time::OffsetDateTime;
 
 use super::{Client, HttpClient, joined};
 use crate::error::RequestError;
-use crate::identifiers::{AttemptId, DeliveryId, ErasureId, EventPosition, ResourceId};
-
-/// The type of an event, which a read of the log asks for.
-#[derive(Debug, Serialize)]
-pub enum EventType {
-    /// An attempt was completed: by the candidate, by a client that
-    /// terminated it, or by the kernel at an end of its time or of its
-    /// delivery.
-    #[serde(rename = "attempt.completed")]
-    AttemptCompleted,
-    /// A candidate's attempts were erased; the event names them.
-    #[serde(rename = "candidate.erased")]
-    CandidateErased,
-    /// The data of an erasure's attempts was removed; the event names the
-    /// erasure.
-    #[serde(rename = "candidate.removed")]
-    CandidateRemoved,
-    /// A delivery was closed, on request or at its end.
-    #[serde(rename = "delivery.closed")]
-    DeliveryClosed,
-    /// A client deleted a delivery, with its attempts, none of which was
-    /// open.
-    #[serde(rename = "delivery.deleted")]
-    DeliveryDeleted,
-    /// The rescoring of a delivery ended.
-    #[serde(rename = "delivery.rescored")]
-    DeliveryRescored,
-    /// A completed attempt's result was created, final or awaiting
-    /// external scoring.
-    #[serde(rename = "result.created")]
-    ResultCreated,
-    /// A result gained a revision that leaves it awaiting a score, or that
-    /// changes it once final: a score supplied while another is still
-    /// missing, a score corrected, or other versions that a rescoring scored
-    /// it with.
-    #[serde(rename = "result.revised")]
-    ResultRevised,
-    /// A result became final.
-    #[serde(rename = "result.finalized")]
-    ResultFinalized,
-}
-
-/// The type's name in the API, such as `result.finalized`: the name its
-/// serialised form carries.
-impl fmt::Display for EventType {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.serialize(f)
-    }
-}
-
-/// Who caused an event.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum EventActor {
-    /// The candidate of the attempt.
-    Candidate,
-    /// A client, with an API credential.
-    Credential,
-    /// The kernel, acting on its own, as when a time limit elapses.
-    Kernel,
-}
+use crate::identifiers::EventPosition;
+use crate::messages::{AttemptId, DeliveryId, ErasureId, EventActor, EventType};
 
 /// The resource an event concerns.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct EventResource {
     /// The resource's identifier, with the prefix of its type; `None` for a
     /// candidate, the resource of `candidate.erased` and `candidate.removed`.
-    pub id: Option<ResourceId>,
+    pub id: Option<String>,
 }
 
 /// The members of an event's resource state that the client reads, of
@@ -108,7 +48,7 @@ pub struct EventState {
 }
 
 /// An event of the log.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Event {
     /// Its position in the log, after which a read continues.
     pub position: EventPosition,

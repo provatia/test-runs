@@ -1,7 +1,7 @@
 //! What the statements PostgreSQL logs for a test's database show of the
 //! kernel.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_service_testing::LoggedStatement;
 use serde_json::Value;
@@ -13,6 +13,50 @@ pub(crate) fn reads_attempt_state(statement: &LoggedStatement) -> bool {
     statement
         .message
         .contains("SELECT attempt.state, attempt.awaiting_stage, attempt.version")
+}
+
+/// Whether `statement` reads the plan of an attempt, as a request does that
+/// may need an item the candidate is not at.
+pub(crate) fn reads_plan(statement: &LoggedStatement) -> bool {
+    statement
+        .message
+        .contains("FROM attempt_plans WHERE attempt_id = $1")
+}
+
+/// Whether `statement` reads item sessions of an attempt to restore them.
+pub(crate) fn reads_item_sessions(statement: &LoggedStatement) -> bool {
+    statement.message.contains("revision, interaction_states")
+        && statement.message.contains("FROM item_sessions")
+}
+
+/// The places in the plan at which each read of item sessions among
+/// `statements` looks, as `0 299`, or, where it reads the others, as
+/// `all but 0 299`.
+pub(crate) fn item_sessions_read(statements: &[LoggedStatement]) -> Vec<String> {
+    let reads = statements.iter().filter(|read| reads_item_sessions(read));
+    reads
+        .map(|read| {
+            let places: BTreeSet<i32> = values_bound(read)
+                .iter()
+                .skip(1)
+                .flat_map(|value| value.trim_matches(['{', '}']).split(','))
+                .map(|place| place.parse().expect("a place in the plan is bound"))
+                .collect();
+            let places: Vec<String> = places.iter().map(ToString::to_string).collect();
+            let others = if read.message.contains("<> ALL") {
+                "all but "
+            } else {
+                ""
+            };
+            format!("{others}{}", places.join(" "))
+        })
+        .collect()
+}
+
+/// The values that `statement` binds, none of which holds a quotation mark, in
+/// order.
+pub(crate) fn values_bound(statement: &LoggedStatement) -> Vec<&str> {
+    statement.detail.split('\'').skip(1).step_by(2).collect()
 }
 
 /// The statements of `statements` that transactions acting for a tenant

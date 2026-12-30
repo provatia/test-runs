@@ -5,8 +5,8 @@
 use std::fmt;
 use std::str::FromStr;
 
-use provatia_api::{Id, ResourceIdError, base32_decode, member, written_identifier};
-use serde::{Deserialize, Serialize, Serializer};
+use provatia_api::{Id, ResourceIdError, base32_decode, written_identifier};
+use serde::{Serialize, Serializer};
 use utoipa::openapi::RefOr;
 use utoipa::openapi::schema::{ObjectBuilder, Schema, Type};
 use utoipa::{PartialSchema, ToSchema};
@@ -61,37 +61,22 @@ pub(crate) type ResultId = Id<resource::Result>;
 /// the events of its acceptance and of its end name.
 pub(crate) type ErasureId = Id<resource::Erasure>;
 
-/// The kind of a content object.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema, sqlx::Type,
-)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-pub(crate) enum ContentKind {
-    /// An assessment item.
-    Item,
-    /// An assessment test.
-    Test,
-    /// A section document, which a test's section references name.
-    Section,
-    /// A shared stimulus, which items present with themselves.
-    Stimulus,
+provatia_api::named_values! {
+    /// The kind of a content object.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    pub(crate) enum ContentKind("a kind of content", "The kind of a content object.") {
+        /// An assessment item.
+        Item = "item",
+        /// An assessment test.
+        Test = "test",
+        /// A section document, which a test's section references name.
+        Section = "section",
+        /// A shared stimulus, which items present with themselves.
+        Stimulus = "stimulus",
+    }
 }
 
 impl ContentKind {
-    /// Every kind.
-    pub(crate) const ALL: [Self; 4] = [Self::Item, Self::Test, Self::Section, Self::Stimulus];
-
-    /// The kind's lowercase noun, such as `item`.
-    pub(crate) const fn noun(self) -> &'static str {
-        match self {
-            ContentKind::Item => "item",
-            ContentKind::Test => "test",
-            ContentKind::Section => "section",
-            ContentKind::Stimulus => "stimulus",
-        }
-    }
-
     /// The prefix of the identifiers of content objects of this kind.
     pub(crate) const fn prefix(self) -> &'static str {
         match self {
@@ -102,8 +87,6 @@ impl ContentKind {
         }
     }
 }
-
-impl member::Enumeration for ContentKind {}
 
 /// The identifier of a content object of any kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

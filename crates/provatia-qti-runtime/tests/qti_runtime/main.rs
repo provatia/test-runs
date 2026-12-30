@@ -23,6 +23,7 @@ mod schedule;
 mod second_engine;
 mod selection;
 mod shown;
+mod sitting;
 mod support;
 mod suspension;
 mod template;

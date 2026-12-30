@@ -773,7 +773,6 @@ impl ListedExamination {
     params(ExaminationFilter, PageQuery),
     responses(
         (status = 200, description = "A page of examinations", body = Page<ListedExamination>),
-        (status = 422, description = "The state, `awaiting`, the order, the limit, or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:read"]), ("platform_credential" = ["examinations:read"])),
 )]
@@ -1146,9 +1145,9 @@ impl Progress {
     fn of(rescored: &Rescored, ended: Option<i32>) -> Option<Self> {
         if let Some(progress) = &rescored.progress {
             return Some(Self {
-                attempts_rescored: progress.attempts_rescored,
-                attempts_skipped: progress.attempts_skipped,
-                attempts_remaining: progress.attempts_remaining,
+                attempts_rescored: progress.attempts_rescored.into(),
+                attempts_skipped: progress.attempts_skipped.into(),
+                attempts_remaining: progress.attempts_remaining.into(),
             });
         }
         let ended = usize::try_from(ended.unwrap_or(0)).unwrap_or(0);

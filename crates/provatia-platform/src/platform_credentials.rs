@@ -346,7 +346,6 @@ pub(crate) async fn issue(
     responses(
         (status = 200, description = "A page of platform credentials", body = Page<PlatformCredential>),
         (status = 403, description = NO_ADMINISTRATOR),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]

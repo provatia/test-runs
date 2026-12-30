@@ -97,6 +97,14 @@ impl TestSession {
         }
     }
 
+    /// Leaves the test's outcomes as a run of the outcome processing of
+    /// `content` that stopped does.
+    pub(super) fn stop_outcome_processing(&mut self, content: &TestContent) {
+        self.reset_outcomes(content);
+        self.outcome_processing_stopped = true;
+        self.unsettled.clear();
+    }
+
     /// The random source of a run of outcome processing: that of the run
     /// that first drew, or one seeded from the session's.
     pub(super) fn outcome_draws(&self) -> Random {

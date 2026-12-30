@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
     AttemptId, AttemptState, DeliveryId, DeliveryState, Event, EventPosition, EventResource,
-    EventState, EventType, RequestError, ResourceId, ResultQuery, ResultStatus,
+    EventState, EventType, RequestError, ResultQuery, ResultStatus,
 };
 use provatia_service::log;
 use serde_json::json;
@@ -57,7 +57,7 @@ pub(super) async fn read_again(
         occurred_at,
         actor: None,
         resource: EventResource {
-            id: Some(ResourceId::from(resource.to_owned())),
+            id: Some(resource.to_owned()),
         },
         state,
     };

@@ -6,7 +6,7 @@ use std::fmt::Display;
 
 use provatia_api::{InvalidField, RequestError};
 use provatia_authoring::questions::Obstacle;
-use provatia_kernel_client::{Client, ResourceId, RootId};
+use provatia_kernel_client::{Client, ContentId, RootId};
 use provatia_qti::Identifier;
 use serde_json::json;
 
@@ -86,7 +86,7 @@ pub(crate) async fn read<I: Copy + Display, T>(
     version: Option<u32>,
     read: impl FnOnce(&str) -> Result<T, Vec<Obstacle>>,
 ) -> Result<((I, u32), Place, T), ApiError> {
-    let content = ResourceId::from(id.to_string());
+    let content = ContentId::from(id.to_string());
     let (version, place) = held(client, &content, version).await?;
     let document = client
         .read_content_version(&content, version)
@@ -119,7 +119,7 @@ pub(crate) async fn read<I: Copy + Display, T>(
 /// the kernel.
 async fn held(
     client: &Client,
-    content: &ResourceId,
+    content: &ContentId,
     version: Option<u32>,
 ) -> Result<(u32, Place), ApiError> {
     let held = match version {

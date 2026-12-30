@@ -49,15 +49,6 @@ macro_rules! aria_attributes {
             ) -> WrittenAttributes<'a> {
                 attributes $(.with_optional($name, self.$field.as_ref()))+
             }
-
-            /// The names of the attributes present, in the order declared.
-            pub(crate) fn names(&self) -> Vec<&'static str> {
-                let mut names = Vec::new();
-                $(if self.$field.is_some() {
-                    names.push($name);
-                })+
-                names
-            }
         }
     };
 }

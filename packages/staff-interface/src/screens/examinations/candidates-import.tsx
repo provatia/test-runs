@@ -275,7 +275,9 @@ function ToTake({
             ...(registered === 0 ? [] : [list.registers(registered)]),
             ...(unchanged === 0 ? [] : [list.same(unchanged)]),
             ...(withdrawn === 0 ? [] : [list.stayWithdrawn(withdrawn)]),
-            ...(isNothing ? [] : [notYet(file)]),
+            ...(isNothing || taking.refusal !== undefined
+              ? []
+              : [notYet(file)]),
           ].join(" ")}
         </p>
       }

@@ -91,8 +91,7 @@ attribute_group!(AssociableAttributes [match_group, match_max, match_min]);
 
 /// Expands the macro `$callback` with the tokens `$passed`, followed by the
 /// table of every interaction, in the order of its element's name: its kind,
-/// its type, its element, the identifier the QTI 3 Conformance Certification
-/// Guide gives its feature, and the classes of content it belongs to. The
+/// its type, its element, and the classes of content it belongs to. The
 /// position object interaction belongs to neither class: only a position
 /// object stage holds it.
 macro_rules! interactions {
@@ -100,35 +99,35 @@ macro_rules! interactions {
         $callback! {
             $($passed)*
             interactions {
-                Associate(AssociateInteraction) = "qti-associate-interaction" "Q-1" [block],
-                Choice(ChoiceInteraction) = "qti-choice-interaction" "Q-2" [block],
-                Custom(CustomInteraction) = "qti-custom-interaction" "Q-31" [block inline],
-                Drawing(DrawingInteraction) = "qti-drawing-interaction" "Q-3" [block],
-                EndAttempt(EndAttemptInteraction) = "qti-end-attempt-interaction" "Q-4" [inline],
+                Associate(AssociateInteraction) = "qti-associate-interaction" [block],
+                Choice(ChoiceInteraction) = "qti-choice-interaction" [block],
+                Custom(CustomInteraction) = "qti-custom-interaction" [block inline],
+                Drawing(DrawingInteraction) = "qti-drawing-interaction" [block],
+                EndAttempt(EndAttemptInteraction) = "qti-end-attempt-interaction" [inline],
                 ExtendedText(ExtendedTextInteraction) =
-                    "qti-extended-text-interaction" "Q-5" [block],
-                GapMatch(GapMatchInteraction) = "qti-gap-match-interaction" "Q-6" [block],
+                    "qti-extended-text-interaction" [block],
+                GapMatch(GapMatchInteraction) = "qti-gap-match-interaction" [block],
                 GraphicAssociate(GraphicAssociateInteraction) =
-                    "qti-graphic-associate-interaction" "Q-7" [block],
+                    "qti-graphic-associate-interaction" [block],
                 GraphicGapMatch(GraphicGapMatchInteraction) =
-                    "qti-graphic-gap-match-interaction" "Q-8" [block],
+                    "qti-graphic-gap-match-interaction" [block],
                 GraphicOrder(GraphicOrderInteraction) =
-                    "qti-graphic-order-interaction" "Q-9" [block],
-                Hotspot(HotspotInteraction) = "qti-hotspot-interaction" "Q-10" [block],
-                Hottext(HottextInteraction) = "qti-hottext-interaction" "Q-11" [block],
+                    "qti-graphic-order-interaction" [block],
+                Hotspot(HotspotInteraction) = "qti-hotspot-interaction" [block],
+                Hottext(HottextInteraction) = "qti-hottext-interaction" [block],
                 InlineChoice(InlineChoiceInteraction) =
-                    "qti-inline-choice-interaction" "Q-12" [inline],
-                Match(MatchInteraction) = "qti-match-interaction" "Q-13" [block],
-                Media(MediaInteraction) = "qti-media-interaction" "Q-14" [block],
-                Order(OrderInteraction) = "qti-order-interaction" "Q-15" [block],
+                    "qti-inline-choice-interaction" [inline],
+                Match(MatchInteraction) = "qti-match-interaction" [block],
+                Media(MediaInteraction) = "qti-media-interaction" [block],
+                Order(OrderInteraction) = "qti-order-interaction" [block],
                 PortableCustom(PortableCustomInteraction) =
-                    "qti-portable-custom-interaction" "Q-16" [block],
+                    "qti-portable-custom-interaction" [block],
                 PositionObject(PositionObjectInteraction) =
-                    "qti-position-object-interaction" "Q-17" [],
-                SelectPoint(SelectPointInteraction) = "qti-select-point-interaction" "Q-18" [block],
-                Slider(SliderInteraction) = "qti-slider-interaction" "Q-19" [block],
-                TextEntry(TextEntryInteraction) = "qti-text-entry-interaction" "Q-20" [inline],
-                Upload(UploadInteraction) = "qti-upload-interaction" "Q-21" [block],
+                    "qti-position-object-interaction" [],
+                SelectPoint(SelectPointInteraction) = "qti-select-point-interaction" [block],
+                Slider(SliderInteraction) = "qti-slider-interaction" [block],
+                TextEntry(TextEntryInteraction) = "qti-text-entry-interaction" [inline],
+                Upload(UploadInteraction) = "qti-upload-interaction" [block],
             }
         }
     };
@@ -139,7 +138,7 @@ pub(crate) use interactions;
 /// Defines [`InteractionKind`] from the table of interactions.
 macro_rules! interaction_kinds {
     (interactions {
-        $($kind:ident($interaction:ident) = $element:literal $feature:literal [$($class:ident)*],)+
+        $($kind:ident($interaction:ident) = $element:literal [$($class:ident)*],)+
     }) => {
         crate::enumeration! {
             /// A kind of interaction, whose token is the name of its element.
@@ -156,7 +155,7 @@ interactions!(interaction_kinds {});
 /// [`interactions!`], sorting its entries into the two classes.
 macro_rules! interaction_classes {
     (interactions {
-        $($kind:ident($type:ident) = $element:literal $feature:literal [$($class:ident)*],)+
+        $($kind:ident($type:ident) = $element:literal [$($class:ident)*],)+
     }) => {
         interaction_classes!(@sort [] [] $($kind $type $element [$($class)*])+);
     };

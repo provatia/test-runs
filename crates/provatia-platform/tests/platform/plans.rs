@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use axum::extract::Query;
 use axum::routing::get;
 use axum::{Json, Router};
+use provatia_kernel_testing::answer;
 use provatia_platform::access::Role;
 use provatia_platform::database::organization_transaction;
 use provatia_platform::id::{ExaminationId, GroupId, StaffMemberId, TestId};
@@ -355,15 +356,11 @@ async fn a_reading_of_a_question_is_looked_for_through_the_index_of_its_version(
 /// does not hold.
 #[tokio::test]
 async fn the_20_last_examinations_that_share_items_are_found_through_the_items_index() {
-    let description = json!({
-        "title": "Planets", "qti_identifier": "planets", "root": "rot_01m92px12qfcma3avvey6jgs5a",
-        "path": "test.xml", "outcomes": [], "interactions": [], "context_variables": [],
-        "adaptive_sections": [], "features": [], "vendor_extensions": [], "plays_sound": false,
-        "items": [
-            { "qti_identifier": "q7", "title": "Tides" },
-            { "qti_identifier": "q8", "title": "Moons" },
-        ],
-    });
+    let items = json!([
+        { "qti_identifier": "q7", "title": "Tides" },
+        { "qti_identifier": "q8", "title": "Moons" },
+    ]);
+    let description = answer("ContentDescription", json!({ "items": items }));
     let kernel = StandIn::start(StatusCode::OK, "application/json", description.to_string()).await;
     let instance = Instance::on(
         PlatformDatabase::create_logged().await,

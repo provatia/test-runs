@@ -60,7 +60,7 @@ Where a launch that asks before a further attempt names a line item its score go
 - **THEN** the page says that the answers are still being marked, and that only the new score goes to the gradebook
 
 ### Requirement: Life of the choice of a further attempt
-The tool SHALL keep the choice for 10 minutes, as long as a login, under a random identifier of 256 bits in the address that the page posts to, and SHALL start one attempt at most by it. After that, or once the latest attempt is erased (`specs/lti/personal-data` "Erasure of a candidate's attempts"), it SHALL start nothing, and SHALL say to open the assessment again from the learning platform.
+The tool SHALL keep the choice for 10 minutes, as long as a login, under a random identifier of 256 bits in the address that the page posts to, and SHALL start one attempt at most by it. After that, or once the latest attempt is gone (`specs/lti/personal-data` "Attempts erased or deleted"), it SHALL start nothing, and SHALL say to open the assessment again from the learning platform.
 
 #### Scenario: Page left open
 - **WHEN** a learner chooses to take it again 11 minutes after the launch
@@ -206,6 +206,10 @@ A page of the tool that refuses a login, a launch, a deep linking request, or a 
 #### Scenario: Assessment closed before the first attempt
 - **WHEN** a learner without an attempt launches a link to a closed delivery
 - **THEN** the tool refuses with 409, and the page says that the assessment is closed, and to ask the teacher
+
+#### Scenario: Assessment whose every part is chosen
+- **WHEN** a learner launches a link to a test of which each candidate takes the test parts they chose, which no launch names
+- **THEN** the tool refuses with 409, and the page says that the assessment has no part for the learner, and to tell the teacher
 
 #### Scenario: Assessment deleted
 - **WHEN** a learner launches a link whose delivery the kernel no longer holds
