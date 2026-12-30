@@ -16,6 +16,7 @@ import {
   questionShown,
 } from "../../steps/simulation.ts";
 import { deliveryRuns } from "../steps/delivery.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   printedReportsRun,
   reportRuns,
@@ -195,3 +196,5 @@ test("a candidate of TKA practises, takes the compulsory subjects and their surv
     "items shared with another examination",
   ]);
 });
+
+takenByEachHand({ programme: "tka", test: "TKA" });
