@@ -259,11 +259,49 @@ The staff interface SHALL give the reason of a refusal in its own language. Wher
 - **THEN** the interface says in Indonesian that the test cannot be shown to candidates, and whom to send the reason to if it does not help, and gives the reason below in English, which a screen reader is told
 
 ### Requirement: Lists entered from a file
-A screen that takes a list from a file SHALL give an empty one, a workbook whose headings are in the language of the interface, and SHALL take it back filled in, as a workbook or as UTF-8 text whose values commas, semicolons, or tabs part. It SHALL know each column by its heading in either language or by the API's name of it, whatever its case, the spaces around it, and its place, and SHALL say how many rows it would enter before it enters any.
+A screen that takes a list from a file SHALL give an empty one, a workbook whose headings are in the language of the interface, and SHALL take it back filled in, as a workbook, of which it reads the first sheet shown, or as UTF-8 text whose values commas, semicolons, or tabs part. Before it enters any row, it SHALL say how many it would enter, show the first of them as it read them, and name each column that it read under another heading, and each column and sheet that it did not read.
 
 #### Scenario: List saved by a spreadsheet in Indonesian
 - **WHEN** an invigilator saves a list of 3 candidates from Excel in Indonesian as CSV, which semicolons part, under the headings "Grup", "nomor", and "NAMA", and chooses it in the interface in English
 - **THEN** the interface says that it would enter 3 candidates, and enters them once that is pressed
+
+#### Scenario: List as a school has it
+- **WHEN** an invigilator chooses a list of 36 students whose headings, below the title "DAFTAR SISWA KELAS X-1", are "No", "NIS", "Nama Siswa", "Kelas", and "L/P"
+- **THEN** the interface says that it would enter 36 candidates, shows the first 3 with their number, name, and class, and says that "NIS" was read as the number, "Nama Siswa" as the name, and "Kelas" as the groups, and that "No" and "L/P" were not read
+
+#### Scenario: Heading that the test does not know
+- **WHEN** an administrator gives an examination whose test takes "Nilai SKD" a list with the headings "Number" and "Nilai SKDD"
+- **THEN** the interface says that nothing would change, and that "Nilai SKDD" was not read
+
+#### Scenario: Sheet for each class
+- **WHEN** an invigilator chooses a workbook that holds one class in the sheet "X-1" and another in the sheet "X-2" after it
+- **THEN** the interface says how many candidates of "X-1" it would enter, and that the sheet "X-2" was not read
+
+### Requirement: Columns of a list
+The staff interface SHALL know a column by its heading in either language or by the API's name of it, and the number, the name, the groups, the room, and the email address also by the names that schools use, whatever the case, the punctuation, the place, and the lines above. Of several numbers it SHALL read the school's own before the national one, that before an examination's, and one that counts the lines last. An empty column that a list may do without SHALL count as absent.
+
+#### Scenario: Numbers of the school and of the nation
+- **WHEN** an invigilator chooses a list with the headings "Nomor", which counts the lines, "NISN", "No. Induk", and "Nama Lengkap"
+- **THEN** the candidates have the numbers under "No. Induk"
+
+#### Scenario: Numbers that count
+- **WHEN** an invigilator chooses a list with the headings "No" and "Nama" alone, whose numbers are 1, 2, and 3
+- **THEN** the candidates have the numbers 1, 2, and 3
+
+#### Scenario: Groups left empty
+- **WHEN** an invigilator fills in the numbers and the names of the empty list, and nothing under "Groups", for 3 candidates who are registered
+- **THEN** the 3 stay in their groups
+
+#### Scenario: One heading twice
+- **WHEN** an administrator gives an examination a list with two columns "Nilai SKD", which hold different scores
+- **THEN** the interface refuses the list, and names the heading
+
+### Requirement: Numbers of a workbook
+The staff interface SHALL read a number in a workbook as its digits, whatever its format, and, where the format is made of zeros alone, with as many digits as the spreadsheet shows.
+
+#### Scenario: National number whose zeros Excel shows
+- **WHEN** an invigilator chooses a workbook in which Excel holds 51234567 and shows it as "0051234567"
+- **THEN** the candidate has the number `0051234567`
 
 ### Requirement: What is entered of a list
 The screen of what a list would do SHALL say that nothing of it is entered yet, and SHALL not say so once a press of the button that enters it was refused or got no answer, since some of it may be.

@@ -417,7 +417,7 @@ Pengawas, koordinator, dan administrator. Peserta didaftarkan satu kali, lalu bi
 
 | Untuk | Lakukan |
 |---|---|
-| Mendaftarkan banyak peserta | **Peserta** › **Masukkan daftar**. Tekan **Unduh daftar kosong**, tulis satu baris untuk setiap peserta, dengan `;` di antara dua grup, lalu tekan **Masukkan daftar** dan pilih berkas Anda, buku kerja Excel atau CSV. Halamannya menyebut berapa yang baru sebelum tombol di bawahnya memasukkan mereka. Nomor yang sudah ada mendapat grup di barisnya. Satu baris yang tidak diterima menahan seluruh daftar, seperti [pada staf](#memasukkan-daftar-staf) |
+| Mendaftarkan banyak peserta | **Peserta** › **Masukkan daftar** menerima [daftar yang sudah ada di sekolah](#memasukkan-daftar-peserta) |
 | Mengganti nama peserta yang nomornya sudah milik orang lain di sini | Halamannya menyebut mereka satu per satu sebelum dimasukkan, misalnya "Budi Santoso menjadi Siti Aminah". Centang **Ganti nama … peserta ini** hanya bila orangnya memang sama: semua hasil mereka lalu memakai nama baru. Bila bukan, beri mereka nomor lain, misalnya dengan tahun di depannya |
 | Mendaftarkan satu peserta | **Tambah peserta**: isi **Nama** dan **Nomor**, misalnya nomor induk siswa, lalu tekan **Tambahkan** |
 | Membedakan peserta dari beberapa sekolah | Awali setiap nomor dengan sekolahnya, misalnya `SMA1-0001`. Lalu ketik `SMA1-` di kolom pencarian **Peserta**, atau **Hasil** sebuah ujian, untuk melihat sekolah itu saja |
@@ -430,6 +430,14 @@ Pengawas, koordinator, dan administrator. Peserta didaftarkan satu kali, lalu bi
 | Menyimpan satu foto, atau menghapusnya | Buka halaman pesertanya. Di **Foto**, tekan **Pilih foto**, lalu **Simpan foto**, atau **Hapus foto** |
 | Memberi seseorang salinan data tentang dirinya, sebagai administrator | Buka halaman pesertanya, lalu tekan **Lainnya** › **Unduh semua tentang orang ini**. Berkas ZIP itu memuat nama, foto, kebutuhan, apa yang terjadi di setiap ujian, serta jawaban, nilai, hasil, dan berkas yang diunggahnya. Hasil suatu ujian ikut termuat setelah dirilis. Baca isinya sebelum diserahkan: komentar penilai dan alasan yang ditulis staf ada di dalamnya |
 | Menghapus peserta, sebagai administrator | Buka halaman pesertanya, tekan **Hapus semua tentang orang ini**, lalu pastikan. Jawaban, nilai, dan hasilnya ikut terhapus |
+
+### Memasukkan daftar peserta
+
+1. Di **Peserta**, tekan **Masukkan daftar**, lalu **Masukkan daftar** sekali lagi, dan pilih berkas Anda, buku kerja Excel atau CSV. Setiap peserta perlu nomor dan nama, di kolom **Nomor** dan **Nama**, atau dengan sebutan yang biasa dipakai sekolah, misalnya "NIS", "NISN", "Nomor Peserta", dan "Nama Siswa". Kolom seperti "Kelas" atau "Rombel" memberi grupnya, dengan `;` di antara dua grup. Di atas kolom-kolom itu boleh ada judul, dan di sebelahnya boleh ada kolom lain. Bila belum punya daftar, **Unduh daftar kosong** memberi daftar untuk diisi.
+2. Halamannya menampilkan baris pertama seperti yang terbaca, beserta judul setiap kolom di berkas Anda, dan menyebut kolom yang tidak dibaca. Dari beberapa nomor, nomor dari sekolah dibaca lebih dulu daripada NISN. Bila yang dimaksud nomor lain, tulis "Nomor" di atasnya di berkas itu, lalu pilih berkasnya lagi. Dari buku kerja dengan satu lembar untuk setiap kelas, lembar pertama yang dibaca. Untuk memasukkan kelas berikutnya, pindahkan lembarnya ke urutan pertama, simpan, lalu pilih berkasnya lagi.
+3. Halaman itu juga menyebut berapa peserta yang baru. Tombol di bawahnya memasukkan mereka.
+
+Nomor yang sudah ada mendapat grup di barisnya, dan tetap di grupnya bila daftarnya tidak memuat grup. Satu baris yang tidak diterima menahan seluruh daftar, seperti [pada staf](#memasukkan-daftar-staf).
 
 ## Menyiapkan ujian
 
@@ -447,7 +455,7 @@ Isian Anda tetap ada selama halaman terbuka, dan muncul lagi bila Anda kembali. 
 ### Memasukkan peserta
 
 1. Di halaman ujian, tekan **Tambah peserta**, atau buka **Peserta**.
-2. Untuk memasukkan banyak orang sekaligus, tekan **Unduh daftar kosong**, atau **Unduh daftar** bila sudah ada yang dimasukkan, tulis satu baris untuk setiap peserta, lalu tekan **Masukkan daftar** dan pilih berkas Anda, buku kerja Excel atau CSV. Kolomnya nomor, nama, ruang, dan yang diperlukan tesnya, misalnya "Nilai SKD". Siapa yang belum terdaftar ikut didaftarkan. Bila ada baris yang perlu diperbaiki, belum ada yang dimasukkan, dan halamannya menyebut tiap baris. Bila ujiannya sudah punya ruang, halaman itu menyebut ruang baru di berkas Anda. Periksa apakah ada nama yang salah tulis: nama itu akan menjadi ruang tersendiri, yang dibuka pada jam ujiannya.
+2. Untuk memasukkan banyak orang sekaligus, tekan **Unduh daftar kosong**, atau **Unduh daftar** bila sudah ada yang dimasukkan, tulis satu baris untuk setiap peserta, lalu tekan **Masukkan daftar** dan pilih berkas Anda, buku kerja Excel atau CSV. Kolomnya nomor, nama, ruang, dan yang diperlukan tesnya, misalnya "Nilai SKD". Daftar yang sudah ada di sekolah juga bisa dipakai, seperti [untuk mendaftarkan peserta](#memasukkan-daftar-peserta). Siapa yang belum terdaftar ikut didaftarkan. Bila ada baris yang perlu diperbaiki, belum ada yang dimasukkan, dan halamannya menyebut tiap baris. Bila ujiannya sudah punya ruang, halaman itu menyebut ruang baru di berkas Anda. Periksa apakah ada nama yang salah tulis: nama itu akan menjadi ruang tersendiri, yang dibuka pada jam ujiannya.
 3. Untuk menambah orang yang sudah terdaftar, ketik awal nama atau nomor di kotak pencarian. Di **Belum terdaftar di ujian ini**, tekan **Tambah**, atau **Tambah semua … yang tampil**. **Tambah satu grup** memasukkan satu grup sekaligus.
 4. Untuk memasukkan grup atau peserta ke suatu ruang, pilih **Ruang** di tempat Anda memilihnya, atau **Ruang lain** lalu ketik namanya. Ruang pertama sebuah ujian diketik, atau ditambahkan di [**Ruang**](#menyelenggarakannya-di-beberapa-ruang), oleh pembuatnya, oleh yang [ditugaskan](#menugaskan-ke-ujian-atau-ruang) di sana, atau oleh administrator. Di sana juga peserta yang belum punya ruang dibagi. Bila Anda hanya ditugaskan di satu ruang, ruang itu sudah terpilih, dan peserta di daftar Anda yang tidak diberi ruang juga masuk ke sana.
 5. Tekan nama peserta untuk membuka halamannya di ujian ini, lalu **Simpan** yang Anda ubah:
