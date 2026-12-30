@@ -1,3 +1,5 @@
+import { lookupTags } from "../locales/language-selection.js";
+
 /** The XML namespace, of the `xml:lang` attribute. */
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 
@@ -16,25 +18,6 @@ export function localeOf(language: string): Intl.Locale | undefined {
   } catch {
     return undefined;
   }
-}
-
-/**
- * The tags the Lookup scheme of RFC 4647, section 3.4, tries for the
- * language range `range`, in lower case, from the longest: the range, then
- * the range truncated from its end one subtag at a time, a single-character
- * subtag together with the subtag after it.
- */
-export function lookupTags(range: string): string[] {
-  const subtags = range.toLowerCase().split("-");
-  const tags: string[] = [];
-  while (subtags.length > 0) {
-    tags.push(subtags.join("-"));
-    subtags.pop();
-    if (subtags.at(-1)?.length === 1) {
-      subtags.pop();
-    }
-  }
-  return tags;
 }
 
 /**

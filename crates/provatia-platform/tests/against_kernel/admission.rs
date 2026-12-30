@@ -38,9 +38,9 @@ async fn a_candidate_reads_until_when_they_may_start_and_what_an_attempt_allows(
     assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
     let closes_at = from_now(time::Duration::hours(1));
     let hours = json!([
-        { "room": "Lab 2", "opens_at": members["opens_at"], "closes_at": closes_at },
+        { "name": "Lab 2", "opens_at": members["opens_at"], "closes_at": closes_at },
     ]);
-    let changed = published.change(&json!({ "room_hours": hours })).await;
+    let changed = published.change(&json!({ "rooms": hours })).await;
     assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
 
     let token = published.enter(entry).await;

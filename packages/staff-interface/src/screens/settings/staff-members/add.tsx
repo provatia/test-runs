@@ -14,7 +14,7 @@ import { focusHeading } from "../../../heading.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { settingsStrings } from "../../../locales/part-strings.ts";
 import { Page } from "../../../navigation/page.tsx";
-import { shownMoment } from "../../../time/shown.ts";
+import { shownEnd } from "../../../time/shown.ts";
 import { ShownOnce } from "../shown-once.tsx";
 import { RolesField } from "./roles-field.tsx";
 
@@ -121,7 +121,7 @@ export function AddStaffMember(): ReactNode {
           <>
             <p>
               {areaStrings.staffMembers.invitationInstructions(
-                shownMoment(member.sign_in_link.expires_at, language),
+                shownEnd(member.sign_in_link.expires_at, language),
               )}
             </p>
             <ShownOnce

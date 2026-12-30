@@ -118,7 +118,7 @@ The kernel decides every one of them, and the player follows with a request that
 |---|---|
 | No control for a move the kernel does not offer, but the end, which the page before it offers while a minimum time holds it back | A linear part would otherwise show a way back that never works; only the kernel's refusal of the end says when it is allowed |
 | A move that a minimum time holds back says when the candidate can go on, and names no part of the test | The kernel states the seconds alone, and the time may be that of the question, its section, or its test part |
-| "2 of 3" is the question's number and that of the last of its test part, as the kernel states them, also in a linear part, where it is text and opens no list | A candidate with 45 minutes for 100 questions plans by both, and a screen reader names the question by them |
+| "2 of 3" is the question's number and that of the last of its test part, as the kernel states them, also in a linear part, where it is text and opens no list | A candidate with 45 minutes for 100 questions plans by both, and a screen reader says them as the question opens |
 | "Question 2" stands alone where the kernel states no last | An adaptive section, or a rule ahead in a linear part, still decides how many are to come |
 | A linear part says at its first question, and at the one it is opened at, that there is no way back, and asks before it leaves a question without an answer | Going on makes the answer final, and asking at every question would be noise |
 | One time, unless a part of the test ends sooner | The attempt ends with the test's time or with its delivery, whichever is first, so the later of the two never comes |

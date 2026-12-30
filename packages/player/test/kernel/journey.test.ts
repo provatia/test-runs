@@ -12,12 +12,13 @@ import { startAttemptOf } from "@provatia/kernel-testing/management";
 import {
   OPERATIONS_LINEAR,
   PLANETS,
+  SAMPLE,
 } from "@provatia/kernel-testing/test-packages";
 import { jsonResponse } from "@provatia/kernel-testing/responses";
 import type { ResponseId } from "@provatia/kernel-client";
-import { MediaPlayedEvent } from "@provatia/player-components";
+import { MediaPlayedEvent, ProvatiaItem } from "@provatia/player-components";
 import { ENGLISH, ENGLISH_LATER } from "@provatia/player-components/locales";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { commands } from "vitest/browser";
 
 import { AttemptLoadedEvent, type ProvatiaPlayer } from "../../src/index.ts";
@@ -34,6 +35,7 @@ import {
   type SentRequest,
   textOf,
 } from "./placed-player.ts";
+import { shownTexts } from "./words.ts";
 
 /** The English words of the player. */
 const { strings: STRINGS } = ENGLISH;
@@ -81,6 +83,59 @@ test("a question chosen in the list is shown, with the focus on it, and the list
   expect(textOf(player, "#item-label")).toBe(
     STRINGS.progress.place({ first: 3, last: 3 }, 3),
   );
+});
+
+/** player/accessibility#Question whose code still loads */
+test("each question takes the focus once its words are there, also the first of its kind, whose code still loads", async () => {
+  const player = await openPlayer(SAMPLE);
+  const item = () => {
+    const shown = findThroughShadowRoots(player, "provatia-item") as
+      ProvatiaItem | undefined;
+    if (shown === undefined) {
+      throw new Error("the player shows no question");
+    }
+    return shown;
+  };
+  const arrivals: string[][] = [];
+  player.shadowRoot?.addEventListener("focusin", () => {
+    if (focusedElement()?.matches('[part="item"]')) {
+      arrivals.push(shownTexts(item()));
+    }
+  });
+  for (const count of [1, 2, 3, 4, 5, 6]) {
+    const next = await whenShown(player, '[part="next"]');
+    next.focus();
+    next.click();
+    await expect.poll(() => arrivals.length).toBe(count);
+    await item().updateComplete;
+    expect(arrivals.at(-1)).toEqual(shownTexts(item()));
+  }
+});
+
+/** player/accessibility#Candidate faster than the code of a question */
+test("a question whose words come late leaves the focus where the candidate has put it meanwhile", async () => {
+  const player = await openPlayer(SAMPLE);
+  await whenShown(player, "provatia-item");
+  const label = textOf(player, "#item-label");
+  let come: ((isComplete: boolean) => void) | undefined;
+  const complete = vi
+    .spyOn(ProvatiaItem.prototype, "updateComplete", "get")
+    .mockReturnValue(
+      new Promise((resolve) => {
+        come = resolve;
+      }),
+    );
+  try {
+    await press(player, '[part="next"]');
+    await expect.poll(() => textOf(player, "#item-label")).not.toBe(label);
+    const place = await whenShown(player, '[part="place"]');
+    place.focus();
+    come?.(true);
+    await new Promise(requestAnimationFrame);
+    expect(focusedElement()).toBe(place);
+  } finally {
+    complete.mockRestore();
+  }
 });
 
 /** player/shell#Question handed in for good */

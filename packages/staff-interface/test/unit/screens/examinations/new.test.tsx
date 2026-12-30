@@ -3,7 +3,7 @@ import "@provatia/tokens/tokens.css";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import type { DeviceCheck } from "@provatia/platform-client";
+import type { DeviceCheck, Test } from "@provatia/platform-client";
 
 import "../../../../src/components/components.css";
 import { ENGLISH } from "../../../../src/locales/english.ts";
@@ -32,24 +32,41 @@ function blankOf(host: HTMLElement, number: number): HTMLElement {
 }
 
 /**
- * The creation of an examination at 14:05 on 11 January 2027, a Monday, which
- * proposes the next day at 08:00 for 3 hours; the clock stands still.
+ * The creation of an examination, of the test `offered` if given, at 14:05 on
+ * 11 January 2027, a Monday, which proposes the next day at 08:00 for 3 hours;
+ * the clock stands still. What it sends is in `sent`.
  */
-function atFivePastTwo() {
+function atFivePastTwo(offered?: Test) {
   vi.useFakeTimers({ toFake: ["Date"] });
   onTestFinished(() => {
     vi.useRealTimers();
   });
   vi.setSystemTime(new Date(2027, 0, 11, 14, 5));
-  answerRequests(() => ({ data: [] }));
+  const sent: unknown[] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      sent.push(JSON.parse(body));
+      return DRAFT;
+    }
+    return path.startsWith("/v1/tests/") ? offered : { data: [] };
+  });
+  const before = window.location.href;
+  onTestFinished(() => {
+    history.replaceState(null, "", before);
+  });
+  history.replaceState(
+    null,
+    "",
+    `/examinations/new${offered === undefined ? "" : `?test=${offered.id}`}`,
+  );
   const { host } = showScreen(
     <NewExamination
       onMeChanged={() => undefined}
       scopes={["examinations:write"]}
     />,
   );
-  /** Opens the choice of the day or of the time, and gives what it offers. */
-  const open = async (blank: 2 | 3): Promise<readonly HTMLElement[]> => {
+  /** Opens the choice of a blank from the day on, and gives what it offers. */
+  const open = async (blank: 2 | 3 | 4): Promise<readonly HTMLElement[]> => {
     press(blankOf(host, blank));
     await drawn();
     return [
@@ -58,12 +75,12 @@ function atFivePastTwo() {
       ),
     ];
   };
-  const choose = async (blank: 2 | 3, name: string) => {
+  const choose = async (blank: 2 | 3 | 4, name: string) => {
     const offered = await open(blank);
     press(offered.find(({ textContent }) => textContent === name) ?? host);
     await drawn();
   };
-  return { host, open, choose, time: () => blankOf(host, 3).textContent };
+  return { host, sent, open, choose, time: () => blankOf(host, 3).textContent };
 }
 
 /** platform/staff-interface/examinations#Examination at once */
@@ -71,7 +88,7 @@ test("an examination of today opens at once where its hour has passed, and is of
   const { host, open, choose, time } = atFivePastTwo();
   await choose(2, "Today");
   expect(time()).toBe("14:05");
-  expect(host.textContent).toContain(WORDS.consequence("17:05"));
+  expect(host.textContent).toContain(WORDS.startsUntil("17:05"));
 
   const offered = await open(3);
   expect(offered.map(({ textContent }) => textContent)).toEqual([
@@ -105,10 +122,63 @@ test("the creation says until when candidates can start, and that nobody could o
   expect(host.textContent).toContain(WORDS.hoursPassed);
   expect(host.textContent).not.toContain("can start until");
   await choose(2, "Tomorrow");
-  expect(host.textContent).toContain(WORDS.consequence("tomorrow, 11:00"));
+  expect(host.textContent).toContain(WORDS.startsUntil("tomorrow, 11:00"));
   expect(host.textContent).not.toContain(WORDS.hoursPassed);
   await enter(2, "10", "1", "2027");
   expect(host.textContent).toContain(WORDS.hoursPassed);
+});
+
+/** platform/staff-interface/examinations#Homework without a time limit */
+test("the creation says that nothing ends a test without a time limit, and offers that everyone stops at the last start, wherever that moves", async () => {
+  const { host, sent, choose } = atFivePastTwo(titledTest("tst_1", "Mars"));
+  await shownButton(host, WORDS.whom);
+  const said = () =>
+    [...host.querySelectorAll("[role=status]")]
+      .map(({ textContent }) => textContent)
+      .find((text) => text.startsWith(WORDS.startsUntil("tomorrow, 11:00")));
+  expect(said()).toContain(WORDS.endless);
+
+  const stops = page.getByRole("checkbox", {
+    name: WORDS.stopEveryone("tomorrow at 11:00"),
+  });
+  await userEvent.click(stops);
+  expect(said()).toContain(WORDS.everyoneStops("tomorrow at 11:00"));
+  expect(said()).not.toContain(WORDS.endless);
+  expect(document.activeElement).toBe(stops.element());
+
+  await choose(4, "2 hours");
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.everyoneStops("tomorrow at 10:00"));
+  press(blankOf(host, 1));
+  press(await shownButton(host, WORDS.later));
+  await drawn();
+  press(buttonOf(host, WORDS.submitCreate));
+  const ends = new Date(2027, 0, 12, 10).toISOString();
+  await expect
+    .poll(() => sent)
+    .toEqual([expect.objectContaining({ closes_at: ends, ends_at: ends })]);
+});
+
+/** platform/staff-interface/examinations#Everyone stops at the last start of a timed test */
+test("the creation says that everyone stops where that is stated, and that each has their own time where it is not", async () => {
+  const timed = titledTest("tst_1", "Mars", { maximum_seconds: 3_600 });
+  const { host } = atFivePastTwo(timed);
+  await shownButton(host, WORDS.whom);
+  expect(host.textContent).toContain(WORDS.goesOn);
+  expect(host.textContent).not.toContain(
+    WORDS.stopEveryone("tomorrow at 11:00"),
+  );
+
+  await userEvent.click(page.getByText(WORDS.moreSettings));
+  const end = page.getByRole("group", { name: WORDS.endsAt });
+  for (const [index, part] of ["12", "1", "2027", "11", "0"].entries()) {
+    await userEvent.fill(end.getByRole("textbox").nth(index), part);
+  }
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.everyoneStops("tomorrow at 11:00"));
+  expect(host.textContent).not.toContain(WORDS.goesOn);
 });
 
 /** platform/staff-interface/accessibility#Hours offered in a narrow window */
