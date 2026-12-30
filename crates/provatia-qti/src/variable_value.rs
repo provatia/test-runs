@@ -213,14 +213,32 @@ pub enum VariableValue {
 }
 
 impl VariableValue {
-    /// The value with NULL written as [`VariableValue::Null`].
+    /// The value as a variable holds it: NULL as [`VariableValue::Null`], and
+    /// a zero without its sign (interpretation INT-119 of the conformance
+    /// suite).
     #[must_use]
-    pub fn normalized(self) -> Self {
+    pub fn normalized(mut self) -> Self {
         if self.is_null() {
-            VariableValue::Null
-        } else {
-            self
+            return VariableValue::Null;
         }
+        let without_sign = |single: &mut Single| {
+            if let Single::Float(number) | Single::Duration(number) = single {
+                *number += 0.0;
+            }
+        };
+        match &mut self {
+            VariableValue::Null => {}
+            VariableValue::Single(single) => without_sign(single),
+            VariableValue::Multiple(values) | VariableValue::Ordered(values) => {
+                values.iter_mut().for_each(without_sign);
+            }
+            VariableValue::Record(fields) => {
+                for (_, single) in fields {
+                    without_sign(single);
+                }
+            }
+        }
+        self
     }
 
     /// Whether the value is NULL: [`VariableValue::Null`], an empty
@@ -546,6 +564,23 @@ mod tests {
             ),
         ] {
             assert_eq!(Single::parse(base_type, text), Err(expected));
+        }
+    }
+
+    /// The test of interpretation INT-119 of the conformance suite.
+    #[test]
+    fn a_variable_holds_a_zero_without_its_sign() {
+        let (float, duration) = (Single::Float(-0.0), Single::Duration(-0.0));
+        let field = Identifier::from_static("floatValue");
+        for value in [
+            VariableValue::Single(float.clone()),
+            VariableValue::Multiple(vec![float.clone()]),
+            VariableValue::Ordered(vec![duration]),
+            VariableValue::Record(vec![(field, float)]),
+        ] {
+            let held = value.normalized();
+            let written: Vec<_> = held.singles().map(Single::canonical).collect();
+            assert_eq!(written, ["0"], "{held:?}");
         }
     }
 

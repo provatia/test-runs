@@ -1,8 +1,8 @@
 //! The staff members of an organisation, created, listed, retrieved,
 //! changed, reset, deactivated, and activated by an administrator, the
 //! removal of the name of one who left, the links a creation and a reset
-//! disclose, and the refusal of a change that leaves no active
-//! administrator.
+//! disclose, and the refusal of a change that leaves no administrator who
+//! can sign in.
 
 use provatia_platform::access::Role;
 use provatia_platform::database::organization_transaction;
@@ -645,8 +645,9 @@ async fn the_only_administrator_removing_their_own_role_is_refused() {
     assert_eq!(me["roles"], json!(["administrator"]));
 }
 
+/// platform/staff#Administrator who has not enrolled
 #[tokio::test]
-async fn an_administrator_removes_their_own_role_while_another_is_active() {
+async fn an_administrator_leaves_once_another_has_enrolled() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
     let created: Value = instance
         .post(
@@ -664,9 +665,18 @@ async fn an_administrator_removes_their_own_role_while_another_is_active() {
     let rina = staff_member_id(&instance, "rina@example.org").await;
 
     let demoted = change_roles(&instance, &session, &rina, json!(["marker"])).await;
+    let deactivated = act(&instance, &session, &rina, "deactivation").await;
 
-    assert_eq!(demoted.status(), StatusCode::OK);
-    assert_eq!(demoted.json::<Value>()["roles"], json!(["marker"]));
+    for refused in [demoted, deactivated] {
+        assert_eq!(refused.status(), StatusCode::CONFLICT);
+        assert_eq!(refused.json::<Value>()["code"], "last_administrator");
+    }
+    instance
+        .enroll(&invitation_secret(&created), "dewi@example.org")
+        .await;
+    let deactivated = act(&instance, &session, &rina, "deactivation").await;
+    assert_eq!(deactivated.status(), StatusCode::OK);
+    assert_eq!(deactivated.json::<Value>()["active"], false);
 }
 
 #[tokio::test]
@@ -923,7 +933,7 @@ async fn two_administrators_demoting_each_other_at_once_leave_one() {
     let organization = instance.database.store_organization("Northfield").await;
     for email_address in ["rina@example.org", "dewi@example.org"] {
         instance
-            .invite(organization, email_address, &[Role::Administrator])
+            .staff_session(organization, email_address, &[Role::Administrator])
             .await;
     }
     let rina = staff_member_id(&instance, "rina@example.org").await;

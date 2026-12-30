@@ -1,8 +1,8 @@
 /**
  * Fails when the manifest of an npm package does not say what CI and a release
  * take from it: a package of the workspace that its code imports, which is then
- * found among the root's, while scripts/changed-parts.ts starts no test of that
- * code for its change; or that another manifest names a dependency too, whose
+ * found among the root's, while `pnpm build` may build that package after the
+ * code that needs it; or that another manifest names a dependency too, whose
  * version then stands in the catalog of pnpm-workspace.yaml. Fails too when
  * docs/dependencies.md names other dependencies than the manifests, that of the
  * crates among them.

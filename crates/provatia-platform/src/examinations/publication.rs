@@ -14,14 +14,16 @@ use axum::extract::State;
 use provatia_api::{InvalidField, Members, RequestError, fingerprint};
 use provatia_kernel_client::{
     CatEngineCredentials, Client, ContentDescription, CreateDelivery, DeliveryId, ProblemCode,
-    ReviewPolicy, SafeExamBrowserKeys, ScheduledPart as Delivered,
+    ReviewPolicy, SafeExamBrowser,
 };
 use provatia_service::sealing::SealingKeys;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::endpoints::{ExaminationView, current, found, refuse_closed, unknown};
+use super::endpoints::{
+    ExaminationView, current, current_in, found, refuse_closed, unknown, viewed,
+};
 use super::entries::{self, EntryQuery, EntrySettings};
 use super::part_schedule::ScheduledPart;
 use super::{
@@ -38,7 +40,7 @@ use crate::cohort_scoring::settings as cohort_settings;
 use crate::content::cat_engines::EngineCredentials;
 use crate::database::organization_transaction;
 use crate::id::{EntryId, ExaminationId, OrganizationId, PublicationId, TestId};
-use crate::kernel::{Tenant, TenantError, deliveries_titled};
+use crate::kernel::{Tenant, TenantError, deliveries_titled, unless_empty};
 use crate::marking::outcome_values::is_markable;
 use crate::queue::{self, Kind};
 use crate::records::AuditRecord;
@@ -202,57 +204,37 @@ impl PublishExamination {
     }
 }
 
-/// What the request that creates an examination's delivery holds besides
-/// the examination's own values, as the kernel names them.
-struct DeliveryParts {
-    test: provatia_kernel_client::TestId,
-    title: String,
-    part_schedule: Vec<Delivered>,
-    keys: Option<SafeExamBrowserKeys>,
-}
-
 impl Examination {
-    /// The parts of the request that creates this examination's delivery,
-    /// with the keys of `configuration`, its configuration of Safe Exam
-    /// Browser.
-    fn delivery_parts(&self, configuration: Option<&Configuration>) -> DeliveryParts {
-        DeliveryParts {
-            test: provatia_kernel_client::TestId::from(self.settings.test.to_string()),
-            title: self.id.to_string(),
-            part_schedule: self
-                .settings
-                .part_schedule
-                .iter()
-                .map(ScheduledPart::delivered)
-                .collect(),
-            keys: configuration.map(|configuration| SafeExamBrowserKeys {
-                config_key: configuration.config_key(),
-                browser_exam_keys: self.settings.browser_exam_keys.clone(),
-            }),
-        }
-    }
-
-    /// The request that creates this examination's delivery, with `parts`
-    /// and the credentials of its CAT engines, titled with its identifier.
-    fn delivery_request<'a>(
+    /// The request that creates this examination's delivery, titled with its
+    /// identifier, with the keys of `configuration`, its configuration of Safe
+    /// Exam Browser, and the `credentials` of its CAT engines.
+    fn delivery_request(
         &self,
-        parts: &'a DeliveryParts,
-        credentials: &'a [CatEngineCredentials],
-    ) -> CreateDelivery<'a> {
+        configuration: Option<&Configuration>,
+        credentials: &[CatEngineCredentials],
+    ) -> CreateDelivery {
+        let settings = &self.settings;
+        let test_version =
+            u32::try_from(settings.test_version).expect("a test version is positive");
         CreateDelivery {
-            test: &parts.test,
-            test_version: u32::try_from(self.settings.test_version)
-                .expect("a test version is positive"),
-            title: Some(&parts.title),
-            review_policy: ReviewPolicy::None,
-            ends_at: self.settings.window.ends_at(),
-            end_waits_for_answers: self.settings.end_waits_for_answers,
-            answers_final_when_chosen: self.settings.answers_final_when_chosen,
-            time_warning_minutes: Some(self.settings.time_warning_minutes),
-            break_seconds: self.settings.break_minutes.map(|minutes| 60 * minutes),
-            safe_exam_browser: parts.keys.as_ref(),
-            part_schedule: &parts.part_schedule,
-            cat_engine_credentials: credentials,
+            title: Some(self.id.to_string()),
+            review_policy: Some(ReviewPolicy::None),
+            ends_at: settings.window.ends_at(),
+            end_waits_for_answers: Some(settings.end_waits_for_answers),
+            answers_final_when_chosen: Some(settings.answers_final_when_chosen),
+            time_warning_minutes: Some(settings.time_warning_minutes.unsigned_abs()),
+            break_seconds: settings
+                .break_minutes
+                .map(|minutes| 60 * minutes.unsigned_abs()),
+            safe_exam_browser: configuration.map(|configuration| SafeExamBrowser {
+                config_key: configuration.config_key(),
+                browser_exam_keys: settings.browser_exam_keys.clone(),
+            }),
+            part_schedule: unless_empty(
+                settings.part_schedule.iter().map(ScheduledPart::delivered),
+            ),
+            cat_engine_credentials: unless_empty(credentials.iter().cloned()),
+            ..CreateDelivery::of(&settings.test.to_string().into(), test_version)
         }
     }
 }
@@ -262,11 +244,7 @@ impl Examination {
 /// `key`, since it may hold a CAT engine's secret. A publication repeated
 /// after a failure creates the delivery once, and one repeated after the
 /// draft or the credentials changed creates another.
-fn delivery_key(
-    key: &SealingKeys,
-    examination: ExaminationId,
-    request: &CreateDelivery<'_>,
-) -> String {
+fn delivery_key(key: &SealingKeys, examination: ExaminationId, request: &CreateDelivery) -> String {
     let body = serde_json::to_vec(request).expect("a request to the kernel is written as JSON");
     let digest = key.digest(&[b"delivery".as_slice(), &body].concat());
     format!("{examination}-{}", base16ct::lower::encode_string(&digest))
@@ -287,6 +265,32 @@ async fn quit_password(
     quit_passwords::held(transaction, &state.secret_keys, of)
         .await
         .map(Some)
+}
+
+/// The configuration of `draft`, whose test `described` describes, where it
+/// is taken in Safe Exam Browser and so has a quit `password`. Refuses to
+/// publish it with another than the one its Browser Exam Keys were computed
+/// from, with which every browser would compute others
+/// (`specs/platform/safe-exam-browser` "Configuration of the keys").
+fn configuration_of_keys(
+    state: &ApiState,
+    draft: &Examination,
+    described: &ContentDescription,
+    password: Option<&str>,
+) -> Result<Option<Configuration>, ApiError> {
+    let Some(password) = password else {
+        return Ok(None);
+    };
+    let configuration = safe_exam_browser::configuration_of(state, draft, described, password);
+    if draft.keys_config_key.as_ref() == Some(&configuration.config_key()) {
+        return Ok(Some(configuration));
+    }
+    Err(RequestError::Invalid(vec![InvalidField::new(
+        "/browser_exam_keys",
+        "were not computed from the configuration the examination has: download it again, and \
+         list the keys that the browsers compute from it",
+    )])
+    .into())
 }
 
 /// The refusal of a publication of `examination` whose delivery is not the
@@ -319,7 +323,7 @@ fn changed_meanwhile(examination: ExaminationId) -> ApiError {
         (status = 200, description = "The examination, published", body = ExaminationView),
         (status = 403, description = ROOMS_NOT_ASSIGNED),
         (status = 409, description = "The examination is closed: `examination_closed`; its `closes_at` has passed: `admission_closed`; or it was changed while the kernel was asked for its delivery: `examination_changed`"),
-        (status = 422, description = "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, an item of it declares an outcome that no mark can score, named as `/test`, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`"),
+        (status = 422, description = "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, or lists those of another configuration than its own, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, an item of it declares an outcome that no mark can score, named as `/test`, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`"),
         (status = 502, description = "A CAT engine could not be reached, or did not accept a call; the request may be repeated: `cat_engine_failed`"),
         KernelProblems,
     ),
@@ -361,7 +365,7 @@ pub(crate) async fn publish(
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let draft = found(&mut transaction, examination).await?;
     if draft.state == ExaminationState::Published {
-        return Ok(Json(draft.into()));
+        return Ok(Json(viewed(&mut transaction, draft).await?));
     }
     refuse_unpublishable(&draft)?;
     let settings = entries::list_settings(&mut transaction, examination).await?;
@@ -370,15 +374,12 @@ pub(crate) async fn publish(
     transaction.commit().await?;
     let of = (organization, &draft);
     let described = refuse_unfit(&state, &client, of, &settings).await?;
-    let configuration = password
-        .as_deref()
-        .map(|password| safe_exam_browser::configuration_of(&state, &draft, &described, password));
+    let configuration = configuration_of_keys(&state, &draft, &described, password.as_deref())?;
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let test = draft.settings.test;
     let publication = insert(&mut transaction, organization, examination, test).await?;
     transaction.commit().await?;
-    let parts = draft.delivery_parts(configuration.as_ref());
-    let request = draft.delivery_request(&parts, &credentials);
+    let request = draft.delivery_request(configuration.as_ref(), &credentials);
     let key_asked = delivery_key(&state.secret_keys, examination, &request);
     let created = (&client, organization, publication);
     let delivery = create_delivery(&state, created, &request, &key_asked).await?;
@@ -394,15 +395,14 @@ pub(crate) async fn publish(
                 .await?
                 .ok_or_else(|| unknown(examination))?;
             if examination.state == ExaminationState::Published {
-                return Ok(Changed::unchanged(Json(examination.into())));
+                let published = viewed(transaction, examination).await?;
+                return Ok(Changed::unchanged(Json(published)));
             }
             refuse_unpublishable(&examination)?;
             let password = quit_password(transaction, &state, organization, &examination).await?;
-            let configuration = password.as_deref().map(|password| {
-                safe_exam_browser::configuration_of(&state, &examination, &described, password)
-            });
-            let parts = examination.delivery_parts(configuration.as_ref());
-            let request = examination.delivery_request(&parts, &credentials);
+            let configuration =
+                configuration_of_keys(&state, &examination, &described, password.as_deref())?;
+            let request = examination.delivery_request(configuration.as_ref(), &credentials);
             if delivery_key(&state.secret_keys, examination.id, &request) != key_asked {
                 return Err(changed_meanwhile(examination.id));
             }
@@ -426,9 +426,10 @@ pub(crate) async fn publish(
             delete(transaction, publication).await?;
             let record = AuditRecord::new("examination.publish", &published.id);
             let event = published.event(EventType::ExaminationPublished);
-            Ok(Changed::new(Json(published.into()), record, vec![event]))
+            let published = viewed(transaction, published).await?;
+            Ok(Changed::new(Json(published), record, vec![event]))
         },
-        async |transaction| Ok(Json(found(transaction, examination).await?.into())),
+        async |transaction| Ok(Json(current_in(transaction, examination).await?)),
     )
     .await
 }
@@ -459,6 +460,7 @@ async fn refuse_unfit(
     let pinned = pinned.await.map_err(failed)?.items;
     let pinned = pinned
         .into_iter()
+        .flatten()
         .map(|pinned| (pinned.item, pinned.version));
     let items = state.descriptions.of_items(client, organization, pinned);
     let items = items.await.map_err(failed)?;
@@ -543,7 +545,7 @@ fn refuse_unpublishable(examination: &Examination) -> Result<(), ApiError> {
 async fn create_delivery(
     state: &ApiState,
     (client, organization, publication): (&Client, OrganizationId, PublicationId),
-    request: &CreateDelivery<'_>,
+    request: &CreateDelivery,
     key: &str,
 ) -> Result<DeliveryId, ApiError> {
     let created = client.create_delivery(request, key).await;
@@ -607,6 +609,7 @@ pub(crate) async fn issue_codes(
 
 #[cfg(test)]
 mod tests {
+    use provatia_kernel_client::Secret;
     use provatia_service::sealing::{KEY_BYTES, SealingKey};
     use time::macros::datetime;
     use uuid::Uuid;
@@ -633,7 +636,10 @@ mod tests {
             scored_test_version: None,
             suspended: false,
             config_key: None,
+            downloaded_config_key: None,
+            keys_config_key: None,
             created_at: OPENS_AT,
+            closed_at: None,
             read_at: OPENS_AT,
         }
     }
@@ -647,8 +653,7 @@ mod tests {
         configuration: Option<&Configuration>,
         credentials: &[CatEngineCredentials],
     ) -> String {
-        let parts = examination.delivery_parts(configuration);
-        let request = examination.delivery_request(&parts, credentials);
+        let request = examination.delivery_request(configuration, credentials);
         delivery_key(key, examination.id, &request)
     }
 
@@ -659,7 +664,7 @@ mod tests {
         let engine = |secret: &str| CatEngineCredentials {
             engine: "https://engine.example/".to_owned(),
             client_id: "provatia-kernel".to_owned(),
-            client_secret: secret.to_owned(),
+            client_secret: Secret(secret.to_owned()),
             token_endpoint: "https://engine.example/token".to_owned(),
         };
         let url = |url: &str| reqwest::Url::parse(url).expect("a URL");

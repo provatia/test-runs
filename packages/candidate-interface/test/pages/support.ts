@@ -5,6 +5,7 @@
  */
 import { test as base, expect, type Page } from "@playwright/test";
 import { packageArchive } from "@provatia/kernel-testing/package-archive";
+import { listBrowserExamKeys } from "@provatia/platform-testing/examinations";
 import { editedPackage } from "@provatia/platform-testing/packages";
 import type {
   AdmittedEvery,
@@ -89,6 +90,23 @@ export async function enterCode(page: Page, accessCode: string): Promise<void> {
   await page.getByLabel(ENGLISH.entry.accessCode).fill(accessCode);
 }
 
+/**
+ * Has the kernel refuse to open an attempt on `page`, as it does from outside
+ * Safe Exam Browser, until the function returned is called.
+ */
+export async function refuseOpening(page: Page): Promise<() => Promise<void>> {
+  const session = "**/v1/candidate-session";
+  await page.route(session, (route) =>
+    route.fulfill({
+      status: 403,
+      contentType: "application/problem+json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: { code: "safe_exam_browser_required", detail: "another browser" },
+    }),
+  );
+  return () => page.unroute(session);
+}
+
 /** Presses Start on the start page of `page`, once it has come. */
 export async function pressStart(page: Page): Promise<void> {
   await page.getByRole("button", { name: ENGLISH.start.start }).click();
@@ -127,6 +145,8 @@ interface Differences extends Partial<CreateExamination> {
   readonly qti_identifier?: string;
   /** The PNP document of its candidate record, which has none unless given. */
   readonly pnp_document?: string;
+  /** The Browser Exam Keys it lists; none unless given. */
+  readonly browser_exam_keys?: readonly string[];
 }
 
 /**
@@ -140,6 +160,7 @@ export async function publishedExamination(
     archive = packageArchive(EXAMINATION_PACKAGE),
     qti_identifier: named,
     pnp_document: pnp,
+    browser_exam_keys: keys,
     ...settings
   }: Differences = {},
 ): Promise<PublishedExamination> {
@@ -177,6 +198,9 @@ export async function publishedExamination(
   await asStaff("POST", `/v1/examinations/${examination.id}/entries`, {
     candidate_records: [record.id],
   });
+  if (keys !== undefined) {
+    await listBrowserExamKeys(examination.id, keys);
+  }
   await asStaff("POST", `/v1/examinations/${examination.id}/publication`);
   const disclosed = await asStaff<{
     readonly data: readonly DisclosedAccessCode[];

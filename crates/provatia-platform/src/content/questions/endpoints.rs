@@ -225,7 +225,6 @@ pub(crate) async fn change(
         (status = 200, description = "The version, as a question", body = StoredQuestion),
         (status = 404, description = "No item of the item bank has the identifier, or it has no such version: `not_found`"),
         (status = 409, description = "The version holds what a question does not, which `errors` names: `question_not_editable`"),
-        (status = 422, description = "The version is no whole number from 1: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),

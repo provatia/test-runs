@@ -39,9 +39,13 @@ pub(crate) async fn rotate(tool: &Installation) -> String {
     .expect("a stored key")
 }
 
-/// Records that `subject` launched `attempt` through the learning platform
-/// registered, with the line item `line_item`, as a launch does. A launch
-/// needs a kernel and the player's bundle, which this suite runs without.
+/// The delivery of the attempts these tests record.
+pub(crate) const DELIVERY: &str = "dlv_01m92q79rwft48nwwxbdjt2j29";
+
+/// Records that `subject` launched `attempt` of [`DELIVERY`] through the
+/// learning platform registered, with the line item `line_item`, as a launch
+/// does. A launch needs a kernel and the player's bundle, which this suite
+/// runs without.
 pub(crate) async fn record_attempt(
     pool: &PgPool,
     attempt: &str,
@@ -50,8 +54,8 @@ pub(crate) async fn record_attempt(
 ) {
     sqlx::query(
         "WITH launched AS (
-             INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-             SELECT $1, registration_id, $3, now() FROM registrations
+             INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+             SELECT $1, registration_id, $5, $3, now() FROM registrations
              RETURNING attempt_id, registration_id
          )
          INSERT INTO attempt_line_items (attempt_id, line_item, registration_id, deployment_id)
@@ -61,6 +65,7 @@ pub(crate) async fn record_attempt(
     .bind(DEPLOYMENT_ID)
     .bind(subject)
     .bind(line_item)
+    .bind(DELIVERY)
     .execute(pool)
     .await
     .expect("the launched attempt");

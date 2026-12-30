@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use provatia_kernel_client::{AttemptId, CandidateId, ResourceId};
+use provatia_kernel_client::{AttemptId, CandidateId, ContentId};
 use provatia_platform::access::Role;
 use provatia_platform::admission::entry_tokens::{self, Standing};
 use provatia_platform::api::idempotency;
@@ -118,7 +118,7 @@ async fn ask_the_kernel(
     content::deletion::insert_deletion(
         transaction,
         organization,
-        &ResourceId::from("itm_01m92px12tetsrnqd61a3davm3".to_owned()),
+        &ContentId::from("itm_01m92px12tetsrnqd61a3davm3".to_owned()),
         asker,
     )
     .await
@@ -489,8 +489,8 @@ async fn end_hours_of_a_room(pool: &PgPool, organization: OrganizationId, second
         pool,
         organization,
         "UPDATE examinations
-         SET room_hours = jsonb_build_array(jsonb_build_object(
-             'room', 'Lab 2', 'opens_at', opens_at, 'closes_at', $1))",
+         SET rooms = jsonb_build_array(jsonb_build_object(
+             'name', 'Lab 2', 'opens_at', opens_at, 'closes_at', $1))",
         &ended_at.format(&Rfc3339).expect("a time"),
     )
     .await;
@@ -593,9 +593,8 @@ impl BesideEndedRoom {
                     .await
             }
             "room" => {
-                let change = json!({ "from": "Lab 3", "to": room });
-                let path = format!("{path}/room-change");
-                instance.post(&path, session, Some(&change)).await
+                let change = json!({ "from": "Lab 3", "to": [{ "room": room, "entries": 1 }] });
+                instance.change_rooms(path, session, &change).await
             }
             _ => {
                 let listed = json!({ "reference": "2027-0042", "room": room });

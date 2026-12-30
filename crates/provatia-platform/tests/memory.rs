@@ -13,6 +13,7 @@ use axum::extract::Query;
 use axum::routing::{MethodRouter, get, post};
 use image::{ImageBuffer, ImageFormat, Rgba};
 use peak_alloc::PeakAlloc;
+use provatia_kernel_testing::answer;
 use provatia_platform::access::Role;
 use provatia_platform::cohort_scoring;
 use provatia_platform::id::ExaminationId;
@@ -173,25 +174,25 @@ async fn pictures_of_questions() {
 /// keeps none of it.
 async fn results_as_qti_documents() {
     let mut state = 1_u32;
-    let answer: String = (0..20_000)
+    let written: String = (0..20_000)
         .map(|_| {
             state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             char::from(b'0' + u8::try_from((state >> 24) % 75).expect("a letter"))
         })
         .filter(|letter| *letter != '\\')
         .collect();
-    let result = json!({
-        "attempt": "att_01m92px12qfcma3avvey6jgs5a", "delivery": "dlv_1", "status": "final",
-        "scored_test_version": 1, "revision": 1, "reason": "completion",
-        "revised_at": "2027-01-11T09:41:07Z",
-        "completed_at": "2027-01-11T09:41:07Z", "test_outcomes": {},
-        "items": [{
-            "key": "ESSAY", "item": "itm_01m92px12qfcma3avvey6jgs5a", "delivered_version": 1,
-            "scored_version": 1, "outcomes": {}, "awaiting_scores": [], "unsettled_outcomes": [],
-            "template_values": {}, "num_attempts": 1, "duration": 60.0,
-            "responses": { "RESPONSE": { "base": { "string": answer } } },
-        }],
+    let essay = json!({
+        "key": "ESSAY", "item": "itm_01m92px12qfcma3avvey6jgs5a",
+        "responses": { "RESPONSE": { "base": { "string": written } } },
     });
+    let result = answer(
+        "AttemptResult",
+        json!({
+            "attempt": "att_01m92px12qfcma3avvey6jgs5a", "status": "final",
+            "revised_at": "2027-01-11T09:41:07Z", "completed_at": "2027-01-11T09:41:07Z",
+            "items": [essay],
+        }),
+    );
     let kernel = kernel_with_results(get(async |query| final_results(query, |_| 4.0)))
         .route("/v1/attempts/{attempt}/result", served(&result));
     let [(few, _), (many, sent)] =
@@ -296,22 +297,20 @@ async fn cohort_scores() {
         .map(|number| {
             json!({
                 "key": format!("Q{number}"), "item": "itm_01m92px12qfcma3avvey6jgs5a",
-                "delivered_version": 1, "scored_version": 1,
-                "awaiting_scores": [], "unsettled_outcomes": [],
                 "outcomes": { "SCORE": float(1.0), "MAXSCORE": float(1.0),
                     "IRT_A": float(1.2), "IRT_B": float(-0.4) },
             })
         })
         .collect();
-    let items = Value::from(items).to_string();
-    let result = move |attempt: &str| {
-        format!(
-            r#"{{"attempt":"{attempt}","delivery":"dlv_1","scored_test_version":1,"revision":1,
-                "status":"pending_external_scoring","reason":"completion",
-                "revised_at":"2027-01-11T09:41:07Z","completed_at":"2027-01-11T09:41:07Z",
-                "test_outcomes":{{}},"awaiting_scores":["ABILITY"],"items":{items}}}"#
-        )
-    };
+    let result = answer(
+        "AttemptResult",
+        json!({
+            "attempt": "<attempt>", "revised_at": "2027-01-11T09:41:07Z",
+            "completed_at": "2027-01-11T09:41:07Z", "awaiting_scores": ["ABILITY"], "items": items,
+        }),
+    )
+    .to_string();
+    let result = move |attempt: &str| result.replace("<attempt>", attempt);
     let revised = result("att_01m92px12qfcma3avvey6jgs5a");
     let page = async move |Query(asked): Query<HashMap<String, String>>| {
         let results: Vec<String> = asked["attempts"].split(',').map(&result).collect();

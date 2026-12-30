@@ -174,15 +174,76 @@ test("additional minutes leave the counts as stated", async () => {
   item.remove();
 });
 
+/** player/rendering#Time limit while recording */
+test("a recording that a time limit cuts short says and counts the seconds it truly takes, and is given 3 seconds before the limit", async () => {
+  let endsAt: number | undefined;
+  const { component, reported } = await placeRecording({
+    preparation: 0,
+    response: 45,
+    secondsLeft: () => {
+      const now = performance.now();
+      endsAt ??= now + 6000;
+      return (endsAt - now) / 1000;
+    },
+  });
+  await waitToSay(component, "Recording. Speak now, for up to 3 seconds.");
+  expect(timer(component)).toBe("Recording left 0:03");
+  await waitToSay(component, ENGLISH_RECORDING.recorded);
+  const left = ((endsAt ?? 0) - performance.now()) / 1000;
+  expect(left).toBeGreaterThan(2);
+  expect(left).toBeLessThan(3.5);
+  expect(reported.map(({ state }) => state)).toEqual(["recording", "recorded"]);
+});
+
+/** player/rendering#Long recording before a time limit */
+test("the longer a recording, the sooner before a time limit it ends, by the time a slow line takes to send it", async () => {
+  const { component, item } = await placeRecording({
+    preparation: 0,
+    response: 100,
+    secondsLeft: () => 90,
+  });
+  // 83.4 seconds are sent in 3.6, which 3 more follow.
+  await waitToSay(component, "Recording. Speak now, for up to 84 seconds.");
+  item.remove();
+});
+
+/** player/rendering#Time left too short to record */
+test("without the time to record and send an answer, none is begun, and it is once time is granted", async () => {
+  let left = 3.9;
+  const { component, item, reported } = await placeRecording({
+    preparation: 1,
+    response: 45,
+    secondsLeft: () => left,
+  });
+  await waitToSay(component, ENGLISH_RECORDING.unrecorded);
+  expect(timer(component)).toBeUndefined();
+  expect(item.isRecording).toBe(false);
+  expect(reported).toEqual([]);
+  left = 60;
+  await waitToSay(component, "Recording. Speak now, for up to 45 seconds.");
+  item.remove();
+});
+
+test("the host is told of an answer still to come from the start of a recording until it is given", async () => {
+  const { component, item, reported } = await placeRecording({
+    preparation: 0,
+    response: 1,
+  });
+  const delayed: { isRecording: boolean; reports: number }[] = [];
+  item.addEventListener(ResponseDelayedEvent.type, () => {
+    delayed.push({ isRecording: item.isRecording, reports: reported.length });
+  });
+  await waitToSay(component, ENGLISH_RECORDING.recorded);
+  expect(delayed).toEqual([{ isRecording: true, reports: 1 }]);
+  expect(reported.map(({ state }) => state)).toEqual(["recording", "recorded"]);
+});
+
 /**
  * The item renderer completes the interaction before it shows another item,
- * whether the candidate moves or the kernel moves them as a time limit
- * ends; the kernel keeps the response that then arrives where the timed
- * unit allows late submission (`specs/kernel/candidate-session` "Responses
- * after a time limit").
+ * whether the candidate moves or the kernel moves them.
  *
  * player/rendering#Item left while recording
- * player/rendering#Time limit while recording
+ * player/rendering#Time limit of a hidden section while recording
  */
 test("left while it records, the interaction stops and reports what it recorded", async () => {
   const { item, component, reported } = await placeRecording({

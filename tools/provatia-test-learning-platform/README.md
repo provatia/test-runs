@@ -6,7 +6,7 @@
 |---|---|
 | Signs launches and deep linking requests | A key it generates at start |
 | Creates a resource link, and its line item, for each content item of a deep linking response | The signature, verified with a key of the tool's key set |
-| Grants access tokens for the score service, and keeps the scores posted | The client assertion, verified likewise, which names the deployment |
+| Grants access tokens for the score service, and keeps the scores posted | The client assertion, verified likewise, which names the deployment; that a user's score is at least a whole second later than the one before, as Moodle does |
 
 ## Use
 

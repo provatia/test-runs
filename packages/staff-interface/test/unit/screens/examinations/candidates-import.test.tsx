@@ -30,6 +30,7 @@ import {
   DRAFT,
   INVIGILATOR_OF_LAB_2,
   refusal,
+  roomWith,
 } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
@@ -319,9 +320,7 @@ test("a list that changes released scores is sent with the one reason it asks fo
 test("a list says which rooms it brings to an examination that has others, and is entered with them", async () => {
   const list = "Number,Name,Room\nP001,Ani,Lab 2\nP002,Budi,Lab2\n";
   const answer = () => ({ ...NOTHING, entered: 2 });
-  const { host, sent } = showCandidates([], answer, [
-    { name: "Lab 2", entries: 0 },
-  ]);
+  const { host, sent } = showCandidates([], answer, [roomWith("Lab 2", 0)]);
   await shownButton(host, LISTS.downloadEmpty);
   giveList(host, list, "SKB.csv");
   const enter = await shownButton(host, WORDS.list.enter(2));
@@ -346,7 +345,7 @@ test("a list that names no room enters each in that of the invigilator, and leav
   const { host, sent } = showCandidates(
     [entryOf("P001", "Ani", { room: "Lab 2" })],
     () => ({ ...NOTHING, entered: 1, unchanged: 1, withdrawn: 1 }),
-    [{ name: "Lab 2", entries: 1 }],
+    [roomWith("Lab 2", 1)],
     NEEDS,
     INVIGILATOR_OF_LAB_2,
   );
@@ -420,4 +419,27 @@ test("who has no score yet is counted and shown alone, in the list and in the fi
   settle();
   await userEvent.click(buttonOf(host, WORDS.showEveryone));
   await expect.poll(names).toHaveLength(4);
+});
+
+/** platform/staff-interface/examinations#Two candidates without a part */
+test("who has chosen no part of a test that has no other is counted and shown alone", async () => {
+  const chosen = (...identifier: readonly string[]) => ({
+    context_values: { CHOSEN: { list: { identifier } } },
+  });
+  const { host } = showCandidates(
+    [ANI, entryOf("P002", "Budi", chosen()), CITRA, DIAN],
+    undefined,
+    [],
+    {
+      scores: [],
+      parts: [{ identifier: "PSI", title: "Psikotes", variable: "CHOSEN" }],
+      every_part_chosen: true,
+    },
+  );
+  const names = () =>
+    [...host.querySelectorAll("li a")].map((link) => link.textContent);
+  await expect.poll(names).toEqual(["Ani", "Budi", "Citra", "Dian"]);
+  expect(host.querySelector("mark")?.textContent).toBe(WORDS.withoutPart(2));
+  await userEvent.click(buttonOf(host, WORDS.showThemOnly));
+  await expect.poll(names).toEqual(["Budi", "Citra"]);
 });
