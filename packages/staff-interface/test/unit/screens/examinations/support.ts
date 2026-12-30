@@ -4,6 +4,8 @@ import type {
   ExaminationInFull,
   ListedExamination,
   Me,
+  ObservationCounts,
+  Test,
 } from "@provatia/platform-client";
 import { onTestFinished, vi } from "vitest";
 
@@ -49,11 +51,47 @@ export const DRAFT: ExaminationInFull = {
   state: "draft",
   created_at: "2026-12-01T08:00:00Z",
   entries: 0,
-  entries_absent: 0,
+  entries_not_taken: 0,
   codes_used: false,
   entries_waiting: 0,
   replacements: [],
   rooms: [],
+};
+
+/** The test `id` titled `title`, which declares no score of its own. */
+export function titledTest(
+  id: string,
+  title: string,
+  of: Partial<Test> = {},
+): Test {
+  return {
+    id,
+    title,
+    version: 1,
+    outcomes: [],
+    parts: [],
+    timed_units: [],
+    candidate_needs: { parts: [], scores: [] },
+    device_check: "none",
+    shows_solutions: false,
+    ...of,
+  };
+}
+
+/** The counts of a room in which nobody is. */
+export const EMPTY_ROOM: ObservationCounts = {
+  waiting: 0,
+  suspended: 0,
+  on_break: 0,
+  writing: 0,
+  not_started: 0,
+  absent: 0,
+  still_to_come: 0,
+  refused: 0,
+  completed: 0,
+  withdrawn: 0,
+  examination_suspended: false,
+  timed_units: [],
 };
 
 /** A coordinator, of an organisation that holds no photos. */

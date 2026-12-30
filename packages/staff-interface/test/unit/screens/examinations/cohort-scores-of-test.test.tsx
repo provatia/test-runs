@@ -1,5 +1,5 @@
 /** What an examination states of its test, once another is chosen for it. */
-import type { CohortScore, Test } from "@provatia/platform-client";
+import type { CohortScore } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 import { expect, onTestFinished, test } from "vitest";
 
@@ -13,24 +13,9 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT } from "./support.ts";
+import { DRAFT, titledTest } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
-
-/** A test titled `title`, which declares no score of its own. */
-function titled(id: string, title: string): Test {
-  return {
-    id,
-    title,
-    version: 1,
-    outcomes: [],
-    parts: [],
-    timed_units: [],
-    candidate_needs: { parts: [], scores: [] },
-    device_check: "none",
-    shows_solutions: false,
-  };
-}
 
 /** What an item of the first test reads, as another system states it. */
 const VALUES = { COHORT: { base: { string: "B2" } } };
@@ -50,7 +35,10 @@ const ANOTHER = (
  */
 function shown(form: ReactNode, answer: () => unknown) {
   const sent: Record<string, unknown>[] = [];
-  const tests = [titled(DRAFT.test, "Physics"), titled("tst_2", "Chemistry")];
+  const tests = [
+    titledTest(DRAFT.test, "Physics"),
+    titledTest("tst_2", "Chemistry"),
+  ];
   answerRequests((path, body) => {
     if (body !== undefined) {
       sent.push(JSON.parse(body) as Record<string, unknown>);
