@@ -1,5 +1,5 @@
 {
-  "title": "21 right answers of Language Knowledge・Reading give 59 and 8 of Listening 20: 79 in all fails, though each section passes, with one right answer too few for B in Vocabulary and for A in Grammar and Reading",
+  "title": "21 right answers of Language Knowledge・Reading give 59 and 8 of Listening 20: 79 in all fails, though each section passes, and no percentile rank is given, with one right answer too few for B in Vocabulary and for A in Grammar and Reading",
   "session": { "at": "2026-12-06T09:00:00+09:00", "seed": 1 },
   "steps": [
     {
@@ -28,6 +28,7 @@
             "LISTENING": { "base": { "float": 8 } },
             "LISTENING_SCALED": { "base": { "float": 20 } },
             "SCORE": { "base": { "float": 79 } },
+            "SCORE_RANK": { "base": null },
             "PASS": { "base": { "boolean": false } },
             "VOCABULARY_LEVEL": { "base": { "string": "C" } },
             "GRAMMAR_LEVEL": { "base": { "string": "B" } },
