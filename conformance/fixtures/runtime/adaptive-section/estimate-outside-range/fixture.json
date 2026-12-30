@@ -14,13 +14,6 @@
   ],
   "interpretations": ["INT-033", "INT-155"],
   "scenarios": ["qti/test-processing#Estimate beyond the scale"],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",
