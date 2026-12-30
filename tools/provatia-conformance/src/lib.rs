@@ -36,7 +36,7 @@ use crate::runtime::Runtime;
 use crate::xsd::Schema;
 
 pub use crate::runner::report::Verdict;
-pub use crate::runner::run_script;
+pub use crate::runner::run_scripts;
 pub use crate::runtime::{
     OpenSession, Refusal, apply, assert_scores_are_read_as_run, open, parse_timestamp, score_by,
 };
