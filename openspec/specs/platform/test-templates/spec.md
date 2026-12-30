@@ -20,6 +20,10 @@ A template SHALL say which of its scores are estimates of the simulation (`specs
 - **WHEN** an author reads the template of TOEIC's Listening and Reading, whose tables are placeholders
 - **THEN** the template states that its scaled scores are estimates of the simulation
 
+#### Scenario: Estimate of a part left out
+- **WHEN** an author reads the template of SKB CPNS without the psychological test, whose placeholders alone make the final score of the reference simulation an estimate
+- **THEN** the template states no estimate, and labels that score "Nilai akhir"
+
 ### Requirement: Names of templates
 A template SHALL be named by what its test is for. A name that `programmes/templates.json` lists as a mark SHALL stand neither in its name, its description, its identifier, nor the words it is found by, nor in a title or a label that a candidate reads in its test. That file SHALL be the one place that lists the marks, and the check of the programmes SHALL fail on a template that breaks this rule.
 
@@ -102,12 +106,12 @@ A question whose document does not show what an answer gives (`specs/qti/content
 Where a template gives each question of a section a weight or a time of its own, the section SHALL have as many places as the template states, each filled by one question in the order named, and each question SHALL give the points of its place. The items of a question set named there SHALL take the places in the set's order, without its instructions.
 
 #### Scenario: Second task counts twice
-- **WHEN** an author fills the two places of Writing of IELTS Academic, and a marker gives both tasks 6 of 9 points
+- **WHEN** an author fills the two places of Writing of IELTS Academic, and a marker gives both tasks 24 of 36 points
 - **THEN** the second task counts twice in the band, as in the reference simulation
 
 #### Scenario: Question of other points
-- **WHEN** the third place of a section asks for 1 point, and the question named third gives 2
-- **THEN** the assessment platform refuses with 422, naming the third question
+- **WHEN** the second place of a section asks for 36 points, and the question named second gives 2
+- **THEN** the assessment platform refuses with 422, naming the second question
 
 ### Requirement: Question sets in a template
 A question set named in a section without places SHALL stand in it whole, in its version, with its order and its instructions, and SHALL count with the points of its items. A set that presents only some of its items SHALL be refused with 422, naming it, since its points differ from one candidate to another.
@@ -132,7 +136,7 @@ The assessment platform SHALL refuse to return or revise an assembly of a test m
 - **THEN** version 2 holds the new question third and every other question as before, and the test is returned with the identifier of its template
 
 ### Requirement: Cohort scores of a template
-A template SHALL state the cohort scores its test needs (`specs/platform/cohort-scoring`), `standardised` where the template's questions carry no parameters of item response theory. An examination of a test made from a template SHALL hold them unless the request that creates it states others, as an empty list states none. A request that leaves them to the template SHALL need no `content:read` for them.
+A template SHALL state the cohort scores that its candidates read (`specs/platform/cohort-scoring`), `standardised` where the template's questions carry no parameters of item response theory. An examination of a test made from a template SHALL hold them unless the request that creates it states others, as an empty list states none. A request that leaves them to the template SHALL need no `content:read` for them.
 
 #### Scenario: Seven standardised scores
 - **WHEN** a coordinator creates an examination of a test made from the template of UTBK SNBT, and states no cohort scores
@@ -146,16 +150,27 @@ A template SHALL state the cohort scores its test needs (`specs/platform/cohort-
 - **WHEN** an author who may create examinations states for such an examination seven cohort scores with the mean 510
 - **THEN** the examination holds those
 
+#### Scenario: Cohort score that staff alone read
+- **WHEN** a testing programme computes beside its scores an ability that no candidate reads
+- **THEN** its template states no cohort score, and the results of an examination of it can be released at completion
+
+### Requirement: Standardised score in the place of an ability
+A score that a testing programme places from an ability, and its template standardises over the cohort, SHALL have no level in the template, since it says where a candidate stands among the others and not what they can do. A candidate SHALL read beside it the points it is computed from.
+
+#### Scenario: Subject of TKA
+- **WHEN** 30 candidates of a test made from the template of Antropologi of TKA, whose reference simulation places an ability and gives its category, have their results
+- **THEN** each reads their standardised score and beside it their points of 25, and no category
+
 ### Requirement: Cohort scores of another test
 A change that gives a draft another test and states no cohort scores SHALL give it those of that test's template, and none where the test was not made from one, in the place of all it holds, those that staff stated included, since each names an outcome of the test before. A change to another version of the same test SHALL leave those the examination holds.
 
 #### Scenario: Another test for a draft
-- **WHEN** the coordinator gives a draft of that test one made from the template of UKBI Adaptif, and then an imported one
-- **THEN** the draft holds the one cohort score of UKBI Adaptif, with the mean 525.5, and then none
+- **WHEN** the coordinator gives a draft of that test one made from the template of Antropologi of TKA, and then an imported one
+- **THEN** the draft holds the one cohort score of Antropologi, and then none
 
 #### Scenario: Scores that staff stated, and another test
-- **WHEN** a draft whose seven cohort scores an author changed to the mean 510 is given a test made from the template of UKBI Adaptif, and then its first test again
-- **THEN** it holds the one of UKBI Adaptif, and then the seven of the template of UTBK SNBT with the mean 500
+- **WHEN** a draft whose seven cohort scores an author changed to the mean 510 is given a test made from the template of Antropologi of TKA, and then its first test again
+- **THEN** it holds the one of Antropologi, and then the seven of the template of UTBK SNBT with the mean 500
 
 #### Scenario: Outcome that no cohort score sets any more
 - **WHEN** a draft of that test is given an imported test that declares the test outcome `PU_STD` `externalMachine`, a single float

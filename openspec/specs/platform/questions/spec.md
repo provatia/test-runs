@@ -274,6 +274,13 @@ A question SHALL be able to state these in the place of the default:
 - **WHEN** a question gives its five options 5, 4, 3, 2, and 1 points, and a candidate chooses the third
 - **THEN** the candidate scores 3, and the question's maximum is 5
 
+### Requirement: Right option of those with points
+Where each option has points, the right one SHALL be one that gives the most, as a review shows it as the correct answer; another SHALL be refused with 422, naming `/right`.
+
+#### Scenario: Right option that gives fewer points
+- **WHEN** an author gives the options "Ignore it" and "Report it" 1 and 5 points, and marks the first as right
+- **THEN** the question is refused, and the author is told to mark one that gives the most points
+
 ### Requirement: Wrong options among several
 Where a question of several right options, words, or places, or of pairs with several right columns of one statement, gives points for each, a wrong one chosen SHALL take away what a right one gives, to no less than 0 for the question, so that choosing everything earns nothing by itself, unless the question states that wrong ones take nothing away.
 
