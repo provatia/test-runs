@@ -16,8 +16,8 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::candidate::stored_session;
 use crate::support::adaptive::{
-    CAT_ENGINE_VARIABLES, adaptive_package, adaptive_section, answer_and_move, engine_credentials,
-    presented,
+    AdaptiveSection, CAT_ENGINE_VARIABLES, adaptive_package, adaptive_section, answer_and_move,
+    engine_credentials, presented,
 };
 use crate::support::documents::{timed_planets, timed_section_planets};
 use crate::support::operations::EVERY_SCOPE;
@@ -128,15 +128,14 @@ async fn every_response_reports_the_time_left_in_each_timed_unit() {
     }
 }
 
-/// The time left in `unit` once `attempt`, followed again and again, reports
-/// less than `earlier`, or as last reported.
-async fn left_below(attempt: &CandidateAttempt, unit: &str, earlier: f64) -> f64 {
-    let state = poll(
+/// The state of `attempt`, followed again and again, once it reports less than
+/// `earlier` left in `unit`, or as last reported.
+async fn once_below(attempt: &CandidateAttempt, unit: &str, earlier: f64) -> Value {
+    poll(
         async || attempt.follow(None, 0).await,
         |state| seconds_left(state, unit) < earlier,
     )
-    .await;
-    seconds_left(&state, unit)
+    .await
 }
 
 /// kernel/candidate-session#Test named as one of its items
@@ -157,22 +156,29 @@ async fn the_time_of_a_test_named_as_its_item_runs_on_once_the_item_is_closed() 
     let submitted = attempt.submit("planets", 0).await;
     assert_eq!(submitted.status, StatusCode::OK, "{}", submitted.text());
     let at_the_submission = seconds_left(&submitted.json(), "planets");
-    let left = left_below(&attempt, "planets", at_the_submission).await;
-    assert!(left < at_the_submission, "{left} s left");
+    let later = once_below(&attempt, "planets", at_the_submission).await;
+    assert!(
+        seconds_left(&later, "planets") < at_the_submission,
+        "{later}"
+    );
 }
 
 /// kernel/candidate-session#Time until the close while a stage is awaited
 #[tokio::test]
-async fn the_time_until_a_part_closes_runs_on_while_a_stage_is_awaited() {
+async fn only_the_time_until_a_part_closes_runs_while_a_stage_is_awaited() {
     let engine = TestCatEngine::start().await;
     let url = engine.url().as_str();
+    let section = AdaptiveSection {
+        max_time: Some(600),
+        ..adaptive_section("S1", url, &["Q1", "Q2"])
+    };
     let tenant = Tenant::with_variables(&EVERY_SCOPE, &CAT_ENGINE_VARIABLES).await;
     let written = |time: OffsetDateTime| time.format(&Rfc3339).expect("the time is written");
     let opens_at = database_now(&tenant.database()).await;
     let (_, delivery) = tenant
         .client
         .deliver_with(
-            &adaptive_package(&[adaptive_section("S1", url, &["Q1", "Q2"])]),
+            &adaptive_package(&[section]),
             &json!({
                 "cat_engine_credentials": [engine_credentials(url, &engine)],
                 "part_schedule": [{
@@ -188,9 +194,25 @@ async fn the_time_until_a_part_closes_runs_on_while_a_stage_is_awaited() {
     engine.hold(Operation::SubmitResults);
     let moved = answer_and_move(&attempt, "Q1").await;
     assert_eq!(moved["awaiting_stage"], true, "{moved}");
-    let at_the_move = seconds_left(&moved, "P1");
-    let left = left_below(&attempt, "P1", at_the_move).await;
-    assert!(left < at_the_move, "{left} s until the close");
+    let waiting = once_below(&attempt, "P1", seconds_left(&moved, "P1")).await;
+    assert_eq!(
+        waiting["remaining_times"]
+            .as_array()
+            .expect("the state reports the times left")
+            .iter()
+            .map(|time| (&time["identifier"], &time["running"]))
+            .collect::<Vec<_>>(),
+        [(&json!("P1"), &json!(true)), (&json!("S1"), &json!(false))]
+    );
+    assert!(
+        seconds_left(&waiting, "P1") < seconds_left(&moved, "P1"),
+        "{waiting}"
+    );
+    assert_eq!(
+        seconds_left(&waiting, "S1"),
+        seconds_left(&moved, "S1"),
+        "{waiting}"
+    );
 }
 
 /// The planets package, whose test allows 20 minutes and whose section `S1`,

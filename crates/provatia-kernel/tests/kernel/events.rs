@@ -296,7 +296,10 @@ async fn events_are_read_after_a_position_in_the_order_they_were_recorded() {
         [
             &json!({ "test": test, "test_version": 1, "state": "open" }),
             &json!({ "delivery": delivery, "state": "in_progress" }),
-            &json!({ "delivery": delivery, "state": "completed", "completed_at": completed_at }),
+            &json!({
+                "delivery": delivery, "state": "completed", "reason": "ended",
+                "completed_at": completed_at,
+            }),
             &result,
             &result,
         ],

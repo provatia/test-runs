@@ -283,6 +283,9 @@ CREATE INDEX entries_room ON entries (organization_id, examination_id, room, can
 -- The entries of an examination that await an admission or a release.
 CREATE INDEX entries_awaiting ON entries (organization_id, examination_id)
     WHERE state = 'waiting' OR state = 'completed' AND released_at IS NULL;
+-- The first release of an examination, which fixes some of its settings.
+CREATE INDEX entries_released ON entries (organization_id, examination_id, released_at)
+    WHERE released_at IS NOT NULL;
 
 -- The queue looks for the entries whose scores from elsewhere the kernel is
 -- to be sent.
@@ -404,6 +407,8 @@ GRANT SELECT (organization_id, entry_id, access_code_digest) ON entries
 -- assigned to rooms.
 CREATE INDEX entries_waiting ON entries (organization_id, examination_id, room)
     WHERE state = 'waiting';
+-- Marking leaves out the responses of an entry that is withdrawn.
+CREATE INDEX entries_withdrawn ON entries (organization_id, entry_id) WHERE state = 'withdrawn';
 
 -- The move of an entry to another examination, with its reason, as a
 -- candidate taken ill is moved to a make-up examination: the entry withdrawn,
@@ -464,10 +469,10 @@ GRANT SELECT, INSERT ON entry_withdrawals TO provatia_platform_organization;
 -- and a move of its entry to its own time. Its result awaits a score until
 -- finalized_at, when the event that it is final was applied, and is NULL again
 -- while a rescoring leaves it awaiting one.
--- completed_by is what completed it: its candidate, a request to the kernel,
--- as of a termination, a move, or a close, the end of its time, or the end of
--- its examination; NULL until then, and where the kernel deleted the event
--- before it was read.
+-- attempt_end is how it ended, as the kernel says, where a termination may be
+-- the close of its examination, and as of the end of its examination for a move
+-- of its entry; NULL until then, and where the kernel deleted the event before
+-- it was read.
 -- chosen is what its candidate did with its result where the examination
 -- offers the choice: a cancelled one is never released. numeric_outcomes
 -- holds the value of each test outcome of its result that is a number, or a
@@ -476,9 +481,12 @@ GRANT SELECT, INSERT ON entry_withdrawals TO provatia_platform_organization;
 -- waits for the score of each test outcome of awaiting_outcomes, as of that
 -- revision, and for a rescoring where processing_stopped: the kernel stopped
 -- the processing of an item, or of the test, at the bound on its work.
--- items_left says that a rescoring could not score one of its items again,
--- which kept its score, and skipped that the last rescoring could not use what
--- the kernel stores of the attempt, which kept its result.
+-- sections_cut_short names the sections that a failure of their CAT engine
+-- ended early, which the report of the examination lists.
+-- scores_left says that a rescoring left a score as it was, that of an item it
+-- could not score again or one that a CAT engine computed, and skipped that the
+-- last rescoring could not use what the kernel stores of the attempt, which
+-- kept its result.
 CREATE TABLE entry_attempts (
     organization_id uuid        NOT NULL,
     attempt_id      text        NOT NULL,
@@ -487,31 +495,37 @@ CREATE TABLE entry_attempts (
     grants_breaks   boolean     NOT NULL DEFAULT false,
     admitted_at     timestamptz NOT NULL DEFAULT now(),
     completed_at    timestamptz,
-    completed_by    text        CHECK (completed_by IN ('candidate', 'request', 'time_limit',
-                                                        'examination_end')),
+    attempt_end     text        CHECK (attempt_end IN ('ended', 'time_limit_elapsed',
+                                                       'terminated', 'delivery_ended',
+                                                       'section_ended', 'section_cut_short')),
     finalized_at    timestamptz,
     chosen          text        CHECK (chosen IN ('kept', 'cancelled')),
     result_revision integer     CHECK (result_revision >= 1),
     numeric_outcomes jsonb      CHECK (jsonb_typeof(numeric_outcomes) = 'object'),
     awaiting_outcomes text[]    NOT NULL DEFAULT '{}',
     processing_stopped boolean  NOT NULL DEFAULT false,
-    items_left      boolean     NOT NULL DEFAULT false,
+    scores_left     boolean     NOT NULL DEFAULT false,
     skipped         boolean     NOT NULL DEFAULT false,
-    not_rescored    boolean     NOT NULL GENERATED ALWAYS AS (items_left OR skipped) STORED,
+    sections_cut_short text[]   NOT NULL DEFAULT '{}',
+    not_rescored    boolean     NOT NULL GENERATED ALWAYS AS (scores_left OR skipped) STORED,
     PRIMARY KEY (organization_id, attempt_id),
     FOREIGN KEY (organization_id, entry_id) REFERENCES entries ON DELETE CASCADE,
     CHECK (chosen IS NULL OR completed_at IS NOT NULL),
     CHECK ((result_revision IS NULL) = (numeric_outcomes IS NULL)),
-    CHECK (completed_by IS NULL OR completed_at IS NOT NULL)
+    CHECK (attempt_end IS NULL OR completed_at IS NOT NULL)
 );
 
 CREATE INDEX entry_attempts_entry ON entry_attempts (organization_id, entry_id);
+-- Marking leaves out the responses of a result that its candidate cancelled.
+CREATE INDEX entry_attempts_cancelled ON entry_attempts (organization_id, attempt_id)
+    WHERE chosen = 'cancelled';
 
 CALL provatia_isolate('entry_attempts');
 
 GRANT SELECT, INSERT,
-      UPDATE (completed_at, completed_by, finalized_at, chosen, result_revision,
-              numeric_outcomes, awaiting_outcomes, processing_stopped, items_left, skipped)
+      UPDATE (completed_at, attempt_end, finalized_at, chosen, result_revision,
+              numeric_outcomes, awaiting_outcomes, processing_stopped, scores_left, skipped,
+              sections_cut_short)
     ON entry_attempts TO provatia_platform_organization;
 
 -- The ranks of an examination that states a rank (`specs/platform/ranks`
