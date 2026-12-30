@@ -973,9 +973,7 @@ export class ProvatiaPlayer extends LitElement {
     const left = [...this.#delaying];
     // A recording that cannot be read is not reported, and so lost.
     await recorded?.catch(() => undefined);
-    await this.updateComplete;
-    // Content that cannot be shown is told of by its event.
-    await this.#itemRenderer()?.updateComplete.catch(() => undefined);
+    await this.#itemComplete();
     const lost = left.filter((interaction) =>
       this.#delaying.delete(interaction),
     );
@@ -1188,7 +1186,7 @@ export class ProvatiaPlayer extends LitElement {
   }
 
   /**
-   * Shows the item on screen, and moves the focus to it. `hold` is the minimum
+   * Shows the item on screen, which takes the focus. `hold` is the minimum
    * time that keeps the candidate there, if one does.
    */
   async #showItem(hold?: MinimumTimeHold): Promise<void> {
@@ -1196,7 +1194,34 @@ export class ProvatiaPlayer extends LitElement {
     this.#minimumTimeHold = hold;
     this.requestUpdate();
     await this.updateComplete;
-    this.#focusOn("item");
+    // Not awaited, so that the candidate may go on before all of it is there.
+    void this.#arrive();
+  }
+
+  /**
+   * Moves the focus to the item on screen once it shows all of its content,
+   * since a screen reader says what is there as the focus comes, unless the
+   * candidate has gone on or somewhere else meanwhile.
+   */
+  async #arrive(): Promise<void> {
+    const root = this.renderRoot as ShadowRoot;
+    const from = root.activeElement;
+    const item = this.#shownItem;
+    await this.#itemComplete();
+    const { activeElement } = root;
+    if (
+      item === this.#shownItem &&
+      (activeElement === null || activeElement === from)
+    ) {
+      this.#focusOn("item");
+    }
+  }
+
+  /** Resolves once the item on screen, if one is, shows all of its content. */
+  async #itemComplete(): Promise<void> {
+    await this.updateComplete;
+    // Content that cannot be shown is told of by its event.
+    await this.#itemRenderer()?.updateComplete.catch(() => undefined);
   }
 
   /**
@@ -1204,9 +1229,7 @@ export class ProvatiaPlayer extends LitElement {
    * the end of a section's time, where it was on what that took away.
    */
   async #focusMoved(): Promise<void> {
-    await this.updateComplete;
-    // Content that cannot be shown is told of by its event.
-    await this.#itemRenderer()?.updateComplete.catch(() => undefined);
+    await this.#itemComplete();
     if (document.activeElement === document.body) {
       this.#focusOn("item");
     }
@@ -1594,10 +1617,10 @@ export class ProvatiaPlayer extends LitElement {
         part="item"
         ?hidden=${this.#checking !== undefined}
         ?data-wide=${(item?.stimuli.length ?? 0) > 0}
-        aria-labelledby=${item === undefined ? nothing : "item-label"}
+        aria-label=${item === undefined ? nothing : locale.strings.item.region}
         tabindex="-1"
       >
-        <span id="item-label" lang=${locale.language} hidden>
+        <span id="item-label" lang=${locale.language}>
           ${
             title ??
             (numbers === undefined

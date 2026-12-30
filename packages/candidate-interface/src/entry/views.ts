@@ -27,7 +27,9 @@ export type EntryRefusal =
         | "withdrawn"
         | "noAttemptLeft"
         | "terminated"
-        | "unavailable";
+        | "unavailable"
+        /** Its keys are none that the examination lists. */
+        | "otherSafeExamBrowser";
     }
   /** The entry token, not a code: 12 hours have passed since its issue. */
   | { readonly reason: "expired" }

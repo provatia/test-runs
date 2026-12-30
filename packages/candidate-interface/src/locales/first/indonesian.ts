@@ -30,6 +30,8 @@ export const INDONESIAN: FirstStrings = {
       "Sudah lebih dari 12 jam sejak kode Anda dimasukkan di sini. Masukkan lagi untuk melanjutkan.",
     safeExamBrowser:
       "Ujian ini dikerjakan di Safe Exam Browser. Buka dengan tautan di bawah, lalu masukkan kode Anda di sana.",
+    otherSafeExamBrowser:
+      "Safe Exam Browser ini bukan yang diminta ujian ini. Beri tahu pemberi kode Anda.",
     openSafeExamBrowser: "Buka Safe Exam Browser",
     withoutSafeExamBrowser:
       "Jika tidak ada yang terbuka, Safe Exam Browser belum terpasang di komputer ini: beri tahu pemberi kode Anda.",

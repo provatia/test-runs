@@ -73,12 +73,13 @@ async function giveKeys(
  * The runs of an examination of SIMAK UI taken in Safe Exam Browser and
  * admitted by an invigilator, each in an ordinary browser whose page is
  * given the keys as `giveKeys` says; no run is made in Safe Exam Browser
- * itself. A code entered without the keys, or with one the examination does
- * not hold, is answered with the link that opens Safe Exam Browser, whose
- * configuration is the one staff save. With them the candidate enters,
- * waits, starts, answers, is stopped once their page lacks the keys, goes on
- * once resumed, goes through the five subtests, and ends, while every link,
- * form, `target`, and window a page offers is recorded as it is rendered.
+ * itself. A code entered without the keys is answered with the link that
+ * opens Safe Exam Browser, whose configuration is the one staff save, and with
+ * one that the examination does not hold, by the words that it expects another
+ * Safe Exam Browser. With them the candidate enters, waits, starts, answers,
+ * is stopped once their page lacks the keys, goes on once resumed, goes
+ * through the five subtests, and ends, while every link, form, `target`, and
+ * window a page offers is recorded as it is rendered.
  */
 async function safeExamBrowserRuns(
   runs: Runs,
@@ -153,7 +154,11 @@ async function safeExamBrowserRuns(
       const other = await newPage(browser);
       await giveKeys(other, loaded, ...keys);
       await enterCode(other, code);
-      await expect(opening(other)).toBeVisible();
+      await expect(
+        other.getByText(
+          "This is not the Safe Exam Browser that this examination expects.",
+        ),
+      ).toBeVisible();
     });
   }
   for (const [name, key] of [
