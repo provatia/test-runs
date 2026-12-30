@@ -697,9 +697,16 @@ async fn an_intervention_whose_records_were_lost_is_recorded_by_the_queue() {
     let repeated = suspend().await;
     assert_eq!(repeated.status(), StatusCode::OK, "{}", repeated.text());
     assert_eq!(published.close().await.status(), StatusCode::OK);
+    published.completed(1).await;
+    // The close, and the attempt that it ended.
     assert_eq!(
         reported(&published).await,
-        ["attempt.suspended", "attempt.resumed"]
+        [
+            "attempt.suspended",
+            "attempt.resumed",
+            "examination.closed",
+            "examination.closed"
+        ]
     );
 }
 
@@ -734,7 +741,12 @@ async fn interventions_whose_kernel_answers_are_lost_are_recorded_by_the_queue()
     assert_eq!(published.close().await.status(), StatusCode::OK);
     assert_eq!(
         reported(&published).await,
-        ["attempt.suspended", "attempt.resumed", "attempt.terminated"]
+        [
+            "attempt.suspended",
+            "attempt.resumed",
+            "attempt.terminated",
+            "examination.closed"
+        ]
     );
 }
 
@@ -784,7 +796,7 @@ async fn a_termination_the_kernel_never_received_is_not_the_one_of_the_close() {
         audited(&published, "attempt.terminate", "staff_member").await,
         0
     );
-    assert_eq!(reported(&published).await, [""; 0]);
+    assert_eq!(reported(&published).await, ["examination.closed"; 2]);
     let terminated: i64 =
         sqlx::query_scalar("SELECT count(*) FROM interventions WHERE kind = 'termination'")
             .fetch_one(&published.instance.database.pool)

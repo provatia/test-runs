@@ -487,7 +487,7 @@ While the attempt is open, the attempt controller SHALL keep a waiting request f
 - **THEN** the attempt controller exposes the attempt as in progress at most 32 seconds after the client resumed it
 
 ### Requirement: Timers between responses
-The attempt controller SHALL count each active timer, and the time until the delivery's end, down by the device's clock from what a response of the kernel reports. A later response under the same version of the attempt SHALL only lower a timer: one that reports more took longer to arrive, and time that is granted raises the version. The time until the delivery's end, which no version tells of, SHALL go up only by more than the 30 seconds after which a request is given up.
+The attempt controller SHALL count each active timer that runs, and the time until the delivery's end, down by the device's clock from what a response of the kernel reports. A later response under the same version of the attempt SHALL only lower a timer: one that reports more took longer to arrive, and time that is granted raises the version. The time until the delivery's end, which no version tells of, SHALL go up only by more than the 30 seconds after which a request is given up.
 
 #### Scenario: Countdown corrected by the kernel
 - **WHEN** the kernel reports 120 seconds remaining, 30 seconds pass with no response from the kernel, and the kernel's next response reports 85 seconds remaining
@@ -496,6 +496,10 @@ The attempt controller SHALL count each active timer, and the time until the del
 #### Scenario: Answer that took long to arrive
 - **WHEN** the kernel reports 50 seconds remaining, the acknowledgement of a save given at once takes 8 seconds to arrive, and a client then grants 600 seconds
 - **THEN** the attempt controller exposes 42 seconds remaining as the acknowledgement arrives, and the time granted once the kernel reports it
+
+#### Scenario: Time while a stage is awaited
+- **WHEN** 120 seconds are left in a section, and the CAT engine takes a minute to choose the next question
+- **THEN** the attempt controller exposes 120 seconds until the question arrives, and counts them down from then on
 
 #### Scenario: Delivery put off
 - **WHEN** the kernel reports 1,200 seconds until the delivery's end, 10 seconds pass, a response reports 1,199, and the next, once a client has put the end off by 5 minutes, 1,490

@@ -159,6 +159,7 @@ test("the end page offers to leave Safe Exam Browser however the attempt ended, 
     examination_title: "Mars",
     completed_at: at(9),
     status: "final",
+    cut_short: false,
     outcomes: [],
   } as const;
   for (const allSaved of [false, true]) {

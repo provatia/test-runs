@@ -47,6 +47,7 @@ pub(super) const DOCUMENTS: &[(&str, &str)] = &[
     ("japanese-for-life-and-work", include_str!("japanese-for-life-and-work.xml")),
     ("korean-for-work", include_str!("korean-for-work.xml")),
     ("indonesian-proficiency", include_str!("indonesian-proficiency.xml")),
+    ("indonesian-proficiency-with-writing", include_str!("indonesian-proficiency-with-writing.xml")),
     ("indonesian-proficiency-with-writing-and-speaking", include_str!("indonesian-proficiency-with-writing-and-speaking.xml")),
 ];
 

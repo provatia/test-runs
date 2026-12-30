@@ -178,7 +178,94 @@ async fn a_report_is_signed_as_it_was_read_and_not_as_it_became_since() {
     assert_eq!(unsigned["signatures"], json!([]));
     let signed: Value = sign(&published, session).await.json();
     assert_eq!(standing(&signed), [true]);
-    assert_eq!(signed["happenings"][0]["incident"]["text"], "A phone found");
+    let happened = signed["happenings"].as_array().expect("happenings");
+    let last = happened.last().expect("the incident");
+    assert_eq!(last["incident"]["text"], "A phone found");
+}
+
+/// The type and the actor of each of `happened`, but for what `entry` did not
+/// go through, where one is given.
+fn told<'a>(happened: &'a Value, entry: Option<&str>) -> Vec<(&'a str, &'a str)> {
+    (happened["happenings"]
+        .as_array()
+        .expect("happenings")
+        .iter())
+    .filter(|happening| entry.is_none_or(|entry| happening["entry"] == entry))
+    .map(|happening| (&happening["type"], &happening["actor"]))
+    .filter_map(|(kind, actor)| kind.as_str().zip(actor.as_str()))
+    .collect()
+}
+
+/// platform/invigilation#Closed while candidates write
+#[tokio::test]
+async fn a_close_on_request_is_told_by_who_asked_for_it_and_for_each_attempt_it_ended() {
+    let published = Published::with_entries(3).await;
+    let entries = published.entries().await;
+    let [removed, writing, absent] =
+        [0, 1, 2].map(|place| entries[place]["id"].as_str().expect("an entry").to_owned());
+    for entry in [&removed, &writing] {
+        published.started(entry.parse().expect("an entry")).await;
+    }
+    let ended = published
+        .act(&format!("entries/{removed}/termination"))
+        .await;
+    assert_eq!(ended.status(), StatusCode::OK, "{}", ended.text());
+    let instance = &published.instance;
+    let administrator = published
+        .staff_session("rina.halim@example.org", &[Role::Administrator])
+        .await;
+    let who = async |session: &str| -> (String, String) {
+        let me = instance.read("/v1/me", session).await;
+        let of = |member: &str| me[member].as_str().expect("a text").to_owned();
+        (of("id"), of("display_name"))
+    };
+    let (invigilator, _) = who(&published.session).await;
+    let (closer, name) = who(&administrator).await;
+    let path = format!("/v1/examinations/{}", published.examination);
+
+    let answer = instance
+        .post(&format!("{path}/close"), &administrator, None)
+        .await;
+
+    assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+    published.completed(2).await;
+    // An invigilator lists no staff member, and reads the name here.
+    let report = instance
+        .read(&format!("{path}/report"), &published.session)
+        .await;
+    let close = ("examination.closed", closer.as_str());
+    let termination = ("attempt.terminated", invigilator.as_str());
+    assert_eq!(told(&report, Some(&removed)), [termination]);
+    assert_eq!(told(&report, Some(&writing)), [close]);
+    assert_eq!(told(&report, Some(&absent)), []);
+    let all = told(&report, None);
+    assert_eq!(
+        all.iter().filter(|told| **told == close).count(),
+        2,
+        "{all:?}"
+    );
+    let staff = report["staff"].as_array().expect("the staff");
+    assert!(
+        staff.contains(&json!({ "id": closer, "name": name })),
+        "{staff:?}"
+    );
+
+    for (entry, end) in [
+        (&removed, ("terminated", invigilator.as_str())),
+        (&writing, close),
+    ] {
+        let record = instance
+            .read(
+                &format!("{path}/entries/{entry}/record"),
+                &published.session,
+            )
+            .await;
+        let ends: Vec<_> = told(&record, None)
+            .into_iter()
+            .filter(|(kind, _)| ["terminated", "examination.closed"].contains(kind))
+            .collect();
+        assert_eq!(ends, [end], "{record}");
+    }
 }
 
 /// platform/invigilation#Candidate renamed after the signature

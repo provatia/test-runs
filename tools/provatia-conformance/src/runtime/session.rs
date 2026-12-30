@@ -1,6 +1,7 @@
 //! Opening the session of a fixture.
 
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -44,6 +45,10 @@ pub enum OpenSession {
         session: Box<TestSession>,
     },
 }
+
+/// The content of each test read, with the sections of its section documents,
+/// by the path of its document.
+pub(crate) type Tests = BTreeMap<PathBuf, (TestContent, BTreeMap<Identifier, AssessmentSection>)>;
 
 /// What an open request asks for.
 #[derive(Deserialize)]
@@ -109,6 +114,14 @@ struct ScheduledPart {
 /// When the runtime rejects its creation or does not run its content, or the
 /// request or a document it names does not read.
 pub fn open(request: &Json) -> Result<(OpenSession, Timestamp), Refusal> {
+    open_among(&mut Tests::new(), request)
+}
+
+/// As [`open`], reading a test that `tests` lacks into them.
+pub(crate) fn open_among(
+    tests: &mut Tests,
+    request: &Json,
+) -> Result<(OpenSession, Timestamp), Refusal> {
     let Request { subject, session } = super::read(request)?;
     let at = session.at;
     let open = match subject.document {
@@ -132,7 +145,14 @@ pub fn open(request: &Json) -> Result<(OpenSession, Timestamp), Refusal> {
             }
         }
         Document::Test(path) => {
-            let (content, sections) = content::test_content(&path)?;
+            let read = match tests.entry(path) {
+                Entry::Occupied(read) => read.into_mut(),
+                Entry::Vacant(place) => {
+                    let read = content::test_content(place.key())?;
+                    place.insert(read)
+                }
+            };
+            let (content, sections) = read.clone();
             let setup = TestSetup {
                 additional_time: subject
                     .pnp

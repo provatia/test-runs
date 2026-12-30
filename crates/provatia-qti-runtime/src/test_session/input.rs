@@ -45,6 +45,7 @@ impl TestSession {
                 let minimum = limits.and_then(|limits| limits.minimum);
                 session.item_begun = minimum.map_or(Duration::ZERO, |_| session.test_duration);
             }
+            session.note_unreported(content, session.position);
             Ok(())
         })
     }
@@ -352,13 +353,15 @@ impl TestSession {
         if !value.fits(declaration.cardinality, declaration.base_type) {
             return Err(TestInputError::WrongType(outcome));
         }
+        self.drop_reported_with(&outcome);
         self.external_scores.insert(outcome, value);
         Ok(())
     }
 
     /// The test's outcomes declared `external-scored` that await their score:
     /// each `content` declares so to which neither an external scorer nor a
-    /// CAT engine has given one.
+    /// CAT engine has given one, or an engine that has yet to answer its last
+    /// report ([`TestSession::last_reports`]).
     #[must_use]
     pub fn awaiting_external_test_scores<'c>(
         &self,
@@ -369,9 +372,11 @@ impl TestSession {
             .outcome_declarations
             .iter()
             .filter(|declaration| {
+                let outcome = &declaration.identifier;
                 declaration.external_scored.is_some()
-                    && !self.external_scores.contains_key(&declaration.identifier)
-                    && !is_scored_by_engine(declaration, &self.engine_outcomes)
+                    && !self.external_scores.contains_key(outcome)
+                    && (!is_scored_by_engine(declaration, &self.engine_outcomes)
+                        || self.awaits_last_outcome(outcome))
             })
             .map(|declaration| &declaration.identifier)
             .collect()
@@ -381,7 +386,8 @@ impl TestSession {
     /// version of its item, as [`ItemSession::reevaluate`] does, during the
     /// test or after it has ended, and reruns outcome processing, which reads
     /// what the version declares, such as its correct responses; the items
-    /// the session presents stay as they are. From then on the session runs,
+    /// the session presents stay as they are, and so does what a CAT engine
+    /// set, which [`TestSession::outdated_outcomes`] then gives. From then on the session runs,
     /// and restores, with content that carries the version
     /// ([`TestContent::with_item_version`]). The other instances of an item
     /// presented more than once are re-evaluated in turn, with that content;
@@ -411,11 +417,15 @@ impl TestSession {
                 .with_item_version(&key.reference, version.clone())
                 .map_err(TestInputError::ItemVersion)?;
             let version = version.scoring(session.given.holds(index));
+            let before = session.outcomes_begun(key);
             session.apply_to_item(content, index, |item_session, item| {
                 let delivered = content.delivered_item(&key.reference).unwrap_or(item);
                 let own = content.item_of(&key.reference, item_session);
                 item_session.reevaluate(own.unwrap_or(item), delivered, version)
             })?;
+            if let Some(before) = before {
+                session.record_counted(content, key, before);
+            }
             session.process_outcomes(&versioned);
             Ok(())
         })
@@ -483,7 +493,7 @@ impl TestSession {
                 Some(session) => {
                     session.state() == ItemState::Closed || session.responded(&place.item)
                 }
-                None => self.has_ended(place),
+                None => self.has_ended(content, place),
             };
         match self.key_at(index) {
             Some(key) if !place.control.allow_skipping && !responded => {
@@ -519,10 +529,10 @@ impl TestSession {
             .as_ref()
             .map_or(ItemState::Initial, ItemSession::state);
         if current == state {
-            self.apply_to_item(content, index, change)
-        } else {
-            Ok(())
+            self.apply_to_item(content, index, change)?;
+            self.note_unreported(content, index);
         }
+        Ok(())
     }
 
     /// Suspends the session of the item at `position`, which the candidate
@@ -729,7 +739,7 @@ impl<P: Plan> TestSession<P> {
             if !allowed {
                 return Err(TestInputError::Comment(key.clone()));
             }
-            session.apply_to_named_item(content, at, index, |session, item| {
+            session.apply_to_item(content, index, |session, item| {
                 session.attach_comment(item, text)
             })
         })
@@ -846,6 +856,8 @@ impl<P: Plan> TestSession<P> {
             }
             *session = answered;
             Ok(())
-        })
+        })?;
+        self.note_unreported(content, index);
+        Ok(())
     }
 }

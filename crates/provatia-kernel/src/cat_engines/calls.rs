@@ -1,9 +1,10 @@
 //! The queue of calls to CAT engines: the call each attempt awaits a stage
 //! from, Create Session when it enters an adaptive section and Submit
-//! Results when a stage is exhausted, and the calls that end what receives
-//! no further results, End Session and End Section; and when a call that
-//! failed is due again. The worker of `crate::attempts::background::engine_calls` sends
-//! them.
+//! Results when a stage is exhausted; the last report of a section it left in
+//! the middle of a stage, Submit Results too; and the calls that end what
+//! receives no further results, End Session and End Section; and when a call
+//! that failed is due again. The worker of
+//! `crate::attempts::background::engine_calls` sends them.
 
 use provatia_qti::Identifier;
 use serde_json::{Value, json};
@@ -19,15 +20,32 @@ use crate::queue::{LEASE, Lease, QueueTable};
 /// failure doubles.
 const FIRST_WAIT: time::Duration = time::Duration::seconds(1);
 
-/// Maximum wait between the failures of a call.
-const MAX_WAIT: time::Duration = time::Duration::seconds(30);
-
 /// How long a call keeps being sent after its first failure in a row: it is
-/// sent a last time at the end of the period, and a call still failing then
-/// is not sent again, the adaptive section whose stage it was ends, and an
-/// ending call is given up (`specs/kernel/adaptive-delivery` "Engine that
-/// does not recover" and "Failed ending calls").
-const RETRY_PERIOD: time::Duration = time::Duration::minutes(10);
+/// sent a last time at the end of the period, and not again when it fails
+/// then.
+#[derive(Debug, Clone, Copy)]
+struct Patience {
+    period: time::Duration,
+    /// The longest wait between two failures.
+    longest_wait: time::Duration,
+}
+
+impl Patience {
+    /// With a call whose stage a candidate waits for, whose adaptive section
+    /// then ends without it, with an ending call, and with a last report that
+    /// the engine refuses (`specs/kernel/adaptive-delivery` "Engine that does
+    /// not recover", "Failed ending calls", and "Failed last reports").
+    const SHORT: Self = Self {
+        period: time::Duration::minutes(10),
+        longest_wait: time::Duration::seconds(30),
+    };
+
+    /// With any other last report, which a score awaits and no candidate.
+    const LONG: Self = Self {
+        period: time::Duration::days(7),
+        longest_wait: time::Duration::minutes(15),
+    };
+}
 
 /// The queue of the calls.
 pub(crate) const QUEUE: QueueTable = QueueTable {
@@ -43,6 +61,7 @@ pub(crate) struct NewCall<'a> {
     delivery: DeliveryId,
     access: &'a EngineAccess,
     stage: Option<(AttemptId, &'a Identifier)>,
+    awaited: bool,
     engine_session: Option<&'a str>,
     submission: Option<(Option<&'a str>, &'a Value)>,
 }
@@ -61,26 +80,29 @@ impl<'a> NewCall<'a> {
             delivery,
             access,
             stage: Some((attempt, section)),
+            awaited: true,
             engine_session: None,
             submission: None,
         }
     }
 
-    /// Submit Results, for the attempt `attempt` of `delivery`, which
-    /// awaits the next stage of the adaptive section `section`, of the item
-    /// results `item_results` to its engine session `engine_session`, with
-    /// the session state `session_state` the engine last returned.
+    /// Submit Results, for the attempt `attempt` of `delivery`, of the item
+    /// results `item_results` of the adaptive section `section` to its engine
+    /// session `engine_session`, with the session state `session_state` the
+    /// engine last returned: for the next stage, where the attempt `awaited`
+    /// one, or else as the last report of the section.
     pub(crate) fn submit_results(
         (attempt, delivery): (AttemptId, DeliveryId),
         (section, access): (&'a Identifier, &'a EngineAccess),
         (engine_session, session_state): (&'a str, Option<&'a str>),
-        item_results: &'a Value,
+        (item_results, awaited): (&'a Value, bool),
     ) -> Self {
         Self {
             operation: Operation::SubmitResults,
             delivery,
             access,
             stage: Some((attempt, section)),
+            awaited,
             engine_session: Some(engine_session),
             submission: Some((session_state, item_results)),
         }
@@ -98,6 +120,7 @@ impl<'a> NewCall<'a> {
             delivery,
             access,
             stage: None,
+            awaited: false,
             engine_session: Some(engine_session),
             submission: None,
         }
@@ -111,6 +134,7 @@ impl<'a> NewCall<'a> {
             delivery,
             access,
             stage: None,
+            awaited: false,
             engine_session: None,
             submission: None,
         }
@@ -164,17 +188,101 @@ pub(crate) async fn retry(
     Ok(())
 }
 
-/// Deletes the calls `attempts` await stages from.
+/// Deletes the calls of `attempts` for stages, and the last reports, of the
+/// adaptive sections `sections`, or of every one when `None`.
 pub(crate) async fn delete_stage_calls(
     transaction: &mut Transaction,
     attempts: &[AttemptId],
+    sections: Option<&[Identifier]>,
 ) -> Result<(), sqlx::Error> {
-    let attempts: Vec<Uuid> = attempts.iter().map(|attempt| attempt.uuid()).collect();
-    sqlx::query("DELETE FROM cat_engine_calls WHERE attempt_id = ANY ($1)")
-        .bind(&attempts)
-        .execute(&mut **transaction)
-        .await?;
+    sqlx::query(
+        "DELETE FROM cat_engine_calls
+         WHERE attempt_id = ANY ($1) AND ($2::text[] IS NULL OR section = ANY ($2))",
+    )
+    .bind(attempts)
+    .bind(names_of(sections))
+    .execute(&mut **transaction)
+    .await?;
     Ok(())
+}
+
+/// Makes the call for a stage of the adaptive section `section` that the
+/// attempt `attempt` awaited, and has left, the last report of the section,
+/// which has not failed yet; whether there is one, or a last report already.
+pub(crate) async fn stop_awaiting(
+    transaction: &mut Transaction,
+    attempt: AttemptId,
+    section: &Identifier,
+) -> Result<bool, sqlx::Error> {
+    let queued = sqlx::query(
+        "UPDATE cat_engine_calls SET awaited = false, failures = 0, first_failed_at = NULL
+         WHERE attempt_id = $1 AND section = $2",
+    )
+    .bind(attempt)
+    .bind(section.as_str())
+    .execute(&mut **transaction)
+    .await?;
+    Ok(queued.rows_affected() > 0)
+}
+
+/// Puts `item_results` in the place of those that the Submit Results queued for
+/// the adaptive section `section` of `attempt` holds, where they differ, and
+/// ends the claim of a worker that has sent the earlier ones.
+pub(crate) async fn replace_results(
+    transaction: &mut Transaction,
+    attempt: AttemptId,
+    section: &Identifier,
+    item_results: &Value,
+) -> Result<(), sqlx::Error> {
+    let replaced = sqlx::query(
+        "UPDATE cat_engine_calls SET item_results = $3, claimed_until = NULL
+         WHERE attempt_id = $1 AND section = $2 AND operation = 'submit_results'
+             AND item_results IS DISTINCT FROM $3",
+    )
+    .bind(attempt)
+    .bind(section.as_str())
+    .bind(item_results)
+    .execute(&mut **transaction)
+    .await?;
+    if replaced.rows_affected() > 0 {
+        transaction.wake_worker_after_commit();
+    }
+    Ok(())
+}
+
+/// Whether an engine is owed a last report of an attempt of `delivery`, which
+/// has no open attempt.
+pub(crate) async fn has_last_report(
+    transaction: &mut Transaction,
+    delivery: DeliveryId,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT FROM cat_engine_calls
+                        WHERE delivery_id = $1 AND attempt_id IS NOT NULL)",
+    )
+    .bind(delivery)
+    .fetch_one(&mut **transaction)
+    .await
+}
+
+/// Deletes the last reports of the attempts of `delivery`.
+pub(crate) async fn delete_last_reports(
+    transaction: &mut Transaction,
+    delivery: DeliveryId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "DELETE FROM cat_engine_calls
+         WHERE delivery_id = $1 AND attempt_id IS NOT NULL AND NOT awaited",
+    )
+    .bind(delivery)
+    .execute(&mut **transaction)
+    .await?;
+    Ok(())
+}
+
+/// `sections` as a statement binds them.
+pub(crate) fn names_of(sections: Option<&[Identifier]>) -> Option<Vec<&str>> {
+    sections.map(|sections| sections.iter().map(Identifier::as_str).collect())
 }
 
 /// Queues `call`, of `tenant`, due at once, under a new identifier, or as
@@ -195,10 +303,10 @@ async fn insert_with_claim(
     sqlx::query_scalar(
         "INSERT INTO cat_engine_calls
              (tenant_id, call_id, operation, delivery_id, engine, credentials, engine_section,
-              attempt_id, section, engine_session, session_state, item_results, due_at,
+              attempt_id, section, awaited, engine_session, session_state, item_results, due_at,
               claimed_until)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now(),
-                 now() + $13)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now(),
+                 now() + $14)
          RETURNING claimed_until",
     )
     .bind(tenant.uuid())
@@ -210,6 +318,7 @@ async fn insert_with_claim(
     .bind(&call.access.engine_section)
     .bind(attempt)
     .bind(section)
+    .bind(call.awaited)
     .bind(call.engine_session)
     .bind(session_state)
     .bind(item_results)
@@ -264,28 +373,23 @@ impl Operation {
 }
 
 /// When a call that has failed `failures` times in a row before, the first
-/// at `first_failed_at`, and failed again at `now`, is sent again: after
-/// the wait [`wait`] gives, but no later than the end of the retry period,
-/// when it is sent a last time; `None` once that period has ended.
-pub(crate) fn next_try(
+/// at `first_failed_at`, and failed again at `now`, is sent again with
+/// `patience`: 1 second after the first failure, then after twice the previous
+/// wait, up to the longest (`specs/kernel/adaptive-delivery` "Engine
+/// failures"), but no later than the end of the period, when it is sent a last
+/// time; `None` once the period has ended.
+fn next_try(
     first_failed_at: Option<OffsetDateTime>,
     failures: i32,
     now: OffsetDateTime,
+    patience: Patience,
 ) -> Option<OffsetDateTime> {
-    let retry_ends = first_failed_at.unwrap_or(now) + RETRY_PERIOD;
-    (now < retry_ends).then(|| (now + wait(failures.saturating_add(1))).min(retry_ends))
-}
-
-/// The wait before a call that has failed `failures` times in a row is
-/// sent again: 1 second after the first failure, then twice the previous
-/// wait, up to 30 seconds (`specs/kernel/adaptive-delivery` "Engine
-/// failures").
-fn wait(failures: i32) -> time::Duration {
-    let doublings = u32::try_from(failures.saturating_sub(1)).unwrap_or(0);
-    2_i32
-        .checked_pow(doublings)
-        .map_or(MAX_WAIT, |factor| FIRST_WAIT * factor)
-        .min(MAX_WAIT)
+    let retry_ends = first_failed_at.unwrap_or(now) + patience.period;
+    let wait = 2_i32
+        .checked_pow(failures.unsigned_abs())
+        .map_or(patience.longest_wait, |factor| FIRST_WAIT * factor)
+        .min(patience.longest_wait);
+    (now < retry_ends).then(|| (now + wait).min(retry_ends))
 }
 
 /// A call as its worker sends it.
@@ -296,10 +400,13 @@ pub(crate) struct Call {
     pub(crate) delivery: DeliveryId,
     #[sqlx(flatten)]
     pub(crate) access: EngineAccess,
-    /// The attempt that awaits a stage from the call, and the QTI identifier
-    /// of the adaptive section, as stored.
+    /// The attempt that awaits a stage from the call, or whose last report of
+    /// a section it is, and the QTI identifier of the adaptive section, as
+    /// stored.
     pub(crate) attempt_id: Option<Uuid>,
     pub(crate) section: Option<String>,
+    /// Whether the attempt awaits a stage from it.
+    pub(crate) awaited: bool,
     pub(crate) engine_session: Option<String>,
     pub(crate) session_state: Option<String>,
     pub(crate) item_results: Option<Value>,
@@ -309,9 +416,22 @@ pub(crate) struct Call {
 }
 
 impl Call {
-    /// The attempt that awaits a stage from the call.
+    /// The attempt that the call asks for a stage for, or reports of.
     pub(crate) fn attempt(&self) -> Option<AttemptId> {
         self.attempt_id.map(AttemptId::from)
+    }
+
+    /// When the call, which failed again at `now`, is sent again, if it is, as
+    /// [`next_try`] says; `is_refused` is whether the engine refuses the call
+    /// itself.
+    pub(crate) fn next_try(&self, now: OffsetDateTime, is_refused: bool) -> Option<OffsetDateTime> {
+        let is_last_report = self.attempt_id.is_some() && !self.awaited;
+        let patience = if is_last_report && !is_refused {
+            Patience::LONG
+        } else {
+            Patience::SHORT
+        };
+        next_try(self.first_failed_at, self.failures, now, patience)
     }
 }
 
@@ -324,8 +444,8 @@ pub(crate) async fn load(
 ) -> Result<Option<Call>, sqlx::Error> {
     sqlx::query_as(
         "SELECT c.operation, c.delivery_id, c.engine, coalesce(e.credentials, c.credentials) AS credentials,
-                c.engine_section, c.attempt_id, c.section, c.engine_session, c.session_state,
-                c.item_results, c.failures, c.first_failed_at
+                c.engine_section, c.attempt_id, c.section, c.awaited, c.engine_session,
+                c.session_state, c.item_results, c.failures, c.first_failed_at
          FROM cat_engine_calls c
              LEFT JOIN delivery_cat_engines e ON e.tenant_id = c.tenant_id
                                                  AND e.delivery_id = c.delivery_id AND e.engine = c.engine
@@ -344,17 +464,27 @@ mod tests {
     #[test]
     fn a_failing_call_is_sent_a_last_time_at_the_end_of_the_retry_period() {
         let first = OffsetDateTime::UNIX_EPOCH;
-        assert_eq!(
-            next_try(None, 0, first),
-            Some(first + FIRST_WAIT),
-            "the first failure starts the period"
-        );
-        let late = first + RETRY_PERIOD - time::Duration::seconds(10);
-        assert_eq!(
-            next_try(Some(first), 20, late),
-            Some(first + RETRY_PERIOD),
-            "the last try falls at the end of the period"
-        );
-        assert_eq!(next_try(Some(first), 21, first + RETRY_PERIOD), None);
+        for patience in [Patience::SHORT, Patience::LONG] {
+            let Patience {
+                period,
+                longest_wait,
+            } = patience;
+            assert_eq!(
+                next_try(None, 0, first, patience),
+                Some(first + FIRST_WAIT),
+                "the first failure starts the period"
+            );
+            let next = |failures, now| next_try(Some(first), failures, now, patience);
+            assert_eq!(next(3, first), Some(first + time::Duration::seconds(8)));
+            assert_eq!(next(20, first), Some(first + longest_wait));
+            assert_eq!(next(40, first), Some(first + longest_wait));
+            let late = first + period - time::Duration::seconds(10);
+            assert_eq!(
+                next(20, late),
+                Some(first + period),
+                "the last try falls at the end of the period"
+            );
+            assert_eq!(next(21, first + period), None);
+        }
     }
 }

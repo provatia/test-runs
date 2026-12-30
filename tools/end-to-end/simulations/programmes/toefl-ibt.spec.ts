@@ -15,6 +15,7 @@ import {
   question,
   through,
 } from "../../steps/simulation.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   checkDevices,
   detailsRun,
@@ -222,3 +223,5 @@ test("a candidate of TOEFL iBT checks their microphone, takes Reading and Listen
     await expect(budi.locator(".total")).toHaveCount(0);
   });
 });
+
+takenByEachHand({ programme: "toefl-ibt", test: "TOEFL iBT" });

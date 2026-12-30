@@ -15,6 +15,7 @@ import { useMemo } from "react";
 import { request } from "../../../api/api.ts";
 import { readEvery } from "../../../api/lists.ts";
 import { type Loaded, type Reader, useReading } from "../../../api/loading.ts";
+import { minutesSince } from "../../../time/shown.ts";
 
 /**
  * How long after the room reads the examination and its observation it
@@ -28,6 +29,7 @@ const ENTRY_STANDINGS = [
   "waiting",
   "suspended",
   "on_break",
+  "awaiting_engine",
   "writing",
   "not_started",
   "absent",
@@ -64,6 +66,19 @@ export function isOnBreak(entry: ObservedEntry): boolean {
 }
 
 /**
+ * For how many minutes the CAT engine that `entry` waits for fails, or
+ * `undefined` where it waits for none.
+ */
+export function minutesWithoutEngine(entry: ObservedEntry): number | undefined {
+  const since = entry.attempt?.cat_engine_failed_at;
+  return entry.state !== "admitted" ||
+    entry.attempt?.state !== "in_progress" ||
+    since === undefined
+    ? undefined
+    : minutesSince(since);
+}
+
+/**
  * The entries of `read`, each the same object as in `earlier` where nothing
  * of it changed, so that the rows of those are not rendered again.
  */
@@ -92,11 +107,13 @@ export interface ObservedRoom {
    * they are resumed together.
    */
   readonly suspended: readonly ObservedEntry[];
+  /** Those who wait for a CAT engine that fails. */
+  readonly withoutEngine: readonly ObservedEntry[];
 }
 
 /** Whether every attempt of `counts`, of two at least, is suspended. */
 export function areAllPaused(counts: ObservationCounts): boolean {
-  return counts.suspended > 1 && counts.writing === 0;
+  return counts.suspended > 1 && counts.writing + counts.awaiting_engine === 0;
 }
 
 /** Those of the examination `id`, in `room` if given, that stand so. */
@@ -136,9 +153,10 @@ function roomReader(
         : readEvery<ObservedEntry>(standingPath(id, standing, room), {
             signal,
           });
-    const [waiting, suspended] = await Promise.all([
+    const [waiting, suspended, withoutEngine] = await Promise.all([
       those("waiting", counts.waiting),
       those("suspended", areAllPaused(counts) ? 0 : counts.suspended),
+      those("awaiting_engine", counts.awaiting_engine),
     ]);
     if (!waiting.ok) {
       return waiting;
@@ -146,11 +164,15 @@ function roomReader(
     if (!suspended.ok) {
       return suspended;
     }
+    if (!withoutEngine.ok) {
+      return withoutEngine;
+    }
     earlier = {
       room,
       counts,
       waiting: kept(earlier?.waiting, waiting.value),
       suspended: kept(earlier?.suspended, suspended.value),
+      withoutEngine: kept(earlier?.withoutEngine, withoutEngine.value),
     };
     return { ok: true, value: earlier };
   };

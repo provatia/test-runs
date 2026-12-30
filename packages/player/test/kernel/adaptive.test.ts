@@ -7,10 +7,11 @@ import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { activated, pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import {
   ADAPTIVE,
+  TEMPLATES_ADAPTIVE,
   TEMPLATES_ADAPTIVE_NONLINEAR,
 } from "@provatia/kernel-testing/test-packages";
 import { ENGLISH } from "@provatia/player-components/locales";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { commands, userEvent } from "vitest/browser";
 
 import { ToolAnnouncedEvent } from "../../src/index.ts";
@@ -58,6 +59,30 @@ test("while the CAT engine is still selecting the next item, the player shows a 
   expect(textOf(element, ".state")).toBe("");
   expect(textOf(element, "#item-label")).toBe("Question 2");
   await expect.poll(() => focusedElement()?.getAttribute("part")).toBe("item");
+});
+
+/** player/shell#CAT engine that is away */
+test("while the CAT engine is away, the player says that the time stands still, and after a minute whom to tell", async () => {
+  // The player counts by the page's timers and its monotonic clock.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const { candidateSessionToken } = await startAttemptOf(TEMPLATES_ADAPTIVE);
+  const element = placePlayer(candidateSessionToken);
+  const { awaitingStage, timeRests, lateStage } = ENGLISH.strings.player;
+  await expect
+    .poll(() => textOf(element, ".state"))
+    .toBe(`${awaitingStage} ${timeRests}`);
+  expect(textOf(element, '[part="time"]')).toBe("Moons 10:00");
+  await vi.advanceTimersByTimeAsync(60_000);
+  await expect
+    .poll(() => textOf(element, ".state"))
+    .toBe(`${awaitingStage} ${timeRests} ${lateStage}`);
+  expect(textOf(element, '[part="time"]')).toBe("Moons 10:00");
+  await commands.releaseStage("createSession");
+  await whenShown(element, '[data-choice-identifier="ChoiceA"]');
+  expect(textOf(element, ".state")).toBe("");
 });
 
 /**

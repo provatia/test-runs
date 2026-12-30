@@ -80,6 +80,7 @@ export const RESULT: CandidateResult = {
   examination_title: "Physics, first sitting",
   completed_at: "2027-01-11T02:41:07Z",
   status: "final",
+  cut_short: false,
   outcomes: OUTCOMES,
 };
 

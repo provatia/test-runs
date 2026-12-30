@@ -18,20 +18,27 @@ import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { useKept } from "../../../navigation/kept.ts";
 import { Link } from "../../../navigation/routing.tsx";
-import { shownRemaining } from "../../../time/shown.ts";
+import { shownMinutes, shownRemaining } from "../../../time/shown.ts";
 import {
   type EntryStanding,
   everyoneIn,
   isOnBreak,
+  minutesWithoutEngine,
   nameOf,
   OBSERVED_AFTER_MILLISECONDS,
   referenceOf,
   standingName,
 } from "./observation.ts";
 
-/** Where those stand who need nobody, as the strings name it. */
+/** Where those stand whom a filter shows, as the strings name it. */
 type Standing =
-  "writing" | "onBreak" | "notStarted" | "absent" | "refused" | "completed";
+  | "writing"
+  | "paused"
+  | "onBreak"
+  | "notStarted"
+  | "absent"
+  | "refused"
+  | "completed";
 
 /**
  * The standings, in the order a candidate goes through them, each as the
@@ -39,12 +46,20 @@ type Standing =
  */
 const STANDINGS: readonly (readonly [Standing, EntryStanding])[] = [
   ["writing", "writing"],
+  ["paused", "suspended"],
   ["onBreak", "on_break"],
   ["notStarted", "not_started"],
   ["absent", "absent"],
   ["refused", "refused"],
   ["completed", "completed"],
 ];
+
+/** Where nobody stands in most examinations: named while somebody does. */
+const RARE: ReadonlySet<EntryStanding> = new Set([
+  "suspended",
+  "on_break",
+  "refused",
+]);
 
 /**
  * From how many on the list has a search and filters. Chosen: fewer are read
@@ -88,6 +103,7 @@ export function Everyone({
     (entry: ObservedEntry) => {
       const { attempt } = entry;
       const left = attempt?.seconds_left;
+      const withoutEngine = minutesWithoutEngine(entry);
       return (
         <Row
           title={
@@ -102,9 +118,16 @@ export function Everyone({
                 ? words.onBreak
                 : attempt.state === "suspended"
                   ? sentenceCase(words.isPaused, language)
-                  : left === undefined
-                    ? words.writes
-                    : shownRemaining(left)
+                  : withoutEngine !== undefined
+                    ? sentenceCase(
+                        words.awaitsEngine(
+                          shownMinutes(withoutEngine, language),
+                        ),
+                        language,
+                      )
+                    : left === undefined
+                      ? words.writes
+                      : shownRemaining(left)
           }
         >
           {referenceOf(entry)}
@@ -131,12 +154,8 @@ export function Everyone({
           />
           <div className="staff-actions">
             {STANDINGS.filter(
-              // Few examinations hold a candidate who may take a break, or
-              // who was refused.
               ([, named]) =>
-                (named !== "on_break" && named !== "refused") ||
-                counts[named] > 0 ||
-                shown === named,
+                !RARE.has(named) || counts[named] > 0 || shown === named,
             ).map(([each, named]) => (
               <Button
                 key={each}

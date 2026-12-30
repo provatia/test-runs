@@ -46,7 +46,7 @@ pub(crate) struct Followed {
     organization: OrganizationId,
     examination: ExaminationId,
     /// The candidate's entry token.
-    token: String,
+    pub(crate) token: String,
     /// How many of its events the log holds.
     happened: Arc<AtomicUsize>,
     /// Whether the rescoring that an event is the end of skipped [`ATTEMPT`].
@@ -81,6 +81,7 @@ impl Followed {
                         "state": {
                             "delivery": DELIVERY,
                             "completed_at": COMPLETED_AT,
+                            "reason": "time_limit_elapsed",
                             "attempt": ATTEMPT,
                             "skipped": skipped,
                         },
@@ -159,7 +160,7 @@ async fn recorded(instance: &Instance) -> Vec<String> {
 }
 
 /// Returns once `instance` has applied the kernel's events up to `position`.
-async fn applied(instance: &Instance, position: &str) {
+pub(crate) async fn applied(instance: &Instance, position: &str) {
     let applied = async || -> Option<String> {
         sqlx::query_scalar("SELECT position FROM kernel_positions")
             .fetch_optional(&instance.database.pool)

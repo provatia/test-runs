@@ -331,7 +331,10 @@ fn examination_endpoints() -> OpenApiRouter<ApiState> {
             invigilation::interventions::endpoints::grant_time_to_each
         ))
         .routes(routes!(invigilation::incidents::record))
-        .routes(routes!(invigilation::incidents::list_incidents))
+        .routes(routes!(
+            invigilation::incidents::list_incidents,
+            invigilation::incidents::record_shared
+        ))
         .routes(routes!(invigilation::entry_record::get))
         .routes(routes!(invigilation::report::get))
         .routes(routes!(invigilation::report::sign))

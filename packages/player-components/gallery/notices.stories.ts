@@ -35,6 +35,7 @@ const LEFT: RemainingTime = {
   identifier: "planets",
   title: "The planets",
   seconds: 300,
+  running: true,
 };
 
 /** The notices of the attempt `story` describes, at its third question. */
@@ -154,6 +155,7 @@ export const QuestionTimeEnded: Story = {
           identifier: "I2",
           title: "Largest planet",
           seconds: 0,
+          running: true,
         },
       ],
       item: {

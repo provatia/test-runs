@@ -29,8 +29,8 @@ import { LocalizedElement } from "../localized-element.js";
  * const timers = document.createElement("provatia-timers");
  * timers.locale = await loadLocale(["en"]);
  * timers.timers = [
- *   { unit: "test", identifier: "planets", title: "The planets", seconds: 3540 },
- *   { unit: "section", identifier: "S1", title: "Warm-up", seconds: 600 },
+ *   { unit: "test", identifier: "planets", title: "The planets", seconds: 3540, running: true },
+ *   { unit: "section", identifier: "S1", title: "Warm-up", seconds: 600, running: true },
  * ];
  * document.body.append(timers);
  * ```

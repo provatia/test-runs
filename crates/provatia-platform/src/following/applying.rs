@@ -86,9 +86,9 @@ pub(super) async fn apply(
                 }));
             }
             Effect::Close(delivery) => {
-                if let Some(closed) = close(&mut transaction, delivery).await? {
+                if let Some(closed) = close(&mut transaction, organization, delivery).await? {
                     changed.extend(closed.entries.into_iter().map(Subject::Entry));
-                    recorded.extend(closed.events);
+                    recorded.push(closed.examination.event(RecordedType::ExaminationClosed));
                 }
             }
             Effect::Rescoring(ended) => {
@@ -289,11 +289,13 @@ async fn end_rescoring(
     Ok(Some((examination.id, event)))
 }
 
-/// Closes the examination whose delivery `delivery` the kernel has closed,
-/// when it is published and no close of it is asked for, which would be the
-/// one that closed the delivery and records the close itself.
+/// Closes the examination of `organization` whose delivery `delivery` the
+/// kernel has closed, when it is published and no close of it is asked for,
+/// which would be the one that closed the delivery and records the close
+/// itself.
 async fn close(
     transaction: &mut PgConnection,
+    organization: OrganizationId,
     delivery: &DeliveryId,
 ) -> Result<Option<Closed>, sqlx::Error> {
     let Some(examination) = examinations::lock_by_delivery(transaction, delivery).await? else {
@@ -302,7 +304,7 @@ async fn close(
     if kernel_requests::load_any(transaction, examination.id, Asked::Close).await? {
         return Ok(None);
     }
-    closing::record(transaction, examination.id).await
+    closing::record(transaction, organization, examination.id).await
 }
 
 /// Carries out each completion among `effects`: makes its entry completed
@@ -326,7 +328,7 @@ async fn complete(
     }
     let ended: Vec<_> = completions
         .iter()
-        .map(|one| (&one.attempt, one.actor, one.completed_at))
+        .map(|one| (&one.attempt, one.end, one.completed_at))
         .collect();
     // An attempt completed before, as one an entry admitted again to start
     // another last started, completes its entry no more.

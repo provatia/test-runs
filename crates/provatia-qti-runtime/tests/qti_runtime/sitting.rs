@@ -6,7 +6,7 @@ use provatia_qti_runtime::{
     ExternalScore, Move, Restored, TestContent, TestInputError, TestSession,
 };
 
-use crate::support::{at, choice, key, standing};
+use crate::support::{at, choice, key, standing, unsettled};
 
 pub(crate) struct Sitting {
     pub(crate) content: TestContent,
@@ -87,8 +87,7 @@ impl Sitting {
 
     /// The outcomes that rest on an awaited score.
     pub(crate) fn unsettled(&self) -> Vec<&str> {
-        let resting = self.session.unsettled_outcomes(&self.content);
-        resting.into_iter().map(Identifier::as_str).collect()
+        unsettled(&self.session, &self.content)
     }
 
     /// The test outcomes whose external score is awaited.

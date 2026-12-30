@@ -399,7 +399,7 @@ impl TestSession {
                         || self.is_open_instance(position, holder);
                     let reachable =
                         position >= next || goes_back && place.test_part == self.test_part;
-                    holds && reachable && !self.has_ended(place)
+                    holds && reachable && !self.has_ended(content, place)
                 })
             })
     }
@@ -539,7 +539,9 @@ impl<P: Plan> TestSession<P> {
             part_title,
             true,
         ));
-        for section in self.current_sections(content) {
+        let mut sections = self.current_sections(content);
+        sections.retain(|section| !self.has_closed_early(content, section));
+        for section in sections {
             let heading = content.heading(&section);
             units.push(timed(
                 (TimedUnitKind::Section, Unit::Group(section.clone())),
@@ -630,6 +632,7 @@ impl<P: Plan> TestSession<P> {
                 ends.extend(
                     sections
                         .filter(|section| !self.ended.contains(section))
+                        .filter(|section| !self.has_closed_early(content, section))
                         .filter_map(|section| elapses(clock, Unit::Group(section))),
                 );
             }

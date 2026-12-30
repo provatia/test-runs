@@ -771,6 +771,7 @@ async fn a_report_names_the_assessment_platform_for_a_suspension_it_made() {
         .await;
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
     assert_eq!(published.close().await.status(), StatusCode::OK);
+    published.completed(1).await;
 
     let report = published
         .instance
@@ -781,8 +782,15 @@ async fn a_report_names_the_assessment_platform_for_a_suspension_it_made() {
         .await;
 
     let happenings = report["happenings"].as_array().expect("happenings");
-    assert_eq!(happenings.len(), 1, "{report}");
-    assert_eq!(happenings[0]["type"], "attempt.suspended");
+    let kinds: Vec<&Value> = happenings.iter().map(|each| &each["type"]).collect();
+    assert_eq!(
+        kinds,
+        [
+            "attempt.suspended",
+            "examination.closed",
+            "examination.closed"
+        ]
+    );
     assert_eq!(happenings[0]["actor"], "assessment_platform");
 }
 

@@ -137,8 +137,8 @@ pub(crate) async fn list(
         candidates::push_starting(&mut statement, starting);
         statement.push(")");
     }
-    if let Some((standing, suspended)) = query.standing {
-        push_standing(&mut statement, standing, suspended);
+    if let Some((standing, held_up)) = query.standing {
+        push_standing(&mut statement, standing, held_up);
     }
     if let Some(after) = query.page.and_then(PageRequest::after) {
         statement.push(" AND entry.entry_id > ").push_bind(after);
@@ -172,16 +172,15 @@ pub(crate) async fn list_attempted_by_reference(
 }
 
 /// The condition, after `AND`, that the entry named `entry` stands as
-/// `standing`, when the kernel holds the attempts `suspended` so: on a break
-/// for [`EntryStanding::OnBreak`], for another reason for
-/// [`EntryStanding::Suspended`], and for either for
-/// [`EntryStanding::Writing`].
+/// `standing`, when the kernel holds the attempts `held_up` so; for
+/// [`EntryStanding::Writing`], those of every other standing of an open
+/// attempt.
 fn push_standing(
     statement: &mut QueryBuilder<Postgres>,
     standing: EntryStanding,
-    suspended: &[AttemptId],
+    held_up: &[AttemptId],
 ) {
-    let suspended: Vec<String> = suspended.iter().map(ToString::to_string).collect();
+    let held_up: Vec<String> = held_up.iter().map(ToString::to_string).collect();
     let state = match standing {
         EntryStanding::Waiting => EntryState::Waiting,
         EntryStanding::Absent => EntryState::Absent,
@@ -190,19 +189,20 @@ fn push_standing(
         EntryStanding::Withdrawn => EntryState::Withdrawn,
         EntryStanding::Suspended
         | EntryStanding::OnBreak
+        | EntryStanding::AwaitingEngine
         | EntryStanding::Writing
         | EntryStanding::NotStarted => EntryState::Admitted,
     };
     statement.push(" AND entry.state = ").push_bind(state);
     match standing {
-        EntryStanding::Suspended | EntryStanding::OnBreak => {
+        EntryStanding::Suspended | EntryStanding::OnBreak | EntryStanding::AwaitingEngine => {
             statement
                 .push(
                     " AND entry.entry_id IN (
                          SELECT attempt.entry_id FROM entry_attempts AS attempt
                          WHERE attempt.completed_at IS NULL AND attempt.attempt_id = ANY(",
                 )
-                .push_bind(suspended)
+                .push_bind(held_up)
                 .push("))");
         }
         EntryStanding::Writing => {
@@ -213,7 +213,7 @@ fn push_standing(
                                     AND attempt.completed_at IS NULL
                                     AND attempt.attempt_id <> ALL(",
                 )
-                .push_bind(suspended)
+                .push_bind(held_up)
                 .push("))");
         }
         EntryStanding::NotStarted => {

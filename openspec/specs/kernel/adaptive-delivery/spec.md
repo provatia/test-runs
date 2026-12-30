@@ -160,14 +160,18 @@ A request the kernel makes to a CAT engine or its token endpoint SHALL fail when
 - **THEN** the kernel treats the call as failed, before it reads the outcome variables as values
 
 ### Requirement: Calls to one engine delay no other
-The kernel SHALL send at most 8 calls of one database at once to a CAT engine from an instance, so that an engine that does not answer delays no call to another.
+The kernel SHALL send at most 8 calls at once to a CAT engine from an instance, so that an engine that does not answer delays no call to another, and of the calls to one engine first those that a candidate waits for.
 
 #### Scenario: Two engines, one silent
 - **WHEN** 9 attempts wait for an engine that accepts calls and never answers, and an attempt enters an adaptive section of another engine
 - **THEN** the silent engine has received 8 calls, and the other attempt is presented its first item
 
+#### Scenario: Room that ends beside one that starts
+- **WHEN** the attempts of 9 candidates end in the middle of a stage, their engine has received the last reports of 8 and answers none, and another attempt enters an adaptive section of that engine
+- **THEN** the engine receives Create Session for that attempt before the ninth report
+
 ### Requirement: Results reported to a CAT engine
-Submit Results SHALL report the items presented since the last stage was asked for, or in a test part navigated in nonlinear mode every item the section has presented, as `specs/qti/test-processing` "Item results for a CAT engine" states. It SHALL carry no item the candidate has not been presented, no variable of the test, and no `context`, whether the candidate's identifier or the attempt's (`conformance/interpretations.md` INT-115).
+Submit Results SHALL report the items that `specs/qti/test-processing` "Item results for a CAT engine", or of a last report "Last report to a CAT engine", states. It SHALL carry no item the candidate has not been presented, no variable of the test, and no `context`, whether the candidate's identifier or the attempt's (`conformance/interpretations.md` INT-115).
 
 #### Scenario: Second stage reported
 - **WHEN** a candidate has answered the only item of the second stage of an adaptive section of 5 items in a linear test part
@@ -215,11 +219,11 @@ The kernel SHALL send a call to a CAT engine again when the kernel instance that
 - **THEN** the attempt continues with the engine session the second call created, and the kernel calls End Session for the first
 
 ### Requirement: Engine failures
-While an engine is unreachable, returns an error, or returns an answer the section cannot accept, the kernel SHALL report to the candidate that the next item is not yet available and SHALL retry the call 1 second after the first failure, then after twice the previous wait, up to 30 seconds. The wait is excluded from time, as `specs/kernel/candidate-session` "Kernel-enforced time" states.
+While an engine is unreachable, returns an error, or returns an answer the section cannot accept, the kernel SHALL report to the candidate that the next item is not yet available and SHALL retry the call 1 second after the first failure, then after twice the previous wait, up to 30 seconds. The attempt SHALL tell clients since when the engine fails. The wait is excluded from time, as `specs/kernel/candidate-session` "Kernel-enforced time" states.
 
 #### Scenario: Engine outage
 - **WHEN** the engine fails to answer for 2 minutes and then recovers
-- **THEN** the candidate sees a waiting state for those 2 minutes, the attempt then continues, and the section's elapsed time excludes them
+- **THEN** the candidate sees a waiting state for those 2 minutes, in which a client that lists the attempts reads since when the engine fails, the attempt then continues, and the section's elapsed time excludes them
 
 #### Scenario: Item outside the pool from the engine
 - **WHEN** the engine returns an item identifier the section does not reference
@@ -236,19 +240,64 @@ When a CAT engine is still failing at the end of the retry period, the kernel SH
 - **WHEN** the engine fails every call for the 10 minutes after the first failed call for a stage
 - **THEN** the section ends, the attempt continues, and the result states that the section was cut short by an engine failure
 
+### Requirement: Last report of an adaptive section
+When an attempt leaves an adaptive section and owes its engine a last report (`specs/qti/test-processing` "Last report to a CAT engine"), the kernel SHALL send it by Submit Results, or as the call that the attempt awaited a stage from. Its answer SHALL set the outcomes of the attempt, or of its result, which until then awaits those declared `externalMachine`, and present no item. The attempt SHALL go on meanwhile. Of an attempt erased, or whose delivery is deleted, no report SHALL be sent.
+
+#### Scenario: Attempt ended in the middle of a stage
+- **WHEN** a candidate has answered the first of the two items of a second stage and not opened the other, and the attempt ends: by the candidate, by a client, by its time, or with its delivery
+- **THEN** the engine is told of the first item alone, and until it answers, the result is `pending_external_scoring`, holds the ability the engine gave with the stage, and names it as awaited; the answer, though it names an item, makes the result `final` with the ability it gives
+
+#### Scenario: Section left while the attempt goes on
+- **WHEN** the maximum time of an adaptive section elapses in the middle of a stage, and a section of another engine follows
+- **THEN** the candidate is presented an item of that section, and the result at the end of the attempt is `final` and holds the ability the first engine answered to the last report
+
+#### Scenario: Engine that only chooses the items
+- **WHEN** the attempt of a test that declares no outcome `externalMachine` is terminated in the middle of a stage
+- **THEN** its result is `final` at once, and the engine is told of the item answered
+
+#### Scenario: Candidate erased while a last report waits
+- **WHEN** a client erases the candidate of an attempt whose last report the engine has refused
+- **THEN** the report is not sent again, and the kernel ends the engine session
+
+#### Scenario: Delivery deleted while a last report waits
+- **WHEN** a client deletes the delivery of an attempt whose last report the engine has refused
+- **THEN** the report is not sent again, and the kernel ends the section on its engine
+
+### Requirement: Rescoring while a last report waits
+Where a rescoring changes the results that a last report holds before its engine has answered, the kernel SHALL send the report with the results as they become, and SHALL NOT take the answer to the earlier ones.
+
+#### Scenario: Key corrected while a last report waits
+- **WHEN** an engine refuses the last report of an answer that scored 1, the delivery is rescored with a key by which it scores 0, and the engine then answers
+- **THEN** the engine is told that the answer scores 0, and the result holds the ability it answers, is `final`, and names no outcome as outdated
+
+### Requirement: Failed last reports
+The kernel SHALL send a last report that fails again with the waits of "Engine failures", but of up to 15 minutes, for 7 days, or for 10 minutes where the engine refuses it with 400 or 404 (CAT 1.0 REST binding, section 2.4), and SHALL record none of its failures on the trail. It SHALL then give it up and log an `error` naming the call, the engine, what failed, the delivery, the attempt, and the engine's identifiers of the section and the session. A client can still give the score.
+
+#### Scenario: Engine down as a delivery ends
+- **WHEN** a CAT engine refuses every call as a delivery ends with an attempt in the middle of a stage, and later recovers
+- **THEN** the result awaits the engine's outcome until the engine has answered the last report, and only then does the kernel end the section on its engine
+
+#### Scenario: Engine that recovers after its section was cut short
+- **WHEN** a CAT engine fails for the 10 minutes after a candidate has answered a stage, and then answers
+- **THEN** the result names the section as cut short and awaits the engine's outcome, and once the engine has answered the last report it holds the outcome, is `final`, and names the section still
+
+#### Scenario: Engine that never takes a last report
+- **WHEN** a CAT engine answers one last report with 503 for 7 days, and another with 404 for 10 minutes
+- **THEN** the kernel sends neither any more, ends their engine sessions, and logs an `error` for each, and the results still await the engine's outcome
+
 ### Requirement: Ending engine sessions
-The kernel SHALL call the CAT engine's End Session endpoint when an engine session will receive no further results: when its section ends or is cut short, or when the attempt is completed or erased inside the section, unless the engine ended the session itself by answering with no further items, after which no request names the session (CAT 1.0 implementation guide, section 4.2).
+The kernel SHALL call the CAT engine's End Session endpoint when an engine session will receive no further results: when the attempt has left its section and owes no last report, when that report is given up or its answer names further items, or when the attempt is erased, unless the engine ended the session itself by answering with no further items, after which no request names the session (CAT 1.0 implementation guide, section 4.2).
 
 #### Scenario: Section ended by the engine
 - **WHEN** the engine returns no further items and the attempt moves on
 - **THEN** the kernel calls no End Session for that attempt's engine session
 
 #### Scenario: Attempt terminated inside a section
-- **WHEN** a client terminates an attempt that is inside an adaptive section
-- **THEN** the kernel calls End Session for that attempt's engine session
+- **WHEN** a client terminates an attempt whose candidate has opened an item of an adaptive section
+- **THEN** the kernel sends the last report of the section, and then calls End Session for that attempt's engine session
 
 ### Requirement: Ending engine sections
-The kernel SHALL call the CAT engine's End Section endpoint once for each adaptive section of a delivery: when the delivery is closed and has no open attempt left, or when it is deleted, whichever comes first.
+The kernel SHALL call the CAT engine's End Section endpoint once for each adaptive section of a delivery: when the delivery is closed, has no open attempt left, and owes no engine a last report, or when it is deleted, whichever comes first.
 
 #### Scenario: Delivery closed
 - **WHEN** a delivery with an adaptive section is closed and its last open attempt completes

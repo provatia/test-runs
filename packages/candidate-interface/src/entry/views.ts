@@ -82,7 +82,7 @@ export type StartRefusal =
   | "unavailable";
 
 /** How an attempt ended, or the examination with it. */
-export type End = "ended" | "timeElapsed" | "terminated" | "over";
+export type End = "ended" | "timeElapsed" | "terminated" | "cutShort" | "over";
 
 /** The row of an entry on its examination's score board. */
 export interface BoardPlace {

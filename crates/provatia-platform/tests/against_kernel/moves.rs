@@ -257,6 +257,7 @@ async fn a_move_outlives_the_entry_it_added_and_is_never_read_as_a_termination()
             (&json!("entry.moved"), &json!("Taken ill, 09:20")),
             (&json!("entry.reinstated"), &Value::Null),
             (&json!("entry.moved"), &json!("Right one")),
+            (&json!("examination.closed"), &Value::Null),
         ]
     );
     let attendance = report["attendance"].as_array().expect("an attendance list");
@@ -405,7 +406,7 @@ async fn a_move_that_is_not_recorded_leaves_the_attempt_in_progress() {
         .iter()
         .map(|happening| &happening["type"])
         .collect();
-    assert_eq!(kinds, ["entry.moved"]);
+    assert_eq!(kinds, ["entry.moved", "examination.closed"]);
 }
 
 /// platform/entries#Kernel unreachable at the move

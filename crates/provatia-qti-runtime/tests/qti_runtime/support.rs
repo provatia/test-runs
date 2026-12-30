@@ -268,6 +268,15 @@ pub(crate) fn adaptive_subtests() -> TestContent {
     ])
 }
 
+/// The names of the outcomes of `session` that rest on an awaited score.
+pub(crate) fn unsettled<'c>(session: &TestSession, content: &'c TestContent) -> Vec<&'c str> {
+    session
+        .unsettled_outcomes(content)
+        .into_iter()
+        .map(Identifier::as_str)
+        .collect()
+}
+
 /// Where `session` stands: the key of its item, or the adaptive section
 /// whose stage it awaits.
 pub(crate) fn standing(session: &TestSession, content: &TestContent) -> Option<String> {

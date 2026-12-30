@@ -6,6 +6,7 @@ mod adaptive;
 mod attempts;
 mod content;
 mod determinism;
+mod last_reports;
 mod navigation;
 mod numbers;
 mod outcome_processing;

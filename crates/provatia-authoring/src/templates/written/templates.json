@@ -4240,6 +4240,354 @@
     "cohort_scores": []
   },
   {
+    "id": "indonesian-proficiency-with-writing",
+    "group": "indonesian",
+    "name": {
+      "en": "Proficiency in Indonesian, with writing",
+      "id": "Kemahiran berbahasa Indonesia, ditambah menulis"
+    },
+    "description": {
+      "en": "Listening, grammar, reading, whose answers decide which questions follow; then writing",
+      "id": "Mendengarkan, kaidah, membaca, yang jawabannya menentukan soal berikutnya; lalu menulis"
+    },
+    "search_words": [
+      "bipa",
+      "bahasa",
+      "tes",
+      "uji"
+    ],
+    "parts": [
+      {
+        "title": "Mendengarkan, teslet sintas",
+        "time_limit_seconds": 240,
+        "sections": [
+          {
+            "qti_identifier": "DENGAR_SINTAS",
+            "title": "Mendengarkan, teslet sintas",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Mendengarkan, teslet sosial",
+        "time_limit_seconds": 520,
+        "sections": [
+          {
+            "qti_identifier": "DENGAR_SOSIAL",
+            "title": "Mendengarkan, teslet sosial",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Mendengarkan, teslet vokasional",
+        "time_limit_seconds": 520,
+        "sections": [
+          {
+            "qti_identifier": "DENGAR_VOKASIONAL",
+            "title": "Mendengarkan, teslet vokasional",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Mendengarkan, teslet akademik",
+        "time_limit_seconds": 520,
+        "sections": [
+          {
+            "qti_identifier": "DENGAR_AKADEMIK",
+            "title": "Mendengarkan, teslet akademik",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Mendengarkan, teslet tambahan",
+        "time_limit_seconds": 120,
+        "sections": [
+          {
+            "qti_identifier": "DENGAR_TAMBAHAN",
+            "title": "Mendengarkan, teslet tambahan",
+            "question_count": 5,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Merespons Kaidah, teslet sintas",
+        "time_limit_seconds": 480,
+        "sections": [
+          {
+            "qti_identifier": "KAIDAH_SINTAS",
+            "title": "Merespons Kaidah, teslet sintas",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Merespons Kaidah, teslet sosial",
+        "time_limit_seconds": 240,
+        "sections": [
+          {
+            "qti_identifier": "KAIDAH_SOSIAL",
+            "title": "Merespons Kaidah, teslet sosial",
+            "question_count": 5,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Merespons Kaidah, teslet vokasional",
+        "time_limit_seconds": 240,
+        "sections": [
+          {
+            "qti_identifier": "KAIDAH_VOKASIONAL",
+            "title": "Merespons Kaidah, teslet vokasional",
+            "question_count": 5,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Merespons Kaidah, teslet akademik",
+        "time_limit_seconds": 240,
+        "sections": [
+          {
+            "qti_identifier": "KAIDAH_AKADEMIK",
+            "title": "Merespons Kaidah, teslet akademik",
+            "question_count": 5,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Merespons Kaidah, teslet tambahan",
+        "time_limit_seconds": 240,
+        "sections": [
+          {
+            "qti_identifier": "KAIDAH_TAMBAHAN",
+            "title": "Merespons Kaidah, teslet tambahan",
+            "question_count": 5,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Membaca, teslet sintas",
+        "time_limit_seconds": 675,
+        "sections": [
+          {
+            "qti_identifier": "MEMBACA_SINTAS",
+            "title": "Membaca, teslet sintas",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Membaca, teslet sosial",
+        "time_limit_seconds": 675,
+        "sections": [
+          {
+            "qti_identifier": "MEMBACA_SOSIAL",
+            "title": "Membaca, teslet sosial",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Membaca, teslet vokasional",
+        "time_limit_seconds": 675,
+        "sections": [
+          {
+            "qti_identifier": "MEMBACA_VOKASIONAL",
+            "title": "Membaca, teslet vokasional",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Membaca, teslet akademik",
+        "time_limit_seconds": 675,
+        "sections": [
+          {
+            "qti_identifier": "MEMBACA_AKADEMIK",
+            "title": "Membaca, teslet akademik",
+            "question_count": 10,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 10.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Membaca, teslet tambahan",
+        "time_limit_seconds": 338,
+        "sections": [
+          {
+            "qti_identifier": "MEMBACA_TAMBAHAN",
+            "title": "Membaca, teslet tambahan",
+            "question_count": 5,
+            "question_kinds": [
+              "choice"
+            ],
+            "points": 5.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "title": "Menulis",
+        "time_limit_seconds": 2100,
+        "sections": [
+          {
+            "qti_identifier": "MENULIS_1",
+            "title": "Menulis, soal pertama",
+            "time_limit_seconds": 900,
+            "question_count": 1,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 20.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 20.0
+            }
+          },
+          {
+            "qti_identifier": "MENULIS_2",
+            "title": "Menulis, soal kedua",
+            "time_limit_seconds": 1200,
+            "question_count": 1,
+            "question_kinds": [
+              "essay"
+            ],
+            "points": 20.0,
+            "answer_points": {
+              "least": 0.0,
+              "most": 20.0
+            }
+          }
+        ]
+      }
+    ],
+    "estimated_scores": [
+      "Perkiraan skor simulasi (simulation estimate of the score)",
+      "Perkiraan predikat simulasi (simulation estimate of the level)",
+      "Seksi I Mendengarkan, perkiraan simulasi (simulation estimate)",
+      "Seksi II Merespons Kaidah, perkiraan simulasi (simulation estimate)",
+      "Seksi III Membaca, perkiraan simulasi (simulation estimate)",
+      "Seksi IV Menulis, perkiraan simulasi (simulation estimate)"
+    ],
+    "cohort_scores": []
+  },
+  {
     "id": "indonesian-proficiency-with-writing-and-speaking",
     "group": "indonesian",
     "name": {

@@ -13,7 +13,7 @@
 
 | Path | Holds |
 |---|---|
-| `src/lib.rs` | The commands, and what the library gives other tools: `run_script`, which runs a script in the form of a runtime fixture as `run` runs the fixtures, for `provatia-programmes`; `open` and `apply`, with which its tests run a session input by input; `score_by` and `assert_scores_are_read_as_run`, for the tests that score an item; and `used_features`, which finds the features that a document uses, for the tests of `provatia-platform` |
+| `src/lib.rs` | The commands, and what the library gives other tools: `run_scripts`, which runs scripts in the form of a runtime fixture as `run` runs the fixtures, for `provatia-programmes`; `open` and `apply`, with which its tests run a session input by input; `score_by` and `assert_scores_are_read_as_run`, for the tests that score an item; and `used_features`, which finds the features that a document uses, for the tests of `provatia-platform` |
 | `src/main.rs` | The command line |
 | `src/files.rs` | Finding the files a check reads: below a directory, or those of the repository that git does not ignore |
 | `src/certification.rs` | The feature identifiers of the QTI 3 Conformance Certification Guide and what the guide requires of each, which the feature check and the conformance report read, and a test compares with the fetched guide |

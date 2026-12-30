@@ -48,6 +48,11 @@ macro_rules! select_attempts {
                     (SELECT break_seconds FROM deliveries delivery
                      WHERE delivery.tenant_id = attempt.tenant_id
                        AND delivery.delivery_id = attempt.delivery_id) AS break_seconds,
+                    CASE WHEN attempt.awaiting_stage THEN
+                        (SELECT first_failed_at FROM cat_engine_calls call
+                         WHERE call.tenant_id = attempt.tenant_id AND call.attempt_id = attempt.attempt_id
+                           AND call.awaited)
+                    END AS cat_engine_failed_at,
                     clock_timestamp() AS now ",
             from_attempts_at_position!($rest)
         )
@@ -107,6 +112,14 @@ pub(crate) struct AttemptSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     r#break: Option<CurrentBreak>,
+    /// When the CAT engine it awaits a stage from first failed, while it
+    /// fails.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(nullable = false)]
+    cat_engine_failed_at: Option<OffsetDateTime>,
     /// When it was started.
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
@@ -277,6 +290,7 @@ struct AttemptRow {
     items_responded: i32,
     created_at: OffsetDateTime,
     suspension_reason: Option<SuspensionReason>,
+    cat_engine_failed_at: Option<OffsetDateTime>,
     #[sqlx(flatten)]
     breaks: Breaks,
 }
@@ -303,6 +317,7 @@ impl AttemptRow {
                 items_responded: self.items_responded,
                 suspension_reason: self.suspension_reason,
                 r#break: self.breaks.observed(self.now),
+                cat_engine_failed_at: self.cat_engine_failed_at,
                 created_at: self.created_at,
             },
             pnp_document: self.pnp_document,

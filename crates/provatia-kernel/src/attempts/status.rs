@@ -2,7 +2,7 @@
 //! what it waits for, and its time, read without its test session.
 
 use provatia_qti::Identifier;
-use provatia_qti_runtime::{ItemKey, Plan, TestContent, TestSession};
+use provatia_qti_runtime::{ItemKey, Plan, TestContent, TestSession, TestState};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::types::Json as Stored;
@@ -136,7 +136,7 @@ provatia_api::named_values! {
     ) {
         /// The attempt started at its first item.
         Started = "started",
-        /// The candidate moved, out of the last test part included.
+        /// The candidate moved.
         Moved = "moved",
         /// The maximum time of a timed unit elapsed, which ended it: in a test
         /// part navigated in linear mode, the candidate moved past a section,
@@ -144,7 +144,8 @@ provatia_api::named_values! {
         /// candidate's breaks reached the limit of the delivery, which ended
         /// the one they were on.
         TimeLimitElapsed = "time_limit_elapsed",
-        /// The candidate ended the attempt.
+        /// The candidate ended the attempt, or moved out of its last test
+        /// part.
         Ended = "ended",
         /// A client terminated the attempt.
         Terminated = "terminated",
@@ -153,6 +154,25 @@ provatia_api::named_values! {
         /// The scheduled test part the attempt awaited opened, and the
         /// candidate is at its first item.
         TestPartOpened = "test_part_opened",
+        /// The CAT engine of the adaptive section that the attempt awaited a
+        /// stage of ended the section.
+        SectionEnded = "section_ended",
+        /// The CAT engine of the adaptive section that the attempt awaited a
+        /// stage of failed for as long as a candidate waits, which ended the
+        /// section.
+        SectionCutShort = "section_cut_short",
+    }
+}
+
+impl PositionChange {
+    /// The change that a move of the candidate makes, which leaves the test
+    /// session in `state`.
+    pub(crate) fn of_move_to(state: TestState) -> Self {
+        if state == TestState::Closed {
+            Self::Ended
+        } else {
+            Self::Moved
+        }
     }
 }
 
