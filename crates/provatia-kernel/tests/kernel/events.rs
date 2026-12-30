@@ -37,7 +37,7 @@ const SCOPES: [&str; 6] = [
 ];
 
 /// The number of event types `specs/kernel/events` "Event types" lists.
-const EVENT_TYPES: usize = 15;
+const EVENT_TYPES: usize = 16;
 
 /// An attempt of the planets test, started by a tenant that may also read
 /// events.
@@ -633,6 +633,11 @@ async fn no_event_holds_candidate_data() {
     let server = installation.serve().await;
     let client = TenantClient::new(server.url(), installation.credential(&EVERY_SCOPE)).await;
     record_every_event_type(&client).await;
+    let database = installation.pool(&DatabaseName::main());
+    sqlx::raw_sql("UPDATE serving SET serves_until = serves_until - interval '1 minute'")
+        .execute(&database)
+        .await
+        .expect("the last note is taken for one a minute older");
     register_parts(server.url());
     let sensitive = installation.sensitive_texts();
     for sent in SENT {
@@ -645,8 +650,8 @@ async fn no_event_holds_candidate_data() {
         );
     }
 
-    // The removals of the erasure and of the delivery end in the background.
-    let database = installation.pool(&DatabaseName::main());
+    // The removals of the erasure and of the delivery end in the background,
+    // and the next note records the outage.
     let events = poll(
         async || -> Vec<(String, String)> {
             sqlx::query_as("SELECT type, row_to_json(events)::text FROM events")
@@ -729,6 +734,35 @@ async fn a_waiting_read_returns_an_event_once_the_transactions_before_it_have_en
             "result.finalized"
         ]
     );
+}
+
+/// The server has room for a limited number of locks, and an outage is told to
+/// every tenant in one transaction.
+#[tokio::test]
+async fn a_transaction_holds_one_place_in_the_log_for_all_the_events_it_records() {
+    let tenant = Tenant::new(&SCOPES).await;
+    let id = tenant_id(&tenant.client);
+    let mut transaction = tenant
+        .database()
+        .begin()
+        .await
+        .expect("a transaction begins");
+    let mut held = Vec::new();
+    for before in ["SAVEPOINT first", "ROLLBACK TO first", "SAVEPOINT second"] {
+        sqlx::raw_sql(before)
+            .execute(&mut *transaction)
+            .await
+            .expect("the savepoint is set, or gone back to");
+        record_in(&mut transaction, id).await;
+        let locks: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()",
+        )
+        .fetch_one(&mut *transaction)
+        .await
+        .expect("the locks are counted");
+        held.push(locks);
+    }
+    assert_eq!(held, [1, 1, 1]);
 }
 
 /// kernel/events#Transaction of another application open

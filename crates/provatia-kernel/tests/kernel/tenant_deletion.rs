@@ -41,9 +41,9 @@ const FILLED: [&str; 20] = [
      FROM (SELECT * FROM deliveries WHERE tenant_id = $1 LIMIT 1) one, generate_series(1, 25)",
     "INSERT INTO attempts (tenant_id, attempt_id, delivery_id, candidate, preview, state, position_change,
                            awaiting_stage, test_session, timers, breaks_granted, pinned_rescoring,
-                           scored_rescoring)
+                           scored_rescoring, time_runs_from)
      SELECT tenant_id, gen_random_uuid(), delivery_id, 'candidate', false, 'completed', 'ended', false,
-            '{}', '{}', false, 0, 0
+            '{}', '{}', false, 0, 0, 'infinity'
      FROM (SELECT * FROM deliveries WHERE tenant_id = $1 LIMIT 1) one, generate_series(1, 25)",
     "INSERT INTO attempt_deadlines (tenant_id, attempt_id, due_at)
      SELECT tenant_id, attempt_id, 'infinity' FROM attempts WHERE tenant_id = $1

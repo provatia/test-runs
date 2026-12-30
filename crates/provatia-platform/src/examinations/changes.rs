@@ -446,7 +446,9 @@ pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
 /// Records, for the actor of `request`, the end, the schedule, and the Browser
 /// Exam Keys that the delivery of its examination now has. When the window has
 /// been changed meanwhile so that it cannot end then, the delivery is given
-/// the examination's end again.
+/// the examination's end again, as it is where the assessment platform asks
+/// after an outage and the examination ends later: of the end that the kernel
+/// moved and the one that the platform moved, the later stands.
 async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantError> {
     let client = tenant.client().await?;
     loop {
@@ -472,9 +474,12 @@ async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantEr
                 .map(|keys| keys.browser_exam_keys),
             ..ExaminationChange::default()
         };
-        if read.settings.changed_by(&change).is_err() {
+        let ends_at = read.settings.window.ends_at();
+        let is_later = request.actor == Actor::AssessmentPlatform
+            && (ends_at.zip(delivered.value.ends_at)).is_some_and(|(own, given)| own > given);
+        if is_later || read.settings.changed_by(&change).is_err() {
             let update = UpdateDelivery {
-                ends_at: Some(read.settings.window.ends_at()),
+                ends_at: Some(ends_at),
                 ..UpdateDelivery::default()
             };
             client
@@ -496,11 +501,13 @@ async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantEr
         if let Some(changed) =
             record(&mut transaction, request.examination, &given, request.id).await?
         {
+            let audited = (request.actor != Actor::AssessmentPlatform)
+                .then(|| AuditRecord::new("examination.update", &changed.id));
             records::write(
                 &mut transaction,
                 tenant.organization,
                 request.actor,
-                &[AuditRecord::new("examination.update", &changed.id)],
+                audited.as_slice(),
                 &[changed.event(EventType::ExaminationChanged)],
             )
             .await?;

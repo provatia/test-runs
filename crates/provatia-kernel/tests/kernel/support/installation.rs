@@ -627,6 +627,16 @@ impl KernelProcess {
         self.signal("-TERM");
     }
 
+    /// Has the process stand still, as one does whose machine is suspended.
+    pub(crate) fn freeze(&self) {
+        self.signal("-STOP");
+    }
+
+    /// Has the process go on where it stood still.
+    pub(crate) fn thaw(&self) {
+        self.signal("-CONT");
+    }
+
     /// Returns once the process refuses a new connection, as it does once a
     /// signal has stopped it serving.
     pub(crate) async fn refuses_connections(&self) {
