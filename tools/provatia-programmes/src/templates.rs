@@ -819,8 +819,8 @@ mod tests {
     use std::thread;
 
     use provatia_authoring::templates::AnswerPoints;
+    use provatia_conformance::assert_scores_are_read_as_run;
     use provatia_qti::AssessmentItem;
-    use provatia_runtime_adapter::assert_scores_are_read_as_run;
     use serde_json::json;
 
     use super::*;

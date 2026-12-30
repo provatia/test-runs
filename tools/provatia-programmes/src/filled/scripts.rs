@@ -9,9 +9,9 @@ use std::thread;
 use std::time::Duration;
 
 use provatia_authoring::templates::TemplateId;
+use provatia_conformance::{OpenSession, Refusal, apply, open, parse_timestamp};
 use provatia_qti::{AssessmentTest, Cardinality, binding};
 use provatia_qti_runtime::{TestContent, TestSession, Timestamp};
-use provatia_runtime_adapter::{OpenSession, Refusal, apply, open, parse_timestamp};
 use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 

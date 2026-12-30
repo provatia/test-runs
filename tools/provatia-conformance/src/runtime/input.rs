@@ -13,8 +13,8 @@ use provatia_qti_runtime::{
 use serde::Deserialize;
 use serde_json::Value as Json;
 
-use crate::value::{Type, bound, bound_each};
-use crate::{OpenSession, Refusal, content};
+use super::value::{Type, bound, bound_each};
+use super::{OpenSession, Refusal, content};
 
 /// Values in the JSON binding, by the identifiers of their variables.
 type Values = BTreeMap<Identifier, Json>;
@@ -94,7 +94,7 @@ enum Target {
 /// When the runtime rejects the input or does not run the version of an item
 /// that it names, or when it does not read or is none for such a session.
 pub fn apply(running: &mut OpenSession, input: &Json, at: Timestamp) -> Result<(), Refusal> {
-    let input = crate::read(input)?;
+    let input = super::read(input)?;
     match running {
         OpenSession::Item {
             content,

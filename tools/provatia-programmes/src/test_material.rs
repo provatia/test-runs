@@ -3,8 +3,8 @@
 
 use std::fs;
 
+use provatia_conformance::{OpenSession, apply, open};
 use provatia_qti::{Cardinality, binding};
-use provatia_runtime_adapter::{OpenSession, apply, open};
 use serde_json::{Map, Value, json};
 
 use crate::Result;

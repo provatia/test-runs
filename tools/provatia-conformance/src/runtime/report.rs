@@ -1,4 +1,5 @@
-//! The reports of the open session that answer each request.
+//! What an open session reports, which the runner compares with what a
+//! fixture expects.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -9,8 +10,9 @@ use provatia_qti::{AssessmentItem, AssessmentSection, Cardinality, Identifier, V
 use provatia_qti_runtime::{
     Feedback, ItemContent, ItemSession, ItemState, TestContent, TestSession, Timestamp,
 };
-use provatia_runtime_adapter::OpenSession;
 use serde_json::{Map, Value as Json, json};
+
+use super::OpenSession;
 
 /// The report of the session's state, variables, and, for a test, position,
 /// moves, and the time left at `at`, the time of the request.

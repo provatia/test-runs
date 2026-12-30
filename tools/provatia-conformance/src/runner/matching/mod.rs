@@ -1,4 +1,4 @@
-//! Comparison of what an implementation reports with what a fixture
+//! Comparison of what the runtime reports with what a fixture
 //! expects, by the rules of the Expectations and Random choices sections of
 //! `conformance/README.md`.
 

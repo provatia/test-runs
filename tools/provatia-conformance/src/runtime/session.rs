@@ -17,8 +17,8 @@ use serde_json::Value as Json;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use crate::value::bound_each;
-use crate::{Refusal, content};
+use super::value::bound_each;
+use super::{Refusal, content};
 
 /// The session of the fixture being run.
 #[derive(Debug)]
@@ -109,7 +109,7 @@ struct ScheduledPart {
 /// When the runtime rejects its creation or does not run its content, or the
 /// request or a document it names does not read.
 pub fn open(request: &Json) -> Result<(OpenSession, Timestamp), Refusal> {
-    let Request { subject, session } = crate::read(request)?;
+    let Request { subject, session } = super::read(request)?;
     let at = session.at;
     let open = match subject.document {
         Document::Item(path) => {
