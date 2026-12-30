@@ -57,6 +57,17 @@ The kernel SHALL start an attempt in an open delivery for a candidate identifier
 - **WHEN** two clients start an attempt for the same candidate in the same delivery at the same moment
 - **THEN** both receive the same attempt, each with its own candidate session token
 
+### Requirement: Start of an attempt that would present nothing
+The kernel SHALL refuse with 409 and `nothing_presented`, and SHALL record nothing of, a start of an attempt that would present no item, since the pre-conditions of its test, with the context values given, pass over every test part that has not closed.
+
+#### Scenario: Candidate who has chosen no part
+- **WHEN** a client starts an attempt of a test whose parts `physics` and `chemistry` are each presented where the context variable `SUBJECTS` holds their identifier, first with no value for it, and then with `chemistry`
+- **THEN** the kernel refuses the first start with 409 and `nothing_presented`, starting no attempt, and the second starts one at the first item of `chemistry`
+
+#### Scenario: Chosen part that closed before the start
+- **WHEN** a client starts an attempt for a candidate who chose `physics` alone, 30 seconds after `physics` closed and while `chemistry` is open
+- **THEN** the kernel refuses with 409 and `nothing_presented`
+
 ### Requirement: Admission
 The kernel SHALL NOT decide who may attempt a delivery, when, or how many times: a start request for an open delivery SHALL be accepted whatever attempts the candidate has made before.
 
@@ -180,7 +191,7 @@ The kernel SHALL complete an attempt when the candidate ends it, when the test e
 - **THEN** both attempts are completed, each with a result
 
 ### Requirement: Attempt that cannot continue
-An attempt whose stored order of items, or whose stored position, is not one its test can give SHALL still be returned to a client that reads it, and SHALL be completed, with the responses recorded so far, when a client terminates it and at its delivery's `ends_at`. The kernel SHALL answer every other request that needs the attempt's test session with 500 and the code `internal_error`, and count it (`specs/kernel/operations` "Operational metrics").
+An attempt whose stored order of items or position is not one its test can give, or a part of whose test session the kernel cannot read, SHALL still be returned to a client that reads it, and SHALL be completed, with the responses it can read, when a client terminates it and at its delivery's `ends_at`. The kernel SHALL answer every other request that needs the attempt's test session with 500 and the code `internal_error`, and count it (`specs/kernel/operations` "Operational metrics").
 
 #### Scenario: Termination of an attempt that cannot continue
 - **WHEN** the stored order of an open attempt places the item of its second test part before those of its first, and a client reads the attempt, suspends it, and terminates it
@@ -189,6 +200,21 @@ An attempt whose stored order of items, or whose stored position, is not one its
 #### Scenario: End of a delivery with an attempt that cannot continue
 - **WHEN** a delivery's `ends_at` passes, and the stored order of an open attempt of it places the item of its second test part before those of its first
 - **THEN** the attempt is completed with a result that scores the responses recorded before `ends_at`
+
+### Requirement: Part of an attempt that cannot be read
+Where the kernel completes an attempt an item session of which it cannot read, the result SHALL give the item without a response and its response processing as stopped, and where it cannot read what the test session holds beside its items, the test's outcome processing as stopped (`specs/kernel/results` "Processing that stopped"). The kernel SHALL keep in the attempt what it could not read, and SHALL log each such part as an error, with the attempt and the item.
+
+#### Scenario: Termination of an attempt with an item that cannot be read
+- **WHEN** a candidate has answered two items right, the kernel cannot read the session of the first, and a client terminates the attempt
+- **THEN** the attempt is completed with a result of the status `pending_external_scoring`, which scores the second item and gives the first with its response processing stopped, and the log names the attempt and the first item
+
+#### Scenario: End of a delivery with an item that cannot be read
+- **WHEN** the `ends_at` of that attempt's delivery passes in place of the termination
+- **THEN** the attempt is completed with the same result
+
+#### Scenario: End of a delivery with a test session that cannot be read
+- **WHEN** a candidate has answered two items right, the kernel can read each item's session and not the rest of the test session, and the delivery's `ends_at` passes
+- **THEN** the attempt is completed with a result of the status `pending_external_scoring`, which scores both items and says that outcome processing stopped
 
 ### Requirement: Concurrent interventions
 Suspension, resumption, granting time, and termination SHALL take effect whatever the candidate is doing, and SHALL NOT lose a response already acknowledged to the candidate.

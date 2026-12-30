@@ -75,7 +75,7 @@ The library SHALL refuse a document whose root element is in a namespace of QTI 
 - **THEN** the library refuses it, and says that it is QTI 2.1 and has to be converted to QTI 3
 
 ### Requirement: What reading leaves to a validator
-The library SHALL read, and write back as read, four things that the QTI 3.0.1 XSD refuses: what a vendor adds to `qti-selection`, `qti-ordering`, or `qti-companion-materials-info` in a namespace whose schema is not at hand; an `xs:anyURI` that is not a URI, which a browser may load; a prefix that no declaration binds in the `role` of an SSML element, which nothing here reads; and a name of letters that XML 1.0 admits since its fifth edition, such as those of Javanese.
+The library SHALL read, and write back as read, five things that the QTI 3.0.1 XSD refuses: what a vendor adds to `qti-selection`, `qti-ordering`, or `qti-companion-materials-info` in a namespace whose schema is not at hand; an `xs:anyURI` that is not a URI, which a browser may load; a prefix that no declaration binds in the `role` of an SSML element; a name of letters that XML 1.0 admits since its fifth edition, such as Javanese; and in a match table, any value of its outcome (INT-019).
 
 #### Scenario: Vendor's attribute that no schema declares
 - **WHEN** a test holds `<qti-selection select="1" xmlns:v="urn:example:vendor" v:seed="4"/>`
@@ -96,6 +96,10 @@ The library SHALL read, and write back as read, four things that the QTI 3.0.1 X
 #### Scenario: Name of letters that XML admits since its fifth edition
 - **WHEN** an item holds `<p id="ꦗꦮ">`
 - **THEN** the library reads the item and writes the ID back
+
+#### Scenario: Number in a match table
+- **WHEN** an outcome of base type float has a match table with `<qti-match-table-entry source-value="1" target-value="0.5"/>`
+- **THEN** the library reads the item and writes the number back
 
 ### Requirement: Values quoted in a diagnostic
 The library SHALL cut a value of a document that a diagnostic quotes, such as an attribute value, a text, a pattern, an entity name, or an ID, to its first 1,024 bytes, the longest path in a package, and mark it `…`, so that a report stays small whatever the document holds.

@@ -13,7 +13,7 @@ use provatia_api::{InvalidField, Members, RequestError, member};
 use provatia_authoring::QuestionKind;
 use provatia_authoring::templates::AnswerPoints;
 use provatia_kernel_client::{
-    self as kernel_client, Client, ContentDescription, PlacedSection, QtiIdentifier, ResourceId,
+    self as kernel_client, Client, ContentDescription, ContentId, PinnedSection, QtiIdentifier,
 };
 use provatia_qti::Identifier;
 use provatia_qti_package::{PackagePath, name_moved_documents, names_other_files, package_path};
@@ -275,6 +275,7 @@ pub(crate) async fn exchange(
     let placed = placed.map_err(|error| kernel::failure(&error))?.items;
     let mut placed: HashMap<String, ItemVersion> = placed
         .into_iter()
+        .flatten()
         .map(|item| (item.reference, (item.item, item.version)))
         .collect();
     let after = questions
@@ -337,7 +338,7 @@ struct Exchangeable {
     of_sets: HashMap<String, ItemVersion>,
     /// The version of each of its question sets, with the path by which the
     /// document refers to it.
-    sets: Vec<PlacedSection>,
+    sets: Vec<PinnedSection>,
 }
 
 impl Exchangeable {
@@ -358,7 +359,8 @@ impl Exchangeable {
     /// no question, as a page of instructions.
     fn question_in(&self, place: &str) -> Option<&ItemVersion> {
         let held = self.own.get(place);
-        held.filter(|_| self.described.questions.get(place) != Some(&0))
+        let questions = self.described.questions.as_ref();
+        held.filter(|_| questions.and_then(|questions| questions.get(place)) != Some(&0))
     }
 
     /// The item version in the place of each of `questions`.
@@ -411,7 +413,7 @@ async fn exchangeable(
     test: TestId,
     version: Option<u32>,
 ) -> Result<Exchangeable, ApiError> {
-    let content = ResourceId::from(test.to_string());
+    let content = ContentId::from(test.to_string());
     let id = kernel_client::TestId::from(test.to_string());
     let held = match version {
         None => client.get_content(&id).await,
@@ -421,8 +423,9 @@ async fn exchangeable(
         None => missing(&error, &content),
         Some(version) => read_failure(&error, &content, version),
     })?;
-    let version = |set: &PlacedSection| (set.section.to_string(), Some(set.version));
-    let sets: Vec<(String, Option<u32>)> = held.sections.iter().map(version).collect();
+    let version = |set: &PinnedSection| (set.section.to_string(), Some(set.version));
+    let sections = held.sections.unwrap_or_default();
+    let sets: Vec<(String, Option<u32>)> = sections.iter().map(version).collect();
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let assembled = test_assembly::load(&mut transaction, test, None).await?;
     let written = question_sets::list(&mut transaction, &sets).await?;
@@ -449,7 +452,7 @@ async fn exchangeable(
         .descriptions
         .of_test(client, organization, (&id, held.version));
     let described = described.await.map_err(|error| kernel::failure(&error))?;
-    let pinned = held.items.into_iter();
+    let pinned = held.items.into_iter().flatten();
     let mut held = Exchangeable {
         test: id,
         version: held.version,
@@ -460,7 +463,7 @@ async fn exchangeable(
         of_sets: pinned
             .map(|item| (item.reference, (item.item, item.version)))
             .collect(),
-        sets: held.sections,
+        sets: sections,
     };
     let path = held.path()?;
     match names_other_files(&held.document, &path) {

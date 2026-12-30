@@ -83,8 +83,8 @@ impl ScoreService {
 async fn wait_for(tool: &Installation, service: &Url, count: usize) {
     for statement in [
         "WITH launched AS (
-             INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-             SELECT 'att_' || number, registration_id, 'learner-' || number, now()
+             INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+             SELECT 'att_' || number, registration_id, 'dlv_1', 'learner-' || number, now()
              FROM registrations, generate_series(1, $2) AS number
              ON CONFLICT (attempt_id) DO NOTHING
          )

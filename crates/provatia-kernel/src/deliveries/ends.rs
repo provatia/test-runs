@@ -11,6 +11,7 @@
 //! attempt, as restoring an attempt after its delivery's end does whatever
 //! restores it.
 
+use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -30,6 +31,7 @@ impl Queue for DeliveryEnds {
     const TABLE: QueueTable = QueueTable {
         name: "delivery_ends",
         id: "delivery_id",
+        logged: |row| ("delivery", json!(DeliveryId::from(row))),
     };
 
     /// Applies the end of the claimed delivery, in a transaction of its

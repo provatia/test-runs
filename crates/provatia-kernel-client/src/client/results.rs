@@ -9,12 +9,15 @@ use reqwest::header::IF_MATCH;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
-use time::OffsetDateTime;
 
 use super::{Client, Download, Tagged, joined};
 use crate::error::RequestError;
-use crate::identifiers::{AttemptId, Cursor, DeliveryId, FileId, ItemId, QtiIdentifier};
+use crate::identifiers::{Cursor, QtiIdentifier};
 use crate::lists::Page;
+use crate::messages::{
+    Answer, AttemptAnswers, AttemptId, AttemptResult, DeliveryId, FileId, ResultItemView, RoleView,
+    ScoredItem, SupplyScores,
+};
 
 /// Maximum result the client reads with its responses, in bytes. A larger one
 /// is refused as [`RequestError::OversizedBody`]. Chosen, not measured.
@@ -71,244 +74,9 @@ pub struct HeldFile {
     pub name: Option<String>,
 }
 
-/// Whether a result is final.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum ResultStatus {
-    /// An item, or the test, awaits the score of an outcome declared as
-    /// externally scored, or its processing stopped before its end.
-    PendingExternalScoring,
-    /// Every outcome has its value.
-    Final,
-}
-
-/// Why a revision of a result was made.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum RevisionReason {
-    /// The attempt completed, the reason of the first.
-    Completion,
-    /// External scores were supplied.
-    ExternalScore,
-    /// External scores were supplied, one of them a correction of one
-    /// supplied before.
-    ExternalScoreCorrected,
-    /// A rescoring of the delivery changed an outcome.
-    Rescored,
-}
-
-/// What a revision after the first changed.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum RevisionChange {
-    /// Scores supplied in one request.
-    ExternalScore {
-        /// Who gave them, as the client named them.
-        scorer: String,
-        /// Why, as the client explained it.
-        explanation: Option<String>,
-        /// The outcomes scored, in the order supplied.
-        scores: Vec<ScoredOutcome>,
-    },
-    /// The outcomes that a rescoring of the delivery gave.
-    Rescoring {},
-}
-
-/// An outcome that a revision scored, which holds its score there.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct ScoredOutcome {
-    /// The key of the item, as the result names it; `None` for an outcome of
-    /// the test.
-    pub key: Option<String>,
-    /// The identifier of the outcome variable.
-    pub outcome: QtiIdentifier,
-}
-
-/// The result of a completed attempt, as of one of its revisions, with what
-/// `Items` holds of the items: the responses are nearly all of a result of
-/// essays, and one read without them may be of up to 1 GiB. `Items` is
-/// `Option<IgnoredAny>` where the kernel leaves the items out.
-#[derive(Debug, Deserialize)]
-pub struct AttemptResult<Items = Vec<RecordedItem>> {
-    /// The attempt.
-    pub attempt: AttemptId,
-    /// The delivery the attempt belongs to.
-    pub delivery: DeliveryId,
-    /// The version of the delivery's test whose scoring gave
-    /// `test_outcomes`.
-    pub scored_test_version: u32,
-    /// Whether the result is final.
-    pub status: ResultStatus,
-    /// The number of the revision, counted from 1: each request that
-    /// supplies scores, and each rescoring that changes the result, adds one.
-    pub revision: u32,
-    /// Why the revision was made.
-    pub reason: RevisionReason,
-    /// What the revision changed, `None` for the first.
-    pub change: Option<RevisionChange>,
-    /// When the kernel recorded the revision, as the time of its event says.
-    #[serde(with = "time::serde::rfc3339")]
-    pub revised_at: OffsetDateTime,
-    /// When the attempt completed, however late the kernel came to it.
-    #[serde(with = "time::serde::rfc3339")]
-    pub completed_at: OffsetDateTime,
-    /// The test's outcome variables.
-    pub test_outcomes: BTreeMap<QtiIdentifier, QtiValue>,
-    /// The test's outcomes declared externally scored that await their
-    /// score.
-    #[serde(default)]
-    pub awaiting_scores: Vec<QtiIdentifier>,
-    /// The test's outcomes whose value rests on a score still awaited, of an
-    /// item or of the test.
-    #[serde(default)]
-    pub unsettled_outcomes: Vec<QtiIdentifier>,
-    /// Whether the test's outcome processing stopped at the bound on its
-    /// work, so that `test_outcomes` is not what the items' outcomes give.
-    #[serde(default)]
-    pub outcome_processing_stopped: bool,
-    /// The QTI identifier of each adaptive section the failure of its CAT
-    /// engine cut short, in the order cut.
-    #[serde(default)]
-    pub sections_cut_short: Vec<QtiIdentifier>,
-    /// The items annulled whose points the candidate has, those they never
-    /// opened too.
-    #[serde(default)]
-    pub annulled_items: Vec<ItemId>,
-    /// The items presented, in the order the test presents them.
-    pub items: Items,
-    /// The outcome variables of each item the attempt was given and its
-    /// candidate never opened, by the item's key; `None` where the kernel
-    /// leaves the items out.
-    pub unopened_items: Option<BTreeMap<String, BTreeMap<QtiIdentifier, QtiValue>>>,
-}
-
-/// The QTI view an item of a result is read in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum RoleView {
-    /// The item as the attempt presented it to its candidate.
-    Candidate,
-    /// The same with its scoring rubric, its declarations, its processing,
-    /// and its feedback.
-    Scorer,
-}
-
-/// An item a completed attempt was given, opened or not, as it was answered.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct ItemAnswer {
-    /// The item's key, as the result names it.
-    pub key: String,
-    /// The number of its first question, as the candidate saw it; `None` for
-    /// an item that holds none.
-    pub number: Option<u32>,
-    /// The number of its last question, where it stands for several.
-    pub last_number: Option<u32>,
-    /// The item's title.
-    pub title: String,
-    /// The item.
-    pub item: ItemId,
-    /// The number of the version that scored it, or would have.
-    pub version: u32,
-    /// Whether the candidate opened it.
-    pub opened: bool,
-    /// The greatest value that version declares its `SCORE` normally takes.
-    pub maximum_score: Option<f64>,
-    /// Whether the answer is right; `None` for an item without a correct
-    /// response, and while its `SCORE` is awaited.
-    pub correct: Option<bool>,
-    /// The labels of the choices chosen, as the candidate saw them, of an item
-    /// whose only interaction is a choice with labels.
-    pub chosen_labels: Option<Vec<String>>,
-    /// The labels of the right choices of such an item.
-    pub correct_labels: Option<Vec<String>>,
-    /// The correct response of each response variable, NULL where it has
-    /// none; `None` for an item not opened.
-    pub correct_responses: Option<BTreeMap<QtiIdentifier, QtiValue>>,
-}
-
-/// An item a result records, as the result lists it.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct RecordedItem {
-    /// The item's key, as the result names it, with which
-    /// [`Client::get_result_item`](crate::Client::get_result_item) reads
-    /// it.
-    pub key: String,
-    /// The item.
-    pub item: ItemId,
-    /// The number of the item version whose declarations and processing
-    /// scored it.
-    pub scored_version: u32,
-    /// The last rescoring of the item, where it left the item out.
-    pub left_out: Option<LeftOut>,
-    /// The item's outcome variables, by identifier.
-    pub outcomes: BTreeMap<QtiIdentifier, QtiValue>,
-    /// The item's outcomes declared externally scored that await their
-    /// score.
-    pub awaiting_scores: Vec<QtiIdentifier>,
-    /// The item's outcomes whose value rests on a score still awaited, or on
-    /// processing that stopped.
-    pub unsettled_outcomes: Vec<QtiIdentifier>,
-    /// The candidate's responses, by response identifier.
-    pub responses: BTreeMap<QtiIdentifier, QtiValue>,
-    /// The values its template processing drew for the attempt, by template
-    /// variable.
-    pub template_values: BTreeMap<QtiIdentifier, QtiValue>,
-    /// How many attempts the candidate made at the item, QTI's
-    /// `numAttempts`.
-    pub num_attempts: u32,
-    /// The comment the candidate attached to the item, if any.
-    pub comment: Option<String>,
-    /// The time the candidate spent on the item, in seconds.
-    pub duration: f64,
-}
-
-/// An item a result records, without what the candidate wrote.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct ScoredItem {
-    /// The item's key, as the result names it.
-    pub key: String,
-    /// The item.
-    pub item: ItemId,
-    /// The number of the item version the candidate was shown.
-    pub delivered_version: u32,
-    /// The number of the item version whose declarations and processing
-    /// scored it.
-    pub scored_version: u32,
-    /// The last rescoring of the item, where it left the item out.
-    pub left_out: Option<LeftOut>,
-    /// The processing of the item that stopped at the bound on its work, so
-    /// that `outcomes` is no score of the responses.
-    pub stopped_processing: Option<ItemProcessing>,
-    /// The item's outcome variables, by identifier.
-    pub outcomes: BTreeMap<QtiIdentifier, QtiValue>,
-    /// The item's outcomes declared externally scored that await their
-    /// score.
-    pub awaiting_scores: Vec<QtiIdentifier>,
-    /// The item's outcomes whose value rests on a score still awaited, or on
-    /// processing that stopped.
-    pub unsettled_outcomes: Vec<QtiIdentifier>,
-}
-
 /// An item a result records, with what its candidate chose, and without what
 /// they wrote.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct ChosenItem {
-    /// The item's key, as the result names it.
-    pub key: String,
-    /// The item.
-    pub item: ItemId,
-    /// The number of the item version whose declarations and processing
-    /// scored it.
-    pub scored_version: u32,
-    /// The item's outcome variables, by identifier.
-    pub outcomes: BTreeMap<QtiIdentifier, QtiValue>,
-    /// The item's outcomes whose value rests on a score still awaited, or on
-    /// processing that stopped.
-    pub unsettled_outcomes: Vec<QtiIdentifier>,
-    /// The candidate's responses, by response identifier.
-    pub responses: BTreeMap<QtiIdentifier, Choice>,
-}
+pub type ChosenItem = ScoredItem<BTreeMap<QtiIdentifier, Choice>>;
 
 /// A response read for the one identifier it holds, as that to a choice of
 /// one option does; `None` for any other, of which nothing is kept.
@@ -320,92 +88,6 @@ impl From<SingleValue> for Choice {
     fn from(value: SingleValue) -> Self {
         Self(value.base.and_then(|base| base.identifier))
     }
-}
-
-/// A processing of an item.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ItemProcessing {
-    /// Template processing.
-    Template,
-    /// Response processing.
-    Response,
-}
-
-/// A rescoring that left an item of a result as it was scored before.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-pub struct LeftOut {
-    /// The number of the item version the delivery was rescored with.
-    pub version: u32,
-    /// Why.
-    pub reason: LeftOutReason,
-}
-
-/// Why a rescoring left an item out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum LeftOutReason {
-    /// The version is adaptive, and the candidate made several attempts, of
-    /// which the kernel keeps the responses of the last.
-    SeveralAdaptiveAttempts,
-    /// The version would have shown the candidate the item otherwise, such
-    /// as with another number.
-    OtherValues,
-}
-
-/// A shared stimulus an item presents, as QTI XML.
-#[derive(Debug, Deserialize)]
-pub struct PresentedStimulus {
-    /// The identifier of the item's stimulus reference that names it.
-    pub identifier: String,
-    /// The stimulus as QTI XML.
-    pub markup: String,
-}
-
-/// An item of a result in the QTI view of a role.
-#[derive(Debug, Deserialize)]
-pub struct ResultItem {
-    /// The item's key, as the result names it.
-    pub key: String,
-    /// The item version the candidate was delivered, as QTI XML, as the
-    /// attempt presented it, with what the view holds beside.
-    pub markup: String,
-    /// The shared stimuli the item presents.
-    pub stimuli: Vec<PresentedStimulus>,
-    /// The candidate's responses, by response identifier.
-    pub responses: BTreeMap<QtiIdentifier, QtiValue>,
-    /// The item's outcome variables, by identifier.
-    pub outcomes: BTreeMap<QtiIdentifier, QtiValue>,
-    /// The outcomes the item declares externally scored that await their
-    /// score.
-    pub awaiting_scores: Vec<QtiIdentifier>,
-}
-
-/// The scores an external scorer gives outcomes of a result.
-#[derive(Debug, Serialize)]
-pub struct SupplyScores<'a> {
-    /// Who gave the scores, opaque to the kernel: 1 to 255 characters.
-    pub scorer: &'a str,
-    /// Why, in their words, of 1 to 2,000 characters.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub explanation: Option<&'a str>,
-    /// The scores, 1 to 100, no two of one outcome.
-    pub scores: &'a [OutcomeScore<'a>],
-}
-
-/// The score of an outcome of an item of a result, or of its test.
-#[derive(Debug, Serialize)]
-pub struct OutcomeScore<'a> {
-    /// The key of the item, as the result names it; `None` for an outcome of
-    /// the test.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub key: Option<&'a str>,
-    /// The identifier of the outcome variable, which the item, or the test,
-    /// declares externally scored.
-    pub outcome: &'a str,
-    /// The score, of the outcome's cardinality and base type; NULL, of an
-    /// outcome of the test alone, settles it with no value.
-    pub value: &'a QtiValue,
 }
 
 /// What a list of a delivery's results asks for.
@@ -525,13 +207,9 @@ impl Client {
     pub async fn get_result_answers(
         &self,
         attempt: &AttemptId,
-    ) -> Result<Vec<ItemAnswer>, RequestError> {
-        #[derive(Deserialize)]
-        struct Answers {
-            answers: Vec<ItemAnswer>,
-        }
+    ) -> Result<Vec<Answer>, RequestError> {
         let request = self.get(&["attempts", attempt.as_str(), "result", "answers"]);
-        let read: Answers = self.send_within(request, MAX_RESULT_BYTES).await?;
+        let read: AttemptAnswers = self.send_within(request, MAX_RESULT_BYTES).await?;
         Ok(read.answers)
     }
 
@@ -542,7 +220,7 @@ impl Client {
         attempt: &AttemptId,
         key: &str,
         view: RoleView,
-    ) -> Result<ResultItem, RequestError> {
+    ) -> Result<ResultItemView, RequestError> {
         let request = self
             .get(&["attempts", attempt.as_str(), "result", "items", key])
             .query(&[("view", view)]);
@@ -557,7 +235,7 @@ impl Client {
     pub async fn supply_external_scores(
         &self,
         attempt: &AttemptId,
-        scores: &SupplyScores<'_>,
+        scores: &SupplyScores,
         idempotency_key: &str,
     ) -> Result<AttemptResult<IgnoredAny>, RequestError> {
         self.send_passing_over(self.scores(attempt, scores, idempotency_key))
@@ -575,7 +253,7 @@ impl Client {
     pub async fn supply_external_scores_on(
         &self,
         attempt: &AttemptId,
-        scores: &SupplyScores<'_>,
+        scores: &SupplyScores,
         idempotency_key: &str,
         if_match: &str,
     ) -> Result<AttemptResult<IgnoredAny>, RequestError> {
@@ -595,7 +273,7 @@ impl Client {
     fn scores(
         &self,
         attempt: &AttemptId,
-        scores: &SupplyScores<'_>,
+        scores: &SupplyScores,
         idempotency_key: &str,
     ) -> RequestBuilder {
         self.post_once(

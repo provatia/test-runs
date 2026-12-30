@@ -40,7 +40,9 @@ const EXPIRY_MARGIN: Duration = Duration::from_secs(60);
 /// access token up until the token's expiry time". One request for a token
 /// is under way at a time, and whoever needs the token meanwhile shares its
 /// answer, a failure too. The token of a response that states no
-/// `expires_in`, or one past the range of the clock, serves nobody else.
+/// `expires_in`, or one past the range of the clock, serves nobody else. What
+/// serves nobody is dropped when a token is needed for something new, so that
+/// a learning platform of thousands of deployments leaves no answer of each.
 #[derive(Debug, Default)]
 pub struct AccessTokenCache {
     answers: Mutex<HashMap<TokenKey, Arc<tokio::sync::Mutex<Option<Answer>>>>>,
@@ -95,13 +97,22 @@ impl AccessTokenCache {
         refused: Option<&str>,
     ) -> Result<(String, bool), AccessTokenError> {
         let needed_at = Instant::now();
-        let answer = Arc::clone(
-            self.answers
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .entry(token_key(platform, deployment_id, scope))
-                .or_default(),
-        );
+        let key_of_token = token_key(platform, deployment_id, scope);
+        let answer = {
+            let mut answers = self.answers.lock().unwrap_or_else(PoisonError::into_inner);
+            if !answers.contains_key(&key_of_token) {
+                // One that somebody holds, or waits for, is about to serve.
+                answers.retain(|_, answer| {
+                    Arc::strong_count(answer) > 1
+                        || answer.try_lock().is_ok_and(|answer| {
+                            answer
+                                .as_ref()
+                                .is_some_and(|answer| answer.serves(needed_at, None))
+                        })
+                });
+            }
+            Arc::clone(answers.entry(key_of_token).or_default())
+        };
         // Held across the request, so that those who need the token meanwhile
         // wait for its answer.
         let mut answer = answer.lock().await;

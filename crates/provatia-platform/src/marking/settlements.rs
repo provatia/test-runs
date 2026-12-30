@@ -14,7 +14,7 @@
 //! they are sent once more whenever a rescoring puts another version in place.
 
 use provatia_api::EntityTag;
-use provatia_kernel_client::{Client, OutcomeScore, ProblemCode, QtiValue, RequestError};
+use provatia_kernel_client::{Client, ProblemCode, QtiValue, RequestError, SuppliedScore};
 use provatia_qti::decimal;
 use provatia_service::log;
 use serde_json::json;
@@ -306,13 +306,13 @@ async fn supply(
                 held.number() == score.number() && !item.awaiting_scores.contains(identifier)
             })
     };
-    let missing: Vec<OutcomeScore<'_>> = scores
+    let missing: Vec<SuppliedScore> = scores
         .iter()
         .filter(|(outcome, score)| !is_held(outcome, score))
-        .map(|(outcome, value)| OutcomeScore {
-            key: Some(&response.key),
-            outcome,
-            value,
+        .map(|(outcome, value)| SuppliedScore {
+            key: Some(response.key.clone()),
+            outcome: outcome.clone().into(),
+            value: value.clone(),
         })
         .collect();
     // One key for as long as the response is settling, so that one of the

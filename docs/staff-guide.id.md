@@ -126,7 +126,7 @@ Setiap tautan berlaku 72 jam. Bila dibagikan bertahap, masukkan hanya orang untu
 
 ### Mengubah nama, alamat, atau peran
 
-Buka halaman orangnya. Di **Nama, alamat, dan tugas**, ubah yang perlu, lalu tekan **Simpan**. **Alamat email** lain mengeluarkan orangnya di semua tempat, dan tautan undangan atau atur ulang yang belum dipakai tidak berlaku lagi: [atur ulang akunnya](#mengatur-ulang-akun) untuk mendapat yang lain. Lakukan juga kalau tautannya terkirim ke alamat yang salah: penerimanya mungkin sudah membuat kata sandi dengan tautan itu, yang berlaku sampai akunnya diatur ulang. Organisasi selalu punya setidaknya satu administrator: "Ini administrator terakhir. Jadikan orang lain administrator dulu."
+Buka halaman orangnya. Di **Nama, alamat, dan tugas**, ubah yang perlu, lalu tekan **Simpan**. **Alamat email** lain mengeluarkan orangnya di semua tempat, dan tautan undangan atau atur ulang yang belum dipakai tidak berlaku lagi: [atur ulang akunnya](#mengatur-ulang-akun) untuk mendapat yang lain. Lakukan juga kalau tautannya terkirim ke alamat yang salah: penerimanya mungkin sudah membuat kata sandi dengan tautan itu, yang berlaku sampai akunnya diatur ulang. Organisasi selalu punya setidaknya satu administrator yang bisa masuk: "Belum ada administrator lain yang bisa masuk. Jadikan orang lain administrator, lalu tunggu sampai orang itu menyiapkan akunnya."
 
 ### Menugaskan ke ujian atau ruang
 

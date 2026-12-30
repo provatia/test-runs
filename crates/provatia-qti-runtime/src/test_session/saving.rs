@@ -11,13 +11,11 @@ use serde_json::Value as Json;
 
 use super::adaptive::AdaptiveSection;
 use super::instance::ItemInstance;
-use super::record::{
-    ContextRecord, InstanceRecord, RecordedState, SavedAdditionalTime, TestRecord,
-};
+use super::record::{ContextRecord, InstanceRecord, SavedAdditionalTime, TestRecord};
 use super::setup::SessionContext;
 use super::{
-    HeldKeys, ItemKey, Phase, Place, Plan, Restored, SavedItem, SavedTestSession, TestContent,
-    TestSession, TestState, WholePlan,
+    HeldKeys, ItemKey, LostPart, Phase, Place, Plan, Restored, SavedItem, SavedTestSession,
+    TestContent, TestSession, TestState, WholePlan,
 };
 use crate::item_session::{ItemContent, ItemSession};
 use crate::saved::{self, RestoreError};
@@ -74,7 +72,7 @@ impl TestSession {
             }
             Restored::Held(plan) => plan.to_vec(),
         };
-        let positions = check_plan(content, parts.test.state, keys.iter().enumerate())?;
+        let positions = check_plan(content, &parts.test.phase, keys.iter().enumerate())?;
         if let Some(missing) = content
             .places()
             .get(keys.len())
@@ -97,38 +95,96 @@ impl TestSession {
 
     /// Restores an open session of `content` as [`TestSession::terminate`]
     /// would have left it at its last input, for a session that
-    /// [`TestSession::restore`] rejects because the candidate's walk through
-    /// the test is out of order: its item sessions close with the responses
-    /// they hold, and outcome processing runs. Of the walk, nothing is read
-    /// but the time spent and the numbers of the questions given.
+    /// [`TestSession::restore`] rejects: its item sessions close with the
+    /// responses they hold, and outcome processing runs. Of the candidate's
+    /// walk through the test, nothing is read but the time spent and the
+    /// numbers of the questions given, so that one out of order ends too.
+    ///
+    /// Each part that does not restore is returned beside the session, which
+    /// has in the place of an item's session one that closed after an attempt
+    /// without responses, whose response processing stopped
+    /// ([`ItemSession::stopped_processing`]), and in the place of the
+    /// test-level part one that gave the candidate every item, whose outcome
+    /// processing stopped ([`TestSession::outcome_processing_stopped`]): a
+    /// version of the item, or of the test, scores it from what is known.
     ///
     /// # Errors
     ///
-    /// Returns why `saved` is not a session in a form this build reads, why
-    /// it lacks an item of its plan, or why it is not a session of
-    /// `content`.
+    /// Returns why the instance of an item is not in a form this build reads,
+    /// or why the plan of `saved` is not one of `content`.
     pub fn restore_ended(
         content: &TestContent,
         saved: &SavedTestSession,
+    ) -> Result<(Self, Vec<LostPart>), RestoreError> {
+        let mut saved = saved.clone();
+        let mut lost = Vec::new();
+        for (&position, item) in &mut saved.items {
+            let place = content.place(&item.reference).map(|(_, place)| place);
+            let restored = place
+                .zip(item.session.as_ref())
+                .map(|(place, session)| ItemSession::restore(&place.item, session));
+            if let Some(Err(error)) = restored {
+                item.session = None;
+                lost.push(LostPart {
+                    item: Some(position),
+                    error,
+                });
+            }
+        }
+        let read = saved::from_versioned(&saved.test)
+            .and_then(|test| Self::ended(content, test, &mut saved, &lost));
+        let session = match read {
+            Ok(session) => session,
+            Err(error) => {
+                let unknown = TestRecord::unknown(content, saved.items.len())?;
+                let mut session = Self::ended(content, unknown, &mut saved, &lost)?;
+                session.stop_outcome_processing(content);
+                lost.push(LostPart { item: None, error });
+                session
+            }
+        };
+        Ok((session, lost))
+    }
+
+    /// The session of the test-level part `test` with the items of `saved`,
+    /// ended at its last input, the items that `lost` names without their
+    /// responses.
+    fn ended(
+        content: &TestContent,
+        test: TestRecord,
+        saved: &mut SavedTestSession,
+        lost: &[LostPart],
     ) -> Result<Self, RestoreError> {
-        let test: TestRecord = saved::from_versioned(&saved.test)?;
-        // While the test's clock stands still, so does each item's, and any
-        // moment ends them alike.
-        let last_input = test.clock.unwrap_or(Timestamp::from_unix_milliseconds(0));
-        let ended = TestRecord {
-            state: RecordedState::Closed,
-            suspended: false,
-            awaiting: None,
+        let clock = test.clock;
+        saved.test = saved::to_versioned(&TestRecord {
+            phase: Phase::Closed,
             given: test.given.before(test.plan_length),
             ..test
-        };
-        let saved = SavedTestSession {
-            test: saved::to_versioned(&ended),
-            items: saved.items.clone(),
-        };
-        let mut session = Self::restore(content, &saved, Restored::All)?;
+        });
+        let mut session = Self::restore(content, saved, Restored::All)?;
+        for position in lost.iter().filter_map(|part| part.item) {
+            session.lose_responses(content, position);
+        }
+        let held = session.items.values();
+        let begun = held.filter_map(|item| item.session.as_ref()?.interacting_since());
+        // While the test's clock stands still, so does each item's, and any
+        // moment ends them alike.
+        let last_input = clock
+            .or_else(|| begun.max())
+            .unwrap_or(Timestamp::from_unix_milliseconds(0));
         session.finish(content, last_input);
         Ok(session)
+    }
+
+    /// Gives the item at `position` a session that closed without responses.
+    fn lose_responses(&mut self, content: &TestContent, position: usize) {
+        let place = self.place_at(content, position);
+        if let Some((place, instance)) = place.zip(self.items.get(&position)) {
+            let initial = instance.initial_session(content, place, self.context.as_ref());
+            if let Some(instance) = self.items.get_mut(&position) {
+                instance.session = Some(initial.closed_without_responses());
+            }
+        }
     }
 }
 
@@ -181,7 +237,7 @@ impl TestSession<HeldKeys> {
         saved: &SavedTestSession,
     ) -> Result<Self, RestoreError> {
         let parts = SavedParts::read(content, saved)?;
-        let positions = check_plan(content, parts.test.state, parts.keys())?;
+        let positions = check_plan(content, &parts.test.phase, parts.keys())?;
         let keys = parts
             .keys()
             .map(|(position, key)| (position, key.clone()))
@@ -239,9 +295,8 @@ impl<P: Plan> TestSession<P> {
     /// with the number of items.
     #[must_use]
     pub fn save_test(&self) -> Json {
-        let (state, suspended, awaiting) = self.phase.recorded();
         saved::to_versioned(&TestRecord {
-            state,
+            phase: self.phase.clone(),
             test_part: self.test_part.clone(),
             position: self.position,
             plan_length: self.plan.length(),
@@ -257,7 +312,6 @@ impl<P: Plan> TestSession<P> {
                 .collect(),
             item_begun_milliseconds: NonZeroU64::new(saved::milliseconds(self.item_begun)),
             ended: self.ended.clone(),
-            suspended,
             additional_time: self.additional_time.map(SavedAdditionalTime::from),
             unit_additional_milliseconds: self
                 .unit_additional_time
@@ -275,7 +329,6 @@ impl<P: Plan> TestSession<P> {
             unsettled: self.unsettled.clone(),
             parts_ended: self.parts_ended.clone(),
             adaptive: self.adaptive.iter().map(AdaptiveSection::record).collect(),
-            awaiting,
             engine_outcomes: saved::to_saved(&self.engine_outcomes),
             external_scores: saved::to_saved(&self.external_scores),
             context: self.context.as_ref().map(|context| ContextRecord {
@@ -358,7 +411,7 @@ impl<P: Plan> TestSession<P> {
             };
             items.insert(position, instance);
         }
-        let session = Self::from_record(parts.test, plan, items)?;
+        let session = Self::from_record(parts.test, plan, items);
         session.check_versions(content)?;
         session.check_timed_units(content)?;
         session.check_adaptive(content)?;
@@ -406,13 +459,9 @@ impl<P: Plan> TestSession<P> {
 
     /// The session `test`, the test-level part of a saved session, holds,
     /// with the plan `plan` and the item instances `items`.
-    fn from_record(
-        test: TestRecord,
-        plan: P,
-        items: BTreeMap<usize, ItemInstance>,
-    ) -> Result<Self, RestoreError> {
-        Ok(Self {
-            phase: Phase::recorded_as(test.state, test.suspended, test.awaiting)?,
+    fn from_record(test: TestRecord, plan: P, items: BTreeMap<usize, ItemInstance>) -> Self {
+        Self {
+            phase: test.phase,
             test_part: test.test_part,
             position: test.position,
             plan,
@@ -462,7 +511,7 @@ impl<P: Plan> TestSession<P> {
             closes_in: test.closes_in_milliseconds.map(Duration::from_millis),
             opening: test.opening,
             given: test.given,
-        })
+        }
     }
 
     /// Rejects a restored open session whose position is in another test part
@@ -740,12 +789,12 @@ fn every_key<'k>(
 /// an item reference of the content, and numbers its instance exactly when
 /// a section that holds the reference selects with replacement; no key
 /// appears twice; the test parts follow one another in document order,
-/// unless `state` is that of a session that has ended; and, where the
+/// unless `phase` is that of a session that has ended; and, where the
 /// content fixes the plan, each key is the item reference of its position in
 /// document order. Returns the position of each key.
 fn check_plan<'k>(
     content: &TestContent,
-    state: RecordedState,
+    phase: &Phase,
     keys: impl Iterator<Item = (usize, &'k ItemKey)>,
 ) -> Result<BTreeMap<ItemKey, usize>, RestoreError> {
     let mut positions = BTreeMap::new();
@@ -761,7 +810,7 @@ fn check_plan<'k>(
         let numbered = key.occurrence.is_some() == content.numbered(&key.reference);
         let fixed = !content.fixes_plan() || fixed == position;
         let this_part = content.part_index(&place.test_part);
-        let in_order = this_part >= part || state == RecordedState::Closed;
+        let in_order = this_part >= part || *phase == Phase::Closed;
         part = this_part;
         if !numbered || !fixed || !in_order || positions.insert(key.clone(), position).is_some() {
             return Err(RestoreError::ReferenceMismatch(key.reference.clone()));

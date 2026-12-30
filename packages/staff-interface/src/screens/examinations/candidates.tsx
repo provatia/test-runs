@@ -47,6 +47,7 @@ import { SteadySection } from "../../lists/steady.tsx";
 import { useStrings } from "../../locales/localization.tsx";
 import {
   candidatesStrings,
+  type ExaminationsStrings,
   examinationsStrings,
 } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
@@ -55,13 +56,7 @@ import { useToast } from "../../toast.tsx";
 import { type CandidateList, CandidatesImport } from "./candidates-import.tsx";
 import { GROUP, isGroupOfOtherRooms, ROOM, standingOf } from "./entering.ts";
 import { useFiltered } from "./filtered.ts";
-import {
-  calledOf,
-  chosenParts,
-  EachNeeds,
-  type NeededScore,
-  useScores,
-} from "./needs.tsx";
+import { calledOf, chosenParts, EachNeeds, useScores } from "./needs.tsx";
 import { ownRoom, type Reach } from "./reach.ts";
 import { RoomField, roomIn } from "./rooms/room-field.tsx";
 import { GroupChoice } from "./sentence.tsx";
@@ -71,9 +66,54 @@ function textOf(entry: Entry): string {
   return `${entry.name ?? ""} ${entry.reference ?? entry.candidate_record} ${entry.room ?? ""}`;
 }
 
-/** Whether `entry` holds no `score`, and still needs it. */
-function lacks(entry: Entry, { identifier }: NeededScore): boolean {
-  return entry.state !== "withdrawn" && !(identifier in (entry.outcomes ?? {}));
+/** What candidates of an examination still lack, and who of them does. */
+interface Lack {
+  readonly key: string;
+  /** Says of how many it is so. */
+  readonly say: (count: number) => string;
+  readonly entries: readonly Entry[];
+}
+
+/**
+ * What those of `entries`, not withdrawn, still lack of what the test of
+ * `examination` needs: a score, or a part to start, where the test has none
+ * but those that candidates choose.
+ */
+function lacksOf(
+  examination: ExaminationInFull,
+  entries: readonly Entry[],
+  words: ExaminationsStrings["examinations"],
+): readonly Lack[] {
+  const { candidate_needs: needs } = examination;
+  const lack = (
+    key: string,
+    say: Lack["say"],
+    isLackedBy: (entry: Entry) => boolean,
+  ): Lack => ({
+    key,
+    say,
+    entries: entries.filter(
+      (entry) => entry.state !== "withdrawn" && isLackedBy(entry),
+    ),
+  });
+  return [
+    ...(needs?.scores ?? []).map((score) =>
+      lack(
+        `score ${score.identifier}`,
+        (count) => words.without(count, calledOf(score)),
+        ({ outcomes = {} }) => !(score.identifier in outcomes),
+      ),
+    ),
+    ...(needs?.every_part_chosen
+      ? [
+          lack(
+            "part",
+            words.withoutPart,
+            (entry) => chosenParts(needs, entry, examination).length === 0,
+          ),
+        ]
+      : []),
+  ].filter((each) => each.entries.length > 0);
 }
 
 /** The candidates of the organisation that are not entered, to be added. */
@@ -154,28 +194,19 @@ function Entered({
       needs.scores.length > 0 &&
       scopes.includes("results:write"));
   const [lacking, setLacking] = useState<string>();
-  const lacked = (needs?.scores ?? [])
-    .map((score) => ({
-      score,
-      count: entries.filter((entry) => lacks(entry, score)).length,
-    }))
-    .filter(({ count }) => count > 0);
-  const lackedAlone = lacked.find(
-    ({ score }) => score.identifier === lacking,
-  )?.score;
-  const shown = useMemo(
-    () =>
-      lackedAlone === undefined
-        ? entries
-        : entries.filter((entry) => lacks(entry, lackedAlone)),
-    [entries, lackedAlone],
+  const lacked = useMemo(
+    () => lacksOf(examination, entries, words),
+    [examination, entries, words],
   );
-  const { found, sought, onSearch } = useFiltered(shown, textOf);
-  const pages = usePagedRows(
-    `${lackedAlone?.identifier ?? ""} ${sought}`,
-    found,
-    { refusal: unread, reload },
+  const lackedAlone = lacked.find(({ key }) => key === lacking);
+  const { found, sought, onSearch } = useFiltered(
+    lackedAlone?.entries ?? entries,
+    textOf,
   );
+  const pages = usePagedRows(`${lackedAlone?.key ?? ""} ${sought}`, found, {
+    refusal: unread,
+    reload,
+  });
   const adding = useOperation({ isOfRows: true });
   const [room, setRoom] = useState(() => ({
     room: ownRoom(me, examination),
@@ -353,20 +384,16 @@ function Entered({
       (isOpen && isSought && found.length === 0) ? null : (
         <SteadySection>
           <h2>{words.enteredCount(found.length)}</h2>
-          {lacked.map(({ score, count }) => (
-            <p key={score.identifier}>
-              <Highlight>{words.without(count, calledOf(score))}</Highlight>{" "}
+          {lacked.map((each) => (
+            <p key={each.key}>
+              <Highlight>{each.say(each.entries.length)}</Highlight>{" "}
               <Button
                 variant="text"
                 onPress={() =>
-                  setLacking(
-                    score === lackedAlone ? undefined : score.identifier,
-                  )
+                  setLacking(each === lackedAlone ? undefined : each.key)
                 }
               >
-                {score === lackedAlone
-                  ? words.showEveryone
-                  : words.showThemOnly}
+                {each === lackedAlone ? words.showEveryone : words.showThemOnly}
               </Button>
             </p>
           ))}

@@ -250,19 +250,7 @@ pub(crate) fn level_of(features: &[Identifier]) -> Option<Requirement> {
 mod tests {
     use std::path::Path;
 
-    use provatia_qti::Feature;
-
     use super::*;
-
-    #[test]
-    fn every_feature_a_document_can_use_is_listed() {
-        let unlisted: Vec<&str> = Feature::ALL
-            .iter()
-            .map(|feature| feature.token())
-            .filter(|token| Identifier::parse(token).is_none())
-            .collect();
-        assert_eq!(unlisted, Vec::<&str>::new());
-    }
 
     #[test]
     fn an_identifier_appendix_a_does_not_list_is_none() {

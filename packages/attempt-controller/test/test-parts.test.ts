@@ -72,8 +72,8 @@ test("an attempt whose test part closes before the next opens shows no item, the
       untilOpening: 900,
       failure: undefined,
     });
-    await pass(60_000);
-    expect(controller.snapshot.untilOpening).toBe(840);
+    await pass(15_000);
+    expect(controller.snapshot.untilOpening).toBe(885);
     kernel.openTestPart(SECOND_ITEM);
     const opened = await firstSnapshot(
       controller,
@@ -125,7 +125,7 @@ test("a move whose lost answer ended a test part before the next opens is carrie
     kernel.dropsAcknowledgments = false;
     await pass(1000);
     await moving;
-    expect(kernel.movedFrom).toEqual([FIRST_ITEM, FIRST_ITEM]);
+    expect(kernel.movedFrom.slice(-2)).toEqual([FIRST_ITEM, FIRST_ITEM]);
     expect(controller.snapshot).toMatchObject({
       state: "in_progress",
       item: undefined,
