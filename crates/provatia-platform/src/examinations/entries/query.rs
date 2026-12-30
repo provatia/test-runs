@@ -13,7 +13,8 @@ use super::storage::entry_columns;
 use super::{Entry, EntryStanding, EntryState};
 use crate::candidates;
 use crate::examinations::context::ContextValues;
-use crate::id::{CandidateRecordId, EntryId, ExaminationId};
+use crate::id::{CandidateRecordId, EntryId, ExaminationId, StaffMemberId};
+use crate::staff::assignments;
 
 /// Which entries a list holds: those of an examination, or those of a
 /// candidate record in every examination.
@@ -258,25 +259,33 @@ macro_rules! unreleased {
 pub(crate) use unreleased;
 
 /// The entries of each of `examinations`, of the organisation `transaction`
-/// acts for, that await something of the staff; an examination of none is
-/// left out.
+/// acts for, that await something of the staff, and an admission only where
+/// the assignments of `bound`, when given, cover them; an examination of none
+/// is left out.
 pub(crate) async fn count_awaiting(
     transaction: &mut PgConnection,
+    bound: Option<StaffMemberId>,
     examinations: &[ExaminationId],
 ) -> Result<HashMap<ExaminationId, AwaitingEntries>, sqlx::Error> {
-    let rows: Vec<(ExaminationId, i64, i64)> = sqlx::query_as(concat!(
-        "SELECT examination_id, count(*) FILTER (WHERE state = 'waiting'),
-                count(*) FILTER (WHERE ",
-        unreleased!(),
-        ")
-         FROM entries
-         WHERE examination_id = ANY($1)
-           AND (state = 'waiting' OR state = 'completed' AND released_at IS NULL)
-         GROUP BY examination_id",
-    ))
-    .bind(examinations)
-    .fetch_all(transaction)
-    .await?;
+    let mut statement =
+        QueryBuilder::new("SELECT examination_id, count(*) FILTER (WHERE state = 'waiting'");
+    if let Some(staff_member) = bound {
+        statement.push(" AND ");
+        assignments::push_covered(&mut statement, "entries", staff_member);
+    }
+    statement
+        .push(concat!(
+            "), count(*) FILTER (WHERE ",
+            unreleased!(),
+            ")
+             FROM entries
+             WHERE (state = 'waiting' OR state = 'completed' AND released_at IS NULL)
+               AND examination_id = ANY("
+        ))
+        .push_bind(examinations)
+        .push(") GROUP BY examination_id");
+    let rows: Vec<(ExaminationId, i64, i64)> =
+        statement.build_query_as().fetch_all(transaction).await?;
     Ok(rows
         .into_iter()
         .map(|(examination, waiting, unreleased)| {
@@ -308,25 +317,32 @@ pub(crate) async fn list_used(
     Ok(used.into_iter().collect())
 }
 
-/// How many entries the examination `examination`, of the organisation
-/// `transaction` acts for, has that are not withdrawn, and how many of them,
-/// in `rooms` alone when given, are of candidates who are absent or were
-/// refused.
-pub(crate) async fn count(
+/// How many entries of the examination `examination`, of the organisation
+/// `transaction` acts for, in `rooms` alone when given, are of candidates who
+/// are absent or were refused.
+pub(crate) async fn count_not_taken(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     rooms: Option<&[String]>,
-) -> Result<(i64, i64), sqlx::Error> {
-    sqlx::query_as(
-        "SELECT count(*),
-                count(*) FILTER (WHERE state IN ('absent', 'refused')
-                                   AND ($2::text[] IS NULL OR room = ANY($2)))
-         FROM entries WHERE examination_id = $1 AND state <> 'withdrawn'",
-    )
-    .bind(examination)
-    .bind(rooms)
-    .fetch_one(transaction)
-    .await
+) -> Result<i64, sqlx::Error> {
+    let mut statement = QueryBuilder::new(
+        "SELECT count(*) FROM entries WHERE state IN ('absent', 'refused') AND examination_id = ",
+    );
+    statement.push_bind(examination);
+    push_in_rooms(&mut statement, rooms);
+    statement.build_query_scalar().fetch_one(transaction).await
+}
+
+/// Adds to `statement` the condition that an entry is in one of `rooms`, when
+/// given; without, the statement holds none, so that its plan is one for the
+/// whole examination.
+pub(super) fn push_in_rooms(statement: &mut QueryBuilder<Postgres>, rooms: Option<&[String]>) {
+    if let Some(rooms) = rooms {
+        statement
+            .push(" AND room = ANY(")
+            .push_bind(rooms)
+            .push(")");
+    }
 }
 
 /// How many entries of `examination`, of the organisation `transaction` acts
