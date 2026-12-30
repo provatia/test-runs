@@ -251,6 +251,13 @@ Where a staff member chooses one of several examinations, as for a move or an as
 - **WHEN** a coordinator enters the absent of a mathematics examination on 12 January, while a physics examination opens on 18 January, make-up examinations of the same test open on 20 and 28 January, and one of 4 January was never closed
 - **THEN** the choice offers the two of the same test in order of their days, then the physics examination, each with its test, and not the one of 4 January
 
+### Requirement: Files of an examination by its title
+Each list, workbook, and archive that the staff interface saves of an examination SHALL have the examination's title in its name, and that of one room its room too.
+
+#### Scenario: Results of two subjects
+- **WHEN** a teacher downloads the results of "Mathematics XI, mid-term" and of "Physics XI, mid-term"
+- **THEN** the files are called "results Mathematics XI, mid-term.xlsx" and "results Physics XI, mid-term.xlsx"
+
 ### Requirement: Settings of an examination by when they act
 The staff interface SHALL show the settings of an examination in groups, in the order in which they act on a candidate: where it is taken; admission; the question screen; marking; results; cohort scores; and the score board. Those that the publication or the close fixed (`specs/platform/examinations` "Changes to a published examination") SHALL stand together after them, each with its value, and any other that the staff member may not change in its place, with the reason.
 
@@ -355,6 +362,13 @@ The settings of an examination SHALL offer each score of its test that a rank ca
 #### Scenario: Scores that are one
 - **WHEN** a teacher makes the test "Ulangan Matematika 7" of 20 pasted questions, whose one test part and one section have that title too, and offers it
 - **THEN** the settings offer the total to rank by, and no other score
+
+### Requirement: Settings that need the test
+Until a test is chosen, the settings of a new examination SHALL say beside the rank, and at the times of the test parts, that the test is to be chosen first.
+
+#### Scenario: Settings opened before a test is chosen
+- **WHEN** a coordinator opens the other settings of a new examination and has chosen no test
+- **THEN** the rank and the times of the parts say "Choose the test first.", and nothing asks for a score to rank by
 
 ### Requirement: Rank that is full
 Where the rank of an examination compares as many scores as it may, or every score of the test, its settings SHALL say so beside the button that adds one, and a screen reader SHALL say it as the last is added. The button SHALL keep the focus and SHALL add nothing more.
@@ -709,6 +723,13 @@ Where the settings of an examination move its opening and its closing by the sam
 #### Scenario: Room left out by an earlier end
 - **WHEN** the coordinator lets that examination end at 12:00 on 16 January instead
 - **THEN** the field of that time says that the room "Bandung 2" has times outside it, and the examination ends at 17:00
+
+### Requirement: Slips of an examination that moved
+Once the settings of a published examination with candidates have changed when it opens or closes, its page SHALL say that the slips printed before still say the former times, and lead to printing them again.
+
+#### Scenario: Published examination put off by a day
+- **WHEN** a coordinator moves a published examination of 4 candidates from 29 to 30 December, and saves it
+- **THEN** its page says that the slips printed before still say the former times, and leads to printing 4 again
 
 ### Requirement: Room that is not used
 The page of a room with candidates who have not begun SHALL lead to dividing them among the other rooms, where one is not over. The list of the rooms SHALL remove a room that nobody is in at once, and SHALL offer to take that back.

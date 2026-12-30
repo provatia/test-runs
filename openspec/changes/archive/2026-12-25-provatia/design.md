@@ -482,7 +482,7 @@ An engine hears of a stage once all of it is answered, so an attempt that ends w
 
 #### An ability counts every question given, by the parameters the items state
 
-[Cohort scores](../../../../docs/platform-api/results.md#cohort-scores) says how one is estimated.
+`specs/platform/cohort-scoring` "Ability from a two-parameter logistic model" says how one is estimated.
 
 *Alternative: leave out what was never opened, as what a rule passed over is left out.* The rule is the same for every candidate. Here each would choose, and do best to open no question they cannot answer: the score of a candidate of TKA who opened one of 30, and answered it rightly, was 510.83 from that one alone, and 235.55 with the other 29.
 
@@ -496,7 +496,7 @@ The score and the rank of each result are copied with the request, before the ke
 
 #### A score from elsewhere is held with the entry
 
-SKB CPNS weighs the score of SKD, which its candidates took months before ([Scores from elsewhere](../../../../docs/platform-api/results.md#scores-from-elsewhere)).
+SKB CPNS weighs the score of SKD, which its candidates took months before (`specs/platform/entries` "Score from elsewhere").
 
 *Alternative: a context value of the entry.* An attempt reads its context as it starts, so a score that came late or was mistyped could not be put right, and a candidate without one would count as having 0.
 
@@ -508,7 +508,7 @@ One result can move every rank, so a computation reads every attempt of the exam
 
 #### Reading many results takes turns
 
-2,000 exports of 1,000 results at once took more than the 256 MiB of an instance within 2 seconds, while 2,000 of any other list were answered within 123 MiB. The 4 that an instance answers at once ([Readings at once](../../../../docs/platform-api/results.md#readings-at-once)) come from readings without a pause beside 500 saves a second of another organisation, budgeted at 30 ms, within the limits of the reference environment on a machine of GitHub's:
+2,000 exports of 1,000 results at once took more than the 256 MiB of an instance within 2 seconds, while 2,000 of any other list were answered within 123 MiB. The 4 that an instance answers at once (`specs/platform/results` "Turns of reading results") come from readings without a pause beside 500 saves a second of another organisation, budgeted at 30 ms, within the limits of the reference environment on a machine of GitHub's:
 
 | At once, half of them exports | Answered in a minute | 99th percentile of the saves |
 |---|---|---|
