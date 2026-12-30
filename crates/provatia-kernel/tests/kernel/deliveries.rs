@@ -181,8 +181,6 @@ async fn a_delivery_takes_the_title_and_review_policy_its_request_gives() {
 ///
 /// kernel/deliveries#Delivery whose end waits
 /// kernel/deliveries#Delivery that states nothing of the end
-/// kernel/deliveries#Delivery whose answers are final when chosen
-/// kernel/deliveries#Delivery that states nothing of final answers
 /// kernel/deliveries#Delivery that warns at one minute
 /// kernel/deliveries#Delivery that states no warning
 #[tokio::test]
@@ -190,12 +188,10 @@ async fn a_delivery_carries_the_settings_stated_and_the_defaults_of_the_others()
     let (tenant, test) = planets().await;
     let defaults = json!({
         "end_waits_for_answers": false,
-        "answers_final_when_chosen": false,
         "time_warning_minutes": 5,
     });
     let stated = json!({
         "end_waits_for_answers": true,
-        "answers_final_when_chosen": true,
         "time_warning_minutes": 1,
         "break_seconds": 0,
     });

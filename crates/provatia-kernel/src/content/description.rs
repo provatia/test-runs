@@ -336,19 +336,12 @@ async fn describe_test(
             |document, href| documents.section(document, href),
         );
         let extensions = test.vendor_extensions();
-        let items: BTreeMap<&Identifier, &str> = referenced
+        let items: BTreeMap<&Identifier, &Description> = referenced
             .items
             .values()
-            .map(|item| &item.description)
-            .map(|item| (&item.identifier, item.title.as_str()))
+            .map(|item| (&item.description.identifier, &item.description))
             .collect();
-        let items = items
-            .into_iter()
-            .map(|(identifier, title)| DescribedItem {
-                qti_identifier: identifier.clone(),
-                title: title.to_owned(),
-            })
-            .collect();
+        let items = items.into_values().map(DescribedItem::of).collect();
         let plays_sound = description.plays_sound || referenced.plays_sound;
         let mut described =
             ContentDescription::new(ContentKind::Test, location.clone(), description, extensions);
@@ -406,6 +399,27 @@ struct DescribedItem {
     qti_identifier: Identifier,
     /// Its title.
     title: String,
+    /// Its outcome variables that something other than response processing
+    /// gives their values, in the order declared.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    externally_scored: Vec<OutcomeDescription>,
+}
+
+impl DescribedItem {
+    /// The item that `description` describes.
+    fn of(description: &Description) -> Self {
+        let outcomes = description.outcomes.iter();
+        Self {
+            qti_identifier: description.identifier.clone(),
+            title: description.title.clone(),
+            externally_scored: outcomes
+                .filter(|outcome| outcome.external_scored.is_some())
+                .cloned()
+                .map(OutcomeDescription::from)
+                .collect(),
+        }
+    }
 }
 
 /// A response variable whose key no candidate can give.

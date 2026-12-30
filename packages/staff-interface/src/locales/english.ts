@@ -113,6 +113,7 @@ export const ENGLISH = {
    * What a field says that keeps what was entered over what has been changed
    * since, to `now` where that can be said.
    */
+  underWay: "Still working.",
   changedMeanwhile: (now?: string) =>
     `This was ${now === undefined ? "changed" : now === "" ? "emptied" : `changed to “${now}”`} after you opened it. Saving puts yours in its place.`,
   /** What each problem of the API means to who meets it. */

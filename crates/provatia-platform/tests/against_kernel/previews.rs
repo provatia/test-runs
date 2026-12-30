@@ -152,6 +152,7 @@ async fn a_preview_of_a_test_version_is_taken_as_a_candidate_would_and_no_examin
     let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
     let files = provatia_service_testing::content::files();
     imported(&instance, &session, &files, "test").await;
+    let files = provatia_service_testing::content::revised(files);
     let test = imported(&instance, &session, &files, "test")
         .await
         .remove(0);

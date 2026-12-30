@@ -318,7 +318,9 @@ A formula comes as text on one line, such as "1/3", with "[formula]" behind it, 
 
 **… to check**, above the rest, lists what was stored and will not work: a question on which nobody can score, whose key has an answer that nobody can give, or that comes with a calculator or a document, which Provatia does not show to candidates. Open it to read what is wrong.
 
-A package imported again with a changed question gives that question a new version. Examinations keep the version they were given.
+A package imported again gives a new version to each question that changed; the others stay as they were. Examinations keep the version they were given.
+
+**… put back to an earlier version** stands first where the package is older than what is here: it undid a change made since, such as a corrected key. Press **See version …** to see the version it replaced, and make it again where it was right.
 
 ### Exchange questions
 
@@ -473,7 +475,6 @@ On the page of a candidate, **Take out of this examination** takes them off a dr
 | | **Minutes after which the start code changes** | From 5 to 120. Candidates then start only with the [start code](#start-code). Empty for none |
 | | **Device check before Start** | **None**; **Sound: they hear a sample sound**; or **Sound and microphone: they also record their voice and hear it played back**. A new examination starts with the one that fits its test |
 | **The question screen** | **End only once every question is answered** | Until then, it ends at a time limit or when everyone stops, where there is one |
-| | **Make the first option confirmed the final answer** | The candidate confirms one option, and cannot change it |
 | | **Minutes left when candidates are warned** | The time shows itself then |
 | | **Every candidate may turn on** | The supports of [access needs](#candidates), in the same words: **Larger text**, **High contrast**, **Reading aloud**, and, under **More supports**, the others |
 | | **Each part opens and closes at its own time** | Times for each part of the test |

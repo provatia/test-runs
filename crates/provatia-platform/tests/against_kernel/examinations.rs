@@ -186,52 +186,6 @@ async fn an_examination_gives_its_delivery_the_settings_of_the_question_screen()
     assert_eq!(status["time_warning_minutes"], json!(1));
 }
 
-/// platform/attempt-settings#Answer final in EPS-TOPIK
-/// platform/examinations#Rules of an examination given to the delivery
-#[tokio::test]
-async fn an_answer_chosen_in_an_examination_whose_answers_are_final_when_chosen_is_kept() {
-    let mut members = open_window();
-    members["answers_final_when_chosen"] = json!(true);
-    let published =
-        Published::of_members((&provatia_service_testing::content::files(), 1), &members).await;
-    assert_eq!(
-        published.read().await["answers_final_when_chosen"],
-        json!(true)
-    );
-    let delivered = published
-        .kernel
-        .get_delivery(&published.delivery)
-        .await
-        .expect("the delivery");
-    assert!(delivered.answers_final_when_chosen);
-    let entry_token = published.started(published.entry()).await;
-    let (token, attempt) = taken_attempt(&published, &entry_token).await;
-    let view = provatia_kernel_testing::move_to_item(&token, &attempt, "I3").await;
-    let save = async |save: &str, revision: &Value, choice: &str| {
-        provatia_kernel_testing::post_as_candidate(
-            &token,
-            &["v1", "attempts", &attempt, "items", "I3", "responses"],
-            Some(json!({
-                "save": save,
-                "revision": revision,
-                "responses": { "RESPONSE": { "base": { "identifier": choice } } },
-            })),
-        )
-        .await
-    };
-    let (_, confirmed) = save("I3-1", &view["revision"], "ChoiceB").await;
-    let (status, refused) = save("I3-2", &confirmed["revision"], "ChoiceC").await;
-    assert_eq!(
-        (status, &refused["code"]),
-        (StatusCode::CONFLICT, &json!("answer_final"))
-    );
-    let view = provatia_kernel_testing::move_to_item(&token, &attempt, "I3").await;
-    assert_eq!(
-        view["responses"],
-        json!({ "RESPONSE": { "base": { "identifier": "ChoiceB" } } })
-    );
-}
-
 #[tokio::test]
 async fn a_change_refused_for_its_schedule_gives_the_delivery_no_browser_exam_key() {
     let key = "d4c3e8a11256ab82a4fc72560eb4a2b0e87bad820c290dd9b03616de240aa6db";

@@ -318,7 +318,9 @@ Rumus menjadi teks satu baris, misalnya "1/3", dengan "[rumus]" di belakangnya, 
 
 **… perlu diperiksa**, di atas isi lainnya, mencantumkan yang tersimpan tetapi tidak akan berfungsi: soal yang tidak bisa memberi poin kepada siapa pun, yang kuncinya memuat jawaban yang tidak bisa diberikan siapa pun, atau yang membawa kalkulator atau dokumen, yang tidak ditampilkan Provatia kepada peserta. Buka soalnya untuk membaca apa yang salah.
 
-Paket yang diimpor lagi dengan soal yang berubah memberi soal itu versi baru. Ujian tetap memakai versi yang sudah diberikan kepadanya.
+Paket yang diimpor lagi memberi versi baru kepada setiap soal yang berubah; soal lainnya tetap. Ujian tetap memakai versi yang sudah diberikan kepadanya.
+
+**… kembali ke versi lama** muncul paling atas bila paketnya lebih lama daripada yang ada di sini: impornya membatalkan perubahan sesudahnya, misalnya kunci yang sudah dibetulkan. Tekan **Lihat versi …** untuk melihat versi yang digantikan, lalu ubah lagi bila perubahan itu benar.
 
 ### Menukar soal
 
@@ -473,7 +475,6 @@ Di halaman seorang peserta, **Keluarkan dari ujian ini** mengeluarkannya dari uj
 | | **Menit sampai token berganti** | Dari 5 sampai 120. Peserta hanya bisa mulai dengan [token](#token). Kosongkan bila tanpa token |
 | | **Uji perangkat sebelum Mulai ujian** | **Tidak ada**; **Suara: peserta mendengar bunyi contoh**; atau **Suara dan mikrofon: peserta juga merekam suaranya dan mendengarnya diputar kembali**. Ujian baru dimulai dengan uji yang sesuai dengan tesnya |
 | **Layar soal** | **Ujian baru bisa diakhiri setelah semua soal dijawab** | Sebelum itu, ujian berakhir pada batas waktu atau saat semua berhenti, bila ada |
-| | **Jadikan opsi pertama yang dikonfirmasi sebagai jawaban final** | Peserta mengonfirmasi satu opsi, dan tidak bisa mengubahnya |
 | | **Sisa menit saat peserta diingatkan** | Waktu lalu tampil sendiri |
 | | **Setiap peserta boleh menyalakan** | Dukungan dari [kebutuhan khusus](#peserta), dengan sebutan yang sama: **Teks lebih besar**, **Kontras tinggi**, **Pembacaan nyaring**, dan sisanya di **Dukungan lainnya** |
 | | **Setiap bagian dibuka dan ditutup pada waktunya sendiri** | Waktu untuk tiap bagian tes |

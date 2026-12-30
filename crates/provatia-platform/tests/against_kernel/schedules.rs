@@ -118,7 +118,7 @@ async fn observed(published: &Published, unit: &str) -> Vec<f64> {
 }
 
 /// platform/attempt-settings#Subtests of SIMAK UI
-/// platform/examinations#Rules of an examination given to the delivery
+/// platform/examinations#Schedule given to the delivery
 #[tokio::test]
 async fn a_candidate_admitted_after_the_first_part_closed_begins_in_the_next() {
     // The candidate is admitted at 09:30 WIB: math has been open since

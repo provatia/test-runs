@@ -25,6 +25,13 @@ When what a screen shows has not come after a second, the staff interface SHALL 
 - **WHEN** the connection is lost while the invigilation screen, or the list of examinations, is shown
 - **THEN** the screen says it once, however many lists it reads, and keeps what it read last
 
+### Requirement: Form that is answered late
+While what a form sent has not been answered after a second, the staff interface SHALL say beneath the form that it is still working, and to a screen reader as well.
+
+#### Scenario: Publication that takes long
+- **WHEN** a staff member publishes an examination that shares questions with another, confirms it, and the assessment platform does not answer for a while
+- **THEN** the screen says under the button that it is still working, and the examination is shown as published once the answer comes
+
 ### Requirement: Reads sent again
 A read, the download of a file included, that the assessment platform refuses with 503 and `Retry-After` SHALL be sent again after that time without anyone asking, while the screen says that it is loading, and SHALL be said to have failed once 30 seconds would pass since it was first sent. A change SHALL NOT be sent again without the staff member asking.
 

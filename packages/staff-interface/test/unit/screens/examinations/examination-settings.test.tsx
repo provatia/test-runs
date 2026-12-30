@@ -1425,7 +1425,6 @@ const OTHERWISE: readonly Partial<ExaminationInFull>[] = [
   { device_check: "sound" },
   { start_code_minutes: 15 },
   { end_waits_for_answers: true },
-  { answers_final_when_chosen: true },
   { time_warning_minutes: 10 },
   { break_minutes: 10 },
   {
@@ -1510,7 +1509,6 @@ test("before its publication, a draft names each setting that then stays, and wh
         start_code_minutes: 15,
         device_check: "sound",
         end_waits_for_answers: true,
-        answers_final_when_chosen: true,
         time_warning_minutes: 10,
         marking: { markers: 2, tolerance: 1, resolution: "mean" },
       }}

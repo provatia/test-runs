@@ -193,13 +193,14 @@ async fn an_import_holds_fewer_locks_than_it_has_documents() {
     let files = package_of("planets", 20);
     let first = tenant.client.import(&files).await;
     assert_eq!(first.status, StatusCode::CREATED, "{}", first.text());
+    let revised = provatia_service_testing::content::revised(files);
     let database = tenant.database();
     let mut holding = hold_after_insertion(&database, "test_version_items").await;
     let holder = server_process(&mut holding).await;
     let ended = AtomicBool::new(false);
     let (second, locks) = tokio::join!(
         async {
-            let second = tenant.client.import(&files).await;
+            let second = tenant.client.import(&revised).await;
             ended.store(true, Ordering::SeqCst);
             second
         },

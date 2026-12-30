@@ -243,17 +243,6 @@ A delivery MAY state `break_seconds`, from 0 to 86,400, given when it is created
 - **WHEN** a candidate whose PNP document gives `breaks` as true asks for a break in a delivery that states `break_seconds` 0
 - **THEN** the kernel refuses with 409 and the code `breaks_used_up`
 
-### Requirement: Answers final when chosen
-A delivery SHALL carry `answers_final_when_chosen`, whether the first option a candidate chooses in a question of one choice is their final answer (`specs/kernel/candidate-session` "Answer final once chosen"), `false` unless its client states otherwise.
-
-#### Scenario: Delivery whose answers are final when chosen
-- **WHEN** a client creates a delivery whose `answers_final_when_chosen` is true, and retrieves it
-- **THEN** the delivery carries `answers_final_when_chosen` true
-
-#### Scenario: Delivery that states nothing of final answers
-- **WHEN** a client creates a delivery without `answers_final_when_chosen`, and retrieves it
-- **THEN** the delivery carries `answers_final_when_chosen` false
-
 ### Requirement: Schedule of test parts
 A delivery MAY carry a `part_schedule` that gives each test part of its test, in the test's order, an `opens_at` and a `closes_at` (`specs/kernel/candidate-session` "Test part awaiting its opening" and those after it). The kernel SHALL refuse with 422, naming the member, a schedule of more than 100 test parts, one that does not name every test part of the test in the test's order, a `closes_at` that is not after its `opens_at`, or an `opens_at` before the `closes_at` of the part before it.
 

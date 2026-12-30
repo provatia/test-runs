@@ -312,7 +312,6 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 409 | `stale_position` | A candidate's move states a position that is no longer current |
 | 409 | `stale_version` | The version to store `follows` one that is no longer the latest of the content object; read it again |
 | 409 | `item_not_open` | The item is not presented, or is closed, so its responses cannot change |
-| 409 | `answer_final` | The delivery makes the first option chosen the answer, and the item's answer is final, so it changes no more |
 | 409 | `move_not_available` | The move goes where the test part does not let the candidate go |
 | 409 | `minimum_time_not_elapsed` | The move or the end leaves a timed unit before its minimum time has passed; `seconds_until_allowed` gives the seconds, to the millisecond, until it has |
 | 409 | `items_unanswered` | The delivery's end waits for every answer, and questions the candidate can still answer are not answered; `detail` names those within their reach |

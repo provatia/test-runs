@@ -302,7 +302,7 @@ async fn a_corrected_test_and_then_a_corrected_item_score_an_attempt_together() 
     assert_eq!(corrected(&reader, &attempt).await, Vec::<Value>::new());
     assert_eq!(import(&attempt, &CORRECTED, "ChoiceB").await, 2);
     assert_eq!(import(&attempt, &CORRECTED, "ChoiceA").await, 3);
-    let question = json!(["item", "one", 3, null, []]);
+    let question = json!(["item", "one", 2, null, []]);
 
     rescored(&attempt, &reader, &json!({ "test_version": 2 }), 1).await;
     let by_table = result(&reader, &attempt).await;
@@ -312,7 +312,7 @@ async fn a_corrected_test_and_then_a_corrected_item_score_an_attempt_together() 
     assert_eq!(corrected(&reader, &attempt).await, [question]);
 
     let item = by_table["items"][0]["item"].clone();
-    let replacement = json!({ "item": item, "version": 3 });
+    let replacement = json!({ "item": item, "version": 2 });
     rescored(&attempt, &reader, &replacement, 2).await;
     let by_both = result(&reader, &attempt).await;
     // One point reaches the entry of none.

@@ -87,8 +87,6 @@ flowchart TB
 
 In some examinations you cannot go back. The first question says so: "Once you go on from a question, you cannot come back to it." **Next** on a question you have not answered asks once more, with **Go on without an answer**.
 
-Where the first answer you confirm is final, choose an option, then press **Confirm “…” as your final answer**.
-
 When the network fails, keep answering. Your answers are kept on this device and sent when the network is back. Leave the page open.
 
 When your invigilator pauses the examination, your time stands still: "Paused. Your answers are kept, and you can go on here as soon as the pause is over."

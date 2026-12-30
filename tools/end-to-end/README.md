@@ -137,7 +137,6 @@ What VoiceOver says of what the reference simulations add to the candidate pages
 | JLPT | A sentence in Japanese, with the reading of its kanji after it, once |
 | EPS-TOPIK | A sentence in Korean |
 | JFT-Basic | The Play control of a recording, that it pauses, and the volume beside it |
-| EPS-TOPIK, a final answer | That the first answer confirmed is final, the control that confirms it, and that it is final |
 | TOEIC Listening, a question's time | That the time of a question is up, as the next opens by itself |
 | JFT-Basic, a question passed over | That it does not open again, and the control that goes on |
 | TOEIC Writing | The controls that keep the answer in its box, and Undo and Redo pressed |

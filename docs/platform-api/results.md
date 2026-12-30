@@ -459,7 +459,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/rescoring" --json "$moons
 
 ```json
 {
-  "replacements": [{ "item": "itm_01m9tjr8x0e2m7c5v3b9k4q6tz", "title": "Moons of Mars", "qti_identifier": "examination-moons", "version": 3 }],
+  "replacements": [{ "item": "itm_01m9tjr8x0e2m7c5v3b9k4q6tz", "title": "Moons of Mars", "qti_identifier": "examination-moons", "version": 2 }],
   "rescoring": { "attempts_rescored": 0, "attempts_skipped": 0, "attempts_remaining": 2 }
 }
 ```

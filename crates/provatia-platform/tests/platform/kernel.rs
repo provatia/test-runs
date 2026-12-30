@@ -13,7 +13,7 @@ use axum::extract::RawQuery;
 use axum::response::Response;
 use axum::routing::{any, delete, get, post};
 use axum::{Json, Router};
-use futures_util::{Stream, StreamExt, stream};
+use futures_util::{FutureExt, Stream, StreamExt, stream};
 use provatia_kernel_client::{ApiCredential, AttemptId, Client, DeliveryId, KernelUrl};
 use provatia_kernel_testing::answer;
 use provatia_platform::access::Role;
@@ -186,23 +186,30 @@ async fn an_import_the_kernel_never_answers_is_refused_30_seconds_after_it_is_se
 }
 
 /// What the kernel tells of a test is left out, and the rest is read whatever
-/// becomes of it, by the staff and by a candidate.
+/// becomes of it, by the staff and by a candidate; and what it tells late is
+/// there for the next.
 ///
 /// platform/access#Examination read while the kernel does not answer
+/// platform/access#Examination read again once the kernel has answered late
 /// platform/admission#Kernel that does not describe the test
 #[tokio::test]
-async fn what_shows_a_test_is_read_without_it_1_second_after_a_silent_kernel_is_asked() {
-    let asked = Arc::new(Notify::new());
+async fn what_the_kernel_tells_of_a_test_after_1_second_is_left_out_until_the_next_read() {
+    let (asked, awaited) = (Arc::new(Notify::new()), Arc::new(Semaphore::new(0)));
+    let (asks, answers) = (Arc::clone(&asked), Arc::clone(&awaited));
+    let describe = async move || {
+        asks.notify_one();
+        let _answered = answers.acquire().await.expect("a kernel that answers");
+        Json(answer("ContentDescription", json!({ "title": "Planets" })))
+    };
     let asks = Arc::clone(&asked);
-    let silent = get(async move || {
+    let silent = async move || {
         asks.notify_one();
         std::future::pending::<Response>().await
-    });
-    // An answer to the request for the document would end the wait as well.
+    };
     let version = "/v1/content/{test}/versions/{version}";
     let app = Router::new()
-        .route(&format!("{version}/description"), silent)
-        .route(version, get(std::future::pending::<Response>));
+        .route(&format!("{version}/description"), get(describe))
+        .route(version, get(silent));
     let kernel = LocalServer::start(std::future::ready(app)).await;
     let instance = Instance::start_with_test_clock(kernel.url().as_str()).await;
     let (instance, organization, examination, entries) = published_on(instance, 1).await;
@@ -216,6 +223,7 @@ async fn what_shows_a_test_is_read_without_it_1_second_after_a_silent_kernel_is_
 
     let path = format!("/v1/examinations/{examination}");
     let (read, ()) = tokio::join!(instance.get(&path, &session), a_second());
+    // The document alone is asked for: the description is awaited since.
     let (entered, ()) = tokio::join!(instance.enter(&entries[0].1), a_second());
 
     let read = read.json_with(StatusCode::OK);
@@ -228,6 +236,16 @@ async fn what_shows_a_test_is_read_without_it_1_second_after_a_silent_kernel_is_
     for told in ["maximum_seconds", "questions"] {
         assert_eq!(entered.get(told), None);
     }
+
+    awaited.add_permits(1);
+    let read = instance
+        .get(&path, &session)
+        .await
+        .json_with(StatusCode::OK);
+    assert_eq!(read["test_title"], "Planets");
+    assert!(read["candidate_needs"].is_object(), "{read}");
+    let asked_again = asked.notified().now_or_never();
+    assert_eq!(asked_again, None, "the kernel was asked once more");
 }
 
 /// platform/api-conventions#Admission while the kernel is down

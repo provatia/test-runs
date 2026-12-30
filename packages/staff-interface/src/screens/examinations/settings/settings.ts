@@ -81,8 +81,6 @@ export interface Settings {
   readonly deviceCheck: DeviceCheck;
   /** Whether a candidate's end waits until every question is answered. */
   readonly endWaits: boolean;
-  /** Whether the first option a candidate confirms is their final answer. */
-  readonly finalWhenChosen: boolean;
   /** The minutes left when a candidate is warned, as entered. */
   readonly warningMinutes: string;
   /** The minutes the start code changes after, as entered; empty for none. */
@@ -155,7 +153,6 @@ export const NEW_SETTINGS: Settings = {
   admittedBy: "invigilator",
   deviceCheck: "none",
   endWaits: false,
-  finalWhenChosen: false,
   warningMinutes: "5",
   startCodeMinutes: "",
   breakMinutes: "",
@@ -208,7 +205,6 @@ export function settingsOf(examination: Examination): Settings {
     admittedBy: examination.admitted_by,
     deviceCheck: examination.device_check,
     endWaits: examination.end_waits_for_answers,
-    finalWhenChosen: examination.answers_final_when_chosen,
     warningMinutes: String(examination.time_warning_minutes),
     startCodeMinutes:
       examination.start_code_minutes === undefined
@@ -266,7 +262,6 @@ const FIXED_BY = {
     "startCodeMinutes",
     "deviceCheck",
     "endWaits",
-    "finalWhenChosen",
     "warningMinutes",
     "breakMinutes",
     "released",
@@ -514,7 +509,6 @@ export function membersOf(settings: Settings) {
     admitted_by: settings.admittedBy,
     device_check: settings.deviceCheck,
     end_waits_for_answers: settings.endWaits,
-    answers_final_when_chosen: settings.finalWhenChosen,
     time_warning_minutes: enteredNumber(settings.warningMinutes),
     start_code_minutes: limitOf(settings.startCodeMinutes),
     break_minutes: limitOf(settings.breakMinutes),
