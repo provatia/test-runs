@@ -46,6 +46,29 @@ async fn a_candidate_record_entered_twice_has_one_entry_listed_with_its_name() {
     assert_eq!(listed[0]["reference"], "2027-0042");
 }
 
+/// platform/entries#Withdrawn candidate added again
+#[tokio::test]
+async fn an_addition_says_whose_entry_stays_withdrawn() {
+    let (instance, organization, examination, entries) = published_entries(KERNEL, 2).await;
+    let session = instance
+        .staff_session(organization, "ani@example.org", &[Role::Invigilator])
+        .await;
+    let path = format!("/v1/examinations/{examination}/entries");
+    let listed = instance.read(&path, &session).await;
+    let records: Vec<&Value> = (listed["data"].as_array().expect("the entries").iter())
+        .map(|entry| &entry["candidate_record"])
+        .collect();
+    let withdrawal = format!("{path}/{}/withdrawal", entries[0].0);
+    let withdrawn = instance.post(&withdrawal, &session, &json!({})).await;
+    assert_eq!(withdrawn.status(), StatusCode::OK, "{}", withdrawn.text());
+
+    let again = json!({ "candidate_records": records });
+    let answer: Value = instance.post(&path, &session, &again).await.json();
+
+    assert_eq!(answer["added"], json!([]), "{answer}");
+    assert_eq!(answer["withdrawn"], 1, "{answer}");
+}
+
 /// platform/entries#Wrong candidate entered
 #[tokio::test]
 async fn an_entry_deleted_from_a_draft_leaves_the_candidate_to_be_entered_again() {
@@ -90,7 +113,7 @@ async fn an_entry_deleted_from_a_draft_leaves_the_candidate_to_be_entered_again(
 }
 
 /// The identifiers of `count` new candidate records.
-async fn records(instance: &Instance, session: &str, count: usize) -> Vec<Value> {
+pub(crate) async fn records(instance: &Instance, session: &str, count: usize) -> Vec<Value> {
     let mut records = Vec::with_capacity(count);
     for number in 1..=count {
         let record: Value = instance
@@ -358,10 +381,10 @@ async fn a_change_of_rooms_the_close_overtakes_is_refused() {
         wait_for_locks(pool, 1).await;
         closing.commit().await.expect("the close");
     };
-    let path = format!("/v1/examinations/{examination}/room-change");
-    let rooms = json!({ "from": "Lab 2", "to": "Lab 3" });
+    let path = format!("/v1/examinations/{examination}");
+    let rooms = json!({ "from": "Lab 2", "to": [{ "room": "Lab 3", "entries": 1 }] });
 
-    let (refused, ()) = tokio::join!(instance.post(&path, &session, &rooms), commit);
+    let (refused, ()) = tokio::join!(instance.change_rooms(&path, &session, &rooms), commit);
 
     let refused = refused.json_with(StatusCode::CONFLICT);
     assert_eq!(refused["code"], "examination_closed");
