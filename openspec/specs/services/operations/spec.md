@@ -73,7 +73,7 @@ A service SHALL refuse to start, with exit status 2 and naming the variable, whe
 - **THEN** it exits with status 2, naming the variable and what the URL must state, and not the password, and starts once the URL states `sslmode=verify-full` or `sslmode=disable`
 
 ### Requirement: Migrations by a command
-Each service SHALL apply the migrations of its schema through its command `migrate` alone, to every database it is configured with, or to none when it refuses one, and applying them again SHALL change nothing. It SHALL refuse a database that holds a migration which its release lacks, and every other command one that lacks a migration of its release; each SHALL refuse one that holds a migration as it stood before an edit. A refusal SHALL exit with status 2, naming the migration.
+Each service SHALL apply the migrations of its schema through its command `migrate` alone, and applying them again SHALL change nothing. It SHALL refuse a database that holds a migration which its release lacks, and every other command one that lacks a migration of its release; each SHALL refuse one that holds a migration as it stood before an edit. A refusal SHALL change nothing and exit with status 2, naming the migration.
 
 #### Scenario: Migrations applied twice
 - **WHEN** an operator runs `provatia-lti-tool migrate` twice on an empty database
@@ -87,12 +87,23 @@ Each service SHALL apply the migrations of its schema through its command `migra
 - **WHEN** an operator runs `provatia-kernel migrate` on a database that a later release has migrated
 - **THEN** the command exits with status 2, naming the first migration that its release lacks, and changes nothing
 
+### Requirement: Schema of a later release
+Each service SHALL serve a database that a later release has migrated, where each migration that its own release lacks declares that release compatible, so that the earlier release goes on during an upgrade, and again after one that failed. Every command SHALL refuse a database that holds another.
+
+#### Scenario: Earlier release on the schema of the next
+- **WHEN** `provatia-kernel serve` runs with a database that a later release has migrated, each of whose migrations declares the kernel's release compatible
+- **THEN** it serves
+
+#### Scenario: Later migration not declared compatible
+- **WHEN** `provatia-kernel serve` runs with a database migrated by a later release, one of whose migrations does not declare the kernel's release compatible
+- **THEN** it exits with status 2, naming that migration
+
 ### Requirement: Encoding of a database
 `migrate` of each service SHALL refuse a database of another encoding than UTF-8, which does not hold every character of a name or a question, and SHALL name that encoding and how a database of UTF-8 is created, since a database keeps the encoding it was created with.
 
 #### Scenario: Database of another encoding
-- **WHEN** an operator runs `migrate` of the LTI tool on a database whose encoding is `SQL_ASCII`, or of the kernel with such a database beside `main`
-- **THEN** the command exits with status 2, naming `SQL_ASCII` and `ENCODING 'UTF8'`, and no database holds a table
+- **WHEN** an operator runs `migrate` of the LTI tool on a database whose encoding is `SQL_ASCII`
+- **THEN** the command exits with status 2, naming `SQL_ASCII` and `ENCODING 'UTF8'`, and the database holds no table
 
 ### Requirement: Installation by one command
 One command SHALL install PostgreSQL, the kernel, the assessment platform, and the proxy on a host with Docker, given a domain. It SHALL make every secret itself, keep them in one file, in a directory that only its owner can open, and print none. It SHALL end once the platform answers at its public address. Where an installation exists it SHALL change nothing, and say so. The code of a dependency SHALL run in containers alone, those that build it included.
@@ -204,18 +215,18 @@ One command SHALL restore a backup on a host that has the file of the secrets of
 - **THEN** the command ends with status 1, and the installation holds what it held
 
 ### Requirement: Upgrade by one command
-One command SHALL write a backup beside the last one, and then upgrade an installation to the release of its checkout: the kernel first, and the two other services once it serves. When a service does not migrate or does not become ready, the command SHALL put the images and the databases of that step back, say which release serves, and end with status 1.
+One command SHALL write a backup beside the last one, and then upgrade an installation to the release of its checkout: the kernel first, and the two other services once it serves. When a service does not migrate or does not become ready, the command SHALL start the earlier release of it again, on the database as it is, say which release serves, and end with status 1.
 
 #### Scenario: Platform that does not migrate
 - **WHEN** the migration of the new assessment platform fails, after the new kernel has taken the place of the earlier one
-- **THEN** the earlier platform answers with what it held when it stopped, beside the new kernel
+- **THEN** the earlier platform goes on, beside the new kernel
 
 #### Scenario: Platform that does not start
 - **WHEN** the new assessment platform has migrated its database, and is not ready within 60 seconds
-- **THEN** its database is put back as it was before the migration, and the earlier platform answers
+- **THEN** the earlier platform answers again, and nothing that was recorded is lost
 
 #### Scenario: Upgrade cut off
-- **WHEN** the command is killed once it has stopped the earlier kernel, or while the assessment platform is stopped, and is given again
+- **WHEN** the command is killed once it has stopped the earlier kernel, or while it migrates the assessment platform, and is given again
 - **THEN** it upgrades every service, and no request of a candidate to the kernel has failed
 
 #### Scenario: Upgrade before any backup
@@ -245,19 +256,15 @@ While a command makes an installation, backs it up, restores it, upgrades it, or
 - **THEN** the backup ends with status 2 and says that another command is at work, and the restoration goes on
 
 ### Requirement: Health reporting
-Each service SHALL serve two endpoints that take no credential: `/health/live`, which answers 200 while the process runs, and `/health/ready`, which answers 200 as soon as a database of the service, and what else its own specification names, has answered the instance, and 503 when none has within 10 seconds, and from a termination signal on. An instance SHALL log each dependency that did not answer, and why.
+Each service SHALL serve two endpoints that take no credential: `/health/live`, which answers 200 while the process runs, and `/health/ready`, which answers 200 as soon as the database of the service, and what else its own specification names, has answered the instance, and 503 when it has not within 10 seconds, and from a termination signal on. An instance SHALL log each dependency that did not answer, and why.
 
 #### Scenario: Database unreachable
-- **WHEN** no database of an instance can be reached any more
+- **WHEN** the database of an instance can no longer be reached
 - **THEN** `/health/ready` answers 503 and `/health/live` still answers 200
 
-#### Scenario: One of two databases unreachable
-- **WHEN** the server of one of the two databases of an instance is gone without closing a connection
-- **THEN** `/health/ready` answers 200 within 5 seconds
-
 #### Scenario: Database that gives no connection
-- **WHEN** an instance waits in vain for a connection to a database, because the server refuses one or because the instance's own are all in use
-- **THEN** the log says which, and with what words the server refuses
+- **WHEN** an instance waits in vain for a connection to its database, because the server refuses one or because the instance's own are all in use
+- **THEN** the log says which of the two, and with what words the server refuses
 
 ### Requirement: Instance that hangs
 An instance that serves and has carried out nothing for 30 seconds, as when its threads all wait for one another, SHALL log that it hangs and end with status 1 within 45 seconds of its last work, since Docker starts a container again that exits, and none that only answers no more (its documentation, "Start containers automatically").
@@ -445,7 +452,7 @@ The record of a request SHALL name, once the request is authenticated, who it ca
 - **THEN** the records of the two requests hold the refusals' codes, and the identifiers of the marker and of the credential
 
 ### Requirement: Metrics and traces
-Each service SHALL export through OpenTelemetry, to the endpoint its configuration sets, a trace and the duration of each request, the share of its connections to each database in use, and the metrics its own specification names, and SHALL attempt no export, and read nothing from its database for one, when no endpoint is set. Of the exports of a signal that fail in a row it SHALL log the first, with the reason, and then the first that the collector takes.
+Each service SHALL export through OpenTelemetry, to the endpoint its configuration sets, a trace and the duration of each request, the share of its connections to the database in use, and the metrics its own specification names, and SHALL attempt no export, and read nothing from its database for one, when no endpoint is set. Of the exports of a signal that fail in a row it SHALL log the first, with the reason, and then the first that the collector takes.
 
 #### Scenario: Collector configured
 - **WHEN** an OpenTelemetry endpoint is configured and a candidate saves a response

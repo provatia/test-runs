@@ -95,6 +95,8 @@ test("the seconds left are those until the first of its times ends, to the milli
   );
   vi.advanceTimersByTime(400);
   expect(countdown.secondsLeft).toBe(49.1);
+  vi.advanceTimersByTime(60_000);
+  expect(countdown.untilDeliveryEnd).toBe(0);
 });
 
 /** player/attempt-controller#Answer that took long to arrive */
