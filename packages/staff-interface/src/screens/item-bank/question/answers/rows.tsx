@@ -45,7 +45,7 @@ export function PointsField({
   const ofGaps = kind === "gaps" && isForEach(draft);
   const gaps = ofGaps ? markedPlacesOf(text, "gap").length : 0;
   return (
-    <div id={place("points")} className="staff-question-worth">
+    <div id={place("points")}>
       <TextField
         label={ofGaps ? words.pointsOfGap : words.points}
         {...(gaps > 0 && isPoints(points)
