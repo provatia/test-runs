@@ -29,10 +29,11 @@ import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../../navigation/routing.tsx";
-import { shownAt, shownMinutes, shownWindow } from "../../../time/shown.ts";
+import { shownWindow } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import type { Reach } from "../reach.ts";
 import { PrintedBefore, printedQuery, usePrinted } from "./printed-before.tsx";
+import { RoomTime } from "./room-time.tsx";
 import {
   assignedToWhole,
   divisionOf,
@@ -99,7 +100,7 @@ function RoomForm({
   const language = useLanguage();
   const names = new Intl.ListFormat(language);
   const saving = useOperation();
-  const { id, rooms, maximum_seconds: seconds } = examination;
+  const { id, rooms } = examination;
   const { opens_at: opensAt = "", closes_at: closesAt = "" } = room;
   const [entered, setEntered, discard] = useDraft<EnteredRoom>(
     `room ${id} ${room.name}`,
@@ -130,7 +131,6 @@ function RoomForm({
   };
   const watching = members.filter(watches);
   const everywhere = assignedToWhole(members, id);
-  const latest = isInstant(closes) ? closes : examination.closes_at;
 
   const save = async () => {
     const isRenamed = name !== room.name;
@@ -232,15 +232,11 @@ function RoomForm({
           />
         </div>
         <p className="provatia-field-description">
-          {seconds === undefined
-            ? null
-            : `${words.finishes(
-                shownMinutes(Math.ceil(seconds / 60), language),
-                shownAt(
-                  new Date(Date.parse(latest) + seconds * 1000).toISOString(),
-                  language,
-                ),
-              )} `}
+          <RoomTime
+            examination={examination}
+            name={room.name}
+            closes={isInstant(closes) ? closes : examination.closes_at}
+          />
           {words.asExamination}
         </p>
       </div>

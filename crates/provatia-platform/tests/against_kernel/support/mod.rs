@@ -132,6 +132,31 @@ pub(crate) async fn organization_of(instance: &Instance) -> OrganizationId {
     OrganizationId::from(organization)
 }
 
+/// A staff session of an invigilator, whom `administrator` assigns to `room`
+/// of `examination` alone.
+pub(crate) async fn invigilator_of(
+    instance: &Instance,
+    administrator: &str,
+    (examination, room): (&str, &str),
+) -> String {
+    let organization = organization_of(instance).await;
+    let session = instance
+        .staff_session(organization, "sari@example.org", &[Role::Invigilator])
+        .await;
+    let me = instance.read("/v1/me", &session).await;
+    let member = me["id"].as_str().expect("an identifier");
+    let assignments = json!([{ "examination": examination, "room": room }]);
+    instance
+        .patch(
+            &format!("/v1/staff-members/{member}"),
+            administrator,
+            &json!({ "assignments": assignments }),
+        )
+        .await
+        .json_with(StatusCode::OK);
+    session
+}
+
 /// The times of an examination open from 2047-01-11T08:00:00Z to 12:00
 /// that ends at 12:30, far enough ahead to be published.
 pub(crate) fn written_window() -> Value {

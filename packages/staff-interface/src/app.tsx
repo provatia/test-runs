@@ -63,19 +63,21 @@ function useLoadedLocale(language: Language): {
   const [failed, setFailed] = useState<Language>();
   useEffect(() => {
     let isShown = true;
+    /**
+     * Has the page drawn in `language` by `change`, once it states it: Firefox
+     * has a screen reader say what is drawn in the language stated then.
+     */
+    const draw = (change: () => void) => {
+      if (isShown) {
+        document.documentElement.lang = language;
+        change();
+      }
+    };
     loadLocale(language).then(
-      (loaded) => {
-        if (isShown) {
-          setLocale(loaded);
-        }
-      },
-      () => {
-        // The page says so, and why a file does not load is in the
-        // browser's console.
-        if (isShown) {
-          setFailed(language);
-        }
-      },
+      (loaded) => draw(() => setLocale(loaded)),
+      // The page says so, and why a file does not load is in the browser's
+      // console.
+      () => draw(() => setFailed(language)),
     );
     return () => {
       isShown = false;
@@ -161,12 +163,6 @@ export function App(): ReactNode {
   }, [me, isEnded]);
 
   const { locale, hasFailed } = useLoadedLocale(language);
-  const shown = hasFailed ? language : locale?.language;
-  useEffect(() => {
-    if (shown !== undefined) {
-      document.documentElement.lang = shown;
-    }
-  }, [shown]);
 
   const retry = () => {
     // readSession shows the answer, and request never rejects.
@@ -182,7 +178,7 @@ export function App(): ReactNode {
     return hasFailed ? (
       notLoaded
     ) : (
-      <main className="staff-narrow">
+      <main className="staff-narrow" lang={language}>
         <Fetching isAwaited text={words.fetching} />
       </main>
     );

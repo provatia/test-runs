@@ -5788,7 +5788,7 @@
           "examinations"
         ],
         "summary": "Retrieve an examination",
-        "description": "The examination, with the number of its entries, when its first result was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the progress of a rescoring while one runs, the last two as the kernel holds them, and the other examinations that can present items of its test version; of a draft, also how many of its entries may not finish before its end with their additional time or breaks, and what their papers are worth where that differs.",
+        "description": "The examination, with the number of its entries, when its first result was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the progress of a rescoring while one runs, the last two as the kernel holds them, the rooms in which somebody may take longer than the test gives everyone, and the other examinations that can present items of its test version; of a draft, also how many of its entries may not finish before its end with their additional time or breaks, and what their papers are worth where that differs.",
         "operationId": "get_examination",
         "parameters": [
           {
@@ -29827,6 +29827,13 @@
                 "$ref": "#/components/schemas/EndedRescoring",
                 "description": "The last of its rescorings that ended, and how much it changed, for a\nrequest with `results:read`; absent before one has, while the cohort\nscores are computed after it, and once a program that is not the\nassessment platform has the kernel rescore the delivery."
               },
+              "longer_times": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LongerTime"
+                },
+                "description": "The rooms in which somebody may take longer than that, by the\nadditional time or the breaks of a candidate, in order of their names,\nfor a request with `candidates:read`: those that `rooms` names, for a\nstaff member who is not an administrator. Absent when the kernel does\nnot describe the test within 1 second."
+              },
               "maximum_seconds": {
                 "type": "integer",
                 "format": "int64",
@@ -31302,6 +31309,25 @@
           "en",
           "id"
         ]
+      },
+      "LongerTime": {
+        "type": "object",
+        "description": "A room in which somebody may take longer than the test gives everyone.",
+        "required": [
+          "room"
+        ],
+        "properties": {
+          "maximum_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The longest that an attempt of one of its entries lasts, breaks\nincluded, in seconds; absent where nothing limits it.",
+            "minimum": 0
+          },
+          "room": {
+            "type": "string",
+            "description": "The room, as staff name it."
+          }
+        }
       },
       "Look": {
         "type": "object",

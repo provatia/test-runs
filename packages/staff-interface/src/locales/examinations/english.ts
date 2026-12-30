@@ -529,7 +529,7 @@ export const ENGLISH = {
     changeSettings: "Change the settings",
     makeLike: "Make another like this",
     likeness: (title: string) =>
-      `With the settings of ${title}. Its candidates, codes, and times are not copied.`,
+      `With the settings of ${title}. Its candidates, rooms, codes, and times are not copied.`,
     publish: (count: number) =>
       count === 0
         ? "Publish without candidates"
@@ -645,6 +645,10 @@ export const ENGLISH = {
       `Choose a time within the examination's own, ${window}, the second after the first.`,
     finishes: (length: string, end: string) =>
       `The test takes ${length}, so the last one finishes ${end}.`,
+    takes: (length: string) => `The test takes ${length}.`,
+    /** By access needs, which are not said. */
+    takesLonger: (end: string) => `Somebody may take longer, until ${end}.`,
+    takesAnyTime: "Somebody may take as long as they need.",
     asExamination: "Leave both empty for the examination's own times.",
     staff: "Invigilators",
     watchEverywhere: (names: string) =>
@@ -932,8 +936,7 @@ export const ENGLISH = {
     },
     signatures: "Signatures",
     unsigned: "Nobody has signed yet.",
-    notClosed:
-      "The report is written once the examination is closed. Close it on its page.",
+    notClosed: "The report is written once the examination is closed.",
     notFinished:
       "A candidate in this room may still start, or has not finished. The report is there once everyone has.",
     ofRoomAlone:

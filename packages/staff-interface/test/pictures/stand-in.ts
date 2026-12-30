@@ -280,6 +280,7 @@ export const OPEN: ExaminationInFull = {
   ],
   without_room: { entries: 1, without_attempt: 1 },
   maximum_seconds: 5_400,
+  longer_times: [{ room: "Lab 3", maximum_seconds: 8_100 }],
 };
 
 /** One that is not published, and shares questions with another. */
