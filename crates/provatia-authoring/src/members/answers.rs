@@ -102,9 +102,15 @@ fn one_answer<E: From<RequestError>>(members: &mut Members<E>) -> Option<OneAnsw
             "must not be stated beside points of the options",
         );
     }
+    let right = right?;
+    let most = options.iter().filter_map(|option| option.points).max();
+    let is_best = |option: &ScoredOption| option.option.id != right || option.points == most;
+    if scored == options.len() && !options.iter().all(is_best) {
+        members.fault("right", "must name an option that gives the most points");
+    }
     Some(OneAnswer {
         options,
-        right: right?,
+        right,
         wrong_costs: wrong_costs.unwrap_or(Points::ZERO),
     })
 }
