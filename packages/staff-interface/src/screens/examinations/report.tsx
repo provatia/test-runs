@@ -5,9 +5,9 @@
  * whether the report still holds what was signed.
  */
 import type { ExaminationInFull, Report } from "@provatia/platform-client";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect } from "react";
 
-import { ActorName, useActorNames } from "../../api/actor-names.tsx";
+import { useActorNames } from "../../api/actor-names.tsx";
 import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
@@ -21,39 +21,12 @@ import {
   shownClock,
   shownDate,
   shownDay,
-  shownMinutes,
   shownTime,
 } from "../../time/shown.ts";
 import { localTimeZone } from "../../time/time-zone.ts";
-import { MINUTE_SECONDS } from "../../time/units.ts";
 import { useToast } from "../../toast.tsx";
-import { movedText } from "./invigilation/entry-record.tsx";
+import { Happenings } from "./report-happenings.tsx";
 import { hoursOf, reportOf } from "./rooms/rooms.ts";
-
-/** When the break `happening` ended, and what ended it. */
-function BreakEnd({
-  happening: { ended_at: end, ended_by: by },
-}: {
-  readonly happening: Report["happenings"][number];
-}): ReactNode {
-  const words = examinationsStrings.useStrings().report.breakEnd;
-  const language = useLanguage();
-  const names = useActorNames();
-  if (end === undefined || by === undefined) {
-    return null;
-  }
-  const at = shownClock(end, language);
-  return by === "candidate" ? (
-    ` ${words.byCandidate(at)}`
-  ) : by === "kernel" || by === "assessment_platform" ? (
-    ` ${words.byItself(at)}`
-  ) : (
-    <>
-      {` ${words.byStaff(at)} `}
-      <ActorName actor={by} names={names} />.
-    </>
-  );
-}
 
 /**
  * The report of the examination `id`, or of the room of it that the address
@@ -70,12 +43,12 @@ export function ReportScreen({
   const language = useLanguage();
   const room = useQuery().get("room") ?? undefined;
   const path = `/v1/examinations/${id}`;
-  const list = useRef<HTMLDetailsElement>(null);
+  const actors = useActorNames();
   // A list on paper is not pressed open.
   useEffect(() => {
     const open = () => {
-      if (list.current !== null) {
-        list.current.open = true;
+      for (const list of document.querySelectorAll("details")) {
+        list.open = true;
       }
     };
     addEventListener("beforeprint", open);
@@ -213,7 +186,7 @@ export function ReportScreen({
             )}
           </Rows>
         )}
-        <details className="staff-details" ref={list} open={room === undefined}>
+        <details className="staff-details" open={room === undefined}>
           <summary>{words.attendance(attendance.length)}</summary>
           <Table
             label={words.attendance(attendance.length)}
@@ -261,43 +234,16 @@ export function ReportScreen({
       </section>
       <section className="staff-section">
         <h2>{words.happenings}</h2>
-        {happenings.length === 0 ? (
-          <p>{words.nothingHappened}</p>
-        ) : (
-          <ol className="staff-report-happenings">
-            {happenings.map((happening, place) => (
-              <li key={`${happening.occurred_at} ${String(place)}`}>
-                <time dateTime={happening.occurred_at}>
-                  {time(happening.occurred_at)}
-                </time>{" "}
-                {words.happened(
-                  // The end of admission refuses who waits or has not started.
-                  happening.type === "entry.refused" &&
-                    happening.actor === "assessment_platform"
-                    ? "entry.unstarted"
-                    : happening.type,
-                  happening.entry === undefined
-                    ? ""
-                    : (names.get(happening.entry) ?? ""),
-                  happening.incident?.text ??
-                    happening.stated_reason ??
-                    (happening.moved === undefined
-                      ? undefined
-                      : movedText(happening.moved)) ??
-                    (happening.seconds === undefined
-                      ? ""
-                      : shownMinutes(
-                          happening.seconds / MINUTE_SECONDS,
-                          language,
-                        )),
-                )}
-                {happening.type === "break.taken" ? (
-                  <BreakEnd happening={happening} />
-                ) : null}
-              </li>
-            ))}
-          </ol>
-        )}
+        <Happenings
+          happenings={happenings}
+          names={names}
+          actors={
+            new Map([
+              ...actors,
+              ...report.value.staff.map(({ id, name }) => [id, name] as const),
+            ])
+          }
+        />
       </section>
       <section className="staff-section">
         <h2>{words.signatures}</h2>

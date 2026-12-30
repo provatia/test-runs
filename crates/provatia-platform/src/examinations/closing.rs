@@ -39,12 +39,12 @@ use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems, ROOMS_NOT_ASSIGNED};
 use crate::cohort_scoring;
 use crate::database::{organization_transaction, read_time};
-use crate::id::{EntryId, ExaminationId};
+use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held, open_attempts};
 use crate::notifications::Subject;
 use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
-use crate::records::{self, Actor, AuditRecord, Event};
+use crate::records::{self, Actor, AuditQuery, AuditRecord, Event, RecordedAudit};
 use crate::results::{ranks, right_answers};
 use crate::score_reports;
 use crate::staff::assignments;
@@ -57,14 +57,14 @@ use crate::state::ApiState;
 /// not measured.
 pub(super) const ADMISSION_AT_WORK: Duration = Duration::from_secs(10);
 
+/// What an audit record says of who asked for a close.
+const CLOSE: &str = "examination.close";
+
 /// What the close of an examination changed.
 #[derive(Debug)]
 pub struct Closed {
     /// The examination, closed.
     pub(crate) examination: Examination,
-    /// The events of the close: the examination's, and one for each entry
-    /// that waited or was admitted with no open attempt.
-    pub(crate) events: Vec<Event>,
     /// The entries whose waiting requests the close wakes, whatever their
     /// state: each that a browser may be following.
     pub entries: Vec<EntryId>,
@@ -109,17 +109,20 @@ pub async fn terminate_attempts(
         .await
 }
 
-/// Closes the published examination `examination`, whose delivery the
-/// kernel has closed, with what was asked of the kernel for it settled; the
-/// entries that wait are refused, one that waited while its attempt was
-/// open is completed with the attempt, and one admitted with no open
-/// attempt is admitted no longer. `None` when it is not published.
+/// Closes the published examination `examination` of `organization`, whose
+/// delivery the kernel has closed, with what was asked of the kernel for it
+/// settled; the entries that wait are refused, one that waited while its
+/// attempt was open is completed with the attempt, and one admitted with no
+/// open attempt is admitted no longer. `None` when it is not published. What
+/// becomes of the entries is recorded, by the assessment platform; the event
+/// of the close itself is the caller's, who knows who asked for it.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
 pub async fn record(
     transaction: &mut PgConnection,
+    organization: OrganizationId,
     examination: ExaminationId,
 ) -> Result<Option<Closed>, sqlx::Error> {
     let Some(closed) = update_closed(transaction, examination).await? else {
@@ -135,11 +138,11 @@ pub async fn record(
         // (`specs/platform/results-release` "Release at completion").
         queue::insert_after(transaction, Kind::Releases, Duration::ZERO).await?;
     }
-    let mut events = vec![closed.event(EventType::ExaminationClosed)];
     let completed = admission::complete_waiting(transaction, examination).await?;
-    events.extend(completed.iter().map(Entry::completed_event));
-    let refused = end_admission_of(transaction, examination, |_| true).await?;
-    events.extend(refused.1);
+    let completed: Vec<Event> = completed.iter().map(Entry::completed_event).collect();
+    let actor = Actor::AssessmentPlatform;
+    records::write(transaction, organization, actor, &[], &completed).await?;
+    end_admission_of(transaction, organization, examination, |_| true).await?;
     // The close ends the choice of a result, which a rank and a report wait
     // for.
     ranks::update(transaction, examination).await?;
@@ -147,26 +150,43 @@ pub async fn record(
     retention::queue_first(transaction).await?;
     Ok(Some(Closed {
         examination: closed,
-        events,
         entries: entry_tokens::list_followed(transaction, examination).await?,
     }))
 }
 
-/// Refuses the entries of `examination` that wait or are admitted with no
-/// open attempt, of those `has_ended` tells, and returns them with the event
-/// of each.
-async fn end_admission_of(
+/// The audit record of who asked for the close of `examination`, and `None`
+/// where it closed by itself, or is not closed.
+pub(crate) async fn load_asked(
     transaction: &mut PgConnection,
     examination: ExaminationId,
+) -> Result<Option<RecordedAudit>, sqlx::Error> {
+    let query = AuditQuery {
+        action: Some(CLOSE),
+        resource: Some(&examination.to_string()),
+        ..AuditQuery::default()
+    };
+    Ok(records::list(transaction, &query, None).await?.pop())
+}
+
+/// Refuses the entries of `examination`, of `organization`, that wait or are
+/// admitted with no open attempt, of those `has_ended` tells, and returns
+/// them. The refusals are the assessment platform's, also where a request
+/// ends the admission: nobody refused a candidate.
+async fn end_admission_of(
+    transaction: &mut PgConnection,
+    organization: OrganizationId,
+    examination: ExaminationId,
     has_ended: impl Fn(&Entry) -> bool,
-) -> Result<(Vec<EntryId>, Vec<Event>), sqlx::Error> {
-    Ok(
+) -> Result<Vec<EntryId>, sqlx::Error> {
+    let (refused, events): (Vec<_>, Vec<_>) =
         admission::end_admission(transaction, examination, has_ended)
             .await?
             .into_iter()
             .map(|(entry, state)| (entry, admission::refused_event(examination, entry, state)))
-            .unzip(),
-    )
+            .unzip();
+    let actor = Actor::AssessmentPlatform;
+    records::write(transaction, organization, actor, &[], &events).await?;
+    Ok(refused)
 }
 
 /// Ends the admission of each room and each examination of `tenant` whose
@@ -272,7 +292,7 @@ async fn end_admission(
     else {
         return Ok(());
     };
-    let (refused, events) = end_admission_of(&mut transaction, examination, |entry| {
+    let refused = end_admission_of(&mut transaction, organization, examination, |entry| {
         settings.window_in(entry.room.as_deref()).closes_at() <= ended_by
     })
     .await?;
@@ -289,8 +309,6 @@ async fn end_admission(
         )
         .await?;
     }
-    let actor = Actor::AssessmentPlatform;
-    records::write(&mut transaction, organization, actor, &[], &events).await?;
     transaction.commit().await?;
     let refused = refused.into_iter().map(Subject::Entry).collect();
     tenant.database.notify_committed(refused);
@@ -320,17 +338,18 @@ async fn settle(tenant: &Tenant, close: &KernelRequest) -> Result<(), TenantErro
     }
     ask(client, close.examination, &delivery).await?;
     let mut transaction = tenant.begin().await?;
-    let Some(closed) = record(&mut transaction, close.examination).await? else {
+    let organization = tenant.organization;
+    let Some(closed) = record(&mut transaction, organization, close.examination).await? else {
         return Ok(());
     };
-    let audited =
-        asked_by_request.then(|| AuditRecord::new("examination.close", &close.examination));
+    let audited = asked_by_request.then(|| AuditRecord::new(CLOSE, &close.examination));
+    let events = [closed.examination.event(EventType::ExaminationClosed)];
     records::write(
         &mut transaction,
-        tenant.organization,
+        organization,
         close.actor,
         audited.as_slice(),
-        &closed.events,
+        &events,
     )
     .await?;
     transaction.commit().await?;
@@ -416,14 +435,15 @@ pub(crate) async fn close(
         &once,
         examination.to_string(),
         async |transaction| {
-            let Some(closed) = record(transaction, examination).await? else {
+            let Some(closed) = record(transaction, organization, examination).await? else {
                 let closed = current_in(transaction, examination).await?;
                 return Ok(Changed::unchanged(Json(closed)));
             };
+            let event = closed.examination.event(EventType::ExaminationClosed);
             Ok(Changed::new(
                 Json(viewed(transaction, closed.examination).await?),
-                AuditRecord::new("examination.close", &examination),
-                closed.events,
+                AuditRecord::new(CLOSE, &examination),
+                vec![event],
             )
             .notifying(closed.entries.into_iter().map(Subject::Entry)))
         },

@@ -579,6 +579,11 @@ export function screens(
         },
       },
     },
+    "/examinations/:examination/invigilation/incident": {
+      "incident of a room": {
+        at: `${AT.open}/invigilation/incident?room=Lab+2`,
+      },
+    },
     "/examinations/:examination/invigilation/move": {
       "candidates to move": ofMovingSeveral([]),
       "candidates to move, without their time": ofMovingSeveral(

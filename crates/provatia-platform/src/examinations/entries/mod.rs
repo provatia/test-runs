@@ -27,7 +27,7 @@ use crate::records::event_type::EventType;
 pub(crate) use self::attempts::{AdmittedAttempt, AttemptEnd, Choice, CompletedBy};
 pub(crate) use self::attempts::{
     ReadOutcomes, awaits_cohort_score, list_attempts, list_attempts_of_each,
-    list_awaiting_outcomes, list_completed_attempts, list_documented_attempts,
+    list_awaiting_outcomes, list_completed_attempts, list_documented_attempts, list_ended_by_close,
     list_granting_breaks, list_kept_revisions, list_unfinalized_attempts, load_last_end,
     load_open_attempt, remove_awaiting_outcome, update_chosen, update_completed_at,
     update_finalized_at, update_outcomes, update_skipped,
