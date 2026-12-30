@@ -9,5 +9,11 @@ test("a candidate of IELTS General Training takes Listening, Reading, and Writin
     programme: "ielts-general-training",
     test: "IELTS General Training",
     lastTask: 82,
+    scores: [
+      ["CEFR", "B1"],
+      ["Listening", "2 of 9"],
+      ["Reading", "1 of 9"],
+      ["Writing", "9 of 9"],
+    ],
   });
 });
