@@ -8,35 +8,39 @@ import type { ExaminationInFull, Me } from "@provatia/platform-client";
 /** What a staff member may do, and where. */
 export type Reach = Pick<Me, "assignments" | "roles" | "scopes">;
 
+/** The assignments of `me` to `examination`, or to a room of it. */
+function assignedTo(
+  { assignments }: Reach,
+  { id }: Pick<ExaminationInFull, "id">,
+): Me["assignments"] {
+  return assignments.filter(({ examination }) => examination === id);
+}
+
 /**
- * Whether `me` acts on every candidate of `examination`. One who has no
- * assignment reads an examination with rooms as one without, and is told by
- * the refusal.
+ * Whether `examination` has rooms, and `me` neither covers every one nor is
+ * assigned to one, so that they see none of its candidates.
  */
-export function coversWhole(
-  { assignments, roles }: Reach,
-  { id, rooms }: Pick<ExaminationInFull, "id" | "rooms">,
+export function isUnassigned(
+  me: Reach,
+  examination: Pick<ExaminationInFull, "covers_every_entry" | "id">,
 ): boolean {
-  const assigned = assignments.filter(({ examination }) => examination === id);
   return (
-    roles.includes("administrator") ||
-    assigned.some(({ room }) => room === null) ||
-    (rooms.length === 0 && assigned.length === 0)
+    !examination.covers_every_entry && assignedTo(me, examination).length === 0
   );
 }
 
 /**
- * The first room of `examination` that `me` is assigned to, where they read
- * the entries of their own rooms alone, and "" where they read them all.
+ * The first room of `examination` that `me` is assigned to, in which they add
+ * candidates, and "" where they may give any.
  */
 export function ownRoom(
   me: Reach,
-  examination: Pick<ExaminationInFull, "id" | "rooms">,
+  examination: Pick<ExaminationInFull, "id">,
 ): string {
-  const assigned = me.assignments.find(
-    (each) => each.examination === examination.id,
-  );
-  return coversWhole(me, examination) ? "" : (assigned?.room ?? "");
+  const rooms = me.roles.includes("administrator")
+    ? []
+    : assignedTo(me, examination).map(({ room }) => room);
+  return rooms.includes(null) ? "" : (rooms[0] ?? "");
 }
 
 /**
@@ -44,10 +48,10 @@ export function ownRoom(
  * publication, its close, and its deletion.
  */
 export function changesWhole(
-  me: Reach,
-  examination: Pick<ExaminationInFull, "id" | "rooms">,
+  { scopes }: Reach,
+  examination: Pick<ExaminationInFull, "covers_every_entry">,
 ): boolean {
   return (
-    me.scopes.includes("examinations:write") && coversWhole(me, examination)
+    scopes.includes("examinations:write") && examination.covers_every_entry
   );
 }

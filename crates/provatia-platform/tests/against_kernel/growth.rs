@@ -1748,7 +1748,7 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
             ("examination", 18, 0),
             ("entry record", 16, 1),
             ("annulment", 8, 1),
-            ("close", 36, 4),
+            ("close", 37, 4),
         ],
         "{sent:#?}"
     );

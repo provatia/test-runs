@@ -19,13 +19,14 @@ import { RefusalNotice } from "../../api/refusal.tsx";
 import { Button, FileField, Notice, Table } from "../../components/index.ts";
 import { Form } from "../../forms/form.tsx";
 import { headingAfter } from "../../heading.ts";
+import { sentenceCase } from "../../language/sentence-case.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import {
   type ExaminationsStrings,
   examinationsStrings,
 } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
-import { shownMoment } from "../../time/shown.ts";
+import { shownAt } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
 import { changesWhole, type Reach } from "./reach.ts";
 import { FOLLOWED_AFTER_MILLISECONDS } from "./stage.ts";
@@ -101,10 +102,13 @@ function computationOf(
   if (last === undefined) {
     return words.notYet;
   }
-  const at = shownMoment(last.ended_at, language);
+  const at = shownAt(last.ended_at, language);
   return last.refusal === undefined
     ? words.written(at)
-    : words.refusedAt(at, words.refusals[last.refusal.code]);
+    : words.refusedAt(
+        sentenceCase(at, language),
+        words.refusals[last.refusal.code],
+      );
 }
 
 /** The cohort scores `scores`, each in a row of the table `label` names. */

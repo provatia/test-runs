@@ -149,14 +149,14 @@ async fn a_candidate_taken_ill_is_moved_with_the_reason_and_the_attempt_complete
         .await;
     let opens_at = from_now(time::Duration::hours(1));
     let hours = json!({
-        "room": "Lab 2",
+        "name": "Lab 2",
         "opens_at": opens_at,
         "closes_at": from_now(time::Duration::hours(2)),
     });
     let there = format!("/v1/examinations/{make_up}");
     let of_added = format!("{there}/entries/{added}");
     for (path, change) in [
-        (&there, json!({ "room_hours": [hours] })),
+        (&there, json!({ "rooms": [hours] })),
         (&of_added, json!({ "room": "Lab 2" })),
     ] {
         let given = published
