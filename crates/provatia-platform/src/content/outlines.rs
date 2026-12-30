@@ -23,8 +23,9 @@ use sqlx::types::Json;
 use utoipa::ToSchema;
 
 use crate::content::outcome_labels::label_of;
+use crate::examinations::DeviceCheck;
 use crate::examinations::needs::CandidateNeeds;
-use crate::examinations::{DeviceCheck, breaks};
+use crate::examinations::test_times::TestTimes;
 use crate::id::OrganizationId;
 use crate::kernel::REQUESTS_AT_ONCE;
 
@@ -41,7 +42,8 @@ pub(crate) struct Outline {
     /// The units of it that have a time limit, to which an entry can add time
     /// of its own: the test itself, then its parts and sections in order.
     pub(crate) timed_units: Vec<TimedUnit>,
-    /// The longest an attempt at it runs without additional time, in seconds;
+    /// The longest an attempt at it runs without additional time, in seconds,
+    /// that of a candidate who takes every part where they choose among them;
     /// absent where nothing limits it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
@@ -158,8 +160,7 @@ impl Outline {
             outcomes,
             parts,
             timed_units: timed_units(described),
-            maximum_seconds: breaks::maximum_time(described, &BTreeMap::new(), None)
-                .map(|time| time.as_secs()),
+            maximum_seconds: (TestTimes::of(described).maximum_of_all()).map(|time| time.as_secs()),
             candidate_needs: CandidateNeeds::of(described, &[]),
             device_check: fitting_device_check(described),
             shows_solutions: described.shows_solutions(),
