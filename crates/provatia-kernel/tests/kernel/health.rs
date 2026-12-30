@@ -1,8 +1,8 @@
-//! An instance without what it depends on: it does not start until each of
-//! its databases has answered it, and its object store has shown that it is
-//! the installation's, and candidates go on once the object store is lost.
+//! An instance without what it depends on: it does not start until its
+//! database has answered it, and its object store has shown that it is the
+//! installation's, and candidates go on once the object store is lost.
 
-use provatia_kernel::configuration::{self, DatabaseName};
+use provatia_kernel::configuration;
 use provatia_service_testing::{FreezingProxy, http_client, output};
 use reqwest::{StatusCode, Url};
 use serde_json::json;
@@ -19,8 +19,7 @@ use crate::support::{
 async fn an_instance_ends_with_the_reason_unless_its_bucket_and_database_exist() {
     let installation = Installation::on_backend(Backend::S3).await;
     let absent = format!("provatia-test-{}", Uuid::now_v7().simple());
-    let mut database =
-        Url::parse(installation.database(&DatabaseName::main()).url()).expect("the database's URL");
+    let mut database = Url::parse(installation.database().url()).expect("the database's URL");
     database.set_path(&absent);
     for (variable, value, reason) in [
         (
@@ -82,7 +81,7 @@ async fn an_instance_ends_where_the_object_store_is_not_that_of_the_first() {
 async fn first_instances_that_start_at_once_agree_on_the_installations_identifier() {
     for backend in BACKENDS {
         let installation = Installation::on_backend(backend).await;
-        let main = installation.pool(&DatabaseName::main());
+        let main = installation.pool();
         let held = lock_table_against_changes(&main, "installation").await;
         let named = async || installation.objects_under("installations/").await.len();
         let recording = async {
@@ -154,7 +153,7 @@ async fn a_candidate_answers_and_ends_while_the_object_store_does_not_answer() {
     let server = installation
         .serve_with(&[(configuration::S3_ENDPOINT, &endpoint)])
         .await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let credential = installation.issue_credential(&tenant, &SCOPES);
     let client = TenantClient::new(server.url(), credential).await;
     let (_, delivery) = client.deliver_planets().await;

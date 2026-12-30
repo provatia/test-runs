@@ -13,7 +13,6 @@ use uuid::Uuid;
 
 use super::authentication::Credential;
 use super::scope::Scope;
-use super::{Directory, TenantLookupError};
 use crate::api::problem::ApiCredentialProblems;
 use crate::database::locks::{LockKey, LockMode, lock};
 use crate::database::{Database, tenant_transaction};
@@ -98,22 +97,6 @@ impl From<Vec<String>> for Scopes {
     fn from(names: Vec<String>) -> Self {
         Self(names.iter().filter_map(|name| name.parse().ok()).collect())
     }
-}
-
-/// The database that holds `tenant`'s data.
-///
-/// # Errors
-///
-/// Fails when the directory has no such tenant, or the lookup fails.
-pub async fn tenant_database(
-    directory: &Directory,
-    tenant: TenantId,
-) -> Result<Database, CredentialError> {
-    directory
-        .look_up(tenant)
-        .await
-        .map_err(CredentialError::Lookup)?
-        .ok_or_else(|| CredentialError::UnknownTenant(tenant))
 }
 
 /// Reads `text` as an expiry time, which is written as an RFC 3339 time.
@@ -241,9 +224,6 @@ pub async fn revoke(
 /// transaction is rolled back, so the operator may try again.
 #[derive(Debug, Error)]
 pub enum CredentialError {
-    /// The tenant directory has no such tenant.
-    #[error("the tenant directory has no tenant {0}")]
-    UnknownTenant(TenantId),
     /// The tenant has no such credential.
     #[error("the tenant has no API credential {0}")]
     UnknownCredential(CredentialId),
@@ -258,9 +238,6 @@ pub enum CredentialError {
          --even-if-another-starts-attempts."
     )]
     AnotherStartsAttempts(CredentialId),
-    /// The tenant's database cannot be found.
-    #[error("the tenant's database cannot be found")]
-    Lookup(#[source] TenantLookupError),
     /// The database failed.
     #[error("the database failed")]
     Database(#[from] sqlx::Error),
@@ -271,6 +248,6 @@ impl CredentialError {
     /// it was given or found must change before it can succeed.
     #[must_use]
     pub fn is_refusal(&self) -> bool {
-        !matches!(self, Self::Lookup(_) | Self::Database(_))
+        !matches!(self, Self::Database(_))
     }
 }

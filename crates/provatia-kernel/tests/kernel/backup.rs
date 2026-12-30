@@ -1,12 +1,11 @@
 //! The backup of an installation, restored as `docs/operating.md#backup`
 //! describes.
 
-use provatia_kernel::configuration::DatabaseName;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::support::{
-    CandidateAttempt, Installation, TenantClient, choice, eu2, image_source, poll, without_grants,
+    CandidateAttempt, Installation, TenantClient, choice, image_source, poll, without_grants,
 };
 
 /// The types and positions of the events of `client` that the query `after`
@@ -36,9 +35,9 @@ async fn events(client: &TenantClient, after: &str) -> Vec<(Value, Value)> {
 /// kernel/operations#Backup restored on another server
 #[tokio::test]
 async fn a_restored_backup_serves_the_attempts_it_holds() {
-    let installation = Installation::with_databases(&[DatabaseName::main(), eu2()]).await;
+    let installation = Installation::new().await;
     let server = installation.serve().await;
-    let tenant = installation.create_tenant(&eu2());
+    let tenant = installation.create_tenant();
     let credential = installation.issue_credential(
         &tenant,
         &[

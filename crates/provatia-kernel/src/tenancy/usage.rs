@@ -10,8 +10,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use super::tenants::{self, TenantError, TenantState};
-use super::{Directory, TenantLookupError};
-use crate::database::{read_time, tenant_snapshot};
+use crate::database::{Database, read_time, tenant_snapshot};
 use crate::id::TenantId;
 
 /// What a tenant used in a month, and stores now.
@@ -56,21 +55,17 @@ impl FromStr for Month {
 ///
 /// # Errors
 ///
-/// Fails when the directory has no such tenant, the tenant is being deleted,
-/// the month has not begun or its events may be gone, or a database fails.
+/// Fails when there is no such tenant, the tenant is being deleted,
+/// the month has not begun or its events may be gone, or the database fails.
 pub async fn get(
-    directory: &Directory,
+    database: &Database,
     tenant: TenantId,
     month: Month,
 ) -> Result<TenantUsage, TenantUsageError> {
-    if tenants::get(directory, tenant).await?.state() == TenantState::Deleting {
+    if tenants::get(database, tenant).await?.state() == TenantState::Deleting {
         return Err(TenantError::Deleting(tenant).into());
     }
-    let database = directory
-        .database(tenant)
-        .await?
-        .ok_or(TenantError::UnknownTenant(tenant))?;
-    let mut transaction = tenant_snapshot(&database, tenant).await?;
+    let mut transaction = tenant_snapshot(database, tenant).await?;
     let now = read_time(&mut transaction).await?;
     if month.start > now {
         return Err(TenantUsageError::Month("has not begun"));
@@ -123,9 +118,6 @@ pub enum TenantUsageError {
     /// The month has not begun, or its events may be gone.
     #[error("the month {0}")]
     Month(&'static str),
-    /// The tenant's database cannot be found.
-    #[error("the tenant's database cannot be found")]
-    Lookup(#[from] TenantLookupError),
     /// The database failed.
     #[error("the database failed")]
     Database(#[from] sqlx::Error),
@@ -139,7 +131,7 @@ impl TenantUsageError {
         match self {
             Self::Tenant(error) => error.is_refusal(),
             Self::Month(_) => true,
-            Self::Lookup(_) | Self::Database(_) => false,
+            Self::Database(_) => false,
         }
     }
 }

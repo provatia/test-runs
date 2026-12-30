@@ -12,7 +12,7 @@ use crate::results::labelled_choice;
 use crate::support::documents::{
     ESSAY, ITEM_TYPE, TEST_TYPE, item, item_ref, package, templated_item, test,
 };
-use crate::support::{CANDIDATE, CandidateAttempt, Checked, TenantClient, float};
+use crate::support::{CANDIDATE, CandidateAttempt, Checked, TenantClient, float, intervene};
 
 /// [`branching`], whose `I2` is worth 5 points for `Mars`.
 fn faulty() -> Vec<(String, Vec<u8>)> {
@@ -260,6 +260,50 @@ async fn an_annulled_item_has_its_points_where_a_version_cannot_score_it() {
     rescore_accepted(&attempt, &item, version).await;
     rescored(&reader, 3).await;
     assert_eq!(read().await, json!([float(1.0), left_out, [item]]));
+}
+
+/// kernel/results#Item whose answer could not be read
+#[tokio::test]
+async fn an_item_whose_answer_could_not_be_read_awaits_its_score_until_it_is_annulled() {
+    let worth_5 = labelled_choice("faulty", 5);
+    let attempt = CandidateAttempt::start_of_package(&package_of(slice::from_ref(&worth_5))).await;
+    let reader = reader(&attempt).await;
+    answer(&attempt, &[Some("Mars")]).await;
+    sqlx::query("UPDATE item_sessions SET session = '{}'")
+        .execute(&attempt.tenant.database())
+        .await
+        .expect("the answer is spoilt");
+    let terminated = intervene(&attempt.tenant.client, &attempt.id, "termination", None).await;
+    assert_eq!(terminated.status, StatusCode::OK, "{}", terminated.text());
+    let read = async || {
+        let result = result(&reader, &attempt).await;
+        let item = &result["items"][0];
+        json!([
+            result["status"],
+            item["stopped_processing"],
+            item["outcomes"]["SCORE"],
+            item["left_out"]
+        ])
+    };
+    let awaited = "pending_external_scoring";
+    assert_eq!(read().await, json!([awaited, "response", float(0.0), null]));
+
+    let corrected = worth_5.replace("normal-maximum=\"5\"", "normal-maximum=\"4\"");
+    let (item, version) = revise_item_of("I1", &attempt, &reader, "1.xml", &corrected).await;
+    let left_out = json!({ "version": version, "reason": "unreadable_answer" });
+    rescore_accepted(&attempt, &item, version).await;
+    rescored(&reader, 1).await;
+    assert_eq!(
+        read().await,
+        json!([awaited, "response", float(0.0), left_out])
+    );
+
+    annulled(&attempt, &reader, &item, 2).await;
+    assert_eq!(read().await, json!(["final", null, float(4.0), null]));
+
+    rescore_accepted(&attempt, &item, version).await;
+    rescored(&reader, 3).await;
+    assert_eq!(read().await, json!(["final", null, float(4.0), left_out]));
 }
 
 /// kernel/results#Whom an annulment reaches
