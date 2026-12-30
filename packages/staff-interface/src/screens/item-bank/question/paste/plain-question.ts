@@ -34,19 +34,37 @@ const LABELS = {
   small_letters: "qti-labels-lower-alpha",
 } as const;
 
-/** An option in plain text. */
-interface PlainOption {
+/** A line of the answers in plain text, with what names it. */
+interface PlainLine {
   readonly id: string;
   readonly text: string;
+}
+
+/** An option in plain text. */
+interface PlainOption extends PlainLine {
   /** The points it gives, if the text states those of any option. */
   readonly points?: string | undefined;
 }
 
-/** A question answered by choosing, or without options an essay, in plain text. */
+/** Statements in plain text, each of which belongs in one of the columns. */
+export interface PlainStatements {
+  readonly columns: readonly PlainLine[];
+  readonly statements: readonly (PlainLine & {
+    /** The `id` of its right column, as far as the text names it. */
+    readonly right: string | undefined;
+  })[];
+}
+
+/**
+ * A question answered by choosing, among options or for each statement, or
+ * without either an essay, in plain text.
+ */
 export interface PlainQuestion {
   /** Its text, each line of which is a paragraph. */
   readonly text: string;
   readonly options: readonly PlainOption[];
+  /** The statements that it has in the place of options, if it has some. */
+  readonly judged?: PlainStatements | undefined;
   /** The letters before its options, which its explanation may name. */
   readonly labels: keyof typeof LABELS;
   /** The `id` of each right option, as far as the text names them. */
@@ -58,13 +76,28 @@ export interface PlainQuestion {
 }
 
 /** Whether `question` is an essay. */
-export function isEssay({ options }: PlainQuestion): boolean {
-  return options.length === 0;
+export function isEssay({ options, judged }: PlainQuestion): boolean {
+  return options.length === 0 && judged === undefined;
 }
 
-/** Whether `question` names a right option, or is one that markers mark. */
+/**
+ * Whether `question` names a right option, or the column of each statement, or
+ * is one that markers mark.
+ */
 export function isAnswered(question: PlainQuestion): boolean {
-  return isEssay(question) || question.right.length > 0;
+  const { judged, right } = question;
+  return judged === undefined
+    ? isEssay(question) || right.length > 0
+    : judged.statements.every((statement) => statement.right !== undefined);
+}
+
+/** The lines that `question` has beneath its text, as candidates read them. */
+function linesOf({ options, judged }: PlainQuestion): readonly PlainLine[] {
+  return [
+    ...options,
+    ...(judged?.statements ?? []),
+    ...(judged?.columns ?? []),
+  ];
 }
 
 /** `text` as markup shows it, in one line. */
@@ -101,28 +134,34 @@ export function paragraphsOf(text: string, pictures: PastedPictures): string {
     .join("");
 }
 
+/** The title of a question whose text says no word, if something names it. */
+function titleBeside(
+  question: PlainQuestion,
+  pictures: PastedPictures,
+): string | undefined {
+  return titleFor(
+    paragraphsOf(question.text, pictures),
+    linesOf(question).map((line) => markupOf(line.text, pictures)),
+  );
+}
+
 /** What a question says, or else what one of its pictures shows. */
 export function titleOf(
-  { text, options }: PlainQuestion,
+  question: PlainQuestion,
   pictures: PastedPictures,
 ): string {
-  const said = titleFor(
-    paragraphsOf(text, pictures),
-    options.map((option) => markupOf(option.text, pictures)),
+  return (
+    titleBeside(question, pictures) ??
+    question.text.replaceAll(PICTURE, "").trim()
   );
-  return said ?? text.replaceAll(PICTURE, "").trim();
 }
 
 /** The numbers of the pictures of a question, in their order. */
-export function numbersOfPictures({
-  text,
-  options,
-  guide = "",
-  explanation = "",
-}: PlainQuestion): readonly string[] {
+export function numbersOfPictures(question: PlainQuestion): readonly string[] {
+  const { text, guide = "", explanation = "" } = question;
   const texts = [
     text,
-    ...options.map((option) => option.text),
+    ...linesOf(question).map((line) => line.text),
     guide,
     explanation,
   ];
@@ -140,17 +179,32 @@ export function lettersOf(text: string): string {
   return text.replaceAll(/[^\p{L}\p{N}]/gu, "");
 }
 
+/** The statements of a question whose right column its text names. */
+function answeredIn({ judged }: PlainQuestion): PlainStatements["statements"] {
+  return (judged?.statements ?? []).filter(({ right }) => right !== undefined);
+}
+
+/** What is right of the markup that {@link askedOf} gives for a question. */
+export function rightIn(question: PlainQuestion): readonly string[] {
+  return [
+    ...question.right,
+    ...answeredIn(question).map(({ id, right = "" }) => `${id} ${right}`),
+  ];
+}
+
 /**
  * The markup that asks candidates `plain`. The last line of its text that says
  * something names the options, as in the item that the platform writes of it.
- * The field of an essay is left out, which would say that there is no answer.
+ * The field of an essay is left out, which would say that there is no answer,
+ * and so is each statement that has none, which the page asks for beside it.
  */
 export function askedOf(
   plain: PlainQuestion,
   pictures: PastedPictures,
 ): string {
-  const { text, options, labels, right } = plain;
-  if (isEssay(plain)) {
+  const { text, options, judged, labels, right } = plain;
+  const answered = answeredIn(plain);
+  if (options.length + answered.length === 0) {
     return paragraphsOf(text, pictures);
   }
   const lines = text.split("\n");
@@ -163,11 +217,23 @@ export function askedOf(
   const [before, asked] = [lines.slice(0, asks), lines.slice(asks)].map(
     (part) => paragraphsOf(part.join("\n"), pictures),
   );
+  const prompt = `<qti-prompt>${asked ?? ""}</qti-prompt>`;
+  if (judged !== undefined) {
+    const sets = [answered, judged.columns].map((lines, index) => {
+      const most = index === 0 ? 1 : answered.length;
+      const choices = lines.map(
+        (line) =>
+          `<qti-simple-associable-choice identifier="${line.id}" match-max="${String(most)}">${markupOf(line.text, pictures)}</qti-simple-associable-choice>`,
+      );
+      return `<qti-simple-match-set>${choices.join("")}</qti-simple-match-set>`;
+    });
+    return `${before ?? ""}<qti-match-interaction class="qti-match-tabular" response-identifier="${RESPONSE}">${prompt}${sets.join("")}</qti-match-interaction>`;
+  }
   const choices = options.map(
     ({ id, text: option }) =>
       `<qti-simple-choice identifier="${id}">${markupOf(option, pictures)}</qti-simple-choice>`,
   );
-  return `${before ?? ""}<qti-choice-interaction class="${LABELS[labels]}" response-identifier="${RESPONSE}" max-choices="${right.length > 1 ? "0" : "1"}"><qti-prompt>${asked ?? ""}</qti-prompt>${choices.join("")}</qti-choice-interaction>`;
+  return `${before ?? ""}<qti-choice-interaction class="${LABELS[labels]}" response-identifier="${RESPONSE}" max-choices="${right.length > 1 ? "0" : "1"}">${prompt}${choices.join("")}</qti-choice-interaction>`;
 }
 
 /** The `id` of the option that gives the most, once each states its points. */
@@ -186,36 +252,43 @@ export function questionOf(
   pictures: PastedPictures,
   language: string,
 ): Question {
-  const { text, options, labels, right } = plain;
+  const { text, options, judged, labels, right } = plain;
   const { guide = "", explanation = "" } = plain;
-  const asked = paragraphsOf(text, pictures);
-  const choices = options
-    .filter((option) => !isEmptyText(option.text))
-    .map(({ id, text: option, points }) => ({
-      id,
-      text: markupOf(option, pictures),
-      ...(points !== undefined && { points: pointsOf(points) }),
-    }));
-  const title = titleFor(
-    asked,
-    choices.map((choice) => choice.text),
-  );
+  const lineOf = (line: PlainLine) => ({
+    id: line.id,
+    text: markupOf(line.text, pictures),
+  });
+  const title = titleBeside(plain, pictures);
   return {
     language,
     ...(title !== undefined && { title }),
-    text: asked,
-    ...(isEssay(plain)
+    text: paragraphsOf(text, pictures),
+    ...(judged !== undefined
       ? {
-          kind: "essay",
-          ...(!isEmptyText(guide) && { guide: paragraphsOf(guide, pictures) }),
+          kind: "statements",
+          columns: judged.columns.map(lineOf),
+          statements: judged.statements.map((statement) => ({
+            ...lineOf(statement),
+            right: [statement.right ?? ""],
+          })),
         }
-      : {
-          options: choices,
-          look: { labels },
-          ...(right.length > 1
-            ? { kind: "several_answers", right }
-            : { kind: "one_answer", right: right.join("") }),
-        }),
+      : isEssay(plain)
+        ? {
+            kind: "essay",
+            ...(!isEmptyText(guide) && {
+              guide: paragraphsOf(guide, pictures),
+            }),
+          }
+        : {
+            options: options.map(({ points, ...option }) => ({
+              ...lineOf(option),
+              ...(points !== undefined && { points: pointsOf(points) }),
+            })),
+            look: { labels },
+            ...(right.length > 1
+              ? { kind: "several_answers", right }
+              : { kind: "one_answer", right: right.join("") }),
+          }),
     ...(!isEmptyText(explanation) && {
       explanation: paragraphsOf(explanation, pictures),
     }),
