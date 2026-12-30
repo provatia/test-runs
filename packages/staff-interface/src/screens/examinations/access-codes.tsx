@@ -212,15 +212,6 @@ export function AccessCodeScreen({
     );
     saveFile(workbook, `${words.accessCodesFile}.xlsx`);
   };
-  // A staff member bound to rooms of the examination prints theirs alone.
-  const ofExamination = me.assignments.filter(
-    (assignment) => assignment.examination === id,
-  );
-  const isBound =
-    !me.roles.includes("administrator") &&
-    examination.value.rooms.length > 0 &&
-    ofExamination.length > 0 &&
-    ofExamination.every(({ room }) => room !== null);
   return (
     <>
       <Page
@@ -252,7 +243,11 @@ export function AccessCodeScreen({
         title={read.title}
         hoursIn={(held) => hoursOf(read, held)}
         photo={photo}
-        othersElsewhere={isBound ? words.otherRoomsPrinted : undefined}
+        othersElsewhere={
+          examination.value.covers_every_entry
+            ? undefined
+            : words.otherRoomsPrinted
+        }
         isPrinting={isPrinting}
         setPrinting={setPrinting}
       />

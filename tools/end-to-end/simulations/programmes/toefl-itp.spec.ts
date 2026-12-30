@@ -8,6 +8,7 @@ import {
   endPart,
   estimate,
   newPage,
+  open,
   publishExamination,
 } from "../../steps/simulation.ts";
 import { expectOptions, playsOnceRun } from "../steps/question-screen.ts";
@@ -34,16 +35,19 @@ test("a candidate of TOEFL ITP hears each recording of Listening once, takes the
   await enterCode(ani, codeOf(ANI));
   await ani.getByRole("button", { name: "Start" }).click();
 
-  // The recording lasts 10 seconds.
   await playsOnceRun(runs, ani);
   await runs.run("four options", async () => {
     await expectOptions(ani, "ABCD");
   });
-  // The first question of each section, answered rightly: each section's
-  // 1 point is 32 on its scale, and the total (32 + 32 + 32) × 10 / 3.
+  // One right answer in Listening and in Reading, which is 31 on the scale,
+  // and nine in Structure, which are 32: the total is 94 × 10 / 3.
   await answer(ani, "A");
   await endPart(ani);
   await answer(ani, "A");
+  for (const [index, label] of Array.from("BCDABCDA").entries()) {
+    await open(ani, 52 + index, 90);
+    await answer(ani, label);
+  }
   await endPart(ani);
   await answer(ani, "A");
   await endTest(ani);
@@ -53,7 +57,7 @@ test("a candidate of TOEFL ITP hears each recording of Listening once, takes the
   await resultLaterRun(runs, ani, codeOf(ANI));
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
-    await expectResult(ani, codeOf(ANI), "320 of 677");
+    await expectResult(ani, codeOf(ANI), "313 of 677");
   });
   await runs.run("section scores read", async () => {
     await expect(ani.locator(".values dt")).toHaveText(

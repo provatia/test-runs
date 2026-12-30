@@ -5,84 +5,42 @@
     "seed": 1,
     "context": {
       "variables": {
-        "CHOSEN_PARTS": {
-          "list": {
-            "identifier": ["fisika", "biologi"]
-          }
-        }
+        "CHOSEN_PARTS": { "list": { "identifier": ["fisika", "biologi"] } }
       }
     }
   },
   "steps": [
-    {
-      "at": "2026-10-26T07:00:05+07:00",
-      "answers": {
-        "LATIHAN": "A.."
-      }
-    },
+    { "at": "2026-10-26T07:00:05+07:00", "answers": { "LATIHAN": "A.." } },
     {
       "at": "2026-10-26T07:00:15+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
-          "position": {
-            "testPart": "bahasa-indonesia",
-            "item": "BIN-01"
-          }
+          "position": { "testPart": "bahasa-indonesia", "item": "BIN-01" }
         }
       }
     },
     {
       "at": "2026-10-26T07:00:20+07:00",
-      "answers": {
-        "BIN": "A..A.........................."
-      }
+      "answers": { "BIN": "A..A.........................." }
     },
     {
       "at": "2026-10-26T07:00:30+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "BIN-02"
-        }
-      }
+      "input": { "type": "navigate", "target": { "item": "BIN-02" } }
     },
-    {
-      "at": "2026-10-26T07:00:35+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-10-26T07:00:35+07:00", "input": { "type": "begin" } },
     {
       "at": "2026-10-26T07:00:40+07:00",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "list": {
-              "identifier": ["A", "C"]
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "list": { "identifier": ["A", "C"] } } }
       }
     },
     {
       "at": "2026-10-26T07:00:45+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "BIN-03"
-        }
-      }
+      "input": { "type": "navigate", "target": { "item": "BIN-03" } }
     },
-    {
-      "at": "2026-10-26T07:00:50+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-10-26T07:00:50+07:00", "input": { "type": "begin" } },
     {
       "at": "2026-10-26T07:00:55+07:00",
       "input": {
@@ -102,9 +60,7 @@
     },
     {
       "at": "2026-10-26T07:01:15+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "position": {
@@ -116,73 +72,38 @@
     },
     {
       "at": "2026-10-26T07:01:20+07:00",
-      "answers": {
-        "SURVEI-KARAKTER": "A...."
-      }
+      "answers": { "SURVEI-KARAKTER": "A...." }
     },
     {
       "at": "2026-10-26T07:01:30+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
-          "position": {
-            "testPart": "bahasa-inggris",
-            "item": "BING-01"
-          }
+          "position": { "testPart": "bahasa-inggris", "item": "BING-01" }
         }
       }
     },
     {
       "at": "2026-10-26T07:01:35+07:00",
-      "answers": {
-        "BING": "A............................."
-      }
+      "answers": { "BING": "A............................." }
     },
     {
       "at": "2026-10-26T07:01:45+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "BING-02"
-        }
-      }
+      "input": { "type": "navigate", "target": { "item": "BING-02" } }
     },
-    {
-      "at": "2026-10-26T07:01:50+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-10-26T07:01:50+07:00", "input": { "type": "begin" } },
     {
       "at": "2026-10-26T07:01:55+07:00",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "list": {
-              "identifier": ["B", "D"]
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "list": { "identifier": ["B", "D"] } } }
       }
     },
     {
       "at": "2026-10-26T07:02:00+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "BING-03"
-        }
-      }
+      "input": { "type": "navigate", "target": { "item": "BING-03" } }
     },
-    {
-      "at": "2026-10-26T07:02:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-10-26T07:02:05+07:00", "input": { "type": "begin" } },
     {
       "at": "2026-10-26T07:02:10+07:00",
       "input": {
@@ -202,9 +123,7 @@
     },
     {
       "at": "2026-10-26T07:02:15+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "position": {
@@ -216,39 +135,20 @@
     },
     {
       "at": "2026-10-26T07:02:20+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
-        "test": {
-          "position": {
-            "testPart": "matematika",
-            "item": "MAT-01"
-          }
-        }
+        "test": { "position": { "testPart": "matematika", "item": "MAT-01" } }
       }
     },
     {
       "at": "2026-10-26T07:02:25+07:00",
-      "answers": {
-        "MAT": "B........................"
-      }
+      "answers": { "MAT": "B........................" }
     },
     {
       "at": "2026-10-26T07:02:35+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "MAT-03"
-        }
-      }
+      "input": { "type": "navigate", "target": { "item": "MAT-03" } }
     },
-    {
-      "at": "2026-10-26T07:02:40+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-10-26T07:02:40+07:00", "input": { "type": "begin" } },
     {
       "at": "2026-10-26T07:02:45+07:00",
       "input": {
@@ -268,118 +168,46 @@
     },
     {
       "at": "2026-10-26T07:02:50+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
-        "test": {
-          "position": {
-            "testPart": "fisika",
-            "item": "FIS-01"
-          }
-        }
+        "test": { "position": { "testPart": "fisika", "item": "FIS-01" } }
       }
     },
     {
       "at": "2026-10-26T07:02:55+07:00",
-      "answers": {
-        "FIS": "A............................."
-      }
+      "answers": { "FIS": "A........................" }
     },
     {
       "at": "2026-10-26T07:03:05+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
-        "test": {
-          "position": {
-            "testPart": "biologi",
-            "item": "BIO-01"
-          }
-        }
+        "test": { "position": { "testPart": "biologi", "item": "BIO-01" } }
       }
     },
     {
       "at": "2026-10-26T07:03:10+07:00",
-      "answers": {
-        "BIO": "A............................."
-      }
+      "answers": { "BIO": "A........................" }
     },
     {
       "at": "2026-10-26T07:03:20+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "state": "closed",
           "variables": {
-            "BIN": {
-              "base": {
-                "float": 3
-              }
-            },
-            "BING": {
-              "base": {
-                "float": 2
-              }
-            },
-            "MAT": {
-              "base": {
-                "float": 1
-              }
-            },
-            "FIS": {
-              "base": {
-                "float": 1
-              }
-            },
-            "BIO": {
-              "base": {
-                "float": 1
-              }
-            },
-            "SCORE": {
-              "base": {
-                "float": 8
-              }
-            }
+            "BIN": { "base": { "float": 3 } },
+            "BING": { "base": { "float": 2 } },
+            "MAT": { "base": { "float": 1 } },
+            "FIS": { "base": { "float": 1 } },
+            "BIO": { "base": { "float": 1 } },
+            "SCORE": { "base": { "float": 8 } }
           },
           "items": {
-            "LATIHAN-01": {
-              "variables": {}
-            },
-            "SURVEI-KARAKTER-01": {
-              "variables": {}
-            },
-            "BIN-02": {
-              "variables": {
-                "SCORE": {
-                  "base": {
-                    "float": 1
-                  }
-                }
-              }
-            },
-            "BIN-03": {
-              "variables": {
-                "SCORE": {
-                  "base": {
-                    "float": 1
-                  }
-                }
-              }
-            },
-            "BIN-04": {
-              "variables": {
-                "SCORE": {
-                  "base": {
-                    "float": 0
-                  }
-                }
-              }
-            }
+            "LATIHAN-01": { "variables": {} },
+            "SURVEI-KARAKTER-01": { "variables": {} },
+            "BIN-02": { "variables": { "SCORE": { "base": { "float": 1 } } } },
+            "BIN-03": { "variables": { "SCORE": { "base": { "float": 1 } } } },
+            "BIN-04": { "variables": { "SCORE": { "base": { "float": 0 } } } }
           }
         }
       }
@@ -389,25 +217,13 @@
       "input": {
         "type": "externalScore",
         "outcome": "BIN_COHORT",
-        "value": {
-          "base": {
-            "float": 400
-          }
-        }
+        "value": { "base": { "float": 400 } }
       },
       "expect": {
         "test": {
           "variables": {
-            "BIN_COHORT": {
-              "base": {
-                "float": 400
-              }
-            },
-            "BIN_COHORT_LEVEL": {
-              "base": {
-                "string": "Kurang"
-              }
-            }
+            "BIN_COHORT": { "base": { "float": 400 } },
+            "BIN_COHORT_LEVEL": { "base": { "string": "Kurang" } }
           }
         }
       }
@@ -417,25 +233,13 @@
       "input": {
         "type": "externalScore",
         "outcome": "BING_COHORT",
-        "value": {
-          "base": {
-            "float": 400.01
-          }
-        }
+        "value": { "base": { "float": 400.01 } }
       },
       "expect": {
         "test": {
           "variables": {
-            "BING_COHORT": {
-              "base": {
-                "float": 400.01
-              }
-            },
-            "BING_COHORT_LEVEL": {
-              "base": {
-                "string": "Memadai"
-              }
-            }
+            "BING_COHORT": { "base": { "float": 400.01 } },
+            "BING_COHORT_LEVEL": { "base": { "string": "Memadai" } }
           }
         }
       }
@@ -445,25 +249,13 @@
       "input": {
         "type": "externalScore",
         "outcome": "MAT_COHORT",
-        "value": {
-          "base": {
-            "float": 600
-          }
-        }
+        "value": { "base": { "float": 600 } }
       },
       "expect": {
         "test": {
           "variables": {
-            "MAT_COHORT": {
-              "base": {
-                "float": 600
-              }
-            },
-            "MAT_COHORT_LEVEL": {
-              "base": {
-                "string": "Memadai"
-              }
-            }
+            "MAT_COHORT": { "base": { "float": 600 } },
+            "MAT_COHORT_LEVEL": { "base": { "string": "Memadai" } }
           }
         }
       }
@@ -473,25 +265,13 @@
       "input": {
         "type": "externalScore",
         "outcome": "MAT_COHORT",
-        "value": {
-          "base": {
-            "float": 600.01
-          }
-        }
+        "value": { "base": { "float": 600.01 } }
       },
       "expect": {
         "test": {
           "variables": {
-            "MAT_COHORT": {
-              "base": {
-                "float": 600.01
-              }
-            },
-            "MAT_COHORT_LEVEL": {
-              "base": {
-                "string": "Baik"
-              }
-            }
+            "MAT_COHORT": { "base": { "float": 600.01 } },
+            "MAT_COHORT_LEVEL": { "base": { "string": "Baik" } }
           }
         }
       }
@@ -501,25 +281,13 @@
       "input": {
         "type": "externalScore",
         "outcome": "FIS_COHORT",
-        "value": {
-          "base": {
-            "float": 724.99
-          }
-        }
+        "value": { "base": { "float": 724.99 } }
       },
       "expect": {
         "test": {
           "variables": {
-            "FIS_COHORT": {
-              "base": {
-                "float": 724.99
-              }
-            },
-            "FIS_COHORT_LEVEL": {
-              "base": {
-                "string": "Baik"
-              }
-            }
+            "FIS_COHORT": { "base": { "float": 724.99 } },
+            "FIS_COHORT_LEVEL": { "base": { "string": "Baik" } }
           }
         }
       }
@@ -529,28 +297,16 @@
       "input": {
         "type": "externalScore",
         "outcome": "BIO_COHORT",
-        "value": {
-          "base": {
-            "float": 725
-          }
-        }
+        "value": { "base": { "float": 725 } }
       },
       "expect": {
         "test": {
           "variables": {
-            "BIO_COHORT": {
-              "base": {
-                "float": 725
-              }
-            },
+            "BIO_COHORT": { "base": { "float": 725 } },
             "BIO_COHORT_LEVEL": {
-              "base": {
-                "string": "Baik, predikat Istimewa"
-              }
+              "base": { "string": "Baik, predikat Istimewa" }
             },
-            "KIM_COHORT_LEVEL": {
-              "base": null
-            }
+            "KIM_COHORT_LEVEL": { "base": null }
           }
         }
       }

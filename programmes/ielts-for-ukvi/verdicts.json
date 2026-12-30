@@ -1,4 +1,8 @@
 {
+  "admission-closes": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: no start after admission closes"]
+  },
   "candidate-photo-at-check-in": {
     "verdict": "met",
     "runs": ["skd-cpns/browser: photo beside the waiting entry"]
@@ -11,14 +15,12 @@
     "verdict": "met",
     "runs": ["browser: contrast for every candidate"]
   },
-  "flag-for-review": {
+  "device-check-before-start": {
     "verdict": "met",
-    "runs": ["browser: flag a question"]
+    "runs": ["browser: device check"]
   },
-  "free-movement-within-a-part": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "flag-for-review": { "verdict": "met", "runs": ["browser: flag a question"] },
+  "free-movement-within-a-part": { "verdict": "met", "runs": ["scores.json"] },
   "highlight-and-notes": {
     "verdict": "met",
     "runs": ["browser: highlight and note"]
@@ -30,6 +32,10 @@
   "kinds-of-question": {
     "verdict": "met",
     "runs": ["scores.json", "browser: kinds of question"]
+  },
+  "level-from-score": {
+    "verdict": "met",
+    "runs": ["scores.json", "browser: all scores read"]
   },
   "marker-scored-response": {
     "verdict": "met",
@@ -44,10 +50,7 @@
       "both-forms.json"
     ]
   },
-  "part-score": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "part-score": { "verdict": "met", "runs": ["scores.json"] },
   "part-scores-shown-to-candidate": {
     "verdict": "met",
     "runs": ["browser: all scores read"]
@@ -60,10 +63,7 @@
     "verdict": "met",
     "runs": ["browser: recording plays on", "browser: recording plays once"]
   },
-  "remaining-time-shown": {
-    "verdict": "met",
-    "runs": ["browser: time left"]
-  },
+  "remaining-time-shown": { "verdict": "met", "runs": ["browser: time left"] },
   "result-lookup-by-number": {
     "verdict": "met",
     "runs": ["browser: report looked up by number"]
@@ -72,24 +72,13 @@
     "verdict": "met",
     "runs": ["browser: result comes later", "browser: result after release"]
   },
-  "scaled-score-from-a-table": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
-  "time-limit-of-a-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  },
+  "scaled-score-from-a-table": { "verdict": "met", "runs": ["scores.json"] },
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] },
   "time-warning-before-the-end": {
     "verdict": "met",
     "runs": ["browser: time warning setting"]
   },
-  "volume-control": {
-    "verdict": "met",
-    "runs": ["browser: volume"]
-  },
-  "word-count-shown": {
-    "verdict": "met",
-    "runs": ["browser: word count"]
-  }
+  "traits-of-one-response": { "verdict": "met", "runs": ["scores.json"] },
+  "volume-control": { "verdict": "met", "runs": ["browser: volume"] },
+  "word-count-shown": { "verdict": "met", "runs": ["browser: word count"] }
 }

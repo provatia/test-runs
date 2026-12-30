@@ -15,11 +15,14 @@ import {
 import { rankOutcomes } from "../../steps/written-simulations.ts";
 import { deliveryRuns, noQuestionBeforeStart } from "../steps/delivery.ts";
 import {
+  answerEach,
   answeredCountRun,
   answeredRuns,
   beforeEndRuns,
   detailsRun,
   expectOptions,
+  keyShown,
+  optionOf,
   timeLeftRun,
 } from "../steps/question-screen.ts";
 import {
@@ -35,27 +38,25 @@ const MARK = crypto.randomUUID().slice(0, 8);
 
 const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 
-/**
- * The number of questions of the first part, and of the first of
- * Manajerial, whose options weigh 4 to 1 from `A` in its first question.
- */
+/** The number of questions of the first part, and of the first of Manajerial. */
 const QUESTIONS = 135;
 const FIRST_MANAJERIAL = 91;
-const FIRST_SOSIAL_KULTURAL = 116;
+
+/** The questions that Ani answers with their best options. */
+const BEST = ["TEKNIS-01", "TEKNIS-02", "MANAJERIAL-01", "WAWANCARA-01"];
 
 /**
- * The label of the option that scores least in question `number` of the
- * first part: one that is not correct in Teknis, whose correct option is `A`
- * in its first question, `B` in the second, and so on round; and the one of
- * weight 1 in the others, whose options weigh 4 to 1 from `A` in their first.
+ * The label of the best option of the question `key`, or of the one `after`
+ * places from it: of five in Teknis, and in the others of four, which weigh 4
+ * to 1.
  */
-function least(number: number): string {
-  if (number < FIRST_MANAJERIAL) {
-    return "ABCDE"[number % 5] ?? "";
-  }
-  const first =
-    number >= FIRST_SOSIAL_KULTURAL ? FIRST_SOSIAL_KULTURAL : FIRST_MANAJERIAL;
-  return "ABCD"[(number - first + 3) % 4] ?? "";
+function optionAfter(key: string, after = 0): string {
+  return optionOf(key, after, key.startsWith("TEKNIS") ? "ABCDE" : "ABCD");
+}
+
+/** The label with which Ani answers the question `key` in the end. */
+function chosen(key: string): string {
+  return optionAfter(key, BEST.includes(key) ? 0 : 3);
 }
 
 /** Opens question `number` of the first part from the list of questions. */
@@ -98,8 +99,7 @@ test("a candidate of PPPK enters, answers the first part and the interview, ends
   await answeredCountRun(runs, ani);
   await answeredRuns(runs, ani, "A");
 
-  // The candidate moves across the sections, and changes an answer: Teknis
-  // 10, and Manajerial 4.
+  // The candidate moves across the sections, and changes an answer.
   await runs.run("any question in any order", async () => {
     await open(ani, FIRST_MANAJERIAL);
     await answer(ani, "B");
@@ -113,29 +113,19 @@ test("a candidate of PPPK enters, answers the first part and the interview, ends
   // Before the end of the part, with questions not answered.
   await beforeEndRuns(runs, ani, QUESTIONS - 3);
 
-  // Ani answers every other question of the first part with the option that
-  // scores least, as the part's end waits for every answer: Teknis 10,
-  // Manajerial 28, and Sosial Kultural 20.
-  await open(ani, 1);
-  for (let number = 1; number <= QUESTIONS; number += 1) {
-    await expectPlace(ani, number, QUESTIONS);
-    if (![1, 2, FIRST_MANAJERIAL].includes(number)) {
-      await answer(ani, least(number));
-    }
-    if (number < QUESTIONS) {
-      await ani.locator('[part="next"]').click();
-    }
-  }
+  // Ani answers every question of the first part, as its end waits for every
+  // answer: Teknis 10, Manajerial 28, and Sosial Kultural 20.
+  await answerEach(ani, QUESTIONS, chosen);
   await checkAnswers(ani);
   await endControl(ani).click();
 
-  // The interview, of which Ani answers the first question with the option
-  // that weighs 4 and the others with the one that weighs 1, for 13.
-  await answer(ani, "A");
-  for (let index = 1; index < 10; index += 1) {
-    await ani.locator('[part="next"]').click();
-    await expectPlace(ani, QUESTIONS + 1 + index, QUESTIONS + 10);
-    await answer(ani, "ABCD"[(index + 3) % 4] ?? "");
+  // The interview, for 13.
+  for (let number = 1; number <= 10; number += 1) {
+    await expectPlace(ani, QUESTIONS + number, QUESTIONS + 10);
+    await answer(ani, chosen(await keyShown(ani)));
+    if (number < 10) {
+      await ani.locator('[part="next"]').click();
+    }
   }
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");

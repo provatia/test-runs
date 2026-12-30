@@ -384,8 +384,10 @@ pub(crate) struct Followed {
     )]
     #[schema(required = false, nullable = false)]
     pub(crate) ends_at: Option<OffsetDateTime>,
-    /// The test parts that open and close by the clock, in order; none where
-    /// the time of the test begins with its attempt.
+    /// The test parts that open and close by the clock, in order, of those
+    /// that an attempt of the entry is presented, and all of the test where
+    /// the kernel does not describe it within 1 second; none where the time of
+    /// the test begins with its attempt.
     pub(crate) part_schedule: Vec<CandidatePart>,
     /// How many attempts the entry has made, an open one included.
     #[schema(minimum = 0)]
@@ -402,9 +404,10 @@ pub(crate) struct Followed {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) solutions_shown: Option<SolutionsShown>,
-    /// The seconds an attempt may take, without breaks and with the
-    /// candidate's additional time; absent where nothing limits it, or the
-    /// kernel does not describe the test within 1 second.
+    /// The seconds an attempt may take in the test parts it is presented,
+    /// without breaks and with the candidate's additional time; absent where
+    /// nothing limits it, or the kernel does not describe the test within 1
+    /// second.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     pub(crate) maximum_seconds: Option<u64>,
@@ -414,7 +417,7 @@ pub(crate) struct Followed {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     pub(crate) questions: Option<u32>,
-    /// What the time and the questions are told from.
+    /// What the time, the test parts, and the questions are told from.
     #[serde(skip)]
     #[schema(ignore)]
     test_of_entry: TestOfEntry,

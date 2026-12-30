@@ -31,10 +31,7 @@
     "verdict": "met",
     "runs": ["browser: report of the examination"]
   },
-  "extra-time-per-part": {
-    "verdict": "met",
-    "runs": ["additional-time.json"]
-  },
+  "extra-time-per-part": { "verdict": "met", "runs": ["additional-time.json"] },
   "free-movement-within-a-part": {
     "verdict": "met",
     "runs": ["browser: any question in any order"]
@@ -51,18 +48,12 @@
     "verdict": "met",
     "runs": ["scores.json", "added-test.json", "browser: five options"]
   },
-  "live-score-board": {
-    "verdict": "met",
-    "runs": ["browser: score board"]
-  },
+  "live-score-board": { "verdict": "met", "runs": ["browser: score board"] },
   "neighbours-see-different-items": {
     "verdict": "met",
     "runs": ["order-seed-1.json", "order-seed-2.json"]
   },
-  "overall-from-part-scores": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "overall-from-part-scores": { "verdict": "met", "runs": ["scores.json"] },
   "part-score": {
     "verdict": "met",
     "runs": ["scores.json", "added-test.json"]
@@ -79,10 +70,7 @@
     "verdict": "met",
     "runs": ["browser: rank of entries"]
   },
-  "remaining-time-shown": {
-    "verdict": "met",
-    "runs": ["browser: time left"]
-  },
+  "remaining-time-shown": { "verdict": "met", "runs": ["browser: time left"] },
   "report-downloaded-by-candidate": {
     "verdict": "met",
     "runs": ["browser: report downloaded"]
@@ -95,20 +83,19 @@
     "verdict": "met",
     "runs": ["scores.json", "added-test.json"]
   },
-  "score-shown-at-end": {
+  "score-shown-at-end": { "verdict": "met", "runs": ["browser: score at end"] },
+  "start-code": { "verdict": "met", "runs": ["skd-cpns/browser: start code"] },
+  "threshold-per-part": {
     "verdict": "met",
-    "runs": ["browser: score at end"]
+    "runs": ["added-test.json", "stages-with-added-test.json"]
   },
-  "start-code": {
-    "verdict": "met",
-    "runs": ["skd-cpns/browser: start code"]
-  },
-  "time-limit-of-a-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  },
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] },
   "total-across-stages": {
     "verdict": "met",
-    "runs": ["stages.json", "browser: final score read"]
+    "runs": [
+      "stages.json",
+      "stages-with-added-test.json",
+      "browser: final score read"
+    ]
   }
 }

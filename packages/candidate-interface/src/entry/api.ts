@@ -33,21 +33,21 @@ const WAIT_SECONDS = 55;
  * is waited for as long as the player waits for the kernel, since the same
  * candidate sits before both.
  */
-function ofCandidate(options: RequestOptions): RequestOptions {
+async function ofCandidate(options: RequestOptions): Promise<RequestOptions> {
   return {
     timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS,
     ...options,
-    headers: safeExamBrowserHeaders(),
+    headers: await safeExamBrowserHeaders(),
   };
 }
 
 /** The answer of the assessment platform to `method` on `path`. */
-function request<Value>(
+async function request<Value>(
   method: "GET" | "POST",
   path: string,
   options: RequestOptions,
 ): Promise<Answer<Value>> {
-  return platformRequest(method, path, ofCandidate(options));
+  return platformRequest(method, path, await ofCandidate(options));
 }
 
 /** Enters with `accessCode`. */
@@ -135,7 +135,7 @@ export function results(
  * The PDF document of the score report numbered `number`, issued for the
  * entry, as `printed` asks.
  */
-export function reportDocument(
+export async function reportDocument(
   entryToken: string,
   number: string,
   printed: ReportDocumentRequest,
@@ -144,7 +144,7 @@ export function reportDocument(
   return requestFile(
     "POST",
     `/v1/entry/reports/${number}/document`,
-    ofCandidate({ bearer: entryToken, body: printed, signal }),
+    await ofCandidate({ bearer: entryToken, body: printed, signal }),
   );
 }
 
