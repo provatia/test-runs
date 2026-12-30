@@ -3,7 +3,6 @@
 //! without their secrets, and revoked; refused when unknown, revoked, or
 //! expired; and read by the client that holds one.
 
-use provatia_kernel::configuration::DatabaseName;
 use provatia_kernel::id::TenantId;
 use provatia_kernel::tenancy::credentials::{self, CredentialError};
 use provatia_kernel::tenancy::scope::Scope;
@@ -61,7 +60,7 @@ fn assert_invalid_token(response: &Checked) {
 #[tokio::test]
 async fn listing_content_with_an_issued_credential_succeeds() {
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let credential = installation.issue_credential(&tenant, &["content:read"]);
     assert!(
         credential.starts_with(&format!("pvk_{tenant}_")),
@@ -81,7 +80,7 @@ async fn listing_content_with_an_issued_credential_succeeds() {
 #[tokio::test]
 async fn an_unknown_credential_is_unauthenticated() {
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let server = installation.serve().await;
     let api = Api::new(server.url()).await;
     let forged = |tenant: &str| format!("pvk_{tenant}_{}", "0".repeat(64));
@@ -103,7 +102,7 @@ async fn an_unknown_credential_is_unauthenticated() {
 #[tokio::test]
 async fn a_credential_s_secret_is_printed_when_issued_and_never_listed() {
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let secret = installation.issue_credential(&tenant, &["content:read", "events:read"]);
     let output = installation.run(&["credential", "list", "--tenant", &tenant]);
     assert!(!output.contains(&secret), "{output}");
@@ -131,11 +130,11 @@ async fn a_credential_s_secret_is_printed_when_issued_and_never_listed() {
 #[tokio::test]
 async fn a_credential_is_stored_as_the_digest_of_its_secret_alone() {
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let secret = installation.issue_credential(&tenant, &["content:read"]);
     let (digest, row): (Vec<u8>, String) =
         sqlx::query_as("SELECT secret_digest, api_credentials::text FROM api_credentials")
-            .fetch_one(&installation.pool(&DatabaseName::main()))
+            .fetch_one(&installation.pool())
             .await
             .expect("the stored credential is read");
     assert_eq!(digest, Sha256::digest(&secret).to_vec());
@@ -175,7 +174,7 @@ async fn a_revoked_credential_is_refused_as_unauthenticated() {
 #[tokio::test]
 async fn a_credential_past_its_expiry_time_is_refused_as_unauthenticated() {
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let credential = installation.run(&[
         "credential",
         "issue",
@@ -196,7 +195,7 @@ async fn a_credential_past_its_expiry_time_is_refused_as_unauthenticated() {
 
     // As if the request were made 1 second after the expiry time.
     sqlx::query("UPDATE api_credentials SET expires_at = now() - interval '1 second'")
-        .execute(&installation.pool(&DatabaseName::main()))
+        .execute(&installation.pool())
         .await
         .expect("the credential's expiry time is moved");
     assert_invalid_token(&list_content(&api, &credential).await);
@@ -205,7 +204,7 @@ async fn a_credential_past_its_expiry_time_is_refused_as_unauthenticated() {
 #[tokio::test]
 async fn a_credential_is_issued_only_with_known_scopes_and_an_expiry_time_to_come() {
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let issue = ["credential", "issue", "--tenant", &tenant];
     for (options, reason) in [
         (&[][..], "--scope"),
@@ -236,7 +235,7 @@ async fn a_credential_is_issued_only_with_known_scopes_and_an_expiry_time_to_com
 #[tokio::test]
 async fn a_second_credential_that_starts_attempts_is_refused_unless_two_are_wanted() {
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let scopes = ["attempts:read", "attempts:write"];
     let first = installation.issue_credential(&tenant, &scopes);
     let id = first_issued(&installation, &tenant);
@@ -270,7 +269,7 @@ async fn a_second_credential_that_starts_attempts_is_refused_unless_two_are_want
 #[tokio::test]
 async fn a_credential_starts_attempts_after_the_one_before_it_was_revoked_or_has_expired() {
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let scopes = ["attempts:write"];
     installation.issue_credential(&tenant, &scopes);
     revoke(
@@ -282,7 +281,7 @@ async fn a_credential_starts_attempts_after_the_one_before_it_was_revoked_or_has
     installation.issue_credential(&tenant, &scopes);
     // As if the next were issued 1 second after this one's expiry time.
     sqlx::query("UPDATE api_credentials SET expires_at = now() - interval '1 second'")
-        .execute(&installation.pool(&DatabaseName::main()))
+        .execute(&installation.pool())
         .await
         .expect("the credential's expiry time is moved");
     installation.issue_credential(&tenant, &scopes);
@@ -295,12 +294,12 @@ async fn a_credential_starts_attempts_after_the_one_before_it_was_revoked_or_has
 #[tokio::test]
 async fn of_two_credentials_that_start_attempts_issued_at_once_the_second_is_refused() {
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
-    let database = installation.pool(&DatabaseName::main());
+    let tenant = installation.create_tenant();
+    let database = installation.pool();
     let held = hold_commits(&database, "INSERT ON api_credentials").await;
-    let databases = installation.databases().await;
+    let connected = installation.connect().await;
     let id: TenantId = tenant.parse().expect("a tenant identifier");
-    let issue = || credentials::issue(databases.main(), id, &[Scope::AttemptsWrite], None, false);
+    let issue = || credentials::issue(&connected, id, &[Scope::AttemptsWrite], None, false);
 
     let (one, other, ()) = tokio::join!(issue(), issue(), async {
         wait_for_locks(&database, 2).await;
@@ -348,7 +347,7 @@ async fn a_request_without_a_credential_is_challenged_for_one() {
 #[tokio::test]
 async fn a_client_reads_the_tenant_and_scopes_of_its_credential_without_its_secret() {
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let server = installation.serve().await;
     let api = Api::new(server.url()).await;
     for (index, expiry) in [None, Some("2999-01-01T00:00:00Z")].into_iter().enumerate() {

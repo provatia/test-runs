@@ -15,7 +15,7 @@
 //! of an attempt lies under its prefix.
 //!
 //! The first instance of an installation stores an empty object at
-//! `installations/<UUIDv7>`, and the database `main` records that identifier.
+//! `installations/<UUIDv7>`, and the database records that identifier.
 //! A directory that is not mounted, and the bucket of another installation,
 //! answer as this one's do, and lack that object.
 
@@ -176,21 +176,21 @@ struct Directory {
 
 impl Storage {
     /// Opens the configured object store, once it has answered and is found
-    /// to be that of the installation whose database `main` is.
+    /// to be that of the installation whose database `database` is.
     ///
     /// # Errors
     ///
     /// Returns why it cannot be opened, as when its directory does not
     /// exist, its service does not answer or has no such bucket, or it is
     /// another than the installation's.
-    pub async fn open(store: &ObjectStore, main: &PgPool) -> Result<Self, StorageOpenError> {
+    pub async fn open(store: &ObjectStore, database: &PgPool) -> Result<Self, StorageOpenError> {
         let (opened, location) = match store {
             ObjectStore::Filesystem(directory) => (
-                Self::open_directory(directory, main).await,
+                Self::open_directory(directory, database).await,
                 directory.display().to_string(),
             ),
             ObjectStore::S3(bucket) => (
-                Self::open_bucket(bucket, main).await,
+                Self::open_bucket(bucket, database).await,
                 format!("{}/{}", bucket.endpoint, bucket.bucket),
             ),
         };
@@ -200,10 +200,10 @@ impl Storage {
     /// Opens `directory`.
     async fn open_directory(
         directory: &std::path::Path,
-        main: &PgPool,
+        database: &PgPool,
     ) -> Result<Self, StorageFault> {
         let store = LocalFileSystem::new_with_prefix(directory)?;
-        let installation = check_installation(&store, main).await?;
+        let installation = check_installation(&store, database).await?;
         Ok(Self {
             store: Arc::new(store),
             directory: Some(Arc::new(Directory {
@@ -216,14 +216,14 @@ impl Storage {
     /// Opens `bucket` once its service has listed it, since a service without
     /// the bucket answers a read as it does for an absent object, and may
     /// answer a write as it does for a credential without the right.
-    async fn open_bucket(bucket: &S3Bucket, main: &PgPool) -> Result<Self, StorageFault> {
+    async fn open_bucket(bucket: &S3Bucket, database: &PgPool) -> Result<Self, StorageFault> {
         let store = s3(bucket)?;
         within(
             ANSWER_TIMEOUT,
             store.list_with_delimiter(Some(&Path::from(INSTALLATIONS))),
         )
         .await?;
-        check_installation(&store, main).await?;
+        check_installation(&store, database).await?;
         Ok(Self {
             store: Arc::new(store),
             directory: None,
@@ -478,27 +478,6 @@ impl Storage {
         })
     }
 
-    /// The tenants that hold objects.
-    ///
-    /// # Errors
-    ///
-    /// Returns the object store's error.
-    pub(crate) async fn tenants(&self) -> Result<Vec<TenantId>, object_store::Error> {
-        let listed = match self
-            .store
-            .list_with_delimiter(Some(&Path::from(TENANTS)))
-            .await
-        {
-            Ok(listed) => listed.common_prefixes,
-            Err(object_store::Error::NotFound { .. }) => Vec::new(),
-            Err(error) => return Err(error),
-        };
-        Ok(listed
-            .iter()
-            .filter_map(|prefix| prefix.filename()?.parse().ok())
-            .collect())
-    }
-
     /// The objects of `tenant` last written before `before`, each with what
     /// its key says it holds, as the store lists them, up to 1,000 keys a
     /// request for an S3 bucket; an object of a key the kernel does not
@@ -546,6 +525,7 @@ impl Storage {
         &self,
         tenant: TenantId,
     ) -> Result<usize, object_store::Error> {
+        self.check_mounted().await?;
         let prefix = tenant_path(tenant);
         let objects = self
             .store
@@ -735,16 +715,16 @@ pub enum StorageFault {
     Database(#[from] sqlx::Error),
 }
 
-/// Reads the installation's identifier from the database `main`.
+/// Reads the installation's identifier.
 const INSTALLATION: &str = "SELECT id FROM installation";
 
 /// The key of the object named after the installation, once `store` is found to
 /// hold it.
-async fn check_installation(store: &dyn Store, main: &PgPool) -> Result<Path, StorageFault> {
-    let recorded = sqlx::query_scalar(INSTALLATION).fetch_optional(main);
+async fn check_installation(store: &dyn Store, database: &PgPool) -> Result<Path, StorageFault> {
+    let recorded = sqlx::query_scalar(INSTALLATION).fetch_optional(database);
     let id = match recorded.await? {
         Some(id) => id,
-        None => name_installation(store, main).await?,
+        None => name_installation(store, database).await?,
     };
     let path = installation_path(id);
     match within(ANSWER_TIMEOUT, store.head(&path)).await {
@@ -756,17 +736,17 @@ async fn check_installation(store: &dyn Store, main: &PgPool) -> Result<Path, St
 
 /// Gives a new installation its identifier: stores the object named after one,
 /// which is written before the row that names it, as every object is, and
-/// records it in the database `main`. Where another instance was first, its
-/// identifier is the installation's.
-async fn name_installation(store: &dyn Store, main: &PgPool) -> Result<Uuid, StorageFault> {
+/// records it in the database. Where another instance was first, its identifier
+/// is the installation's.
+async fn name_installation(store: &dyn Store, database: &PgPool) -> Result<Uuid, StorageFault> {
     let own = Uuid::now_v7();
     let path = installation_path(own);
     within(ANSWER_TIMEOUT, store.put(&path, PutPayload::new())).await?;
     sqlx::query("INSERT INTO installation (id) VALUES ($1) ON CONFLICT DO NOTHING")
         .bind(own)
-        .execute(main)
+        .execute(database)
         .await?;
-    let first = sqlx::query_scalar(INSTALLATION).fetch_one(main).await?;
+    let first = sqlx::query_scalar(INSTALLATION).fetch_one(database).await?;
     if first != own {
         within(ANSWER_TIMEOUT, store.delete(&path)).await?;
     }
@@ -783,7 +763,7 @@ async fn within<T>(
         .await
         .unwrap_or_else(|silent| {
             Err(object_store::Error::Generic {
-                store: "S3",
+                store: "object store",
                 source: silent.into(),
             })
         })

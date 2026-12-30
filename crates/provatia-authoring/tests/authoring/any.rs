@@ -93,8 +93,9 @@ fn any_one_answer() -> impl Strategy<Value = (Option<Points>, Answers)> {
     let scored = (any_points(), any_points(), any_points());
     (parts, scored).prop_map(|((options, right, own), (points, other, cost))| {
         let right = options[right.index(options.len())].id.clone();
+        let (most, least) = (points.max(other), points.min(other));
         let options = options.into_iter().map(|option| ScoredOption {
-            points: own.then(|| if option.id == right { points } else { other }),
+            points: own.then(|| if option.id == right { most } else { least }),
             option,
         });
         let answers = OneAnswer {

@@ -384,8 +384,10 @@ pub(crate) struct Followed {
     )]
     #[schema(required = false, nullable = false)]
     pub(crate) ends_at: Option<OffsetDateTime>,
-    /// The test parts that open and close by the clock, in order; none where
-    /// the time of the test begins with its attempt.
+    /// The test parts that open and close by the clock, in order, of those
+    /// that an attempt of the entry is presented, and all of the test where
+    /// the kernel does not describe it within 1 second; none where the time of
+    /// the test begins with its attempt.
     pub(crate) part_schedule: Vec<CandidatePart>,
     /// How many attempts the entry has made, an open one included.
     #[schema(minimum = 0)]
@@ -402,9 +404,10 @@ pub(crate) struct Followed {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     pub(crate) solutions_shown: Option<SolutionsShown>,
-    /// The seconds an attempt may take, without breaks and with the
-    /// candidate's additional time; absent where nothing limits it, or the
-    /// kernel does not describe the test within 1 second.
+    /// The seconds an attempt may take in the test parts it is presented,
+    /// without breaks and with the candidate's additional time; absent where
+    /// nothing limits it, or the kernel does not describe the test within 1
+    /// second.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     pub(crate) maximum_seconds: Option<u64>,
@@ -414,7 +417,7 @@ pub(crate) struct Followed {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     pub(crate) questions: Option<u32>,
-    /// What the time and the questions are told from.
+    /// What the time, the test parts, and the questions are told from.
     #[serde(skip)]
     #[schema(ignore)]
     test_of_entry: TestOfEntry,
@@ -791,7 +794,7 @@ pub(crate) async fn start(
     secret: &str,
     attempt: StartedAttempt<'_>,
 ) -> Result<Option<Started>, sqlx::Error> {
-    let Some(token) = entry_tokens::load(transaction, secret).await? else {
+    let Some(token) = entry_tokens::load_holding(transaction, secret).await? else {
         return Ok(None);
     };
     if token.standing != Standing::Admitted {
@@ -912,11 +915,13 @@ pub(crate) async fn end_admission(
     Ok(ended)
 }
 
-/// The state of `entry`, with no open attempt, once it waits or is admitted
-/// no longer: `completed` when it has made an attempt, and `unattempted`
-/// otherwise.
+/// The state of `entry` once it waits no longer, or is admitted no longer to
+/// start an attempt: `admitted` with an open attempt, `completed` when it has
+/// made one, and `unattempted` otherwise.
 const fn state_without(entry: &Entry, unattempted: EntryState) -> EntryState {
-    if entry.attempts > 0 {
+    if entry.open_attempt {
+        EntryState::Admitted
+    } else if entry.attempts > 0 {
         EntryState::Completed
     } else {
         unattempted
@@ -947,14 +952,7 @@ pub(crate) async fn refuse(
 ) -> Result<Vec<(EntryId, EntryState)>, sqlx::Error> {
     let mut changes: Vec<_> = entries
         .iter()
-        .map(|entry| {
-            let state = if entry.open_attempt {
-                EntryState::Admitted
-            } else {
-                state_without(entry, EntryState::Refused)
-            };
-            (entry.id, state)
-        })
+        .map(|entry| (entry.id, state_without(entry, EntryState::Refused)))
         .collect();
     let from = [EntryState::Waiting];
     let refused = leave_waiting(transaction, &changes, &from, Standing::Refused).await?;
@@ -980,22 +978,19 @@ pub(crate) async fn end_entry_tokens(
     Ok(())
 }
 
-/// Ends each entry token of `entry`, which has no open attempt, for those who
-/// entered with the access code it had, and returns the state that leaves the
-/// entry in, when it was waiting or admitted.
+/// Ends each entry token of `entry` for those who entered with the access
+/// code it had, but the one that holds its open attempt, and returns the state
+/// that leaves the entry in, when it was waiting, or admitted with no attempt
+/// open.
 pub(crate) async fn replace_entry_tokens(
     transaction: &mut PgConnection,
     entry: &Entry,
 ) -> Result<Option<EntryState>, sqlx::Error> {
-    for standing in [Standing::Waiting, Standing::Admitted, Standing::Reading] {
-        let replaced = Standing::Replaced;
-        entry_tokens::update_standing(transaction, &[entry.id], standing, replaced).await?;
-    }
-    let left = [(entry.id, state_without(entry, EntryState::Absent))];
+    entry_tokens::replace(transaction, entry.id, entry.open_attempt).await?;
+    let state = state_without(entry, EntryState::Absent);
     let from = [EntryState::Waiting, EntryState::Admitted];
-    let moved = entries::update_state(transaction, &left, &from).await?;
-    let [(id, state)] = left;
-    Ok(moved.contains(&id).then_some(state))
+    let moved = entries::update_state(transaction, &[(entry.id, state)], &from).await?;
+    Ok((state != entry.state && moved.contains(&entry.id)).then_some(state))
 }
 
 /// Completes each waiting entry of `examination` whose attempt is open, as

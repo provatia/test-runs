@@ -89,8 +89,9 @@ impl Published {
     }
 
     /// An examination that is open for 4 hours, with an entry in each of
-    /// `rooms`, conducted by an administrator. The rooms of `hours` have their
-    /// own, from the first to the second, in hours from now.
+    /// `rooms`, conducted by an administrator. It names the rooms of `hours`,
+    /// which have their own, from the first to the second, in hours from now,
+    /// and "Lab 4", which has none.
     pub(crate) async fn in_rooms(rooms: &[&str], hours: &[(&str, i64, i64)]) -> Self {
         let files = timed_package(1..=1, 3_000);
         let published = Self::by_administrator((&files, rooms.len()), &open_window()).await;
@@ -102,15 +103,13 @@ impl Published {
                 .await
                 .expect("the room");
         }
-        let hours: Vec<Value> = hours
-            .iter()
-            .map(|&(room, from, to)| {
-                let [opens_at, closes_at] =
-                    [from, to].map(|after| from_now(time::Duration::hours(after)));
-                json!({ "room": room, "opens_at": opens_at, "closes_at": closes_at })
-            })
-            .collect();
-        let given = published.change(&json!({ "room_hours": hours })).await;
+        let mut named = vec![json!({ "name": "Lab 4" })];
+        named.extend(hours.iter().map(|&(room, from, to)| {
+            let [opens_at, closes_at] =
+                [from, to].map(|after| from_now(time::Duration::hours(after)));
+            json!({ "name": room, "opens_at": opens_at, "closes_at": closes_at })
+        }));
+        let given = published.change(&json!({ "rooms": named })).await;
         assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
         published
     }
@@ -190,6 +189,14 @@ impl Published {
     /// The entry token of the access code of `entry`, entered.
     pub(crate) async fn enter(&self, entry: EntryId) -> String {
         self.entered(entry).await.1
+    }
+
+    /// Replaces the access code of `entry`, and returns the new one.
+    pub(crate) async fn replace_code(&self, entry: EntryId) -> String {
+        let answer = self.act(&format!("entries/{entry}/access-code")).await;
+        let replaced = answer.json_with(StatusCode::OK);
+        let code = replaced["access_code"].as_str();
+        code.expect("the new access code").to_owned()
     }
 
     /// The answer to the close of the examination.

@@ -1,9 +1,9 @@
 //! Leases on the work that one kernel instance of an installation does at a
 //! time for every instance: reading the gauges of the operational metrics,
 //! removing the objects no row names, and deleting what has expired.
-//! A lease is a row of the table `leases` of `main`, held until a moment of
-//! the clock of `main`, as a claim on a queued row is (`crate::queue`);
-//! another instance takes it once it has ended, as when its holder stopped.
+//! A lease is a row of the table `leases`, held until a moment of the
+//! database's clock, as a claim on a queued row is (`crate::queue`); another
+//! instance takes it once it has ended, as when its holder stopped.
 //! Work done at an interval records when its last run ended, so that the
 //! installation runs it once an interval whatever its number of instances.
 
@@ -26,7 +26,7 @@ const LEASE: Duration = Duration::from_secs(15);
 
 /// How long after it took or extended a lease its holder extends it while a
 /// run of the work lasts: a third of [`LEASE`], so that the lease ends only
-/// when `main` answers nothing for 10 s. Chosen, not measured.
+/// when the database answers nothing for 10 s. Chosen, not measured.
 const EXTENSION_INTERVAL: Duration = Duration::from_secs(5);
 
 /// How long an instance waits to take the lease for a run again after a
@@ -58,27 +58,27 @@ impl LeasedWork {
     }
 }
 
-/// Does `run`, the work `work` of the installation whose tenant directory is
-/// on `main`, once `interval` has passed since its last run ended, in
-/// whichever instance, for as long as this is polled. A run goes on while
-/// `main` does not answer, and is dropped where it stands once another
-/// instance holds the lease on the work, so each of its steps must be whole by
-/// itself, and harmless when two instances take it at once.
+/// Does `run`, the work `work` of the installation of `database`, once
+/// `interval` has passed since its last run ended, in whichever instance, for
+/// as long as this is polled. A run goes on while the database does not
+/// answer, and is dropped where it stands once another instance holds the lease
+/// on the work, so each of its steps must be whole by itself, and harmless when
+/// two instances take it at once.
 pub async fn run_every<R: Future<Output = ()> + Send>(
     work: LeasedWork,
-    main: &Database,
+    database: &Database,
     interval: Duration,
     run: impl Fn() -> R,
 ) -> ! {
     let lease = InstallationLease::new(work);
     loop {
-        lease.next_run(main, interval).await;
+        lease.next_run(database, interval).await;
         tokio::select! {
             // A panic, which printed why, ends the run and not those after it.
             _ = AssertUnwindSafe(run()).catch_unwind() => {}
-            () = lease.lost(main) => {}
+            () = lease.lost(database) => {}
         }
-        lease.end_run(main).await;
+        lease.end_run(database).await;
     }
 }
 
@@ -101,18 +101,17 @@ impl InstallationLease {
     }
 
     /// Takes the lease for 15 s, `LEASE`, from now, or extends it when this
-    /// instance holds it, on `main`, the database of the tenant directory;
-    /// whether it holds the lease, which it does not while another holder's
-    /// lease has not ended.
+    /// instance holds it; whether it holds the lease, which it does not while
+    /// another holder's lease has not ended.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
-    pub async fn hold(&self, main: &Database) -> Result<bool, sqlx::Error> {
-        Ok(self.begin(main, Duration::ZERO).await?.is_none())
+    pub async fn hold(&self, database: &Database) -> Result<bool, sqlx::Error> {
+        Ok(self.begin(database, Duration::ZERO).await?.is_none())
     }
 
-    /// Takes the lease for a run of its work, on `main`, unless a run ended
+    /// Takes the lease for a run of its work, unless a run ended
     /// less than `interval` ago or another holder's lease has not ended;
     /// `None` when it took the lease, and otherwise how long until the
     /// next run may begin.
@@ -122,10 +121,10 @@ impl InstallationLease {
     /// Returns the database's error.
     pub async fn begin(
         &self,
-        main: &Database,
+        database: &Database,
         interval: Duration,
     ) -> Result<Option<Duration>, sqlx::Error> {
-        let mut transaction = directory_transaction(main).await?;
+        let mut transaction = directory_transaction(database).await?;
         let taken = sqlx::query(
             "INSERT INTO leases (name, holder, held_until) VALUES ($1, $2, now() + $3)
              ON CONFLICT (name) DO UPDATE SET holder = excluded.holder, held_until = excluded.held_until
@@ -156,15 +155,15 @@ impl InstallationLease {
         Ok(wait)
     }
 
-    /// Records on `main` that the run of its work this instance holds the
-    /// lease for has ended, now, and lets go of the lease; nothing when
-    /// another instance holds it since.
+    /// Records that the run of its work this instance holds the lease for has
+    /// ended, now, and lets go of the lease; nothing when another instance
+    /// holds it since.
     ///
     /// # Errors
     ///
     /// Returns the database's error.
-    pub async fn end(&self, main: &Database) -> Result<(), sqlx::Error> {
-        let mut transaction = directory_transaction(main).await?;
+    pub async fn end(&self, database: &Database) -> Result<(), sqlx::Error> {
+        let mut transaction = directory_transaction(database).await?;
         sqlx::query(
             "UPDATE leases SET ran_at = now(), held_until = now() WHERE name = $1 AND holder = $2",
         )
@@ -180,9 +179,9 @@ impl InstallationLease {
     /// work, which begins once `interval` has passed since the last one
     /// ended, in whichever instance. A failure to take the lease is logged,
     /// and it is sought again after [`RETRY_INTERVAL`].
-    async fn next_run(&self, main: &Database, interval: Duration) {
+    async fn next_run(&self, database: &Database, interval: Duration) {
         loop {
-            let wait = match unless_server_gone(self.begin(main, interval)).await {
+            let wait = match unless_server_gone(self.begin(database, interval)).await {
                 Ok(None) => return,
                 Ok(Some(wait)) => wait,
                 Err(error) => {
@@ -194,13 +193,13 @@ impl InstallationLease {
         }
     }
 
-    /// Extends the lease, which this instance holds on `main`, every
-    /// [`EXTENSION_INTERVAL`], and returns once another instance holds it. A failure to
-    /// extend it is logged.
-    async fn lost(&self, main: &Database) {
+    /// Extends the lease, which this instance holds, every
+    /// [`EXTENSION_INTERVAL`], and returns once another instance holds it. A
+    /// failure to extend it is logged.
+    async fn lost(&self, database: &Database) {
         loop {
             tokio::time::sleep(EXTENSION_INTERVAL).await;
-            match unless_server_gone(self.hold(main)).await {
+            match unless_server_gone(self.hold(database)).await {
                 Ok(true) => {}
                 Ok(false) => return,
                 Err(error) => self.log_failure("the lease on work was not extended", &error),
@@ -210,8 +209,8 @@ impl InstallationLease {
 
     /// Ends the run [`InstallationLease::next_run`] began, as
     /// [`InstallationLease::end`] does, and logs a failure to.
-    async fn end_run(&self, main: &Database) {
-        if let Err(error) = unless_server_gone(self.end(main)).await {
+    async fn end_run(&self, database: &Database) {
+        if let Err(error) = unless_server_gone(self.end(database)).await {
             self.log_failure("the end of a run of leased work was not recorded", &error);
         }
     }

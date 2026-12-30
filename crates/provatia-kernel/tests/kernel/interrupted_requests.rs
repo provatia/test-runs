@@ -4,7 +4,7 @@
 //! as one that was never interrupted.
 
 use proptest::test_runner::TestCaseError;
-use provatia_kernel::configuration::{self, DatabaseName};
+use provatia_kernel::configuration;
 use provatia_service_testing::{Cut, CuttingProxy, LocalServer, wait_for_locks};
 use reqwest::{Method, StatusCode};
 use serde_json::json;
@@ -32,7 +32,7 @@ struct Interrupted {
 impl Interrupted {
     async fn new() -> Self {
         let installation = Installation::new().await;
-        let direct = installation.database(&DatabaseName::main()).url();
+        let direct = installation.database().url();
         let (proxy, url) = CuttingProxy::before(direct, TENANT_TRANSACTION).await;
         let kernel = installation
             .serve_with(&[(configuration::DATABASE_URL, &url)])
@@ -149,7 +149,7 @@ async fn an_uploaded_file_is_kept_when_the_answer_to_its_commit_is_lost() {
     let (_, delivery) = client.deliver(&upload_package(None)).await;
     let attempt = CandidateAttempt::start_through(client, &delivery, CANDIDATE).await;
     attempt.view().await;
-    let database = interrupted.installation.pool(&DatabaseName::main());
+    let database = interrupted.installation.pool();
     let (save, named) = (("upload-1", 0), ("mars.txt", "text/plain"));
     let upload = attempt
         .begin_upload(&database, "I1", save, named, b"Mars is ")
@@ -253,7 +253,7 @@ async fn an_attempt_whose_kernel_is_killed_as_it_ends_is_ended_whole_by_another(
     assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
 
     // The events are the last rows the end writes.
-    let database = installation.pool(&DatabaseName::main());
+    let database = installation.pool();
     let held = lock_table(&database, "events").await;
     let ending = attempt
         .tenant

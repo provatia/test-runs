@@ -4,7 +4,6 @@
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
-use provatia_kernel::configuration::DatabaseName;
 use provatia_kernel::id::TenantId;
 use provatia_service_testing::{output, rows_by_table, wait_for_locks};
 use provatia_test_cat_engine::TestCatEngine;
@@ -374,8 +373,8 @@ async fn an_interrupted_deletion_is_completed_by_the_command_given_again() {
 #[tokio::test]
 async fn a_row_committed_once_its_table_was_gone_through_is_deleted_too() {
     let installation = Installation::new().await;
-    let id = installation.create_tenant(&DatabaseName::main());
-    let database = installation.pool(&DatabaseName::main());
+    let id = installation.create_tenant();
+    let database = installation.pool();
     let mut request = database.begin().await.expect("the transaction opens");
     sqlx::query(
         "INSERT INTO topics (tenant_id, topic_id, topic, key) VALUES ($1, $1, 'Mars', 'mars')",
@@ -408,7 +407,7 @@ async fn a_row_committed_once_its_table_was_gone_through_is_deleted_too() {
 async fn an_object_written_for_a_deleted_tenant_is_collected_and_an_unknown_tenants_is_not() {
     for backend in BACKENDS {
         let installation = Installation::on_backend(backend).await;
-        let id = installation.create_tenant(&DatabaseName::main());
+        let id = installation.create_tenant();
         deleted(&installation, &id, &[]);
         let unknown = TenantId::generate();
         let kept = format!("tenants/{unknown}/uploads/{}", uuid::Uuid::now_v7());

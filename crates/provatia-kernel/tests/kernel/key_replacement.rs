@@ -6,8 +6,7 @@ use std::process::{Child, Stdio};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use provatia_kernel::configuration::{
-    ALLOW_INSECURE_CAT_ENGINES, CAT_CREDENTIAL_KEY, DatabaseName, LISTEN_ADDRESS,
-    SECOND_CAT_CREDENTIAL_KEY,
+    ALLOW_INSECURE_CAT_ENGINES, CAT_CREDENTIAL_KEY, LISTEN_ADDRESS, SECOND_CAT_CREDENTIAL_KEY,
 };
 use provatia_service::sealing::{KEY_BYTES, SealingKey};
 use provatia_service_testing::output;
@@ -22,7 +21,7 @@ use crate::support::adaptive::{
     scopes,
 };
 use crate::support::{
-    CANDIDATE, CandidateAttempt, Installation, KernelProcess, TenantClient, eu2, intervene, poll,
+    CANDIDATE, CandidateAttempt, Installation, KernelProcess, TenantClient, intervene, poll,
 };
 
 /// The bytes of the key that is replaced, and of the one that takes its
@@ -152,45 +151,32 @@ async fn sealed_credentials(connection: &mut PgConnection) -> Vec<u8> {
 #[tokio::test]
 async fn an_adaptive_attempt_goes_on_under_the_key_that_took_the_place_of_another() {
     let engine = TestCatEngine::start().await;
-    let installation = Installation::with_databases(&[DatabaseName::main(), eu2()]).await;
+    let installation = Installation::new().await;
+    let database = installation.pool();
     let old = kernel(&installation, &[OLD, NEW]).await;
+    let credential = installation.credential(&scopes());
+    let through = client(&old, &credential).await;
     let sections = [adaptive_section("S1", engine.url().as_str(), &POOL)];
-    let mut attempts = Vec::new();
-    for database in [DatabaseName::main(), eu2()] {
-        let tenant = installation.create_tenant(&database);
-        let credential = installation.issue_credential(&tenant, &scopes());
-        let through = client(&old, &credential).await;
-        let delivery = adaptive_delivery(&through, &[&engine], &sections).await;
-        let attempt = CandidateAttempt::start_through(&through, &delivery, CANDIDATE).await;
-        assert_eq!(presented(&attempt, None).await["position"], "Q1");
-        let (id, token) = (attempt.id.clone(), attempt.token.clone());
-        let pool = installation.pool(&database);
-        let mut connection = pool.acquire().await.expect("a connection");
-        let sealed = sealed_credentials(&mut connection).await;
-        queue_end_section(&mut connection, &sealed).await;
-        drop(connection);
-        attempts.push((pool, credential, (delivery, id, token)));
-    }
+    let delivery = adaptive_delivery(&through, &[&engine], &sections).await;
+    let attempt = CandidateAttempt::start_through(&through, &delivery, CANDIDATE).await;
+    assert_eq!(presented(&attempt, None).await["position"], "Q1");
+    let mut connection = database.acquire().await.expect("a connection");
+    let sealed = sealed_credentials(&mut connection).await;
+    queue_end_section(&mut connection, &sealed).await;
+    drop(connection);
 
-    assert_eq!(printed(replace_key(&installation)), sealed_again(4));
+    assert_eq!(printed(replace_key(&installation)), sealed_again(2));
     drop(old);
 
-    let new = kernel(&installation, &[NEW]).await;
-    for (database, credential, (delivery, id, token)) in attempts {
-        for table in TABLES {
-            assert_eq!(count_under(&database, table, OLD).await, 0, "{table}");
-            assert_eq!(count_under(&database, table, NEW).await, 1, "{table}");
-        }
-        let through = client(&new, &credential).await;
-        let attempt = CandidateAttempt {
-            tenant: &through,
-            delivery,
-            id,
-            token,
-        };
-        answer_and_move(&attempt, "Q1").await;
-        assert_eq!(presented(&attempt, Some("Q1")).await["position"], "Q2");
+    for table in TABLES {
+        assert_eq!(count_under(&database, table, OLD).await, 0, "{table}");
+        assert_eq!(count_under(&database, table, NEW).await, 1, "{table}");
     }
+    let new = kernel(&installation, &[NEW]).await;
+    let through = client(&new, &credential).await;
+    let attempt = attempt.through(&through);
+    answer_and_move(&attempt, "Q1").await;
+    assert_eq!(presented(&attempt, Some("Q1")).await["position"], "Q2");
 }
 
 /// An installation with two deliveries of an adaptive test on `engine`, whose
@@ -203,7 +189,7 @@ async fn sealed_under_the_old_key(engine: &TestCatEngine) -> (Installation, PgPo
     for _ in 0..2 {
         adaptive_delivery(&through, &[engine], &sections).await;
     }
-    let database = installation.pool(&DatabaseName::main());
+    let database = installation.pool();
     (installation, database)
 }
 
@@ -255,7 +241,7 @@ async fn a_replacement_seals_the_call_of_a_transaction_that_read_the_old_credent
 async fn a_call_queued_by_a_worker_that_read_the_old_credentials_is_sealed_under_the_new_key() {
     let engine = TestCatEngine::start().await;
     let installation = Installation::new().await;
-    let database = installation.pool(&DatabaseName::main());
+    let database = installation.pool();
     let credential = installation.credential(&scopes());
     let sections = [adaptive_section("S1", engine.url().as_str(), &POOL)];
     let old = kernel(&installation, &[OLD]).await;
@@ -345,7 +331,7 @@ async fn a_kernel_without_a_key_is_refused_while_a_section_on_an_engine_has_not_
 
     let closed = through.close_delivery(&delivery, None).await;
     assert_eq!(closed.status, StatusCode::OK, "{}", closed.text());
-    calls_ended(&installation.pool(&DatabaseName::main())).await;
+    calls_ended(&installation.pool()).await;
     assert_eq!(engine.received_for(Operation::EndSection).len(), 1);
     drop(sealing);
     kernel(&installation, &[]).await;
@@ -390,7 +376,7 @@ async fn a_deleted_delivery_needs_the_key_until_its_section_has_ended_but_no_cre
     let engine = TestCatEngine::start().await;
     let (installation, sealing, through, delivery) =
         with_an_engine_that_ends_no_section(&engine).await;
-    let database = installation.pool(&DatabaseName::main());
+    let database = installation.pool();
     let mut held = database.begin().await.expect("a transaction");
     sqlx::query("SELECT FROM delivery_cat_engines FOR UPDATE")
         .execute(&mut *held)
@@ -451,7 +437,7 @@ fn recorded(engines: usize) -> String {
 async fn an_attempt_goes_on_under_another_key_once_its_engine_has_its_credentials_anew() {
     let engine = TestCatEngine::start().await;
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let credential = installation.issue_credential(&tenant, &scopes());
     let old = kernel(&installation, &[OLD]).await;
     let through = client(&old, &credential).await;
@@ -459,7 +445,7 @@ async fn an_attempt_goes_on_under_another_key_once_its_engine_has_its_credential
     let ended = adaptive_delivery(&through, &[&engine], &sections).await;
     let closed = through.close_delivery(&ended, None).await;
     assert_eq!(closed.status, StatusCode::OK, "{}", closed.text());
-    let database = installation.pool(&DatabaseName::main());
+    let database = installation.pool();
     calls_ended(&database).await;
     let delivery = adaptive_delivery(&through, &[&engine], &sections).await;
     let attempt = CandidateAttempt::start_through(&through, &delivery, CANDIDATE).await;
@@ -526,7 +512,7 @@ async fn an_ending_call_sealed_under_a_lost_key_is_given_up_and_logged() {
     let through = client(&new, &credential).await;
     let closed = through.close_delivery(&delivery, None).await;
     assert_eq!(closed.status, StatusCode::OK, "{}", closed.text());
-    let database = installation.pool(&DatabaseName::main());
+    let database = installation.pool();
     // The first failure was 10 minutes ago, as the clock would have it.
     let moved_back = poll(
         async || {

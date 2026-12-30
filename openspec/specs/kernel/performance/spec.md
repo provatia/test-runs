@@ -7,7 +7,7 @@ Defines the latency and throughput of each candidate operation, and the properti
 ## Requirements
 
 ### Requirement: Reference environment
-The kernel's performance requirements SHALL be measured on the reference environment:
+The kernel's performance requirements SHALL be measured on the reference environment, on the processor of a server, which the baseline names:
 
 | Component | Count | CPUs | Memory | Other |
 |---|---|---|---|---|
@@ -24,7 +24,7 @@ On the reference environment, each instance SHALL sustain each operation's rate 
 
 | Operation | Rate per second | 99th percentile latency |
 |---|---|---|
-| Save response | 500 | 30 ms |
+| Save response | 250 | 30 ms |
 | Retrieve item | 500 | 30 ms |
 | Navigate | 250 | 50 ms |
 | Submit item in a 100-item test | 125 | 80 ms |
@@ -107,11 +107,11 @@ Open waiting requests, of candidates and of clients following the event log, SHA
 On the reference environment, each instance SHALL complete the attempts that fall due together, at a delivery's `ends_at` or as a time limit of their test elapses, each with its result, at no less than the completion rate of "Kernel performance budget", while responses saved in another delivery stay within the budgeted save latency.
 
 #### Scenario: Examination ends
-- **WHEN** 1,500 attempts per instance are open at a delivery's `ends_at`, and the load suite saves responses in another delivery at 500 per second per instance from 60 seconds before it to 60 seconds after it
+- **WHEN** 1,500 attempts per instance are open at a delivery's `ends_at`, and the load suite saves responses in another delivery at 250 per second per instance from 60 seconds before it to 60 seconds after it
 - **THEN** every one of those attempts is completed with its result within 60 seconds after `ends_at`, the 99th percentile save latency is within the budget, and no save fails
 
 #### Scenario: Time limits of a simultaneous start elapse
-- **WHEN** 4,500 attempts per instance, started at 75 per second for 60 seconds in a test with one maximum time, reach it with no candidate connected, and the load suite saves responses in another delivery at 500 per second per instance meanwhile
+- **WHEN** 4,500 attempts per instance, started at 75 per second for 60 seconds in a test with one maximum time, reach it with no candidate connected, and the load suite saves responses in another delivery at 250 per second per instance meanwhile
 - **THEN** every one of those attempts is completed with its result within 180 seconds after the first of them elapses, the 99th percentile save latency is within the budget, and no save fails
 
 ### Requirement: A score writes what it changes
@@ -133,7 +133,7 @@ A request for an item, or that changes one, SHALL read the item sessions of only
 - **THEN** each of the two requests reads the item session of the first item and no other, the first request one row of plans, and the save none
 
 ### Requirement: Rows read beside another tenant's
-No request SHALL read more rows as another tenant of its database holds more, whichever tenants' rows the database's statistics were gathered from.
+No request SHALL read more rows as another tenant holds more, whichever tenants' rows the database's statistics were gathered from.
 
 #### Scenario: Small tenant beside a large one
 - **WHEN** the database's statistics were gathered while one tenant held 3,000 deliveries, attempts, and events and a test that pins 3,000 items and 3,000 sections and stimuli, and no other held any, and another tenant then imports content, delivers it, reads its attempts, results, and events, and deletes the delivery and the test

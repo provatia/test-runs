@@ -37,8 +37,8 @@ impl Service for Instance {
 
     /// The database alone: the kernel is not asked whether it answers, so
     /// that an instance whose kernel does not still serves what needs none.
-    fn pools(&self) -> Vec<(String, PgPool)> {
-        vec![("main".to_owned(), self.state.pool().clone())]
+    fn pool(&self) -> PgPool {
+        self.state.pool().clone()
     }
 
     /// Stops the wait of every waiting request, which answers with the state

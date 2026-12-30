@@ -64,7 +64,7 @@ What each term of Provatia means, in the order a reader meets them. A term is wr
 | demand | One thing a testing programme, or a practice test of it, asks of what delivers it, in a sentence that a run shows to hold or not | — |
 | practice demand | A demand of practice tests that no owner of a testing programme publishes, such as taking a test without an invigilator, an explanation of each question after the attempt, or a rank among candidates; in Indonesian, tuntutan latihan | — |
 | format sheet | The parts, question counts, time limits, and scoring of one edition of a testing programme, each value citing its owner's document | — |
-| journey sheet | The screens of a testing programme in the order a candidate meets them, and what the candidate can do on each, each statement citing its owner's document; in Indonesian, lembar perjalanan | experience sheet |
+| journey sheet | What a candidate must know of the day of a testing programme, its screens in the order they meet them, and what they can do on each, each statement citing its owner's document; in Indonesian, lembar perjalanan | experience sheet |
 | reference simulation | A QTI content package that a command writes from a format sheet, with the structure, time limits, and scoring of its testing programme and nothing of its owner's material | reference exam |
 | test template | The test of a testing programme without its questions, written from the format sheet for the parts one candidate takes, which an author fills with their own questions | — |
 

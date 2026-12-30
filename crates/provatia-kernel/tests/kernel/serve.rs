@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
 
-use provatia_kernel::configuration::{self, DatabaseName};
+use provatia_kernel::configuration;
 use provatia_service::{SHUTDOWN, TERMINATION_PERIOD};
 use provatia_service_testing::{StatementLog, stops_while_it_starts};
 use reqwest::{Method, StatusCode};
@@ -35,7 +35,7 @@ async fn a_save_in_progress_at_a_termination_is_recorded_and_acknowledged() {
     let (_, delivery) = client.deliver_planets().await;
     let attempt = CandidateAttempt::start_through(&client, &delivery, CANDIDATE).await;
     attempt.view().await;
-    let pool = installation.pool(&DatabaseName::main());
+    let pool = installation.pool();
     let mut holder = lock_table(&pool, "attempts").await;
     let holder_pid = server_process(&mut holder).await;
 
@@ -85,7 +85,7 @@ async fn a_save_in_progress_at_a_termination_is_recorded_and_acknowledged() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_waiting_request_returns_the_state_at_a_termination_and_the_process_exits() {
     let installation = Installation::new().await;
-    let main = installation.database(&DatabaseName::main());
+    let main = installation.database();
     let log = StatementLog::start(main).await;
     let mut kernel = installation.spawn(&[]).await;
     let client = TenantClient::new(&kernel.url, installation.credential(&SCOPES)).await;

@@ -10,7 +10,6 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use provatia_kernel::configuration::DatabaseName;
 use provatia_service_testing::{http_client, output_within};
 use reqwest::{StatusCode, Url};
 use serde_json::{Value, json};
@@ -497,7 +496,7 @@ async fn instances_replaced_by_a_successor_under_load_serve_every_attempt_unchan
     let extended: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM attempts WHERE test_session ? 'addedBySuccessor' AND added_by_successor",
     )
-    .fetch_one(&installation.pool(&DatabaseName::main()))
+    .fetch_one(&installation.pool())
     .await
     .expect("the attempts are read");
     assert_eq!(

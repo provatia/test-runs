@@ -1,7 +1,8 @@
 /**
  * The item bank: a search first, then the questions, the passages, the
- * question sets, and the tests; writing a question and assembling a test; and,
- * seldom used, the import of a package and the export of some items together.
+ * question sets, and the tests; writing or pasting questions and assembling a
+ * test; and, seldom used, the import of a package and the export of some items
+ * together.
  */
 import type { ContentKind, ListedContent } from "@provatia/platform-client";
 import { type ReactNode, useCallback, useState } from "react";
@@ -196,9 +197,6 @@ export function ItemBank(): ReactNode {
         isNew ? null : (
           <>
             <Popover look="text" label={strings.more}>
-              <ActionLink to="/item-bank/questions/paste" variant="text">
-                {words.pasteQuestions}
-              </ActionLink>
               <ActionLink to="/item-bank/passages/new" variant="text">
                 {words.newPassage}
               </ActionLink>
@@ -217,6 +215,9 @@ export function ItemBank(): ReactNode {
               ) : null}
             </Popover>
             <ActionLink to="/item-bank/new-test">{words.newTest}</ActionLink>
+            <ActionLink to="/item-bank/questions/paste">
+              {words.pasteQuestions}
+            </ActionLink>
             <ActionLink to="/item-bank/questions/new" variant="primary">
               {words.newQuestion}
             </ActionLink>

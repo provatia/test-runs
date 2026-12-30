@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use provatia_kernel::configuration::{self, DatabaseName};
+use provatia_kernel::configuration;
 use provatia_service_testing::{
     FreezingProxy, LocalServer, end_waiting_connections, wait_for_locks,
 };
@@ -35,7 +35,7 @@ struct ThroughProxy {
 impl ThroughProxy {
     async fn new() -> Self {
         let installation = Installation::new().await;
-        let direct = installation.database(&DatabaseName::main()).url();
+        let direct = installation.database().url();
         let (proxy, url) = FreezingProxy::before(direct).await;
         let kernel = installation
             .serve_with(&[
@@ -46,7 +46,7 @@ impl ThroughProxy {
         Self {
             client: TenantClient::new(kernel.url(), installation.credential(&SCOPES)).await,
             proxy,
-            database: installation.pool(&DatabaseName::main()),
+            database: installation.pool(),
             _kernel: kernel,
             _installation: installation,
         }

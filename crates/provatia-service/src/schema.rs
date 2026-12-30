@@ -1,7 +1,10 @@
 //! The migrations of a release: applied to a database, and the check that
 //! the release may serve one: that it holds every migration the release
-//! embeds, as the release embeds it. A later migration does not keep a
-//! release from serving.
+//! embeds, as the release embeds it, and of later migrations only those that
+//! declare the release compatible, by the row each inserts into
+//! `schema_compatibility`. A release whose migrations only add declares the
+//! release before it compatible, which goes on beside it during an upgrade,
+//! and again when the upgrade fails.
 
 use sqlx::PgPool;
 use sqlx::migrate::{MigrateError, Migrator};
@@ -100,12 +103,14 @@ async fn applied(pool: &PgPool) -> Result<Vec<(i64, Vec<u8>)>, sqlx::Error> {
 }
 
 /// Checks that the database of `pool` holds every migration of `migrator`,
-/// which `migrate`, the command a refusal names, applies.
+/// which `migrate`, the command a refusal names, applies, and no later one
+/// that this release may not serve.
 ///
 /// # Errors
 ///
 /// Returns why the record of the migrations applied cannot be read, or the
-/// first migration the database lacks or holds as it stood before an edit.
+/// first migration the database lacks or holds as it stood before an edit, or
+/// the first later one that does not declare this release compatible.
 pub async fn check(
     pool: &PgPool,
     migrator: &Migrator,
@@ -122,7 +127,22 @@ pub async fn check(
             Some(_) => {}
         }
     }
-    Ok(())
+    let last = migrator.iter().map(|migration| migration.version).max();
+    let incompatible: Option<i64> = sqlx::query_scalar(
+        "SELECT min(applied.version) FROM _sqlx_migrations AS applied
+         LEFT JOIN schema_compatibility AS declared USING (version)
+         WHERE applied.success AND applied.version > $1
+           AND (declared.oldest_compatible_version IS NULL
+                OR declared.oldest_compatible_version > $1)",
+    )
+    .bind(last)
+    .fetch_one(pool)
+    .await
+    .map_err(SchemaError::Read)?;
+    match incompatible {
+        Some(version) => Err(SchemaError::Incompatible { version }),
+        None => Ok(()),
+    }
 }
 
 /// A database this release may not serve, or whose schema cannot be read.
@@ -147,6 +167,15 @@ pub enum SchemaError {
         "the database holds migration {version} as it stood before an edit, so its schema is not the one this release's migrations build"
     )]
     Edited {
+        /// The number of the migration.
+        version: i64,
+    },
+    /// The database holds the migration `version` of a later release, which
+    /// does not declare this one compatible.
+    #[error(
+        "the database holds migration {version} of a later release, which does not declare this one compatible"
+    )]
+    Incompatible {
         /// The number of the migration.
         version: i64,
     },

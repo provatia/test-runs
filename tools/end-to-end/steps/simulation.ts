@@ -224,9 +224,28 @@ export async function through(page: Page, until: Locator): Promise<void> {
 }
 
 /**
- * Goes from the question shown to the next part, past its page before the
- * end, which offers the end of the test first where questions of a linear
- * part are still to come.
+ * Presses `control` every few seconds while a least time holds the candidate
+ * at the screen that shows `held`, until they are past it.
+ */
+export async function waitOut(held: Locator, control: Locator): Promise<void> {
+  await expect(held).toBeVisible();
+  await expect(async () => {
+    if (await held.isVisible()) {
+      await control.click();
+    }
+    await expect(held).toBeHidden({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000, intervals: [5_000] });
+}
+
+/** The page before the end of a part or of the test. */
+function check(page: Page): Locator {
+  return page.locator('provatia-answer-check [part="check"]');
+}
+
+/**
+ * Goes from the question shown to the next part once its least time has
+ * passed, past its page before the end, which offers the end of the test
+ * first where questions of a linear part are still to come.
  */
 export async function endPart(page: Page): Promise<void> {
   await checkAnswers(page);
@@ -236,7 +255,7 @@ export async function endPart(page: Page): Promise<void> {
   if (await turns.isVisible()) {
     await turns.click();
   }
-  await ends.click();
+  await waitOut(check(page), ends);
 }
 
 /**
@@ -251,11 +270,11 @@ export function endControl(page: Page) {
 
 /**
  * Goes from the question shown past its page before the end, ending the
- * part, or the test where no part follows.
+ * part, or the test where no part follows, once its least time has passed.
  */
 export async function endPartOrTest(page: Page): Promise<void> {
   await checkAnswers(page);
-  await endControl(page).click();
+  await waitOut(check(page), endControl(page));
 }
 
 /** The control that opens the list of questions. */
@@ -275,23 +294,25 @@ function named(number: QuestionNumber): string {
 
 /** The question shown, while it is question `number`. */
 export function question(page: Page, number: QuestionNumber): Locator {
-  return page.getByRole("region", {
-    name: new RegExp(`^${named(number)}( of \\d+)?$`),
+  return page.locator('provatia-player [part="item"]').filter({
+    has: page.locator("#item-label", {
+      hasText: new RegExp(`^\\s*${named(number)}( of \\d+)?\\s*$`),
+    }),
   });
 }
 
 /**
- * Expects the question shown to be question `number` of `count`, as the name
- * of its region says in every test part.
+ * Expects the question shown to be question `number` of `count`, as the first
+ * words of its region say in every test part.
  */
 export async function expectPlace(
   page: Page,
   number: QuestionNumber,
   count: number,
 ): Promise<void> {
-  await expect(
-    page.locator('provatia-player [part="item"]'),
-  ).toHaveAccessibleName(`${named(number)} of ${String(count)}`);
+  await expect(page.locator("provatia-player #item-label")).toHaveText(
+    `${named(number)} of ${String(count)}`,
+  );
 }
 
 /** Opens question `number` of `count` from the list of questions. */

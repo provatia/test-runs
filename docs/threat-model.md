@@ -82,9 +82,8 @@ One tenant reads, changes, or learns of another tenant's data, or a credential a
 |---|---|
 | A request names another tenant's resource and is answered differently from one naming no resource | `specs/kernel/access` "Tenant isolation" |
 | A transaction that does not name its tenant reads tenant data | `specs/kernel/access` "Tenant isolation" |
-| The role that reads the tenant directory reads tenant data | `specs/kernel/access` "Tenant isolation" |
+| The role of the work across tenants reads the data of one | `specs/kernel/access` "Tenant isolation" |
 | A worker processing one tenant's deadline reads another tenant's rows | `specs/kernel/access` "Tenant isolation" |
-| A tenant's data is stored on a database other than the one named for it | `specs/kernel/access` "Tenant placement" |
 | A teacher or a learner of a learning platform opens an examination of the organisation, whose tenant the LTI tool holds an API credential of | `specs/kernel/access` "One client that starts attempts" and `specs/lti/registrations` "Scopes of a registration's API credential" |
 | An API credential performs an operation its scopes do not authorise | `specs/kernel/access` "Scopes" |
 | A revoked API credential keeps authenticating | `specs/kernel/access` "Revoked and expired API credentials" |
@@ -94,7 +93,6 @@ One tenant reads, changes, or learns of another tenant's data, or a credential a
 | The use of a tenant tells whoever bills it more than two numbers, the attempts that started in a month and the bytes stored, such as who its candidates are | `specs/kernel/access` "Use of a tenant" |
 | A suspended tenant keeps acting through its API credentials | `specs/kernel/access` "Tenant suspension" |
 | A suspended tenant's candidates keep acting through their candidate session tokens | `specs/kernel/access` "Tenant suspension" |
-| A suspension that failed half-way is shown as done while the tenant's requests are accepted | `specs/kernel/access` "Suspension that fails half-way" |
 | A tenant erasing a candidate erases another tenant's candidate of the same identifier | `specs/kernel/access` "Tenant isolation" |
 | A transaction of the LTI tool that does not name a registration reads a learning platform's data, the subject claims of its learners included | `specs/lti/registrations` "Registration isolation" |
 | A table of the LTI tool lacks the row-level security that shows each registration its rows alone | `specs/lti/registrations` "Registration isolation" |
@@ -487,7 +485,7 @@ A browser keeps the address a QR code opened in its list of visited pages, with 
 
 A marker may recognise a candidate by what a response holds, such as a handwriting or a name the candidate wrote, be it after the last dot of a file's name, which nothing removes from it; the marker then returns the response, and another takes it (`specs/platform/marking` "Returning a response").
 
-An administrator holds every scope, and so reads every result before its release; the audit trail names them for what they change and for the access codes, results, and content they export, and not for what they read. The assessment platform's roles in the database add and read audit records alone, but whoever administers the PostgreSQL server can change or delete one, and nothing shows it.
+An administrator holds every scope, and so reads every result before its release; the audit trail names them for what they change, for the access codes, results, and content they export, and for each question, photo, and code they read, and not for the scores they read. The assessment platform's roles in the database add and read audit records alone, but whoever administers the PostgreSQL server can change or delete one, and nothing shows it.
 
 A photo shown on the invigilation screen, or printed on a slip, is outside the assessment platform once seen: the audit trail says to whom it was returned, and a printed slip is kept as its access code is. Who may admit an entry sees its photo from the day before the examination; an organisation that chooses to hold photos chooses that.
 

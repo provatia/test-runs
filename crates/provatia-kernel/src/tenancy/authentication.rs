@@ -10,7 +10,6 @@ use provatia_service::telemetry::RequestContext;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::Directory;
 use super::credentials::Scopes;
 use super::scope::Scope;
 use super::tenants::TenantState;
@@ -22,15 +21,15 @@ use crate::secret;
 /// The name of the security scheme of API credentials.
 pub(crate) const API_CREDENTIAL_SCHEME: &str = "api_credential";
 
-/// A request authenticated by an API credential: its tenant, the database
-/// that holds the tenant's data, and the credential's scopes and expiry.
+/// A request authenticated by an API credential: its tenant, and the
+/// credential's scopes and expiry.
 #[derive(Debug)]
 pub(crate) struct Credential {
     /// The credential's identifier.
     pub(crate) id: CredentialId,
     /// The tenant the credential belongs to.
     pub(crate) tenant: TenantId,
-    /// The database that holds the tenant's data.
+    /// The database, whose transactions the request begins as the tenant.
     pub(crate) database: Database,
     /// What the credential allows.
     pub(crate) scopes: Vec<Scope>,
@@ -66,7 +65,7 @@ impl Credential {
 
 impl<S> FromRequestParts<S> for Credential
 where
-    Arc<Directory>: FromRef<S>,
+    Database: FromRef<S>,
     S: Send + Sync,
 {
     type Rejection = ApiError;
@@ -74,7 +73,7 @@ where
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
         // Boxed, so that a request that then waits does not keep the room of
         // a large future.
-        let credential = Box::pin(authenticate(parts, &Arc::from_ref(state))).await?;
+        let credential = Box::pin(authenticate(parts, Database::from_ref(state))).await?;
         if let Some(context) = parts.extensions.get::<Arc<RequestContext>>() {
             context.set_actor(credential.id);
         }
@@ -82,8 +81,8 @@ where
     }
 }
 
-/// The API credential whose secret the request carries, looked for in the
-/// database of the tenant that the secret begins with, if it exists, is not
+/// The API credential whose secret the request carries, looked for among
+/// those of the tenant that the secret begins with, if it exists, is not
 /// revoked, and has not expired. The request's observation then names the
 /// tenant.
 ///
@@ -91,7 +90,7 @@ where
 ///
 /// Refuses a request without such a secret as unauthenticated, and one with
 /// it while the tenant is suspended.
-async fn authenticate(parts: &Parts, directory: &Directory) -> Result<Credential, ApiError> {
+async fn authenticate(parts: &Parts, database: Database) -> Result<Credential, ApiError> {
     let unauthenticated = || {
         ApiError::unauthenticated(
             &parts.headers,
@@ -101,10 +100,6 @@ async fn authenticate(parts: &Parts, directory: &Directory) -> Result<Credential
     };
     let (secret, tenant) = provatia_api::bearer_token(&parts.headers)
         .and_then(|secret| Some((secret, secret::credential_tenant(secret)?)))
-        .ok_or_else(unauthenticated)?;
-    let database = directory
-        .database(tenant)
-        .await?
         .ok_or_else(unauthenticated)?;
     let mut transaction = tenant_transaction(&database, tenant).await?;
     let credential: Option<(Uuid, Vec<String>, Option<OffsetDateTime>, TenantState)> = sqlx::query_as(

@@ -46,6 +46,15 @@ export function optionFaults(asked: Asked, place: Place): readonly Fault[] {
         faults.push({ kind: "optionPoints", at: place(`points-${id}`) });
       }
     }
+    const given = (all: Asked["options"]) =>
+      all.map(({ points = "" }) => (isPoints(points) ? pointsOf(points) : 0));
+    const [marking] = marked;
+    if (
+      marking !== undefined &&
+      Math.max(...given(written(options))) > Math.max(...given([marking]))
+    ) {
+      faults.push({ kind: "best", at: at(marking.id) });
+    }
   }
   return [
     ...faults,

@@ -1,17 +1,20 @@
 //! Sealing each stored secret again under the first of two keys, while
-//! instances that read both serve.
+//! instances that read both serve, and going on under a key without one that
+//! is lost.
 
 use provatia_service::key_replacement::{self, BATCH, Pass, Replaced};
 use provatia_service::sealing::{SealingKey, SealingKeys};
+use provatia_service::secret_key;
 use sqlx::{AssertSqlSafe, PgPool};
 use uuid::Uuid;
 
 use crate::admission::start_codes;
 use crate::candidates::photos;
 use crate::database::organization_transaction;
-use crate::examinations::access_codes;
-use crate::id::OrganizationId;
+use crate::examinations::{access_codes, entries};
+use crate::id::{EntryId, OrganizationId};
 use crate::organizations;
+use crate::records::{self, Actor, AuditRecord};
 use crate::safe_exam_browser::quit_passwords;
 use crate::score_reports::keys;
 use crate::staff::totp;
@@ -115,6 +118,44 @@ pub async fn replace(
         Ok(pass)
     })
     .await
+}
+
+/// Records the first of `keys` in the place of one that is lost, and draws anew
+/// each access code that none of `keys` opens, which would admit no one, and
+/// returns how many. Every other secret sealed under the lost key stays
+/// unreadable until it is replaced.
+///
+/// # Errors
+///
+/// Returns the database's error.
+pub async fn replace_lost(pool: &PgPool, keys: &SealingKeys) -> Result<usize, sqlx::Error> {
+    let mut drawn = 0;
+    for organization in organizations::list(pool).await? {
+        let mut after = EntryId::from(Uuid::nil());
+        loop {
+            let mut transaction = organization_transaction(pool, organization.id).await?;
+            let unopened = entries::list_unopened(&mut transaction, keys, after, BATCH).await?;
+            let Some(last) = unopened.last() else {
+                break;
+            };
+            after = *last;
+            let codes: Vec<_> = (unopened.iter())
+                .map(|entry| access_codes::issue(keys, organization.id, *entry))
+                .collect();
+            entries::update_access_code(&mut transaction, &codes).await?;
+            let records: Vec<_> = (unopened.iter())
+                .map(|entry| AuditRecord::new("entry.replace_access_code", entry))
+                .collect();
+            let actor = Actor::Operator;
+            records::write(&mut transaction, organization.id, actor, &records, &[]).await?;
+            transaction.commit().await?;
+            drawn += codes.len();
+        }
+    }
+    // The last step, without which no instance serves: a command that failed
+    // before it is run again.
+    secret_key::record(&mut *pool.acquire().await?, keys.first()).await?;
+    Ok(drawn)
 }
 
 impl Secrets {

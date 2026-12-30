@@ -5,7 +5,7 @@ Provatia holds examinations on computers: staff write questions and assemble tes
 | For | It gives |
 |---|---|
 | An institution with an examination of its own | A staff interface to write or import questions, assemble tests, admit candidates and watch over a room, mark essays and recorded answers, and release results and signed score reports; and the pages on which candidates take the examination. Both are in English and Indonesian |
-| A test preparation provider | The same, for practice tests in the format of a real one, with explanations after the attempt, ranks, cuts, and a public score board. [Testing programmes](programmes/coverage-matrix.md) from SKD CPNS and UTBK SNBT to TOEFL iBT, IELTS, and JLPT are simulated; the matrix states what each demands and whether a run met it. None contains material from the owner of the test |
+| A test preparation provider | The same, for practice tests in the format of a real one, with explanations after the attempt, ranks, cuts, and a public score board. [Testing programmes](programmes/coverage-matrix.md) from SKD CPNS and UTBK SNBT to TOEFL iBT, IELTS, and JLPT are simulated; the matrix states how each simulation differs from the real test, what each test demands, and whether a run met it. None contains material from the owner of the test |
 | A learning platform | An LTI 1.3 tool that launches a test and returns its score |
 | A developer | The [player](docs/player.md), the QTI libraries, and two HTTP APIs, of [delivery](docs/kernel-api/README.md) and of [examinations](docs/platform-api/README.md) |
 

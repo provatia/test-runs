@@ -46,6 +46,10 @@ provatia_api::named_values! {
         /// answers to one they never saw. A version that leaves what the item
         /// shows as it was scores the item.
         OtherValues = "other_values",
+        /// The kernel could not read the candidate's answer when the attempt
+        /// ended, and every version would score it as none. The item awaits
+        /// its score until it is annulled.
+        UnreadableAnswer = "unreadable_answer",
     }
 }
 
@@ -249,15 +253,21 @@ fn versions_in_place(
 }
 
 /// Why the version of `item` in `target` cannot score its sessions in
-/// `attempt`, for the first that refuses it
-/// ([`provatia_qti_runtime::ItemSession::check_version`]); `None` when it can
-/// score each.
+/// `attempt`, for the first that holds no answer, as it could not be read, or
+/// refuses the version ([`provatia_qti_runtime::ItemSession::check_version`]);
+/// `None` when it can score each.
 fn refusal(
     attempt: &AttemptSession,
     item: ItemId,
     target: &CachedTest,
 ) -> Result<Option<LeftOutReason>, ApiError> {
-    for planned in attempt.plan.values().filter(|planned| planned.item == item) {
+    for (index, planned) in &attempt.plan {
+        if planned.item != item {
+            continue;
+        }
+        if attempt.was_unreadable(*index) {
+            return Ok(Some(LeftOutReason::UnreadableAnswer));
+        }
         let version = target.item_at(&planned.key.reference)?;
         let (content, session) = attempt.item(&planned.key)?;
         let delivered = attempt

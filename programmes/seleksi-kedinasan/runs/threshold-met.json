@@ -1,9 +1,6 @@
 {
   "title": "TWK of 65, TIU of 80, and TKP of 156, each the least the decree sets, pass",
-  "session": {
-    "at": "2027-01-11T08:00:00+07:00",
-    "seed": 1
-  },
+  "session": { "at": "2027-01-11T08:00:00+07:00", "seed": 1 },
   "steps": [
     {
       "at": "2027-01-11T08:50:00+07:00",
@@ -15,37 +12,15 @@
     },
     {
       "at": "2027-01-11T08:50:05+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "variables": {
-            "TWK": {
-              "base": {
-                "float": 65
-              }
-            },
-            "TIU": {
-              "base": {
-                "float": 80
-              }
-            },
-            "TKP": {
-              "base": {
-                "float": 156
-              }
-            },
-            "SCORE": {
-              "base": {
-                "float": 301
-              }
-            },
-            "PASS": {
-              "base": {
-                "boolean": true
-              }
-            }
+            "TWK": { "base": { "float": 65 } },
+            "TIU": { "base": { "float": 80 } },
+            "TKP": { "base": { "float": 156 } },
+            "SCORE": { "base": { "float": 301 } },
+            "PASS": { "base": { "boolean": true } }
           }
         }
       }

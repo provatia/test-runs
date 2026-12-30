@@ -4,7 +4,6 @@
 
 use std::time::Duration;
 
-use provatia_kernel::configuration::DatabaseName;
 use provatia_service_testing::{database_now, pass_time};
 use provatia_test_cat_engine::{Operation, TestCatEngine};
 use reqwest::StatusCode;
@@ -530,7 +529,7 @@ async fn the_time_runs_from_the_limit_though_the_kernel_was_killed_before_it() {
     let killed = installation.spawn(&[]).await;
     let client = TenantClient::new(&killed.url, credential.clone()).await;
     let attempt = granted_by(&client, &json!({ "break_seconds": 600 })).await;
-    let database = installation.pool(&DatabaseName::main());
+    let database = installation.pool();
     let started = database_now(&database).await;
     let on_break = accepted(&attempt.take_break("break-1").await);
     drop(killed);

@@ -13,9 +13,8 @@
 //! asset already holds names that asset's object, which is never removed
 //! while the asset's row names it.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::HashSet;
 use std::pin::pin;
-use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use futures_util::TryStreamExt;
@@ -28,12 +27,10 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::content::roots;
-use crate::database::{Database, tenant_transaction};
+use crate::database::{Database, directory_transaction, tenant_transaction};
 use crate::id::TenantId;
 use crate::leases::{self, LeasedWork};
 use crate::storage::{Storage, Written, WrittenKind};
-use crate::tenancy::{Directory, TenantLookupError, tenants};
-use crate::tenant_deletion;
 
 /// How long after its last write an object that no row names is removed: 1
 /// hour. The longest a request has to name an object is 32 minutes, for a
@@ -69,7 +66,7 @@ pub struct Collected {
     pub unfinished: usize,
 }
 
-/// Deletes the roots of the tenants of `directory` that hold no content and
+/// Deletes the roots of every tenant of `database` that hold no content and
 /// were last added to [`EMPTY_ROOT_AGE`] ago, as of the moment at which
 /// `written_before` was [`COLLECTION_AGE`] ago, and removes from `storage`
 /// every object of a tenant that no row names and that was last written
@@ -81,23 +78,19 @@ pub struct Collected {
 ///
 /// # Errors
 ///
-/// Returns why the tenants, or those whose objects the store holds, could
-/// not be listed.
+/// Returns the database's error when the tenants could not be listed.
 pub async fn collect(
-    directory: &Directory,
+    database: &Database,
     storage: &Storage,
     written_before: OffsetDateTime,
-) -> Result<Collected, CollectionError> {
+) -> Result<Collected, sqlx::Error> {
     let mut collected = Collected::default();
-    let mut tenants: BTreeSet<Uuid> = storage
-        .tenants()
+    for tenant in list_tenants(database)
         .await?
         .into_iter()
-        .map(TenantId::uuid)
-        .collect();
-    tenants.extend(tenants::list_identifiers(directory).await?);
-    for tenant in tenants.into_iter().map(TenantId::from) {
-        let collecting = collect_tenant(directory, storage, tenant, written_before);
+        .map(TenantId::from)
+    {
+        let collecting = collect_tenant(database, storage, tenant, written_before);
         match unless_server_gone(collecting).await {
             Ok(of_tenant) => {
                 collected.roots += of_tenant.roots;
@@ -116,20 +109,31 @@ pub async fn collect(
     Ok(collected)
 }
 
-/// The collection's failure: listing or removing an object, finding a
-/// tenant's database, or reading its rows.
+/// The tenants whose objects are collected: each of `database`, and each that
+/// was deleted, for which a request that outlasted the deletion may have
+/// written an object. The objects of a tenant that is neither are another
+/// installation's, and stay.
+async fn list_tenants(database: &Database) -> Result<Vec<Uuid>, sqlx::Error> {
+    let mut transaction = directory_transaction(database).await?;
+    let tenants = sqlx::query_scalar(
+        "SELECT tenant_id FROM tenants UNION SELECT tenant_id FROM deleted_tenants",
+    )
+    .fetch_all(&mut *transaction)
+    .await?;
+    transaction.commit().await?;
+    Ok(tenants)
+}
+
+/// Why the objects of a tenant could not be collected.
 #[derive(Debug, Error)]
-pub enum CollectionError {
+enum CollectionError {
     /// The object store failed.
     #[error("the object store failed")]
     ObjectStore(#[source] object_store::Error),
     /// The directory of a filesystem object store could not be read.
     #[error("the object store's directory could not be read")]
     Filesystem(#[source] std::io::Error),
-    /// A tenant's database could not be found.
-    #[error("a tenant's database could not be found")]
-    Lookup(#[source] TenantLookupError),
-    /// A database failed.
+    /// The database failed.
     #[error("the database failed")]
     Database(#[source] sqlx::Error),
 }
@@ -146,19 +150,18 @@ impl From<sqlx::Error> for CollectionError {
     }
 }
 
-/// Collects `storage`, whose objects belong to the tenants of `directory`,
+/// Collects `storage`, whose objects belong to the tenants of `database`,
 /// once every [`COLLECTION_INTERVAL`] across the installation, for as long as
 /// it is polled, and logs what it removed, or why it did not.
-pub(crate) async fn keep_collecting(directory: Arc<Directory>, storage: Storage) {
-    let main = directory.databases().directory();
+pub(crate) async fn keep_collecting(database: Database, storage: Storage) {
     let work = LeasedWork::ObjectStoreCollection;
-    leases::run_every(work, main, COLLECTION_INTERVAL, || async {
+    leases::run_every(work, &database, COLLECTION_INTERVAL, || async {
         #[expect(
             clippy::disallowed_methods,
             reason = "`docs/installing.md#clocks` says how far it may be off"
         )]
         let written_before = OffsetDateTime::now_utc() - COLLECTION_AGE;
-        match unless_server_gone(collect(&directory, &storage, written_before)).await {
+        match unless_server_gone(collect(&database, &storage, written_before)).await {
             Ok(collected) if collected != Collected::default() => log::info(
                 "the object store was collected",
                 [
@@ -179,27 +182,17 @@ pub(crate) async fn keep_collecting(directory: Arc<Directory>, storage: Storage)
 
 /// [`collect`], for the objects of `tenant`.
 async fn collect_tenant(
-    directory: &Directory,
+    database: &Database,
     storage: &Storage,
     tenant: TenantId,
     written_before: OffsetDateTime,
 ) -> Result<Collected, CollectionError> {
-    let database = directory
-        .database(tenant)
-        .await
-        .map_err(CollectionError::Lookup)?;
-    // A request that outlasted the deletion of its tenant may have written an
-    // object no row names. The objects of a tenant the directory knows
-    // nothing of are another installation's, and stay.
-    if database.is_none() && !tenant_deletion::is_deleted(directory, tenant).await? {
-        return Ok(Collected::default());
-    }
-    let mut collected = Collected::default();
-    if let Some(database) = &database {
-        // Before the objects, so that the bytes of their assets go too.
-        let added_before = written_before + COLLECTION_AGE - EMPTY_ROOT_AGE;
-        collected.roots = delete_empty_roots(database, tenant, added_before).await?;
-    }
+    // Before the objects, so that the bytes of their assets go too.
+    let added_before = written_before + COLLECTION_AGE - EMPTY_ROOT_AGE;
+    let mut collected = Collected {
+        roots: delete_empty_roots(database, tenant, added_before).await?,
+        ..Collected::default()
+    };
     let written = storage.written_before(tenant, written_before);
     let mut written = pin!(written.try_chunks(CHECKED_AT_ONCE));
     while let Some(checked) = written
@@ -207,7 +200,7 @@ async fn collect_tenant(
         .await
         .map_err(|TryChunksError(_, error)| error)?
     {
-        collected.objects += remove_unnamed(storage, (database.as_ref(), tenant), &checked).await?;
+        collected.objects += remove_unnamed(storage, (database, tenant), &checked).await?;
     }
     collected.unfinished = storage
         .remove_unfinished(tenant, SystemTime::from(written_before))
@@ -246,17 +239,13 @@ async fn delete_empty_roots(
 }
 
 /// Removes those of `checked`, objects of `tenant`, that no row of
-/// `database` names, all of them for a deleted tenant, which has none; how
-/// many it removed.
+/// `database` names; how many it removed.
 async fn remove_unnamed(
     storage: &Storage,
-    (database, tenant): (Option<&Database>, TenantId),
+    (database, tenant): (&Database, TenantId),
     checked: &[Written],
 ) -> Result<usize, CollectionError> {
-    let (assets, files) = match database {
-        Some(database) => named(database, tenant, checked).await?,
-        None => Default::default(),
-    };
+    let (assets, files) = named(database, tenant, checked).await?;
     let mut removed = 0;
     for object in checked {
         let unnamed = match &object.kind {

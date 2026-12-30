@@ -56,19 +56,18 @@ allow-wildcard-paths = true
 # The layers of the workspace: a crate named here is used by its wrappers
 # alone, tests included. The kernel and the assessment platform are used
 # through their public APIs, and name themselves, since an empty list bans
-# them here too. The conformance runner does not share code with the runtime
-# it judges; tests score with the runtime the questions that authors write,
-# the tests that the platform assembles, and the templates of the testing
-# programmes.
+# them here too. The kernel and the conformance runner run the runtime; tests
+# score with it the questions that authors write, the tests that the platform
+# assembles, and the templates of the testing programmes.
 deny = [
     { crate = "provatia-kernel", wrappers = ["provatia-kernel"] },
     { crate = "provatia-platform", wrappers = ["provatia-platform"] },
     { crate = "provatia-qti-runtime", wrappers = [
         "provatia-authoring",
+        "provatia-conformance",
         "provatia-kernel",
         "provatia-platform",
         "provatia-programmes",
-        "provatia-runtime-adapter",
     ] },
 ]
 skip = [

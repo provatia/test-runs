@@ -8,11 +8,11 @@
 
 use provatia_platform::access::{Role, Scope};
 use provatia_platform::id::OrganizationId;
-use reqwest::StatusCode;
+use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::staff_operations::{filled, identifier_of_none};
-use crate::instance::{Answer, Instance};
+use crate::instance::{Answer, Instance, SendChecked};
 use crate::operations::{
     Calling, Needs, Operation, answer, answer_at, body_of, departures, staff_operations, takes_json,
 };
@@ -203,6 +203,26 @@ async fn each_operation_by_state_is_refused_on_a_closed_examination_without_its_
         assert_missing(&refused, needed, &what);
     }
     assert_eq!(by_state, 3);
+}
+
+/// platform/access#Examination that is gone or published, asked to be deleted
+#[tokio::test]
+async fn a_credential_that_deletes_closed_examinations_alone_learns_that_one_is_published() {
+    let (instance, organization, examination, _) = published_entries(KERNEL, 1).await;
+    let office = Office::of(instance, organization).await;
+    let secret = office.credential(&[Scope::RecordsDelete]).await;
+    let delete = async |examination: String| {
+        let path = format!("/v1/examinations/{examination}");
+        let request = office.instance.request(Method::DELETE, &path);
+        request.bearer_auth(&secret).send_checked().await
+    };
+
+    let published = delete(examination.to_string()).await;
+    let gone = delete(identifier_of_none("examination")).await;
+
+    let refused = published.json_with(StatusCode::CONFLICT);
+    assert_eq!(refused["code"], "examination_published");
+    assert_eq!(gone.status(), StatusCode::NOT_FOUND, "{}", gone.text());
 }
 
 /// platform/access#Erasure by an invigilator

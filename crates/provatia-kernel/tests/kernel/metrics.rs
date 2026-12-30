@@ -620,7 +620,7 @@ async fn the_share_of_the_pool_that_requests_hold_is_reported() {
     let share = gauge_once(
         &kernel,
         "provatia.db.client.connection.utilization",
-        |attributes| has_text(attributes, "db.client.connection.pool.name", "main"),
+        <[KeyValue]>::is_empty,
         0.25,
     )
     .await;
