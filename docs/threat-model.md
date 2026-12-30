@@ -127,6 +127,7 @@ A candidate erased at their institution's request stays identifiable from what t
 | The LTI tool keeps an erased candidate's attempts with the learner's subject claim, and their scores and score timestamps, those of a delivery deleted before the erasure among them | `specs/lti/personal-data` "Attempts erased or deleted" |
 | The assessment platform keeps the name, the reference, the candidate identifier, or a mark's comment of an erased candidate | `specs/platform/candidates` "Completion of an erasure" |
 | The assessment platform keeps what an incident tells of an erased candidate | `specs/platform/candidates` "Erasure of a candidate record" |
+| Staff write about one candidate in an incident of a room, which stays when that candidate is erased | `specs/platform/staff-interface/invigilation` "What happened to a room, written down once" |
 
 ## Candidates' photos
 
@@ -492,7 +493,7 @@ A marker may recognise a candidate by what a response holds, such as a handwriti
 
 An administrator holds every scope, and so reads every result before its release; the audit trail names them for what they change, for the access codes, results, and content they export, and for each question, photo, and code they read, and not for the scores they read. The assessment platform's roles in the database add and read audit records alone, but whoever administers the PostgreSQL server can change or delete one, and nothing shows it.
 
-A photo shown on the invigilation screen, or printed on a slip, is outside the assessment platform once seen: the audit trail says to whom it was returned, and a printed slip is kept as its access code is. Who may admit an entry sees its photo from the day before the examination; an organisation that chooses to hold photos chooses that.
+A photo shown on the invigilation screen, or printed on a slip, is outside the assessment platform once seen: the audit trail says to whom it was returned, and a printed slip is kept as its access code is. Who may admit an entry sees its photo from the day before the examination, and who may read everything held about its candidate gets it at any time with the [copy](platform-api/data-export.md#one-candidate) of that; an organisation that chooses to hold photos chooses both.
 
 A platform credential acts for whoever holds its secret, from any address, until it expires or an administrator revokes it, so it is issued with the scopes its client needs and an expiry. A file of access codes or results, once downloaded, is outside the assessment platform: the audit trail says who downloaded it.
 
