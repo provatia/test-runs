@@ -6,21 +6,21 @@ use axum::Router;
 use axum::response::Redirect;
 use provatia_kernel_client::{
     AttemptId, AttemptQuery, AttemptState, CandidateId, Client, Cursor, DeliveryQuery,
-    DeliveryState, EventPosition, EventQuery, EventType, EventWait, ItemId, ListOrder,
-    OutcomeScore, ProblemCode, QtiValue, RequestError, ResultQuery, RoleView, SupplyScores, TestId,
-    TestQuery,
+    DeliveryState, EventPosition, EventQuery, EventType, EventWait, ItemId, ListOrder, ProblemCode,
+    QtiValue, RequestError, ResultQuery, RoleView, SuppliedScore, SupplyScores, TestId, TestQuery,
 };
+use provatia_kernel_testing::answer;
 use provatia_service_testing::{LocalServer, StandIn, free_address};
 use reqwest::{StatusCode, Url};
 use serde_json::error::Category;
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
 use tokio::time::timeout;
 
-use crate::support::{DELIVERY, client, client_of, delivery};
+use crate::support::{client, client_of, delivery, served_delivery};
 
-/// The identifier of an attempt of [`DELIVERY`].
+/// The identifier of an attempt of [`delivery`].
 fn attempt() -> AttemptId {
     AttemptId::from("att_01m92qk88xekcvsskd1yrmwf1d".to_owned())
 }
@@ -32,7 +32,7 @@ fn item() -> ItemId {
 
 #[tokio::test]
 async fn a_request_goes_to_v1_under_the_path_of_the_kernels_url() {
-    let kernel = StandIn::start(StatusCode::OK, "application/json", DELIVERY).await;
+    let kernel = StandIn::start(StatusCode::OK, "application/json", served_delivery()).await;
     client_of(&kernel, "provatia/")
         .get_delivery(&delivery())
         .await
@@ -70,19 +70,18 @@ async fn an_erasure_s_event_is_read_without_an_identifier_and_with_its_attempts(
 
 #[tokio::test]
 async fn a_result_over_a_mebibyte_and_the_item_that_makes_it_so_are_read() {
-    let result = result_of_essay(2, AWAITING);
+    let result = result_of(&essay(2)).to_string();
     let kernel = StandIn::start(StatusCode::OK, "application/json", result).await;
     let client = client_of(&kernel, "");
     let result = client.get_result(&attempt()).await.expect("a result");
     assert_eq!(result.delivery, delivery());
-    let value = QtiValue(json!({ "base": { "float": 4.0 } }));
     let scores = SupplyScores {
-        scorer: "rsp_01",
+        scorer: "rsp_01".to_owned(),
         explanation: None,
-        scores: &[OutcomeScore {
-            key: Some("I1"),
-            outcome: "SCORE",
-            value: &value,
+        scores: vec![SuppliedScore {
+            key: Some("I1".to_owned()),
+            outcome: "SCORE".to_owned().into(),
+            value: QtiValue(json!({ "base": { "float": 4.0 } })),
         }],
     };
     let revised = client
@@ -91,13 +90,11 @@ async fn a_result_over_a_mebibyte_and_the_item_that_makes_it_so_are_read() {
         .expect("the revised result");
     assert_eq!(revised.delivery, delivery());
 
-    let item = format!(
-        r#"{{ "key": "I1", "markup": "<qti-assessment-item/>", "stimuli": [],
-              "responses": {{ "RESPONSE": {{ "base": {{ "string": "{}" }} }} }},
-              "outcomes": {{}}, "awaiting_scores": ["SCORE"] }}"#,
-        "x".repeat(2 * 1024 * 1024)
+    let item = answer(
+        "ResultItemView",
+        json!({ "key": "I1", "responses": essay(2) }),
     );
-    let kernel = StandIn::start(StatusCode::OK, "application/json", item.into_bytes()).await;
+    let kernel = StandIn::start(StatusCode::OK, "application/json", item.to_string()).await;
     let item = client_of(&kernel, "")
         .get_result_item(&attempt(), "I1", RoleView::Scorer)
         .await
@@ -105,30 +102,28 @@ async fn a_result_over_a_mebibyte_and_the_item_that_makes_it_so_are_read() {
     assert_eq!(item.key, "I1");
 }
 
-/// What an item of a result says of the scores it awaits.
-const AWAITING: &str = r#""awaiting_scores": ["SCORE"], "unsettled_outcomes": ["SCORE"],"#;
+/// The responses to an item that hold an essay of `mebibytes`.
+fn essay(mebibytes: usize) -> Value {
+    json!({ "RESPONSE": { "base": { "string": "x".repeat(mebibytes * 1024 * 1024) } } })
+}
 
-/// A result whose one item holds an essay of `mebibytes`, and `awaiting`
-/// beside it.
-fn result_of_essay(mebibytes: usize, awaiting: &str) -> String {
-    format!(
-        r#"{{ "attempt": "att_01m92qk88xekcvsskd1yrmwf1d",
-              "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "status": "pending_external_scoring",
-              "scored_test_version": 1, "revision": 1, "reason": "completion", "revised_at": "2026-12-05T09:31:44.102411Z",
-              "completed_at": "2026-12-05T09:31:44.102411Z", "test_outcomes": {{}},
-              "items": [{{ "key": "I1", "item": "itm_01m92px12tetsrnqd61a3davm3",
-                           "delivered_version": 1, "scored_version": 1, "outcomes": {{}}, {awaiting}
-                           "template_values": {{}}, "num_attempts": 1, "comment": null, "duration": 42.5,
-                           "responses": {{ "RESPONSE": {{ "base": {{ "string": "{}" }} }} }} }}] }}"#,
-        "x".repeat(mebibytes * 1024 * 1024)
+/// The result of [`attempt`], whose one item awaits its score and holds
+/// `responses`.
+fn result_of(responses: &Value) -> Value {
+    let item = json!({ "key": "I1", "awaiting_scores": ["SCORE"], "responses": responses });
+    answer(
+        "AttemptResult",
+        json!({ "attempt": attempt(), "delivery": delivery(), "items": [item] }),
     )
 }
 
 /// An item read as awaiting nothing would never come to a marker.
 #[tokio::test]
 async fn a_result_whose_item_does_not_say_what_it_awaits_is_malformed() {
-    let result = result_of_essay(0, "");
-    let kernel = StandIn::start(StatusCode::OK, "application/json", result).await;
+    let mut result = result_of(&essay(0));
+    let item = result["items"][0].as_object_mut().expect("the item");
+    item.remove("awaiting_scores");
+    let kernel = StandIn::start(StatusCode::OK, "application/json", result.to_string()).await;
     let client = client_of(&kernel, "");
     let attempt = attempt();
     for read in [
@@ -146,7 +141,7 @@ async fn a_result_whose_item_does_not_say_what_it_awaits_is_malformed() {
 /// second as far as the client takes it.
 #[tokio::test]
 async fn results_of_long_essays_read_at_once_wait_for_one_another() {
-    let result = result_of_essay(40, AWAITING);
+    let result = result_of(&essay(40)).to_string();
     let head = format!(
         "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n",
         result.len()
@@ -178,7 +173,7 @@ async fn results_of_long_essays_read_at_once_wait_for_one_another() {
 /// responses may take.
 #[tokio::test]
 async fn results_read_without_their_responses_may_be_of_any_length() {
-    let result = result_of_essay(40, AWAITING);
+    let result = result_of(&essay(40)).to_string();
     let page = format!(r#"{{ "data": [{result}, {result}], "next_cursor": null }}"#);
     let kernel = StandIn::start(StatusCode::OK, "application/json", page.into_bytes()).await;
     let listed = client_of(&kernel, "")
@@ -206,12 +201,12 @@ async fn results_read_without_their_responses_may_be_of_any_length() {
 /// A count of what candidates chose holds no essay beside it.
 #[tokio::test]
 async fn a_result_read_for_its_choices_keeps_a_single_identifier_alone() {
-    let responses = r#"{ "ONE": { "base": { "identifier": "B" } }, "NONE": { "base": null },
+    let result = result_of(&json!({
+        "ONE": { "base": { "identifier": "B" } }, "NONE": { "base": null },
         "SEVERAL": { "list": { "identifier": ["A", "B"] } },
-        "ESSAY": { "base": { "string": "x" } }, "PARTS": { "record": [] } }"#;
-    let result = result_of_essay(0, AWAITING)
-        .replace(r#"{ "RESPONSE": { "base": { "string": "" } } }"#, responses);
-    let page = format!(r#"{{ "data": [{result}], "next_cursor": null }}"#);
+        "ESSAY": { "base": { "string": "x" } }, "PARTS": { "record": [] },
+    }));
+    let page = json!({ "data": [result] }).to_string();
     let kernel = StandIn::start(StatusCode::OK, "application/json", page).await;
     let listed = client_of(&kernel, "")
         .list_result_choices(&delivery(), &ResultQuery::default())
@@ -226,38 +221,32 @@ async fn a_result_read_for_its_choices_keeps_a_single_identifier_alone() {
     assert_eq!(listed.data[0].items[0].responses.len(), 5);
 }
 
-/// As the kernel answers the import of 2,500 items with a picture each, and
+/// As the kernel answers the import of 5,000 items with a picture each, and
 /// describes a test version of 10,000 outcomes.
 #[tokio::test]
 async fn an_import_and_a_description_over_a_mebibyte_are_read() {
-    let item = r#"{ "id": "itm_01m92px12tetsrnqd61a3davm3", "qti_identifier": "mars", "title": "Mars",
-        "version": 1, "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "items/mars.xml",
-        "created_at": "2026-12-05T09:00:00Z" }"#;
-    let asset = r#"{ "id": "ast_01m92px12qfcma3avvey6jgs5a", "root": "rot_01m92px12qfcma3avvey6jgs5a",
-        "path": "images/mars.png", "media_type": "image/png", "size": 69,
-        "created_at": "2026-12-05T09:00:00Z" }"#;
-    let import = format!(
-        r#"{{ "root": "rot_01m92px12qfcma3avvey6jgs5a", "tests": [], "sections": [],
-              "items": [{}], "stimuli": [], "assets": [{}] }}"#,
-        vec![item; 2500].join(","),
-        vec![asset; 2500].join(",")
-    );
+    let item = json!({ "id": item(), "kind": "item", "path": "items/mars.xml" });
+    let asset = json!({ "path": "images/mars.png", "media_type": "image/png" });
+    let import = answer(
+        "Import",
+        json!({ "items": vec![item; 5000], "assets": vec![asset; 5000] }),
+    )
+    .to_string();
     assert!(import.len() > 1024 * 1024);
     let kernel = StandIn::start(StatusCode::CREATED, "application/json", import).await;
     let imported = client_of(&kernel, "")
         .import_package("PK", "import-1")
         .await
         .expect("an import");
-    assert_eq!(imported.items.len(), 2500);
+    assert_eq!(imported.items.len(), 5000);
 
-    let outcome = r#"{ "identifier": "AN_OUTCOME_OF_SOME_LENGTH", "cardinality": "single",
-        "base_type": "float", "minimum": null, "maximum": null, "external_scored": null }"#;
-    let description = format!(
-        r#"{{ "title": "Mars", "qti_identifier": "mars", "root": "rot_01m92px12qfcma3avvey6jgs5a",
-              "path": "items/mars.xml", "outcomes": [{}], "interactions": [],
-              "context_variables": [], "adaptive_sections": [], "features": [], "items": [], "vendor_extensions": [], "plays_sound": false }}"#,
-        vec![outcome; 10_000].join(",")
-    );
+    let outcome = json!({ "identifier": "AN_OUTCOME_OF_SOME_LENGTH", "cardinality": "single",
+        "base_type": "float", "minimum": null, "maximum": null, "external_scored": null });
+    let description = answer(
+        "ContentDescription",
+        json!({ "outcomes": vec![outcome; 10_000] }),
+    )
+    .to_string();
     assert!(description.len() > 1024 * 1024);
     let kernel = StandIn::start(StatusCode::OK, "application/json", description).await;
     let described = client_of(&kernel, "")
@@ -272,14 +261,16 @@ async fn an_import_and_a_description_over_a_mebibyte_are_read() {
 
 #[tokio::test]
 async fn a_page_of_attempts_over_a_mebibyte_is_read() {
-    let attempt = r#"{ "id": "att_01m92qk88xekcvsskd1yrmwf1d", "candidate": "candidate-7f3a", "state": "completed", "created_at": "2026-12-05T09:12:08.733905Z", "items_presented": 2, "items_responded": 1, "remaining_times": [], "pnp_document": "PNP" }"#;
     let pnp_document = format!(
         "<accessForLearner>{}</accessForLearner>",
         " ".repeat(60 * 1024)
     );
-    let attempts = vec![attempt.replace("PNP", &pnp_document); 20];
-    let body = format!(r#"{{ "data": [{}] }}"#, attempts.join(","));
-    let kernel = StandIn::start(StatusCode::OK, "application/json", body.into_bytes()).await;
+    let attempt = answer(
+        "Attempt",
+        json!({ "id": attempt(), "pnp_document": pnp_document }),
+    );
+    let page = json!({ "data": vec![attempt; 20] }).to_string();
+    let kernel = StandIn::start(StatusCode::OK, "application/json", page).await;
     let page = client_of(&kernel, "")
         .list_attempts(&delivery(), &AttemptQuery::default())
         .await
@@ -385,7 +376,7 @@ async fn a_problem_with_a_code_the_client_does_not_know_keeps_the_code() {
 /// services/operations#Kernel that redirects
 #[tokio::test]
 async fn a_redirect_is_not_followed() {
-    let elsewhere = StandIn::start(StatusCode::OK, "application/json", DELIVERY.as_bytes()).await;
+    let elsewhere = StandIn::start(StatusCode::OK, "application/json", served_delivery()).await;
     let target = elsewhere.url().to_string();
     let kernel = LocalServer::start(std::future::ready(
         Router::new().fallback(move || async move { Redirect::temporary(&target) }),

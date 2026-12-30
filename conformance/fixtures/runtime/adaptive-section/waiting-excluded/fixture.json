@@ -41,7 +41,7 @@
       },
       "expect": {
         "test": {
-          "state": "initial",
+          "state": "interacting",
           "remaining": {
             "adaptive-section-waiting-excluded": 1200,
             "P1": 900,

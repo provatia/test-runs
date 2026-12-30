@@ -6,8 +6,7 @@ use std::sync::Arc;
 
 use provatia_qti::{
     AssessmentItem, BaseType, Cardinality, ContextDeclaration, DefaultValue, ExternalScored,
-    Identifier, OutcomeDeclaration, ResponseDeclaration, Single, TemplateDeclaration,
-    VariableValue,
+    Identifier, OutcomeDeclaration, ResponseDeclaration, TemplateDeclaration, VariableValue,
 };
 use thiserror::Error;
 
@@ -19,7 +18,7 @@ use super::labels::LabelledChoice;
 use super::processing;
 use super::shuffle::{self, Shufflable};
 use super::template;
-use super::variables::{BuiltIn, QTI_CONTEXT};
+use super::variables::{BuiltIn, QTI_CONTEXT, SCORE};
 use super::visibility;
 use crate::expression::{ItemScope, Patterns, Tables};
 use crate::image::ItemImages;
@@ -74,8 +73,8 @@ pub struct ItemContent {
 struct Annulled {
     /// The item as it scores a candidate it was not given to.
     item: Arc<ItemContent>,
-    /// The value of each numeric outcome that response processing sets.
-    scores: BTreeMap<Identifier, VariableValue>,
+    /// The greatest `SCORE`, which each candidate it was given to has.
+    highest_score: f64,
 }
 
 /// Why an item cannot be annulled ([`ItemContent::annulled`]).
@@ -84,9 +83,11 @@ pub enum AnnulmentError {
     /// This outcome has its score from outside the item's processing.
     #[error("the outcome {0} is scored externally")]
     ScoredExternally(Identifier),
-    /// Response processing sets this outcome to a number, and the item
-    /// declares no `normal-maximum` for it.
-    #[error("the outcome {0} declares no normal-maximum")]
+    /// Response processing sets this outcome to a number, and the item does
+    /// not say how many points it gives at most: it is a `SCORE` without a
+    /// `normal-maximum`, or another outcome, such as a penalty, of which more
+    /// may be worse.
+    #[error("the item does not say how many points the outcome {0} gives at most")]
     NoHighestScore(Identifier),
     /// The item gives no points: its response processing sets no number.
     #[error("the item's response processing sets no outcome that is a number")]
@@ -178,12 +179,12 @@ impl ItemContent {
     }
 
     /// The item annulled, as a question found without a right answer is: its
-    /// response processing gives each numeric outcome that the rules of
-    /// `version`, the item or another version of it, set the `normal-maximum`
-    /// declared there, whatever the candidate answered, and every other its
-    /// default, such as a difficulty that no rule sets. A test session
-    /// scores an instance that it did not give the candidate, which a
-    /// pre-condition or a branch rule passed over, by the item itself.
+    /// response processing gives `SCORE` the `normal-maximum` that `version`,
+    /// the item or another version of it, declares, whatever the candidate
+    /// answered, and every other outcome its default, such as a difficulty
+    /// that no rule sets. A test session scores an instance that it did not
+    /// give the candidate, which a pre-condition or a branch rule passed
+    /// over, by the item itself.
     ///
     /// # Errors
     ///
@@ -198,22 +199,19 @@ impl ItemContent {
         }
         let set = Rule::outcomes(&version.rules);
         let is_scored = |it: &&OutcomeDeclaration| is_number(it) && set.contains(&it.identifier);
-        let mut scores = BTreeMap::new();
+        let mut highest_score = None;
         for outcome in declared.iter().filter(is_scored) {
-            let identifier = &outcome.identifier;
-            let Some(highest) = &outcome.normal_maximum else {
-                return Err(AnnulmentError::NoHighestScore(identifier.clone()));
-            };
-            scores.insert(identifier.clone(), number(outcome, *highest.value()));
+            match &outcome.normal_maximum {
+                Some(highest) if outcome.identifier == *SCORE => {
+                    highest_score = Some(*highest.value());
+                }
+                _ => return Err(AnnulmentError::NoHighestScore(outcome.identifier.clone())),
+            }
         }
-        if scores.is_empty() {
-            return Err(AnnulmentError::NoScore);
-        }
-        scores.retain(|identifier, _| self.outcome_declaration(identifier).is_some());
         Ok(Self {
             annulled: Some(Annulled {
                 item: Arc::clone(self),
-                scores,
+                highest_score: highest_score.ok_or(AnnulmentError::NoScore)?,
             }),
             ..Self::clone(self)
         })
@@ -225,10 +223,11 @@ impl ItemContent {
         self.annulled.is_some()
     }
 
-    /// The value of each numeric outcome that response processing sets, where
-    /// the item is annulled.
-    pub(super) fn annulled_scores(&self) -> Option<&BTreeMap<Identifier, VariableValue>> {
-        self.annulled.as_ref().map(|annulled| &annulled.scores)
+    /// The `SCORE` that response processing gives, where the item is annulled.
+    pub(super) fn annulled_score(&self) -> Option<f64> {
+        self.annulled
+            .as_ref()
+            .map(|annulled| annulled.highest_score)
     }
 
     /// The item as it scores a candidate it was given to, or not, as `given`
@@ -725,16 +724,6 @@ fn is_number(declaration: &OutcomeDeclaration) -> bool {
             declaration.base_type,
             Some(BaseType::Integer | BaseType::Float)
         )
-}
-
-/// `value` as a value of the outcome `declaration` declares, a single number.
-fn number(declaration: &OutcomeDeclaration, value: f64) -> VariableValue {
-    VariableValue::Single(if declaration.base_type == Some(BaseType::Integer) {
-        #[expect(clippy::cast_possible_truncation, reason = "a score is far below 2^53")]
-        Single::Integer(value as i64)
-    } else {
-        Single::Float(value)
-    })
 }
 
 #[cfg(test)]

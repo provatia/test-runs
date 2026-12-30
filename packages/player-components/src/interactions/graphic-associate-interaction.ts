@@ -1,12 +1,12 @@
 import { ICON } from "@provatia/tokens/parts/icon";
 import { css, html, nothing, svg } from "lit";
-import { ref } from "lit/directives/ref.js";
 
 import { activates } from "./activation.js";
 import { associable } from "./associations.js";
 import { exposeChoice } from "./exposed-choice.js";
 import { GraphicInteraction } from "./graphic-interaction.js";
 import { centerOf, drawnHotspots, type Point } from "./graphic.js";
+import { onRender } from "./on-render.js";
 import { Pairing, PAIRING_STYLES } from "./pairing.js";
 
 /** The line of an association from `from` to `to`, over a halo. */
@@ -97,10 +97,8 @@ class ProvatiaGraphicAssociateInteraction extends GraphicInteraction {
                       this.#pairing.press(hotspot);
                     }
                   }}
-                  ${ref((shown) => {
-                    if (shown !== undefined) {
-                      exposeChoice(hotspot.element, shown, this);
-                    }
+                  ${onRender((shown) => {
+                    exposeChoice(hotspot.element, shown, this);
                   })}
                 >${outline}</g>`;
       })}`,

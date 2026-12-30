@@ -20,6 +20,7 @@ const SAVE: HeldSave = {
   item: "I1" as ItemKey,
   response: "RESPONSE" as ResponseId,
   value: { base: { identifier: "ChoiceB" } },
+  replaces: { base: null },
   order: 0,
 };
 
@@ -28,10 +29,14 @@ function databaseName(subject: string): string {
   return `${subject}-${crypto.randomUUID()}`;
 }
 
-/** Whether `save` is {@link SAVE}. */
-const isThatSave = (save: HeldSave) => save.id === SAVE.id;
+/** Removes {@link SAVE}, and leaves any other. */
+const withoutThatSave = (save: HeldSave) =>
+  save.id === SAVE.id ? undefined : save;
 
-test("a save put in memory is listed for its attempt until it is deleted or its attempt cleared", async () => {
+/** `save`, given in the place of {@link SAVE}. */
+const afterThatSave = (save: HeldSave) => ({ ...save, replaces: SAVE.value });
+
+test("a save put in memory is listed for its attempt, as it was last changed, until it is removed or its attempt cleared", async () => {
   const store = memoryStore();
   const later = { ...SAVE, id: "0".repeat(32) as SaveId, order: 1 };
   const other = {
@@ -46,9 +51,10 @@ test("a save put in memory is listed for its attempt until it is deleted or its 
     saves: [SAVE, later],
     unreadable: 0,
   });
-  await store.delete(SAVE.attempt, isThatSave);
+  await store.update(SAVE.attempt, withoutThatSave);
+  await store.update(SAVE.attempt, afterThatSave);
   expect(await store.list(SAVE.attempt)).toEqual({
-    saves: [later],
+    saves: [afterThatSave(later)],
     unreadable: 0,
   });
   await store.clear(SAVE.attempt);
@@ -81,7 +87,7 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
     });
   });
 
-  test("a save put is listed for its attempt until it is deleted", async () => {
+  test("a save put is listed for its attempt, as it was last changed, until it is removed", async () => {
     const store = indexedDbStore(databaseName("round-trip"));
     const later = {
       ...SAVE,
@@ -102,9 +108,10 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
       saves: [SAVE, later],
       unreadable: 0,
     });
-    await store.delete(SAVE.attempt, isThatSave);
+    await store.update(SAVE.attempt, withoutThatSave);
+    await store.update(SAVE.attempt, afterThatSave);
     expect(await store.list(SAVE.attempt)).toEqual({
-      saves: [later],
+      saves: [afterThatSave(later)],
       unreadable: 0,
     });
   });
@@ -114,7 +121,7 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
     await indexedDbStore(name).put({ ...SAVE, state: "plotted:3" });
     const records = await storedSaves({ database: name });
     expect(records.map((record) => JSON.stringify(record))).toEqual([
-      '{"version":1,"id":"4f1c2a9be07d43c58a6e1d2f3b4c5d6e","attempt":"att_06hzp1s9q4d4m8qz7v3d5r8tvw","item":"I1","response":"RESPONSE","value":{"base":{"identifier":"ChoiceB"}},"order":0,"state":"plotted:3"}',
+      '{"version":1,"id":"4f1c2a9be07d43c58a6e1d2f3b4c5d6e","attempt":"att_06hzp1s9q4d4m8qz7v3d5r8tvw","item":"I1","response":"RESPONSE","value":{"base":{"identifier":"ChoiceB"}},"replaces":{"base":null},"order":0,"state":"plotted:3"}',
     ]);
   });
 
@@ -134,7 +141,7 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
       unreadable: 1,
     });
     expect(await storedSaves({ database: name })).toEqual([later, record]);
-    await store.delete(SAVE.attempt, () => true);
+    await store.update(SAVE.attempt, () => undefined);
     expect(await storedSaves({ database: name })).toEqual([later]);
   });
 

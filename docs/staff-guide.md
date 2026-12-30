@@ -126,7 +126,7 @@ Each link works for 72 hours. When you hand them out in stages, enter only those
 
 ### Change a name, an address, or roles
 
-Open the person. Under **Name, address, and roles**, change what you need, and press **Save**. Another **Email address** signs them out everywhere, and an invitation or reset link they have not used stops working: [reset their sign-in](#reset-a-sign-in) for another. Do so too when a link went to a wrong address: whoever got it may have set a password with it, which works until then. An organisation keeps one administrator at least: "This is the last administrator. Make someone else one first."
+Open the person. Under **Name, address, and roles**, change what you need, and press **Save**. Another **Email address** signs them out everywhere, and an invitation or reset link they have not used stops working: [reset their sign-in](#reset-a-sign-in) for another. Do so too when a link went to a wrong address: whoever got it may have set a password with it, which works until then. An organisation keeps one administrator at least who can sign in: "No other administrator can sign in yet. Make someone else one, and wait until they have set up their sign-in."
 
 ### Assign to an examination or a room
 

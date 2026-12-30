@@ -10,6 +10,7 @@ use axum::middleware::{self, Next};
 use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
+use provatia_kernel_testing::answer;
 use provatia_lti_tool::id::DeepLinkId;
 use provatia_lti_tool_testing::{DeepLinking, Installation, served_delivery};
 use provatia_service_testing::{LocalServer, LogCapture, http_client};
@@ -26,8 +27,6 @@ const DELIVERY: &str = "dlv_01m92q79rwft48nwwxbdjt2j29";
 const RESIT: &str = "dlv_01m92q79rwft48nwwxbdjt2jaa";
 /// The test of the stand-in kernel's tenant, which has an adaptive section.
 const TEST: &str = "tst_01m92px12yf8qvgv88322cfnjs";
-/// The root of the test.
-const ROOT: &str = "rot_01m92px12qfcma3avvey6jgs5a";
 
 /// The requests a stand-in kernel received, as method and path.
 type Requests = Arc<Mutex<Vec<String>>>;
@@ -94,19 +93,15 @@ async fn kernel_listing(tests: Value, outcomes: Value) -> (LocalServer, Requests
             "/v1/content/{test}/versions/{version}/description",
             get(move |Path((_, version)): Path<(String, u32)>| {
                 let outcomes = if version == 2 { outcomes } else { json!([]) };
-                future::ready(Json(json!({
-                    "kind": "test",
-                    "qti_identifier": "placement",
-                    "title": "Placement test",
-                    "root": ROOT,
-                    "path": "test.xml",
-                    "outcomes": outcomes,
-                    "interactions": ["qti-choice-interaction"],
-                    "context_variables": [],
-                    "features": [],
-                    "items": [], "vendor_extensions": [], "plays_sound": false,
-                    "adaptive_sections": [{ "identifier": "S2", "engine": "https://cat.example/" }],
-                })))
+                future::ready(Json(answer(
+                    "ContentDescription",
+                    json!({
+                        "kind": "test",
+                        "title": "Placement test",
+                        "outcomes": outcomes,
+                        "adaptive_sections": [{ "identifier": "S2", "engine": "https://cat.example/" }],
+                    }),
+                )))
             }),
         )
         .fallback(|| future::ready(StatusCode::METHOD_NOT_ALLOWED.into_response()))

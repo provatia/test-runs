@@ -9,6 +9,7 @@ use axum::extract::Path;
 use axum::http::header::CONTENT_TYPE;
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use provatia_kernel_testing::answer;
 use provatia_service_testing::LocalServer;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -46,22 +47,23 @@ async fn refusing(kept: Arc<Mutex<Kept>>) -> LocalServer {
     let held = async |Path(id): Path<String>| {
         let item =
             json!({ "reference": "I1", "item": "itm_00000000000000000000000001", "version": 1 });
-        Json(json!({
-            "id": id, "qti_identifier": "mars", "title": "Mars", "version": 1, "root": ROOT,
-            "path": "mars.xml", "created_at": "2026-12-05T09:05:37Z", "items": [item],
-            "sections": [],
-        }))
+        Json(answer(
+            "ContentObject",
+            json!({
+                "id": id, "kind": "test", "qti_identifier": "mars", "title": "Mars", "root": ROOT,
+                "path": "mars.xml", "items": [item],
+            }),
+        ))
     };
     // An item gives the points that the section of a template asks for.
     let score = json!({
         "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 30.0,
     });
     let described = async move || {
-        Json(json!({
-            "title": "Mars", "qti_identifier": "mars", "root": ROOT, "path": "mars.xml",
-            "outcomes": [score], "interactions": [], "context_variables": [], "adaptive_sections": [],
-            "features": [], "vendor_extensions": [], "plays_sound": false, "items": [],
-        }))
+        Json(answer(
+            "ContentDescription",
+            json!({ "title": "Mars", "qti_identifier": "mars", "outcomes": [score] }),
+        ))
     };
     let read_as = Arc::clone(&kept);
     let read = async move |Path((id, _)): Path<(String, u32)>| {
@@ -88,7 +90,7 @@ async fn refusing(kept: Arc<Mutex<Kept>>) -> LocalServer {
         let root = json!({
             "id": ROOT, "items": placed("items", "item"), "sections": placed("sections", "section"),
         });
-        (StatusCode::CREATED, Json(root))
+        (StatusCode::CREATED, Json(answer("Root", root)))
     };
     let refused = async move || {
         let (status, code) = kept.lock().expect("the answers").refusal;

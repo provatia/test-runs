@@ -11,7 +11,8 @@ use super::interaction::{self, Interaction, Media};
 use super::visibility::Hidden;
 use super::{
     AttemptEnd, BrokenConstraint, CompletionStatus, InvalidResponse, ItemContent, ItemInput,
-    ItemInputError, ItemSession, ItemState, RefusedResponse, processing, supplied,
+    ItemInputError, ItemSession, ItemState, RefusedResponse, StoppedProcessing, processing,
+    supplied,
 };
 use crate::time::Timestamp;
 
@@ -392,6 +393,18 @@ impl ItemSession {
     /// closes an item never attempted, whenever that is.
     pub(crate) fn closed_unattempted(mut self, content: &ItemContent) -> Self {
         processing::run(content, &mut self);
+        self.state = ItemState::Closed;
+        self
+    }
+
+    /// The session, which is initial, in the place of one that is lost:
+    /// closed after an attempt whose responses nobody knows, so that its
+    /// response processing counts as stopped.
+    pub(crate) fn closed_without_responses(mut self) -> Self {
+        self.num_attempts = 1;
+        self.completion_status = self.starting_status();
+        self.stopped_processing
+            .get_or_insert(StoppedProcessing::Response);
         self.state = ItemState::Closed;
         self
     }

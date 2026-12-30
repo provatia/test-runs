@@ -2,7 +2,8 @@
 //! staff member holds the administrator role creates, lists, retrieves,
 //! changes, resets, deactivates, and activates, and whose name it removes:
 //! creating one discloses their invitation link, and resetting one a reset
-//! link. No change leaves the organisation without an active administrator.
+//! link. No change leaves the organisation without an active administrator
+//! who has enrolled.
 
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
@@ -167,7 +168,6 @@ impl UpdateStaffMember {
         (status = 201, description = "The staff member, with their invitation link", body = InvitedStaffMember, headers(("Location" = String, description = "The path of the staff member"))),
         (status = 403, description = NO_CONFIRMED_ADMINISTRATOR),
         (status = 409, description = "Another staff member of the installation has the email address, compared without regard to case: `email_address_in_use`"),
-        (status = 422, description = "A member is missing or invalid, or unknown: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -250,7 +250,6 @@ pub(crate) struct StaffMemberFilter {
     responses(
         (status = 200, description = "A page of staff members", body = Page<StaffMember>),
         (status = 403, description = NO_ADMINISTRATOR),
-        (status = 422, description = "`starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -324,7 +323,7 @@ pub(crate) async fn get(
             ("ETag" = String, description = "The entity tag of what a change of the staff member changes"),
         )),
         (status = 403, description = NO_CONFIRMED_ADMINISTRATOR),
-        (status = 409, description = "Another staff member of the installation has the email address, compared without regard to case: `email_address_in_use`; the roles would leave the organisation without an active administrator: `last_administrator`; or the staff member's name is removed: `former_staff_member`"),
+        (status = 409, description = "Another staff member of the installation has the email address, compared without regard to case: `email_address_in_use`; the roles would leave the organisation without an active administrator who has enrolled: `last_administrator`; or the staff member's name is removed: `former_staff_member`"),
         (status = 422, description = "A member is invalid or unknown, or an assignment names an examination the organisation does not hold: `invalid_request`"),
     ),
     security(("staff_session" = [])),
@@ -474,7 +473,7 @@ pub(crate) async fn reset(
     responses(
         (status = 200, description = "The staff member, deactivated", body = StaffMember),
         (status = 403, description = NO_ADMINISTRATOR),
-        (status = 409, description = "The staff member is the organisation's last active administrator: `last_administrator`"),
+        (status = 409, description = "The staff member is the organisation's last active administrator who has enrolled: `last_administrator`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -657,10 +656,7 @@ impl From<StorageError> for ApiError {
 /// is answered with.
 fn refusal(error: ChangeError) -> ApiError {
     match error {
-        ChangeError::LastAdministrator => ApiError::new(
-            Code::LastAdministrator,
-            "the change would leave the organisation without an active administrator",
-        ),
+        ChangeError::LastAdministrator => ApiError::new(Code::LastAdministrator, error.to_string()),
         ChangeError::Database(error) => error.into(),
     }
 }

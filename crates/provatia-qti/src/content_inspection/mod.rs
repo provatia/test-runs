@@ -1,14 +1,12 @@
-//! Content inspection: what a document declares, and the conformance
-//! features and vendor-defined extensions it uses, read without executing
-//! it; a document as one role is to see it, and the catalog cards a PNP
-//! document selects in it; and the resources a document loads.
+//! Content inspection: what a document declares, and the vendor-defined
+//! extensions it uses, read without executing it; a document as one role is
+//! to see it, and the catalog cards a PNP document selects in it; and the
+//! resources a document loads.
 
 mod answer_scores;
 mod asset_references;
 mod catalog_cards;
 mod describe;
-mod feature;
-mod inventory;
 mod unmatched_keys;
 mod vendor_extensions;
 mod view;
@@ -21,7 +19,6 @@ pub use describe::{
     AdaptiveSection, ContextVariable, Description, DocumentKind, Outcome, PartStructure,
     SectionStructure, SectionsDescription, TestStructure, TimeLimitsDescription, UsedInteraction,
 };
-pub use feature::Feature;
 pub use unmatched_keys::UnmatchedKey;
 pub use vendor_extensions::{VendorExtension, VendorExtensionKind};
 

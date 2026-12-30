@@ -2,6 +2,7 @@
 //! R package `catR`, and standardised scores computed with exact fractions.
 //! Each file of `computed_scores/` states what computed it.
 
+use provatia_kernel_testing::answer;
 use provatia_platform::cohort_scoring::computation::{self, Completed};
 use provatia_platform::cohort_scoring::estimates::Scale;
 use provatia_platform::id::EntryId;
@@ -44,19 +45,13 @@ fn float(value: f64) -> Value {
 /// The completed attempt of an entry of its own, numbered `number`, whose
 /// result awaits `TARGET`.
 fn completed(number: usize, test_outcomes: &Value, items: &[Value]) -> Completed {
-    let result = json!({
-        "attempt": format!("att_{number:06}"),
-        "delivery": "dlv_1",
-        "status": "pending_external_scoring",
-        "scored_test_version": 1,
-        "revision": 1,
-        "reason": "completion",
-        "revised_at": "2026-12-05T10:00:00Z",
-        "completed_at": "2026-12-05T10:00:00Z",
-        "test_outcomes": test_outcomes,
-        "awaiting_scores": ["TARGET"],
-        "items": items,
-    });
+    let result = answer(
+        "AttemptResult",
+        json!({
+            "attempt": format!("att_{number:06}"), "test_outcomes": test_outcomes,
+            "awaiting_scores": ["TARGET"], "items": items,
+        }),
+    );
     Completed {
         entry: EntryId::from(Uuid::from_u128(number as u128)),
         started_at: OffsetDateTime::UNIX_EPOCH,
@@ -101,8 +96,7 @@ fn abilities_agree_with_the_estimates_of_catr() {
                     float(f64::from(correct))
                 };
                 json!({ "key": format!("I{index}"), "item": format!("itm_{index}"),
-                    "delivered_version": 1, "scored_version": 1, "outcomes": outcomes,
-                    "awaiting_scores": [], "unsettled_outcomes": [] })
+                    "outcomes": outcomes })
             })
             .collect();
         // A deviation of 10,000 keeps the 4 decimals of the ability.

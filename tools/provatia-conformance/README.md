@@ -13,10 +13,11 @@
 
 | Path | Holds |
 |---|---|
-| `src/lib.rs` | The commands, and what the library gives other tools: `run_scripts`, which runs scripts in the form of a runtime fixture as `run` runs the fixtures, for `provatia-programmes` |
+| `src/lib.rs` | The commands, and what the library gives other tools: `run_scripts`, which runs scripts in the form of a runtime fixture as `run` runs the fixtures, for `provatia-programmes`, and `used_features`, which finds the features that a document uses, for the tests of `provatia-platform` |
 | `src/main.rs` | The command line |
 | `src/files.rs` | Finding the files a check reads: below a directory, or those of the repository that git does not ignore |
 | `src/certification.rs` | The feature identifiers of the QTI 3 Conformance Certification Guide and what the guide requires of each, which the feature check and the conformance report read, and a test compares with the fetched guide |
+| `src/constructs.rs` | The features that a document uses, by its [constructs](../../conformance/README.md#feature-constructs) |
 | `src/fixtures/` | Finding fixtures (`mod.rs`), and checking each against its JSON Schema (`schema.rs`), its citations (`provenance.rs`), and the features its documents use (`features.rs`) |
 | `src/information_model.rs` | The check of what fixtures and the interpretation record cite of the QTI 3.0.1 information model |
 | `src/interpretations.rs` | The check that the interpretation record holds what fixtures, sources, and documents name, and nothing that none relies on |

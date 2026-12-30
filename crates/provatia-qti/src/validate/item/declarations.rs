@@ -119,25 +119,17 @@ pub(in crate::validate) fn lookup_values(
     let (Some(table), Some(base_type)) = (&declaration.lookup_table, declaration.base_type) else {
         return;
     };
-    let (default, targets): (Option<&String>, Vec<&str>) = match table {
-        LookupTable::MatchTable(table) => (
-            table.default_value.as_ref(),
-            table
-                .entries
-                .iter()
-                .map(|entry| entry.target_value.token())
-                .collect(),
-        ),
-        LookupTable::InterpolationTable(table) => (
-            table.default_value.as_ref(),
-            table
-                .entries
-                .iter()
-                .map(|entry| entry.target_value.as_str())
-                .collect(),
-        ),
+    let (default, targets): (&Option<String>, Vec<&String>) = match table {
+        LookupTable::MatchTable(table) => {
+            let targets = table.entries.iter().map(|entry| &entry.target_value);
+            (&table.default_value, targets.collect())
+        }
+        LookupTable::InterpolationTable(table) => {
+            let targets = table.entries.iter().map(|entry| &entry.target_value);
+            (&table.default_value, targets.collect())
+        }
     };
-    for value in targets.into_iter().chain(default.map(String::as_str)) {
+    for value in targets.into_iter().chain(default) {
         if let Err(expected) = Single::parse_as_written(base_type, value) {
             report.at(
                 &declaration.location,
@@ -174,6 +166,7 @@ mod tests {
         );
     }
 
+    /// The test of interpretation INT-019 of the conformance suite.
     #[test]
     fn a_map_key_and_a_lookup_value_are_values_of_their_variables_base_type() {
         let declarations = "  <qti-response-declaration identifier=\"M\" cardinality=\"single\" base-type=\"integer\"><qti-mapping><qti-map-entry map-key=\"x\" mapped-value=\"1\"/></qti-mapping></qti-response-declaration>\n  <qti-outcome-declaration identifier=\"L\" cardinality=\"single\" base-type=\"integer\"><qti-interpolation-table default-value=\"2\"><qti-interpolation-table-entry source-value=\"1\" target-value=\"y\"/></qti-interpolation-table></qti-outcome-declaration>\n  <qti-outcome-declaration identifier=\"N\" cardinality=\"single\" base-type=\"integer\"><qti-match-table default-value=\"none\"><qti-match-table-entry source-value=\"1\" target-value=\"string\"/></qti-match-table></qti-outcome-declaration>";
