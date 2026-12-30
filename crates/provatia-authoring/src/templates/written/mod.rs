@@ -53,6 +53,6 @@ pub(super) const DOCUMENTS: &[(&str, &str)] = &[
 /// The page of instructions that a section of 0 questions holds, by its QTI
 /// identifier, which another text gives another.
 pub const INSTRUCTIONS: (&str, &str) = (
-    "instructions-b7c2e17ee3109825",
+    "instructions-486f945b60e381a7",
     include_str!("instructions.xml"),
 );

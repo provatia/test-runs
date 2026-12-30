@@ -108,10 +108,9 @@ pub(super) fn sentence(
             format!("B：{{図書館|としょかん}}へ {BLANK}。"),
         ],
         (Language::Korean, None) => vec!["이것은 제 책입니다.".to_owned()],
-        (Language::Korean, Some(Sentence::Dialogue)) => vec![
-            "가: 어디에 가요?".to_owned(),
-            format!("나: 도서관에 {BLANK}."),
-        ],
+        (Language::Korean, Some(Sentence::Blank)) => {
+            vec![format!("저는 매일 아침에 차를 {BLANK}.")]
+        }
         _ => return None,
     };
     let lines = lines.iter().map(|text| with_readings(text, furigana));
@@ -123,7 +122,7 @@ pub(super) fn sentence(
 pub(super) fn figure_shown() -> Element {
     let path = Media::Figure.path();
     let image = format!(
-        r#"<img src="../{path}" alt="Empat persegi, makin besar dari kiri ke kanan" width="320" height="80"/>"#
+        r#"<img src="../{path}" alt="Empat buah persegi, makin besar dari kiri ke kanan" width="320" height="80"/>"#
     );
     line("p", image)
 }
@@ -145,6 +144,9 @@ pub(super) fn material(material: Material) -> Element {
                 "You are new at the village library. The librarian tells you how it works.",
             )]
         }
+        Material::Interview => vec![p(
+            "The village library would like to know its readers better. Someone who works there calls you and asks you a few questions.",
+        )],
         Material::EmailTask => vec![
             p(
                 "You borrowed a book from the village library, and some of its pages are missing. Write an email to the librarian. In your email:",
@@ -188,14 +190,9 @@ pub(super) fn material(material: Material) -> Element {
             ),
         ],
         Material::TwoWords => vec![p("<strong>square / larger</strong>")],
-        Material::Introduction => vec![
-            p("Introduce yourself. You could talk about one or more of these:"),
-            list(&[
-                "the place where you live;",
-                "what you like to read;",
-                "why you are learning English.",
-            ]),
-        ],
+        Material::Introduction => vec![p(
+            "Tell the people of your study group who you are. Say where you grew up and what you do in the evening.",
+        )],
         Material::SituationToAnswer => vec![p(
             "You borrowed a book from the village library for a friend, who has left it on a bus. You go to the librarian to explain what happened and to offer a way to put it right. What would you say to the librarian?",
         )],
@@ -229,19 +226,35 @@ pub(super) const INCOMPLETE_WORDS: ([(&str, &str); 10], &str) = (
     " often say that a short walk under the trees clears the mind. For this reason, many towns now plant small gardens on empty land beside busy roads, where neighbours meet, grow vegetables, and teach their children the names of flowers.",
 );
 
-/// The lines of notes with a gap each: what stands before the gap, the word
-/// or number that fills it, and what follows.
-pub(super) const NOTES: [(&str, &str, &str); 10] = [
-    ("The library opens at", "8", "in the morning."),
-    ("The new room stands beside the", "garden", "."),
-    ("Each family may borrow", "3", "books."),
-    ("A book may be kept for", "two weeks", "."),
-    ("Damaged books are mended on", "Saturday", "."),
-    ("The people who mend them are", "volunteers", "."),
-    ("Stories are read aloud by a", "teacher", "."),
-    ("The room has wide", "windows", "."),
-    ("Children come after", "school", "."),
-    ("Every visitor signs the", "guest book", "."),
+/// The lines of notes with a gap each: what stands before the gap, what fills
+/// it, the words of the passage first and then what is as right, and what
+/// follows.
+pub(super) const NOTES: [(&str, &[&str], &str); 10] = [
+    ("The library opens at", &["eight", "8"], "in the morning."),
+    ("The new room stands beside the", &["garden"], "."),
+    ("Each family may borrow", &["three", "3"], "books."),
+    ("A book may be kept for", &["two weeks", "2 weeks"], "."),
+    (
+        "Damaged books are mended on",
+        &["Saturday mornings", "Saturday"],
+        ".",
+    ),
+    ("The people who mend them are", &["volunteers"], "."),
+    ("Stories are read aloud by a", &["teacher"], "."),
+    ("The room has wide", &["windows"], "."),
+    ("Children come after", &["school"], "."),
+    ("Every visitor signs the", &["guest book"], "."),
+];
+
+/// Questions with a gap for the answer, as [`NOTES`].
+pub(super) const QUESTIONS: [(&str, &[&str], &str); 3] = [
+    ("At what time does the library open?", &["eight", "8"], ""),
+    (
+        "On which day are damaged books mended?",
+        &["Saturday", "Saturday mornings"],
+        "",
+    ),
+    ("What does every visitor sign?", &["guest book"], ""),
 ];
 
 /// The sentence of a first speaker; the reply to it, a gap at each `None`;
@@ -446,6 +459,29 @@ fn words(language: Option<Language>) -> Words {
         },
     }
 }
+
+/// Statements about the English passage: those that it bears out, those that
+/// it contradicts, and those of which it says nothing.
+pub(super) const JUDGED: [[&str; 4]; 3] = [
+    [
+        "The library keeps its shelves tidy.",
+        "Children read at the library when their lessons are over.",
+        "The reading room is newer than the rest of the library.",
+        "The library has more visitors every month.",
+    ],
+    [
+        "The library stands in a large building.",
+        "A family may keep its books for a month.",
+        "Damaged books are thrown away.",
+        "The reading room is dark in the afternoon.",
+    ],
+    [
+        "The librarian lives in the village.",
+        "Most of the volunteers are teachers.",
+        "The reading room cost more than the books.",
+        "The library lends films.",
+    ],
+];
 
 /// `text` with the reading of each Japanese word over it where `furigana`,
 /// and without it otherwise.

@@ -56,25 +56,57 @@ pub fn verified(
     config_key: &str,
     browser_exam_keys: &[String],
 ) -> bool {
-    let sent = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
-    let holds = |address: &str, config_key_hash: Option<&str>, request_hash: Option<&str>| {
-        config_key_hash
-            .zip(request_hash)
-            .is_some_and(|(config_key_hash, request_hash)| {
-                matches(address, config_key, config_key_hash)
-                    && browser_exam_keys
-                        .iter()
-                        .any(|key| matches(address, key, request_hash))
+    hashes_sent(headers, uri).iter().any(|sent| {
+        matches(&sent.address, config_key, sent.config_key)
+            && sent.browser_exam_key.is_some_and(|hash| {
+                browser_exam_keys
+                    .iter()
+                    .any(|key| matches(&sent.address, key, hash))
             })
-    };
-    let requested = (sent(CONFIG_KEY_HASH), sent(REQUEST_HASH));
-    let by_browser = requested.0.is_some()
-        && request_addresses(headers, uri)
-            .iter()
-            .any(|address| holds(address, requested.0, requested.1));
-    by_browser
-        || sent(PAGE)
-            .is_some_and(|page| holds(page, sent(PAGE_CONFIG_KEY_HASH), sent(PAGE_REQUEST_HASH)))
+    })
+}
+
+/// Whether the request of `uri` and `headers` carries the hash of
+/// `config_key`, as [`verified`] reads it: Safe Exam Browser of any version
+/// is open with that configuration.
+#[must_use]
+pub fn is_configured(headers: &HeaderMap, uri: &Uri, config_key: &str) -> bool {
+    hashes_sent(headers, uri)
+        .iter()
+        .any(|sent| matches(&sent.address, config_key, sent.config_key))
+}
+
+/// The hashes that a request carries for one address.
+struct Sent<'a> {
+    address: String,
+    config_key: &'a str,
+    browser_exam_key: Option<&'a str>,
+}
+
+/// The hashes that the request of `uri` and `headers` carries: the
+/// browser's own, of the request's address with either scheme, and those of
+/// a page.
+fn hashes_sent<'a>(headers: &'a HeaderMap, uri: &Uri) -> Vec<Sent<'a>> {
+    let sent = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
+    let mut hashes = Vec::new();
+    if let Some(config_key) = sent(CONFIG_KEY_HASH) {
+        let browser_exam_key = sent(REQUEST_HASH);
+        hashes.extend(request_addresses(headers, uri).map(|address| Sent {
+            address,
+            config_key,
+            browser_exam_key,
+        }));
+    }
+    hashes.extend(
+        sent(PAGE)
+            .zip(sent(PAGE_CONFIG_KEY_HASH))
+            .map(|(address, config_key)| Sent {
+                address: address.to_owned(),
+                config_key,
+                browser_exam_key: sent(PAGE_REQUEST_HASH),
+            }),
+    );
+    hashes
 }
 
 /// The hash of `key` for `address`, without the address's fragment, in
@@ -103,7 +135,7 @@ fn matches(address: &str, key: &str, sent: &str) -> bool {
 /// The absolute addresses the request of `uri` and `headers` may have been
 /// made for, `http` and `https`, at the authority of its target or else of
 /// its `Host` header; none without either.
-fn request_addresses(headers: &HeaderMap, uri: &Uri) -> Vec<String> {
+fn request_addresses(headers: &HeaderMap, uri: &Uri) -> impl Iterator<Item = String> {
     let authority = uri.authority().map(ToString::to_string).or_else(|| {
         headers
             .get(header::HOST)
@@ -111,11 +143,8 @@ fn request_addresses(headers: &HeaderMap, uri: &Uri) -> Vec<String> {
             .map(str::to_owned)
     });
     let path = uri.path_and_query().map_or("/", |path| path.as_str());
-    authority.map_or_else(Vec::new, |authority| {
-        ["http", "https"]
-            .iter()
-            .map(|scheme| format!("{scheme}://{authority}{path}"))
-            .collect()
+    authority.into_iter().flat_map(move |authority| {
+        ["http", "https"].map(|scheme| format!("{scheme}://{authority}{path}"))
     })
 }
 
@@ -181,6 +210,9 @@ mod tests {
         assert!(!verified(&sent, &other, CONFIG_KEY, &keys));
         assert!(!verified(&sent, &uri, BROWSER_EXAM_KEY, &keys));
         assert!(!verified(&sent, &uri, CONFIG_KEY, &[CONFIG_KEY.to_owned()]));
+        assert!(is_configured(&sent, &uri, CONFIG_KEY));
+        assert!(!is_configured(&sent, &other, CONFIG_KEY));
+        assert!(!is_configured(&sent, &uri, BROWSER_EXAM_KEY));
     }
 
     #[test]
@@ -195,12 +227,16 @@ mod tests {
             (PAGE_REQUEST_HASH, &hash(page, BROWSER_EXAM_KEY)),
         ]);
         assert!(verified(&sent, &uri, CONFIG_KEY, &keys));
+        assert!(is_configured(&sent, &uri, CONFIG_KEY));
+        assert!(!is_configured(&sent, &uri, BROWSER_EXAM_KEY));
         let elsewhere = headers(&[
             (PAGE, "https://platform.example/other"),
             (PAGE_CONFIG_KEY_HASH, &hash(page, CONFIG_KEY)),
             (PAGE_REQUEST_HASH, &hash(page, BROWSER_EXAM_KEY)),
         ]);
-        assert!(!verified(&elsewhere, &uri, CONFIG_KEY, &keys));
-        assert!(!verified(&HeaderMap::new(), &uri, CONFIG_KEY, &keys));
+        for none in [elsewhere, HeaderMap::new()] {
+            assert!(!verified(&none, &uri, CONFIG_KEY, &keys));
+            assert!(!is_configured(&none, &uri, CONFIG_KEY));
+        }
     }
 }

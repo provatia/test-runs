@@ -190,9 +190,8 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
           .getByRole("article", { name: `Question ${String(number)}` })
           .locator("provatia-item")
           .nth(1)
-          .getByRole("radio", {
-            name: `Jawaban ${optionOf(keys[number - 1] ?? "")}`,
-          }),
+          .getByRole("radio")
+          .nth("ABCDE".indexOf(optionOf(keys[number - 1] ?? ""))),
       ).toBeChecked();
     }
   });

@@ -57,7 +57,7 @@ async fn refusing(kept: Arc<Mutex<Kept>>) -> LocalServer {
     };
     // An item gives the points that the section of a template asks for.
     let score = json!({
-        "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 30.0,
+        "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 25.0,
     });
     let described = async move || {
         Json(answer(

@@ -3,10 +3,7 @@
     "verdict": "met",
     "runs": ["skd-cpns/browser: no start after admission closes"]
   },
-  "free-movement-within-a-part": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "free-movement-within-a-part": { "verdict": "met", "runs": ["scores.json"] },
   "identity-check-before-start": {
     "verdict": "met",
     "runs": ["skd-cpns/browser: refused at the check"]
@@ -15,22 +12,14 @@
     "verdict": "met",
     "runs": ["scores.json", "browser: four options"]
   },
+  "minimum-time-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] },
   "no-report-when-terminated": {
     "verdict": "met",
     "runs": ["browser: no report when terminated"]
   },
-  "no-return-to-ended-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  },
-  "overall-from-part-scores": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
-  "part-score": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "no-return-to-ended-part": { "verdict": "met", "runs": ["time-limit.json"] },
+  "overall-from-part-scores": { "verdict": "met", "runs": ["scores.json"] },
+  "part-score": { "verdict": "met", "runs": ["scores.json"] },
   "part-scores-shown-to-candidate": {
     "verdict": "met",
     "runs": ["browser: section scores read"]
@@ -43,12 +32,6 @@
     "verdict": "met",
     "runs": ["browser: result comes later", "browser: result after release"]
   },
-  "scaled-score-from-a-table": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
-  "time-limit-of-a-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  }
+  "scaled-score-from-a-table": { "verdict": "met", "runs": ["scores.json"] },
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] }
 }

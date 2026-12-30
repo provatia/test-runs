@@ -165,16 +165,9 @@
   "steps": [
     {
       "at": "2026-04-20T07:00:05+07:00",
-      "input": {
-        "type": "endTest"
-      },
+      "input": { "type": "endTest" },
       "expect": {
-        "test": {
-          "state": "closed",
-          "presented": {
-            "$captured": "form"
-          }
-        }
+        "test": { "state": "closed", "presented": { "$captured": "form" } }
       }
     }
   ]

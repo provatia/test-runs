@@ -7,19 +7,22 @@ import { type ReactNode, useState } from "react";
 
 import { Select } from "../../../components/index.ts";
 import { FileButton } from "../../../forms/file-button.tsx";
+import { byName } from "../../../language/by-name.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { localTimeZone } from "../../../time/time-zone.ts";
+import { filled } from "../rooms/rooms.ts";
 
 /** The choice of the room, where there are several, and the button. */
 export function ReportsDownload({
-  examination: { id, rooms },
+  examination,
 }: {
   readonly examination: ExaminationInFull;
 }): ReactNode {
   const { results: words, invigilation } = examinationsStrings.useStrings();
   const language = useLanguage();
   const [room, setRoom] = useState("");
+  const rooms = byName(filled(examination), ({ name }) => name, language);
   const ofRoom = room === "" ? {} : { room };
   return (
     <>
@@ -37,7 +40,7 @@ export function ReportsDownload({
       <FileButton
         label={words.downloadReports}
         variant="text"
-        path={`/v1/examinations/${id}/results/reports`}
+        path={`/v1/examinations/${examination.id}/results/reports`}
         body={{ language, time_zone: localTimeZone(), ...ofRoom }}
         name={`${`${words.reportsFile} ${room}`.trim()}.pdf`}
       />

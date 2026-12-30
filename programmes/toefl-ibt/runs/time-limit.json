@@ -1,179 +1,86 @@
 {
   "title": "Reading's first module closes 21 minutes after the test starts, its second 9 minutes after it starts, and Build a Sentence 6 minutes after Writing starts, each going on, and no question of an ended module opens again; Listening's modules and Writing start with times of their own",
-  "session": {
-    "at": "2027-04-10T09:00:00+07:00",
-    "seed": 1
-  },
+  "session": { "at": "2027-04-10T09:00:00+07:00", "seed": 1 },
   "steps": [
-    {
-      "at": "2027-04-10T09:00:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2027-04-10T09:00:05+07:00", "input": { "type": "begin" } },
     {
       "at": "2027-04-10T09:20:59+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "READING1-11"
-        }
-      },
-      "expect": {
-        "test": {
-          "remaining": {
-            "reading-router": 1
-          }
-        }
-      }
+      "input": { "type": "navigate", "target": { "item": "READING1-11" } },
+      "expect": { "test": { "remaining": { "reading-router": 1 } } }
     },
     {
       "at": "2027-04-10T09:21:01+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "READING1-12"
-        }
-      },
+      "input": { "type": "navigate", "target": { "item": "READING1-12" } },
       "expect": {
         "rejected": true,
         "test": {
-          "position": {
-            "testPart": "reading-lower",
-            "item": "READING2L-01"
-          }
+          "position": { "testPart": "reading-lower", "item": "READING2L-01" }
         }
       }
     },
-    {
-      "at": "2027-04-10T09:21:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2027-04-10T09:21:05+07:00", "input": { "type": "begin" } },
     {
       "at": "2027-04-10T09:21:10+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "READING1-01"
-        }
-      },
+      "input": { "type": "navigate", "target": { "item": "READING1-01" } },
       "expect": {
         "rejected": true,
         "test": {
-          "position": {
-            "testPart": "reading-lower",
-            "item": "READING2L-01"
-          }
+          "position": { "testPart": "reading-lower", "item": "READING2L-01" }
         }
       }
     },
     {
       "at": "2027-04-10T09:29:59+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "READING2L-11"
-        }
-      },
-      "expect": {
-        "test": {
-          "remaining": {
-            "reading-lower": 1
-          }
-        }
-      }
+      "input": { "type": "navigate", "target": { "item": "READING2L-11" } },
+      "expect": { "test": { "remaining": { "reading-lower": 1 } } }
     },
     {
       "at": "2027-04-10T09:30:01+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "READING2L-12"
-        }
-      },
+      "input": { "type": "navigate", "target": { "item": "READING2L-12" } },
       "expect": {
         "rejected": true,
         "test": {
           "position": {
             "testPart": "listening-router",
-            "item": "LISTENING1-01"
+            "item": "LISTENING_UNSCORED-01"
           },
-          "remaining": {
-            "listening-router": 1079
-          }
+          "remaining": { "listening-router": 1079 }
         }
       }
     },
     {
       "at": "2027-04-10T09:30:05+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
-          "remaining": {
-            "listening-lower": 420,
-            "LISTENING2L-01": 150
-          },
-          "moves": {
-            "items": []
-          }
+          "remaining": { "listening-lower": 420, "LISTENING2L-01": 22 },
+          "moves": { "items": [] }
         }
       }
     },
     {
       "at": "2027-04-10T09:30:06+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
-          "position": {
-            "testPart": "writing",
-            "item": "BUILD-01"
-          },
-          "remaining": {
-            "writing": 1380
-          }
+          "position": { "testPart": "writing", "item": "BUILD-01" },
+          "remaining": { "writing": 1380 }
         }
       }
     },
-    {
-      "at": "2027-04-10T09:30:10+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2027-04-10T09:30:10+07:00", "input": { "type": "begin" } },
     {
       "at": "2027-04-10T09:36:05+07:00",
-      "input": {
-        "type": "navigate",
-        "target": "next"
-      },
-      "expect": {
-        "test": {
-          "remaining": {
-            "BUILD": 1
-          }
-        }
-      }
+      "input": { "type": "navigate", "target": "next" },
+      "expect": { "test": { "remaining": { "BUILD": 1 } } }
     },
     {
       "at": "2027-04-10T09:36:07+07:00",
-      "input": {
-        "type": "begin"
-      },
+      "input": { "type": "begin" },
       "expect": {
         "test": {
-          "position": {
-            "testPart": "writing",
-            "item": "EMAIL-01"
-          },
-          "remaining": {
-            "EMAIL": 419
-          }
+          "position": { "testPart": "writing", "item": "EMAIL-01" },
+          "remaining": { "EMAIL": 419 }
         }
       }
     }
