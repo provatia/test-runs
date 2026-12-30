@@ -251,6 +251,33 @@ test("an answer given after one that the kernel took, and whose acknowledgement 
 });
 
 /** player/attempt-controller#Acknowledgement lost before a later answer */
+test("an answer given after one that is acknowledged late is sent, though another device has changed the question since", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const kernel = new ScriptedKernel([RESPONSE, REPORT]);
+  const page = await kernel.open(storeForEnvironment("acknowledged-late"));
+  try {
+    kernel.dropsAcknowledgments = true;
+    page.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await kernel.receiving(1);
+    kernel.dropsAcknowledgments = false;
+    kernel.answerElsewhere(CHOICE_D, { response: REPORT });
+    kernel.hold();
+    page.reconnect();
+    await kernel.receiving(2);
+    page.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
+    vi.advanceTimersByTime(11_000);
+    kernel.release();
+    expect(await firstSnapshot(page, holdsNothing)).toMatchObject({
+      responses: { [RESPONSE]: CHOICE_C },
+      refusals: [],
+    });
+    expect(recorded(kernel)).toEqual([CHOICE_B, CHOICE_C]);
+  } finally {
+    page.close();
+  }
+});
+
+/** player/attempt-controller#Acknowledgement lost before a later answer */
 test("such an answer is sent as the attempt is opened again, too", async () => {
   const kernel = new ScriptedKernel();
   const store = storeForEnvironment("lost-before-closed");

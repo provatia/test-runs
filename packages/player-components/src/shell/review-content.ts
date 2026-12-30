@@ -9,9 +9,18 @@ import type {
 } from "@provatia/kernel-client";
 import { html, nothing } from "lit";
 
+import {
+  heldFor,
+  isNull,
+  isSame,
+  valuesOf,
+} from "../content/response-values.js";
 import type { LocaleWith } from "../locales/loaded-words.js";
 import type { Locale } from "../locales/locale.js";
 import type { ProvatiaReview } from "./review.js";
+
+/** Responses of an item, by their identifiers. */
+type Responses = Readonly<Record<string, QtiValue>>;
 
 /** The QTI elements of an item's feedback. */
 const FEEDBACK_ELEMENTS =
@@ -31,16 +40,127 @@ function feedbackIn(document: XMLDocument, elements: string): Element[] {
   );
 }
 
+/** The elements of `document` that the response `identifier` is bound to. */
+function interactionsOf(document: XMLDocument, identifier: string): Element[] {
+  return [...document.querySelectorAll("[response-identifier]")].filter(
+    (element) => element.getAttribute("response-identifier") === identifier,
+  );
+}
+
 /**
- * The item `markup` as the candidate answered it, without the feedback
+ * Whether each response of `correct` belongs to choice interactions of
+ * `document`, whose choices tell what is correct.
+ */
+function isOfChoices(document: XMLDocument, correct: Responses): boolean {
+  return Object.keys(correct).every((identifier) => {
+    const interactions = interactionsOf(document, identifier);
+    return (
+      interactions.length > 0 &&
+      interactions.every(
+        ({ localName }) => localName === "qti-choice-interaction",
+      )
+    );
+  });
+}
+
+/** Writes `words`, of the language `language`, on a line beneath `choice`. */
+function write(choice: Element, words: string, language: string): void {
+  let within = choice;
+  for (const name of ["div", "strong", "small"]) {
+    const element = choice.ownerDocument.createElementNS(
+      choice.namespaceURI,
+      name,
+    );
+    within.append(element);
+    within = element;
+  }
+  within.textContent = words;
+  choice.lastElementChild?.setAttribute("lang", language);
+}
+
+/**
+ * Writes beneath each choice of `document` that is one of `responses`, or of
+ * `correct`, which of them it is, in the words of `locale`.
+ */
+function markChoices(
+  document: XMLDocument,
+  responses: Responses,
+  correct: Responses,
+  { language, strings }: LocaleWith<"later">,
+): void {
+  const words = strings.later.review;
+  for (const [identifier, value] of Object.entries(correct)) {
+    const chosen = valuesOf(heldFor(responses, identifier), "identifier");
+    const solutions = valuesOf(value, "identifier");
+    for (const choice of interactionsOf(document, identifier).flatMap(
+      (interaction) => [...interaction.children],
+    )) {
+      const name = choice.getAttribute("identifier");
+      const isSolution = solutions.includes(name);
+      if (chosen.includes(name)) {
+        write(choice, isSolution ? words.right : words.response, language);
+      } else if (isSolution) {
+        write(choice, words.correct, language);
+      }
+    }
+  }
+}
+
+/**
+ * What two responses are compared by: a string composed, a pair without a
+ * direction with its identifiers in one order, and the values of a list in one
+ * order where it `isUnordered`, as the kernel compares them.
+ */
+function compared(value: QtiValue, isUnordered: boolean): unknown {
+  const single = (type: string, each: unknown) => {
+    const text = JSON.stringify(
+      type === "pair" && Array.isArray(each) ? each.toSorted() : each,
+    );
+    return `${type} ${text.normalize("NFC")}`;
+  };
+  if ("list" in value) {
+    const values = Object.entries(value.list ?? {}).flatMap(([type, each]) =>
+      each.map((one: unknown) => single(type, one)),
+    );
+    return isUnordered ? values.toSorted() : values;
+  }
+  return "base" in value
+    ? Object.entries(value.base ?? {}).map(([type, one]) => single(type, one))
+    : value;
+}
+
+/**
+ * Whether `responses` are `correct`, in whatever order the values of one of
+ * the cardinality `multiple` in `document` were given.
+ */
+function isRight(
+  document: XMLDocument,
+  responses: Responses,
+  correct: Responses,
+): boolean {
+  return Object.entries(correct).every(([identifier, solution]) => {
+    const given = heldFor(responses, identifier);
+    const isUnordered =
+      document.querySelector(
+        `qti-response-declaration[identifier="${CSS.escape(identifier)}"][cardinality="multiple"]`,
+      ) !== null;
+    return (
+      given !== undefined &&
+      isSame(compared(given, isUnordered), compared(solution, isUnordered))
+    );
+  });
+}
+
+/**
+ * The item `document` as the candidate answered it, without the feedback
  * blocks that explain it, and its explanation: the item with those blocks
  * alone in its body, `undefined` where it has none.
  */
-function explained(markup: string): {
+function explained(document: XMLDocument): {
   readonly answered: string;
   readonly explanation: string | undefined;
 } {
-  const document = new DOMParser().parseFromString(markup, "application/xml");
+  const serializer = new XMLSerializer();
   const blocks = feedbackIn(document, EXPLANATION_ELEMENT).filter(
     (block, _, all) =>
       !all.some((other) => other !== block && other.contains(block)),
@@ -48,7 +168,10 @@ function explained(markup: string): {
   const explanation = document.cloneNode(true) as XMLDocument;
   const body = explanation.querySelector("qti-item-body");
   if (blocks.length === 0 || body === null) {
-    return { answered: markup, explanation: undefined };
+    return {
+      answered: serializer.serializeToString(document),
+      explanation: undefined,
+    };
   }
   body.replaceChildren(
     ...blocks.map((block) => explanation.importNode(block, true)),
@@ -59,7 +182,6 @@ function explained(markup: string): {
   for (const block of blocks) {
     block.remove();
   }
-  const serializer = new XMLSerializer();
   return {
     answered: serializer.serializeToString(document),
     explanation: serializer.serializeToString(explanation),
@@ -93,17 +215,13 @@ function statesOf(reviewed: ReviewedItem): Readonly<Record<string, string>> {
 
 /**
  * The correct responses of `reviewed`, where the review gives them and the
- * item has one: an essay has none, and each of its is NULL.
+ * item has one: that of an essay is NULL.
  */
-function correctResponses(
-  reviewed: ReviewedItem,
-): ReviewedItem["correct_responses"] {
-  const correct = reviewed.correct_responses;
-  return Object.values(correct ?? {}).some(
-    (value) => !Object.values(value).includes(null),
-  )
-    ? correct
-    : undefined;
+function correctResponses(reviewed: ReviewedItem): Responses | undefined {
+  const correct = Object.entries(reviewed.correct_responses ?? {}).filter(
+    ([, value]) => !isNull(value),
+  );
+  return correct.length === 0 ? undefined : Object.fromEntries(correct);
 }
 
 /** The number `value` holds, as a score, if it holds one. */
@@ -150,8 +268,18 @@ function itemShown(
   const isAwaited = reviewed.unsettled_outcomes?.includes("SCORE") ?? false;
   const scored = score(reviewed.outcomes?.["SCORE"]);
   const maximum = score(reviewed.outcomes?.["MAXSCORE"]);
+  const document = new DOMParser().parseFromString(
+    reviewed.markup,
+    "application/xml",
+  );
   const correct = correctResponses(reviewed);
-  const { answered, explanation } = explained(reviewed.markup);
+  const isMarked = correct !== undefined && isOfChoices(document, correct);
+  if (isMarked) {
+    markChoices(document, reviewed.responses, correct, locale);
+  }
+  const isSolved =
+    correct !== undefined && isRight(document, reviewed.responses, correct);
+  const { answered, explanation } = explained(document);
   return html`<li>
     <article part="item" aria-labelledby="item-${number}">
       <header lang=${language}>
@@ -166,9 +294,11 @@ function itemShown(
         }
       </header>
       ${
-        correct === undefined && explanation === undefined
+        isMarked || (correct === undefined && explanation === undefined)
           ? nothing
-          : html`<h3 lang=${language}>${strings.response}</h3>`
+          : html`<h3 lang=${language}>
+              ${isSolved ? strings.right : strings.response}
+            </h3>`
       }
       <provatia-item
         .base=${shown.base}
@@ -185,7 +315,7 @@ function itemShown(
         .readOnly=${true}
       ></provatia-item>
       ${
-        correct === undefined
+        correct === undefined || isMarked || isSolved
           ? nothing
           : html`<h3 lang=${language}>${strings.correct}</h3>
               <provatia-item

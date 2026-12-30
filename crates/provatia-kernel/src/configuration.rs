@@ -5,20 +5,15 @@
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
-use std::str::FromStr;
 
 use provatia_service::sealing::SealingKeys;
 use provatia_service::secret_key::SecretKeyVariables;
 use provatia_service::{ConfigurationError, Configured, DatabaseUrl, Variables};
-use serde::Serialize;
-use thiserror::Error;
 
 /// The prefix of every variable the kernel reads.
 const PREFIX: &str = "PROVATIA_";
-/// The variable naming the database that holds the tenant directory.
+/// The variable naming the database.
 pub const DATABASE_URL: &str = "PROVATIA_DATABASE_URL";
-/// The prefix of the variables naming further tenant databases.
-pub const DATABASE_URL_PREFIX: &str = "PROVATIA_DATABASE_URL_";
 /// The variable naming the address the HTTP API listens on.
 pub const LISTEN_ADDRESS: &str = "PROVATIA_LISTEN_ADDRESS";
 /// The variable naming the object store that holds binary content.
@@ -34,7 +29,7 @@ const S3_REGION: &str = "PROVATIA_S3_REGION";
 pub const S3_ACCESS_KEY_ID: &str = "PROVATIA_S3_ACCESS_KEY_ID";
 /// The variable holding the secret access key of the S3-compatible service.
 pub const S3_SECRET_ACCESS_KEY: &str = "PROVATIA_S3_SECRET_ACCESS_KEY";
-/// The variable setting how many connections each instance keeps to each
+/// The variable setting how many connections each instance keeps to the
 /// database.
 pub const DATABASE_POOL_SIZE: &str = "PROVATIA_DATABASE_POOL_SIZE";
 /// The variable naming the OpenTelemetry collector that metrics and traces
@@ -54,12 +49,10 @@ pub const CAT_CREDENTIAL_KEYS: SecretKeyVariables = SecretKeyVariables {
     second: SECOND_CAT_CREDENTIAL_KEY,
 };
 
-/// The name of the database that holds the tenant directory.
-const MAIN: &str = "main";
 /// The address the HTTP API listens on unless configured otherwise: port
 /// 8080 of every interface.
 const DEFAULT_LISTEN_ADDRESS: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 8080);
-/// The connections an instance keeps to each database for requests unless
+/// The connections an instance keeps to the database for requests unless
 /// configured otherwise: as many as `performance/` measures the budgets of
 /// `specs/kernel/performance` with. Each counts against `max_connections` of
 /// the server (`docs/installing.md#databases`).
@@ -68,9 +61,9 @@ pub(crate) const DEFAULT_DATABASE_POOL_SIZE: u32 = 32;
 /// The configuration of `serve`, which uses every variable.
 #[derive(Debug)]
 pub struct Configuration {
-    /// The configured databases.
-    pub databases: DatabaseConfiguration,
-    /// The maximum number of connections the instance keeps to each
+    /// The database.
+    pub database_url: DatabaseUrl,
+    /// The maximum number of connections the instance keeps to the
     /// database.
     pub database_pool_size: u32,
     /// The address the HTTP API listens on.
@@ -93,7 +86,7 @@ impl Configured for Configuration {
 
     fn from_variables(variables: &Variables) -> Result<Self, ConfigurationError> {
         Ok(Self {
-            databases: DatabaseConfiguration::from_variables(variables)?,
+            database_url: variables.postgres_url(DATABASE_URL)?,
             database_pool_size: database_pool_size(variables.value(DATABASE_POOL_SIZE))?,
             object_store: object_store(variables)?,
             listen_address: variables.listen_address(LISTEN_ADDRESS, DEFAULT_LISTEN_ADDRESS)?,
@@ -106,12 +99,12 @@ impl Configured for Configuration {
     }
 }
 
-/// The configuration of `tenant delete`, which uses the configured databases
-/// and the object store.
+/// The configuration of `tenant delete`, which uses the database and the object
+/// store.
 #[derive(Debug)]
 pub struct StoresConfiguration {
-    /// The configured databases.
-    pub databases: DatabaseConfiguration,
+    /// The database.
+    pub database_url: DatabaseUrl,
     /// The object store that holds binary content.
     pub object_store: ObjectStore,
 }
@@ -121,18 +114,18 @@ impl Configured for StoresConfiguration {
 
     fn from_variables(variables: &Variables) -> Result<Self, ConfigurationError> {
         Ok(Self {
-            databases: DatabaseConfiguration::from_variables(variables)?,
+            database_url: variables.postgres_url(DATABASE_URL)?,
             object_store: object_store(variables)?,
         })
     }
 }
 
 /// The configuration of `replace-key` and `replace-lost-key`, which use the
-/// configured databases and the keys of CAT engine credentials.
+/// database and the keys of CAT engine credentials.
 #[derive(Debug)]
 pub struct KeyConfiguration {
-    /// The configured databases.
-    pub databases: DatabaseConfiguration,
+    /// The database.
+    pub database_url: DatabaseUrl,
     /// The keys CAT engine credentials are sealed with.
     pub cat_credential_keys: SealingKeys,
 }
@@ -142,20 +135,18 @@ impl Configured for KeyConfiguration {
 
     fn from_variables(variables: &Variables) -> Result<Self, ConfigurationError> {
         Ok(Self {
-            databases: DatabaseConfiguration::from_variables(variables)?,
+            database_url: variables.postgres_url(DATABASE_URL)?,
             cat_credential_keys: CAT_CREDENTIAL_KEYS.read(variables)?,
         })
     }
 }
 
 /// The configuration of `migrate`, `credential`, and the other commands of
-/// `tenant`, which use the configured databases alone, from the `PROVATIA_DATABASE_URL` variables.
+/// `tenant`, which use the database alone.
 #[derive(Debug)]
 pub struct DatabaseConfiguration {
-    /// The database `main`, which holds the tenant directory.
-    pub(crate) main_database: ConfiguredDatabase,
-    /// The further databases, in order of name.
-    pub(crate) further_databases: Vec<ConfiguredDatabase>,
+    /// The database.
+    pub url: DatabaseUrl,
 }
 
 impl Configured for DatabaseConfiguration {
@@ -163,67 +154,8 @@ impl Configured for DatabaseConfiguration {
 
     fn from_variables(variables: &Variables) -> Result<Self, ConfigurationError> {
         Ok(Self {
-            main_database: ConfiguredDatabase {
-                name: DatabaseName::main(),
-                url: variables.postgres_url(DATABASE_URL)?,
-            },
-            further_databases: further_databases(variables)?,
+            url: variables.postgres_url(DATABASE_URL)?,
         })
-    }
-}
-
-/// A configured database: the name an operator places tenants by, and its
-/// URL.
-#[derive(Debug)]
-pub(crate) struct ConfiguredDatabase {
-    /// The name tenants are placed by.
-    pub(crate) name: DatabaseName,
-    pub(crate) url: DatabaseUrl,
-}
-
-/// The configured name of a database, which an operator places tenants by:
-/// `main` for the database that holds the tenant directory, and lowercase
-/// letters, digits, and underscores for any other.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::Type)]
-#[serde(transparent)]
-#[sqlx(transparent)]
-pub struct DatabaseName(String);
-
-impl DatabaseName {
-    /// `main`, the name of the database that holds the tenant directory.
-    #[must_use]
-    pub fn main() -> Self {
-        Self(MAIN.to_owned())
-    }
-
-    /// The name as written.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Display for DatabaseName {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl FromStr for DatabaseName {
-    type Err = DatabaseNameError;
-
-    fn from_str(text: &str) -> Result<Self, DatabaseNameError> {
-        if !text.is_empty()
-            && text
-                .bytes()
-                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
-        {
-            Ok(Self(text.to_owned()))
-        } else {
-            Err(DatabaseNameError {
-                name: text.to_owned(),
-            })
-        }
     }
 }
 
@@ -258,48 +190,6 @@ impl fmt::Debug for S3Bucket {
             .field("region", &self.region)
             .finish_non_exhaustive()
     }
-}
-
-/// The text is not the name of a database.
-#[derive(Debug, PartialEq, Eq, Error)]
-#[error(
-    "{name:?} is not a database name, which is written in lowercase letters, digits, and underscores"
-)]
-pub struct DatabaseNameError {
-    /// The text read as a database's name.
-    pub name: String,
-}
-
-/// The further databases, in order of name.
-fn further_databases(variables: &Variables) -> Result<Vec<ConfiguredDatabase>, ConfigurationError> {
-    let mut databases = Vec::new();
-    for (variable, _) in variables.with_prefix(DATABASE_URL_PREFIX) {
-        let name = variable[DATABASE_URL_PREFIX.len()..]
-            .to_ascii_lowercase()
-            .parse::<DatabaseName>()
-            .ok()
-            .filter(|name| *name != DatabaseName::main())
-            .ok_or_else(|| {
-                ConfigurationError::invalid(
-                    variable,
-                    "named after a database other than main, in letters, digits, and underscores",
-                )
-            })?;
-        if databases
-            .iter()
-            .any(|database: &ConfiguredDatabase| database.name == name)
-        {
-            return Err(ConfigurationError::invalid(
-                variable,
-                "named after a database that no other variable names in another case",
-            ));
-        }
-        databases.push(ConfiguredDatabase {
-            name,
-            url: variables.postgres_url(variable)?,
-        });
-    }
-    Ok(databases)
 }
 
 fn database_pool_size(size: Option<&str>) -> Result<u32, ConfigurationError> {
@@ -458,51 +348,14 @@ mod tests {
     }
 
     #[test]
-    fn databases_are_main_then_the_further_ones_by_name() {
-        let config = valid(&[
-            ("PROVATIA_DATABASE_URL_EU2", "postgres://u@localhost/eu2"),
-            ("PROVATIA_DATABASE_URL", "postgres://u@localhost/main"),
-            ("PROVATIA_DATABASE_URL_AP1", "postgresql://u@localhost/ap1"),
-            ("HOME", "/home/someone"),
-        ]);
-        let names: Vec<&str> = std::iter::once(&config.databases.main_database)
-            .chain(&config.databases.further_databases)
-            .map(|database| database.name.as_str())
-            .collect();
-        assert_eq!(names, ["main", "ap1", "eu2"]);
-    }
-
-    #[test]
-    fn two_variables_naming_one_database_in_two_cases_are_refused() {
-        let error = refused(&[
-            ("PROVATIA_DATABASE_URL", "postgres://u@localhost/main"),
-            ("PROVATIA_DATABASE_URL_EU", "postgres://u@localhost/eu"),
-            (
-                "PROVATIA_DATABASE_URL_eu",
-                "postgres://u@localhost/eu-again",
-            ),
-        ]);
-        assert!(
-            error
-                .variable
-                .eq_ignore_ascii_case("PROVATIA_DATABASE_URL_EU")
-        );
-        assert!(matches!(
-            error.failure,
-            ConfigurationFailure::Invalid { .. }
-        ));
-    }
-
-    #[test]
-    fn the_commands_on_the_databases_read_their_urls_alone() {
-        let databases = DatabaseConfiguration::from_variables(&owned(&[
-            ("PROVATIA_DATABASE_URL", "postgres://u@localhost/main"),
-            ("PROVATIA_DATABASE_URL_EU2", "postgres://u@localhost/eu2"),
+    fn the_commands_on_the_database_read_its_url_alone() {
+        let database = DatabaseConfiguration::from_variables(&owned(&[
+            ("PROVATIA_DATABASE_URL", "postgres://u@localhost/d"),
             ("PROVATIA_OBJECT_STORE_URL", "s3://"),
             ("PROVATIA_LISTEN_ADDRESS", "nowhere"),
         ]))
         .expect("the configuration is valid");
-        assert_eq!(databases.further_databases[0].name.as_str(), "eu2");
+        assert_eq!(&*database.url, "postgres://u@localhost/d");
         let missing = DatabaseConfiguration::from_variables(&owned(&[]))
             .expect_err("the configuration is refused");
         assert_eq!(missing.variable, "PROVATIA_DATABASE_URL");
@@ -511,29 +364,9 @@ mod tests {
     #[test]
     fn the_kernel_listens_on_port_8080_of_every_interface_unless_configured() {
         assert_eq!(
-            valid(&[("PROVATIA_DATABASE_URL", "postgres://u@localhost/main")]).listen_address,
+            valid(&[("PROVATIA_DATABASE_URL", "postgres://u@localhost/d")]).listen_address,
             "0.0.0.0:8080".parse().expect("an address")
         );
-    }
-
-    #[test]
-    fn a_database_name_is_lowercase_letters_digits_and_underscores() {
-        for name in ["main", "eu_2", "9"] {
-            assert_eq!(
-                name.parse::<DatabaseName>()
-                    .expect("the text is a database name")
-                    .as_str(),
-                name
-            );
-        }
-        for name in ["", "EU2", "eu-2", "eu 2", "é"] {
-            assert_eq!(
-                name.parse::<DatabaseName>(),
-                Err(DatabaseNameError {
-                    name: name.to_owned()
-                })
-            );
-        }
     }
 
     #[test]
@@ -552,11 +385,6 @@ mod tests {
             error.failure,
             ConfigurationFailure::Invalid { .. }
         ));
-        let error = refused(&[
-            ("PROVATIA_DATABASE_URL", "postgres://localhost/d"),
-            ("PROVATIA_DATABASE_URL_MAIN", "postgres://localhost/e"),
-        ]);
-        assert_eq!(error.variable, "PROVATIA_DATABASE_URL_MAIN");
     }
 
     #[test]

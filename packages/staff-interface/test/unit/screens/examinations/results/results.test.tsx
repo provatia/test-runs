@@ -17,9 +17,13 @@ import {
   answerRequests,
   buttonOf,
   heldAnswer,
+  press,
+  refused,
+  settle,
   shownButton,
   showScreen,
 } from "../../../../support.tsx";
+import { roomWith } from "../support.ts";
 
 const WORDS = EXAMINATIONS.results;
 
@@ -323,6 +327,32 @@ test("the results of an examination ask for one page and the counts, as many req
   ]);
 });
 
+test("a release of a result that is not final any more says that none was released", async () => {
+  answerRequests((path, body) =>
+    body !== undefined
+      ? refused(409, "result_not_final")
+      : path.endsWith("/results")
+        ? { data: [CORRECTED] }
+        : path.endsWith("/release")
+          ? { ...RELEASED, releasable: 1, releasable_entries: ["ent_1"] }
+          : CLOSED,
+  );
+  const { host } = showScreen(
+    <ExaminationResults
+      id="exm_1"
+      scopes={["results:read", "results:release"]}
+    />,
+  );
+  press(await shownButton(host, WORDS.release(1)));
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog).toBeVisible();
+  settle();
+  await dialog.getByRole("button", { name: WORDS.release(1) }).click();
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBe(WORDS.notFinal);
+});
+
 /** platform/staff-interface/results#Section cut short */
 test("a result whose section the CAT engine's failure cut short says so in the list, and names the section where it is read", async () => {
   const [attempt] = CORRECTED.attempts;
@@ -464,6 +494,13 @@ test("a score a rescoring left is counted, found, and explained with its questio
                   not_rescored: { version: 2, reason: "shown_otherwise" },
                 },
                 { ...question, key: "I3", number: 3, item: "itm_3" },
+                {
+                  ...question,
+                  key: "I4",
+                  number: 4,
+                  item: "itm_4",
+                  not_rescored: { version: 2, reason: "answer_unreadable" },
+                },
               ],
             }
           : CLOSED,
@@ -482,16 +519,20 @@ test("a score a rescoring left is counted, found, and explained with its questio
   buttonOf(host, WORDS.showEveryResult).click();
   await expect.poll(rows).toEqual([true, false]);
 
-  const reasons = ["tried_more_than_once", "shown_otherwise"] as const;
+  const reasons = [
+    "tried_more_than_once",
+    "shown_otherwise",
+    "answer_unreadable",
+  ] as const;
   const questionsFor = async (scopes: readonly Scope[]) => {
     const { host: result } = showScreen(
       <AttemptResult examination="exm_1" id="att_1" scopes={scopes} />,
     );
     const rows = () => [...result.querySelectorAll("details.staff-setting")];
-    await expect.poll(rows).toHaveLength(3);
+    await expect.poll(rows).toHaveLength(4);
     expect(
       rows().map((row) => row.textContent.includes(WORDS.isNotRescored)),
-    ).toEqual([true, true, false]);
+    ).toEqual([true, true, false, true]);
     for (const row of rows()) {
       row.querySelector("summary")?.click();
     }
@@ -512,7 +553,7 @@ test("a score a rescoring left is counted, found, and explained with its questio
     const { trace } = WORDS;
     await expect
       .poll(() => rows().filter((row) => row.textContent.includes(trace)))
-      .toHaveLength(3);
+      .toHaveLength(4);
     return said();
   };
   const scored = { why: [], remedy: [], question: undefined };
@@ -528,11 +569,17 @@ test("a score a rescoring left is counted, found, and explained with its questio
       question: "/item-bank/itm_2",
     },
     scored,
+    {
+      why: ["answer_unreadable"],
+      remedy: ["answer_unreadable"],
+      question: "/item-bank/itm_4",
+    },
   ]);
   expect(await questionsFor(["results:read"])).toEqual([
     { why: ["tried_more_than_once"], remedy: [], question: undefined },
     { why: ["shown_otherwise"], remedy: [], question: undefined },
     scored,
+    { why: ["answer_unreadable"], remedy: [], question: undefined },
   ]);
 });
 
@@ -1206,10 +1253,7 @@ test("the score reports of the room chosen are saved as one file", async () => {
   let examination: object = {
     ...CLOSED,
     score_reports: true,
-    rooms: [
-      { name: "Lab 1", entries: 20 },
-      { name: "Lab 2", entries: 20 },
-    ],
+    rooms: [roomWith("Lab 1", 20), roomWith("Lab 2", 20)],
   };
   answerRequests((path, body) => {
     if (path.endsWith("/results/reports")) {

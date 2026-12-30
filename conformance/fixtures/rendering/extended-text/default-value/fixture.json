@@ -19,6 +19,13 @@
     }
   },
   "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "string": "Mars looks red, since its dust holds iron oxide."
+        }
+      }
+    },
     "shown": [
       {
         "role": "textbox",

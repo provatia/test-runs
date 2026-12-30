@@ -155,11 +155,12 @@ The library resolves no file. `describe`, and reading a test with its documents,
 | Module | Checks |
 |---|---|
 | `corpus` | The round trip of every QTI 3 document of `qti-examples` but those `conformance/corpus-exclusions.tsv` lists, each of which is rejected |
-| `write` | Reading every document of the runtime fixtures; the round trip of the items of the choice and response processing fixtures, of an item and the test of the total-score fixture, of the planets package's items and test, and of the `qti-examples` item whose custom operator carries vendor attributes; and writing content nested to `xml::MAX_DEPTH` |
+| `write` | The round trip of the items of the choice and response processing fixtures, of an item and the test of the total-score fixture, of the planets package's items and test, and of the `qti-examples` item whose custom operator carries vendor attributes; and writing content nested to `xml::MAX_DEPTH` |
 | `item` | The model read from the choice fixtures of the conformance suite and the first item of the planets package, the rejection of an interaction nested in a choice interaction's prompt or choice, a document with more violations than `MAX_DIAGNOSTICS_REPORTED`, and the cut of each value a violation quotes |
 | `test`, `stimulus`, `content`, `interaction`, `catalog`, `companion`, `include` | Reading and the round trip of each construct, in documents written for one check |
 | `catalog_cards` | The catalog cards a PNP document selects, and the catalogs of an item, a rubric block, and the feedback of a test they are found in |
 | `vendor_extensions` | The custom interactions and custom operators of items, tests, and section documents, and the selections and orderings a vendor extends, each with its position |
+| `answer_scores` | What one answer gives the score of an item, from the worst to the best |
 | `value_types` | The rejection of a rule whose expression gives no value its variable holds and of a comparison of values of two types, each with what to write, and the type of each expression |
 | `unmatched_keys` | The keys that no candidate can give and those of more answers than a candidate can give, the items that score nobody, and that of the items of `qti-examples`, the conformance fixtures, and `content/` one alone is reported, an example whose key has a pair the wrong way round |
 | `out_of_place` | That an element out of place is reported once, and nothing on its account |

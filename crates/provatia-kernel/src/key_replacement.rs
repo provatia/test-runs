@@ -8,7 +8,7 @@ use provatia_service::key_replacement::{self, BATCH, Pass, Replaced};
 use provatia_service::sealing::{SealingKey, SealingKeys};
 use provatia_service::secret_key::{self, SecretKeyError};
 use serde::Serialize;
-use sqlx::{AssertSqlSafe, PgPool};
+use sqlx::AssertSqlSafe;
 use thiserror::Error;
 use uuid::Uuid;
 
@@ -16,7 +16,7 @@ use crate::cat_engines::CredentialKeys;
 use crate::configuration::{CAT_CREDENTIAL_KEY, CAT_CREDENTIAL_KEYS};
 use crate::database::{Database, tenant_transaction};
 use crate::id::{DeliveryId, TenantId};
-use crate::tenancy::{Directory, TenantLookupError, tenants};
+use crate::tenancy::tenants;
 
 /// The time between two looks at the transactions that are waited for.
 const PAUSE: Duration = Duration::from_secs(1);
@@ -35,9 +35,6 @@ pub enum KeyReplacementError {
         CAT_CREDENTIAL_KEY
     )]
     NoKey,
-    /// A tenant's database could not be found.
-    #[error("the database of a tenant cannot be found")]
-    Lookup(#[from] TenantLookupError),
     /// The database failed.
     #[error("the database failed")]
     Database(#[from] sqlx::Error),
@@ -51,43 +48,40 @@ impl KeyReplacementError {
         match self {
             Self::Key(error) => error.is_refusal(),
             Self::NoKey => true,
-            Self::Lookup(_) | Self::Database(_) => false,
+            Self::Database(_) => false,
         }
     }
 }
 
-/// Checks that the credentials of the databases of `directory` are sealed
-/// under one of `keys`, the first of which it records when none is recorded
-/// yet; or, without `keys`, that every adaptive section created on a CAT
+/// Checks that the credentials of `database` are sealed under one of `keys`,
+/// the first of which it records when none is recorded yet; or, without `keys`, that every adaptive section created on a CAT
 /// engine has ended there, so that none is called.
 ///
 /// # Errors
 ///
-/// Refuses other keys, and a lack of them, or returns that a tenant's
-/// database cannot be found, or the error of one.
+/// Refuses other keys, and a lack of them, or returns the database's error.
 pub async fn check(
-    directory: &Directory,
+    database: &Database,
     keys: Option<&SealingKeys>,
 ) -> Result<(), KeyReplacementError> {
-    let main = directory.databases().main().pool();
     if let Some(keys) = keys {
         CAT_CREDENTIAL_KEYS
-            .check(&mut *main.acquire().await?, keys)
+            .check(&mut *database.pool().acquire().await?, keys)
             .await?;
         return Ok(());
     }
     // Where no key was ever given, no tenant is asked.
     let recorded: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM sealing_key)")
-        .fetch_one(main)
+        .fetch_one(database.pool())
         .await?;
-    if recorded && !called_engines(directory, None).await?.is_empty() {
+    if recorded && !called_engines(database, None).await?.is_empty() {
         return Err(KeyReplacementError::NoKey);
     }
     Ok(())
 }
 
 /// Seals under the first of `keys` the credentials of every tenant of
-/// `directory` that are sealed under `second`, the other, and records the
+/// `database` that are sealed under `second`, the other, and records the
 /// first in the place of `second` once none is left.
 ///
 /// A queued call copies the credentials of its delivery. So the calls come
@@ -96,21 +90,18 @@ pub async fn check(
 ///
 /// # Errors
 ///
-/// Refuses `keys` as [`check`] does, or returns that a tenant's database
-/// cannot be found, or the error of one.
+/// Refuses `keys` as [`check`] does, or returns the database's error.
 pub async fn replace(
-    directory: &Directory,
+    database: &Database,
     keys: &SealingKeys,
     second: &SealingKey,
 ) -> Result<Replaced, KeyReplacementError> {
-    check(directory, Some(keys)).await?;
+    check(database, Some(keys)).await?;
     let sealing = &CredentialKeys::new(keys.clone());
-    let mut replaced = DELIVERIES.replace(directory, sealing, second).await?;
-    for database in directory.databases().all() {
-        readers_ended(database.pool()).await?;
-    }
-    replaced += CALLS.replace(directory, sealing, second).await?;
-    record(directory, keys).await?;
+    let mut replaced = DELIVERIES.replace(database, sealing, second).await?;
+    readers_ended(database).await?;
+    replaced += CALLS.replace(database, sealing, second).await?;
+    record(database, keys).await?;
     Ok(replaced)
 }
 
@@ -120,13 +111,13 @@ pub async fn replace(
 ///
 /// # Errors
 ///
-/// Returns that a tenant's database cannot be found, or the error of one.
+/// Returns the database's error.
 pub async fn replace_lost(
-    directory: &Directory,
+    database: &Database,
     keys: &SealingKeys,
-) -> Result<Vec<UnopenedEngine>, KeyReplacementError> {
-    let unopened = called_engines(directory, Some(keys)).await?;
-    record(directory, keys).await?;
+) -> Result<Vec<UnopenedEngine>, sqlx::Error> {
+    let unopened = called_engines(database, Some(keys)).await?;
+    record(database, keys).await?;
     Ok(unopened)
 }
 
@@ -140,11 +131,10 @@ pub struct UnopenedEngine {
     engine: String,
 }
 
-/// Records the first of `keys` as the key the credentials of the databases of
-/// `directory` are sealed under.
-async fn record(directory: &Directory, keys: &SealingKeys) -> Result<(), sqlx::Error> {
-    let main = directory.databases().main().pool();
-    secret_key::record(&mut *main.acquire().await?, keys.first()).await
+/// Records the first of `keys` as the key the credentials of `database` are
+/// sealed under.
+async fn record(database: &Database, keys: &SealingKeys) -> Result<(), sqlx::Error> {
+    secret_key::record(&mut *database.pool().acquire().await?, keys.first()).await
 }
 
 /// A table whose column `credentials` holds sealed credentials, with their
@@ -167,10 +157,10 @@ const CALLS: Table = Table {
     row: "call_id",
 };
 
-/// Waits until each transaction of `pool`'s database that has read the
+/// Waits until each transaction of `database` that has read the
 /// credentials of a delivery has ended: it holds its lock on the table until
 /// then.
-async fn readers_ended(pool: &PgPool) -> Result<(), sqlx::Error> {
+async fn readers_ended(database: &Database) -> Result<(), sqlx::Error> {
     let mut readers: Option<Vec<String>> = None;
     loop {
         let running: Vec<String> = sqlx::query_scalar(
@@ -181,7 +171,7 @@ async fn readers_ended(pool: &PgPool) -> Result<(), sqlx::Error> {
                    AND ($1::text[] IS NULL OR virtualtransaction = ANY ($1))",
         )
         .bind(&readers)
-        .fetch_all(pool)
+        .fetch_all(database.pool())
         .await?;
         if running.is_empty() {
             return Ok(());
@@ -193,21 +183,18 @@ async fn readers_ended(pool: &PgPool) -> Result<(), sqlx::Error> {
 
 impl Table {
     /// Seals again the credentials of the table, of every tenant of
-    /// `directory`, until none is left under `second` but what does not open.
+    /// `database`, until none is left under `second` but what does not open.
     async fn replace(
         self,
-        directory: &Directory,
+        database: &Database,
         keys: &CredentialKeys,
         second: &SealingKey,
     ) -> Result<Replaced, KeyReplacementError> {
         key_replacement::repeat(async || {
             let mut pass = Pass::default();
-            for tenant in tenants::list_identifiers(directory).await? {
+            for tenant in tenants::list_identifiers(database).await? {
                 let tenant = TenantId::from(tenant);
-                // One that is deleted meanwhile has no database any more.
-                if let Some(database) = directory.database(tenant).await? {
-                    pass += self.seal_again(&database, tenant, keys, second).await?;
-                }
+                pass += self.seal_again(database, tenant, keys, second).await?;
             }
             Ok(pass)
         })
@@ -277,22 +264,19 @@ impl Table {
 }
 
 /// The CAT engines that the kernel still calls for a delivery of the tenants
-/// of `directory`, since a section has not ended or a call to them is queued;
+/// of `database`, since a section has not ended or a call to them is queued;
 /// given `keys`, only those whose credentials none of them opens and a client
 /// can give anew, as it cannot once the delivery is deleted.
 async fn called_engines(
-    directory: &Directory,
+    database: &Database,
     keys: Option<&SealingKeys>,
-) -> Result<Vec<UnopenedEngine>, KeyReplacementError> {
+) -> Result<Vec<UnopenedEngine>, sqlx::Error> {
     let readable: Option<Vec<_>> =
         keys.map(|keys| keys.each().map(|key| key.id().to_vec()).collect());
     let mut unopened = Vec::new();
-    for tenant in tenants::list_identifiers(directory).await? {
+    for tenant in tenants::list_identifiers(database).await? {
         let tenant = TenantId::from(tenant);
-        let Some(database) = directory.database(tenant).await? else {
-            continue;
-        };
-        let mut transaction = tenant_transaction(&database, tenant).await?;
+        let mut transaction = tenant_transaction(database, tenant).await?;
         let engines: Vec<(Uuid, String)> = sqlx::query_as(
             "SELECT delivery_id, engine
              FROM (SELECT tenant_id, delivery_id, engine FROM adaptive_sections WHERE NOT ended

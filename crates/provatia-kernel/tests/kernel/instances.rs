@@ -1,4 +1,4 @@
-//! Kernel instances that serve the same databases and object store, each
+//! Kernel instances that serve the same database and object store, each
 //! able to serve any request of any attempt.
 
 use reqwest::StatusCode;

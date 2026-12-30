@@ -119,7 +119,7 @@ jobs:
         if: "!cancelled()"
         run: |
           target/debug/provatia-conformance check
-          target/debug/provatia-conformance run -- target/debug/provatia-runtime-adapter
+          target/debug/provatia-conformance run
 
   kernel:
     name: The kernel's tests

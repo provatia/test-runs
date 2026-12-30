@@ -2,21 +2,20 @@
 //!
 //! A service names what a request waits for by a [`Subject`], which a
 //! notification on one of its channels names with a payload. The service
-//! collects the subjects of its committed changes for each database in an
-//! [`Outbox`], which sends them in one statement every few milliseconds on a
-//! connection of its own: PostgreSQL serialises the commits of
-//! transactions that notify, so notifying in each change's own transaction
-//! would make every change wait for the others' commits.
+//! collects the subjects of its committed changes in an [`Outbox`], which
+//! sends them in one statement every few milliseconds on a connection of its
+//! own: PostgreSQL serialises the commits of transactions that notify, so
+//! notifying in each change's own transaction would make every change wait for
+//! the others' commits.
 //!
-//! Each instance [listens](listen) on every database, on a connection outside
+//! Each instance [listens](listen) on the database, on a connection outside
 //! the pool the requests use, and wakes the requests waiting for the subjects
 //! notified; a waiting request holds no database connection. It serves only
 //! once that connection listens, and when the connection is lost, or stops
-//! answering, it wakes every request waiting on that database once a new one
-//! listens: a change notified in between was missed, and each request reads
-//! its state again. The tables stay the source of truth: a notification lost
-//! before it is sent delays a response until its wait elapses, and loses
-//! nothing.
+//! answering, it wakes every waiting request once a new one listens: a change
+//! notified in between was missed, and each request reads its state again. The
+//! tables stay the source of truth: a notification lost before it is sent
+//! delays a response until its wait elapses, and loses nothing.
 
 use std::collections::{BTreeSet, HashMap};
 use std::convert::Infallible;

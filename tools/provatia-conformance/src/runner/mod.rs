@@ -1,71 +1,60 @@
-//! The conformance runner: runs each runtime fixture against an implementation
-//! through its adapter and reports it as passed, pending, or failed, and the
-//! results by the feature identifiers and levels of the QTI 3 Conformance
-//! Certification Guide; it reports a player's verdicts on the rendering
-//! fixtures the same way.
+//! The conformance runner: runs each runtime fixture on `provatia-qti-runtime`
+//! and reports it as passed, pending, or failed, and the results by the
+//! feature identifiers and levels of the QTI 3 Conformance Certification
+//! Guide; it reports a player's verdicts on the rendering fixtures the same
+//! way.
 
-pub(crate) mod adapter;
 mod declarations;
 mod matching;
 pub(crate) mod report;
 mod value;
 
-use std::path::{self, Path, PathBuf};
+use std::path::Path;
 
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use adapter::{Adapter, Answer};
 use declarations::Declarations;
 use matching::{Captures, Location};
 use report::{FixtureVerdict, Report, Verdict};
 
-use crate::Result;
-use crate::fixtures::{Fixture, FixtureId};
+use crate::fixtures::Fixture;
+use crate::runtime::{Refusal, Runtime};
 
-/// Runs every runtime fixture, in order; a player's driver runs the
-/// rendering fixtures. An error means the adapter could no longer be talked
-/// to.
-pub(crate) fn run(fixtures: &[Fixture], adapter: &mut dyn Adapter) -> Result<Report> {
-    let mut results = Vec::new();
-    for fixture in fixtures
-        .iter()
-        .filter(|fixture| fixture.id.kind() == "runtime")
-    {
-        let verdict = run_fixture(fixture, adapter)?;
-        results.push(FixtureVerdict::new(fixture, verdict));
-    }
-    Ok(Report::new(fixtures, results))
+/// What runs the session of a fixture: the runtime, or a stand-in whose
+/// reports a test of the runner states.
+pub(crate) trait Engine {
+    /// Opens the session that `request` asks for, in the place of one before
+    /// it, and reports its state.
+    fn open(&mut self, request: &Value) -> Result<Value, Refusal>;
+
+    /// Applies `input` to the open session at the time `at`, and reports the
+    /// state after it.
+    fn apply(&mut self, input: &Value, at: &str) -> (Result<(), Refusal>, Value);
 }
 
-/// Runs each of `scripts`, the file of a runtime fixture that names no
-/// `subject`, on the test document `test`, against the adapter that `command`
-/// starts, and gives its verdict, in order.
-///
-/// # Errors
-///
-/// When a script cannot be read, or the adapter cannot be started or talked
-/// to.
-pub fn run_scripts(
-    scripts: &[PathBuf],
-    test: &Path,
-    command: &[String],
-) -> std::result::Result<Vec<Verdict>, Box<dyn std::error::Error>> {
-    let mut adapter = adapter::Process::spawn(command, adapter::DEADLINE)?;
-    scripts
+/// Runs every runtime fixture, in order; a player's driver runs the
+/// rendering fixtures.
+pub(crate) fn run(fixtures: &[Fixture], engine: &mut dyn Engine) -> Report {
+    let results = fixtures
         .iter()
-        .map(|path| {
-            let mut document: Map<String, Value> = serde_json::from_str(&crate::read(path)?)
-                .map_err(|error| format!("{}: {error}", path.display()))?;
-            document.insert("subject".to_owned(), json!({ "test": test }));
-            let fixture = Fixture {
-                id: FixtureId::new(path.to_string_lossy()),
-                directory: path.parent().unwrap_or(Path::new(".")).to_path_buf(),
-                document: document.into(),
-            };
-            run_fixture(&fixture, &mut adapter)
+        .filter(|fixture| fixture.id.kind() == "runtime")
+        .map(|fixture| {
+            let verdict = run_fixture(&fixture.document, &fixture.directory, engine);
+            FixtureVerdict::new(fixture, verdict)
         })
-        .collect()
+        .collect();
+    Report::new(fixtures, results)
+}
+
+/// The verdict on `script`, a runtime fixture that names no `subject`, run on
+/// the document `test` of `directory`.
+#[must_use]
+pub fn run_script(mut script: Value, directory: &Path, test: &str) -> Verdict {
+    if let Some(members) = script.as_object_mut() {
+        members.insert("subject".to_owned(), json!({ "test": test }));
+    }
+    run_fixture(&script, directory, &mut Runtime::default())
 }
 
 /// The members of a runtime fixture the runner acts on. Inputs and
@@ -107,109 +96,92 @@ struct Step {
     expect: Option<Value>,
 }
 
-/// Runs one fixture. An error, that the adapter could no longer be talked to,
-/// names the fixture and the step.
-fn run_fixture(fixture: &Fixture, adapter: &mut dyn Adapter) -> Result<Verdict> {
-    let mut exchange = |request: &Value, place: &str| {
-        adapter
-            .exchange(request)
-            .map_err(|error| format!("{}: {place}: {error}", fixture.id))
+/// Runs `fixture`, whose documents its file names relative to `directory`.
+fn run_fixture(fixture: &Value, directory: &Path, engine: &mut dyn Engine) -> Verdict {
+    let RuntimeFixture {
+        subject,
+        session,
+        steps,
+    } = match RuntimeFixture::deserialize(fixture) {
+        Ok(fixture) => fixture,
+        Err(error) => return Verdict::Failed(format!("malformed fixture: {error}")),
     };
-    let runtime_fixture: RuntimeFixture = match serde_json::from_value(fixture.document.clone()) {
-        Ok(runtime_fixture) => runtime_fixture,
-        Err(error) => return Ok(Verdict::Failed(format!("malformed fixture: {error}"))),
+    let (kind, document) = match &subject.document {
+        Document::Item(path) => ("item", directory.join(path)),
+        Document::Test(path) => ("test", directory.join(path)),
     };
-    let (kind, document) = match &runtime_fixture.subject.document {
-        Document::Item(path) => ("item", absolute(&fixture.directory, path)?),
-        Document::Test(path) => ("test", absolute(&fixture.directory, path)?),
-    };
-    let mut subject = json!({ kind: document });
-    if let Some(path) = &runtime_fixture.subject.pnp {
-        subject["pnp"] = json!(absolute(&fixture.directory, path)?);
+    let mut documents = json!({ kind: document });
+    if let Some(path) = &subject.pnp {
+        documents["pnp"] = json!(directory.join(path));
     }
-    let open = json!({ "open": {
-        "fixture": fixture.id.as_str(),
-        "subject": subject,
-        "session": runtime_fixture.session.creation,
-    }});
-    let session_rejected = must_reject(runtime_fixture.session.expect.as_ref());
+    let request = json!({ "subject": documents, "session": session.creation });
+    let session_rejected = must_reject(session.expect.as_ref());
     let mut captures = Captures::default();
-    let answer = exchange(&open, "session")?;
-    // The declarations are read only to compare a report, so that a
-    // fixture whose session must be rejected may name a document that does
-    // not read.
-    let declarations = match Answer::read(answer) {
-        Err(problem) => return Ok(Verdict::Failed(format!("session: {problem}"))),
-        Ok(Answer::Pending(reason)) => return Ok(Verdict::Pending(reason)),
-        Ok(Answer::Error(message)) => return Ok(Verdict::Failed(format!("session: {message}"))),
-        Ok(Answer::Rejected | Answer::Report { rejected: true, .. }) => {
-            return Ok(if session_rejected {
-                Verdict::Passed
-            } else {
-                Verdict::Failed("session: the implementation rejected the session".to_owned())
-            });
+    let report = match engine.open(&request) {
+        Ok(_) if session_rejected => {
+            return Verdict::Failed(
+                "session: the runtime created a session it must reject".to_owned(),
+            );
         }
-        Ok(Answer::Report { report, .. }) => {
-            if session_rejected {
-                return Ok(Verdict::Failed(
-                    "session: the implementation created a session it must reject".to_owned(),
-                ));
-            }
-            let declarations = match Declarations::read(Path::new(&document)) {
-                Ok(declarations) => declarations,
-                Err(error) => return Ok(Verdict::Failed(format!("subject: {error}"))),
-            };
-            if let Err(problem) = compare(
-                runtime_fixture.session.expect.as_ref(),
-                &report,
-                &declarations,
-                &mut captures,
-            ) {
-                return Ok(Verdict::Failed(format!("session: {problem}")));
-            }
-            declarations
+        Ok(report) => report,
+        Err(Refusal::Rejected) if session_rejected => return Verdict::Passed,
+        Err(Refusal::Rejected) => {
+            return Verdict::Failed("session: the runtime rejected the session".to_owned());
+        }
+        Err(Refusal::Pending(reason)) => return Verdict::Pending(on_one_line(&reason)),
+        Err(Refusal::Error(message)) => {
+            return Verdict::Failed(format!("session: {}", on_one_line(&message)));
         }
     };
-    for (index, step) in runtime_fixture.steps.iter().enumerate() {
-        let place = format!("step {index}, at {}", step.at);
-        let named = |what: String| format!("{place}: {what}");
-        let failed = |problem: String| Ok(Verdict::Failed(named(problem)));
+    // The declarations are read only to compare a report, so that a fixture
+    // whose session must be rejected may name a document that does not read.
+    let declarations = match Declarations::read(&document) {
+        Ok(declarations) => declarations,
+        Err(error) => return Verdict::Failed(format!("subject: {error}")),
+    };
+    let expected = session.expect.as_ref();
+    if let Err(problem) = compare(expected, &report, &declarations, &mut captures) {
+        return Verdict::Failed(format!("session: {problem}"));
+    }
+    for (index, step) in steps.iter().enumerate() {
+        let named = |what: &str| format!("step {index}, at {}: {what}", step.at);
+        let failed = |problem: &str| Verdict::Failed(named(problem));
         let mut input = match matching::substitute(&step.input, &captures) {
             Ok(input) => input,
-            Err(problem) => return failed(problem),
+            Err(problem) => return failed(&problem),
         };
-        if let Some(Value::String(document)) = input.get_mut("document") {
-            *document = absolute(&fixture.directory, document)?;
+        if let Some(Value::String(document)) = input.get("document") {
+            input["document"] = json!(directory.join(document));
         }
-        let answer = exchange(&json!({ "input": input, "at": step.at }), &place)?;
-        let (report, rejected) = match Answer::read(answer) {
-            Ok(Answer::Report { report, rejected }) => (report, rejected),
-            Ok(Answer::Rejected) => {
-                return failed(
-                    "the adapter rejected the input without reporting the session".to_owned(),
-                );
-            }
-            Ok(Answer::Pending(reason)) => {
-                return Ok(Verdict::Pending(named(reason)));
-            }
-            Ok(Answer::Error(message)) | Err(message) => return failed(message),
+        let (applied, report) = engine.apply(&input, &step.at);
+        let rejected = match applied {
+            Ok(()) => false,
+            Err(Refusal::Rejected) => true,
+            Err(Refusal::Pending(reason)) => return Verdict::Pending(named(&on_one_line(&reason))),
+            Err(Refusal::Error(message)) => return failed(&on_one_line(&message)),
         };
         if rejected != must_reject(step.expect.as_ref()) {
-            return failed(if rejected {
+            return failed(&if rejected {
                 let item = report
                     .pointer("/test/position/item")
                     .and_then(Value::as_str);
                 let place = item.map_or_default(|item| format!(" at the item {item}"));
-                format!("the implementation rejected {input}{place}")
+                format!("the runtime rejected {input}{place}")
             } else {
-                "the implementation accepted an input it must reject".to_owned()
+                "the runtime accepted an input it must reject".to_owned()
             });
         }
         if let Err(problem) = compare(step.expect.as_ref(), &report, &declarations, &mut captures) {
-            return failed(problem);
+            return failed(&problem);
         }
     }
-    Ok(Verdict::Passed)
+    Verdict::Passed
+}
+
+/// `reason`, which holds a line for each fault of a document, on the one line
+/// that the report has for a fixture.
+fn on_one_line(reason: &str) -> String {
+    reason.lines().collect::<Vec<_>>().join("; ")
 }
 
 /// Checks a report against an expectation other than its `rejected` member.
@@ -242,16 +214,8 @@ fn must_reject(expect: Option<&Value>) -> bool {
         .is_some_and(|value| value == true)
 }
 
-fn absolute(directory: &Path, relative: &str) -> Result<String> {
-    Ok(path::absolute(directory.join(relative))?
-        .to_string_lossy()
-        .into_owned())
-}
-
 #[cfg(test)]
 mod tests {
-    use std::collections::VecDeque;
-
     use super::*;
     use crate::fixtures::FixtureId;
     use crate::test_material::{self, Scratch};
@@ -321,64 +285,91 @@ mod tests {
         }
     }
 
-    /// An adapter that gives the same answer to every request.
-    struct Fixed(Value);
+    /// What becomes of a request, and the state after it.
+    type Answer = (Result<(), Refusal>, Value);
 
-    impl Adapter for Fixed {
-        fn exchange(&mut self, _: &Value) -> Result<Value> {
-            Ok(self.0.clone())
-        }
-    }
-
-    /// An adapter that gives prepared answers in turn and records requests.
+    /// An engine that gives prepared answers in turn, the last of them again
+    /// and again, and records what it was asked.
     struct Scripted {
-        answers: VecDeque<Value>,
+        answers: Vec<Answer>,
         requests: Vec<Value>,
     }
 
-    impl Adapter for Scripted {
-        fn exchange(&mut self, request: &Value) -> Result<Value> {
-            self.requests.push(request.clone());
-            self.answers
-                .pop_front()
-                .ok_or_else(|| "no answer prepared".into())
+    impl Scripted {
+        fn new(answers: impl Into<Vec<Answer>>) -> Self {
+            Scripted {
+                answers: answers.into(),
+                requests: Vec::new(),
+            }
+        }
+
+        fn answer(&mut self, request: Value) -> Answer {
+            let next = self.requests.len().min(self.answers.len() - 1);
+            self.requests.push(request);
+            self.answers[next].clone()
         }
     }
 
-    /// The answers of an implementation that runs the example correctly,
-    /// presenting the choices in `order`.
-    fn implementation(order: [&str; 4]) -> Scripted {
-        let item = |state: &str, variables: Value| json!({ "report": { "item": { "state": state, "order": { "RESPONSE": order }, "variables": variables } } });
-        Scripted {
-            answers: VecDeque::from([
-                item(
-                    "initial",
-                    json!({ "completionStatus": { "base": { "identifier": "not_attempted" } } }),
-                ),
-                item(
-                    "interacting",
-                    json!({
-                        "numAttempts": { "base": { "integer": 1 } },
-                        "completionStatus": { "base": { "identifier": "unknown" } },
-                    }),
-                ),
-                item("interacting", json!({})),
-                item(
-                    "closed",
-                    json!({ "SCORE": { "base": { "float": 1.0 } }, "duration": { "base": { "duration": "PT20S" } } }),
-                ),
-                json!({ "rejected": true, "report": { "item": { "state": "closed" } } }),
-            ]),
-            requests: Vec::new(),
+    impl Engine for Scripted {
+        fn open(&mut self, request: &Value) -> Result<Value, Refusal> {
+            let (opened, report) = self.answer(request.clone());
+            opened.map(|()| report)
+        }
+
+        fn apply(&mut self, input: &Value, at: &str) -> Answer {
+            self.answer(json!({ "input": input, "at": at }))
         }
     }
 
-    /// qti/conformance-suite#Fixture the implementation declines
+    fn pending(reason: &str) -> Answer {
+        (Err(Refusal::Pending(reason.to_owned())), Value::Null)
+    }
+
+    fn reported(state: Value) -> Answer {
+        (Ok(()), state)
+    }
+
+    fn rejected(state: Value) -> Answer {
+        (Err(Refusal::Rejected), state)
+    }
+
+    /// The answers of an engine that runs the example correctly, presenting
+    /// the choices in `order`.
+    fn presenting(order: [&str; 4]) -> Scripted {
+        let item = |state: &str, variables: Value| {
+            let order = json!({ "RESPONSE": order });
+            let item = json!({ "state": state, "order": order, "variables": variables });
+            reported(json!({ "item": item }))
+        };
+        Scripted::new([
+            item(
+                "initial",
+                json!({ "completionStatus": { "base": { "identifier": "not_attempted" } } }),
+            ),
+            item(
+                "interacting",
+                json!({
+                    "numAttempts": { "base": { "integer": 1 } },
+                    "completionStatus": { "base": { "identifier": "unknown" } },
+                }),
+            ),
+            item("interacting", json!({})),
+            item(
+                "closed",
+                json!({ "SCORE": { "base": { "float": 1.0 } }, "duration": { "base": { "duration": "PT20S" } } }),
+            ),
+            rejected(json!({ "item": { "state": "closed" } })),
+        ])
+    }
+
+    const DECLARED: [&str; 4] = ["ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD"];
+
+    /// qti/conformance-suite#Fixture that the runtime does not run
     #[test]
-    fn a_fixture_the_adapter_answers_as_pending_is_pending() {
+    fn a_fixture_the_engine_does_not_run_is_pending() {
         let example = Example::new();
-        let mut adapter = Fixed(json!({ "pending": "choice interactions are not supported" }));
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = Scripted::new([pending("choice interactions are not supported")]);
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(report.verdicts.len(), 1);
         assert_eq!(report.verdicts[0].id, FixtureId::new("runtime/example"));
         let carried: Vec<String> = report.verdicts[0]
@@ -395,11 +386,11 @@ mod tests {
     }
 
     #[test]
-    fn an_input_the_adapter_answers_as_pending_ends_the_fixture_as_pending() {
+    fn an_input_the_engine_does_not_run_ends_the_fixture_as_pending() {
         let example = Example::new();
-        let mut adapter = implementation(["ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD"]);
-        adapter.answers[2] = json!({ "pending": "responses are not supported" });
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = presenting(DECLARED);
+        engine.answers[2] = pending("responses are not supported");
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(
             report.verdicts[0].verdict,
             Verdict::Pending(
@@ -408,7 +399,7 @@ mod tests {
         );
         assert!(!report.passes());
         assert_eq!(
-            adapter.requests.len(),
+            engine.requests.len(),
             3,
             "no step follows the pending input"
         );
@@ -417,12 +408,9 @@ mod tests {
     #[test]
     fn fixed_state_that_differs_from_the_expectation_fails() {
         let example = Example::new();
-        let mut adapter = Fixed(json!({ "report": { "item": {
-            "state": "initial",
-            "order": { "RESPONSE": ["ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD"] },
-            "variables": { "completionStatus": { "base": { "identifier": "not_attempted" } } },
-        }}}));
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = presenting(DECLARED);
+        engine.answers.truncate(1);
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(
             report.verdicts[0].verdict,
             Verdict::Failed(
@@ -432,84 +420,20 @@ mod tests {
         assert!(!report.passes());
     }
 
-    /// An adapter of an implementation that runs choice items as
-    /// `implementation` does and declines the fixtures of templated items.
-    struct DecliningTemplates {
-        implementation: Scripted,
-        templated: bool,
-    }
-
-    impl Adapter for DecliningTemplates {
-        fn exchange(&mut self, request: &Value) -> Result<Value> {
-            if let Some(open) = request.get("open") {
-                self.templated = open["fixture"] == "runtime/example/templated";
-            }
-            if self.templated {
-                Ok(json!({ "pending": "templates are not supported" }))
-            } else {
-                self.implementation.exchange(request)
-            }
-        }
-    }
-
-    /// qti/conformance-suite#Another implementation runs the suite
-    #[test]
-    fn another_implementation_passes_the_choice_fixture_and_declines_the_templated_one() {
-        let templated_item = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="templated" title="Templated" adaptive="false" time-dependent="false">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
-  <qti-template-declaration identifier="SUMMAND" cardinality="single" base-type="integer"/>
-  <qti-template-processing>
-    <qti-set-template-value identifier="SUMMAND">
-      <qti-random-integer min="1" max="9"/>
-    </qti-set-template-value>
-  </qti-template-processing>
-  <qti-item-body>
-    <p>What is <qti-printed-variable identifier="SUMMAND"/> + 1? <qti-text-entry-interaction response-identifier="RESPONSE"/></p>
-  </qti-item-body>
-</qti-assessment-item>"#;
-        let mut example = Example::with(test_material::example(), &[("item.xml", &item())]);
-        example
-            .directory
-            .write("templated/item.xml", templated_item);
-        let mut templated = test_material::fixture(json!({
-            "title": "A templated item draws its summand",
-            "features": ["I-3", "I-5", "Q-20"],
-            "subject": { "item": "item.xml" },
-            "session": { "at": "2026-01-05T09:00:00Z", "seed": 7 },
-            "steps": [{ "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } }],
-        }));
-        templated.id = FixtureId::new("runtime/example/templated");
-        templated.directory = example.directory().join("templated");
-        example.fixtures.push(templated);
-        let mut adapter = DecliningTemplates {
-            implementation: implementation(["ChoiceC", "ChoiceA", "ChoiceB", "ChoiceD"]),
-            templated: false,
-        };
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
-        assert_eq!(report.verdicts.len(), 2);
-        assert_eq!(report.verdicts[0].verdict, Verdict::Passed, "{report}");
-        assert_eq!(
-            report.verdicts[1].verdict,
-            Verdict::Pending("templates are not supported".to_owned())
-        );
-        assert!(!report.passes());
-    }
-
     /// qti/conformance-suite#Shuffled choices
     #[test]
-    fn implementations_that_shuffle_differently_both_pass() {
+    fn engines_that_shuffle_differently_both_pass() {
         let example = Example::new();
         for order in [
             ["ChoiceC", "ChoiceA", "ChoiceB", "ChoiceD"],
             ["ChoiceB", "ChoiceC", "ChoiceA", "ChoiceD"],
         ] {
-            let mut adapter = implementation(order);
-            let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+            let mut engine = presenting(order);
+            let report = run(&example.fixtures, &mut engine);
             assert_eq!(report.verdicts[0].verdict, Verdict::Passed, "{order:?}");
         }
-        let mut moved = implementation(["ChoiceD", "ChoiceA", "ChoiceB", "ChoiceC"]);
-        let report = run(&example.fixtures, &mut moved).expect("the run completes");
+        let mut moved = presenting(["ChoiceD", "ChoiceA", "ChoiceB", "ChoiceC"]);
+        let report = run(&example.fixtures, &mut moved);
         assert!(
             matches!(&report.verdicts[0].verdict, Verdict::Failed(reason) if reason.starts_with("session: item.order.RESPONSE: expected ChoiceD in its place")),
             "{report}"
@@ -560,15 +484,12 @@ mod tests {
             ["ChoiceC", "ChoiceA", "ChoiceB"],
             ["ChoiceB", "ChoiceC", "ChoiceA"],
         ] {
-            let presented = json!({ "report": { "item": { "order": { "RESPONSE": order } } } });
-            let mut adapter = Scripted {
-                answers: VecDeque::from(vec![presented; 3]),
-                requests: Vec::new(),
-            };
-            let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+            let presented = json!({ "item": { "order": { "RESPONSE": order } } });
+            let mut engine = Scripted::new([reported(presented)]);
+            let report = run(&example.fixtures, &mut engine);
             assert_eq!(report.verdicts[0].verdict, Verdict::Passed, "{report}");
             assert_eq!(
-                adapter.requests[2],
+                engine.requests[2],
                 json!({
                     "input": { "type": "respond", "responses": { "RESPONSE": { "base": { "identifier": order[0] } } } },
                     "at": "2026-01-05T09:00:10Z",
@@ -577,24 +498,24 @@ mod tests {
         }
     }
 
+    /// qti/conformance-suite#Fixture run from its data
     #[test]
-    fn requests_follow_the_protocol() {
+    fn an_engine_is_asked_for_the_session_and_each_input() {
         let example = Example::new();
-        let mut adapter = implementation(["ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD"]);
-        run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = presenting(DECLARED);
+        run(&example.fixtures, &mut engine);
         assert_eq!(
-            adapter.requests[0],
-            json!({ "open": {
-                "fixture": "runtime/example",
+            engine.requests[0],
+            json!({
                 "subject": { "item": example.directory().join("item.xml") },
                 "session": { "at": "2026-01-05T09:00:00Z", "seed": 7 },
-            }})
+            })
         );
         assert_eq!(
-            adapter.requests[1],
+            engine.requests[1],
             json!({ "input": { "type": "begin" }, "at": "2026-01-05T09:00:05Z" })
         );
-        assert_eq!(adapter.requests.len(), 5);
+        assert_eq!(engine.requests.len(), 5);
     }
 
     /// A test whose item `I1` declares `TALLY` of multiple cardinality and
@@ -622,24 +543,23 @@ mod tests {
         Example::with(document, &[("test.xml", test), ("item.xml", item)])
     }
 
-    /// An adapter that reports `I1` holding `tally` and `podium`.
-    fn holding(tally: &[i64], podium: &[&str]) -> Fixed {
-        Fixed(
-            json!({ "report": { "test": { "items": { "I1": { "variables": {
-                "TALLY": { "list": { "integer": tally } },
-                "PODIUM": { "list": { "identifier": podium } },
-            }}}}}}),
-        )
+    /// An engine that reports `I1` holding `tally` and `podium`.
+    fn holding(tally: &[i64], podium: &[&str]) -> Scripted {
+        let report = json!({ "test": { "items": { "I1": { "variables": {
+            "TALLY": { "list": { "integer": tally } },
+            "PODIUM": { "list": { "identifier": podium } },
+        }}}}});
+        Scripted::new([reported(report)])
     }
 
     #[test]
     fn a_value_of_multiple_cardinality_matches_in_any_order() {
         let example = containers();
-        let mut adapter = holding(&[1, 3, 3], &["gold", "silver"]);
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = holding(&[1, 3, 3], &["gold", "silver"]);
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(report.verdicts[0].verdict, Verdict::Passed, "{report}");
-        let mut adapter = holding(&[1, 1, 3], &["gold", "silver"]);
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = holding(&[1, 1, 3], &["gold", "silver"]);
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(
             report.verdicts[0].verdict,
             Verdict::Failed(r#"session: test.items.I1.variables.TALLY: expected {"list":{"integer":[3,1,3]}}, reported {"list":{"integer":[1,1,3]}}"#.to_owned())
@@ -649,8 +569,8 @@ mod tests {
     #[test]
     fn a_value_of_ordered_cardinality_matches_in_order() {
         let example = containers();
-        let mut adapter = holding(&[3, 1, 3], &["silver", "gold"]);
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = holding(&[3, 1, 3], &["silver", "gold"]);
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(
             report.verdicts[0].verdict,
             Verdict::Failed(r#"session: test.items.I1.variables.PODIUM.list.identifier[0]: expected "gold", reported "silver""#.to_owned())
@@ -669,11 +589,11 @@ mod tests {
     #[test]
     fn a_fixture_expecting_a_rejected_session_passes_when_it_is_rejected() {
         let example = rejected_creation();
-        let mut adapter = Fixed(json!({ "rejected": true }));
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = Scripted::new([rejected(Value::Null)]);
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(report.verdicts[0].verdict, Verdict::Passed, "{report}");
-        let mut adapter = Fixed(json!({ "pending": "tests are not supported" }));
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = Scripted::new([pending("tests are not supported")]);
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(
             report.verdicts[0].verdict,
             Verdict::Pending("tests are not supported".to_owned())
@@ -686,63 +606,58 @@ mod tests {
         document["session"]["expect"] = json!({ "rejected": true });
         document["steps"] = json!([]);
         let example = Example::with(document, &[("item.xml", "<qti-assessment-item")]);
-        let mut adapter = Fixed(json!({ "rejected": true }));
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = Scripted::new([rejected(Value::Null)]);
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(report.verdicts[0].verdict, Verdict::Passed, "{report}");
     }
 
     #[test]
-    fn a_reason_holding_a_line_break_fails_the_fixture() {
+    fn a_reason_of_two_lines_stands_on_one() {
         let example = Example::new();
-        let mut adapter = Fixed(json!({ "pending": "boom\nruntime/other: passed" }));
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = Scripted::new([pending("item.xml:\nline 3: a drawing")]);
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(
             report.verdicts[0].verdict,
-            Verdict::Failed(
-                r#"session: the adapter's reason "boom\nruntime/other: passed" holds a control character, which its line of the report cannot"#
-                    .to_owned()
-            )
+            Verdict::Pending("item.xml:; line 3: a drawing".to_owned())
         );
     }
 
     #[test]
     fn a_session_created_where_it_must_be_rejected_fails() {
         let example = rejected_creation();
-        let mut adapter = Fixed(json!({ "report": { "item": { "state": "initial" } } }));
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = Scripted::new([reported(json!({ "item": { "state": "initial" } }))]);
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(
             report.verdicts[0].verdict,
-            Verdict::Failed(
-                "session: the implementation created a session it must reject".to_owned()
-            )
+            Verdict::Failed("session: the runtime created a session it must reject".to_owned())
         );
     }
 
     #[test]
     fn a_rejected_session_fails_a_fixture_that_expects_a_session() {
         let example = Example::new();
-        let mut adapter = Fixed(json!({ "rejected": true }));
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = Scripted::new([rejected(Value::Null)]);
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(
             report.verdicts[0].verdict,
-            Verdict::Failed("session: the implementation rejected the session".to_owned())
+            Verdict::Failed("session: the runtime rejected the session".to_owned())
         );
     }
 
     #[test]
-    fn the_document_of_a_reevaluation_is_sent_by_its_absolute_path() {
+    fn the_document_of_a_reevaluation_is_found_beside_the_fixture() {
         let mut document = test_material::example();
         document["steps"][3] = json!({
             "at": "2026-01-05T09:00:30Z",
             "input": { "type": "reevaluate", "document": "item-v2.xml" },
         });
-        let mut adapter = implementation(["ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD"]);
-        adapter.answers[4] = json!({ "report": { "item": { "state": "closed" } } });
+        let mut engine = presenting(DECLARED);
+        engine.answers[4] = reported(json!({ "item": { "state": "closed" } }));
         let example = Example::with(document, &[("item.xml", &item())]);
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(report.verdicts[0].verdict, Verdict::Passed, "{report}");
         assert_eq!(
-            adapter.requests[4],
+            engine.requests[4],
             json!({
                 "input": { "type": "reevaluate", "document": example.directory().join("item-v2.xml") },
                 "at": "2026-01-05T09:00:30Z",
@@ -751,31 +666,15 @@ mod tests {
     }
 
     #[test]
-    fn a_rejected_member_that_is_not_a_boolean_fails() {
-        let example = Example::new();
-        let mut adapter = implementation(["ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD"]);
-        adapter.answers[4] =
-            json!({ "rejected": "yes", "report": { "item": { "state": "closed" } } });
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
-        assert_eq!(
-            report.verdicts[0].verdict,
-            Verdict::Failed(
-                "step 3, at 2026-01-05T09:00:30Z: the adapter's answer has rejected \"yes\", which is not a boolean"
-                    .to_owned()
-            )
-        );
-    }
-
-    #[test]
     fn accepting_an_input_that_must_be_rejected_fails() {
         let example = Example::new();
-        let mut adapter = implementation(["ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD"]);
-        adapter.answers[4] = json!({ "report": { "item": { "state": "closed" } } });
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = presenting(DECLARED);
+        engine.answers[4] = reported(json!({ "item": { "state": "closed" } }));
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(
             report.verdicts[0].verdict,
             Verdict::Failed(
-                "step 3, at 2026-01-05T09:00:30Z: the implementation accepted an input it must reject"
+                "step 3, at 2026-01-05T09:00:30Z: the runtime accepted an input it must reject"
                     .to_owned()
             )
         );
@@ -784,81 +683,30 @@ mod tests {
     #[test]
     fn an_input_rejected_against_the_expectation_is_named_with_its_item() {
         let example = Example::new();
-        let mut adapter = implementation(["ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD"]);
-        adapter.answers[1] =
-            json!({ "rejected": true, "report": { "test": { "position": { "item": "I1[2]" } } } });
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
+        let mut engine = presenting(DECLARED);
+        engine.answers[1] = rejected(json!({ "test": { "position": { "item": "I1[2]" } } }));
+        let report = run(&example.fixtures, &mut engine);
         assert_eq!(
             report.verdicts[0].verdict,
             Verdict::Failed(
-                "step 0, at 2026-01-05T09:00:05Z: the implementation rejected {\"type\":\"begin\"} at the item I1[2]"
+                "step 0, at 2026-01-05T09:00:05Z: the runtime rejected {\"type\":\"begin\"} at the item I1[2]"
                     .to_owned()
             )
         );
     }
-
-    /// qti/conformance-suite#Adapter that ends
     #[test]
-    fn an_adapter_that_ends_names_the_fixture_and_the_step() {
-        let example = Example::new();
-        let mut adapter = implementation(["ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD"]);
-        adapter.answers.truncate(2);
-        let error = run(&example.fixtures, &mut adapter)
-            .err()
-            .map(|error| error.to_string());
-        assert_eq!(
-            error.as_deref(),
-            Some("runtime/example: step 1, at 2026-01-05T09:00:20Z: no answer prepared")
-        );
-    }
-
-    #[test]
-    fn process_adapter_with_fixed_state_runs_through_the_protocol() {
-        let example = Example::new();
-        let fixed = r#"{"report":{"item":{"state":"initial"}}}"#;
-        let script = format!("while IFS= read -r line; do echo '{fixed}'; done");
-        let mut adapter = adapter::Process::spawn(
-            &["sh".to_owned(), "-c".to_owned(), script],
-            adapter::DEADLINE,
-        )
-        .expect("the shell starts");
-        let report = run(&example.fixtures, &mut adapter).expect("the run completes");
-        assert_eq!(
-            report.verdicts[0].verdict,
-            Verdict::Failed(
-                "session: item.order: expected {\"RESPONSE\":{\"$capture\":\"order\",\"$fixed\":[\"ChoiceD\"],\"$permutationOf\":[\"ChoiceA\",\"ChoiceB\",\"ChoiceC\",\"ChoiceD\"]}}, but it was not reported".to_owned()
-            )
-        );
-    }
-
-    #[test]
-    fn the_empty_state_adapter_fails_every_runtime_fixture() {
+    fn every_runtime_fixture_fails_an_engine_that_reports_no_state() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let fixtures =
             crate::fixtures::discover(&root.join(crate::FIXTURES)).expect("the fixtures are read");
-        let adapter_script = root.join("conformance/empty-state-adapter.sh");
-        let mut adapter = adapter::Process::spawn(
-            &[adapter_script.to_string_lossy().into_owned()],
-            adapter::DEADLINE,
-        )
-        .expect("the adapter starts");
-        let report = run(&fixtures, &mut adapter).expect("the run completes");
-        let runtime = fixtures
-            .iter()
-            .filter(|fixture| fixture.id.kind() == "runtime")
-            .count();
-        assert_eq!(report.verdicts.len(), runtime);
-        let not_failed_by_its_state: Vec<&FixtureId> = report
+        let report = run(&fixtures, &mut Scripted::new([reported(json!({}))]));
+        let unfailed: Vec<_> = report
             .verdicts
             .iter()
-            .filter(|fixture| match &fixture.verdict {
-                Verdict::Failed(reason) => {
-                    reason.contains(" item: expected") || reason.contains(" test: expected")
-                }
-                _ => true,
-            })
-            .map(|fixture| &fixture.id)
+            .filter(|fixture| !matches!(fixture.verdict, Verdict::Failed(_)))
+            .map(|fixture| fixture.id.as_str())
             .collect();
-        assert_eq!(not_failed_by_its_state, Vec::<&FixtureId>::new());
+        assert_eq!(unfailed, Vec::<&str>::new());
+        assert!(!report.verdicts.is_empty());
     }
 }

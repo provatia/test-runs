@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use opentelemetry_proto::tonic::metrics::v1::metric::Data;
-use provatia_kernel::configuration::{self, DatabaseName};
+use provatia_kernel::configuration;
 use provatia_service_testing::StandIn;
 use reqwest::{StatusCode, Url};
 use sqlx::PgPool;
@@ -25,7 +25,7 @@ pub(crate) struct ObservedKernel {
     pub(crate) client: Arc<TenantClient>,
     pub(crate) collector: StandIn,
     // Declared before the installation, so that the process stops before
-    // the databases are dropped.
+    // the database is dropped.
     kernel: KernelProcess,
     installation: Installation,
     /// The variables the kernel was started with.
@@ -83,7 +83,7 @@ impl ObservedKernel {
     }
 
     /// Runs the kernel's command line with `arguments` on the installation's
-    /// databases, returning its standard output.
+    /// database, returning its standard output.
     pub(crate) fn run(&self, arguments: &[&str]) -> String {
         self.installation.run(arguments)
     }
@@ -91,7 +91,7 @@ impl ObservedKernel {
     /// A pool of connections to the database `main`, as the test server's
     /// user, whom row-level security does not limit.
     pub(crate) fn database(&self) -> PgPool {
-        self.installation.pool(&DatabaseName::main())
+        self.installation.pool()
     }
 
     /// The data of the metric `name` in every metric export the collector

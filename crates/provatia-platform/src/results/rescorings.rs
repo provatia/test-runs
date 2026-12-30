@@ -171,6 +171,7 @@ impl From<LeftOut> for NotRescored {
             reason: match left_out.reason {
                 LeftOutReason::SeveralAdaptiveAttempts => NotRescoredReason::TriedMoreThanOnce,
                 LeftOutReason::OtherValues => NotRescoredReason::ShownOtherwise,
+                LeftOutReason::UnreadableAnswer => NotRescoredReason::AnswerUnreadable,
             },
         }
     }
@@ -189,6 +190,9 @@ provatia_api::named_values! {
         /// The version would have shown the candidate the item otherwise, such
         /// as with another number.
         ShownOtherwise = "shown_otherwise",
+        /// The candidate's answer could not be read when the attempt ended, so
+        /// that the item awaits its score until it is annulled.
+        AnswerUnreadable = "answer_unreadable",
     }
 }
 

@@ -119,14 +119,14 @@ test("saves the store holds but cannot read are reported as the failure the atte
     update: (attempt, change) => memory.update(attempt, change),
     list: async (attempt) => ({
       ...(await memory.list(attempt)),
-      unreadable: 2,
+      unreadable: 1,
     }),
     clear: (attempt) => memory.clear(attempt),
   };
   const controller = await kernel.open(store);
   try {
     expect(controller.snapshot.failure).toBeInstanceOf(UnreadableSavesError);
-    expect(controller.snapshot.failure).toMatchObject({ count: 2 });
+    expect(controller.snapshot.failure).toMatchObject({ count: 1 });
   } finally {
     controller.close();
   }

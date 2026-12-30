@@ -4,7 +4,7 @@ What the binaries `provatia-kernel`, `provatia-lti-tool`, and `provatia-platform
 
 ## Use
 
-A service says what it serves, which databases it reads, and how its own work stops; the rest is the same for all.
+A service says what it serves, which database it reads, and how its own work stops; the rest is the same for all.
 
 ```rust,no_run
 use std::net::SocketAddr;
@@ -12,11 +12,12 @@ use std::process::ExitCode;
 
 use axum::Router;
 use provatia_service::{
-    ConfigurationError, Configured, Process, Service, Variables, run_command,
+    ConfigurationError, Configured, DatabaseUrl, Process, Service, Variables, open_pool, run_command,
 };
 use sqlx::PgPool;
 
 struct Configuration {
+    database_url: DatabaseUrl,
     listen_address: SocketAddr,
     otlp_endpoint: Option<String>,
 }
@@ -27,6 +28,7 @@ impl Configured for Configuration {
     fn from_variables(variables: &Variables) -> Result<Self, ConfigurationError> {
         let default = SocketAddr::from(([127, 0, 0, 1], 8080));
         Ok(Self {
+            database_url: variables.postgres_url("EXAMPLE_DATABASE_URL")?,
             listen_address: variables.listen_address("EXAMPLE_LISTEN_ADDRESS", default)?,
             otlp_endpoint: variables.otlp_endpoint("EXAMPLE_OTLP_ENDPOINT")?,
         })
@@ -34,22 +36,27 @@ impl Configured for Configuration {
 }
 
 #[derive(Clone)]
-struct Example;
+struct Example {
+    pool: PgPool,
+}
 
 impl Service for Example {
     fn router(&self) -> Router {
         Router::new()
     }
 
-    fn pools(&self) -> Vec<(String, PgPool)> {
-        Vec::new()
+    fn pool(&self) -> PgPool {
+        self.pool.clone()
     }
 }
 
 fn main() -> ExitCode {
     run_command("example", |configuration: Configuration| async move {
         let process = Process::start("example", configuration.otlp_endpoint.as_deref())?;
-        let starting = async { Ok((Example, [])) };
+        let starting = async {
+            let pool = open_pool(&configuration.database_url, 10).await?;
+            Ok((Example { pool }, []))
+        };
         process.serve(starting, configuration.listen_address).await
     })
 }
@@ -70,7 +77,6 @@ fn main() -> ExitCode {
 | `headers::with_answer_headers` | The router of an API whose answers a browser neither runs, frames, nor stores |
 | `telemetry`, `log` | Spans, the request histogram, and their export over OTLP; the records on standard output, and an error with its causes |
 | `open_pool`, `connect_options`, `pool_options`, `within`, `is_database_unavailable` | A pool of connections to the database, the bounds on connecting to it, on a statement, and on a lock, and whether an error says that it does not answer |
-| `pool_attributes` | The attributes that name a pool of connections in a metric |
 | `transactions` | Connections and transactions given back within a limit, the layer that answers a request whose server is gone, after 50 seconds, and the same bound on work beside the requests, and on work that goes on without the request that began it |
 | `Background` | A task that goes on beside the requests until it is dropped |
 | `LONGEST_RETRY_WAIT` | The longest wait before queued work that keeps failing is tried again |
@@ -89,9 +95,9 @@ sequenceDiagram
   participant process as Process
   participant service as Service
   process->>process: await the signals from now on
-  service->>process: the service, once it has its databases (a signal before ends the process at once)
+  service->>process: the service, once it has its database (a signal before ends the process at once)
   process->>process: bind the address
-  process->>service: router, pools: what to serve, and whom readiness asks
+  process->>service: router, pool: what to serve, and whom readiness asks
   process->>process: every 10 s, have the runtime run a task, and exit with status 1 after three misses in a row
   signals->>process: SIGINT or SIGTERM
   process->>process: answer readiness with 503

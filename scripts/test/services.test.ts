@@ -36,11 +36,16 @@ test.each([
   });
   await once(stdout, "data");
 
-  if (how === "gets Ctrl-C") {
-    process.kill(-pid, "SIGINT");
-  } else {
-    process.kill(pid, "SIGTERM");
-  }
+  const stop = () =>
+    how === "gets Ctrl-C"
+      ? process.kill(-pid, "SIGINT")
+      : script.kill("SIGTERM");
+  stop();
+  // Bash acts on a signal that comes just before it waits only with the next.
+  const again = setInterval(stop, 5_000);
+  onTestFinished(() => {
+    clearInterval(again);
+  });
 
   // The output closes once every process that has it has ended.
   await once(script, "close");

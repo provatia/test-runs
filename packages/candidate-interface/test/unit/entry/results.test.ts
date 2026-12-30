@@ -291,6 +291,7 @@ test("a score report's document is asked for with the hashes of Safe Exam Browse
     PRINTED,
     new AbortController().signal,
   );
+  await vi.advanceTimersByTimeAsync(0);
   const headers = vi.mocked(fetch).mock.lastCall?.[1]?.headers as Headers;
   expect(headers.get("Safe-Exam-Browser-Config-Key-Hash")).toBe("c0");
   await vi.advanceTimersByTimeAsync(30_000);

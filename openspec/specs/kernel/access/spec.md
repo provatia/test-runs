@@ -7,14 +7,14 @@ Defines who may act on what: tenants and their isolation, the operator, API cred
 ## Requirements
 
 ### Requirement: Tenant isolation
-Every resource SHALL belong to exactly one tenant, and no request SHALL read, change, or learn of the existence of a resource belonging to another tenant. Row-level security forced on every table of tenants' data SHALL show a transaction only the rows of the tenant it names, and the role that reads the tenant directory no resource of a tenant.
+Every resource SHALL belong to exactly one tenant, and no request SHALL read, change, or learn of the existence of a resource belonging to another tenant. Row-level security forced on every table of tenants' data SHALL show a transaction only the rows of the tenant it names, and the role of the work across tenants no resource of one.
 
 #### Scenario: Identifier from another tenant
 - **WHEN** a client of tenant A requests a delivery that belongs to tenant B
 - **THEN** the kernel responds exactly as it does for a delivery that does not exist
 
 #### Scenario: Transaction that names no tenant
-- **WHEN** a transaction of the role that serves a tenant names no tenant, and one of the role that reads the tenant directory reads the API credentials of tenants
+- **WHEN** a transaction of the role that serves a tenant names no tenant, and one of the role of the work across tenants reads their API credentials
 - **THEN** the first finds no row, and the database refuses the second
 
 ### Requirement: API credentials
@@ -134,21 +134,6 @@ A candidate session token SHALL expire 12 hours after it is issued, and SHALL NO
 - **WHEN** a candidate session token is used 12 hours and 1 second after it was issued
 - **THEN** the kernel refuses the request as unauthenticated
 
-### Requirement: Tenant placement
-In an installation with several databases, the command that creates a tenant SHALL name the database that holds it, and the tenant's data SHALL be stored only on that database. A creation that is refused SHALL leave no data of the tenant on that database, and one naming a database the installation does not configure SHALL be refused.
-
-#### Scenario: Tenant created on a named database
-- **WHEN** the operator creates a tenant on the database `eu_2` of an installation configured with `main` and `eu_2`, and the tenant creates a delivery
-- **THEN** the delivery is stored on `eu_2` and nothing of it on `main` other than the tenant's entry in the directory
-
-#### Scenario: Creation whose directory entry fails
-- **WHEN** the operator creates a tenant on the database `eu_2` and the entry in the tenant directory on `main` cannot be written
-- **THEN** the command fails, and `eu_2` holds no row of the tenant
-
-#### Scenario: Database not configured
-- **WHEN** the operator creates a tenant on the database `eu_2` of an installation configured with `main` alone
-- **THEN** the command is refused, naming the database, and no tenant is created
-
 ### Requirement: Use of a tenant
 The kernel SHALL print to the operator, for a tenant and a month in UTC, how many attempts of the tenant started in it, previews left out, and how many bytes the tenant's content and candidate files take at that moment, each stored object counted once. The answer SHALL name no candidate, no content, and no delivery.
 
@@ -208,23 +193,12 @@ The kernel SHALL keep the data of a suspended tenant, and its times and its queu
 - **WHEN** a tenant holding two deliveries is suspended and then reinstated
 - **THEN** listing its deliveries returns the same two deliveries
 
-### Requirement: Suspension that fails half-way
-When a database fails while the kernel suspends or reinstates a tenant, the kernel SHALL show the tenant as suspended only while it refuses the tenant's requests, and SHALL complete the change when the same command is given again.
-
-#### Scenario: Suspension not recorded in the tenant directory
-- **WHEN** a tenant on the database `eu_2` is suspended, and `main` refuses the commit in the tenant directory
-- **THEN** the command fails, and the tenant is shown as `active` while its requests are refused, until the suspension given again shows it as `suspended`
-
-#### Scenario: Reinstatement not recorded on the tenant's database
-- **WHEN** the tenant is reinstated, and `eu_2` refuses the commit
-- **THEN** the command fails, and the tenant is shown as `active` while its requests are refused, until the reinstatement given again has them accepted
-
 ### Requirement: Tenant deletion
-The kernel SHALL delete a tenant at the operator's command line with everything it holds of it: its entry in the tenant directory, API credentials, content, deliveries, attempts, results, events, and objects in the object store. It SHALL refuse, naming how many there are and changing nothing, while a delivery of the tenant is open or an attempt of it is not completed, unless the command says that they are deleted too.
+The kernel SHALL delete a tenant at the operator's command line with everything it holds of it: its name, API credentials, content, deliveries, attempts, results, events, and objects in the object store. It SHALL refuse, naming how many there are and changing nothing, while a delivery of the tenant is open or an attempt of it is not completed, unless the command says that they are deleted too.
 
 #### Scenario: Tenant deleted
 - **WHEN** the operator deletes a tenant whose deliveries are closed and whose attempts are completed, one with a candidate file, on an installation that holds another tenant
-- **THEN** no database holds a row of the tenant but the record of its deletion, the object store holds no object of it, its API credential is refused as unauthenticated, and the other tenant's rows and objects are unchanged
+- **THEN** the database holds no row of the tenant but the record of its deletion, the object store holds no object of it, its API credential is refused as unauthenticated, and the other tenant's rows and objects are unchanged
 
 #### Scenario: Tenant with an open delivery
 - **WHEN** the operator deletes a tenant that has an open delivery
@@ -236,7 +210,7 @@ The kernel SHALL delete a tenant at the operator's command line with everything 
 
 #### Scenario: Tenant with an open delivery deleted all the same
 - **WHEN** the operator deletes that tenant, and the command says that what is open is deleted too
-- **THEN** no database holds a row of the tenant but the record of its deletion
+- **THEN** the database holds no row of the tenant but the record of its deletion
 
 ### Requirement: Course of a tenant's deletion
 From the start of a tenant's deletion the kernel SHALL refuse its requests as those of a suspended tenant, show its state as `deleting`, and refuse to suspend it, to reinstate it, or to read its use. No transaction of the deletion SHALL grow with what the tenant holds. The command given again SHALL complete a deletion that was interrupted, and SHALL change nothing once the tenant is deleted. The log SHALL name the tenant by its identifier alone.

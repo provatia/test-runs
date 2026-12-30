@@ -1,4 +1,4 @@
-//! Installations for tests: each test gets databases of its own and an
+//! Installations for tests: each test gets a database of its own and an
 //! object store of its own, a directory or a bucket of the S3-compatible
 //! service, all removed when the test ends, and the migrations applied by
 //! `provatia-kernel migrate`.
@@ -14,12 +14,11 @@ use object_store::aws::{AmazonS3, AmazonS3Builder};
 use object_store::local::LocalFileSystem;
 use object_store::{ClientOptions, ObjectStore, ObjectStoreExt};
 use provatia_kernel::collection::{self, Collected};
-use provatia_kernel::configuration::{self, Configuration, DatabaseName};
-use provatia_kernel::database::Databases;
+use provatia_kernel::configuration::{self, Configuration};
+use provatia_kernel::database::Database;
 use provatia_kernel::instance::Instance;
 use provatia_kernel::storage::Storage;
-use provatia_kernel::tenancy::Directory;
-use provatia_service::{Configured, Variables};
+use provatia_service::{Configured, Variables, open_pool};
 use provatia_service_testing::{
     CONNECT_TIMEOUT, LocalServer, TOTAL_TIMEOUT, TestDatabase, http_client, output, remove_on_drop,
 };
@@ -56,9 +55,9 @@ const KERNEL_BINARY: &str = env!("CARGO_BIN_EXE_provatia-kernel");
 /// so that a test's connections stay within the bound `docs/testing.md`
 /// derives the test server's `max_connections` from. With the default of
 /// 32, no instance serving a test of the suite held more than 11
-/// connections to a database: its pool, at least one connection of the
-/// tenant directory's pool, and the two of its notifications, so a pool of
-/// 8 holds what the most demanding test uses.
+/// connections: its pool, at least one connection of the pool of its leased
+/// work, and the two of its notifications, so a pool of 8 holds what the most
+/// demanding test uses.
 const POOL_SIZE: &str = "8";
 
 /// The object store backends of the kernel, on each of which the tests of
@@ -75,10 +74,11 @@ pub(crate) enum Backend {
     S3,
 }
 
-/// The databases of an installation of the kernel, each by the name it is
-/// configured under, and its object store.
+/// The database of an installation of the kernel and its object store.
 pub(crate) struct Installation {
-    databases: Vec<InstalledDatabase>,
+    database: TestDatabase,
+    /// A pool of the test server's connections to the database.
+    pool: PgPool,
     object_store: InstalledObjectStore,
     /// What the clients of its kernels sent or received that the kernels'
     /// records may not hold.
@@ -86,68 +86,39 @@ pub(crate) struct Installation {
 }
 
 impl Installation {
-    /// An installation with the one database `main`, storing in a directory.
+    /// An installation storing in a directory.
     pub(crate) async fn new() -> Self {
-        Self::with_databases(&[DatabaseName::main()]).await
+        Self::on_backend(Backend::Filesystem).await
     }
 
-    /// An installation with the one database `main`, storing on `backend`.
+    /// An installation storing on `backend`.
     pub(crate) async fn on_backend(backend: Backend) -> Self {
-        Self::with(&[DatabaseName::main()], backend).await
+        Self::migrated(TestDatabase::create().await, backend).await
     }
 
-    /// An installation with a migrated database for each name, the first
-    /// being `main`, storing in a directory.
-    pub(crate) async fn with_databases(names: &[DatabaseName]) -> Self {
-        Self::with(names, Backend::Filesystem).await
-    }
-
-    /// [`Self::with_databases`], storing on `backend`.
-    pub(crate) async fn with(names: &[DatabaseName], backend: Backend) -> Self {
-        assert_eq!(
-            names.first(),
-            Some(&DatabaseName::main()),
-            "the first database is main"
-        );
-        let mut databases = Vec::with_capacity(names.len());
-        for name in names {
-            databases.push((name.clone(), TestDatabase::create().await));
-        }
-        Self::migrated(databases, backend).await
-    }
-
-    /// An installation with the one database `main`, whose clock is `shift`,
+    /// An installation whose database has a clock that is `shift`,
     /// as [`TestDatabase::create_with_clock_off`] takes it, off that of the
     /// kernel's computer.
     pub(crate) async fn with_clock_off(shift: &str) -> Self {
         let database = TestDatabase::create_with_clock_off(shift).await;
-        Self::migrated(vec![(DatabaseName::main(), database)], Backend::Filesystem).await
+        Self::migrated(database, Backend::Filesystem).await
     }
 
-    /// An installation with the one database `main`, whose user is no
-    /// superuser, as `docs/installing.md#on-one-machine` has it.
+    /// An installation whose database's user is no superuser, as `docs/installing.md#on-one-machine` has it.
     pub(crate) async fn without_superuser() -> Self {
         // The server has the kernel's roles from here on.
         drop(Self::new().await);
         let database = TestDatabase::create_as_installed().await;
-        Self::migrated(vec![(DatabaseName::main(), database)], Backend::Filesystem).await
+        Self::migrated(database, Backend::Filesystem).await
     }
 
-    /// The installation as its backup restores it on other databases and
-    /// another object store: each database dumped, and then every object
-    /// copied, as `docs/operating.md#backup` describes.
+    /// The installation as its backup restores it on another database and
+    /// another object store: the database dumped, and then every object copied, as `docs/operating.md#backup` describes.
     pub(crate) async fn restored(&self) -> Self {
-        let mut databases = Vec::with_capacity(self.databases.len());
-        for installed in &self.databases {
-            let database = installed.database.restored().await;
-            databases.push(InstalledDatabase {
-                name: installed.name.clone(),
-                pool: database.pool(),
-                database,
-            });
-        }
+        let database = self.database.restored().await;
         let restored = Self {
-            databases,
+            pool: database.pool(),
+            database,
             object_store: match &self.object_store {
                 InstalledObjectStore::Directory(_) => {
                     InstalledObjectStore::Directory(ObjectStoreDirectory::new())
@@ -253,27 +224,19 @@ impl Installation {
             .expect("the object is removed");
     }
 
-    pub(crate) fn database(&self, name: &DatabaseName) -> &TestDatabase {
-        &self.installed(name).database
+    pub(crate) fn database(&self) -> &TestDatabase {
+        &self.database
     }
 
-    /// A pool of connections to the database configured as `name`, as the
-    /// test server's user, whom row-level security does not limit.
-    pub(crate) fn pool(&self, name: &DatabaseName) -> PgPool {
-        self.installed(name).pool.clone()
+    /// A pool of connections to the database, as the test server's user, whom
+    /// row-level security does not limit.
+    pub(crate) fn pool(&self) -> PgPool {
+        self.pool.clone()
     }
 
-    /// Creates a tenant whose data the database configured as `database`
-    /// holds, returning its identifier.
-    pub(crate) fn create_tenant(&self, database: &DatabaseName) -> String {
-        self.run(&[
-            "tenant",
-            "create",
-            "--name",
-            "Example School",
-            "--database",
-            database.as_str(),
-        ])
+    /// Creates a tenant, returning its identifier.
+    pub(crate) fn create_tenant(&self) -> String {
+        self.run(&["tenant", "create", "--name", "Example School"])
     }
 
     /// Issues `tenant` an API credential with `scopes`, returning the
@@ -290,15 +253,15 @@ impl Installation {
         self.run(&arguments)
     }
 
-    /// Creates a tenant on `main` and issues it an API credential with
+    /// Creates a tenant and issues it an API credential with
     /// `scopes`, returning the credential.
     pub(crate) fn credential(&self, scopes: &[&str]) -> String {
-        let tenant = self.create_tenant(&DatabaseName::main());
+        let tenant = self.create_tenant();
         self.issue_credential(&tenant, scopes)
     }
 
     /// Starts `provatia-kernel serve` on a free local port, configured with the
-    /// installation's databases and `variables`.
+    /// installation's database and `variables`.
     pub(crate) async fn spawn(&self, variables: &[(&str, &str)]) -> KernelProcess {
         let mut environment = self.variables();
         environment.extend(
@@ -321,8 +284,8 @@ impl Installation {
         self.sensitive.texts()
     }
 
-    /// The installation's databases, connected as the kernel connects them.
-    pub(crate) async fn databases(&self) -> Databases {
+    /// The installation's database, connected as the kernel connects it.
+    pub(crate) async fn connect(&self) -> Database {
         connect(&self.configuration()).await
     }
 
@@ -330,14 +293,13 @@ impl Installation {
     /// by its name in `leases`, that it begins as it starts. The next is half
     /// an hour or a day later, so that what a test then does is the test's.
     pub(crate) async fn first_run_ended(&self, work: &str) {
-        let main = self.pool(&DatabaseName::main());
         let ended = poll(
             async || {
                 sqlx::query_scalar::<_, bool>(
                     "SELECT EXISTS (SELECT FROM leases WHERE name = $1 AND ran_at IS NOT NULL)",
                 )
                 .bind(work)
-                .fetch_one(&main)
+                .fetch_one(&self.pool)
                 .await
                 .expect("the lease is read")
             },
@@ -352,12 +314,11 @@ impl Installation {
     /// removed when no row names it.
     pub(crate) async fn collect(&self, written_before: OffsetDateTime) -> Collected {
         let configuration = self.configuration();
-        let directory = Directory::new(connect(&configuration).await);
-        let main = directory.databases().main().pool();
-        let storage = Storage::open(&configuration.object_store, main)
+        let database = connect(&configuration).await;
+        let storage = Storage::open(&configuration.object_store, database.pool())
             .await
             .expect("the object store opens");
-        collection::collect(&directory, &storage, written_before)
+        collection::collect(&database, &storage, written_before)
             .await
             .expect("the object store is collected")
     }
@@ -382,7 +343,7 @@ impl Installation {
         self.serve_configured(configuration).await
     }
 
-    /// Runs `provatia-kernel` configured with the installation's databases,
+    /// Runs `provatia-kernel` configured with the installation's database,
     /// which must fail, returning its standard error.
     pub(crate) fn run_failing(&self, arguments: &[&str]) -> String {
         self.run_ending_with(1, arguments)
@@ -403,10 +364,10 @@ impl Installation {
     }
 
     /// Runs `provatia-kernel`, a command other than `serve`, configured with
-    /// the installation's database URLs alone, returning its standard output.
+    /// the installation's database URL alone, returning its standard output.
     pub(crate) fn run(&self, arguments: &[&str]) -> String {
         let mut environment = self.variables();
-        environment.retain(|(name, _)| name.starts_with(configuration::DATABASE_URL));
+        environment.retain(|(name, _)| name == configuration::DATABASE_URL);
         Self::run_with(Path::new(KERNEL_BINARY), arguments, environment)
     }
 
@@ -429,23 +390,16 @@ impl Installation {
         Self::run_with(binary, arguments, self.variables())
     }
 
-    /// An installation with `databases`, which it migrates, storing on
+    /// An installation with `database`, which it migrates, storing on
     /// `backend`.
-    async fn migrated(databases: Vec<(DatabaseName, TestDatabase)>, backend: Backend) -> Self {
-        let databases = databases
-            .into_iter()
-            .map(|(name, database)| InstalledDatabase {
-                name,
-                pool: database.pool(),
-                database,
-            })
-            .collect();
+    async fn migrated(database: TestDatabase, backend: Backend) -> Self {
         let object_store = match backend {
             Backend::Filesystem => InstalledObjectStore::Directory(ObjectStoreDirectory::new()),
             Backend::S3 => InstalledObjectStore::Bucket(TestBucket::create().await),
         };
         let installation = Self {
-            databases,
+            pool: database.pool(),
+            database,
             object_store,
             sensitive: Sensitive::default(),
         };
@@ -517,14 +471,13 @@ impl Installation {
         // The kernel connects on the server's runtime, so that its
         // connections close when the server stops.
         let server = LocalServer::start(async move {
-            let directory = Directory::new(connect(&configuration).await);
-            let main = directory.databases().main().pool();
-            let storage = Storage::open(&configuration.object_store, main)
+            let database = connect(&configuration).await;
+            let storage = Storage::open(&configuration.object_store, database.pool())
                 .await
                 .expect("the object store opens");
-            let instance = Instance::new(directory, storage, &configuration)
+            let instance = Instance::new(database, storage, &configuration)
                 .await
-                .expect("the kernel instance starts on the test databases");
+                .expect("the kernel instance starts on the test database");
             provatia_service::app(&instance)
         })
         .await;
@@ -532,7 +485,7 @@ impl Installation {
         server
     }
 
-    /// Runs `provatia-kernel` configured with the installation's databases,
+    /// Runs `provatia-kernel` configured with the installation's database,
     /// which must exit with `status`, returning its standard error.
     fn run_ending_with(&self, status: i32, arguments: &[&str]) -> String {
         let output = output(&mut self.command(arguments)).expect("provatia-kernel runs");
@@ -562,43 +515,23 @@ impl Installation {
             .to_owned()
     }
 
-    /// The installed database configured as `name`.
-    fn installed(&self, name: &DatabaseName) -> &InstalledDatabase {
-        self.databases
-            .iter()
-            .find(|installed| installed.name == *name)
-            .unwrap_or_else(|| panic!("the installation has no database {name}"))
-    }
-
     /// The configuration the installation's variables give.
     fn configuration(&self) -> Configuration {
         Configuration::from_variables(&self.variables().into_iter().collect::<Variables>())
             .expect("the configuration is valid")
     }
 
-    /// The variables that configure the installation's databases, their pool
+    /// The variables that configure the installation's database, its pool
     /// size, and its object store.
     fn variables(&self) -> Vec<(String, String)> {
-        self.databases
-            .iter()
-            .map(|InstalledDatabase { name, database, .. }| {
-                let variable = if *name == DatabaseName::main() {
-                    configuration::DATABASE_URL.to_owned()
-                } else {
-                    format!(
-                        "{}{}",
-                        configuration::DATABASE_URL_PREFIX,
-                        name.as_str().to_ascii_uppercase()
-                    )
-                };
-                (variable, database.url().to_owned())
-            })
-            .chain(self.object_store.variables())
-            .chain([(
-                configuration::DATABASE_POOL_SIZE.to_owned(),
-                POOL_SIZE.to_owned(),
-            )])
-            .collect()
+        [
+            (configuration::DATABASE_URL, self.database.url()),
+            (configuration::DATABASE_POOL_SIZE, POOL_SIZE),
+        ]
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .into_iter()
+        .chain(self.object_store.variables())
+        .collect()
     }
 }
 
@@ -752,20 +685,15 @@ fn kernel_command(binary: &Path, arguments: &[&str]) -> Command {
     command
 }
 
-/// The databases `configuration` names, connected as the kernel connects
-/// them.
-async fn connect(configuration: &Configuration) -> Databases {
-    Databases::connect(&configuration.databases, configuration.database_pool_size)
-        .await
-        .expect("the test databases are reachable")
-}
-
-/// A database of an installation, with the name it is configured under and
-/// a pool of the test server's connections to it.
-struct InstalledDatabase {
-    name: DatabaseName,
-    database: TestDatabase,
-    pool: PgPool,
+/// The database of `configuration`, connected as the kernel connects it.
+async fn connect(configuration: &Configuration) -> Database {
+    let pool = open_pool(
+        &configuration.database_url,
+        configuration.database_pool_size,
+    )
+    .await
+    .expect("the test database is reachable");
+    Database::new(pool).await.expect("the outbox connects")
 }
 
 enum InstalledObjectStore {

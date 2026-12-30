@@ -3,11 +3,6 @@
     "statement": "No candidate starts after the time of admission has passed.",
     "admission": true
   },
-  "answer-locked-once-chosen": {
-    "statement": "Once the candidate has chosen an option, the answer cannot be changed or removed.",
-    "exception": "an option chosen becomes the answer once the candidate confirms it, and may be changed until then",
-    "reason": "WCAG 2.2 success criterion 3.3.4 asks that a response that cannot be changed be confirmed first (design decision \"The same behaviour, not the same look\")."
-  },
   "answered-count-always-shown": {
     "statement": "The question screen always shows how many questions are answered and how many are not."
   },
@@ -17,8 +12,10 @@
   "audio-played-at-most-twice": {
     "statement": "The candidate starts a recording, and can play it twice and no more."
   },
-  "audio-repeats-then-moves-on": {
-    "statement": "A question's recording starts by itself and plays twice, no other question opens while it plays, and the next question opens by itself after it."
+  "audio-plays-twice-once-started": {
+    "statement": "The candidate starts a recording once; it plays twice in a row and never again, and no other question opens while it plays.",
+    "exception": "another question may be opened while a recording plays, which stops it and uses up that play",
+    "reason": "Whoever started it by mistake, or cannot hear it, would lose the time that it takes (design decision \"The same behaviour, not the same look\")."
   },
   "biometric-identity": {
     "statement": "A finger scan or a match of the face confirms who the candidate is.",
@@ -38,6 +35,10 @@
   "chosen-subjects-per-candidate": {
     "statement": "Each candidate takes the parts of the subjects they chose, and no other subject."
   },
+  "color-vision-test": {
+    "statement": "After the test, the candidate enters the numbers they see in pictures that test their colour vision.",
+    "outside": "The design decision \"What Provatia leaves out, and why\", under a test of colour vision."
+  },
   "confirm-before-end": {
     "statement": "Ending the test asks for confirmation, stating how many questions are unanswered."
   },
@@ -55,7 +56,7 @@
     "statement": "A response given 0 for its content or its form scores nothing for any other trait."
   },
   "device-check-before-start": {
-    "statement": "Before the test the candidate hears a sound, and records and plays back a sample of their voice."
+    "statement": "Before the test the candidate hears a sound and, where the test records them, a sample of their own voice."
   },
   "different-items-per-examination": {
     "statement": "Staff are told when two examinations would present the same items."
@@ -168,6 +169,9 @@
   "no-return-to-previous-question": {
     "statement": "Within the part, a question the candidate has left does not open again."
   },
+  "no-scores-without-an-answer": {
+    "statement": "A candidate who answers nothing in one section of the test has no score at all."
+  },
   "non-latin-scripts-shown": {
     "statement": "Kana and kanji, and Hangul, show as the question gives them, in the fonts of their language."
   },
@@ -191,13 +195,16 @@
     "statement": "A practice with its own time limit comes before the test, and counts for nothing."
   },
   "preparation-then-response": {
-    "statement": "A spoken task counts down its preparation time, then records for its response time, then goes on by itself."
+    "statement": "A spoken task counts down its preparation time, and then records for its response time, each by itself."
   },
   "proctoring-service-linked": {
     "statement": "A proctoring service reads the examination's entries, follows its events, and suspends or ends an attempt as an invigilator does."
   },
   "question-counts-for-two-skills": {
     "statement": "A question that the programme counts for two skills adds its points to the score of each."
+  },
+  "question-held-to-its-end": {
+    "statement": "The candidate cannot leave a question before its recording has played and the time of its spoken answer is over."
   },
   "question-list-marks-answered": {
     "statement": "A list of the questions marks which are answered."

@@ -306,6 +306,29 @@ test("files that wait behind an answer as the time of their question ends are no
   }
 });
 
+test("a file that waits as the time of another section ends is sent, where its question may still be answered", async () => {
+  const kernel = new ScriptedKernel([RESPONSE, REPORT]);
+  const controller = await kernel.open(storeForEnvironment("file-still-open"));
+  try {
+    kernel.takesItemsLeft = true;
+    kernel.hold();
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF);
+    await kernel.receiving(1);
+    kernel.move(SECOND_ITEM, "time_limit_elapsed");
+    await firstSnapshot(controller, ({ item }) => item?.item === SECOND_ITEM);
+    kernel.release();
+    const { refusals } = await firstSnapshot(
+      controller,
+      ({ isHolding }) => !isHolding,
+    );
+    expect(refusals).toEqual([]);
+    expect(kernel.uploads).toHaveLength(1);
+  } finally {
+    controller.close();
+  }
+});
+
 test("an item retrieved before the kernel has saved the file being sent, and arriving after it, is retrieved again", async () => {
   const kernel = new ScriptedKernel([REPORT]);
   const controller = await kernel.open(memoryStore());

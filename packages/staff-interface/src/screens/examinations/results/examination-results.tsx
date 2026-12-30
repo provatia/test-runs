@@ -325,7 +325,10 @@ export function ExaminationResults({
         </>
       }
     >
-      <RefusalNotice refusal={releasing.refusal} />
+      <RefusalNotice
+        refusal={releasing.refusal}
+        rules={{ result_not_final: words.notFinal }}
+      />
       <Progress examination={examination} onEnded={reload} />
       {notRescored === 0 ? null : (
         <div className="staff-section">

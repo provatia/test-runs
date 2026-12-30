@@ -4,7 +4,8 @@
 //! the delivery is closed and has no open attempt left, or is deleted. End
 //! Section is queued for each section as soon as its engine creates it,
 //! claimed by the request that creates the delivery, so that a request
-//! that ends before the delivery is stored leaves no section open.
+//! that ends before the delivery is stored leaves no section open but one
+//! it had not queued yet.
 
 use std::collections::BTreeSet;
 use std::pin::pin;

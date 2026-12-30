@@ -6,7 +6,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use aws_lc_rs::cipher::{AES_256, DecryptingKey, DecryptionContext, UnboundCipherKey};
-use provatia_kernel::configuration::DatabaseName;
 use provatia_kernel::expiry;
 use provatia_kernel::id::TenantId;
 use provatia_service_testing::LoggedStatement;
@@ -646,7 +645,7 @@ async fn no_event_holds_candidate_data() {
     }
 
     // The removals of the erasure and of the delivery end in the background.
-    let database = installation.pool(&DatabaseName::main());
+    let database = installation.pool();
     let events = poll(
         async || -> Vec<(String, String)> {
             sqlx::query_as("SELECT type, row_to_json(events)::text FROM events")
@@ -895,8 +894,8 @@ async fn delete_to(tenant: &Tenant, position: &str) -> i64 {
     .execute(&tenant.database())
     .await
     .expect("the events are made old");
-    let databases = installation.databases().await;
-    expiry::expire(&databases).await.events
+    let expired = expiry::expire(&installation.connect().await).await;
+    expired.expect("what has expired is deleted").events
 }
 
 /// kernel/events#Position before the events kept

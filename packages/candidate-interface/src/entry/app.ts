@@ -282,11 +282,6 @@ class ProvatiaCandidate extends LitElement {
         before?.page === view.page && !isHeadingFocused ? words : "";
     }
     this.#words = words;
-    nameDocument(
-      this.#locale.language,
-      this.#title(),
-      this.#way.entry?.organization_name,
-    );
   }
 
   /**
@@ -344,6 +339,13 @@ class ProvatiaCandidate extends LitElement {
     this.#entered = entered ?? this.#entered;
     this.#isLanguageChosen = isChosen && view === this.view;
     this.view = view;
+    // Before the page is drawn: Firefox has a screen reader say what is drawn
+    // in the language that the document states then.
+    nameDocument(
+      locale.language,
+      this.#title(),
+      this.#way.entry?.organization_name,
+    );
     this.requestUpdate();
     if (view.page !== "entry") {
       // The entry page, shown again, may be for another candidate.
