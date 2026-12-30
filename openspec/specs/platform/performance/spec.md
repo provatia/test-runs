@@ -21,10 +21,10 @@ On the reference environment, the instance SHALL accept access codes at 75 a sec
 - **THEN** every entry is `waiting`, no request failed, and the 99th percentile latency is at most 50 ms
 
 ### Requirement: Admitting an examination room
-On the reference environment, admitting every waiting entry of an examination with 1,000 waiting entries SHALL show each of the 1,000 candidates the start page within 15 seconds of the request, and the 1,000 starts that follow, all made within the same 10 seconds, SHALL each be answered within 5 seconds of its request with a candidate session token the kernel accepts, with no failed admission and no failed start.
+On the reference environment, admitting every waiting entry of an examination with 1,000 waiting entries SHALL show each of the 1,000 candidates the start page within 15 seconds of the request, and the 1,000 starts that follow, spread over 10 seconds, SHALL each be answered within 5 seconds of its request with a candidate session token the kernel accepts, with no failed admission and no failed start.
 
 #### Scenario: A thousand candidates admitted at once
-- **WHEN** 1,000 entries wait, each with an open waiting request, an invigilator admits every waiting entry, and the 1,000 candidates press Start within the same 10 seconds
+- **WHEN** 1,000 entries wait, each with an open waiting request, an invigilator admits every waiting entry, and the 1,000 candidates press Start one after another over 10 seconds
 - **THEN** within 15 seconds each of the 1,000 waiting requests has returned the entry admitted, and each start is answered within 5 seconds with a candidate session token the kernel accepts, with no failed request
 
 ### Requirement: A room that finishes together

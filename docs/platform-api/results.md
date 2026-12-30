@@ -1,6 +1,6 @@
 # Results
 
-The results of an examination and of a candidate record, their release, and what a candidate reads, which `specs/platform/results`, `results-release`, `rescoring`, and `ranks` require. The examination of [Admission](admission.md), whose essay [Marking](marking.md) marked, is still published, and Budi Santoso's attempt in progress; the resit of [Examinations](examinations.md) is closed, its results never released.
+The results of an examination and of a candidate record, their release, and what a candidate reads, which `specs/platform/results`, `results-release`, `rescoring`, and `ranks` require. The examination that [Marking](marking.md) held is still published, Ani Wulandari's essay marked, and Budi Santoso's attempt in progress; the resit of [Examinations](examinations.md) is closed, its results never released.
 
 ## Results of an examination
 
@@ -51,22 +51,22 @@ staff "$PROVATIA_PLATFORM_URL/v1/candidate-records/$ani/results" \
     ]
   },
   {
-    "examination_title": "Mars, second sitting",
-    "attempts": [
-      {
-        "number": 1,
-        "status": "final",
-        "outcomes": [{ "identifier": "SCORE", "value": { "base": { "float": 3.0 } }, "maximum": 12.0 }]
-      }
-    ]
-  },
-  {
     "examination_title": "Mars, examination hall",
     "attempts": [
       {
         "number": 1,
         "status": "final",
         "outcomes": [{ "identifier": "SCORE", "value": { "base": { "float": 0.0 } }, "maximum": 12.0 }]
+      }
+    ]
+  },
+  {
+    "examination_title": "Mars, second sitting",
+    "attempts": [
+      {
+        "number": 1,
+        "status": "final",
+        "outcomes": [{ "identifier": "SCORE", "value": { "base": { "float": 3.0 } }, "maximum": 12.0 }]
       }
     ]
   }
@@ -188,6 +188,7 @@ A test may weigh a score that it does not measure, such as that of an earlier st
 The score belongs to the person in the examination, so the entry holds it, before the attempt, during it, and after it. `PUT /v1/examinations/{examination}/entries/{entry}/outcomes/{outcome}`, with `results:write`, gives it a `value`, a number within the range, or `null` for a candidate who has no such score, whose result goes without it. The entry lists it as `outcomes`, such as `{ "SKD": 350.0 }`. It is given on the entry as it was read, by its `ETag` ([Changes](conventions.md#changes)); a program whose register is right whatever the entry holds sends `If-Match: *`, and reads no entry first. The Mars test needs none:
 
 ```sh
+ani_entry=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/entries" | jq --raw-output '.data[0].id')
 refused 404 not_found "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/entries/$ani_entry/outcomes/SKD" \
   --request PUT --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL" \
   --header "If-Match: *" --json '{"value": 350}'
@@ -208,11 +209,11 @@ The outcome is given on the result as it was read, by its `ETag` ([Changes](conv
 
 ## A section a CAT engine's failure cut short
 
-When a CAT engine fails for [10 minutes](../kernel-api/deliveries.md), the adaptive section it drives ends with the items the candidate has been given, and the attempt goes on. Its result may be final and look like any other, with fewer items behind its score, so the results of an examination, those of a candidate record, and the result of the attempt name each such section in `sections_cut_short`. Staff then decide what the candidate is owed, such as [another attempt](admission.md#readmission-and-further-attempts).
+When a CAT engine fails for [10 minutes](../kernel-api/deliveries.md), the adaptive section it drives ends with the items the candidate has been given, and the attempt goes on. Its result may be final and look like any other, with fewer items behind its score, so the results of an examination, those of a candidate record, and the result of the attempt name each such section in `sections_cut_short`. Staff then decide what the candidate is owed, such as another attempt.
 
 ## Exporting the results
 
-`GET /v1/examinations/{examination}/results/export`, with `results:read`, returns the results of the whole examination as comma-separated values (RFC 4180), in UTF-8: a first line that names the columns, `room` where the candidate sits, `groups` the names of the [groups](candidates.md#groups) they are in now with `;` between two, `attempt` the number of the entry's attempt and `attempt_id` its identifier, `withdrawn`, `true` or `false`, whether the entry is [withdrawn](examinations.md#withdrawal), `sections_cut_short` before the rank and the outcomes in an examination whose test has an adaptive section, which holds the identifiers of the sections [a CAT engine's failure cut short](#a-section-a-cat-engines-failure-cut-short) with a space between two, `terminated`, `true` or `false`, and `rank` before the outcomes in an examination that [ranks](#rank), and `within_cut` after it where the rank states a [cut](#cut-by-rank), `true` or `false` in the row of the attempt an entry is ranked by, both empty where its result has changed since the ranks were computed, the last ones for the outcomes the test declares, and a row for each attempt, in order of reference. It is sent as it is written, the rows of 100 entries at a time, so a failure of the kernel after the first of them ends the answer before its last chunk, which a client such as `curl` reports as a transfer that is not complete. It is recorded in the audit trail as `examination.export_results`:
+`GET /v1/examinations/{examination}/results/export`, with `results:read`, returns the results of the whole examination as comma-separated values (RFC 4180), in UTF-8: a first line that names the columns, `room` where the candidate sits, `groups` the names of the groups they are in now with `;` between two, `attempt` the number of the entry's attempt and `attempt_id` its identifier, `withdrawn`, `true` or `false`, whether the entry is [withdrawn](examinations.md#withdrawal), `sections_cut_short` before the rank and the outcomes in an examination whose test has an adaptive section, which holds the identifiers of the sections [a CAT engine's failure cut short](#a-section-a-cat-engines-failure-cut-short) with a space between two, `terminated`, `true` or `false`, and `rank` before the outcomes in an examination that [ranks](#rank), and `within_cut` after it where the rank states a [cut](#cut-by-rank), `true` or `false` in the row of the attempt an entry is ranked by, both empty where its result has changed since the ranks were computed, the last ones for the outcomes the test declares, and a row for each attempt, in order of reference. It is sent as it is written, the rows of 100 entries at a time, so a failure of the kernel after the first of them ends the answer before its last chunk, which a client such as `curl` reports as a transfer that is not complete. It is recorded in the audit trail as `examination.export_results`:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/results/export"
@@ -411,11 +412,11 @@ staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/release"
 
 An examination created with `results_released` `at_completion`, in place of `by_staff`, has its results released by the assessment platform as each attempt is completed, within 10 seconds of the kernel's completion, whatever the status of the result: one that awaits a mark is read as `awaiting_marking` until it is marked. Setting it needs `results:release` besides `examinations:write`, as a release does, except in a [practice examination](#practice-examinations), and is refused with 422 and `invalid_request`, naming `/results_released`, in an examination that states a `standardised` [cohort score](#cohort-scores), which is computed over the cohort after the close; it changes only in a draft. An `irt_2pl` score needs no other attempt, so the assessment platform computes it for each attempt before its entry is released, or, where the result awaits a mark, within 10 seconds of the last mark, and the candidate never reads the result without it. The audit trail holds no record, and the event `results.released` names the assessment platform as its actor and the entry.
 
-The first such release gives the delivery the review policy `responses` where candidates read their responses, and solutions only from the close, so that no candidate still answering learns them from one who has finished. A candidate whose last attempt was released reads the result with the access code before the close too, as [Admission](admission.md#entry-by-access-code) says. Where its candidates may [cancel](#cancelling-a-result) a result, an entry is released when its candidate keeps the result, or, without a choice, at the close.
+The first such release gives the delivery the review policy `responses` where candidates read their responses, and solutions only from the close, so that no candidate still answering learns them from one who has finished. A candidate whose last attempt was released reads the result with the access code before the close too. Where its candidates may [cancel](#cancelling-a-result) a result, an entry is released when its candidate keeps the result, or, without a choice, at the close.
 
 ### Practice examinations
 
-An examination that [admits automatically](admission.md#automatic-admission) is one to practise with, and is given `results_released` `at_completion` without `results:release`. Where its candidates read the solutions, that takes `content:read`, so that nobody reads by an examination the answers of a test they may not open:
+An examination that admits automatically is one to practise with, and is given `results_released` `at_completion` without `results:release`. Where its candidates read the solutions, that takes `content:read`, so that nobody reads by an examination the answers of a test they may not open:
 
 | `admitted_by` | `candidates_read` | `results_released` `at_completion` needs |
 |---|---|---|
@@ -647,10 +648,9 @@ refused 409 reports_off "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/results
 After the close, an access code is accepted without changing its entry, and its entry token reads the entry with `examination_state` and `results_readable`, which holds once the entry is released in an examination whose candidates read anything but `nothing`. `GET /v1/entry/results` then gives, for each completed attempt whose result is not cancelled, its identifier, the examination's title, the time it completed, its `status`, and its `outcomes`: those its candidates [read](#outcomes-candidates-read), each with its `label`, which a `PASS` may lack, or the test's `SCORE`, without a label, where the test names none for candidates; each with its `value`, which one that rests on a score still awaited lacks, and the `maximum` the test version declares, as the kernel's result holds them at the request. Where the examination's candidates read their [rank](#rank), it gives the entry's `rank`, as the results of an examination give it, once the entry is ranked, and, where several attempts may be made, `ranked_attempt`, whether everyone's `first` or `last` decides it. `rank_to_come` is `true` while the entry is to be ranked and has no rank, as before its result is final and while a [rescoring](#rescoring-an-examination) goes on; a [terminated](invigilation.md#terminating-an-attempt) attempt leaves it without one. Before the close it gives `rank_given_at` too, the examination's `closes_at`: until then the rank is the one so far. `attempts_left` counts the attempts the same access code still starts, and `solutions_readable` says whether the review shows the solutions by now. Before the release, it is answered with 409 and `results_not_released`:
 
 ```sh
-resit_code=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes" | jq --raw-output '.data[0].access_code')
-resit_token=$(api "$PROVATIA_PLATFORM_URL/v1/entry" --json "{\"access_code\": \"$resit_code\"}" | jq --raw-output '.entry_token')
+resit_token=$(enter "$resit" 2027-0041)
 refused 409 results_not_released "$PROVATIA_PLATFORM_URL/v1/entry/results" --header "Authorization: Bearer $resit_token"
-ani_token=$(api "$PROVATIA_PLATFORM_URL/v1/entry" --json "{\"access_code\": \"$ani_code\"}" | jq --raw-output '.entry_token')
+ani_token=$(enter "$sitting" 2027-0041)
 api "$PROVATIA_PLATFORM_URL/v1/entry/results" --header "Authorization: Bearer $ani_token" | jq '{reviewable, result: .results[0]}'
 ```
 
@@ -673,7 +673,7 @@ In an examination with `marker_comments_shown`, a result also gives `marker_comm
 
 ## Reviewing an attempt
 
-In an examination whose candidates read `score_and_responses` or `score_responses_and_solutions`, `reviewable` is true, and `POST /v1/entry/attempts/{attempt}/candidate-session-tokens` returns, for an attempt the results name, the kernel's base URL and a new candidate session token, as [taking the attempt](admission.md#candidate-session-token) does. With it, the player's review mode shows each item with the candidate's response, and, for `score_responses_and_solutions`, the correct response of an item whose test declares `show-solution` ([Reviewing the completed attempt](../kernel-api/candidate.md#reviewing-the-completed-attempt)). Of a test that declares it for no item, the entry tells its candidate `score_and_responses`, and `solutions_readable` is false, whatever the examination states. An examination whose candidates read the score alone is refused with 409 and `attempt_not_reviewable`:
+In an examination whose candidates read `score_and_responses` or `score_responses_and_solutions`, `reviewable` is true, and `POST /v1/entry/attempts/{attempt}/candidate-session-tokens` returns, for an attempt the results name, the kernel's base URL and a new candidate session token, as `POST /v1/entry/candidate-session-tokens` does for the attempt in progress. With it, the player's review mode shows each item with the candidate's response, and, for `score_responses_and_solutions`, the correct response of an item whose test declares `show-solution` ([Reviewing the completed attempt](../kernel-api/candidate.md#reviewing-the-completed-attempt)). Of a test that declares it for no item, the entry tells its candidate `score_and_responses`, and `solutions_readable` is false, whatever the examination states. An examination whose candidates read the score alone is refused with 409 and `attempt_not_reviewable`:
 
 ```sh
 attempt=$(api "$PROVATIA_PLATFORM_URL/v1/entry/results" --header "Authorization: Bearer $ani_token" | jq --raw-output '.results[0].attempt')

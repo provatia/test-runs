@@ -47,7 +47,7 @@ Anggota staf hanya melihat bagian yang diberikan perannya: **Ujian**, **Soal**, 
 | Menerima peserta, menjeda, menambah waktu, mengakhiri ujian seorang peserta | Pengawas, koordinator, administrator | [Pengawasan](#pengawasan) |
 | Merilis token | Koordinator, administrator | [Token](#token) |
 | Menutup ujian, dan menandatangani berita acaranya | Pengawas, koordinator, administrator | [Penutupan dan berita acara](#penutupan-dan-berita-acara) |
-| Memasukkan yang tidak hadir ke ujian susulan | Pengawas, koordinator, administrator | [Masukkan yang tidak hadir ke ujian lain](#memasukkan-yang-tidak-hadir-ke-ujian-lain) |
+| Memasukkan yang tidak ikut ke ujian susulan | Pengawas, koordinator, administrator | [Masukkan peserta ke ujian lain](#memasukkan-peserta-ke-ujian-lain) |
 | Menilai jawaban | Penilai | [Penilaian](#penilaian) |
 | Membaca, mengunduh, dan merilis hasil, dan mengeluarkan peserta darinya | Hasil, administrator | [Hasil](#hasil) |
 | Mengoreksi skor, menghitung ulang | Administrator | [Hasil](#hasil) |
@@ -122,11 +122,11 @@ Bila satu baris tidak diterima, seluruh daftar tidak diambil, dan halamannya men
 
 Daftar yang sama boleh dimasukkan lagi kapan saja: tidak ada yang ditambahkan dua kali, dan ruang baru ditambahkan ke ruang yang sudah dipegang orangnya. Untuk mencabut ruang, buka halaman orangnya.
 
-Setiap tautan berlaku 72 jam. Bila dibagikan bertahap, masukkan hanya orang untuk tahap berikutnya, atau masukkan lagi daftarnya menjelang tahap itu dengan **Beri tautan baru** dicentang. Lakukan hal yang sama bila berkasnya hilang atau mungkin dilihat orang lain. Setiap orang di berkas yang belum menyiapkan akunnya lalu mendapat tautan baru, dan tautan lamanya tidak berlaku lagi.
+Setiap tautan berlaku 72 jam. Bila dibagikan bertahap, masukkan hanya orang untuk tahap berikutnya, atau masukkan lagi daftarnya menjelang tahap itu. Halamannya lalu menyebut berapa orang yang sudah pernah diberi tautan tetapi belum menyiapkan akunnya: **Beri tautan baru** memberi mereka masing-masing tautan baru, dan tautan lamanya tidak berlaku lagi. Lakukan hal yang sama bila berkasnya hilang atau mungkin dilihat orang lain.
 
 ### Mengubah nama, alamat, atau peran
 
-Buka halaman orangnya. Di **Nama, alamat, dan tugas**, ubah yang perlu, lalu tekan **Simpan**. **Alamat email** lain mengeluarkan orangnya di semua tempat, dan tautan undangan atau atur ulang yang belum dipakai tidak berlaku lagi: [atur ulang akunnya](#mengatur-ulang-akun) untuk mendapat yang lain. Organisasi selalu punya setidaknya satu administrator: "Ini administrator terakhir. Jadikan orang lain administrator dulu."
+Buka halaman orangnya. Di **Nama, alamat, dan tugas**, ubah yang perlu, lalu tekan **Simpan**. **Alamat email** lain mengeluarkan orangnya di semua tempat, dan tautan undangan atau atur ulang yang belum dipakai tidak berlaku lagi: [atur ulang akunnya](#mengatur-ulang-akun) untuk mendapat yang lain. Lakukan juga kalau tautannya terkirim ke alamat yang salah: penerimanya mungkin sudah membuat kata sandi dengan tautan itu, yang berlaku sampai akunnya diatur ulang. Organisasi selalu punya setidaknya satu administrator: "Ini administrator terakhir. Jadikan orang lain administrator dulu."
 
 ### Menugaskan ke ujian atau ruang
 
@@ -417,7 +417,7 @@ Pengawas, koordinator, dan administrator. **Ujian** mencantumkannya di **Sekaran
 ### Membuat ujian
 
 1. Di **Ujian**, tekan **Ujian baru**, atau tombol N.
-2. Lengkapi kalimat "Ujikan … kepada …, … pukul …, selama … . Yang dilihat peserta setelah dirilis: … ." Tekan **tes apa** lalu pilih tesnya. Tekan **siapa** lalu centang satu grup atau lebih, atau tekan **Pilih semua … grup**. Bila grupnya sepuluh atau lebih, **Cari nama grup** menampilkan yang Anda maksud, misalnya "XII-". Atau tekan **Pilih nanti**. Hari, jam, lama, dan yang dilihat peserta sudah terisi; tekan salah satunya untuk mengubah. Sebagai ganti lama, **Sampai akhir tanggal** menerima hari terakhir, misalnya untuk tes latihan yang dibuka berbulan-bulan.
+2. Lengkapi kalimat "Ujikan … kepada …, … pukul …, selama … . Yang dilihat peserta setelah dirilis: … ." Tekan **tes apa** lalu pilih tesnya. Tekan **siapa** lalu centang satu grup atau lebih, atau tekan **Pilih semua … grup**. Bila grupnya sepuluh atau lebih, **Cari nama grup** menampilkan yang Anda maksud, misalnya "XII-". Atau tekan **Pilih nanti**. Hari, jam, lama, dan yang dilihat peserta sudah terisi; tekan salah satunya untuk mengubah. Untuk ujian yang langsung dibuka, pilih hari ini sebagai harinya, dan **Sekarang** sebagai jamnya. Sebagai ganti lama, **Sampai akhir tanggal** menerima hari terakhir, misalnya untuk tes latihan yang dibuka berbulan-bulan.
 3. **Pengaturan lain** memuat sisanya, kecuali skor kohort; kebanyakan ujian tidak memerlukannya. Lihat [Pengaturan ujian](#pengaturan-ujian).
 4. Tekan **Buat ujian**. Halaman ujiannya terbuka, "Belum terbit, jadi belum ada yang bisa masuk."
 
@@ -526,9 +526,9 @@ Peserta yang memakai perangkat sendiri memerlukan Chrome atau Edge 135, Firefox 
 
 ## Pengawasan
 
-Pengawas, koordinator, dan administrator, setelah ujian terbit. Di halaman ujian, tekan **Awasi ujiannya**. Layar ini mengikuti ujian dengan sendirinya.
+Pengawas, koordinator, dan administrator, setelah ujian terbit. Di halaman ujian, tekan **Awasi ujiannya**, atau buka **Pengawasan**. Layar ini mengikuti ujian dengan sendirinya.
 
-Judulnya menyebut siapa yang memerlukan Anda: "… orang menunggu Anda", atau **Semua berjalan baik**, atau **Semua sudah selesai**. Bila peserta punya ruang, pilih ruang Anda di **Ruang**.
+Judulnya menyebut siapa yang memerlukan Anda: "… orang menunggu Anda". Bila tidak ada, judulnya menyebut berapa yang belum datang, atau belum mulai, lalu **Semua berjalan baik**, dan terakhir **Semua sudah selesai**. Bila peserta punya ruang, pilih ruang Anda di **Ruang**.
 
 ### Menerima peserta
 
@@ -567,7 +567,7 @@ Ruang yang tidak bisa melanjutkan, misalnya karena listrik padam, bisa mengikuti
 
 1. Buat ujian susulannya, lalu pilih ruangnya di **Ruang**.
 2. Di **Seluruh ruang**, tekan **Jeda semua … orang**, lalu **Pindahkan mereka ke ujian lain**. Yang dijeda sudah tercentang. Hilangkan centang siapa pun yang tetap di sini, atau tekan **Pilih semua … orang**.
-3. Isi ujian tujuan dan alasannya, seperti untuk satu peserta, lalu tekan **Pindahkan …**. Percobaan setiap orang berakhir dengan jawaban yang tersimpan sejauh ini, dan tidak bisa dilanjutkan. Waktu tambahan, bagian pilihan, dan skornya [ikut terbawa](#memasukkan-yang-tidak-hadir-ke-ujian-lain).
+3. Isi ujian tujuan dan alasannya, seperti untuk satu peserta, lalu tekan **Pindahkan …**. Percobaan setiap orang berakhir dengan jawaban yang tersimpan sejauh ini, dan tidak bisa dilanjutkan. Waktu tambahan, bagian pilihan, dan skornya [ikut terbawa](#memasukkan-peserta-ke-ujian-lain).
 4. Tekan **Cetak … kartu** untuk kode barunya. Siapa yang tidak dipindahkan disebut beserta sebabnya, misalnya karena sudah mengakhiri tesnya sebelum itu.
 
 ### Token
@@ -603,17 +603,17 @@ Setelah ujian ditutup, **Berita acara** di halaman ujian menampilkan siapa yang 
 2. Tekan **Tandatangani berita acara**. Nama Anda dan waktunya ditambahkan. Bila berita acara berubah setelah Anda membukanya, halaman menampilkan yang terbaru dan belum menandatanganinya: baca lagi, lalu tekan sekali lagi.
 3. Tanda tangan bertuliskan "Sesuai dengan yang ditandatangani." sampai berita acara berubah, lalu "Berita acara sudah berubah sejak itu." Tandatangani lagi bila begitu.
 
-### Memasukkan yang tidak hadir ke ujian lain
+### Memasukkan peserta ke ujian lain
 
-Setelah ujian ditutup, halamannya menyebutkan berapa yang tidak hadir, beserta namanya. Mereka tetap tercatat tidak hadir di ujian itu, dan mendapat kode baru untuk ujian yang lain.
+Setelah ujian ditutup, halamannya menyebutkan berapa peserta yang tidak ikut, beserta namanya: yang tidak datang, dan yang sudah memasukkan kode tetapi belum diterima atau belum mulai saat ujian ditutup. Di ujian itu tidak ada yang berubah, dan mereka mendapat kode baru untuk ujian yang lain.
 
-1. Tekan **Masukkan ke ujian lain**, dan hilangkan centang pada yang tidak ikut.
+1. Tekan **Masukkan ke ujian lain**, dan hilangkan centang pada yang tidak perlu dimasukkan. Pada yang tidak diterima masuk, halamannya menyebutkan bahwa kodenya sudah dimasukkan.
 2. Tekan **Masukkan … peserta** di samping ujiannya. Ujian dengan tes yang sama ada di urutan pertama. Bila ujian itu punya beberapa ruang, pilih satu sesudahnya.
 3. Tekan **Cetak … kartu**, atau **Salin tautan** di samping tiap kode. Ujian yang belum terbit memberi kodenya setelah diterbitkan.
 
 Waktu tambahan, bagian yang dipilih peserta, dan skor dari luar ikut terbawa. Bila tes di sana tidak memakai salah satunya, halamannya menyebutkannya dulu; tekan sekali lagi untuk melanjutkan tanpa itu.
 
-**Buat ujian susulan baru** membuat ujian seperti yang pertama, lalu kembali ke yang tidak hadir.
+**Buat ujian susulan baru** membuat ujian seperti yang pertama, lalu kembali ke daftar mereka.
 
 ## Penilaian
 

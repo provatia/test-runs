@@ -21,11 +21,15 @@ The list of staff members SHALL offer a search by the start of a display name or
 - **THEN** the list shows Siti Aminah and whoever else has a name or an address that starts so, and nobody else
 
 ### Requirement: File of invitation links
-After an import of staff members, the staff interface SHALL save the file of their invitation links to the staff member's computer, SHALL say how many staff members it holds, that each link works once and until when, and that the file is not given again, and SHALL offer to save it once more until they leave that screen. An import that gives no link SHALL save no file, and say so.
+After an import of staff, the staff interface SHALL save the file of their invitation links to the staff member's computer, SHALL say how many staff members it holds, that each link works once and until when, and that the file is not given again, and SHALL offer to save it once more until they leave that screen. It SHALL say how many of the list were given a link before and have not enrolled, and SHALL give them alone new ones at one press. An import that gives no link SHALL save no file.
 
 #### Scenario: Staff members imported
 - **WHEN** an administrator imports a file of 3 staff members, saves the links once more, and leaves the screen and returns
 - **THEN** the file is saved twice, the interface says that it holds the links of 3 staff members, and the screen returned to offers none
+
+#### Scenario: Links given before
+- **WHEN** an administrator imports a file of 3 staff members, of whom 2 were given a link before and have not enrolled, and then has new links given
+- **THEN** the interface saves the link of the third and says that 2 were given one before, and then saves a file of 3 links, that of the third unchanged
 
 ### Requirement: Secrets are shown once
 The staff interface SHALL show an invitation link, a reset link, and a platform credential's secret when it is issued, with a control that copies it and the statement that it will not be shown again, and SHALL keep none of them after the staff member leaves that screen.

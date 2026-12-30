@@ -63,6 +63,17 @@ The invigilation screen SHALL say in its heading how many need the invigilator, 
 - **WHEN** an invigilator who has paused everyone looks for a candidate by their name
 - **THEN** the entry stands as paused, and not with a time left as one who writes has
 
+### Requirement: Who has not begun, in the heading
+Where nobody needs the invigilator, the heading of the invigilation screen SHALL say how many are still to come (`specs/platform/invigilation` "Candidates still to come"), or else how many are admitted and have not started. It SHALL say that all is well once each of them writes, is on a break, or has finished.
+
+#### Scenario: Room that fills
+- **WHEN** of 30 candidates 28 write, 1 is admitted and has not started, and 1 enters a code 20 minutes after the opening
+- **THEN** the heading says until then that 1 person is not here yet, then that 1 has not started yet, and once both write, that all is well
+
+#### Scenario: Room whose hours are later
+- **WHEN** an invigilator of every room opens the invigilation screen at 08:20, while the 28 of "Bandung 1" write and the 40 of "Bandung 2" may start from 13:00
+- **THEN** the heading says that all is well
+
 ### Requirement: Photo beside the waiting entry
 Where the organisation holds photos, the invigilation screen SHALL show, during the window, each waiting entry's photo beside its candidate's name and reference and the controls to admit and to refuse, with a text alternative that names the photo as the candidate's.
 
@@ -119,7 +130,11 @@ The invigilation screen SHALL say to a staff member whose assignments cover no e
 - **THEN** its heading says that no candidate here is theirs, and that an administrator assigns them to a room
 
 ### Requirement: Start code on the invigilation screen
-In an examination that states a start code, the invigilation screen SHALL show, once it is released, the current code in text of at least 48 CSS pixels and the time it changes, replacing it as it changes without a reload, and SHALL offer the control that releases it to a staff member whose roles give `coordination:write`, and to no other.
+In an examination that states a start code, the invigilation screen SHALL show, once it is released, the current code in text of at least 48 CSS pixels and the time it changes, replacing it as it changes without a reload, and SHALL offer the control that releases it to a staff member whose roles give `coordination:write`, and to no other. While one that nobody has released keeps those admitted from starting, its heading SHALL say so.
+
+#### Scenario: Candidates who wait for the start code
+- **WHEN** 3 candidates are admitted while nobody has released the start code, and a coordinator and an invigilator each open the invigilation screen
+- **THEN** the coordinator reads in the heading that 3 people wait for the start code, and the one filled button releases it, and the invigilator reads there that the coordinator has not released it
 
 #### Scenario: Code changed while shown
 - **WHEN** an invigilator keeps the invigilation screen open as the start code changes at 08:05
