@@ -57,7 +57,7 @@ export async function questionRuns(runs: Runs, page: Page): Promise<void> {
     } while (!/[02468]$/.test(await keyShown(page)));
     await expect(
       page.getByRole("img", {
-        name: "Empat persegi, makin besar dari kiri ke kanan",
+        name: "Empat buah persegi, makin besar dari kiri ke kanan",
       }),
     ).toBeVisible();
     await open(page, 1, QUESTIONS);

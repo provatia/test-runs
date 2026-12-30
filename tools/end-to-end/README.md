@@ -112,7 +112,7 @@ The first item is worth 1, and an essay up to 5, with a tolerance of 1 between i
 
 ## Simulations
 
-Each reference simulation of [`programmes/`](../../programmes/README.md) taken as its candidates take it, through both interfaces, and then the judgement of every verdict. A run in a browser shows one demand held or not, and is recorded by its name, `browser: <name>`, passed or failed with what it saw, in a directory made for the suite. A run that fails fails its test too, which first goes on to the others, unless a verdict `unmet` names it. A run that no verdict names is refused. Where a test failed, no verdict is judged: Playwright counts `verdicts.spec.ts` as the one that `did not run`.
+Each reference simulation of [`programmes/`](../../programmes/README.md) taken as its candidates take it, through both interfaces, and then the judgement of every verdict. A run in a browser shows one demand held or not, and is recorded by its name, `browser: <name>`, passed or failed with what it saw, in a directory made for the suite. A run that fails fails its test too, which first goes on to the others, unless a verdict `unmet` names it. A run that no verdict names is refused. No browser waits out an hour: in the package it takes, the least time of a part is cut to 30 seconds and that of a question to none, and a long recording goes on from just before its end; the scripts hold each time whole. Where a test failed, no verdict is judged: Playwright counts `verdicts.spec.ts` as the one that `did not run`.
 
 | File | Holds |
 |---|---|
@@ -127,7 +127,7 @@ Each reference simulation of [`programmes/`](../../programmes/README.md) taken a
 
 ## Access
 
-`access.spec.ts`, with the configuration and the setup of `simulations`: each reference simulation is taken from the access code to the end page with the keyboard alone and, side by side in the same examination, by touch on a screen 320 pixels wide. Its entries by each hand between them answer every kind of interaction of its package, under the settings of its own test that change what a candidate operates, such as a final answer and a move when an item's time is up.
+`access.spec.ts`, with the configuration and the setup of `simulations`: each reference simulation is taken from the access code to the end page with the keyboard alone and, side by side in the same examination, by touch on a screen 320 pixels wide. Its entries by each hand between them answer every kind of interaction of its package, under the settings of its own test that change what a candidate operates, such as the check of the microphone.
 
 ## Screen reader
 
@@ -139,8 +139,8 @@ What VoiceOver says of what the reference simulations add to the candidate pages
 | EPS-TOPIK | A sentence in Korean |
 | JFT-Basic | The Play control of a recording, that it pauses, and the volume beside it |
 | EPS-TOPIK, a final answer | That the first answer confirmed is final, the control that confirms it, and that it is final |
-| EPS-TOPIK, a question's time | That the time of a question is up, as the next opens by itself |
-| EPS-TOPIK, a question passed over | That it does not open again, and the control that goes on |
+| TOEIC Listening, a question's time | That the time of a question is up, as the next opens by itself |
+| JFT-Basic, a question passed over | That it does not open again, and the control that goes on |
 | TOEIC Writing | The controls that keep the answer in its box, and Undo and Redo pressed |
 
 ## Local start

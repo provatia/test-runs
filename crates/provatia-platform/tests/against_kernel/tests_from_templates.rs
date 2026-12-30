@@ -37,6 +37,9 @@ const COSTING: &str = "graduate-entry-academic-potential-and-english";
 /// of its seven subtests.
 const SEVEN: &str = "university-entry-reasoning-and-literacy";
 
+/// The template of one section, whose score is standardised over the cohort.
+const ONE: &str = "upper-secondary-anthropology";
+
 /// The template that has pages of instructions between its subtests.
 pub(crate) const WITH_PAGES: &str = "scholarship-scholastic-aptitude";
 
@@ -174,7 +177,7 @@ async fn passages(instance: &Instance, session: &str, item: &str) -> Vec<Value> 
 async fn a_candidate_gets_the_bands_of_the_reference_simulation_and_reads_each_sets_instructions() {
     let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
     let items = imported_items(&instance, &session, &scored_package(&[(1, "A")])).await;
-    let essay = question("essay", &json!({ "points": 9 }));
+    let essay = question("essay", &json!({ "points": 36 }));
     let essay = created(&instance, &session, &essay).await;
     let mut stated = filled("english-for-university", &items[0]);
     *questions(&mut stated, "READING") =
@@ -220,7 +223,7 @@ async fn a_candidate_gets_the_bands_of_the_reference_simulation_and_reads_each_s
         let reserved: Value = published.take_item(&marker, key).await.json();
         let response = reserved["id"].as_str().expect("an identifier");
         let recorded = published
-            .mark(&marker, response, &json!({ "SCORE": 6 }))
+            .mark(&marker, response, &json!({ "SCORE": 24 }))
             .await;
         assert_eq!(
             recorded.status(),
@@ -255,7 +258,7 @@ async fn thirty_questions_and_one_of_ten_gaps_give_the_forty_points_of_a_section
         "<p>Mars {} red.</p>",
         places.collect::<Vec<_>>().join(" ")
     ));
-    let essay = question("essay", &json!({ "points": 9 }));
+    let essay = question("essay", &json!({ "points": 36 }));
     let written = stored(&instance, &session, &[ten, essay]).await;
     let mut stated = filled("english-for-university", &items[0]);
     let reading = questions(&mut stated, "READING")
@@ -459,7 +462,7 @@ fn assert_refused_at(answer: &Answer, stated: &Value, place: &str, told: &str) {
     let [error] = errors.as_slice() else {
         panic!("one field is refused: {problem}");
     };
-    let refused = ["TKP", "VERBAL", "LISTENING1"].into_iter();
+    let refused = ["TKP", "VERBAL", "WRITING"].into_iter();
     let refused = refused.fold("TWK", |named, section| {
         if told.contains(section) {
             section
@@ -486,7 +489,7 @@ fn assert_refused_at(answer: &Answer, stated: &Value, place: &str, told: &str) {
 #[tokio::test]
 async fn what_does_not_give_the_points_asked_for_is_refused_by_its_place() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
-    let package = scored_package(&[(1, "A"), (2, "A"), (5, "A"), (4, "A")]);
+    let package = scored_package(&[(1, "A"), (2, "A"), (5, "A"), (4, "A"), (36, "A")]);
     let items = imported_items(&instance, &session, &package).await;
     let planets = provatia_service_testing::content::files();
     let planets = imported_items(&instance, &session, &planets).await;
@@ -501,10 +504,10 @@ async fn what_does_not_give_the_points_asked_for_is_refused_by_its_place() {
     let set_that_costs = set_with(&costing).await;
     let tests = async || instance.read("/v1/content?kind=test", &session).await["data"].clone();
     let before = tests().await;
-    let staged = "academic-english-in-stages";
     let fitting = |asks: AnswerPoints| match asks.least {
         1.0.. => (attitude.as_str(), 5.0),
         ..0.0 => (costing.as_str(), 4.0),
+        _ if asks.most > 1.0 => (items[4].as_str(), asks.most),
         _ => (items[0].as_str(), 1.0),
     };
     // `stated` for the first section, TWK.
@@ -545,9 +548,9 @@ async fn what_does_not_give_the_points_asked_for_is_refused_by_its_place() {
             "",
         ),
         (
-            with(staged, "LISTENING1", 2, &items[1]),
-            "/2",
-            "1 points, as place 3 of LISTENING1 asks, and gives 2",
+            with("english-for-university", "WRITING", 1, &items[1]),
+            "/1",
+            "36 points, as place 2 of WRITING asks, and gives 2",
         ),
         (
             with(CIVIL, "TKP", 1, &items[2]),
@@ -618,7 +621,7 @@ async fn a_test_keeps_the_version_named_and_its_template_until_deleted_and_has_n
         let options = json!([{ "id": "A", "text": "Yes" }, { "id": "B", "text": "No" }]);
         let mut question = question(
             "one_answer",
-            &json!({ "options": options, "right": "A", "points": 30 }),
+            &json!({ "options": options, "right": "A", "points": 25 }),
         );
         question["text"] = json!(format!("<p>{text}</p>"));
         question
@@ -631,7 +634,7 @@ async fn a_test_keeps_the_version_named_and_its_template_until_deleted_and_has_n
         assert_eq!(revised.status(), StatusCode::CREATED, "{}", revised.text());
     };
     revise(1, "The second.").await;
-    let template = "upper-secondary-anthropology";
+    let template = ONE;
     let mut stated = filled(template, "");
     *questions(&mut stated, "ANT") = json!([{ "item": first["id"], "version": 2 }]);
 
@@ -706,7 +709,7 @@ async fn a_coordinators_examination_holds_the_cohort_scores_of_its_tests_templat
         _ => (attitude.as_str(), 5.0),
     };
     let mut made_of = Vec::new();
-    for template in [SEVEN, "indonesian-proficiency", CIVIL] {
+    for template in [SEVEN, ONE, CIVIL] {
         let mut stated = filled_by(template, fitting);
         stated["title"] = json!(template);
         made_of.push(made(&instance, &author, template, &stated).await);
@@ -739,7 +742,7 @@ async fn a_coordinators_examination_holds_the_cohort_scores_of_its_tests_templat
     };
     let one = give(&made_of[1]).await;
     assert_eq!(one.as_array().map(Vec::len), Some(1), "{one}");
-    assert_eq!(one[0]["mean"], 525.5);
+    assert_eq!(one[0]["target"], "ANT_COHORT");
     assert_eq!(give(&made_of[2]).await, Value::Null);
     assert_eq!(give(&made_of[0]).await, seven);
     let files = cohort_package(PU_STD);
@@ -805,8 +808,7 @@ async fn an_examination_of_a_template_states_other_cohort_scores_or_none_and_wai
     let changed = instance.patch(&path, &session, &same).await;
     assert_eq!(changed.json::<Value>()["cohort_scores"], others);
     // Another test takes them with it, and its own test does not bring them.
-    let adaptive = "indonesian-proficiency";
-    let another = made(&instance, &session, adaptive, &filled(adaptive, &items[0])).await;
+    let another = made(&instance, &session, ONE, &filled(ONE, &items[0])).await;
     let mut held = Vec::new();
     for given in [&another, &test] {
         let given = json!({ "test": given["id"], "test_version": 1 });
@@ -814,7 +816,7 @@ async fn an_examination_of_a_template_states_other_cohort_scores_or_none_and_wai
         held.push(changed["cohort_scores"].clone());
     }
     assert_eq!(held[0].as_array().map(Vec::len), Some(1), "{}", held[0]);
-    assert_eq!(held[0][0]["mean"], 525.5);
+    assert_eq!(held[0][0]["target"], "ANT_COHORT");
     assert_eq!(held[1], own["cohort_scores"]);
 
     let refused = create(json!({ "results_released": "at_completion" })).await;

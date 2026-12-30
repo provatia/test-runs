@@ -5,12 +5,14 @@ use std::iter;
 
 use quick_xml::escape::escape;
 
+use super::directions::directions;
 use super::element::{Element, document, element, empty};
 use super::processing::{self, float, is_null, sum, variable};
 use super::refusal::refusal;
 use super::scores::{WEIGHT, outcome_processing, outcomes};
 use super::{SCHEMA, item_identifier, item_path, versions};
 use crate::Result;
+use crate::cited::Cited;
 use crate::format_sheet::{FormatSheet, Part, Seconds, Section};
 use crate::layout::Item;
 
@@ -29,7 +31,7 @@ pub(crate) fn test(name: &str, sheet: &FormatSheet) -> Result<String> {
         ))
     });
     let mut elements = Vec::from_iter(chosen);
-    let mut outcomes = outcomes(sheet)?;
+    let mut outcomes = outcomes(sheet);
     for read in sheet.reported.iter().flat_map(|reported| reported.read()) {
         let place = outcomes.iter().position(|of| of.identifier == read.outcome);
         let place =
@@ -37,7 +39,7 @@ pub(crate) fn test(name: &str, sheet: &FormatSheet) -> Result<String> {
         elements.push(outcomes.remove(place).declaration(Some(&read.label)));
     }
     elements.extend(outcomes.iter().map(|outcome| outcome.declaration(None)));
-    elements.extend(time_limits(None, sheet.time_limit.as_deref(), false));
+    elements.extend(time_limits(None, seconds(sheet.time_limit.as_ref()), false));
     for part in &sheet.parts {
         elements.push(test_part(sheet, part)?);
     }
@@ -79,10 +81,10 @@ fn test_part(sheet: &FormatSheet, part: &Part) -> Result<Element> {
     // A part that goes on to written answers after its spoken ones ends on
     // the second, and at its time.
     let late = part.sections.last().is_some_and(is_spoken);
-    let least = part.minimum_time.as_deref();
-    held.extend(time_limits(least, part.time_limit.as_deref(), late));
+    let least = seconds(part.minimum_time.as_ref());
+    held.extend(time_limits(least, seconds(part.time_limit.as_ref()), late));
     for section in &part.sections {
-        held.push(test_section(section)?);
+        held.push(test_section(sheet, part, section)?);
     }
     let Part {
         identifier, title, ..
@@ -94,8 +96,9 @@ fn test_part(sheet: &FormatSheet, part: &Part) -> Result<Element> {
     Ok(element(tag, held))
 }
 
-/// The section `section` of the test, with its time limit and its items.
-fn test_section(section: &Section) -> Result<Element> {
+/// The section `section` of `part` of `sheet`, with its time limit, its
+/// [`directions`], and its items.
+fn test_section(sheet: &FormatSheet, part: &Part, section: &Section) -> Result<Element> {
     let with = |identifier: &str, visible: bool, held: Vec<Element>| {
         let title = escape(&section.title);
         let tag = format!(
@@ -103,10 +106,16 @@ fn test_section(section: &Section) -> Result<Element> {
         );
         element(tag, held)
     };
-    let limits = time_limits(None, section.time_limit.as_deref(), is_spoken(section));
+    let limits = time_limits(
+        None,
+        seconds(section.time_limit.as_ref()),
+        is_spoken(section),
+    );
     let shuffled = section.shuffled.as_ref();
     let shuffled = shuffled.map(|_| empty(r#"qti-ordering shuffle="true""#));
-    let mut held: Vec<Element> = limits.into_iter().chain(shuffled).collect();
+    let directions = directions(sheet, part, section);
+    let held = limits.into_iter().chain(shuffled).chain(directions);
+    let mut held: Vec<Element> = held.collect();
     for item in section.items()? {
         let references = item_references(section, &item);
         // A section the candidate does not see draws one version of the
@@ -126,9 +135,9 @@ fn test_section(section: &Section) -> Result<Element> {
 /// The references to the versions of `item` of `section`, each with its time
 /// limits and its weight.
 fn item_references(section: &Section, item: &Item<'_>) -> Vec<Element> {
-    let least = section.question_minimum_time.as_deref();
-    let limit = section.question_time_limit.as_deref();
-    let weight = section.weight(item.first);
+    let least = section.least_time_of(item);
+    let limit = section.limit_of(item);
+    let weight = section.weight_of(item);
     let weight = weight.map(|weight| {
         empty(format!(
             r#"qti-weight identifier="{WEIGHT}" value="{weight}""#
@@ -149,17 +158,22 @@ fn is_spoken(section: &Section) -> bool {
     section.question_kinds.iter().any(|kind| kind.is_spoken())
 }
 
+/// The seconds of a time of the sheet.
+fn seconds(time: Option<&Cited<Seconds>>) -> Option<u32> {
+    time.map(|time| time.seconds.get())
+}
+
 /// The `least` time and the time `limit`, none where there is neither. A
 /// submission after the limit still meets it where `late`: a recording that
 /// the limit ends is sent after it.
-fn time_limits(least: Option<&Seconds>, limit: Option<&Seconds>, late: bool) -> Option<Element> {
+fn time_limits(least: Option<u32>, limit: Option<u32>, late: bool) -> Option<Element> {
     let late = if late {
         r#" allow-late-submission="true""#
     } else {
         ""
     };
-    let least = least.map(|least| format!(r#" min-time="{}""#, least.seconds));
-    let limit = limit.map(|limit| format!(r#" max-time="{}"{late}"#, limit.seconds));
+    let least = least.map(|least| format!(r#" min-time="{least}""#));
+    let limit = limit.map(|limit| format!(r#" max-time="{limit}"{late}"#));
     let times: String = least.into_iter().chain(limit).collect();
     (!times.is_empty()).then(|| empty(format!("qti-time-limits{times}")))
 }
@@ -178,11 +192,12 @@ pub(super) fn is_chosen(part: &str) -> Element {
 }
 
 /// Whether the routers of `sheet` lead to `part`, if any does: the points of
-/// their sections, and of those of the routers that route to them in turn,
-/// reach the least for their upper part, or fall short of it for their lower
-/// one. Outcome processing gives these points before the part is reached, and
-/// a router that was not presented adds none. Refuses routers of one part
-/// that differ in their least points or in whether it is their upper part.
+/// their sections that count, and of those of the routers that route to them
+/// in turn, reach the least for their upper part, or fall short of it for
+/// their lower one. Outcome processing gives these points before the part is
+/// reached, and a router that was not presented adds none. Refuses routers of
+/// one part that differ in their least points or in whether it is their upper
+/// part.
 fn routed(sheet: &FormatSheet, part: &Part) -> Result<Option<Element>> {
     let routers = sheet.routers_to(&part.identifier).into_iter();
     let routings = routers.filter_map(|router| router.routing.as_ref());
@@ -210,7 +225,8 @@ fn routed(sheet: &FormatSheet, part: &Part) -> Result<Option<Element>> {
         }
     }
     let sections = chain[1..].iter().rev().flat_map(|router| &router.sections);
-    let points = sum(sections.map(|section| variable(&section.identifier)));
+    let counted = sections.filter(|section| section.counted());
+    let points = sum(counted.map(|section| variable(&section.identifier)));
     let comparison = if upper { "qti-gte" } else { "qti-lt" };
     Ok(Some(element(comparison, [points, float(at_least)])))
 }
@@ -220,7 +236,7 @@ mod tests {
     use serde_json::json;
 
     use crate::package::TEST;
-    use crate::test_material::{changed, cited, written_file};
+    use crate::test_material::{changed, cited, estimated, written_file};
 
     /// The test of interpretation INT-102 of the conformance suite.
     #[test]
@@ -260,7 +276,7 @@ mod tests {
         let test = written_file(
             &changed(json!({
                 "/parts/0/sections": [one("spoken", 45, "spokenAnswer"), one("written", 600, "extendedText")],
-                "/parts/1/sections": [one("last", 40, "spokenAnswer")],
+                "/parts/1/sections": [one("last", 60, "spokenAnswer")],
             })),
             TEST,
         );
@@ -273,14 +289,53 @@ mod tests {
                 r#"<qti-time-limits max-time="45" allow-late-submission="true"/>"#,
                 r#"<qti-time-limits max-time="600"/>"#,
                 r#"<qti-time-limits max-time="3300" allow-late-submission="true"/>"#,
-                r#"<qti-time-limits max-time="40" allow-late-submission="true"/>"#,
+                r#"<qti-time-limits max-time="60" allow-late-submission="true"/>"#,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_question_counts_for_its_marks_and_is_held_until_its_recording_and_its_answer_are_over() {
+        // programmes/coverage#Answer that counts for more than its rating
+        // programmes/coverage#Question held to its end
+        let answer = json!({ "interaction": "spokenAnswer", "preparationSeconds": 3, "responseSeconds": 15 });
+        let mut heard = answer.clone();
+        heard["count"] = json!(1);
+        heard["recording"] = json!(true);
+        heard["silentSeconds"] = json!(45);
+        heard["recordingSeconds"] = json!(18);
+        let mut read = answer;
+        read["count"] = json!(2);
+        let section = "/parts/1/sections/0";
+        let test = written_file(
+            &changed(json!({
+                format!("{section}/questions"): cited(json!({ "count": 3 })),
+                format!("{section}/questionKinds"): cited(json!([heard, read])),
+                format!("{section}/scoring"): cited(json!({ "markedOutOf": 5 })),
+                format!("{section}/questionMarks"): cited(json!({ "marks": [15, 1, 2] })),
+                format!("{section}/questionMinimumTime"): cited(json!({})),
+            })),
+            TEST,
+        );
+        let held = test.lines().map(str::trim);
+        let held = held.skip_while(|line| !line.contains(r#"identifier="reading1-01""#));
+        let held = held.filter(|line| line.contains("min-time") || line.contains("qti-weight "));
+        assert_eq!(
+            held.collect::<Vec<_>>(),
+            [
+                r#"<qti-time-limits min-time="81"/>"#,
+                r#"<qti-weight identifier="WEIGHT" value="3"/>"#,
+                r#"<qti-time-limits min-time="18"/>"#,
+                r#"<qti-weight identifier="WEIGHT" value="0.2"/>"#,
+                r#"<qti-time-limits min-time="18"/>"#,
+                r#"<qti-weight identifier="WEIGHT" value="0.4"/>"#,
             ]
         );
     }
 
     #[test]
     fn a_candidate_sees_the_section_of_questions_in_versions_and_none_around_each() {
-        let versions = json!({ "count": 2, "placeholder": "Two tell them apart." });
+        let versions = estimated(json!({ "count": 2 }));
         let format = changed(json!({
             "/parts/0/sections/0/parallelForms": versions,
             "/parts/0/sections/0/title": "Listening & more",
