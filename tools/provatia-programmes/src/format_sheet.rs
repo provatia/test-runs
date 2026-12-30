@@ -676,6 +676,10 @@ pub(crate) enum Shared {
 /// A kind of question of a section.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each holds of a kind or not, apart from the others"
+)]
 pub(crate) struct QuestionKind {
     /// The name its owner gives the task, where the section has several.
     #[expect(dead_code, reason = "people read it")]
@@ -742,6 +746,14 @@ pub(crate) struct QuestionKind {
     pub(crate) preparation_seconds: u32,
     /// The seconds for which a `spokenAnswer` is recorded.
     pub(crate) response_seconds: Option<NonZeroU32>,
+    /// Whether the candidate of a `spokenAnswer` may end its preparation, and
+    /// speak at once.
+    #[serde(default)]
+    pub(crate) begin_early: bool,
+    /// Whether the candidate of a `spokenAnswer` may end its recording, and
+    /// hear it.
+    #[serde(default)]
+    pub(crate) playback: bool,
 }
 
 impl QuestionKind {

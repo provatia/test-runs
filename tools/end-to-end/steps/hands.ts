@@ -542,6 +542,10 @@ export async function touch(page: Page): Promise<Hand> {
               : control;
           shown.scrollIntoView({ block: "center", behavior: "instant" });
           await new Promise(requestAnimationFrame);
+          // The button that starts a recording leaves once it plays.
+          if (!shown.isConnected) {
+            continue;
+          }
           const box = shown.getBoundingClientRect();
           const hit = screen.at(
             box.left + box.width / 2,

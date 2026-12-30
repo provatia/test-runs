@@ -817,9 +817,15 @@ pub(super) fn spoken_answer(identifier: &str, kind: &QuestionKind) -> Result<Que
     // A module's location is a path from the package's root, as
     // interpretation INT-026 of the conformance suite reads it.
     let module = r#"qti-interaction-module id="recording" primary-path="modules/recording""#;
+    let lets = [
+        (kind.begin_early, r#" data-begin-early="true""#),
+        (kind.playback, r#" data-playback="true""#),
+    ];
+    let lets = lets.map(|(is_let, attribute)| if is_let { attribute } else { "" });
     let tag = format!(
-        r#"qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="{RECORDING}" data-preparation-seconds="{}" data-response-seconds="{seconds}""#,
-        kind.preparation_seconds
+        r#"qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="{RECORDING}" data-preparation-seconds="{}" data-response-seconds="{seconds}"{}"#,
+        kind.preparation_seconds,
+        lets.concat()
     );
     let held = [
         element("qti-interaction-modules", [empty(module)]),
@@ -1080,12 +1086,13 @@ mod tests {
                 json!({
                     "interaction": "spokenAnswer", "material": "question", "recording": true, "plays": 2,
                     "preparationSeconds": 3, "responseSeconds": 25,
+                    "beginEarly": true, "playback": true,
                 }),
                 "01",
                 vec![
                     r#"max-plays="2""#,
                     "Which do you prefer?",
-                    r#"data-preparation-seconds="3" data-response-seconds="25""#,
+                    r#"data-preparation-seconds="3" data-response-seconds="25" data-begin-early="true" data-playback="true">"#,
                 ],
             ),
         ] {

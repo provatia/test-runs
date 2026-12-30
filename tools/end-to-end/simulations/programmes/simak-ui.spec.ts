@@ -20,6 +20,7 @@ import {
   publishExamination,
 } from "../../steps/simulation.ts";
 import { closeExamination, press, releaseOthers } from "../../steps/staff.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import { expectOptions } from "../steps/question-screen.ts";
 import { resultLaterRun } from "../steps/results.ts";
 import { type Runs, test } from "../steps/runs.ts";
@@ -317,3 +318,5 @@ test("a candidate of SIMAK UI takes the five subtests in turn while a proctoring
   });
   await safeExamBrowserRuns(runs, browser, administrator, id);
 });
+
+takenByEachHand({ programme: "simak-ui", test: "SIMAK UI" });

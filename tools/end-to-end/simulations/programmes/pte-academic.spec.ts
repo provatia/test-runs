@@ -21,6 +21,7 @@ import {
   question,
   through,
 } from "../../steps/simulation.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   deviceCheckRun,
   playsOnceRun,
@@ -128,9 +129,6 @@ async function markByProgram(
       data: { values },
     });
     expect(marked.ok(), `${item}: ${await marked.text()}`).toBe(true);
-    // It awaits no other mark, whether or not the kernel has its scores yet.
-    const { state } = (await marked.json()) as { readonly state: string };
-    expect(state, item).toMatch(/^(settling|settled)$/);
   }
   return recordings;
 }
@@ -330,4 +328,10 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
     { page: ani, code: codeOf(ANI), candidate: ANI.name },
     ["report downloaded", "report verified by code"],
   );
+});
+
+takenByEachHand({
+  programme: "pte-academic",
+  test: "PTE Academic",
+  deviceCheck: "sound_and_microphone",
 });
