@@ -38,7 +38,7 @@ pub struct Help {
     /// What they say in other languages, one text for each, for
     /// `keyword-translation`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    #[schema(required = false)]
+    #[schema(required = false, min_items = 1, max_items = 20)]
     pub translations: Vec<Translation>,
     /// What they say in a sign language, for `sign-language`.
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -118,10 +118,6 @@ impl Following for HeldKeys {
 
 /// An attempt apart from its items: its identity, its record as restored
 /// and as the next write of the record stores it, and its content.
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each holds of the attempt or its delivery, apart from the others"
-)]
 pub(super) struct AttemptRecord {
     pub(super) tenant: TenantId,
     pub(super) id: AttemptId,
@@ -189,9 +185,6 @@ pub(super) struct AttemptRecord {
     /// Whether the attempt's delivery has a candidate's end wait for every
     /// answer.
     pub(super) end_waits_for_answers: bool,
-    /// Whether the attempt's delivery makes the first option chosen in a
-    /// question of one choice the final answer.
-    pub(super) answers_final_when_chosen: bool,
     /// The minutes before the end of a time limit at which the delivery has
     /// its candidates warned.
     pub(super) time_warning_minutes: i32,
@@ -596,13 +589,6 @@ impl AttemptSession {
     }
 }
 
-/// An attempt restored for a save: with the items the save needs, or whole
-/// where the save may close the item.
-pub(super) enum Restored {
-    Item(AttemptSession<HeldKeys>),
-    Whole(AttemptSession),
-}
-
 impl AttemptSession<HeldKeys> {
     /// Opens a transaction for a candidate's change to the item of `key` of
     /// the attempt `id` of `tenant`, once what is due is applied
@@ -620,36 +606,6 @@ impl AttemptSession<HeldKeys> {
             StoredAttempt::begin(opening, cache, attempt, RecordLock::Exclusive).await?;
         let attempt = Self::of_item(&mut transaction, stored, key).await?;
         Ok((transaction, attempt))
-    }
-
-    /// Opens a transaction for a candidate's save to the item of `key`, as
-    /// [`Self::begin_item`] does, but restores the attempt as
-    /// [`AttemptSession::begin`] does for a submission of the item where its
-    /// delivery makes the first option chosen in it the final answer, which
-    /// may close it (`specs/kernel/candidate-session` "Answer final once
-    /// chosen").
-    pub(super) async fn begin_save(
-        opening: impl Into<Opening<'_>>,
-        cache: &Arc<ContentCache>,
-        attempt: (TenantId, AttemptId),
-        key: &ItemKey,
-    ) -> Result<(Transaction, Restored), ApiError> {
-        let (mut transaction, stored) =
-            StoredAttempt::begin(opening, cache, attempt, RecordLock::Exclusive).await?;
-        let final_once_chosen = stored.record.answers_final_when_chosen
-            && stored
-                .content
-                .item(&key.reference)
-                .is_some_and(|item| item.single_choice().is_some());
-        let restored = if final_once_chosen {
-            Restored::Whole(
-                AttemptSession::of_stored(&mut transaction, stored, Restore::Submitted(key))
-                    .await?,
-            )
-        } else {
-            Restored::Item(Self::of_item(&mut transaction, stored, key).await?)
-        };
-        Ok((transaction, restored))
     }
 
     /// Opens a transaction for a reading of the item of
@@ -743,7 +699,6 @@ impl<P: Following> AttemptSession<P> {
                 now,
                 ends_at: record.ends_at,
                 end_waits_for_answers: record.end_waits_for_answers,
-                answers_final_when_chosen: record.answers_final_when_chosen,
                 time_warning_minutes: record.time_warning_minutes,
                 breaks: record.breaks,
                 review_policy: record.review_policy,

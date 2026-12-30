@@ -458,9 +458,6 @@ pub(crate) enum Code {
     /// The item is not presented, or is closed, so its responses cannot
     /// change.
     ItemNotOpen,
-    /// The delivery makes the first option chosen the answer, and the
-    /// item's answer is final, so it changes no more.
-    AnswerFinal,
     /// The move goes where the test part does not let the candidate go.
     MoveNotAvailable,
     /// The move or the end leaves a timed unit before its minimum time has
@@ -556,7 +553,6 @@ impl Code {
             | Code::StalePosition
             | Code::StaleVersion
             | Code::ItemNotOpen
-            | Code::AnswerFinal
             | Code::MoveNotAvailable
             | Code::MinimumTimeNotElapsed
             | Code::ItemsUnanswered

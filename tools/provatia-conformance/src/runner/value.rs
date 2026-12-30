@@ -102,7 +102,7 @@ pub(super) fn integers(value: &Value) -> Option<Vec<&Number>> {
 /// one holding a duration in years or months or one that is not finite,
 /// which is compared as written (interpretations INT-002 and INT-005). The
 /// runner reads durations itself, so that it shares no code with the
-/// implementations it judges.
+/// implementation it judges.
 pub(super) fn duration_lengths(value: &Value) -> Option<Vec<f64>> {
     match typed(value, "duration")? {
         ("base", Value::String(text)) => Some(vec![duration_seconds(text)?]),

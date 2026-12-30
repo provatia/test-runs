@@ -144,10 +144,12 @@ async fn a_root_is_created_once_for_its_key_holding_the_items_named() {
     assert_eq!(placed, [&first.id, &second.id]);
     assert_eq!(root.items[0].version, first.version);
     let path = &root.items[0].path;
+    let (directory, within) = path.split_once('/').expect("a directory");
     assert!(
-        path.starts_with(&format!("{}/", import.root)),
+        directory.starts_with("rot_"),
         "{path} names the root that stored the item"
     );
+    assert_eq!(within, first.path);
     let again = client
         .create_root(&items, &[], &key)
         .await

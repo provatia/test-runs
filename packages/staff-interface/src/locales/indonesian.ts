@@ -96,6 +96,7 @@ export const INDONESIAN: Strings = {
   tooManyRequests:
     "Terlalu banyak permintaan dari jaringan ini. Coba lagi setelah satu menit.",
   fileChanged: "Berkas ini berubah setelah dipilih. Pilih lagi.",
+  underWay: "Masih diproses.",
   changedMeanwhile: (now) =>
     `Ini ${now === undefined ? "diubah" : now === "" ? "dikosongkan" : `diubah menjadi “${now}”`} setelah Anda membukanya. Menyimpan akan menggantinya dengan isian Anda.`,
   problems: {

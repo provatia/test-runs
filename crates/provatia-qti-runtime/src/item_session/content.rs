@@ -10,8 +10,6 @@ use provatia_qti::{
 };
 use thiserror::Error;
 
-use provatia_qti::content::BodyPart;
-
 use super::graphic;
 use super::interaction::{self, Constraint, EndAttempt, Interaction};
 use super::labels::LabelledChoice;
@@ -58,9 +56,6 @@ pub struct ItemContent {
     /// The item's only interaction, where it is a choice interaction whose
     /// choices have labels.
     labelled_choice: Option<LabelledChoice>,
-    /// The response of the item's choice interaction of one choice, where
-    /// every other interaction is a media interaction.
-    single_choice: Option<Identifier>,
     /// Each text interaction bound to a number that captures the string
     /// typed: the variable it is bound to, and the one capturing the string.
     typed_strings: Vec<(Identifier, Identifier)>,
@@ -161,7 +156,6 @@ impl ItemContent {
         Ok(Self {
             view: item.candidate_view_with_feedback(),
             labelled_choice: LabelledChoice::of(&item, &interactions),
-            single_choice: single_choice(&item, &interactions),
             interactions,
             constraints,
             drawn: template::drawn(&template_rules),
@@ -308,23 +302,6 @@ impl ItemContent {
     #[must_use]
     pub fn asks_for_answer(&self) -> bool {
         self.holds_interaction() && self.item.questions() > 0
-    }
-
-    /// The response of the item's choice interaction whose `max-choices` is
-    /// 1, where every other interaction of the item is a media interaction,
-    /// whose response counts plays and is no answer (interpretations INT-100
-    /// and INT-101).
-    #[must_use]
-    pub fn single_choice(&self) -> Option<&Identifier> {
-        self.single_choice.as_ref()
-    }
-
-    /// Whether the item holds a media interaction.
-    #[must_use]
-    pub fn holds_media(&self) -> bool {
-        self.interactions
-            .values()
-            .any(|interaction| matches!(interaction, Interaction::Media(_)))
     }
 
     /// The interaction bound to the response variable `response`, if any.
@@ -693,30 +670,6 @@ impl Declarations {
     }
 }
 
-/// The response of the choice interaction of `item`, whose `interactions`
-/// are given, where its `max-choices` is 1 and every other interaction is a
-/// media interaction.
-fn single_choice(
-    item: &AssessmentItem,
-    interactions: &BTreeMap<Identifier, Interaction>,
-) -> Option<Identifier> {
-    let mut answers = interactions
-        .iter()
-        .filter(|(_, interaction)| !matches!(interaction, Interaction::Media(_)));
-    let (response, _) = answers.next()?;
-    let mut found = None;
-    if answers.next().is_none()
-        && let Some(body) = &item.item_body
-    {
-        body.visit(|part| {
-            if let BodyPart::ChoiceInteraction(interaction) = part {
-                found = Some(found.unwrap_or(true) && interaction.max_choices() == 1);
-            }
-        });
-    }
-    (found == Some(true)).then(|| response.clone())
-}
-
 /// Whether the outcome `declaration` declares is a single number.
 fn is_number(declaration: &OutcomeDeclaration) -> bool {
     declaration.cardinality == Cardinality::Single
@@ -746,51 +699,6 @@ mod tests {
                </qti-assessment-item>"#
         ))
         .expect("the item reads")
-    }
-
-    /// The test of interpretation INT-101 of the conformance suite.
-    #[test]
-    fn a_choice_of_one_option_beside_media_interactions_alone_is_a_single_choice() {
-        let content = |body: &str| {
-            let cardinality = if body.contains(r#"max-choices="1""#) {
-                "single"
-            } else {
-                "multiple"
-            };
-            let item = AssessmentItem::read(&format!(
-                r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">
-                     <qti-response-declaration identifier="RESPONSE" cardinality="{cardinality}" base-type="identifier"/>
-                     <qti-response-declaration identifier="PLAYS" cardinality="single" base-type="integer"/>
-                     <qti-response-declaration identifier="TEXT" cardinality="single" base-type="string"/>
-                     <qti-item-body>{body}</qti-item-body>
-                   </qti-assessment-item>"#
-            ))
-            .expect("the item reads");
-            ItemContent::new(item).expect("the item is supported")
-        };
-        let choice = |max: u32| {
-            format!(
-                r#"<qti-choice-interaction response-identifier="RESPONSE" max-choices="{max}"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice></qti-choice-interaction>"#
-            )
-        };
-        let media = r#"<qti-media-interaction response-identifier="PLAYS" autostart="true" max-plays="2"><audio src="a.wav"/></qti-media-interaction>"#;
-        let text = r#"<p><qti-text-entry-interaction response-identifier="TEXT"/></p>"#;
-        let response = Identifier::from_static("RESPONSE");
-        let cases = [
-            (choice(1), Some(&response), false),
-            (format!("{media}{}", choice(1)), Some(&response), true),
-            (choice(2), None, false),
-            (format!("{}{text}", choice(1)), None, false),
-            (media.to_owned(), None, true),
-        ];
-        for (body, single, plays) in cases {
-            let content = content(&body);
-            assert_eq!(
-                (content.single_choice(), content.holds_media()),
-                (single, plays),
-                "{body}"
-            );
-        }
     }
 
     #[test]

@@ -166,7 +166,16 @@ export const INDONESIAN: typeof ENGLISH = {
     unreadPackage:
       "Ini bukan paket QTI 3 yang bisa dibaca, atau terlalu besar. Pilih berkas ZIP seperti yang disimpan program pembuatnya.",
     imported: (count) => `${shown(count)} isi sudah diimpor.`,
+    nothingNew: "Tidak ada yang baru: semua isi paket ini sudah ada di sini.",
     storedHeading: "Isi paketnya",
+    broughtBack: (count) => `${shown(count)} kembali ke versi lama`,
+    broughtBackWarning:
+      "Paket ini lebih lama daripada yang ada di sini, dan membatalkan perubahan sesudahnya. Bila perubahannya benar, lihat versi yang digantikan, lalu buat lagi perubahannya.",
+    isAgain: (earlier) => `Sama dengan versi ${String(earlier)}`,
+    replacedVersion: (version) => `Lihat versi ${String(version)}`,
+    replacedVersionOf: (version, title) =>
+      `Lihat versi ${String(version)} dari ${title}`,
+    unchanged: "Tidak berubah, sudah ada di sini",
     toCheck: (count) => `${shown(count)} perlu diperiksa`,
     rest: "Isi lainnya",
     faults: {

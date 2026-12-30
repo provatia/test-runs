@@ -17,7 +17,7 @@ test.each([
     "bash",
     [
       "-euc",
-      `source scripts/lib/services.sh; trap stop_started EXIT; ${line} || true; echo went on`,
+      `source scripts/lib/services.sh; trap 'echo stops; stop_started' EXIT; ${line} || true; echo went on`,
     ],
     // A process group of its own, as a terminal gives one.
     { cwd: ROOT, detached: true, stdio: ["ignore", "pipe", "inherit"] },
@@ -41,15 +41,18 @@ test.each([
       ? process.kill(-pid, "SIGINT")
       : script.kill("SIGTERM");
   stop();
-  // Bash acts on a signal that comes just before it waits only with the next.
-  const again = setInterval(stop, 5_000);
+  // Bash acts on a signal that comes just before it waits only with the next,
+  // and has some hundred more processes to stop for each second until then.
+  const again = setInterval(() => {
+    if (!printed.includes("stops")) stop();
+  }, 1_000);
   onTestFinished(() => {
     clearInterval(again);
   });
 
   // The output closes once every process that has it has ended.
   await once(script, "close");
-  expect(printed).toBe("begun\n");
+  expect(printed).toBe("begun\nstops\n");
 });
 
 test("no script puts a bounded command in the background by & alone", () => {

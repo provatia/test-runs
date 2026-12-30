@@ -280,13 +280,14 @@ async fn delete_deletion(
     tag = "content",
     summary = "Delete a content object",
     description = "Deletes a content object of the item bank and every version of it, permanently, unless an \
-                   examination, a test version, or a delivery references one of its versions.",
+                   examination, a test version, or a delivery references one of its versions. The questions of a \
+                   deleted test stay.",
     params(
         ("content" = String, Path, description = "The content object's identifier in the kernel, with the prefix of its kind"),
     ),
     responses(
         (status = 204, description = "The content object was deleted"),
-        (status = 409, description = "An examination, a test version, or a delivery references a version of the content, which `referenced_by` states: `content_in_use`"),
+        (status = 409, description = "An examination, a test version, or a delivery references a version of the content, which `referenced_by` states: `content_in_use`. Where only previews hold it, `referenced_by` names nothing, the previews are ended, and the request succeeds when it is repeated some seconds later"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),

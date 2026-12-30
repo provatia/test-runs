@@ -147,9 +147,10 @@ fn none(detail: String) -> ApiError {
     summary = "Disclose the quit password of Safe Exam Browser",
     description = "The password that quits Safe Exam Browser before the end of an examination taken in it, and \
                    unlocks it where it has locked itself, for the invigilator to type on a candidate's computer. \
-                   It is the examination's own, from the draft on. Each disclosure is recorded in the audit \
-                   trail. In an examination with rooms, an invigilator or a coordinator who is not an administrator \
-                   reads it only with an assignment that covers one of its entries.",
+                   It is the examination's own, and stays from the draft on, since another would give the \
+                   configuration other keys. Each disclosure is recorded in the audit trail. In an examination \
+                   with rooms, an invigilator or a coordinator who is not an administrator reads it only with an \
+                   assignment that covers one of its entries.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The quit password", body = QuitPassword),

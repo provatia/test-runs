@@ -198,11 +198,6 @@ export const ENGLISH = {
     endWaitsFixed:
       "Candidates can end the test only once every question is answered. Until then, it ends at a time limit or when everyone stops, where there is one.",
     endFreeFixed: "Candidates may end with questions not answered.",
-    finalWhenChosen: "Make the first option confirmed the final answer",
-    finalWhenChosenDescription:
-      "In a question of one option, the candidate confirms the option they choose, and cannot change it after.",
-    finalWhenChosenFixed:
-      "The first option a candidate confirms is their final answer.",
     offeredSupports: "Every candidate may turn on",
     offeredSupportsDescription:
       "Besides what each candidate's own needs give them. A change reaches the attempts started after it.",
@@ -497,6 +492,7 @@ export const ENGLISH = {
       wouldChangeScores: (count: number, label: string) =>
         `${shown(count)} ${label} to change`,
       wouldChangeNothing: "Nothing to change",
+      changes: "What changes",
       registers: (count: number) =>
         `${shown(count)} of them ${count === 1 ? "is" : "are"} registered too.`,
       same: (count: number) =>

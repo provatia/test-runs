@@ -579,7 +579,6 @@ async fn the_course_of_an_examination_sends_the_same_for_one_entry_as_for_a_hund
             (
                 "publication",
                 vec![
-                    "GET /v1/content/tst",
                     "GET /v1/content/tst/versions/1/description",
                     "POST /v1/deliveries",
                 ],

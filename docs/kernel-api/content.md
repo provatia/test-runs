@@ -328,11 +328,13 @@ The path of an item is a directory named for the root that stored the version, f
 
 ## Packages
 
-A content package is imported whole: the kernel creates a root and places the package's tests, sections, items, stimuli, and assets in it at their paths in the package, so a reference such as `../images/mars.png` in `items/item-1.xml` resolves to `images/mars.png` of the same package. A document whose kind and QTI identifier the tenant holds becomes that object's next version, and any other a new object. Everything is stored in one transaction, or nothing is. The [start page](README.md#import-a-content-package) imports the planets package; the answer is `201 Created` with the root and what it holds, each list ordered by path:
+A content package is imported whole: the kernel creates a root and places the package's tests, sections, items, stimuli, and assets in it at their paths in the package, so a reference such as `../images/mars.png` in `items/item-1.xml` resolves to `images/mars.png` of the same package. A document whose kind and QTI identifier the tenant holds becomes that object's next version, and any other a new object; one that is as the latest version is, with the files and the documents it refers to, becomes no version, as "Unchanged documents of a package" in `specs/kernel/content-repository` requires. Everything is stored in one transaction, or nothing is. The [start page](README.md#import-a-content-package) imports the planets package; the answer is `201 Created` with the root and what it holds, each list ordered by path:
 
 ```json
-{ "root": "rot_01m92px12qfcma3avvey6jgs5a", "tests": [ { "id": "tst_01m92px12yf8qvgv88322cfnjs", "qti_identifier": "planets", "title": "Planets", "version": 1, "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "created_at": "2026-12-05T09:00:00.481207Z", "kind": "test", "items": [ ... ], "sections": [], "stimuli": [] } ], "sections": [], "items": [ ... ], "stimuli": [], "assets": [ { "id": "ast_1ay8gdyb1shndv9h5te424hwpd", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "images/mars.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:00:00.481207Z" }, ... ] }
+{ "root": "rot_01m92px12qfcma3avvey6jgs5a", "tests": [ { "id": "tst_01m92px12yf8qvgv88322cfnjs", "qti_identifier": "planets", "title": "Planets", "version": 1, "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "created_at": "2026-12-05T09:00:00.481207Z", "kind": "test", "items": [ ... ], "sections": [], "stimuli": [] } ], "sections": [], "items": [ ... ], "stimuli": [], "assets": [ { "id": "ast_1ay8gdyb1shndv9h5te424hwpd", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "images/mars.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:00:00.481207Z" }, ... ], "unchanged": [], "restored": [] }
 ```
+
+`unchanged` lists the identifiers of the content objects of which the import stored no version; the lists before it hold them as of the version the tenant had. `restored` names each object that the package gave the document of an earlier version, which a later one had replaced, as `{ "content": "itm_01m92q1x32e5arepndyjrxcwge", "version": 1 }`: an old package has then undone a later change, and the version it replaced is the one before the version listed.
 
 A test pins what [Tests](#tests) states. Each file the manifest declares is stored at its path in the root, as the package holds it:
 
@@ -360,7 +362,7 @@ The manifest is kept as the package holds it, so that an [export](#exports) decl
 
 ## Exports
 
-A test version, with the sections, items, and stimuli it pins, or a set of up to 1,000 item versions, with the stimuli they refer to, is exported as a content package, as "Package export" in `specs/kernel/content-repository` requires. Exporting the planets test and importing the export again gives each of its documents a second version:
+A test version, with the sections, items, and stimuli it pins, or a set of up to 1,000 item versions, with the stimuli they refer to, is exported as a content package, as "Package export" in `specs/kernel/content-repository` requires. Exporting the planets test and importing the export again stores no version, since the tenant has each of its documents:
 
 ```sh
 api "$PROVATIA_URL/v1/exports" \
@@ -369,7 +371,7 @@ api "$PROVATIA_URL/v1/exports" \
 api "$PROVATIA_URL/v1/packages" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
   --header "Content-Type: application/zip" \
-  --data-binary @/tmp/provatia-export.zip | jq --exit-status '.tests[0].version == 2' >/dev/null
+  --data-binary @/tmp/provatia-export.zip | jq --exit-status '.tests[0].version == 1 and (.unchanged | length) > 0' >/dev/null
 ```
 
 A set of item versions is exported as `{ "items": [ { "item": "itm_01m92q1x32e5arepndyjrxcwge", "version": 2 } ] }`. The answer is the package, as `application/zip`, which yields the same content imported into an empty tenant:
@@ -432,7 +434,7 @@ api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
 | `unmatched_keys` | Each response variable of an item, as `variable`, whose correct response, or whose mapping where it gives points, no candidate can give: the `values` that are none of its `options`, such as `C`, or a pair that its interaction does not make, such as `T1 G3` without a gap `G3`, or `G1 T1` for `T1 G1`; `most`, how many values of the correct response a candidate can give, where it holds more; the `options`; and the `line` and `column` of its declaration |
 | `companion_materials` | Each companion material an item declares, by its `kind`, with the label of a file, or the description of any other, as `title` |
 | `structure` | A test's alone: its own `time_limits`; as `shows_solutions`, whether a [review](candidate.md#reviewing-the-completed-attempt) under `responses_and_solutions` can show the solution of any of its questions; and its `parts` in order, each with its `identifier`, its `title` when it has one, its `navigation_mode`, `submission_mode`, and `time_limits`, the context variable that chooses it for a candidate as `chosen_by`, where its only `qti-pre-condition` asks whether that holds its identifier, then with `presented_unchosen`, whether an attempt that is given no value of the variable is presented it, and its `sections` in document order, those of the section documents its version pins included. A section has its `depth`, 0 for one the test part holds and one more for each section around it, which stands before it; its `identifier`, `title`, and `time_limits`; the `identifier` of each item reference it holds itself, in document order, as `item_references`; and, when it selects, how many members it `presented`. Each `time_limits` gives `minimum_seconds` and `maximum_seconds` where its `qti-time-limits` declares them |
-| `items` | A test's: each item its version pins, by its `qti_identifier` and its `title`, those of the section documents it pins included, in the order of the identifiers, each once, by which a client finds the tests that can present an item, whatever their test; empty for another kind |
+| `items` | A test's: each item its version pins, by its `qti_identifier` and its `title`, those of the section documents it pins included, in the order of the identifiers, each once, by which a client finds the tests that can present an item, whatever their test; and, as `externally_scored`, those of the item's `outcomes` that are scored externally, if any; empty for another kind |
 | `questions` | Where an item reference of a test, or of a section document, names an item that stands for several questions or for none, how many its `data-questions` states, by the identifier of the reference, such as `{ "I2": 10 }` |
 
 ## Deletion

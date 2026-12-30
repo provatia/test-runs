@@ -251,7 +251,7 @@ test("the whole list is saved as a workbook, each score and rank before and afte
   await shownButton(host, WORDS.changed.save);
   buttonOf(host, WORDS.changed.save).click();
   await expect.poll(() => saved.mock.calls.length).toBe(1);
-  const rows = await readWorkbook(saved.mock.calls[0]?.[0] as Blob);
+  const { rows } = await readWorkbook(saved.mock.calls[0]?.[0] as Blob);
   expect(rows).toHaveLength(251);
   expect(rows[0]?.cells).toEqual([
     "Number",

@@ -138,7 +138,6 @@ function itemView(
       next_ends_test: false,
     },
     item_state: "interacting",
-    answer_final_once_chosen: false,
     submission_mode: "individual",
     validate_responses: false,
     test_feedback: [],

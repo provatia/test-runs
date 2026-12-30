@@ -23,7 +23,7 @@ Row-level security keeps tenants apart. In the object store the kernel alone doe
 | A candidate's identifier and PNP document, which may tell of a disability | Personal | Kernel | The same |
 | What a CAT engine is sent: the PNP document of an attempt, and the results of the items its section presented | Personal | The engine | As agreed with whoever runs it |
 | What a [marking program](#a-marking-program) fetches: the answers to mark, the recording of a voice among them | Personal | The program, and each service it calls | As the organisation agrees with whoever runs them |
-| Name, reference, PNP document, and groups of a candidate | Personal | Assessment platform | The [candidate is erased](staff-guide.md#candidates), or the last examination of a candidate in no group is deleted by its [retention](platform-api/examinations.md#retention-of-closed-examinations) |
+| Name, reference, PNP document, and groups of a candidate | Personal | Assessment platform | The [candidate is erased](staff-guide.md#candidates), or the last examination of a candidate in no group is deleted by its [retention](staff-guide.md#have-old-examinations-deleted) |
 | The identifier an erased candidate has in the kernel | Personal | Assessment platform | The kernel reports its data removed |
 | A candidate's photo | Personal | Assessment platform | The candidate is erased, or the [days the organisation sets](staff-guide.md#other-settings) have passed |
 | Entries, with their rooms, context values, additional time, times, scores from elsewhere with the reason of a change, scores copied to rank them, ranks, the scores and the ranks before the last rescoring, and breaks | Personal | Assessment platform | The candidate is erased, the entry deleted, or the examination deleted, by a staff member or once the retention the organisation gives closed examinations has passed |
@@ -52,7 +52,7 @@ A staff member who leaves is deactivated, and stays named in what they did until
 | A name that somebody typed, as in an incident or a comment | Only a person can tell that it is one | What holds it is erased or deleted |
 | A backup from before the removal | It is a copy of the database as it was | The operator destroys it; after a restoration, [the names are removed again](operating.md#what-was-ended-since-a-backup) |
 
-The reason of a [withdrawal](platform-api/examinations.md#withdrawal) or a reinstatement often accuses a candidate, who may dispute it. It is kept with the entry, and goes with it:
+The reason of a [withdrawal](staff-guide.md#withdraw-a-result) or a reinstatement often accuses a candidate, who may dispute it. It is kept with the entry, and goes with it:
 
 | Who | Learns the reason |
 |---|---|
@@ -125,7 +125,7 @@ An answer may still tell whose it is, by what it says or by the voice that says 
 
 - it has an agreement with whoever runs them, which says for how long they keep an answer and that they use it for nothing else;
 - it tells its candidates, before they answer, that a program marks them and who receives their answers;
-- it has their copies deleted when a [candidate is erased](staff-guide.md#candidates) or an examination deleted, by a staff member or by its [retention](platform-api/examinations.md#retention-of-closed-examinations), since neither reaches a copy outside Provatia;
+- it has their copies deleted when a [candidate is erased](staff-guide.md#candidates) or an examination deleted, by a staff member or by its [retention](staff-guide.md#have-old-examinations-deleted), since neither reaches a copy outside Provatia;
 - it has a person judge the answer again when a candidate objects to a score that a program alone gave: an administrator, whose role holds `results:write`, opens the candidate's result, before its release as well as after, and [corrects the score](staff-guide.md#correct-a-score) with a reason where the program was wrong. Provatia records a correction, and not that a score was looked at and found right, so the organisation notes that itself.
 
 ## What an operator tells its customers
@@ -148,5 +148,5 @@ An organisation that buys a hosted Provatia asks these questions. The last colum
 | Which phones and browsers? | Those of [Player](player.md) | |
 | Who helps us on the evening of a test? | Has a [guide for staff](staff-guide.md) in English and [Indonesian](staff-guide.id.md) | Hours: …<br>Reached at: … |
 | Whose name do our candidates see? | The organisation's, on the page and on score reports | Address of the page: … |
-| Whose are the questions we write? | Gives them out at any time as [QTI packages](platform-api/item-bank.md#exporting-content) | Owner: … |
+| Whose are the questions we write? | Gives them out at any time as [QTI packages](staff-guide.md#export-or-delete) | Owner: … |
 | May we name a test after a testing programme? | Leaves the title to the organisation | Names allowed: … |

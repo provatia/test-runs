@@ -5,10 +5,8 @@ The assessment platform's HTTP API, for clients: the staff interface, the candid
 | Page | Covers |
 |---|---|
 | [Conventions](conventions.md) | Paths, staff sessions and the other secrets, the requests of another origin, roles and scopes, identifiers, representation, idempotency, errors, and the OpenAPI description |
-| [Item bank](item-bank.md) | Importing content packages, listing content, reading a content version and its description, assembling a test and revising it, exchanging the questions of another, listing tests for an examination, the test templates and the tests made from them, previewing content, exporting it, and deleting it |
 | [Audit trail](audit.md) | Reading the audit trail, limited to an actor, an action, a resource, and a range of time |
 | [Events](events.md) | Reading the event log, in the order its events were recorded, after a position |
-| [Examinations](examinations.md) | Creating, reading, and listing examinations, entering candidates, publishing, disclosing and replacing access codes, changing, closing, and deleting, at a request or by a retention |
 | [Marking](marking.md) | Who marks an examination, the examinations to mark and their progress, taking, reading, and returning a response, recording a mark and changing it, adjudicating two marks, reading the marks of a response, and correcting a score |
 | [Results](results.md) | The results of an examination, of a candidate record, and of an attempt, their export, rescoring an examination, the release, the score board, score reports and their keys, and what a candidate reads and reviews |
 | [Selling a tryout](selling.md) | Entering each buyer from a shop's own system, handing them their link, and taking a sale back |

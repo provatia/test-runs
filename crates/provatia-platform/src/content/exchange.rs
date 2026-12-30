@@ -149,7 +149,7 @@ pub(crate) struct ExchangedTest {
     summary = "List the questions of a test that can be exchanged",
     description = "The questions that the latest version of an imported test, or of one made from a template, holds in \
                    each of its places, by test part and section, with their points, in the version the test holds: \
-                   what an exchange of questions names.",
+                   what an exchange of questions names. A page of instructions is no question, and is left out.",
     params(("test" = TestId, Path, description = "The test's identifier in the kernel")),
     responses(
         (status = 200, description = "The questions", body = QuestionsOfTest),
