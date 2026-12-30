@@ -396,9 +396,9 @@ back_up() {
 tenants() {
   installation up --detach --wait --no-recreate postgres || return 1
   query provatia <<'SQL'
-SELECT to_regclass('tenant_directory') IS NOT NULL AS is_migrated \gset
+SELECT to_regclass('tenants') IS NOT NULL AS is_migrated \gset
 \if :is_migrated
-SELECT name FROM tenant_directory ORDER BY created_at;
+SELECT name FROM tenants ORDER BY created_at;
 \endif
 SQL
 }
@@ -522,21 +522,10 @@ find_services() {
   wait_for 30 installation exec --no-TTY proxy nginx -s reload </dev/null 2>/dev/null
 }
 
+# The databases stay migrated, which the earlier release serves too.
 start_earlier() {
   name_again "$other_images" && installation up --detach --no-deps "${others[@]}" && find_services &&
     echo "The kernel is of the new release. Beside it the earlier one serves: $(printf '%s\n' "${others[@]}" | listed)." >&2
-}
-
-# Puts the databases back as they were when their services stopped.
-return_to_earlier() {
-  local dump
-  installation stop "${others[@]}" || return 1
-  for dump in "$backup"/*.dump; do
-    installation exec --no-TTY postgres pg_restore --username=postgres --exit-on-error --clean --create \
-      --dbname=postgres <"$dump" || return 1
-  done
-  query provatia_platform >/dev/null \
-    <<<"SELECT setval('events_sequence_seq', last_value + 4294967296) FROM events_sequence_seq" && start_earlier
 }
 
 # Whether a service of the installation is ready, asked at its container.
@@ -562,24 +551,16 @@ upgrade_kernel() {
 }
 
 upgrade_others() {
-  local service database began=$SECONDS
+  local began
   undo=start_earlier
-  installation stop "${others[@]}"
-  # Most of the platform's bytes are sealed photos, which nothing makes smaller,
-  # and which gzip, the default, reads 13 times as long: 12 s for 100 MB.
-  for service in "${others[@]}"; do
-    database=provatia_${service%-tool}
-    installation exec --no-TTY postgres pg_dump --username=postgres --format=custom --compress=zstd:1 "$database" \
-      </dev/null >"$backup/$database.dump" || fail "The database $database was not copied."
-  done
-  undo=return_to_earlier
-  migrate "${others[@]}" || fail "A database was not migrated. It is put back as it was."
+  migrate "${others[@]}" || fail "A database was not migrated."
+  began=$SECONDS
   installation up --detach
   find_services || fail "The proxy does not run."
   wait_for 60 is_ready platform:8082 2>/dev/null || fail "The new platform did not become ready."
   ! has lti-tool || wait_for 60 is_ready lti-tool:8081 2>/dev/null || fail "The new LTI tool did not become ready."
   undo=
-  echo "The platform: stopped for $((SECONDS - began)) s, then started again. Attempts went on meanwhile."
+  echo "The platform: away for at most $((SECONDS - began)) s. Attempts went on meanwhile."
 }
 
 upgrade() {

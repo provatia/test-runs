@@ -415,7 +415,7 @@ The kernel SHALL list, for a delivery, each item whose latest version is later t
 - **THEN** the question is listed as lacking the outcome `SCORE`
 
 ### Requirement: Items a rescoring leaves out
-The kernel SHALL leave an item out of the rescoring of an attempt with a session of it that item processing cannot re-evaluate against the replacement (`specs/qti/item-processing` "Re-evaluation of several adaptive attempts" and "Re-evaluation keeps what the candidate was shown"). The item SHALL keep the outcomes it had, and the result SHALL name that version and the reason, in a revision of its own where nothing else changes. An attempt open during the rescoring SHALL complete so too.
+The kernel SHALL leave an item out of the rescoring of an attempt with a session of it that could not be read (`specs/kernel/attempts`), or not re-evaluated against the replacement (`specs/qti/item-processing` "Re-evaluation of several adaptive attempts" and "Re-evaluation keeps what the candidate was shown"). The item SHALL keep its outcomes, and the result SHALL name that version and the reason, in a revision of its own if nothing else changes. An attempt open meanwhile SHALL complete so too.
 
 #### Scenario: Adaptive item answered in several attempts
 - **WHEN** a delivery is rescored with new adaptive versions of one item, which a candidate answered in two attempts, and with a corrected key of another
@@ -424,6 +424,10 @@ The kernel SHALL leave an item out of the rescoring of an attempt with a session
 #### Scenario: Replacement that shows other values
 - **WHEN** a delivery is rescored with a version of a templated item that prints another number than the one a candidate was shown
 - **THEN** the item keeps its score and template values, and the result names the new version and that its values are others
+
+#### Scenario: Item whose answer could not be read
+- **WHEN** a delivery is rescored with a version of an item whose session the kernel could not read as the attempt ended, and the item is then annulled
+- **THEN** the item awaits its score after the rescoring, and the result names the version and that the answer could not be read; the annulment then gives the attempt its points
 
 ### Requirement: External scores outside a replacement's range
 A rescoring SHALL let go an external score of an item that lies outside the range of its outcome in the replacement: the replacement scores the item, the outcome awaits another score, and the result is not final until it has one. The revisions that held the score SHALL stay as they were.
