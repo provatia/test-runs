@@ -300,6 +300,9 @@
     "statement": "Each candidate's slip shows their name, photo, room, and the code they sign in with.",
     "admission": true
   },
+  "spoken-answer-at-own-pace": {
+    "statement": "A candidate of a spoken task may begin to record before its preparation is over, end the recording, and hear it."
+  },
   "spoken-response-recorded": {
     "statement": "The candidate answers by speaking into the microphone, for the time the question allows, and the recording is the response."
   },
