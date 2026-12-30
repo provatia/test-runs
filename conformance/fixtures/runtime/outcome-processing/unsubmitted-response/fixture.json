@@ -23,13 +23,6 @@
     "qti/test-processing#Answer changed after it was submitted",
     "qti/test-processing#Correct answer not submitted"
   ],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

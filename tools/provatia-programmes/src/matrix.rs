@@ -59,7 +59,7 @@ impl Coverage<'_> {
     /// The verdict of `programme` on `demand`, or that it has none.
     fn verdict(programme: Option<&Programme>, demand: &str) -> &'static str {
         match programme.and_then(|programme| programme.verdicts.get(demand)) {
-            Some(Recorded::Met { .. }) => MET,
+            Some(Recorded::Met(_)) => MET,
             Some(Recorded::Unmet { .. }) => "unmet",
             None => "no run",
         }
@@ -336,8 +336,7 @@ mod tests {
             "{matrix}"
         );
         let mut programme = programme();
-        programme.verdicts["recording-plays-once-by-itself"] =
-            json!({ "verdict": "met", "runs": ["recording.json"] });
+        programme.verdicts["recording-plays-once-by-itself"] = json!(["recording.json"]);
         assert!(
             written(&[&programme], &demands()).contains("| TOEFL ITP | yes | — |"),
             "a programme whose every demand is met is simulated"
@@ -355,8 +354,7 @@ mod tests {
         heard.exception = Some("no value of an attempt in progress".to_owned());
         heard.reason = Some("A candidate could learn whether an answer is right.".to_owned());
         let mut programme = programme();
-        programme.verdicts["recording-plays-once-by-itself"] =
-            json!({ "verdict": "met", "runs": ["recording.json"] });
+        programme.verdicts["recording-plays-once-by-itself"] = json!(["recording.json"]);
         let matrix = written(&[&programme], &demands);
         assert!(
             matrix.contains(
@@ -394,8 +392,7 @@ mod tests {
         let mut programme = programme();
         programme.journey["screens"][0]["statements"][0]["demands"] =
             json!(["recording-plays-once-by-itself", "offline-delivery"]);
-        programme.verdicts["recording-plays-once-by-itself"] =
-            json!({ "verdict": "met", "runs": ["recording.json"] });
+        programme.verdicts["recording-plays-once-by-itself"] = json!(["recording.json"]);
         let matrix = written(&[&programme], &demands);
         assert!(
             matrix.contains("| `start-without-invigilator` | | no run |\n"),

@@ -117,7 +117,7 @@ Where the owner says that two testing programmes share a value, or a sheet has o
 
 ## Runs and verdicts
 
-A run is a script or a run in a browser. A script is a runtime fixture of the [conformance suite](../conformance/README.md#runtime-fixtures) run on the test of the reference simulation, and so without a `subject`: its `title`, which says what it shows, its `session`, and its `steps`, each input at its time and with the state expected after it, so a part of 100 minutes ends in a run of milliseconds. Its `scenarios` name what of the specs it alone shows, and it cites nothing, since the format sheet does. `grep '"title"' programmes/*/runs/*.json` lists what every script shows. `run` runs each as the conformance runner runs a fixture.
+A run is a script or a run in a browser. A script is a runtime fixture of the [conformance suite](../conformance/README.md#runtime-fixtures) run on the test of the reference simulation: its `title`, which says what it shows, its `session`, and its `steps`, each input at its time and with the state expected after it, so a part of 100 minutes ends in a run of milliseconds. Its `scenarios` name what of the specs it alone shows, and it cites nothing, since the format sheet does. `grep '"title"' programmes/*/runs/*.json` lists what every script shows. `run` runs each as the conformance runner runs a fixture.
 
 A step may answer whole sections in place of its `input`: its `answers` gives a section, by its identifier, the letter of the option or of the underlined part chosen for each question in turn, `+` for the right answer to a question of any kind, or a dot for one left unanswered.
 
@@ -131,7 +131,7 @@ In the same way the `marks` of a step give each item, by its identifier, the poi
 
 Behind the scores a script expects stand a right and a wrong answer, unless every option has a weight, and each value is one that the author worked out from the keys and tables of the package, never one copied from what a run reports. For a score on a scale, take points whose result no neighbouring row and no other table of the test gives. A score at its least in every script proves nothing, since a wrong key, sum, or table gives it too, and the check refuses it. A cohort score is computed over candidates, so a run in a browser shows it.
 
-`verdicts.json` gives each demand its verdict, with the runs that show it. Who is admitted, by whom, and with which code is the same for every programme, so a demand on it, which `demands.json` marks with `admission`, is run on SKD CPNS alone, and the verdict of any other programme names that run: `skd-cpns/browser: refused at the check`.
+`verdicts.json` gives each demand its verdict: a list of the runs that show it met, or, where it is unmet, an object of its `runs` and of what they `observed`. Who is admitted, by whom, and with which code is the same for every programme, so a demand on it, which `demands.json` marks with `admission`, is run on SKD CPNS alone, and the verdict of any other programme names that run: `skd-cpns/browser: refused at the check`.
 
 A verdict `met` holds when each of its runs passes, and `unmet` when each of those it names fails. `run` names each verdict that a script does not bear out, either way, and the suite `simulations` each that a run in a browser does not, and both one whose run did not run, so the change that meets a demand records it as met in the same commit. Each demand that a programme's sheets name has a verdict, and each practice demand one on the reference simulation of SKD CPNS.
 

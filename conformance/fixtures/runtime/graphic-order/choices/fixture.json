@@ -13,8 +13,6 @@
       "quote": "The maximum number of choices that the candidate may select and order when responding to the interaction."
     }
   ],
-  "subject": { "item": "item.xml" },
-  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

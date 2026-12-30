@@ -13,12 +13,7 @@
       "quote": "A simple run of text to be displayed to the user, may be subject to variable value substitution with printedVariable."
     }
   ],
-  "subject": {
-    "item": "item.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
     "expect": {
       "item": {
         "presented": {

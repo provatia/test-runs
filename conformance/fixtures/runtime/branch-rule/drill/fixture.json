@@ -12,13 +12,6 @@
       "quote": "If the expression evaluates to 'true' the test jumps forward to the item, section or part referred to by the target identifier."
     }
   ],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",

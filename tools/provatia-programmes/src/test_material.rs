@@ -168,9 +168,8 @@ pub(crate) fn programme() -> Sheets {
             }],
         }),
         verdicts: json!({
-            "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] },
+            "time-limit-of-a-part": ["time-limit.json"],
             "recording-plays-once-by-itself": {
-                "verdict": "unmet",
                 "runs": ["recording.json"],
                 "observed": "The recording played a second time.",
             },

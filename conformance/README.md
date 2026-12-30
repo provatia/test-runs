@@ -20,7 +20,7 @@ Fixtures, written from public 1EdTech documents only, against which Provatia's r
 
 | Of | Rule |
 |---|---|
-| A fixture's format | It matches the JSON Schema in `schemas/` that the first component of its identifier names, and no object of either holds a member twice |
+| A fixture's format | No object of it holds a member twice, and a rendering fixture matches its JSON Schema. `run` fails a runtime fixture, and the test of the package reader a package fixture, that states what its format does not know |
 | Its sources | It cites one or more, each a document of [Public sources](#public-sources) with a section. One of the information model has the number and title of the section, and quotes what the section says; a quotation of another stands in its page. Each has `...` where it leaves text out, and one piece long enough to look up |
 | Its documents | Each reads, unless the creation of the fixture's session must be rejected, and is named by the fixture's file or another of its documents, but in a package. No identifier is a choice's of two interactions, unless the fixture names INT-016, by which it may be. In a runtime fixture each interaction that may hold a prompt has one, and each hotspot a label. In a rendering fixture a text it expects hidden or unspoken stands in one of them |
 | Its features | Appendix A of the Conformance Certification Guide lists each, and one that a document can use is used by a document of the fixture, as INT-024 reads it. None of its documents uses a feature that the level at which the fixture [counts](#conformance-report) does not require |
@@ -35,7 +35,7 @@ Fixtures, written from public 1EdTech documents only, against which Provatia's r
 | `fixtures/runtime/` | [Runtime fixtures](#runtime-fixtures) |
 | `fixtures/rendering/` | [Rendering fixtures](#rendering-fixtures) |
 | `fixtures/package/` | [Package fixtures](#package-fixtures) |
-| `schemas/` | The JSON Schemas of the fixture formats |
+| `schemas/` | The JSON Schema of the rendering fixtures |
 | `feature-constructs.tsv` | The [constructs](#feature-constructs) by which a document uses a feature |
 | `coverage-exclusions.tsv` | The [coverage exclusions](#coverage-exclusions) |
 | `corpus-exclusions.tsv` | The [corpus exclusions](#corpus-exclusions) |
@@ -140,7 +140,7 @@ Provatia also answers otherwise, in these cases, than an engine or a player that
 
 A runtime fixture states, as data only, what an implementation must do with a QTI item or test: the session to create, a script of inputs with their timestamps, and what the implementation must report after each. It depends on no Provatia code.
 
-Each fixture is a directory under `fixtures/runtime/` holding a `fixture.json` and the QTI documents it uses. The fixture's identifier is its directory's path below `fixtures/`, such as `runtime/choice/single-selection`, by which the report names it. `schemas/runtime-fixture.schema.json` is the JSON Schema of `fixture.json`; the definitions it shares with the other formats are in `schemas/fixture-definitions.schema.json`, to which it refers by a relative reference.
+Each fixture is a directory under `fixtures/runtime/` holding a `fixture.json` and the QTI documents it uses. Its session is of the test `test.xml` or, where it has none, of the item `item.xml`. With a test, `pnp.xml` is the PNP document of the candidate, whose additional testing time adjusts the maximum times of the session as INT-065 reads it. A test's item references resolve relative to the test document, and an item's `template-location` relative to the item document. The fixture's identifier is its directory's path below `fixtures/`, such as `runtime/choice/single-selection`, by which the report names it.
 
 ### Members
 
@@ -151,8 +151,7 @@ Each fixture is a directory under `fixtures/runtime/` holding a `fixture.json` a
 | `sources` | One or more public passages it derives from: `document`, named as in [Public sources](#public-sources); `section`; and a `quote`, which a citation of the information model needs |
 | `interpretations` | The identifiers of the entries of `interpretations.md` it depends on |
 | `scenarios` | The spec scenarios it verifies, as `<spec path>#<scenario title>` |
-| `subject` | `{"item": "<path>"}` or `{"test": "<path>"}`, relative to `fixture.json`, and with a test optionally `pnp`, the path of the candidate's PNP document, `pnp.xml`, whose additional testing time adjusts the maximum times of the session as INT-065 reads it. A test's item references resolve relative to the test document, and an item's `template-location` relative to the item document |
-| `session` | `at`, the creation time; `seed`, a non-negative integer from which the implementation derives every random choice; optionally `context` (`candidateIdentifier`, `environmentIdentifier`, `testIdentifier`, and declared context `variables`), `additionalSeconds`, seconds added to the maximum time of each timed unit it names by identifier in place of the additional testing time of the PNP document, which is Provatia's and no part of QTI (`specs/kernel/accommodations` "Additional time for each timed unit"), `partSchedule`, the `testPart`, `opensAt`, and `closesAt` of each test part of a schedule, Provatia's too (`specs/kernel/deliveries` "Schedule of test parts"), and `expect`, what the implementation reports once the session is created |
+| `session` | Left out where nothing of it is said: `at`, the creation time, 2026-01-05T09:00:00Z unless given; `seed`, a non-negative integer from which the implementation derives every random choice, 1 unless given; `context` (`candidateIdentifier`, `environmentIdentifier`, `testIdentifier`, and declared context `variables`), `additionalSeconds`, seconds added to the maximum time of each timed unit it names by identifier in place of the additional testing time of the PNP document, which is Provatia's and no part of QTI (`specs/kernel/accommodations` "Additional time for each timed unit"), `partSchedule`, the `testPart`, `opensAt`, and `closesAt` of each test part of a schedule, Provatia's too (`specs/kernel/deliveries` "Schedule of test parts"), and `expect`, what the implementation reports once the session is created |
 | `steps` | The inputs in order, each with `at`, its timestamp; `input`; and optionally `expect`. Empty when the session's creation must be rejected |
 
 Timestamps are RFC 3339 date-times with an offset. The implementation measures every duration and time limit from them alone. An input takes effect at its timestamp, once every maximum time that has elapsed by then has ended its timed unit, so that ending stands whether the input is accepted or rejected. A timed unit whose time limits allow late submission is the exception: it stays open when its maximum elapses, and ends with the first submission accepted after it.
@@ -185,7 +184,7 @@ Every QTI value, in inputs and in what an implementation reports, uses the JSON 
 
 ### Expectations
 
-An `expect` holds `rejected`, and `item` or `test`, matching the subject. Every input must be accepted unless its step states `"rejected": true`; this holds also for steps without `expect`. A rejected input must leave the session as it was.
+An `expect` holds `rejected`, and `item` or `test`, as the session is of one or the other. Every input must be accepted unless its step states `"rejected": true`; this holds also for steps without `expect`. A rejected input must leave the session as it was.
 
 The session's `expect` may instead be `{"rejected": true}`: the implementation must reject the creation of the session, so that no session exists. Such a fixture has no steps and expects nothing reported, and the runner reads none of its documents, which may therefore be ones that do not read.
 
@@ -369,7 +368,7 @@ The driver does the kernel's part as well: it selects the catalog cards of the P
 
 A package fixture states, as data only, what a reader of QTI 3 content packages yields from a package: each QTI document it holds, with the references the document makes resolved to files of the package. Like the other kinds, it depends on no Provatia code.
 
-Each fixture is a directory under `fixtures/package/` holding a `fixture.json` and, in `package/`, the files of the package as its archive holds them, with `imsmanifest.xml` at the root. `schemas/package-fixture.schema.json` is the JSON Schema of `fixture.json`, and `conformance/validate-documents.sh conformance/fixtures/package` validates the manifest and the QTI documents of every fixture.
+Each fixture is a directory under `fixtures/package/` holding a `fixture.json` and, in `package/`, the files of the package as its archive holds them, with `imsmanifest.xml` at the root. `conformance/validate-documents.sh conformance/fixtures/package` validates the manifest and the QTI documents of every fixture.
 
 | Member | Contents |
 |---|---|

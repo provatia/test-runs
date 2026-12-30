@@ -21,13 +21,6 @@
   "scenarios": [
     "qti/test-processing#Template default reading an item in a nonlinear part"
   ],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",
