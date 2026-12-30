@@ -142,7 +142,8 @@ export const ENGLISH = {
   noMembers: "Nobody is in this group yet.",
   remove: "Remove",
   removeMember: (name: string) => `Remove ${name}`,
-  memberRemoved: (name: string) => `${name} is out of the group.`,
+  memberRemoved: (name: string) =>
+    `${name} is out of the group. They stay in the examinations they are entered in.`,
   addMembers: "Add candidates",
   found: "Candidates found",
   add: "Add",
@@ -151,5 +152,5 @@ export const ENGLISH = {
   membersAdded: (count: number) =>
     count === 0
       ? "Already in the group."
-      : `${counted(count, "candidate")} added.`,
+      : `${counted(count, "candidate")} added. An examination that this group was entered in before takes them once you add the group there again.`,
 };

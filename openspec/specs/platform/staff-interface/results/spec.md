@@ -168,6 +168,10 @@ The result of an attempt SHALL list each question under the number the candidate
 - **WHEN** an administrator opens the result of a candidate who answered the first of three questions, worth 5 points each, right, chose B in the second, where C is right, and never opened the third
 - **THEN** "1 of 3 right. 1 was never opened, worth 5 points." stands above "5 of 5", "Answered B. C is right." with "0 of 5", and "Never opened." with "0 of 5"
 
+#### Scenario: Pairs that a candidate left out
+- **WHEN** an administrator opens the result of a candidate who opened a question of pairs worth 5 points, and answered nothing
+- **THEN** its row says "Not answered." with "0 of 5", and not that it is not right
+
 #### Scenario: Annulled question in a result
 - **WHEN** an administrator opens the result of a candidate who answered an annulled question worth 5 points wrong
 - **THEN** its row says "Annulled: everyone got its points." and "5 of 5", and it counts neither as right nor as wrong
@@ -381,7 +385,7 @@ The table that the results of an examination offer for download SHALL be an Exce
 
 #### Scenario: Results opened in a spreadsheet
 - **WHEN** an administrator downloads in Indonesian the results of an examination in which the candidate `0042`, in the room "Lab 1", has 32.0909 in the outcome labelled "Nilai akhir", on a computer in the time zone `Asia/Jayapura`
-- **THEN** the workbook has the columns "Nomor", "Ruang", "Mulai (Asia/Jayapura)", and "Nilai akhir" among others, and in the candidate's row the text 0042, "Lab 1", the state "Final", and the number 32.0909
+- **THEN** the workbook has the columns "Nomor", "Ruang", "Mulai (WIT)", and "Nilai akhir" among others, and in the candidate's row the text 0042, "Lab 1", the state "Final", and the number 32.0909
 
 ### Requirement: Standardised scores compare within one examination
 The page that sets the cohort scores of an examination, and, where one of them is `standardised`, its settings and the control that downloads its results, SHALL say that a standardised score compares the candidates of that examination alone, and that sessions to be compared belong in one examination, each in a room with hours of its own.

@@ -27957,6 +27957,12 @@
             "$ref": "#/components/schemas/Refusal",
             "description": "Why the last computation of its cohort scores wrote no score, for a\nrequest with `results:read`, when it was refused."
           },
+          "entries_not_final": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Those of `entries_unreleased` that a release leaves out, since a result\nof theirs awaits a mark or another score.",
+            "minimum": 0
+          },
           "entries_unreleased": {
             "type": "integer",
             "format": "int64",

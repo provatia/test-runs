@@ -319,6 +319,7 @@ export const CLOSED: ExaminationInFull = {
   entries_waiting: 0,
   responses_to_mark: 0,
   entries_unreleased: 4,
+  entries_not_final: 1,
 };
 
 /** One whose candidates enter alone, open for months. */

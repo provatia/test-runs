@@ -137,7 +137,7 @@ function showMoves({
 
 /** The button that moves `count` to the make-up examination. */
 function moving(count: number): string {
-  const day = shownDay(MAKE_UP.opens_at, "en", false);
+  const day = shownDay(MAKE_UP.opens_at, "en");
   return WORDS.moveCount(count, `${MAKE_UP.title}, ${day}`);
 }
 

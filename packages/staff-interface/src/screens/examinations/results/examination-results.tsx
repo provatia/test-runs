@@ -23,7 +23,7 @@ import { FileButton } from "../../../forms/file-button.tsx";
 import { ChoiceBox, useChoices, useChosen } from "../../../lists/choices.tsx";
 import { Listing } from "../../../lists/listing.tsx";
 import { SearchField } from "../../../lists/search-field.tsx";
-import { useStrings } from "../../../locales/localization.tsx";
+import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import {
   examinationsStrings,
   listEntryStrings,
@@ -147,6 +147,7 @@ export function ExaminationResults({
   const { examinations: shared, results: words } =
     examinationsStrings.useStrings();
   const list = listEntryStrings.useStrings();
+  const language = useLanguage();
   const path = `/v1/examinations/${id}`;
   const examination = useLoaded<ExaminationInFull>(path);
   const counts = useLoaded<ReleaseCounts>(`${path}/release`);
@@ -272,7 +273,9 @@ export function ExaminationResults({
               label={words.export}
               variant="text"
               path={`${path}/results/export?labels=true`}
-              made={(exported) => resultsWorkbook(exported, words, list)}
+              made={(exported) =>
+                resultsWorkbook(exported, words, list, language)
+              }
               name={`${words.exportFile}.xlsx`}
             />
             <StandardisedNote scores={cohortScores} />

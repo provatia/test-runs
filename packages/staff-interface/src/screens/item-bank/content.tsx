@@ -287,7 +287,7 @@ function VersionScreen({
     );
   }
   // The API gives the day of its first version alone.
-  const since = `${strings.content.versionNumber(version)} \u00b7 ${page.created(shownDay(content.created_at, language, false))}`;
+  const since = `${strings.content.versionNumber(version)} \u00b7 ${page.created(shownDay(content.created_at, language))}`;
   const obstacles = stored.refusal?.problem;
   const isWrittenHere = stored.value !== undefined;
   const isTaken = content.kind === "item" || content.kind === "test";

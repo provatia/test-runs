@@ -43,6 +43,10 @@ export function ReportsDownload({
         path={`/v1/examinations/${examination.id}/results/reports`}
         body={{ language, time_zone: localTimeZone(), ...ofRoom }}
         name={`${`${words.reportsFile} ${room}`.trim()}.pdf`}
+        rules={{
+          reports_off: words.reportsOff,
+          too_many_reports: words.tooManyReports,
+        }}
       />
       <p className="provatia-field-description">{words.reportsPurpose}</p>
     </>

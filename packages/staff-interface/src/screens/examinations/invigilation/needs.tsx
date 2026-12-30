@@ -168,9 +168,7 @@ const Need = memo(function Need({
       }
     >
       {reference}
-      {entry.room === null
-        ? null
-        : `, ${areaStrings.examinations.inRoom(entry.room)}`}
+      {entry.room === null ? null : `, ${entry.room}`}
       {!isOpen
         ? null
         : `, ${

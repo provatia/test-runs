@@ -213,6 +213,22 @@ test("the list saved is entered again with two scores changed, each shown from w
   expect(host.querySelector("h1")?.textContent).toBe(WORDS.entries);
 });
 
+/** platform/staff-interface/examinations#First list of an examination */
+test("the page of an examination whose first list is entered offers the list of who is in, and no empty one", async () => {
+  const entries: Entry[] = [];
+  const { host } = showCandidates(entries, ({ preview }) => {
+    if (preview !== true) {
+      entries.push(ANI, BUDI);
+    }
+    return { ...NOTHING, entered: 2 };
+  });
+  await shownButton(host, LISTS.downloadEmpty);
+  giveList(host, "Number,Name\nP001,Ani\nP002,Budi\n", "SKB.csv");
+  await userEvent.click(await shownButton(host, WORDS.list.enter(2)));
+  await shownButton(host, WORDS.list.download);
+  expect(() => buttonOf(host, LISTS.downloadEmpty)).toThrow();
+});
+
 /** platform/staff-interface/examinations#Scores and parts of one name in a list */
 test("the list saved is entered again as it was where a test calls two scores and two parts alike", async () => {
   const saved = savedFiles();

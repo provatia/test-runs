@@ -394,7 +394,7 @@ With each examination it lists, and with one read alone, the assessment platform
 - **THEN** the first answer says that no access code of it was used, and the second that one was
 
 ### Requirement: What an examination awaits
-With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of the staff: the number of its entries that wait for admission, of those that the reader's assignments cover (`specs/platform/assignments`); to a request with `marks:write`, that of its responses that await a mark, or, without `marks:read`, of those its marker may mark; and to one with `results:read`, that of its completed entries whose results are not released.
+With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of the staff: the number of its entries that wait for admission, of those that the reader's assignments cover (`specs/platform/assignments`); to a request with `marks:write`, that of its responses that await a mark, or, without `marks:read`, of those its marker may mark; and to one with `results:read`, that of its completed entries whose results are not released, and of those not final.
 
 #### Scenario: What an invigilator is told
 - **WHEN** a staff member holding only the invigilator role lists the examinations that await something in an organisation in which an entry of the first waits, a response of the second awaits a mark, and the results of the closed third are not released

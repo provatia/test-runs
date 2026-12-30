@@ -131,9 +131,7 @@ export function Everyone({
           }
         >
           {referenceOf(entry)}
-          {entry.room === null
-            ? null
-            : `, ${areaStrings.examinations.inRoom(entry.room)}`}
+          {entry.room === null ? null : `, ${entry.room}`}
           {attempt === undefined
             ? null
             : `, ${words.answered(attempt.items_responded, attempt.items_presented)}`}
