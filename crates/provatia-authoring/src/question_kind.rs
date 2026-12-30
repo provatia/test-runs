@@ -10,26 +10,24 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum QuestionKind(
         "a kind of question",
-        "A kind of question, by the interactions of its item: `choice`; `statements`, a match; `typed`, a text \
-         entry; `essay`, an extended text; `spoken`, the portable custom interaction that records an answer; \
-         `gaps`, an inline choice or a gap match; `words`, a hot text; `picture`, a hot spot or another \
-         interaction on a picture; or `other`."
+        "A kind of question, by the interactions of its item."
     ) {
         /// Options to choose from.
         Choice = "choice",
-        /// Statements, each put in a column, or pairs.
+        /// Statements, each put in a column, or pairs: a match.
         Statements = "statements",
-        /// A word or a number to type.
+        /// A word or a number to type: a text entry.
         Typed = "typed",
-        /// A text to write.
+        /// A text to write: an extended text.
         Essay = "essay",
-        /// An answer to record.
+        /// An answer to record, by the portable custom interaction for it.
         Spoken = "spoken",
-        /// Gaps of a text, filled from a list or a bank.
+        /// Gaps of a text, filled from a list or a bank: an inline choice or a
+        /// gap match.
         Gaps = "gaps",
-        /// Words of a text to mark.
+        /// Words of a text to mark: a hot text.
         Words = "words",
-        /// Places on a picture.
+        /// Places on a picture: a hot spot or another interaction on a picture.
         Picture = "picture",
         /// Anything else.
         Other = "other",

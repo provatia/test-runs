@@ -80,7 +80,7 @@ export class AttemptCompletedEvent extends Event {
  * gives it to the player. After a failed move or end the attempt is as the
  * kernel has it, and the candidate may ask again. Any other error is one
  * the attempt's `Snapshot.failure` describes, a failure to open the
- * attempt, or content a component cannot show.
+ * attempt, as `isOpening` says, or content a component cannot show.
  *
  * @example
  * ```ts
@@ -110,9 +110,13 @@ export class PlayerFailedEvent extends Event {
 
   readonly error: Error;
 
-  constructor(error: Error) {
+  /** Whether the attempt could not be opened, so that the player shows none. */
+  readonly isOpening: boolean;
+
+  constructor(error: Error, isOpening = false) {
     super(PlayerFailedEvent.type, { bubbles: true, composed: true });
     this.error = error;
+    this.isOpening = isOpening;
   }
 }
 

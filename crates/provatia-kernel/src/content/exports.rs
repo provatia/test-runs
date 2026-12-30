@@ -35,7 +35,7 @@ use super::versions::{self, ExportedVersion, VersionSize};
 use super::{modules, packages, pins, references, topics};
 use crate::api::blocking;
 use crate::api::body::Members;
-use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentKind, ItemId, RootId, TenantId, TestId};
 use crate::storage::{AssetObject, Storage};
@@ -159,7 +159,7 @@ impl ExportContent {
                 self.field(),
                 format!(
                     "holds the {} {} in version {other}{} and in version {version}{}, and a package holds one document of a QTI identifier",
-                    size.kind.noun(),
+                    size.kind.name(),
                     size.qti_identifier,
                     at(other_held),
                     at(held),
@@ -287,7 +287,7 @@ struct ExportedItem {
                    with the stimuli they refer to in the version a test created now would pin, \
                    as a QTI 3 content package: each document byte for byte as stored at its path, with the parts \
                    and assets of its root, and those of an item or a section placed in the test's root under the \
-                   directory it is placed in, or the first when the test holds what its root stored in several. A \
+                   directory it is placed in: of several, the shortest, and the first of those as short. A \
                    reference of a test or a section names the document where the package holds it. A file of a root \
                    an import created is declared by the resource that declared it in the package, with its \
                    metadata, unless it is a document's version the import did not store; when every document is a \
@@ -298,10 +298,7 @@ struct ExportedItem {
     request_body(content = ExportContent, content_type = "application/json"),
     responses(
         (status = 200, description = "The content package", body = Vec<u8>, content_type = "application/zip"),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body names a version the tenant lacks, an item that refers to a stimulus its root lacks, content whose roots hold different files at one path, content whose files exceed the 128 MiB an import takes, whose package would be longer than those 128 MiB, or whose documents take more memory than an import may: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The body names a version the tenant lacks, an item that refers to a stimulus its root lacks, content whose roots hold different files at one path, content whose files exceed the 128 MiB an import takes, whose package would be longer than those 128 MiB, or whose documents take more memory than an import may: `invalid_request`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:read"])),
@@ -1047,7 +1044,7 @@ impl PackagePaths {
             first.entry(location.root).or_insert_with(|| {
                 format!(
                     "the {} {} at {}",
-                    document.kind.noun(),
+                    document.kind.name(),
                     document.qti_identifier,
                     layout.path(location.root, &location.path)
                 )

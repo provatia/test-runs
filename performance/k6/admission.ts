@@ -1,23 +1,25 @@
 /**
  * Admits a room of waiting entries at once: one virtual user holds each
  * candidate's waiting request, the invigilator admits every waiting entry
- * `ADMIT_AFTER_SECONDS` later, and each candidate, shown the start page, then
- * presses Start, which answers with a candidate session token, and reads the
- * attempt's item with it. When the room has an
- * end, each candidate then follows the attempt's state, as the player does,
- * until the end completes it; when the invigilator closes the room at that
- * end, each then holds a waiting request for the entry, as the end page does,
- * until it reads that the attempt ended with the examination.
+ * `ADMIT_AFTER_SECONDS` later, and the candidates, shown the start page, then
+ * press Start one after another over `STARTS_SECONDS`, each of which answers
+ * with a candidate session token, and read the attempt's item with it. When
+ * the room has an end, each candidate then follows the attempt's state, as the
+ * player does, until the end completes it; when the invigilator closes the
+ * room at that end, each then holds a waiting request for the entry, as the
+ * end page does, until it reads that the attempt ended with the examination.
  */
 import type { AttemptAccess, CandidateEntry } from "@provatia/platform-client";
 import exec from "k6/execution";
 import http from "k6/http";
 import { Counter, Trend } from "k6/metrics";
+import { setTimeout } from "k6/timers";
 
 import {
   MAX_ADMISSION_SECONDS,
   MAX_END_SECONDS,
   MAX_START_SECONDS,
+  STARTS_SECONDS,
 } from "./budgets.ts";
 import { ADDRESSES, INPUT, type Room } from "./script-input.ts";
 
@@ -193,7 +195,24 @@ function awaitEnd(entryTokens: readonly string[], closedAt: number): void {
   }
 }
 
-export function candidates(): void {
+/** The answer to the start of each of `ROOM`'s candidates, in their order. */
+function starts() {
+  return Promise.all(
+    ROOM.entryTokens.map(async (token, index) => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, (index * STARTS_SECONDS * 1000) / CANDIDATES);
+      });
+      return http.asyncRequest(
+        "POST",
+        `${ADDRESSES.platform}/v1/entry/attempts`,
+        null,
+        params(token, "start"),
+      );
+    }),
+  );
+}
+
+export async function candidates(): Promise<void> {
   const admission = exec.scenario.startTime + ADMIT_AFTER_SECONDS * 1000;
   const waits = http.batch(
     ROOM.entryTokens.map((token) => ({
@@ -210,13 +229,7 @@ export function candidates(): void {
     ).length,
   );
   ROOM_ADMITTED.add(Date.now() - admission);
-  const accesses = http.batch(
-    ROOM.entryTokens.map((token) => ({
-      method: "POST",
-      url: `${ADDRESSES.platform}/v1/entry/attempts`,
-      params: params(token, "start"),
-    })),
-  );
+  const accesses = await starts();
   const taken = accesses
     .filter((access) => access.status === 200)
     .map((access) => access.json() as AttemptAccess);

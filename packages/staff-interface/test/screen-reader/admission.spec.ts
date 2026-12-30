@@ -41,9 +41,9 @@ test("VoiceOver says the name of a waiting candidate, whom an invigilator admits
   await expectSpoken(words.forCandidate(words.admit, name, reference));
   await voiceOver.press("Space", { capture: true });
   // Nobody needs anyone any more, which the heading, now focused, says.
-  expect(await voiceOver.lastSpokenPhrase()).toContain(words.allIsWell);
+  expect(await voiceOver.lastSpokenPhrase()).toContain(words.notStarted(1));
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    words.allIsWell,
+    words.notStarted(1),
   );
 });

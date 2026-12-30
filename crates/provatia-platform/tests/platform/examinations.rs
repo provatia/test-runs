@@ -94,7 +94,7 @@ async fn read(instance: &Instance, session: &str, examination: &str) -> Value {
 fn retrieved(mut answered: Value) -> Value {
     answered["replacements"] = json!([]);
     answered["entries"] = json!(0);
-    answered["entries_absent"] = json!(0);
+    answered["entries_not_taken"] = json!(0);
     answered["rooms"] = json!([]);
     answered["codes_used"] = json!(false);
     answered["entries_waiting"] = json!(0);

@@ -34,7 +34,7 @@ export interface SentRequest {
  */
 export function placePlayer(
   candidateSessionToken: string,
-  parent: Element = document.body,
+  parent: ParentNode = document.body,
 ): ProvatiaPlayer {
   const element = document.createElement("provatia-player");
   element.setAttribute("base-url", inject("kernel"));

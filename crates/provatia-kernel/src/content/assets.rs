@@ -30,7 +30,7 @@ use super::{Location, LocationQuery, documents};
 use provatia_api::{RequestError, fingerprint};
 
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{AssetId, RootId, TenantId};
 use crate::storage::{AssetObject, Naming, Staged, Storage, StoredAsset, Upload};
@@ -83,11 +83,10 @@ pub(crate) struct Asset {
     request_body(content = Vec<u8>, content_type = "*/*", description = "The asset's bytes, at most 100 MB, declared in its media type"),
     responses(
         (status = 201, description = "The asset created, or created by the first request with the idempotency key", body = Asset),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The path holds a content object or another asset: `path_in_use`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 100 MB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not declared in a media type: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The root, path, or idempotency key is invalid: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The path holds a content object or another asset: `path_in_use`"),
+        (status = 413, description = "The body is longer than 100 MB: `body_too_large`"),
+        (status = 415, description = "The body is not declared in a media type: `unsupported_media_type`"),
+        (status = 422, description = "The root or the path is invalid: `invalid_request`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:write"])),

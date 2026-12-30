@@ -56,13 +56,22 @@ function left(
     : { unit, identifier: "S1", title: "Warm-up", seconds };
 }
 
-/** The kernel's refusal with `code` of an answer to `item`. */
-function refusalOf(item: string, code: ProblemCode): Refusal {
+/**
+ * The kernel's refusal with `code` of an answer to `item`, or without one that
+ * another answer, given elsewhere, has taken its place.
+ */
+function refusalOf(item: string, code?: ProblemCode): Refusal {
   return {
     item: item as ItemKey,
     response: "RESPONSE" as ResponseId,
     value: { base: null },
-    problem: { type: "about:blank", title: "", status: 409, code, detail: "" },
+    problem: code && {
+      type: "about:blank",
+      title: "",
+      status: 409,
+      code,
+      detail: "",
+    },
   };
 }
 
@@ -254,8 +263,8 @@ test("5 minutes left in the test are told once, for a minute", async () => {
   expect(told(notices)).toEqual([]);
   const at = (seconds: number) =>
     after(notices, snapshotAt("I1", { timers: [left(seconds)] }));
-  expect(await at(300)).toEqual([STRINGS.minutesLeft(5)]);
-  expect(await at(241)).toEqual([STRINGS.minutesLeft(5)]);
+  expect(await at(300)).toEqual([STRINGS.timeLeft("5 minutes")]);
+  expect(await at(241)).toEqual([STRINGS.timeLeft("5 minutes")]);
   expect(await at(240)).toEqual([]);
   expect(await at(200)).toEqual([]);
 });
@@ -275,7 +284,7 @@ test("where the kernel gives 1 warning minute, nothing is told at 5 minutes, and
     );
   expect(await at(300)).toEqual([]);
   expect(await at(61)).toEqual([]);
-  expect(await at(60)).toEqual([STRINGS.minutesLeft(1)]);
+  expect(await at(60)).toEqual([STRINGS.timeLeft("1 minute")]);
 });
 
 /** player/shell#Entering with less than five minutes */
@@ -286,11 +295,26 @@ test("a part entered with less than 5 minutes is told with the minutes it has", 
       notices,
       snapshotAt("I2", { timers: [left(3600), left(120, "section")] }),
     ),
-  ).toEqual([STRINGS.minutesLeftFor(2, "Warm-up")]);
+  ).toEqual([STRINGS.timeLeftFor("2 minutes", "Warm-up")]);
+});
+
+/** player/shell#Entering with less than a minute */
+test("a time that appears with less than a minute, or between two minutes, is told to the second, until half of it has gone", async () => {
+  const notices = await placed(snapshotAt("I1", { timers: [left(12)] }));
+  const at = (item: string, seconds: number) =>
+    after(notices, snapshotAt(item, { timers: [left(seconds)] }));
+  expect(told(notices)).toEqual([STRINGS.timeLeft("12 seconds")]);
+  expect(await at("I1", 7)).toEqual([STRINGS.timeLeft("12 seconds")]);
+  expect(await at("I1", 6)).toEqual([]);
+  await after(notices, snapshotAt("I2"));
+  expect(await at("I2", 89.2)).toEqual([
+    STRINGS.timeLeft("1 minute, 30 seconds"),
+  ]);
 });
 
 test("the minutes of each part are told where another of its title was told before, or holds it", async () => {
-  const minutes = (count: number) => STRINGS.minutesLeftFor(count, "Warm-up");
+  const minutes = (count: number) =>
+    STRINGS.timeLeftFor(`${String(count)} minutes`, "Warm-up");
   const second = { ...left(180, "section"), identifier: "S2" };
   const at = (item: string, ...timers: readonly RemainingTime[]) =>
     snapshotAt(item, { timers });
@@ -312,9 +336,9 @@ test("5 minutes until the delivery's end are told, and again when they come a se
   );
   const at = (untilDeliveryEnd: number) =>
     after(notices, snapshotAt("I1", { timers, untilDeliveryEnd }));
-  expect(await at(300)).toEqual([STRINGS.minutesLeft(5)]);
+  expect(await at(300)).toEqual([STRINGS.timeLeft("5 minutes")]);
   expect(await at(1200)).toEqual([]);
-  expect(await at(300)).toEqual([STRINGS.minutesLeft(5)]);
+  expect(await at(300)).toEqual([STRINGS.timeLeft("5 minutes")]);
 });
 
 test("the end of a part's time is told by its title until the candidate moves on", async () => {
@@ -368,20 +392,20 @@ test("the minutes and the end of a question's own time are told by its number, i
     seconds: 45,
   });
   const notices = await placed(at(1, own("I1")));
-  expect(told(notices)).toEqual(["1 minute left for question 1."]);
+  expect(told(notices)).toEqual(["45 seconds left for question 1."]);
   const next = {
     ...at(2, own("I2")),
     positionChange: "time_limit_elapsed",
   } as const;
   expect(await after(notices, next)).toEqual([
     "The time for question 1 is up. What you had saved there is kept.",
-    "1 minute left for question 2.",
+    "45 seconds left for question 2.",
   ]);
   notices.locale = INDONESIAN;
   await notices.updateComplete;
   expect(told(notices)).toEqual([
     "Waktu untuk soal 1 habis. Jawaban Anda yang sudah tersimpan di sana tetap ada.",
-    "Tinggal 1 menit untuk soal 2.",
+    "Tinggal 45 detik untuk soal 2.",
   ]);
 });
 
@@ -412,6 +436,50 @@ test("an answer refused to the question on screen is told until it is given agai
       snapshotAt("I1", { refusals, saves: { [RESPONSE]: "held" } }),
     ),
   ).toEqual([]);
+});
+
+/** player/shell#Refused answer that is still to be given */
+test("an answer refused to a question that still takes one is asked for again at every question, until it is given", async () => {
+  const RESPONSE = "RESPONSE" as ResponseId;
+  const notices = await placed();
+  const refusals = [refusalOf("I1", "invalid_response")];
+  const refused = { refusals, refusedItems: ["I1" as ItemKey] };
+  const other = [STRINGS.unsaved.other({ first: 1, last: 1 })];
+  for (const item of ["I1", "I2", "I3"]) {
+    expect(await after(notices, snapshotAt(item, refused))).toEqual(other);
+  }
+  expect(
+    await after(
+      notices,
+      snapshotAt("I1", { refusals, saves: { [RESPONSE]: "held" } }),
+    ),
+  ).toEqual([]);
+});
+
+/** player/shell#Question that closes while the candidate types */
+test.each([
+  "answer_final",
+  "awaiting_opening",
+  "awaiting_stage",
+  "item_not_open",
+] as const)(
+  "an answer refused as %s is not asked for again, as its question has closed",
+  async (code) => {
+    const notices = await placed();
+    const refusals = [refusalOf("I1", code)];
+    expect(await after(notices, snapshotAt("I1", { refusals }))).toEqual([
+      STRINGS.unsaved.closed({ first: 1, last: 1 }),
+    ]);
+  },
+);
+
+/** player/shell#Question answered on another device since */
+test("an answer in whose place another device's is kept is told of by its question", async () => {
+  const notices = await placed();
+  const refusals = [refusalOf("I3")];
+  expect(await after(notices, snapshotAt("I1", { refusals }))).toEqual([
+    STRINGS.unsaved.elsewhere({ first: 3, last: 3 }),
+  ]);
 });
 
 test("an answer refused as the attempt ended is told of once, with the place the question had", async () => {
@@ -571,7 +639,7 @@ test("a minimum time stands still while the attempt is suspended, and one that h
   await vi.advanceTimersByTimeAsync(40_000);
   await after(notices, snapshotAt("I1", { state: "suspended" }));
   await vi.advanceTimersByTimeAsync(60_000);
-  const until = STRINGS.moveAfterMinimumTime(45, "second");
+  const until = STRINGS.moveAfterMinimumTime("45 seconds");
   expect(await after(notices, snapshotAt("I1"))).toEqual([until]);
   await vi.advanceTimersByTimeAsync(45_000);
   expect(told(notices)).toEqual([until]);
@@ -658,7 +726,7 @@ test("an answer refused to an item of several questions is told by their numbers
   ).toEqual([expect.stringContaining("questions 1 to 10")]);
 });
 
-test("an answer refused to a question of a linear part is told by its number, also once it is left, and one of a question the page never showed as that of an earlier question", async () => {
+test("an answer refused to a question of a linear part is asked for again by its number, and no more once it is left, and one of a question the page never showed is told as that of an earlier question", async () => {
   const linear = (item: string, number: number): Partial<Snapshot> => ({
     item: {
       item: item as ItemKey,
@@ -674,17 +742,18 @@ test("an answer refused to a question of a linear part is told by its number, al
       snapshotAt("I1", {
         ...linear("I1", 5),
         refusals,
+        refusedItems: ["I1" as ItemKey],
         saves: { ["RESPONSE" as ResponseId]: "refused" },
       }),
     ),
   ).toEqual(["Your last change to question 5 was not saved. Give it again."]);
   const moved = snapshotAt("I2", { ...linear("I2", 6), refusals });
   expect(await after(notices, moved)).toEqual([
-    "Your last change to question 5 was not saved. Give it again.",
+    "Your last change to question 5 was not saved, because the question had already closed. What was saved before is kept.",
   ]);
   const reloaded = await placed(snapshotAt("I2", linear("I2", 6)));
   expect(await after(reloaded, moved)).toEqual([
-    "Your last change to an earlier question was not saved. Give it again.",
+    "Your last change to an earlier question was not saved, because the question had already closed. What was saved before is kept.",
   ]);
 });
 

@@ -352,6 +352,7 @@ fn parameters(
 mod tests {
     use std::collections::HashMap;
 
+    use provatia_kernel_testing::answer;
     use serde_json::{Value, json};
 
     use super::*;
@@ -369,22 +370,19 @@ mod tests {
         test_outcomes: &Value,
         items: &[(&str, Value)],
     ) -> Completed {
-        let result = json!({
-            "attempt": format!("att_{entry}_{order}"),
-            "delivery": "dlv_1",
-            "status": "pending_external_scoring",
-            "revision": 1,
-            "reason": "completion",
-            "revised_at": "2026-12-05T10:00:00Z",
-            "completed_at": "2026-12-05T10:00:00Z",
-            "scored_test_version": 1,
-            "test_outcomes": test_outcomes,
-            "awaiting_scores": ["PU_STD"],
-            "items": items.iter().map(|(key, outcomes)| json!({
-                "key": key, "item": format!("itm_{key}"), "delivered_version": 1, "scored_version": 1,
-                "outcomes": outcomes, "awaiting_scores": [], "unsettled_outcomes": [],
-            })).collect::<Vec<_>>(),
-        });
+        let items: Vec<Value> = items
+            .iter()
+            .map(|(key, outcomes)| {
+                json!({ "key": key, "item": format!("itm_{key}"), "outcomes": outcomes })
+            })
+            .collect();
+        let result = answer(
+            "AttemptResult",
+            json!({
+                "attempt": format!("att_{entry}_{order}"), "test_outcomes": test_outcomes,
+                "awaiting_scores": ["PU_STD"], "items": items,
+            }),
+        );
         Completed {
             entry: EntryId::from(uuid::Uuid::from_u128(entry)),
             started_at: OffsetDateTime::UNIX_EPOCH + time::Duration::minutes(order),

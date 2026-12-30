@@ -342,7 +342,6 @@ export const ENGLISH = {
       "Candidates read it beside their rank, with the words that the cut applies the rule and is no decision of the programme's owner.",
     cutEligible: "Only results for which this score is true",
     anyResult: "Any result",
-    passed: "Passed",
     candidatesRead: "Once released, candidates see",
     reads: {
       nothing: "nothing",
@@ -706,15 +705,17 @@ export const ENGLISH = {
     turnKeysOn: "Turn the keys on",
   },
   absences: {
-    title: "Enter the absent in another examination",
-    count: (count: number) => `${shown(count)} absent`,
+    title: "Enter candidates in another examination",
+    count: (count: number) => `${shown(count)} did not take it`,
     others: (count: number) => counted(count, "other"),
     enter: "Enter them in another examination",
-    nobody:
-      "Nobody is absent. A candidate is once the examination is closed and they never entered their code.",
+    nobody: "Everyone took it.",
+    notClosed: "Who did not take it is known once the examination is closed.",
     who: "Who",
     chosenOf: (count: number, all: number) =>
-      `${shown(count)} of ${shown(all)} absent candidates`,
+      `${shown(count)} of ${shown(all)} who did not take it`,
+    /** Of one who waited until the close, or whom an invigilator refused. */
+    notAdmitted: "Entered the code, and was not admitted.",
     whichExamination: "Which examination?",
     noOther: "No other examination is open or still to come.",
     create: "Create a make-up examination",
@@ -728,7 +729,7 @@ export const ENGLISH = {
         : count === 1
           ? `${name} is in ${title}`
           : `${counted(count, "candidate")} are in ${title}`,
-    stayAbsent: (title: string) => `They stay absent from ${title}.`,
+    stays: (title: string) => `Nothing changes in ${title}.`,
   },
   leftOut: {
     title: (title: string) =>
@@ -743,14 +744,16 @@ export const ENGLISH = {
     candidate: "Candidate",
     heading: (name: string) => `Move ${name} to another examination`,
     purpose:
-      "For a candidate who could not finish, as one taken ill. Their answers so far are kept, they leave this examination, and the other gives them a new code. To take it back, withdraw them there and reinstate them here.",
+      "For a candidate who could not finish, as one taken ill. Their answers so far are kept, they leave this examination, and the other gives them a new code.",
     /** Where the candidate stands, and what the move does to their attempt. */
     standing: {
       notBegun: "They have not begun the test.",
-      open: "They have the test open. It ends here with the answers saved so far.",
+      open: "They have the test open. It ends here with the answers saved so far, and they cannot go on with it, here or there.",
       ended:
         "They have ended the test. Its result leaves this examination with them.",
     },
+    takeBack:
+      "To take the move back, withdraw them in the other examination and reinstate them here.",
     to: "Examination",
     choose: "Choose the make-up examination",
     noneToMoveTo: "Create the make-up examination first.",
@@ -761,7 +764,7 @@ export const ENGLISH = {
         ? "Move candidates to another examination"
         : `Move candidates of ${room} to another examination`,
     purposeOfSeveral:
-      "The attempt of each ends here with the answers saved so far, and cannot be taken up again. In the other examination they begin anew, each with a new code. To take one back, withdraw them there and reinstate them here.",
+      "The attempt of each ends here with the answers saved so far, and cannot be taken up again, even by someone reinstated here. In the other examination they begin anew, each with a new code.",
     who: "Who is moved",
     chosenOf: (count: number, all: number) =>
       `${shown(count)} of ${counted(all, "candidate")}`,
@@ -912,6 +915,12 @@ export const ENGLISH = {
       releaseRule:
         "The start code can be released from 30 minutes before the opening until the examination closes, once it is published.",
       changesAt: (time: string) => `Announce it. It changes at ${time}.`,
+      /** How many it keeps from starting: what is highlighted, and the rest. */
+      awaitedBy: (count: number): readonly [string, string] =>
+        count === 1
+          ? ["1 person", "waits for the start code"]
+          : [`${shown(count)} people`, "wait for the start code"],
+      notReleased: "The coordinator has not released the start code",
     },
     /** How many need the invigilator: what is highlighted, and the rest. */
     needYou: (count: number): readonly [string, string] =>
@@ -920,6 +929,16 @@ export const ENGLISH = {
         : [`${shown(count)} people`, "need you"],
     lookAtEach: "Look at each of these",
     waitingToStart: "Waiting to start",
+    /** Those whose code is accepted now, and who have not entered it. */
+    stillToCome: (count: number) =>
+      count === 1
+        ? "1 person is not here yet"
+        : `${shown(count)} people are not here yet`,
+    /** Those admitted, who have not pressed Start. */
+    notStarted: (count: number) =>
+      count === 1
+        ? "1 person has not started yet"
+        : `${shown(count)} people have not started yet`,
     allIsWell: "All is well",
     nobodyYours: "No candidate here is yours",
     askForRoom:

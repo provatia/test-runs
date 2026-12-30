@@ -5,8 +5,9 @@
  * - `provatia-kernel-<version>-<target>.tar.gz`,
  *   `provatia-lti-tool-<version>-<target>.tar.gz`, and
  *   `provatia-platform-<version>-<target>.tar.gz`, each holding one binary
- *   built in release mode for the host's target, the licence, and the
- *   notices of the crates it is built from;
+ *   built in release mode for the host's target, and what
+ *   `executable-notices.sh` writes for it: the licences, the notices, and the
+ *   software bill of materials;
  * - `provatia-kernel-<version>-<platform>.oci.tar`,
  *   `provatia-lti-tool-<version>-<platform>.oci.tar`, and
  *   `provatia-platform-<version>-<platform>.oci.tar`, the images of the root
@@ -36,10 +37,9 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { billOfMaterials } from "./lib/bill-of-materials.ts";
 import { outputOf, read, repositoryFiles, ROOT } from "./lib/workspace.ts";
 
 /** The services released, `provatia-<name>`, each a target of `Dockerfile`. */
@@ -133,27 +133,15 @@ for (const service of SERVICES) {
   const name = `provatia-${service}`;
   const directory = join(ROOT, "target", "release-contents", name);
   rmSync(directory, { recursive: true, force: true });
-  mkdirSync(directory, { recursive: true });
-  for (const file of ["LICENSE", join("target", "release", name)]) {
-    copyFileSync(join(ROOT, file), join(directory, basename(file)));
-  }
-  writeFileSync(
-    join(directory, "third-party-notices.txt"),
-    outputOf("sh", [join(ROOT, "scripts", "crate-notices.sh"), name]),
-  );
-  // The crates of the notices, those of the workspace beside them.
-  const tree = outputOf("cargo", [
-    "tree",
-    "--locked",
-    "--edges=normal,no-proc-macro",
-    "--prefix=none",
-    "--no-dedupe",
-    "--format={p}|{l}",
-    `--package=${name}`,
+  outputOf("sh", [
+    join(ROOT, "scripts", "executable-notices.sh"),
+    name,
+    directory,
   ]);
-  writeFileSync(
+  copyFileSync(join(ROOT, "target", "release", name), join(directory, name));
+  copyFileSync(
+    join(directory, `${name}.cdx.json`),
     join(output, `${name}-${version}.cdx.json`),
-    `${JSON.stringify(billOfMaterials(name, version, tree), null, 2)}\n`,
   );
   outputOf("tar", [
     "--create",

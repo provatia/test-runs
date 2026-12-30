@@ -164,6 +164,7 @@ mod tests {
 
     use axum::http::StatusCode;
     use provatia_kernel_client::{ApiCredential, KernelUrl};
+    use provatia_kernel_testing::answer;
     use provatia_lti_tool_testing::served_delivery;
     use provatia_service_testing::StandIn;
     use serde_json::{Value, json};
@@ -186,19 +187,19 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(index, state)| {
-                json!({
-                    "id": format!("att_{}", index + 1),
-                    "candidate": "learner",
-                    "state": state,
-                    "created_at": format!("2026-12-05T09:1{index}:08.733905Z"),
-                    "items_presented": 1,
-                    "items_responded": 0,
-                    "remaining_times": [],
-                })
+                answer(
+                    "Attempt",
+                    json!({
+                        "id": format!("att_{}", index + 1),
+                        "candidate": "learner",
+                        "state": state,
+                        "created_at": format!("2026-12-05T09:1{index}:08.733905Z"),
+                    }),
+                )
             })
             .collect();
         // One answer to every request, of which each takes what is its own.
-        let mut answer = served_delivery("dlv_1");
+        let mut served = served_delivery("dlv_1");
         for (member, value) in [
             ("state", json!(state)),
             ("review_policy", json!(policy)),
@@ -210,9 +211,9 @@ mod tests {
                 json!({ "token": "the candidate session token" }),
             ),
         ] {
-            answer[member] = value;
+            served[member] = value;
         }
-        let kernel = StandIn::start(StatusCode::OK, "application/json", answer.to_string()).await;
+        let kernel = StandIn::start(StatusCode::OK, "application/json", served.to_string()).await;
         let client = Client::new(
             KernelUrl::new(kernel.url().clone()).expect("a base URL"),
             ApiCredential::new(format!(

@@ -322,13 +322,11 @@ impl Publisher {
 }
 
 /// The grading progress of a score of a result in `status`: final, or
-/// awaiting a score that a person gives. A status the client of the kernel
-/// gains later is a grade still pending until this function names it.
+/// awaiting a score that a person gives.
 fn grading_progress(status: ResultStatus) -> GradingProgress {
     match status {
         ResultStatus::Final => GradingProgress::FullyGraded,
         ResultStatus::PendingExternalScoring => GradingProgress::PendingManual,
-        _ => GradingProgress::Pending,
     }
 }
 

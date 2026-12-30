@@ -13,7 +13,7 @@ use utoipa::ToSchema;
 use super::corrected_content::load_current;
 use super::rescoring::{invalid, not_pinned};
 use super::result::answers::maximum_score;
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
 use crate::database::Transaction;
@@ -46,19 +46,24 @@ pub(crate) struct Annulment {
     refusal: Option<AnnulmentRefusal>,
 }
 
-/// Why an item cannot be annulled.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-enum AnnulmentRefusal {
-    /// It is annulled already.
-    Annulled,
-    /// An outcome of it is scored externally: a client supplies another score
-    /// in the place of each.
-    ScoredExternally,
-    /// It does not say how many points it gives at most: no outcome of it is a
-    /// number, or its response processing sets one that declares no
-    /// `normal-maximum`, as a version of it can.
-    NoHighestScore,
+provatia_api::named_values! {
+    /// Why an item cannot be annulled.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum AnnulmentRefusal(
+        "a reason an item cannot be annulled",
+        "Why an item cannot be annulled."
+    ) {
+        /// It is annulled already.
+        Annulled = "annulled",
+        /// An external scorer gives an outcome of it: correct that score in
+        /// each attempt, with `POST /v1/attempts/{attempt}/result/scores`.
+        ScoredExternally = "scored_externally",
+        /// It does not say how many points it gives at most: no outcome of it
+        /// is a number, or its response processing sets one that declares no
+        /// `normal-maximum`. Rescore the delivery with a version of it that
+        /// declares one, and then annul it.
+        NoHighestScore = "no_highest_score",
+    }
 }
 
 /// The points that every candidate given an item has once it is annulled.
@@ -100,8 +105,7 @@ pub(crate) struct AnnulmentPath {
     ),
     responses(
         (status = 200, description = "What annulling the item would do", body = Annulment),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such delivery, an item that its test version does not pin, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such delivery, an item that its test version does not pin, or an identifier of another type: `not_found`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:read"])),

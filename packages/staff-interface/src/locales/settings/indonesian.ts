@@ -123,16 +123,17 @@ export const INDONESIAN: typeof ENGLISH = {
     toImport: (count) => `${shown(count)} baris akan dimasukkan`,
     import: (count) => `Masukkan ${shown(count)} baris`,
     notYet: (file) => `Belum ada yang dimasukkan dari ${file}.`,
-    newLinks: "Beri tautan baru",
-    newLinksDescription:
-      "Untuk tautan yang hilang atau sudah lewat waktu. Setiap orang di berkas yang belum menyiapkan akunnya mendapat tautan baru, dan tautan lamanya tidak berlaku lagi.",
     confirmTitle: "Masukkan daftar staf ini?",
     links: (count, until) =>
       `Tautan untuk ${shown(count)} orang disimpan ke berkas. Setiap tautan berlaku satu kali, sampai ${until}.`,
     handOut:
       "Kirimkan kepada setiap orang tautannya sendiri saja, karena siapa pun yang memegangnya bisa masuk sebagai orang itu. Berkas ini tidak bisa diambil lagi setelah Anda meninggalkan halaman ini.",
+    entered: "Daftar sudah dimasukkan.",
     noLinks:
-      "Daftar sudah dimasukkan. Tidak ada tautan baru, karena semua orang di dalamnya sudah ada di sini.",
+      "Daftar sudah dimasukkan. Semua orang di dalamnya sudah menyiapkan akunnya.",
+    waiting: (count) =>
+      `${shown(count)} orang di daftar ini sudah pernah diberi tautan, tetapi belum menyiapkan akunnya. Bila Anda tidak punya tautannya, atau tautannya sudah lewat waktu, beri tautan baru. Setelah itu tautan lamanya tidak berlaku lagi.`,
+    newLinks: () => "Beri tautan baru",
     linksFile: "tautan-undangan",
     linkColumns: ["Tautan undangan", "Berlaku sampai"],
     saveAgain: "Simpan tautannya lagi",

@@ -1,11 +1,11 @@
 import { css, html, nothing, svg } from "lit";
-import { ref } from "lit/directives/ref.js";
 
 import { CHOICE_STATES, SELECTION_STATES } from "./aria.js";
 import { exposeChoice } from "./exposed-choice.js";
 import { GraphicInteraction } from "./graphic-interaction.js";
 import { drawnHotspots } from "./graphic.js";
 import { MarkedSelection } from "./marked-selection.js";
+import { onRender } from "./on-render.js";
 
 /**
  * The hotspot interaction: areas of an image, each a hotspot, of which the
@@ -62,10 +62,8 @@ class ProvatiaHotspotInteraction extends GraphicInteraction {
                   @keydown=${(event: KeyboardEvent) => {
                     this.#selection.key(event, this.#drawn);
                   }}
-                  ${ref((shown) => {
-                    if (shown !== undefined) {
-                      exposeChoice(hotspot, shown, this, states);
-                    }
+                  ${onRender((shown) => {
+                    exposeChoice(hotspot, shown, this, states);
                   })}
                 >${outline}</g>`;
         },

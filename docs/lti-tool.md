@@ -86,11 +86,11 @@ Then, for each test that courses are to have:
 2. The operator stores it, and the picker shows it from then on:
 
    ```sh
-   curl --fail-with-body "$PROVATIA_KERNEL_PUBLIC_URL/v1/packages" --header "Authorization: Bearer $(cat courses.txt)" \
+   curl --fail-with-body "https://kernel.example.org/v1/packages" --header "Authorization: Bearer $(cat courses.txt)" \
      --header "Content-Type: application/zip" --data-binary @test.zip
    ```
 
-3. After a correction, both do the same again, which stores a next version of the test and of each of its questions, for whoever chooses the test from then on. `GET /v1/deliveries?test=<test>` lists the deliveries made before: one [rescoring](kernel-api/deliveries.md#rescoring-a-delivery) of each with that version of the test brings the new scores to the gradebooks.
+3. After a correction, both do the same again, which stores a next version of the test and of each of its questions, for whoever chooses the test from then on. `GET /v1/deliveries?test=<test>` lists the deliveries made before: one `POST /v1/deliveries/<delivery>/rescoring` for each, with that version of the test, brings the new scores to the gradebooks.
 
 ### Moodle
 
@@ -98,7 +98,8 @@ Then, for each test that courses are to have:
 |---|---|
 | LTI version, public key type | LTI 1.3, keyset URL |
 | Tool URL, redirection URIs, content selection URL | `https://lti.example/launch` |
-| Initiate login URL, public keyset ("Public keyset URL" in later versions) | `https://lti.example/login`, `https://lti.example/jwks` |
+| Initiate login URL, public keyset ("Public keyset URL" in later versions) | `https://lti.example/login`, `https://lti.example/jwks`, which [Moodle fetches](#in-a-private-network) |
+| Tool configuration usage | Show in activity chooser and as a preconfigured tool, by which a teacher finds it among the activities |
 | Supports Deep Linking (Content-Item Message) | Enabled |
 | Services ([External tools](https://docs.moodle.org/501/en/LTI_External_tools)) | IMS LTI Assignment and Grade Services: "Use this service for grade sync only", since the tool posts scores and changes no column |
 | Privacy | Accept grades from the tool. Names and email addresses need not be shared, since the tool keeps neither |
@@ -113,7 +114,7 @@ An administrator [adds an LTI key](https://community.instructure.com/en/instruct
 |---|---|
 | Title, description | As instructors are to see the tool; Canvas requires both |
 | Redirect URIs, target link URI | `https://lti.example/launch` |
-| OpenID connect initiation URL, public JWK URL | `https://lti.example/login`, `https://lti.example/jwks` |
+| OpenID connect initiation URL, public JWK URL | `https://lti.example/login`, `https://lti.example/jwks`, which [Canvas fetches](#in-a-private-network) |
 | LTI Advantage services | The one of the scope `https://purl.imsglobal.org/spec/lti-ags/scope/score` |
 | Placements | Assignment Selection with `LtiDeepLinkingRequest`, so that the tool's line item sets the assignment's maximum ([Deep Linking](https://developerdocs.instructure.com/services/canvas/external-tools/lti/file.content_item)) |
 
@@ -126,6 +127,21 @@ Each environment has an issuer and an authorisation endpoint of its own ([LTI La
 | Test | `https://canvas.test.instructure.com` | `https://sso.test.canvaslms.com/api/lti/authorize_redirect` | `https://sso.test.canvaslms.com/api/lti/security/jwks` |
 
 The placement and its line item, the issuers with their URLs, and the token URL are checked against the former pages of Canvas's reference ([content items](https://canvas.instructure.com/doc/api/file.content_item.html), [launches](https://canvas.instructure.com/doc/api/file.lti_launch_overview.html), [configuration](https://canvas.instructure.com/doc/api/file.lti_dev_key_config.html), [endpoints](https://canvas.instructure.com/doc/api/file.oauth_endpoints.html)), which name the pages linked above as their successors.
+
+### In a private network
+
+The learning platform's server itself fetches the tool's key set, to check each choice made in the picker and each request for the access token that sending a score takes. Moodle and Canvas fetch nothing from an address of a private network, so that a teacher's choice ends in an error, of which the tool's log holds nothing. The learning platform's administrator takes the range that holds the tool's address, `10.0.0.0/8`, `172.16.0.0/12`, or `192.168.0.0/16`, out of its list:
+
+| Learning platform | What the teacher reads until then | Its list |
+|---|---|---|
+| Moodle ([source](https://github.com/moodle/moodle/blob/MOODLE_501_STABLE/public/admin/settings/security.php)) | `jwks_helper::fix_jwks_alg(): Argument #1 ($jwks) must be of type array, null given` | "cURL blocked hosts list", at Site administration › Security › HTTP security |
+| Canvas on servers of the institution ([source](https://github.com/instructure/canvas-lms/blob/master/gems/canvas_http/lib/canvas_http.rb)) | `Fetching JWK from public_jwk_url failed` | Set by a file in `config/initializers/`, `CanvasHttp.blocked_ip_ranges -= ["10.0.0.0/8"]`, once Canvas is started again |
+
+The other machines of the range are then open to what users have the learning platform fetch: put those that matter back into the list, each by its address. This prints each time the key set was fetched:
+
+```sh
+installation/installation.sh compose logs lti-tool | grep '"route":"/jwks"'
+```
 
 ## Resource links
 
@@ -147,8 +163,8 @@ provatia-lti-tool link bind --issuer https://platform.example --deployment-id de
 ```
 
 - `--attempt-limit` sets how many attempts a learner may complete. Without it, a link bound before keeps its limit.
-- A delivery of a test with adaptive sections needs the credentials of its CAT engine, so it is created through the [kernel's API](kernel-api/deliveries.md) and then chosen in the picker.
-- A test with an outcome that a person scores, as an essay's, stands in the picker with no choice, since nobody can mark it there. Who marks through the [kernel's API](kernel-api/results.md) creates its delivery there too, which can then be chosen in the picker.
+- A delivery of a test with adaptive sections needs the credentials of its CAT engine, so it is created through the [kernel's API](kernel-api/adaptive-tests.md) and then chosen in the picker.
+- A test with an outcome that a person scores, as an essay's, stands in the picker with no choice, since nobody can mark it there. Who marks through the [kernel's API](kernel-api/scoring.md) creates its delivery there too, which can then be chosen in the picker.
 - The picker's URL holds a secret, valid for an hour, and takes one choice. One posted again, as by a second click, returns the first one's link. "Cancel" returns to the learning platform without a link.
 
 ## Launches
@@ -225,7 +241,7 @@ sequenceDiagram
   end
 ```
 
-- A score is published when a result is created, becomes final, or is revised, for each line item that a launch of the attempt gave with the score scope: `SCORE`, or 0 when it is negative, of the maximum that the version of the test which scored it declares, as `FullyGraded` or, while a mark is awaited, `PendingManual`: again so once a [rescoring](kernel-api/deliveries.md#rescoring-a-delivery) lets a mark go, with the points of the other questions, until another is given. A test without a maximum above 0 has none.
+- A score is published when a result is created, becomes final, or is revised, for each line item that a launch of the attempt gave with the score scope: `SCORE`, or 0 when it is negative, of the maximum that the version of the test which scored it declares, as `FullyGraded` or, while a mark is awaited, `PendingManual`: again so once a rescoring lets a mark go, with the points of the other questions, until another is given. A test without a maximum above 0 has none.
 - Of two instances that read the same events, one moves the position. A score sent by an instance that stopped before deleting it is sent again, 1 s later, since Assignment and Grade Services, section 3.4.9, requires the timestamps of a line item and user to increase, and Moodle compares them in whole seconds.
 - The result of an attempt may be read before the launch that started it has recorded it, or the launch may never do so, as when the tool stops. The launch is stored before the kernel is asked for an attempt, so the read that finds a result of an attempt not recorded asks the kernel for its candidate, and records it as the launch would. A launch cut off is settled an hour after it began, longer than any can run: the tool asks the kernel once for the learner's attempts in the delivery, records those not recorded, and deletes the launch.
 - A test placed twice, or an activity deleted and added again with the same delivery, shows a learner the same attempt. Its score reaches the new column of the gradebook once the learner has launched the new link, within about a minute, and a mark corrected later reaches every column. A column whose learner has not launched its link stays empty.
@@ -290,7 +306,7 @@ A score that the learning platform refuses, or does not take for 7 days, is ente
    ```sh
    installation/installation.sh compose run --rm --no-deps kernel credential issue --tenant "$tenant" \
      --scope results:read --expires-at "$(date -u +%Y-%m-%dT23:59:59Z)" > results.txt
-   curl --fail-with-body "$PROVATIA_KERNEL_PUBLIC_URL/v1/attempts/$attempt/result" \
+   curl --fail-with-body "https://kernel.example.org/v1/attempts/$attempt/result" \
      --header "Authorization: Bearer $(cat results.txt)" | jq .test_outcomes.SCORE
    ```
 
@@ -302,11 +318,11 @@ The kernel erases a candidate, and the tool then deletes the learner's attempts 
 candidate=$(jq --raw-output --arg subject "$subject" 'select(.subject == $subject) | .candidate' lti.jsonl | sort -u)
 installation/installation.sh compose run --rm --no-deps kernel credential issue --tenant "$tenant" \
   --scope attempts:write --even-if-another-starts-attempts --expires-at "$(date -u +%Y-%m-%dT23:59:59Z)" > erasure.txt
-curl --fail-with-body "$PROVATIA_KERNEL_PUBLIC_URL/v1/erasures" --header "Authorization: Bearer $(cat erasure.txt)" \
+curl --fail-with-body "https://kernel.example.org/v1/erasures" --header "Authorization: Bearer $(cat erasure.txt)" \
   --json "{\"candidate\": \"$candidate\"}"
 ```
 
-[Erasing a candidate](kernel-api/attempts.md#erasing-a-candidate) says when the kernel's data is gone. Keep the `candidate` as long as there is a backup from before, which [brings the learner back](operating.md#what-was-ended-since-a-backup).
+The kernel's data is gone once its [event](kernel-api/events.md#event-types) `candidate.removed` says so. Keep the `candidate` as long as there is a backup from before, which [brings the learner back](operating.md#what-was-ended-since-a-backup).
 
 ### A learning platform that leaves
 
@@ -314,7 +330,7 @@ Its owner is given the export, the results with the files that learners uploaded
 
 ```sh
 of_kernel() {
-  curl --fail --silent --show-error --header "Authorization: Bearer $(cat leaving.txt)" "$PROVATIA_KERNEL_PUBLIC_URL$@"
+  curl --fail --silent --show-error --header "Authorization: Bearer $(cat leaving.txt)" "https://kernel.example.org$@"
 }
 mkdir results tests
 for attempt in $(jq --raw-output '.attempt // empty' lti.jsonl); do

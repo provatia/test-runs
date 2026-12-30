@@ -698,7 +698,7 @@ The player SHALL give the attempt controller the text a candidate types once no 
 - **THEN** the drawing is given once after the pause, and once as the line ends
 
 ### Requirement: Nothing given that the candidate did not see
-A drawing interaction SHALL take no line until the canvas shows its image and the drawing the response holds, without either of which the drawing would be recorded. An upload interaction SHALL say, as a status, that a file is being read. A text interaction bound to a number SHALL say beside the field that a text which is no such number is not saved. A text entry SHALL have the keyboard of the device capitalise nothing by itself, as its text may be scored by its case.
+A drawing interaction SHALL take no line until the canvas shows its image and the drawing the response holds, without either of which the drawing would be recorded. An upload interaction SHALL say, as a status, that a file is being read. A text entry SHALL have the keyboard of the device capitalise nothing by itself, as its text may be scored by its case.
 
 #### Scenario: Drawing over a file still to come
 - **WHEN** a candidate returns to a drawing whose file has not arrived from the kernel, and draws
@@ -716,13 +716,24 @@ A drawing interaction SHALL take no line until the canvas shows its image and th
 - **WHEN** an item shows a text entry interaction on a device whose keyboard starts each field with a capital
 - **THEN** its field carries `autocapitalize="off"`
 
+### Requirement: Numbers that a candidate types
+A text interaction bound to a number SHALL give no answer for a text that is no such number, nor for one that may be two: a decimal of the form 1.500 where the language of the content or of the interface marks thousands with a point. It SHALL say beside the field that the text is not saved, and how to write it, until the candidate changes it. The first field of an item for a decimal SHALL say from the start how a number is written.
+
 #### Scenario: Text that is no number
 - **WHEN** a candidate types "3,7" into a text entry bound to a float
-- **THEN** the interaction says that this is not a number and is not saved, and that a decimal takes a point, as in 3.7, until the candidate changes it
+- **THEN** the interaction says that this is not saved, and to write the number as in 1500 or 3.7, until the candidate changes it
 
 #### Scenario: Whole number written with a mark of thousands
 - **WHEN** a candidate types "1.540" into a text entry bound to an integer
-- **THEN** the interaction says that this is not a whole number and is not saved, and to write its digits alone, as in 1500, until the candidate changes it
+- **THEN** the interaction says that this is not saved, and to write a whole number in its digits alone, as in 1500, until the candidate changes it
+
+#### Scenario: Number whose point may mark thousands
+- **WHEN** a candidate types "1.500", and then "3.142", into a text entry bound to a float in an Indonesian question
+- **THEN** the interaction gives no answer, and asks for 1500 or 1.5, and then for 3142 or 3.1420, and takes each of the four
+
+#### Scenario: How a number is written
+- **WHEN** a question holds two text entries bound to floats
+- **THEN** the first says from the start that a number is written as in 1500 or 3.7, within the width of the question at 320 CSS pixels, and describes its field by it
 
 ### Requirement: Drawing that the kernel holds
 Where the response of a drawing interaction names a file without its bytes, as the kernel gives a drawing recorded before, the interaction SHALL ask its host for them, and SHALL say that the drawing is loading until the canvas shows it. A drawing recorded by another page of the attempt SHALL take the place of the lines drawn on this one, except where one of them is still to be recorded, which is the later answer.
@@ -778,11 +789,15 @@ Once the connection was lost and is back, the player SHALL ask again for the ima
 - **THEN** the player shows each of them
 
 ### Requirement: Question that does not load
-Where the code of an interaction, or another part of an item, does not load, the player SHALL say so in the question's place, with a control that asks for it again, and SHALL ask for it again itself once the connection is back. What comes then SHALL take its place in the item, and SHALL leave the rest as it is: what the candidate has typed, what has the focus, and a recording that plays.
+Where the code of an interaction, or another part of an item, does not load, the player SHALL say so in the question's place, with a control that asks for it again, and SHALL ask for it again itself once the connection is back. What comes then SHALL take its place in the item, and SHALL leave the rest as it is: what the candidate has typed, what has the focus, and a recording that plays. Meanwhile the candidate SHALL be able to go on to another question.
 
 #### Scenario: Question whose code does not load
 - **WHEN** the code of an item's interaction does not load, and the candidate tries again once it can
 - **THEN** the player says that part of the question did not load, and then shows the interaction, with the focus on the question
+
+#### Scenario: Question left before its code has loaded
+- **WHEN** the code of a portable custom interaction does not load, and the candidate goes on to the next question
+- **THEN** the player shows the next question
 
 #### Scenario: Part that comes while the candidate is at work
 - **WHEN** a recording of a shared stimulus plays, the control of its volume has not loaded, and the connection returns while the candidate types an answer
@@ -1007,8 +1022,23 @@ The recording interaction SHALL multiply both its counts by the time multiplier 
 - **WHEN** a candidate whose PNP document declares 15 additional minutes reaches that interaction
 - **THEN** the interaction counts down 20 seconds and records for 40
 
+### Requirement: Recording before a time limit
+Before a time limit the kernel tells of, or the delivery's end, a recording SHALL end in time to reach the kernel from the reference device of `specs/player/performance`: 3 seconds before, and as long as that device's upload takes to send it. The interaction SHALL say as it starts, and count down, the seconds it truly takes. With less than a second for it, the interaction SHALL record nothing and say so, until time is granted.
+
+#### Scenario: Time limit while recording
+- **WHEN** a candidate reaches a recording interaction whose `data-response-seconds` is 45, without a preparation, 40 seconds before the end of the time of their question, which takes no late submission
+- **THEN** the interaction says that it records for up to 36 seconds and counts those down, and the kernel records them as the response before the question's time ends
+
+#### Scenario: Long recording before a time limit
+- **WHEN** a candidate reaches a recording interaction whose `data-response-seconds` is 100, without a preparation, 90 seconds before the end of the test's time
+- **THEN** the interaction says that it records for up to 84 seconds, and the recording ends between 6 and 7 seconds before the test's time does
+
+#### Scenario: Time left too short to record
+- **WHEN** a candidate reaches a recording interaction 3 seconds before the end of the test's time, and a client grants them 5 minutes
+- **THEN** the interaction says that no answer was recorded, and starts to record once the time is granted
+
 ### Requirement: Recording cut short
-When the candidate leaves the item or ends the test, a time limit that holds it ends, the microphone is gone, or a client suspends the attempt during the recording, the interaction SHALL stop and give what it recorded. The kernel records it as any response that arrives then (`specs/kernel/candidate-session` "Responses after a time limit"). A candidate who leaves, or whose attempt is suspended, during the preparation SHALL meet it again from its start.
+When the candidate leaves the item or ends the test, the microphone is gone, a client suspends the attempt, or a time limit ends that the kernel does not tell of, as that of a section whose `visible` is false, the interaction SHALL stop the recording and give it. The kernel records it as any response that arrives then (`specs/kernel/candidate-session` "Responses after a time limit"). A candidate who leaves, or whose attempt is suspended, during the preparation SHALL meet it again from its start.
 
 #### Scenario: Item left while recording
 - **WHEN** a candidate moves to the next item 20 seconds into a recording of 45 seconds
@@ -1022,8 +1052,8 @@ When the candidate leaves the item or ends the test, a time limit that holds it 
 - **WHEN** a client ends the attempt 20 seconds into a recording of 45 seconds
 - **THEN** the player tells the candidate and the host that not every answer was saved
 
-#### Scenario: Time limit while recording
-- **WHEN** the time limit of a section that allows late submission ends 20 seconds into a recording of 45 seconds
+#### Scenario: Time limit of a hidden section while recording
+- **WHEN** the time limit of a section whose `visible` is false and that allows late submission ends 20 seconds into a recording of 45 seconds
 - **THEN** the recording ends, and the kernel records the 20 seconds recorded as the response
 
 #### Scenario: Microphone lost while recording

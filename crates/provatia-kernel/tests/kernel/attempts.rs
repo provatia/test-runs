@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use crate::rescoring::{reader, rescore_accepted, revise_item};
 use crate::results::supply;
 use crate::support::documents::{
     ESSAY, ITEM_TYPE, TEST_TYPE, essays, item_package, item_ref, package, processed_item_of, test,
@@ -66,11 +67,11 @@ async fn started(tenant: Tenant, delivery: String, body: &Value) -> CandidateAtt
     }
 }
 
-/// A package of a test of one item, which declares the context variable
-/// `COHORT` and whose response processing sets its outcomes `ENVIRONMENT`
-/// and `GROUP` to the environment identifier and to `COHORT`.
-fn context_package() -> Vec<(String, Vec<u8>)> {
-    let item = processed_item_of(
+/// An item that declares the context variable `COHORT` and whose response
+/// processing sets its outcomes `ENVIRONMENT` and `GROUP` to the environment
+/// identifier and to `COHORT`.
+fn context_item() -> String {
+    processed_item_of(
         "context-reader",
         r#"<qti-context-declaration identifier="COHORT" cardinality="single" base-type="string"/>
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
@@ -84,14 +85,18 @@ fn context_package() -> Vec<(String, Vec<u8>)> {
       <qti-field-value field-identifier="environmentIdentifier"><qti-variable identifier="QTI_CONTEXT"/></qti-field-value>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="GROUP"><qti-variable identifier="COHORT"/></qti-set-outcome-value>"#,
-    );
+    )
+}
+
+/// A package of a test of [`context_item`] alone.
+fn context_package() -> Vec<(String, Vec<u8>)> {
     package(&[
         (
             TEST_TYPE,
             "test.xml".to_owned(),
             test("context", &item_ref("I1", "items/item.xml")),
         ),
-        (ITEM_TYPE, "items/item.xml".to_owned(), item),
+        (ITEM_TYPE, "items/item.xml".to_owned(), context_item()),
     ])
 }
 
@@ -328,8 +333,7 @@ async fn a_second_start_for_the_candidate_returns_the_open_attempt_with_a_new_to
     );
 }
 
-/// A second start returns the open attempt and gives it nothing, a value of
-/// a variable that the test does not declare included.
+/// A second start returns the open attempt and gives it nothing.
 ///
 /// kernel/attempts#Environment identifier
 /// kernel/attempts#Declared context variable
@@ -351,10 +355,7 @@ async fn the_items_of_an_attempt_read_the_environment_and_context_values_it_star
             &json!({
                 "candidate": CANDIDATE,
                 "environment_identifier": "lab-4",
-                "context_values": {
-                    "COHORT": { "base": { "string": "C1" } },
-                    "REGION": { "base": { "string": "EU" } }
-                },
+                "context_values": { "COHORT": { "base": { "string": "C1" } } },
                 "preview": true
             }),
             None,
@@ -386,9 +387,7 @@ async fn the_items_of_an_attempt_read_the_environment_and_context_values_it_star
     );
 }
 
-/// A context value of a variable the test does not declare, of the
-/// built-in `QTI_CONTEXT`, or of the wrong base type is refused, each named,
-/// and no attempt starts.
+/// kernel/attempts#Context values that no declaration takes
 #[tokio::test]
 async fn a_start_with_context_values_its_test_does_not_declare_is_refused_naming_each() {
     let tenant = Tenant::new(&SCOPES).await;
@@ -401,28 +400,63 @@ async fn a_start_with_context_values_its_test_does_not_declare_is_refused_naming
             "REGION": { "base": { "string": "EU" } }
         }
     });
-    let refused = tenant
-        .client
-        .post_json(&format!("/v1/deliveries/{delivery}/attempts"), &body, None)
-        .await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
-    );
-    assert_eq!(
-        refused.json()["errors"]
-            .as_array()
-            .expect("the problem lists the faults")
-            .iter()
-            .map(|error| error["field"].clone())
-            .collect::<Vec<_>>(),
-        [
-            json!("/context_values/COHORT"),
-            json!("/context_values/QTI_CONTEXT"),
-            json!("/context_values/REGION")
-        ]
-    );
+    let is_refused = async || {
+        let refused = tenant
+            .client
+            .post_attempt_with(&delivery, &body, None)
+            .await;
+        assert_eq!(
+            (refused.status, refused.code()),
+            (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
+        );
+        assert_eq!(
+            refused.json()["errors"]
+                .as_array()
+                .expect("the problem lists the faults")
+                .iter()
+                .map(|error| error["field"].clone())
+                .collect::<Vec<_>>(),
+            [
+                json!("/context_values/COHORT"),
+                json!("/context_values/QTI_CONTEXT"),
+                json!("/context_values/REGION")
+            ]
+        );
+    };
+    is_refused().await;
     assert_eq!(attempts(&tenant, &delivery).await, Vec::<Value>::new());
+    tenant.client.start_attempt(&delivery, CANDIDATE).await;
+    is_refused().await;
+}
+
+/// The attempts of two candidates, started before and after the rescoring,
+/// each with a value that the version of the other does not declare.
+///
+/// kernel/attempts#Start repeated after a rescoring
+#[tokio::test]
+async fn a_start_repeated_after_a_rescoring_returns_the_attempt_it_started() {
+    let tenant = Tenant::new(&crate::support::SCOPES).await;
+    let (_, delivery) = tenant.client.deliver(&context_package()).await;
+    let start_of = |candidate: &str, variable: &str| {
+        let value = json!({ "base": { "string": "B2" } });
+        json!({ "candidate": candidate, "context_values": { variable: value } })
+    };
+    let before = start_of(CANDIDATE, "COHORT");
+    let attempt = started(tenant, delivery, &before).await;
+    let reader = reader(&attempt).await;
+    let renamed = context_item().replace("COHORT", "REGION");
+    let (item, version) = revise_item(&attempt, &reader, "items/item.xml", &renamed).await;
+    rescore_accepted(&attempt, &item, version).await;
+    let client = &attempt.tenant.client;
+    let after = start_of("candidate-9b21", "REGION");
+    let (later, _) = client.start_attempt_with(&attempt.delivery, &after).await;
+    for (id, body) in [(&attempt.id, &before), (&later, &after)] {
+        let again = client
+            .post_attempt_with(&attempt.delivery, body, None)
+            .await;
+        assert_eq!(again.status, StatusCode::OK, "{}", again.text());
+        assert_eq!(again.json()["attempt"]["id"], json!(id));
+    }
 }
 
 /// kernel/attempts#Preview of a test by an author

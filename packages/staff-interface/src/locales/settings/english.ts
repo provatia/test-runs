@@ -127,16 +127,20 @@ export const ENGLISH = {
     toImport: (count: number) => `${counted(count, "line")} to enter`,
     import: (count: number) => `Enter ${counted(count, "line")}`,
     notYet: (file: string) => `Nothing of ${file} has been entered yet.`,
-    newLinks: "Give new links",
-    newLinksDescription:
-      "For links that were lost or are too old. Everyone in the file who has not set up their sign-in gets a new one, and the one they have stops working.",
     confirmTitle: "Enter this list of staff?",
     links: (count: number, until: string) =>
       `The links of ${counted(count, "person", "people")} are saved to a file. Each works once, until ${until}.`,
     handOut:
       "Send each person their own link and no other, since whoever has it can sign in as them. The file cannot be had again once you leave this page.",
+    entered: "The list is entered.",
     noLinks:
-      "The list is entered. It gave no new links, since everyone in it was here already.",
+      "The list is entered. Everyone in it has set up their sign-in already.",
+    waiting: (count: number) =>
+      count === 1
+        ? "1 person in the list was given a link before, and has not set up their sign-in yet. If you do not have the link, or it is too old, give a new one: the one before then stops working."
+        : `${shown(count)} people in the list were given a link before, and have not set up their sign-in yet. If you do not have the links, or they are too old, give new ones: those before then stop working.`,
+    newLinks: (count: number): string =>
+      count === 1 ? "Give a new link" : "Give new links",
     linksFile: "invitation-links",
     /** The headings of what the file of links adds to the list. */
     linkColumns: ["Invitation link", "Works until"],
