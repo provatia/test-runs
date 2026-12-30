@@ -1,7 +1,7 @@
 //! Secrets the kernel issues: API credentials and candidate session tokens,
 //! each a secret of its tenant as `provatia_api` writes and stores one, so
-//! that a request is routed to the tenant's database before any tenant
-//! data is read.
+//! that the transaction that looks it up reaches the rows of that tenant
+//! alone.
 
 use crate::id::{TenantId, resource};
 

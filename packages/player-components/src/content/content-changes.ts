@@ -6,7 +6,7 @@ import type { ActiveSupports } from "../accessibility/active-supports.js";
  * The grant of an asset URL of the kernel, the path segment after
  * `/v1/assets/`, which the kernel renews while the rest names the same file.
  */
-export const ASSET_GRANT = /\/v1\/assets\/[^/"\s]+\//g;
+const ASSET_GRANT = /\/v1\/assets\/[^/"\s]+\//g;
 
 /**
  * `text` with the grant of each asset URL of the kernel left out, by which a
@@ -85,8 +85,8 @@ export function loadFilesAgain(root: ParentNode): void {
 }
 
 /**
- * Gives what `root` shows and has still to load the grant of the asset URLs
- * that `content`, newly given, holds.
+ * Gives what `root` shows and has still to load the asset URLs that `content`,
+ * newly given, holds.
  */
 export function renewAssets(root: ParentNode, content: unknown): void {
   withRenewal((renewal) => renewal.renewAssets(root, content));

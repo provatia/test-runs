@@ -20,7 +20,7 @@ use utoipa::ToSchema;
 use super::authentication::Candidate;
 use super::portable::{self, PortableInteraction};
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code};
-use crate::asset_urls::{self, AssetUrls};
+use crate::asset_urls::AssetUrls;
 use crate::attempts::accommodations::read_stored;
 use crate::attempts::plan::PlannedItem;
 use crate::attempts::presentation::{
@@ -28,6 +28,7 @@ use crate::attempts::presentation::{
 };
 use crate::attempts::recorded;
 use crate::attempts::result::ResultStatus;
+use crate::attempts::right_answers::is_right;
 use crate::attempts::session::AttemptSession;
 use crate::attempts::status::AttemptStatus;
 use crate::content::cache::ContentCache;
@@ -107,6 +108,12 @@ struct ReviewedItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, value_type = Option<BTreeMap<String, QtiValue>>)]
     correct_responses: Option<BTreeMap<Identifier, Value>>,
+    /// Where `correct_responses` is given: whether the answer is right, as the
+    /// result's answers say; absent for an item without a correct response,
+    /// for one annulled, and while its `SCORE` is awaited.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    correct: Option<bool>,
     /// Where `correct_responses` is given: the item's outcomes, by outcome
     /// identifier, in the JSON binding of QTI values, without those that
     /// rest on an external score still awaited. The correct responses and
@@ -181,12 +188,8 @@ pub(crate) async fn review(
     let at_end = attempt.session.feedback(&attempt.record.content);
     let pnp_document = read_stored(attempt.record.pnp_document.clone()).await?;
     let mut catalogs = Catalogs::new(pnp_document.as_ref());
-    let test_feedback = presentation::test_feedback(
-        &attempt.record.content,
-        at_end,
-        grant.signed(),
-        &mut catalogs,
-    );
+    let test_feedback =
+        presentation::test_feedback(&attempt.record.content, at_end, &grant, &mut catalogs);
     let reviewed = if policy == ReviewPolicy::None {
         ReviewedItems::default()
     } else {
@@ -282,7 +285,7 @@ impl Reviewed<'_> {
                 transaction,
                 (self.cache, self.candidate.tenant),
                 (self.delivered, delivered),
-                self.grant.signed(),
+                self.grant,
                 &mut catalogs,
             )
             .await?;
@@ -290,7 +293,7 @@ impl Reviewed<'_> {
             let portable_custom_interactions = portable::presented(
                 delivered,
                 &session,
-                self.grant.signed(),
+                self.grant,
                 attempt.interaction_states(index),
             )?;
             reviewed.items.push(self.item(
@@ -326,9 +329,7 @@ impl Reviewed<'_> {
             .flatten()
             .unwrap_or(Feedback::Withheld);
         let mut shown = session.presented(&delivered.content, feedback);
-        let location = &delivered.location;
-        let assets = asset_urls::root_url(self.grant.signed(), location.root);
-        shown.rewrite_asset_references(presentation::asset_url(&assets, &location.path));
+        shown.rewrite_asset_references(self.grant.urls_in(&delivered.location));
         Ok(catalogs.markup(CardDocument::Item, shown))
     }
 
@@ -358,6 +359,9 @@ impl Reviewed<'_> {
             markup,
             stimuli,
             responses: recorded::responses(content.item(), &session),
+            correct: correct_responses
+                .as_ref()
+                .and_then(|_| is_right(content, &session)),
             correct_responses,
             outcomes: unsettled.as_ref().map(|unsettled| {
                 let mut outcomes = recorded::declared_outcomes(content.item(), &session);

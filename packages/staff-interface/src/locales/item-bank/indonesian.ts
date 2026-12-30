@@ -199,7 +199,7 @@ export const INDONESIAN: typeof ENGLISH = {
     },
     materialNamed: (material, title) => `${material}, ${title}`,
     laterVersion: "Ini versi lama. Yang terbaru",
-    putInNewTest: "Masukkan ke tes baru",
+    putInNewTest: () => "Masukkan ke tes baru",
     useInExamination: "Pakai untuk ujian",
     export: "Ekspor",
     testTimeLimit: "Batas waktu tes",
@@ -222,6 +222,8 @@ export const INDONESIAN: typeof ENGLISH = {
     },
     extensionAt: (extension, place, title) =>
       `${extension} ${place}${title === undefined ? "" : ` dalam “${title}”`}`,
+    unreachedEntries: (outcome, entries) =>
+      `Tabel ${outcome} tidak pernah memakai yang ditulis untuk ${entries}, karena baris sebelumnya sudah mengambil semua skor itu. Tabel batas bawah dimulai dari batas tertinggi.`,
     outcomes: "Skor",
     outcome: "Skor",
     minimum: "Terkecil",

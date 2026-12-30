@@ -58,7 +58,7 @@ A question SHALL be able to be of one of these kinds, of which markers SHALL sco
 
 | Kind | States | A candidate |
 |---|---|---|
-| `typed` | Whether a number or a text is typed, and 1 to 20 different accepted answers, a text of up to 200 characters, trimmed and in any case | Types it |
+| `typed` | Whether a number or a text is typed, and 1 to 20 accepted answers, a text of up to 200 characters, in any case | Types it |
 | `essay` | A least and a greatest number of words, each optional | Writes, and sees the number of words |
 | `spoken` | The seconds to prepare, 0 to 600, and to speak, 1 to 600 | Records an answer |
 
@@ -85,6 +85,10 @@ A number that a candidate types SHALL count by its value: with a point or a comm
 - **WHEN** an author creates a typed question that accepts 3000000 and 2.5, and four candidates type `3.000.000`, `3 000 000`, `3,000,000.0`, and `3.000000`
 - **THEN** the first three score the question's points, and the fourth, whose number is 3, scores none
 
+#### Scenario: Zero beside a number with decimals
+- **WHEN** an author creates a typed question that accepts 0 and 2.5, and three candidates type `-0`, `,0`, and `0.01`
+- **THEN** the first two score the question's points, and the third scores none
+
 #### Scenario: Whole number of thousands of millions
 - **WHEN** an author creates a typed question that accepts 3000000000, and a candidate types `3000000000`
 - **THEN** the item takes whole numbers alone, and the candidate scores the question's points
@@ -93,26 +97,35 @@ A number that a candidate types SHALL count by its value: with a point or a comm
 - **WHEN** an author states 3201011508990001 as a right answer that is a number
 - **THEN** the question is refused with 422, naming the answer and saying that it is accepted as a text
 
-### Requirement: Apostrophes that are typed
-A text accepted with an apostrophe SHALL be accepted with the other form of it too, straight or curly, as an accepted answer after those stated, while there are fewer than 20: a word processor writes the one, and a candidate's keyboard types the other. An opening quotation mark, as in `Ka‘bah`, counts as an apostrophe that has both forms to add.
+### Requirement: Texts as a keyboard types them
+A text SHALL be accepted as it is stated; as a keyboard types it, with straight apostrophes and quotation marks, a hyphen for a dash or a minus sign, and three dots for an ellipsis; and as a word processor or a phone sets what is typed, with curly apostrophes and quotation marks: an author writes with the one, and a candidate with another. A question SHALL be read back with the answers stated, but for each that one before it accepts.
 
 #### Scenario: Apostrophe of a word processor
 - **WHEN** an author states `Al-Qur’an` as the one right answer, and a candidate types `Al-Qur'an`
-- **THEN** the answer is right, and the question that the assessment platform returns accepts both
-
-### Requirement: Dashes that are typed
-A text accepted with a dash or a minus sign SHALL be accepted with a hyphen in its place too, added as the other form of an apostrophe is: a word processor writes the one, and a candidate's keyboard types the other.
+- **THEN** the answer is right, and the question is read back with `Al-Qur’an` alone
 
 #### Scenario: Range of years
 - **WHEN** an author states `1945–1949` as the one right answer, and a candidate types `1945-1949`
-- **THEN** the answer is right, and the question that the assessment platform returns accepts both
+- **THEN** the answer is right
 
-### Requirement: Spaces of an accepted text
-The spaces between two words of an accepted text SHALL be kept as one plain space, as the player gives those that a candidate types. The ideographic space of Japanese and Chinese is a character of its own, and SHALL be kept.
+#### Scenario: Title in quotation marks
+- **WHEN** an author states `“Aku”` as the one right answer, and a candidate types `"Aku"`
+- **THEN** the answer is right
+
+#### Scenario: Right answer stated twice
+- **WHEN** an author states the texts "Straße", "STRASSE", and `Al-Qur’an`, and then `Al-Qur'an`, as right answers
+- **THEN** the question is read back with "Straße" and `Al-Qur’an`
+
+### Requirement: Characters that show nothing
+An accepted text SHALL be kept as a reader sees it, which is how a response is compared with it (`specs/qti/item-processing` "Strings compared as a reader sees them"): with one plain space between two words, none around them, and no character that shows nothing. The ideographic space of Japanese and Chinese is a character of its own, and SHALL be kept.
 
 #### Scenario: Accepted text with a no-break space
 - **WHEN** an author creates a typed question that accepts "Olympus Mons" with a no-break space in it, as a page that it was copied from has it, and a candidate types it with a plain one
 - **THEN** the candidate scores the question's points, and the question is read back with the plain one
+
+#### Scenario: Accepted text with a soft hyphen
+- **WHEN** an author creates a typed question that accepts "fotosintesis" with a soft hyphen in it, as a page that it was copied from has it, and a candidate types it without one
+- **THEN** the candidate scores the question's points, and the question is read back without it
 
 ### Requirement: Pairs to match
 A question of the kind `statements` SHALL be able to state that it is shown as pairs to match, with 2 to 20 columns, how many statements each column takes, and more than one right column of a statement.
@@ -148,7 +161,7 @@ A question SHALL be able to mark 1 to 50 places in its text, for one of these ki
 - **THEN** the assessment platform refuses with 422, naming the gap
 
 ### Requirement: Lines that read the same
-The assessment platform SHALL refuse with 422 an option, a statement, a column, a choice of a gap, or a word of a bank that reads the same as one before it in its list, naming its `text`, since no candidate can tell which of the two counts. Two lines read the same that differ in nothing but white space, after Unicode Normalization Form C; one in bold, in another language, or with another picture does not. How often one column or one word may be chosen, its `takes` or its `uses` says.
+The assessment platform SHALL refuse with 422 an option, a statement, a column, a choice of a gap, or a word of a bank that reads the same as one before it in its list, naming its `text`, since no candidate can tell them apart. Two lines read the same that differ in nothing but white space, characters that show nothing, or how an accent is written; one in bold, in another language, or with another picture does not. How often one column or one word may be chosen, its `takes` or its `uses` says.
 
 #### Scenario: Word needed in two gaps
 - **WHEN** an author stores a question whose bank holds the word "are" twice, once for each of two gaps
@@ -161,6 +174,17 @@ The assessment platform SHALL refuse with 422 an option, a statement, a column, 
 #### Scenario: Imported question with the same option twice
 - **WHEN** an author reads as a question an imported choice item of which both options read "Mars", stores it unchanged, and then with "Venus" as the second
 - **THEN** it is returned with both options, the first request is refused with 422, naming `/options/1/text`, and the second stores a version
+
+### Requirement: Lines that say nothing
+The assessment platform SHALL refuse with 422 an option, a statement, a column, a choice of a gap, or a word of a bank that holds neither words nor a formula nor a picture with a description, naming its `text`, and a word to mark that holds none of them, naming the text it stands in, since a candidate who listens would not hear what there is to choose.
+
+#### Scenario: Option that only decorates
+- **WHEN** an author creates a question of which one option is a picture that only decorates, and another a character without a width
+- **THEN** the assessment platform refuses with 422, naming the `text` of both
+
+#### Scenario: Imported option that only decorates
+- **WHEN** an author reads as a question an imported choice item of which one option is a picture with an empty description, stores it unchanged, and then with a description
+- **THEN** it is returned with the picture, the first request is refused with 422, naming the `text` of the option, and the second stores a version
 
 ### Requirement: Sounds before the places in a text
 The text of a question of the kind `words`, or of `gaps` `from_bank`, SHALL hold its sounds and videos before the first place. The assessment platform SHALL refuse another with 422, naming the text.
@@ -273,6 +297,13 @@ A question SHALL be able to state these in the place of the default:
 #### Scenario: Points of each option
 - **WHEN** a question gives its five options 5, 4, 3, 2, and 1 points, and a candidate chooses the third
 - **THEN** the candidate scores 3, and the question's maximum is 5
+
+### Requirement: Right option of those with points
+Where each option has points, the right one SHALL be one that gives the most, as a review shows it as the correct answer; another SHALL be refused with 422, naming `/right`.
+
+#### Scenario: Right option that gives fewer points
+- **WHEN** an author gives the options "Ignore it" and "Report it" 1 and 5 points, and marks the first as right
+- **THEN** the question is refused, and the author is told to mark one that gives the most points
 
 ### Requirement: Wrong options among several
 Where a question of several right options, words, or places, or of pairs with several right columns of one statement, gives points for each, a wrong one chosen SHALL take away what a right one gives, to no less than 0 for the question, so that choosing everything earns nothing by itself, unless the question states that wrong ones take nothing away.
@@ -439,7 +470,7 @@ An option, a statement, or an accepted answer that stays in a change of a questi
 - **THEN** no response that chose the removed option counts as the added one
 
 ### Requirement: Reading a question
-The assessment platform SHALL return a version of an item as a question, to a request with `content:read`, where that question written again would give an equal document, wherever the item was written. One without a title, a language, or what stands for a sound or a video SHALL be returned as a question that lacks it, and one with lines that read the same as it is, so that its author can add the one and mend the other.
+The assessment platform SHALL return a version of an item as a question, to a request with `content:read`, where that question written again would give an equal document, wherever the item was written. One without a title, a language, or what stands for a sound or a video SHALL be returned as a question that lacks it, and one with a title above 200 characters or lines that read the same as it is, so that its author can add the one and mend the other.
 
 #### Scenario: Question read as it was written
 - **WHEN** an author reads a question of each kind and stores each unchanged
@@ -461,11 +492,15 @@ Two documents SHALL count as equal where they differ only in comments, in white 
 - **THEN** the question is returned, and stored again it is scored as before
 
 ### Requirement: What an item need not state
-Two documents SHALL count as equal where one alone states what holds without it: a default, on the body the direction in which the language of the item is written, an entry of a mapping that gives what a value without one gets, a number of matches that nothing can exceed, the greatest score, or the name and the version of the tool that wrote the item.
+Two documents SHALL count as equal where one alone states what holds without it: a default, on the body the direction in which the language of the item is written, an entry of a mapping that gives what a value without one gets, or that is another way to type an accepted text, a number of matches that nothing can exceed, the greatest score, or the name and the version of the tool that wrote the item.
 
 #### Scenario: Item that states what holds without it
 - **WHEN** an author reads as a question an imported choice item that names the tool that wrote it, states `shuffle="false"`, and declares no greatest score
 - **THEN** the question is returned, and stored again it is scored as before
+
+#### Scenario: Imported answer that is typed
+- **WHEN** an author reads as a question an imported item that accepts `Al-Qur’an`, and no other way to type it
+- **THEN** the question is returned with that answer, and stored again it accepts `Al-Qur'an` as well
 
 #### Scenario: Arabic item that states no direction
 - **WHEN** an author reads as a question an imported item whose language is Arabic and whose body states no direction
@@ -510,7 +545,7 @@ In a player that does not run its own, the module of a spoken question SHALL rec
 - **THEN** the module says that the player cannot record a spoken answer, and offers no start
 
 ### Requirement: Items that cannot be changed here
-Where a version of an item cannot be read as a question without loss, the assessment platform SHALL refuse with 409 and the code `question_not_editable`, SHALL name in `errors` each thing that stands in the way, and SHALL change nothing. The item SHALL be previewed, assembled, exported, and given a new version by an import as any other.
+Where a version of an item cannot be read as a question without loss, or has more of something than a question can state, such as options, the assessment platform SHALL refuse with 409 and the code `question_not_editable`, SHALL name in `errors` each thing that stands in the way, and SHALL change nothing. The item SHALL be previewed, assembled, exported, and given a new version by an import as any other.
 
 #### Scenario: Slider item
 - **WHEN** an author reads as a question an imported item with a slider interaction
@@ -519,6 +554,10 @@ Where a version of an item cannot be read as a question without loss, the assess
 #### Scenario: Style sheet of an imported item
 - **WHEN** an author reads as a question an imported choice item that refers to a style sheet of its package
 - **THEN** the assessment platform refuses with 409 and names the style sheet
+
+#### Scenario: More options than a question can state
+- **WHEN** an author reads as a question an imported choice item of 21 options
+- **THEN** the assessment platform refuses with 409, and says that the options are more than 20
 
 #### Scenario: Picture of an imported item without its size
 - **WHEN** an author reads as a question an imported hotspot item whose picture states neither width nor height
@@ -549,6 +588,10 @@ A question the assessment platform refuses, or whose storing fails half-way, SHA
 #### Scenario: Two things missing
 - **WHEN** an author creates a question with a picture without a description and no right option
 - **THEN** the refusal names both, and the item bank is unchanged
+
+#### Scenario: One id in two texts
+- **WHEN** an author creates a question whose text and first option each hold an element with the `id` `moon`
+- **THEN** the refusal names the text of the option, and says that the `id` names something else
 
 #### Scenario: Kernel gone half-way
 - **WHEN** the kernel fails after a question's place was made and before its item was stored, and the client repeats the request with the same `Idempotency-Key`

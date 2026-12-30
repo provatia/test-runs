@@ -6,6 +6,7 @@
 import { expect, type Page } from "@playwright/test";
 import type {
   ContentDescription,
+  ExaminationInFull,
   ImportedPackage,
   ObservationCounts,
   ResultOfOneAttempt,
@@ -110,30 +111,25 @@ const fill =
   (page) =>
     page.getByLabel(label, { exact: true }).first().fill(value);
 
-/** Pastes `text`, copied beside `html`, into the field `label`. */
+/** Pastes `html`, as a document is copied, into the field `label`. */
 const paste =
-  (label: string, text: string, html: string): Step =>
+  (label: string, html: string): Step =>
   (page) =>
     page
       .getByLabel(label, { exact: true })
       .first()
-      .evaluate(
-        (field, copied) => {
-          const clipboardData = new DataTransfer();
-          for (const [type, data] of Object.entries(copied)) {
-            clipboardData.setData(type, data);
-          }
-          field.focus();
-          field.dispatchEvent(
-            new ClipboardEvent("paste", {
-              clipboardData,
-              bubbles: true,
-              cancelable: true,
-            }),
-          );
-        },
-        { "text/plain": text, "text/html": html },
-      );
+      .evaluate((field, copied) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/html", copied);
+        field.focus();
+        field.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }, html);
 
 const select =
   (label: string, option: string): Step =>
@@ -269,6 +265,19 @@ export function screens(
         title,
       ),
     );
+  /** What an invigilator assigned to "Lab 2" of `examination` alone reads. */
+  const toTheStaffOfLab2 = (examination: ExaminationInFull): Answers => ({
+    "GET /v1/me": {
+      ...INVIGILATOR,
+      assignments: [{ examination: examination.id, room: "Lab 2" }],
+    },
+    [`GET /v1/examinations/${examination.id}`]: {
+      ...examination,
+      covers_every_entry: false,
+      rooms: [{ name: "Lab 2", entries: 5, without_attempt: 4 }],
+      without_room: { entries: 0, without_attempt: 0 },
+    },
+  });
   /**
    * The move of who is paused in the open examination, where `then` is done
    * and the test of the other leaves out what `leftOut` says.
@@ -423,7 +432,7 @@ export function screens(
       },
       "examination, open, to an invigilator": {
         at: AT.open,
-        answers: { "GET /v1/me": INVIGILATOR },
+        answers: toTheStaffOfLab2(OPEN),
       },
       "examination, entered alone": { at: AT.practice },
       "examination, a draft": { at: AT.draft },
@@ -445,12 +454,7 @@ export function screens(
       },
       "examination, a draft to the staff of one room": {
         at: AT.draft,
-        answers: {
-          "GET /v1/me": {
-            ...INVIGILATOR,
-            assignments: [{ examination: DRAFT.id, room: "Lab 2" }],
-          },
-        },
+        answers: toTheStaffOfLab2(DRAFT),
       },
       "examination, closed": { at: AT.closed },
       "examination, unread": {
@@ -495,14 +499,15 @@ export function screens(
         answers: {
           [`GET /v1/examinations/${DRAFT.id}`]: {
             ...DRAFT,
-            rooms: OPEN.rooms,
-            room_hours: [
-              {
-                room: "Lab 3",
-                opens_at: "2027-01-12T03:00:00Z",
-                closes_at: "2027-01-12T03:30:00Z",
-              },
-            ],
+            rooms: OPEN.rooms.map((room) =>
+              room.opens_at === undefined
+                ? room
+                : {
+                    ...room,
+                    opens_at: "2027-01-12T03:00:00Z",
+                    closes_at: "2027-01-12T03:30:00Z",
+                  },
+            ),
           },
         },
       },
@@ -522,8 +527,24 @@ export function screens(
     "/examinations/:examination/rooms/:room": {
       room: { at: `${AT.open}/rooms/Lab%203` },
     },
-    "/examinations/:examination/new-room": {
-      "new room": { at: `${AT.open}/new-room` },
+    "/examinations/:examination/room-division": {
+      "candidates divided among rooms": {
+        at: `${AT.draft}/room-division`,
+        answers: {
+          [`GET /v1/examinations/${DRAFT.id}`]: {
+            ...DRAFT,
+            entries: 60,
+            rooms: ["Lab 1", "Lab 2", "Lab 3"].map((name) => ({
+              name,
+              entries: 0,
+              without_attempt: 0,
+            })),
+            without_room: { entries: 60, without_attempt: 60 },
+          } satisfies ExaminationInFull,
+        },
+        // Lab 2 has 15 seats.
+        then: fill(strings.rooms.shareOf("Lab 2"), "15"),
+      },
     },
     "/examinations/:examination/access-codes": {
       "access codes": { at: `${AT.open}/access-codes` },
@@ -533,6 +554,12 @@ export function screens(
       "invigilation, of nobody": {
         at: `${AT.practice}/invigilation`,
         answers: {
+          "GET /v1/me": INVIGILATOR,
+          [`GET /v1${AT.practice}`]: {
+            ...PRACTICE,
+            entries: 0,
+            covers_every_entry: false,
+          },
           [`GET /v1${AT.practice}/observation`]: EMPTY,
           [`GET /v1${AT.practice}/observation/counts`]: {
             waiting: 0,
@@ -541,6 +568,7 @@ export function screens(
             on_break: 0,
             not_started: 0,
             completed: 0,
+            may_start_again: 0,
             absent: 0,
             still_to_come: 0,
             refused: 0,
@@ -1111,32 +1139,31 @@ export function screens(
         then: each(
           paste(
             question.paste.field,
-            [
-              "Science, year 7",
-              "",
-              "1. Which planet is known as the red planet?",
-              "A. Venus",
-              "B. Mars",
-              "C. Jupiter",
-              "Answer: B",
-              "Explanation: The rust in its soil is red.",
-              "2. Which planet is this?",
-              "A. Saturn",
-              "B. Neptune",
-              "Answer: A",
-              "3. Which planet is nearest the Sun?",
-              "A. Mercury",
-              "B. Earth",
-              "4. How would you find out how far it is?",
-              "A. By its light",
-              "B. By a guess",
-              "C. By a book",
-              "Answer: A5 C3",
-            ].join("\n"),
             // The stand-in answers with a picture, whatever these bytes are.
-            `<p>2. Which planet is this?</p><p><img src="data:image/png;base64,AAAA"></p><p>A. Saturn</p>`,
+            `<p>Science, year 7</p>
+            <p>1. Which planet is known as the red planet?</p>
+            <p>A. Venus</p><p>B. Mars</p><p>C. Jupiter</p>
+            <p>Answer: B</p>
+            <p>Explanation: The rust in its soil is red.</p>
+            <p>2. Which planet is this?</p>
+            <p><img src="data:image/png;base64,AAAA"></p>
+            <p>A. Saturn</p><p>B. Neptune</p>
+            <p>Answer: A</p>
+            <p>3. Which planet is nearest the Sun?</p>
+            <p>A. Mercury</p><p>B. Earth</p>
+            <p>4. How would you find out how far it is?</p>
+            <p>A. By its light</p><p>B. By a guess</p><p>C. By a book</p>
+            <p>Answer: A5 C3</p>
+            <p>5. Judge each statement.</p>
+            <table>
+              <tr><td>Statement</td><td>True</td><td>False</td></tr>
+              <tr><td>Mars has two moons.</td><td></td><td></td></tr>
+              <tr><td>Venus has a moon.</td><td></td><td></td></tr>
+              <tr><td>Venus is hotter than Mercury.</td><td></td><td></td></tr>
+            </table>
+            <p>Answer: True, False</p>`,
           ),
-          press(question.paste.save(4)),
+          press(question.paste.save(5)),
         ),
       },
       "questions to paste, about a passage": {

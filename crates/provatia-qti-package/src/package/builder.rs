@@ -437,11 +437,7 @@ impl Package {
     fn referenced(&self) -> BTreeMap<&PackagePath, BTreeSet<&PackagePath>> {
         let mut targets: BTreeMap<&PackagePath, BTreeSet<&PackagePath>> = BTreeMap::new();
         for test in &self.tests {
-            let referenced = test
-                .item_paths
-                .values()
-                .chain(test.linked_item_paths.values())
-                .chain(test.section_paths.values());
+            let referenced = test.item_paths.values().chain(test.section_paths.values());
             let assets = test.assets.iter().map(|asset| &asset.path);
             targets.insert(&test.source.path, referenced.chain(assets).collect());
         }
@@ -449,7 +445,6 @@ impl Package {
             let referenced = section
                 .item_paths
                 .values()
-                .chain(section.linked_item_paths.values())
                 .chain(section.section_paths.values());
             let assets = section.assets.iter().map(|asset| &asset.path);
             targets.insert(&section.source.path, referenced.chain(assets).collect());
@@ -618,7 +613,6 @@ fn kind(resource_type: ResourceType) -> &'static str {
         ResourceType::OutcomeDeclaration => "outcome",
         ResourceType::WebContent => "file",
         ResourceType::LearningApplicationResource
-        | ResourceType::BasicLti
         | ResourceType::ControlFile
         | ResourceType::ResourceMetadata
         | ResourceType::ResourceExtensionMetadata

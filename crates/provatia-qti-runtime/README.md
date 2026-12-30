@@ -1,6 +1,6 @@
 # provatia-qti-runtime
 
-Execution of QTI 3.0.1 item and test sessions as a pure state machine. The kernel runs every attempt through it, and the conformance suite runs its runtime fixtures against it through `tools/provatia-runtime-adapter`.
+Execution of QTI 3.0.1 item and test sessions as a pure state machine. The kernel runs every attempt through it, and `tools/provatia-conformance` runs the runtime fixtures of the conformance suite on it.
 
 ## Use
 
@@ -167,6 +167,6 @@ Outcome processing reads every item. A submission runs it at once, unless `TestC
 
 | What | Where |
 |---|---|
-| The behaviour of QTI, as another implementation would be judged, and that a saved session holds all it needs | The [runtime fixtures](../../conformance/README.md#runtime-fixtures), run by the [runtime adapter](../../tools/provatia-runtime-adapter/README.md), which restores the session from its saved form before every input |
+| The behaviour of QTI, and that a saved session holds all it needs | The [runtime fixtures](../../conformance/README.md#runtime-fixtures), run by [`provatia-conformance`](../../tools/provatia-conformance/README.md), which restores the session from its saved form before every input |
 | Why an input is rejected, presentation, time, saving, and adaptive sections | `tests/qti_runtime/` |
 | The same inputs, times, and seed give the same session, also when it is saved and restored between them | `tests/qti_runtime/determinism.rs` and `replay.rs` |

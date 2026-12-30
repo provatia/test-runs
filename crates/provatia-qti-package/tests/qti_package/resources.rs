@@ -1,6 +1,6 @@
 //! The resources of a package beside its tests, sections, items, and
 //! stimuli: response processing templates, outcome declarations, the files of
-//! an adaptive section, external metadata, and LTI resource links.
+//! an adaptive section, and external metadata.
 
 use provatia_qti::{ResponseProcessing, StandardTemplate};
 use provatia_qti_package::{Limits, Package, ResourceType};
@@ -108,9 +108,10 @@ fn the_response_processing_token_of_the_guide_is_no_resource_type() {
         .collect();
     assert_eq!(
         support::rejections(&support::owned_text_archive(&files), Limits::default()),
-        [
-            "imsmanifest.xml: 5:152: attribute type of resource is \"imsqti_responseprocessing_xmlv3p0\"; expected a resource type of the content package schema"
-        ]
+        [format!(
+            "imsmanifest.xml: 5:152: attribute type of resource is \"imsqti_responseprocessing_xmlv3p0\"; expected {}",
+            ResourceType::EXPECTED
+        )]
     );
 }
 
@@ -295,27 +296,31 @@ fn ims_metadata_whose_root_is_not_lom_is_rejected() {
             Limits::default()
         ),
         [
-            "metadata/item.lom: 1:1: the root element is metadata; expected lom in the namespace http://ltsc.ieee.org/xsd/LOM"
+            "metadata/item.lom: 1:1: the root element is metadata in the namespace urn:example:other; expected lom in the namespace http://ltsc.ieee.org/xsd/LOM"
         ]
     );
 }
 
-/// The test of interpretation INT-038 of the conformance suite.
+/// qti/content-packages#LTI resource link
 #[test]
-fn the_lti_tokens_of_the_guide_are_no_resource_types() {
-    for token in ["imslti_xmlv1p1", "imsltia_xmlv1p0"] {
+fn an_lti_resource_link_is_rejected_naming_the_resource() {
+    for kind in ["imsbasiclti_xmlv1p3", "imslti_xmlv1p1", "imsltia_xmlv1p0"] {
         let resource = format!(
-            r#"<resource identifier="europa" type="{token}" href="links/europa.lti"><file href="links/europa.lti"/></resource>"#
+            r#"<resource identifier="europa" type="{kind}" href="europa.lti"><file href="europa.lti"/></resource>"#
         );
-        let manifest = support::manifest(&resource);
-        assert_eq!(
-            support::rejections(
-                &support::text_archive(&[("imsmanifest.xml", &manifest)]),
-                Limits::default()
+        let archive = support::text_archive(&[
+            ("imsmanifest.xml", &support::manifest(&resource)),
+            ("europa.lti", "<cartridge_basiclti_link/>"),
+        ]);
+        let rejections = support::rejections(&archive, Limits::default());
+        let [rejection] = rejections.as_slice() else {
+            panic!("{rejections:?}");
+        };
+        assert!(
+            rejection.ends_with(
+                "resource europa is an LTI resource link: take it out of the package, with each reference to it"
             ),
-            [format!(
-                "imsmanifest.xml: 5:31: attribute type of resource is \"{token}\"; expected a resource type of the content package schema"
-            )]
+            "{rejection}"
         );
     }
 }

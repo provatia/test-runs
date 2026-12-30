@@ -70,7 +70,6 @@ pub use text::{A, Bdo, HtmlText, PhrasingElement, Q, Rtc, Ruby};
 
 pub(crate) use model::ContentModel;
 pub(crate) use part::{Interaction, Part};
-pub(crate) use vocabulary::{MATHML, SSML};
 pub(crate) use walk::{Walk, prune_field, prune_non_empty, walk_fields, walk_variants};
 
 use crate::element::ElementType;

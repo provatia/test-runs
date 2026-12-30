@@ -27,6 +27,7 @@ pub mod words;
 mod catalogs;
 mod direction;
 mod formulas;
+pub(crate) mod limits;
 mod reading;
 mod scoring;
 mod tree;
@@ -319,13 +320,15 @@ impl Question {
     /// # Errors
     ///
     /// Returns what stands in the way where writing the question again
-    /// would give another item, so that something of it would be lost.
+    /// would give another item, so that something of it would be lost, or
+    /// where the item has more of something than a question states.
     pub fn read(document: &str) -> Result<Self, Vec<Obstacle>> {
         let item = AssessmentItem::read(document).map_err(|error| vec![error.into()])?;
         let held = Element::parse(&item.to_xml()).map_err(|error| vec![error.into()])?;
         let question = Reading::question(&held)?;
+        let exceeded = limits::exceeded(limits::of_question(&question));
         let written = question.document(&item.identifier);
-        tree::unless_lost(question, &held, &written)
+        tree::unless_lost(question, exceeded, &held, &written)
     }
 
     /// The question that `document`, the document of an item, holds, as

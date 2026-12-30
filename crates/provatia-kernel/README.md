@@ -16,8 +16,7 @@ cargo run --package provatia-kernel -- serve
 ```mermaid
 flowchart LR
   request["Request"] --> auth["authentication<br/>credential or token"]
-  auth -- "tenant identifier in the secret" --> directory["tenant directory, on main"]
-  directory --> db[("the tenant's database")]
+  auth -- "rows of the tenant that the secret names" --> db[("database")]
   auth --> handler["handler"]
   handler -- "one transaction" --> db
   handler --> runtime["provatia-qti-runtime"]

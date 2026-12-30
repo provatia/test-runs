@@ -49,6 +49,13 @@ Whatever the review policy, a review SHALL state the status of the attempt's res
 - **WHEN** in that delivery the rules of an item set its `SCORE` to 1 point and the `MARKS` a person gives, and the candidate reviews it before and after 1 mark is given
 - **THEN** the first review gives neither `MARKS` nor `SCORE` and names both as awaited, and the second gives 1 and 2
 
+### Requirement: Right answer in review
+Where a review gives the correct response of an item, the kernel SHALL say whether the answer is right, as the result's answers do (`specs/kernel/results` "Right answers").
+
+#### Scenario: Pair made from its other end
+- **WHEN** the correct pair of an associate item is Antonio and Prospero, and a candidate chooses Prospero first, completes the attempt, and reviews it with its solutions
+- **THEN** the review says that the answer is right
+
 ### Requirement: Items left out of a review
 In a review the kernel SHALL give each item its number, and that of its last question where it stands for several (`specs/kernel/candidate-session` "Number of a question"), and SHALL name by their numbers the questions of each item it leaves out: those whose session control does not allow their review, and of the others those the candidate could have opened and did not. It SHALL say nothing of an item that a pre-condition or a branch rule passed over, nor of one that stands for no question.
 

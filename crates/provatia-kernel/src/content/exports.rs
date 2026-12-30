@@ -298,7 +298,7 @@ struct ExportedItem {
     request_body(content = ExportContent, content_type = "application/json"),
     responses(
         (status = 200, description = "The content package", body = Vec<u8>, content_type = "application/zip"),
-        (status = 422, description = "The body names a version the tenant lacks, an item that refers to a stimulus its root lacks, content whose roots hold different files at one path, content whose files exceed the 128 MiB an import takes, whose package would be longer than those 128 MiB, or whose documents take more memory than an import may: `invalid_request`"),
+        (status = 422, description = "The body names a version the tenant lacks, an item that refers to a stimulus its root lacks, content whose roots hold different files at one path, content whose files exceed the 128 MiB an import takes, whose package would be longer than those 128 MiB, or whose documents take more memory than an import may: `invalid_request`; or a file of its roots is one that no content package may hold: `invalid_content`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:read"])),
@@ -912,24 +912,23 @@ fn write(exported: Files) -> Result<Bytes, ApiError> {
     let length = files.map(|file| file.bytes.len()).sum();
     // The builder holds what the package takes of the manifests.
     drop(exported);
-    builder
-        .build(packages::limits(length))
-        .map_err(|error| unbuilt(&error))
+    builder.build(packages::limits(length)).map_err(unbuilt)
 }
 
 /// The refusal of an export whose package was not built for `error`: its
-/// documents take more memory than an export may, or stored content is no
-/// longer valid.
-fn unbuilt(error: &PackageError) -> ApiError {
-    error
+/// documents take more memory than an export may, or its files break a rule of
+/// a package.
+fn unbuilt(error: PackageError) -> ApiError {
+    let too_large = error
         .rejections()
         .iter()
         .map(|rejection| &rejection.failure)
-        .find(|failure| matches!(failure, PackageFailure::TooMuchMemory { .. }))
-        .map_or_else(
-            || ApiError::unusable_stored("content", &log::chain(error)),
-            too_much_memory,
-        )
+        .find(|failure| matches!(failure, PackageFailure::TooMuchMemory { .. }));
+    if let Some(failure) = too_large {
+        return too_much_memory(failure);
+    }
+    let detail = "no package can hold the files of the export; errors lists each problem by file";
+    packages::file_problems(detail, error)
 }
 
 /// The refusal of an export that would take more memory than one may, as

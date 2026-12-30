@@ -12,7 +12,9 @@ use crate::results::labelled_choice;
 use crate::support::documents::{
     ESSAY, ITEM_TYPE, TEST_TYPE, item, item_ref, package, templated_item, test,
 };
-use crate::support::{CANDIDATE, CandidateAttempt, Checked, TenantClient, float};
+use crate::support::{
+    CANDIDATE, CandidateAttempt, Checked, TenantClient, choice, float, intervene,
+};
 
 /// [`branching`], whose `I2` is worth 5 points for `Mars`.
 fn faulty() -> Vec<(String, Vec<u8>)> {
@@ -260,6 +262,113 @@ async fn an_annulled_item_has_its_points_where_a_version_cannot_score_it() {
     rescore_accepted(&attempt, &item, version).await;
     rescored(&reader, 3).await;
     assert_eq!(read().await, json!([float(1.0), left_out, [item]]));
+}
+
+/// kernel/results#Item whose answer could not be read
+#[tokio::test]
+async fn an_item_whose_answer_could_not_be_read_awaits_its_score_until_it_is_annulled() {
+    let worth_5 = labelled_choice("faulty", 5);
+    let attempt = CandidateAttempt::start_of_package(&package_of(slice::from_ref(&worth_5))).await;
+    let reader = reader(&attempt).await;
+    answer(&attempt, &[Some("Mars")]).await;
+    terminated_with(&attempt, "session = '{}'").await;
+    let read = async || {
+        let result = result(&reader, &attempt).await;
+        let item = &result["items"][0];
+        json!([
+            result["status"],
+            item["stopped_processing"],
+            item["outcomes"]["SCORE"],
+            item["left_out"]
+        ])
+    };
+    let awaited = "pending_external_scoring";
+    assert_eq!(read().await, json!([awaited, "response", float(0.0), null]));
+
+    let corrected = worth_5.replace("normal-maximum=\"5\"", "normal-maximum=\"4\"");
+    let (item, version) = revise_item_of("I1", &attempt, &reader, "1.xml", &corrected).await;
+    let left_out = json!({ "version": version, "reason": "unreadable_answer" });
+    rescore_accepted(&attempt, &item, version).await;
+    rescored(&reader, 1).await;
+    assert_eq!(
+        read().await,
+        json!([awaited, "response", float(0.0), left_out])
+    );
+
+    annulled(&attempt, &reader, &item, 2).await;
+    assert_eq!(read().await, json!(["final", null, float(4.0), null]));
+
+    rescore_accepted(&attempt, &item, version).await;
+    rescored(&reader, 3).await;
+    assert_eq!(read().await, json!(["final", null, float(4.0), left_out]));
+}
+
+/// Terminates `attempt`, the only open one, once `spoilt`, an assignment to a
+/// column of `item_sessions`, has put what no kernel reads in its place.
+async fn terminated_with(attempt: &CandidateAttempt, spoilt: &str) {
+    let spoil = format!("UPDATE item_sessions SET {spoilt}");
+    sqlx::query(sqlx::AssertSqlSafe(spoil))
+        .execute(&attempt.tenant.database())
+        .await
+        .expect("what is stored is spoilt");
+    let terminated = intervene(&attempt.tenant.client, &attempt.id, "termination", None).await;
+    assert_eq!(terminated.status, StatusCode::OK, "{}", terminated.text());
+}
+
+/// kernel/results#Answer read beside states that could not be
+#[tokio::test]
+async fn an_answer_that_was_read_beside_states_that_were_not_is_rescored() {
+    let faulty = labelled_choice("faulty", 5);
+    let attempt = CandidateAttempt::start_of_package(&package_of(slice::from_ref(&faulty))).await;
+    let reader = reader(&attempt).await;
+    answer(&attempt, &[Some("Venus")]).await;
+    terminated_with(&attempt, "interaction_states = '{}'").await;
+    let read = async || {
+        let result = result(&reader, &attempt).await;
+        let item = &result["items"][0];
+        json!([item["outcomes"]["SCORE"], item["left_out"]])
+    };
+    assert_eq!(read().await, json!([float(0.0), null]));
+
+    let corrected = faulty.replace(r#"map-key="Mars""#, r#"map-key="Venus""#);
+    let (item, version) = revise_item_of("I1", &attempt, &reader, "1.xml", &corrected).await;
+    rescore_accepted(&attempt, &item, version).await;
+    rescored(&reader, 1).await;
+    assert_eq!(read().await, json!([float(5.0), null]));
+}
+
+/// kernel/results#Unreadable answer to a version already in place
+#[tokio::test]
+async fn an_annulled_item_has_the_points_of_the_version_its_unreadable_answer_was_given_to() {
+    let worth_5 = labelled_choice("faulty", 5);
+    let first = CandidateAttempt::start_of_package(&package_of(slice::from_ref(&worth_5))).await;
+    let reader = reader(&first).await;
+    let worth_4 = worth_5
+        .replace("normal-maximum=\"5\"", "normal-maximum=\"4\"")
+        .replace("<qti-value>Mars", "<qti-value>Venus");
+    let (item, version) = revise_item_of("I1", &first, &reader, "1.xml", &worth_4).await;
+    rescore_accepted(&first, &item, version).await;
+    rescored(&reader, 1).await;
+    end(&first).await;
+
+    let attempt = first.start_for("later").await;
+    answer(&attempt, &[Some("Mars")]).await;
+    terminated_with(&attempt, "session = '{}'").await;
+    annulled(&first, &reader, &item, 2).await;
+    let result = result(&reader, &attempt).await;
+    let annulled = &result["items"][0];
+    assert_eq!(
+        json!([annulled["outcomes"]["SCORE"], annulled["left_out"]]),
+        json!([float(4.0), null]),
+        "{result}"
+    );
+    let path = format!("/v1/attempts/{}/result/answers", attempt.id);
+    let answers = reader.get(&path).await.json();
+    assert_eq!(
+        answers["answers"][0]["correct_responses"],
+        choice("Venus"),
+        "{answers}"
+    );
 }
 
 /// kernel/results#Whom an annulment reaches

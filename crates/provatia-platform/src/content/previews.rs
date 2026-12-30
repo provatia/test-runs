@@ -35,7 +35,7 @@ use super::endpoints::version;
 use super::placing::NamedItem;
 use super::questions::endpoints as questions;
 use super::questions::passages;
-use super::questions::requests::{self, ChangedQuestion, PreviewedQuestion};
+use super::questions::requests::{self, ChangedQuestion, NewQuestion};
 use super::questions::storing::store_module;
 use super::readings;
 use super::storing;
@@ -311,14 +311,37 @@ async fn delete_delivery(client: &Client, delivery: &Delivery) -> Result<(), Req
 }
 
 /// What a preview takes.
-#[derive(Debug)]
+#[derive(Debug, ToSchema)]
+#[serde(untagged)]
 enum Previewed {
-    /// A test version: the test and the number of its version.
-    TestVersion(id::TestId, u32),
-    /// An item version: the item and the number of its version.
-    ItemVersion(ItemId, u32),
-    /// A question the item bank does not hold.
-    Question(Box<PreviewedQuestion>),
+    /// A test version.
+    TestVersion {
+        /// The test.
+        test: id::TestId,
+        /// The number of its version.
+        #[schema(minimum = 1)]
+        test_version: u32,
+    },
+    /// An item version.
+    ItemVersion {
+        /// The item.
+        item: ItemId,
+        /// The number of its version.
+        #[schema(minimum = 1)]
+        version: u32,
+    },
+    /// A question that is not saved.
+    Question {
+        /// The question, as `POST /questions` takes it.
+        question: Box<NewQuestion>,
+    },
+    /// A change of a question that is not saved.
+    Change {
+        /// The item that holds the question.
+        item: ItemId,
+        /// The change, as `POST /questions/{item}/versions` takes it.
+        change: Box<ChangedQuestion>,
+    },
 }
 
 /// What a preview attempt is of.
@@ -329,25 +352,33 @@ enum Subject {
     /// The item placed in a root, for the test of it created there.
     Item(RootId, PlacedItem),
     /// A question, for the item of it created in the directory of the root,
-    /// or in a root of its own without one, and the test of that item.
+    /// or in a root of its own without one, and the test of that item. The
+    /// member `root_named_by` of the request names the root, if any does.
     Question {
         question: Box<Question>,
         root: Option<RootId>,
+        root_named_by: Option<&'static str>,
         directory: String,
     },
 }
 
 /// A request to start a preview.
-#[derive(Debug)]
+#[derive(Debug, ToSchema)]
 struct StartPreview {
     /// What the preview takes.
+    #[serde(flatten)]
     previewed: Previewed,
-    /// The environment identifier the attempt's items read.
+    /// The environment identifier the attempt's items read, as an attempt of
+    /// the kernel takes it.
+    #[schema(nullable = false, min_length = 1, max_length = 255)]
     environment_identifier: Option<String>,
-    /// Values of context variables the test or its items declare.
+    /// Values of context variables the test or its items declare, by the
+    /// variable's identifier.
+    #[schema(required = false, value_type = BTreeMap<String, provatia_api::QtiValue>)]
     context_values: BTreeMap<String, QtiValue>,
     /// The credentials of each CAT engine the test's adaptive sections
-    /// reference.
+    /// reference, one for each engine.
+    #[schema(required = false, max_items = 16, value_type = Vec<EngineCredentials>)]
     cat_engine_credentials: Vec<CatEngineCredentials>,
 }
 
@@ -358,22 +389,28 @@ impl StartPreview {
         let test_version = members.optional("test_version", version);
         let item = members.optional("item", member::identifier::<ItemId>);
         let item_version = members.optional("version", version);
-        let question = members.optional_object("question", requests::previewed_question);
-        let previewed = match (test, test_version, item, item_version, question) {
-            (Some(test), Some(version), None, None, None) => {
-                Some(Previewed::TestVersion(test, version))
+        let question = members.optional_object("question", requests::new_question);
+        let change = members.optional_object("change", requests::changed_question);
+        let previewed = match (test, test_version, item, item_version, question, change) {
+            (Some(test), Some(test_version), None, None, None, None) => {
+                Some(Previewed::TestVersion { test, test_version })
             }
-            (None, None, Some(item), Some(version), None) => {
-                Some(Previewed::ItemVersion(item, version))
+            (None, None, Some(item), Some(version), None, None) => {
+                Some(Previewed::ItemVersion { item, version })
             }
-            (None, None, None, None, Some(question)) => {
-                Some(Previewed::Question(Box::new(question)))
-            }
+            (None, None, None, None, Some(question), None) => Some(Previewed::Question {
+                question: Box::new(question),
+            }),
+            (None, None, Some(item), None, None, Some(change)) => Some(Previewed::Change {
+                item,
+                change: Box::new(change),
+            }),
             _ if members.has_faults() => None,
             _ => {
                 members.fault(
                     "",
-                    "names one of a test with its test_version, an item with its version, and a question",
+                    "names one of a test with its test_version, an item with its version or a change of it, \
+                     and a question",
                 );
                 None
             }
@@ -442,7 +479,7 @@ impl fmt::Debug for PreviewAccess {
                    and context values given, and for a test with adaptive sections with the credentials of its CAT \
                    engines, which are passed to the kernel and kept nowhere else. Answers with what the player \
                    takes the attempt with.",
-    request_body(content = Object, content_type = "application/json", description = "`test` and `test_version`, or `item` and `version`, or `question`, as `POST /questions` takes it, or with the `item` it is a change of, as `POST /questions/{item}/versions` does; and optionally `environment_identifier`, `context_values`, and `cat_engine_credentials`, as a delivery and an attempt of the kernel take them"),
+    request_body(content = StartPreview, content_type = "application/json"),
     responses(
         (status = 201, description = "The preview, and its attempt's access", body = PreviewAccess),
         (status = 403, description = "the staff session or the platform credential lacks `content:read`, or, to preview a question, `content:write`: `missing_scope`"),
@@ -463,14 +500,16 @@ pub(crate) async fn start(
     let actor = authenticated.actor();
     let client = kernel::authorized(&state, organization, actor, Scope::ContentRead).await?;
     let request = StartPreview::read(members)?;
-    if let Previewed::Question(_) = request.previewed {
+    if let Previewed::Question { .. } | Previewed::Change { .. } = request.previewed {
         authorize(state.pool(), organization, actor, Scope::ContentWrite).await?;
     }
     let subject = prepare(&client, &request.previewed).await?;
     let shown = match &request.previewed {
-        Previewed::TestVersion(test, version) => Some(readings::record_of(test, *version)),
-        Previewed::ItemVersion(item, version) => Some(readings::record_of(item, *version)),
-        Previewed::Question(_) => None,
+        Previewed::TestVersion { test, test_version } => {
+            Some(readings::record_of(test, *test_version))
+        }
+        Previewed::ItemVersion { item, version } => Some(readings::record_of(item, *version)),
+        Previewed::Question { .. } | Previewed::Change { .. } => None,
     };
     let test = match &subject {
         Subject::TestVersion(test, _) => Some(test.clone()),
@@ -554,12 +593,16 @@ pub(crate) async fn end(
 /// the kernel.
 async fn prepare(client: &Client, previewed: &Previewed) -> Result<Subject, ApiError> {
     let (item, version) = match previewed {
-        Previewed::TestVersion(test, version) => {
+        Previewed::TestVersion {
+            test,
+            test_version: version,
+        } => {
             let test = TestId::from(test.to_string());
             return Ok(Subject::TestVersion(test, *version));
         }
-        Previewed::ItemVersion(item, version) => (*item, *version),
-        Previewed::Question(previewed) => return question_to_take(client, previewed).await,
+        Previewed::ItemVersion { item, version } => (*item, *version),
+        Previewed::Question { question } => return question_to_take(client, question).await,
+        Previewed::Change { item, change } => return change_to_take(client, *item, change).await,
     };
     let missing = || {
         ApiError::from(provatia_api::RequestError::Invalid(vec![
@@ -587,40 +630,46 @@ async fn prepare(client: &Client, previewed: &Previewed) -> Result<Subject, ApiE
     Ok(Subject::Item(root.id, placed))
 }
 
-/// What the preview attempt of the question `previewed` is of: a change
-/// stands beside the version it changes, so that its texts name the files
-/// that the version's do, and shows the same passage.
+/// What the preview attempt of the question `asked` is of.
+///
+/// # Errors
+///
+/// Refuses a passage that the item bank lacks, or returns the failure of the
+/// kernel.
+async fn question_to_take(client: &Client, asked: &NewQuestion) -> Result<Subject, ApiError> {
+    let (root, passage) = passages::place(client, asked, "/question").await?;
+    let mut question = Box::new(asked.question.clone());
+    question.common.passage = passage;
+    Ok(Subject::Question {
+        question,
+        root,
+        root_named_by: asked.root.is_some().then_some("/question/root"),
+        directory: String::new(),
+    })
+}
+
+/// What the preview attempt of a change of the question that `item` holds is
+/// of: it stands beside the version it changes, so that its texts name the
+/// files that the version's do, and shows the same passage.
 ///
 /// # Errors
 ///
 /// Refuses a change of what is no question, or returns the failure of the
 /// kernel.
-async fn question_to_take(
+async fn change_to_take(
     client: &Client,
-    previewed: &PreviewedQuestion,
+    item: ItemId,
+    ChangedQuestion { version, question }: &ChangedQuestion,
 ) -> Result<Subject, ApiError> {
-    match previewed {
-        PreviewedQuestion::New(asked) => {
-            let (root, passage) = passages::place(client, asked, "/question").await?;
-            let mut question = Box::new(asked.question.clone());
-            question.common.passage = passage;
-            Ok(Subject::Question {
-                question,
-                root,
-                directory: String::new(),
-            })
-        }
-        PreviewedQuestion::Changed(item, ChangedQuestion { version, question }) => {
-            let (_, place, before) = questions::read(client, *item, Some(*version)).await?;
-            let mut question = Box::new(question.clone());
-            question.common.passage = before.common.passage;
-            Ok(Subject::Question {
-                question,
-                directory: place.directory().to_owned(),
-                root: Some(place.root),
-            })
-        }
-    }
+    let (_, place, before) = questions::read(client, item, Some(*version)).await?;
+    let mut question = Box::new(question.clone());
+    question.common.passage = before.common.passage;
+    Ok(Subject::Question {
+        question,
+        directory: place.directory().to_owned(),
+        root: Some(place.root),
+        root_named_by: None,
+    })
 }
 
 /// Creates in the kernel what `subject` lacks for an attempt, the item of a
@@ -645,9 +694,9 @@ async fn take(
         Subject::Question {
             question,
             root,
+            root_named_by,
             directory,
         } => {
-            let root_named_by = root.is_some().then_some("/question/root");
             let root = match root {
                 Some(root) => root,
                 None => {

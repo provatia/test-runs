@@ -5,17 +5,18 @@ use std::fmt::Debug;
 
 use proptest::strategy::{Strategy, ValueTree};
 use proptest::test_runner::TestRunner;
-use provatia_api::InvalidField;
+use provatia_api::{InvalidField, text::trimmed};
 use provatia_authoring::questions::gaps::{Filled, TypedGap};
 use provatia_authoring::questions::typed::Accepted;
 use provatia_authoring::questions::{Answers, Question};
+use provatia_qti::as_seen;
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::any::{any_passage, any_question};
 use crate::refused::of_kind;
 use crate::scoring::{assert_scores, text};
-use crate::support::{stated_passage, stated_question};
+use crate::support::{identifier, stated_passage, stated_question};
 
 /// The whole questions, or passages, drawn, among them several of each kind,
 /// and as many that are not whole.
@@ -70,6 +71,34 @@ pub(crate) fn any_stated_question() -> impl Strategy<Value = Question> {
 #[tokio::test]
 async fn a_question_is_read_from_the_json_that_states_it() {
     assert_read(any_stated_question(), stated_question).await;
+}
+
+/// A gap may have the name of the response to a typed answer, as the only gap
+/// of an imported item does.
+#[tokio::test]
+async fn one_gap_is_read_as_a_gap_whatever_its_name_and_its_place() {
+    let typed = json!({ "answer": "text", "accepted": ["Mars"] });
+    let choices = json!([{ "id": "A", "text": "Mars" }, { "id": "B", "text": "Venus" }]);
+    let listed = json!({ "choices": choices, "right": "A" });
+    for (filled, gap) in [("typed", typed), ("from_list", listed)] {
+        for (id, points_for, end) in [
+            ("g1", "all", ""),
+            ("RESPONSE", "all", ""),
+            ("RESPONSE", "each", ""),
+            ("RESPONSE", "each", " now"),
+        ] {
+            let mut gap = gap.clone();
+            gap["id"] = json!(id);
+            let stated = json!({
+                "text": format!("<p>It is <span id=\"{id}\"/>{end}</p>"),
+                "filled": filled, "gaps": [gap], "points_for": points_for, "points": 2,
+            });
+            let question = stated_question(&of_kind("gaps", &stated)).await;
+            let question = question.expect("a question");
+            let read = Question::read(&question.document(&identifier("q1")));
+            assert_eq!(read, Ok(question), "{stated}");
+        }
+    }
 }
 
 #[tokio::test]
@@ -138,73 +167,117 @@ async fn an_accepted_text_is_kept_without_the_white_space_around_it() {
     }
 }
 
+/// The question whose one answer is typed and any of `texts`.
+async fn accepting(texts: &[&str]) -> Question {
+    let answer = json!({ "answer": "text", "accepted": texts });
+    let question = stated_question(&of_kind("typed", &answer)).await;
+    question.expect("a question")
+}
+
 /// platform/questions#Accepted text with a no-break space
+/// platform/questions#Accepted text with a soft hyphen
 #[tokio::test]
-async fn an_accepted_text_is_kept_with_one_plain_space_between_its_words() {
-    let texts = json!([
-        "Olympus\u{a0}Mons",
-        "Mons  \u{2009}Olympus Mons",
-        "夏目\u{3000}漱石"
-    ]);
-    let body = of_kind("typed", &json!({ "answer": "text", "accepted": texts }));
-    let question = stated_question(&body).await.expect("a question");
-    let kept = ["Olympus Mons", "Mons Olympus Mons", "夏目\u{3000}漱石"].map(str::to_owned);
+async fn an_accepted_text_is_kept_as_a_reader_sees_it() {
+    let texts = [
+        ("Olympus\u{a0}Mons", "Olympus Mons"),
+        ("Mons  \u{2009}Olympus\tMons", "Mons Olympus Mons"),
+        ("夏目\u{3000}漱石", "夏目\u{3000}漱石"),
+        ("foto\u{ad}sin\u{200b}tesis\u{200e}", "fotosintesis"),
+        ("می\u{200c}خواهم", "می\u{200c}خواهم"),
+    ];
+    let question = accepting(&texts.map(|(copied, _)| copied)).await;
+    let kept = texts.map(|(_, kept)| kept.to_owned());
     assert_eq!(accepted(&question.answers), &Accepted::Text(kept.to_vec()));
-    assert_scores(&question, &kept.map(|typed| (text(&typed), 1.0)));
+    for (copied, kept) in texts {
+        assert_scores(&question, &[(text(kept), 1.0), (text(copied), 1.0)]);
+    }
 }
 
 /// platform/questions#Apostrophe of a word processor
 /// platform/questions#Range of years
+/// platform/questions#Title in quotation marks
 #[tokio::test]
-async fn a_text_is_accepted_as_a_keyboard_types_its_apostrophes_and_dashes() {
-    let stated = async |texts: &[&str]| {
-        let answer = json!({ "answer": "text", "accepted": texts });
-        let question = stated_question(&of_kind("typed", &answer)).await;
-        question.expect("a question")
-    };
-    let cases: [(&[&str], &[&str]); 12] = [
-        (&["Al-Qur’an"], &["Al-Qur’an", "Al-Qur'an"]),
-        (&["Isra' Mi'raj"], &["Isra' Mi'raj", "Isra’ Mi’raj"]),
-        (
-            &["Isra’ Mi'raj"],
-            &["Isra’ Mi'raj", "Isra' Mi'raj", "Isra’ Mi’raj"],
-        ),
-        (&["‘Isya’", "Isya"], &["‘Isya’", "Isya", "'Isya'", "’Isya’"]),
-        (&["Ka‘bah"], &["Ka‘bah", "Ka'bah", "Ka’bah"]),
-        (&["don't", "DON’T"], &["don't", "DON’T"]),
-        (&["Groß's", "GROSS’S"], &["Groß's", "GROSS’S"]),
-        (&["Mars", "mars bar"], &["Mars", "mars bar"]),
-        (&["1945–1949"], &["1945–1949", "1945-1949"]),
-        (&["1945-1949"], &["1945-1949"]),
-        (&["1945—1949", "1945-1949"], &["1945—1949", "1945-1949"]),
-        (
-            &["Qur’an – 1945"],
-            &["Qur’an – 1945", "Qur'an - 1945", "Qur’an - 1945"],
-        ),
+async fn a_text_is_accepted_as_a_keyboard_types_it_and_as_a_word_processor_writes_it() {
+    let cases: [(&str, &[&str], &str); 13] = [
+        ("Al-Qur’an", &["Al-Qur'an", "AL-QUR’AN"], "Al-Quran"),
+        ("Isra' Mi'raj", &["Isra’ Mi’raj"], "Isra Miraj"),
+        ("‘Isya’", &["'Isya'", "’Isya’"], "Isya"),
+        ("'Isya'", &["‘Isya’", "’Isya’"], "Isya"),
+        ("Ka‘bah", &["Ka'bah", "Ka’bah"], "Kabah"),
+        ("Jumʼat", &["Jum'at", "Jum’at"], "Jumat"),
+        ("“Aku”", &["\"Aku\"", "“aku”"], "Aku"),
+        ("(\"'Aku'\")", &["(“‘Aku’”)"], "(“Aku”)"),
+        ("dan…", &["dan..."], "dan"),
+        ("dan...", &["dan…"], "dan.."),
+        ("1945–1949", &["1945-1949"], "1945—1949"),
+        ("Qur’an – 1945", &["Qur'an - 1945", "Qur’an - 1945"], "-"),
+        ("`ls`", &["`LS`"], "'ls'"),
     ];
-    for (texts, both) in cases {
-        let question = stated(texts).await;
-        let Accepted::Text(all) = accepted(&question.answers) else {
-            panic!("a text: {question:?}");
-        };
-        assert_eq!(all, both);
-        // What the platform gives makes no difference when it is sent back.
-        assert_eq!(stated(both).await, question);
-        for typed in both {
+    for (stated, typed, other) in cases {
+        let question = accepting(&[stated]).await;
+        let kept = Accepted::Text(vec![stated.to_owned()]);
+        assert_eq!(accepted(&question.answers), &kept);
+        for typed in [stated].iter().chain(typed) {
             assert_scores(&question, &[(text(typed), 1.0)]);
         }
+        assert_scores(&question, &[(text(other), 0.0)]);
+        let document = question.document(&identifier("q1"));
+        assert_eq!(Question::read(&document), Ok(question));
     }
-    let full: Vec<_> = (1..=20).map(|number| format!("{number}'s")).collect();
-    let full: Vec<_> = full.iter().map(String::as_str).collect();
-    let of_nineteen = stated(&full[..19]).await;
-    let of_twenty = stated(&full).await;
-    let [Accepted::Text(nineteen), Accepted::Text(twenty)] =
-        [&of_nineteen, &of_twenty].map(|question| accepted(&question.answers))
-    else {
-        panic!("texts");
-    };
-    assert_eq!(nineteen[18..], ["19's", "1’s"]);
-    assert_eq!(*twenty, full);
+    let twenty: Vec<_> = (1..=20).map(|number| format!("{number}’s")).collect();
+    let texts: Vec<_> = twenty.iter().map(String::as_str).collect();
+    let question = accepting(&texts).await;
+    assert_eq!(accepted(&question.answers), &Accepted::Text(twenty));
+    assert_scores(&question, &[(text("20's"), 1.0)]);
+}
+
+/// platform/questions#Right answer stated twice
+#[tokio::test]
+async fn an_answer_that_one_before_it_accepts_is_not_kept() {
+    let texts = [
+        "Mars",
+        "Ma\u{ad}rs",
+        " MARS ",
+        "Al-Qur’an",
+        "Al-Qur'an",
+        "Straße",
+        "STRASSE",
+        "Hué",
+        "hue\u{301}",
+        "1945-1949",
+        "1945–1949",
+    ];
+    let question = accepting(&texts).await;
+    let kept = [
+        "Mars",
+        "Al-Qur’an",
+        "Straße",
+        "Hué",
+        "1945-1949",
+        "1945–1949",
+    ];
+    let kept = Accepted::Text(kept.map(str::to_owned).to_vec());
+    assert_eq!(accepted(&question.answers), &kept);
+
+    let numbers = json!({ "answer": "number", "accepted": ["4", "2.50", "4.0", "2.5"] });
+    let question = stated_question(&of_kind("typed", &numbers)).await;
+    let kept = ["4", "2.5"].map(|number| number.parse().expect("a number"));
+    let question = question.expect("a question");
+    assert_eq!(
+        accepted(&question.answers),
+        &Accepted::Number(kept.to_vec())
+    );
+}
+
+/// A name and an answer are read by two libraries, of which neither knows the
+/// other.
+#[test]
+fn what_shows_nothing_in_a_name_shows_nothing_in_an_answer() {
+    for character in (' '..=char::MAX).filter(|character| !character.is_control()) {
+        let written = format!("م{character}");
+        let shows_nothing = [trimmed(&written), &as_seen(&written)].map(|text| text == "م");
+        assert_eq!(shows_nothing[0], shows_nothing[1], "{character:?}");
+    }
 }
 
 /// platform/questions#Second of two videos described first

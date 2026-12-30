@@ -3,9 +3,8 @@
 -- created on them, the engine sessions of attempts, and the queue of calls
 -- to the engines.
 
--- The identifier of the key the credentials of every database are sealed
--- under, which the first kernel given a key records, so that one given
--- another refuses to start. Only the database named main uses it, and only
+-- The identifier of the key the credentials are sealed under, which the first
+-- kernel given a key records, so that one given another refuses to start. Only
 -- the owner of the tables reads and writes it.
 CREATE TABLE sealing_key (
     recorded boolean PRIMARY KEY DEFAULT true CHECK (recorded),

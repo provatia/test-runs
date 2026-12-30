@@ -57,7 +57,7 @@ async fn refusing(kept: Arc<Mutex<Kept>>) -> LocalServer {
     };
     // An item gives the points that the section of a template asks for.
     let score = json!({
-        "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 30.0,
+        "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 25.0,
     });
     let described = async move || {
         Json(answer(
@@ -199,10 +199,9 @@ async fn every_endpoint_that_reads_a_question_or_a_passage_refuses_content_that_
     for operation in &promising(code) {
         let body = match operation.template.as_str() {
             "/v1/previews" => {
-                let mut changed = asked();
-                changed["item"] = json!(none("item"));
-                changed["version"] = json!(1);
-                Some(json!({ "question": changed }))
+                let mut change = asked();
+                change["version"] = json!(1);
+                Some(json!({ "item": none("item"), "change": change }))
             }
             _ => body_of(operation),
         };

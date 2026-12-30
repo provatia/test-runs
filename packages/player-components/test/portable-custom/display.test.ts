@@ -16,7 +16,7 @@ import "../../src/index.ts";
 import { ENGLISH } from "../../src/locales/index.ts";
 import { bodyRoot } from "../placed-item.ts";
 import { turnedOn } from "../supports.ts";
-import { ASSETS_PATH } from "./origins.ts";
+import { ASSETS_PATH, OTHER_ASSET_PATH } from "./origins.ts";
 import {
   frameOf,
   itemMarkup,
@@ -331,7 +331,7 @@ test("a portable custom interaction is set in the font of its item's language, a
 
 /** player/portable-custom-interactions#Stylesheet of the interaction */
 test("a stylesheet a portable custom interaction declares styles its document, and nothing of the item around it", async () => {
-  const path = `${ASSETS_PATH}styles/chart.css`;
+  const path = `${OTHER_ASSET_PATH}styles/chart.css`;
   await commands.serveText(path, "html, p { text-indent: 3px; }");
   onTestFinished(() => commands.withdrawText(path));
   const item = placePortableItem(

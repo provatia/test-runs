@@ -39,7 +39,7 @@ use crate::state::ApiState;
 struct RecordMark {
     /// A value for each outcome to mark, by its identifier: a number of the
     /// outcome's type within its range.
-    #[schema(value_type = Object)]
+    #[schema(value_type = BTreeMap<String, f64>)]
     values: Map<String, Value>,
     /// What the marker notes, of 1 to 2,000 characters, none a control
     /// character but tabs and line breaks. Its candidate may read it with

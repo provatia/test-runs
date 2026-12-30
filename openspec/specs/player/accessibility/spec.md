@@ -52,6 +52,17 @@ The player SHALL make every standard interaction and every control of its own op
 - **WHEN** a candidate reaches by the keyboard a hotspot as large as its picture, of which a stylesheet of the content shows the middle, by `object-fit: cover`, in a box that is wider
 - **THEN** the ring around the hotspot shows past the edges that the picture has in common with its box, and nothing of it lies over the text above
 
+### Requirement: Arrival at a question
+Whenever the player shows another question, or the same one again after a page of its own, it SHALL move the focus to the region of the question, whose first words are the question's number, once the region shows all of the question, since a screen reader says what is there as the focus comes. The name of the region SHALL be the same at every question. Where the candidate has moved the focus elsewhere meanwhile, the player SHALL leave it there.
+
+#### Scenario: Question whose code still loads
+- **WHEN** a screen reader user presses Next, and the next question is the first of the attempt that asks for a file
+- **THEN** the focus moves to the question once its words and the control that chooses a file are there, and the screen reader says its number and then these
+
+#### Scenario: Candidate faster than the code of a question
+- **WHEN** a candidate presses Next, and goes to the list of questions before the words of the next question are there
+- **THEN** the focus stays on the control that opens the list
+
 ### Requirement: Letters of the other alphabets of mathematics
 In content in English or Indonesian, the name of a control, a message, and read-aloud SHALL call a letter of a bold, script, fraktur, or double-struck alphabet of mathematics by its alphabet, as "bold v" or "v tebal", so that the 𝐯 of a vector is told from its length v.
 

@@ -7,7 +7,7 @@ use std::sync::Mutex;
 
 use bytes::Bytes;
 use peak_alloc::PeakAlloc;
-use provatia_qti_package::{Limits, Package, PackageBuilder, PackageError};
+use provatia_qti_package::{Limits, MAX_STYLESHEET_BYTES, Package, PackageBuilder, PackageError};
 
 #[global_allocator]
 static ALLOCATOR: PeakAlloc = PeakAlloc;
@@ -70,6 +70,67 @@ fn the_documents_of_a_package_take_no_more_memory_than_the_limit() {
         let (_, peak) = read(archive, Limits::default());
         let (_, taken) = read_within(archive, peak / 2);
         assert!(taken <= peak / 2, "{name}: {taken} taken of half {peak}");
+    }
+}
+
+/// qti/content-packages#Document longer than the memory
+#[test]
+fn a_document_that_cannot_fit_is_rejected_before_it_is_expanded() {
+    let _counting = COUNTING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let limit = 20_000_000;
+    let blank = " ".repeat(25_000_000);
+    let includes = item(
+        r#"<p><xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="../a.txt" parse="text"/></p>"#,
+    );
+    let beside = |items: String, path: &str| {
+        let file = (path.to_owned(), blank.clone().into_bytes());
+        with_files(&[items], "", "", vec![file])
+    };
+    let resolution = "modules/module_resolution.js";
+    for (file, archive) in [
+        ("items/0.xml", package(&[item(&blank)], "")),
+        ("items/0.xml", beside(includes, "a.txt")),
+        (resolution, beside(graph_item("graph", ""), resolution)),
+        (
+            "imsmanifest.xml",
+            with_files(&[item("<p/>")], "", &lom(&blank), Vec::new()),
+        ),
+    ] {
+        let (package, peak) = read_within(&archive, limit);
+        let error = package.expect_err("the document takes more than the limit");
+        let refusal = format!(
+            "{file}: reading the documents takes more than the limit of 20000000 bytes of memory \
+             for a package; split the package into smaller ones"
+        );
+        let first = error.rejections().first();
+        assert_eq!(first.map(ToString::to_string), Some(refusal));
+        assert!((1..limit).contains(&peak), "{file} took {peak} bytes");
+    }
+}
+
+/// qti/content-packages#Stylesheet one byte too long
+#[test]
+fn a_stylesheet_past_its_limit_is_rejected_before_it_is_expanded() {
+    let _counting = COUNTING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let limit = usize::try_from(MAX_STYLESHEET_BYTES).expect("the limit fits");
+    // The byte that takes the most to read, and names nothing.
+    for (length, is_read) in [(limit, true), (limit + 1, false), (90_000_000, false)] {
+        let css = ("a.css".to_owned(), vec![0xff; length]);
+        let archive = with_files(&[item("<p/>")], "", "", vec![css]);
+        let (package, peak) = read(&archive, Limits::default());
+        assert_eq!(
+            package.err().map(|error| error.to_string()),
+            (!is_read).then(|| {
+                "a.css: the stylesheet is larger than 2097152 bytes; put the fonts and the \
+                 pictures it holds into files of their own"
+                    .to_owned()
+            })
+        );
+        assert!((1..30_000_000).contains(&peak), "{length} took {peak}");
     }
 }
 

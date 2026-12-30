@@ -133,6 +133,41 @@ pub async fn load(
     .await
 }
 
+/// The entry token `secret`, or `None` when it is none or has expired, which
+/// holds the attempt its browser takes from then on if it is admitted.
+pub(crate) async fn load_holding(
+    transaction: &mut PgConnection,
+    secret: &str,
+) -> Result<Option<EntryToken>, sqlx::Error> {
+    sqlx::query_as(
+        "UPDATE entry_tokens SET holds_attempt = standing = 'admitted'
+         WHERE secret_digest = $1 AND expires_at > now()
+         RETURNING entry_id, standing",
+    )
+    .bind(secret_digest(secret))
+    .fetch_optional(transaction)
+    .await
+}
+
+/// Ends as replaced each entry token of `entry` that has not ended, but the
+/// one that holds its open attempt if `holder_stays`.
+pub(crate) async fn replace(
+    transaction: &mut PgConnection,
+    entry: EntryId,
+    holder_stays: bool,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE entry_tokens SET standing = 'replaced'
+         WHERE entry_id = $1 AND standing IN ('waiting', 'admitted', 'reading')
+           AND NOT ($2 AND holds_attempt)",
+    )
+    .bind(entry)
+    .bind(holder_stays)
+    .execute(transaction)
+    .await?;
+    Ok(())
+}
+
 /// Gives the entry token of each of `entries` with the standing `from`, if
 /// any, the standing `to`.
 pub(crate) async fn update_standing(

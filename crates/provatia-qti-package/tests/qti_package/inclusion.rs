@@ -80,6 +80,21 @@ fn a_text_inclusion_is_replaced_by_the_text_of_its_file() {
     );
 }
 
+/// qti/content-packages#Fragment that states no language
+#[test]
+fn a_fragment_without_a_language_takes_that_of_where_it_stands() {
+    let around = |included: &str| format!(r#"    <div xml:lang="fr">{included}</div>"#);
+    let fragment =
+        r#"<p xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">Mars a deux lunes</p>"#;
+    let including = around(r#"<xi:include href="moons.xml"/>"#);
+    let package = support::read(&[
+        ("imsmanifest.xml", &manifest(&[], &["moons.xml"])),
+        ("item.xml", &support::item("rtest01", "", &including, "")),
+        ("moons.xml", fragment),
+    ]);
+    assert_eq!(package.item("item.xml"), Some(item(&around(fragment))));
+}
+
 /// qti/content-packages#Files that begin with a byte order mark
 #[test]
 fn a_byte_order_mark_is_no_part_of_a_document_or_of_a_text_it_includes() {
@@ -93,6 +108,25 @@ fn a_byte_order_mark_is_no_part_of_a_document_or_of_a_text_it_includes() {
     assert_eq!(
         package.item("item.xml"),
         Some(item("    <p>Ada Lovelace</p>"))
+    );
+}
+
+/// qti/content-packages#Document that declares another encoding
+#[test]
+fn a_document_that_declares_another_encoding_is_rejected() {
+    let item = support::item("rtest01", "", "    <p>Café</p>", "");
+    let archive = support::text_archive(&[
+        ("imsmanifest.xml", &manifest(&[], &[])),
+        (
+            "item.xml",
+            &format!(r#"<?xml version="1.0" encoding="ISO-8859-1"?>{item}"#),
+        ),
+    ]);
+    assert_eq!(
+        support::rejections(&archive, Limits::default()),
+        [
+            "item.xml: 1:1: the document declares the encoding ISO-8859-1; save it as UTF-8, and declare that or none"
+        ]
     );
 }
 

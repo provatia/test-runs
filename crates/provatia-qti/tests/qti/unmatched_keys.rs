@@ -39,18 +39,21 @@ fn each(element: &str, identifiers: [&str; 3], attributes: &str, content: &str) 
         .concat()
 }
 
-/// Each of `keys` as `variable: values beside options at line:column`.
+/// Each of `keys` as `variable: values beside options at line:column`, with
+/// how many values an answer holds at most where they are more.
 fn written(keys: &[UnmatchedKey]) -> Vec<String> {
     keys.iter()
         .map(|key| {
             let values: Vec<&str> = key.values.iter().map(String::as_str).collect();
             let options: Vec<&str> = key.options.iter().map(Identifier::as_str).collect();
             let position = key.location.position().expect("the document was read");
+            let most = key.most.map(|most| format!(", {most} at most"));
             format!(
-                "{}: {} beside {} at {position}",
+                "{}: {} beside {} at {position}{}",
                 key.variable,
                 values.join(", "),
-                options.join(", ")
+                options.join(", "),
+                most.unwrap_or_default()
             )
         })
         .collect()
@@ -167,7 +170,7 @@ fn a_correct_response_that_an_interaction_does_not_offer_is_reported_and_scores_
 /// qti/content-inspection#Three correct options of which two may be chosen
 /// qti/content-inspection#Three correct options, each worth a point
 #[test]
-fn a_key_of_more_answers_than_a_candidate_can_give_is_reported_where_all_of_it_is_asked_for() {
+fn a_key_of_more_answers_than_a_candidate_can_give_is_reported() {
     const IMAGE: &str = r#"<img src="orbits.svg" alt="Orbits" width="400" height="200"/>"#;
     const ABC: [&str; 3] = ["A", "B", "C"];
     const XYZ: [&str; 3] = ["X", "Y", "Z"];
@@ -267,7 +270,28 @@ fn a_key_of_more_answers_than_a_candidate_can_give_is_reported_where_all_of_it_i
     let entries = ABC.map(|key| format!(r#"<qti-map-entry map-key="{key}" mapped-value="1"/>"#));
     let mapped = correct("A, B, C") + "<qti-mapping>" + &entries.concat() + "</qti-mapping>";
     let mapped = chosen(2, &mapped, "map_response");
-    assert_eq!(mapped, (vec![], false), "a point for each");
+    assert_eq!(mapped, (vec![(0, Some(2))], false), "a point for each");
+}
+
+/// qti/content-inspection#Gap match that states no maximum
+#[test]
+fn a_key_of_several_pairs_is_reported_where_no_maximum_is_stated() {
+    let item = AssessmentItem::read(&format!(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair">{}</qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body><qti-gap-match-interaction response-identifier="RESPONSE">{}</qti-gap-match-interaction></qti-item-body>
+  <qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-processing>
+</qti-assessment-item>"#,
+        correct("A X, B Y"),
+        r#"<qti-gap-text identifier="A" match-max="1">a</qti-gap-text><qti-gap-text identifier="B" match-max="1">b</qti-gap-text><p><qti-gap identifier="X"/> <qti-gap identifier="Y"/></p>"#
+    ))
+    .expect("the item reads");
+    let [key] = &item.unmatched_keys()[..] else {
+        panic!("the key is reported");
+    };
+    assert_eq!((key.values.len(), key.most), (0, Some(1)));
+    assert!(!item.scores_nobody());
 }
 
 /// Interactions whose options keep to a match group or a `match-max`: in the
@@ -424,6 +448,7 @@ fn a_correct_response_that_template_processing_sets_is_not_reported() {
 
 /// qti/content-inspection#Entry that takes points away
 /// qti/content-inspection#One entry of several beside the options
+/// qti/content-inspection#Upper bound of 0
 #[test]
 fn a_mapping_scores_nobody_when_nothing_a_candidate_can_give_is_worth_points() {
     let entries = |attributes: &str, entries: &[(&str, &str)]| {
@@ -437,61 +462,100 @@ fn a_mapping_scores_nobody_when_nothing_a_candidate_can_give_is_worth_points() {
         format!("<qti-mapping{attributes}>{entries}</qti-mapping>")
     };
     let reported = "RESPONSE: E beside A, B at 2:3";
-    // The key, what is reported of it, and whether it scores nobody.
+    // The key, what is reported of it, and whether it scores nobody, where any
+    // number of options may be chosen and where one is.
     let cases = [
         (
             entries("", &[("A", "1"), ("B", "1"), ("E", "-1")]),
             None,
-            false,
+            [false, false],
         ),
         (
             entries("", &[("A", "1"), ("E", "1")]),
             Some(reported),
-            false,
+            [false, false],
         ),
-        (entries("", &[("E", "1")]), Some(reported), true),
+        (entries("", &[("E", "1")]), Some(reported), [true, true]),
         (
             entries(r#" default-value="0.5""#, &[("E", "1")]),
             Some(reported),
-            false,
+            [false, false],
         ),
+        // Bounds hold for the whole of several values.
         (
             entries(r#" lower-bound="1""#, &[("E", "1")]),
             Some(reported),
-            false,
+            [false, true],
         ),
-        (entries("", &[("A", "0"), ("B", "-1")]), None, true),
         (
-            correct("A, E") + &entries("", &[("A", "1"), ("E", "1"), ("F", "1")]),
-            Some("RESPONSE: E, F beside A, B at 2:3"),
-            false,
+            entries(r#" upper-bound="0""#, &[("A", "1")]),
+            None,
+            [true, false],
+        ),
+        (entries("", &[("A", "0"), ("B", "-1")]), None, [true, true]),
+        // One of two options that are both mapped is not worth the default.
+        (
+            entries(r#" default-value="1""#, &[("A", "0"), ("B", "-1")]),
+            None,
+            [false, true],
         ),
     ];
+    let any_number = TWO_CHOICES.replacen(' ', r#" max-choices="0" "#, 1);
+    let bodies = [("multiple", &any_number[..]), ("single", TWO_CHOICES)];
     for (key, expected, scores_nobody) in cases {
-        let declared = r#"cardinality="multiple" base-type="identifier""#;
-        let item = item(declared, &key, TWO_CHOICES, "map_response");
         let expected: Vec<&str> = expected.into_iter().collect();
-        assert_eq!(written(&item.unmatched_keys()), expected, "{key}");
-        assert_eq!(item.scores_nobody(), scores_nobody, "{key}");
+        for ((cardinality, body), scores_nobody) in bodies.into_iter().zip(scores_nobody) {
+            let declared = format!(r#"cardinality="{cardinality}" base-type="identifier""#);
+            let item = item(&declared, &key, body, "map_response");
+            assert_eq!(written(&item.unmatched_keys()), expected, "{key}");
+            assert_eq!(item.scores_nobody(), scores_nobody, "{cardinality} {key}");
+        }
     }
-    let typed = item(
-        r#"cardinality="single" base-type="string""#,
-        &entries("", &[("York", "1")]),
-        r#"<p><qti-text-entry-interaction response-identifier="RESPONSE"/></p>"#,
-        "map_response",
+
+    let key = correct("A, E") + &entries("", &[("A", "1"), ("E", "1"), ("F", "1")]);
+    let declared = r#"cardinality="multiple" base-type="identifier""#;
+    let item = item(declared, &key, TWO_CHOICES, "map_response");
+    assert_eq!(
+        written(&item.unmatched_keys()),
+        ["RESPONSE: E, F beside A, B at 2:3, 1 at most"]
     );
-    assert_eq!(written(&typed.unmatched_keys()), Vec::<String>::new());
-    assert!(!typed.scores_nobody());
+    assert!(!item.scores_nobody());
 }
 
-/// A fault told of a sound item would send its author to look for nothing. The
-/// one example of 1EdTech that is told of has a graphic gap match interaction,
-/// whose pairs run from an image to a hotspot, and a key that runs from the
-/// hotspot `C1` to the image `squirrel`.
+/// qti/content-inspection#Right answer that shows nothing
 #[test]
-fn of_the_examples_and_the_items_here_only_a_key_the_wrong_way_round_is_reported() {
-    const SQUIRRELS: &str =
-        "conformance/sources/qti-examples/qtiv3-examples/packaging/items/media_coords.xml";
+fn a_typed_answer_scores_nobody_when_its_key_shows_nothing() {
+    let entry = |key: &str| {
+        format!(r#"<qti-mapping><qti-map-entry map-key="{key}" mapped-value="1"/></qti-mapping>"#)
+    };
+    // The template, the key, and whether it scores nobody.
+    let cases = [
+        ("match_correct", correct(" York\n"), false),
+        ("match_correct", correct(" \n&#x200B;"), true),
+        ("match_correct", correct(""), true),
+        ("map_response", entry("York"), false),
+        ("map_response", entry(" &#xAD;"), true),
+    ];
+    for (template, key, scores_nobody) in cases {
+        let typed = item(
+            r#"cardinality="single" base-type="string""#,
+            &key,
+            r#"<p><qti-text-entry-interaction response-identifier="RESPONSE"/></p>"#,
+            template,
+        );
+        assert_eq!(written(&typed.unmatched_keys()), Vec::<String>::new());
+        assert_eq!(typed.scores_nobody(), scores_nobody, "{template} {key:?}");
+    }
+}
+
+/// A fault told of a sound item would send its author to look for nothing. Of
+/// the examples of 1EdTech, nine have a gap match interaction that states no
+/// `max-associations`, which is then 1, and a correct response of two or three
+/// pairs. In one of them, the key runs from the hotspot `C1` to the image
+/// `squirrel`, where a pair runs from an image to a hotspot.
+#[test]
+fn of_the_examples_and_the_items_here_only_keys_that_nobody_can_give_are_reported() {
+    const EXAMPLES: &str = "conformance/sources/qti-examples/qtiv3-examples/";
     let mut reported = Vec::new();
     for directory in [
         "conformance/sources/qti-examples",
@@ -510,11 +574,17 @@ fn of_the_examples_and_the_items_here_only_a_key_the_wrong_way_round_is_reported
             }
         }
     }
-    assert_eq!(
-        reported,
-        [
-            format!("{SQUIRRELS}: RESPONSE: C1 squirrel beside squirrel, C1 at 5:3"),
-            format!("{SQUIRRELS}: scores nobody"),
-        ]
-    );
+    let expected = [
+        "items/shared-vocabulary/Items/Item_QTI3_Gap_Match_01/gap-match-qti3.xml: RESPONSE:  beside W, Sp, Su, A, G1, G2 at 3:3, 1 at most",
+        "items/shared-vocabulary/Items/Item_QTI3_Gap_Match_02/gap-match-qti3.xml: RESPONSE1:  beside W, Sp, Su, A, G1, G2 at 3:3, 1 at most",
+        "items/shared-vocabulary/Items/Item_QTI3_Gap_Match_03/gap-match-qti3.xml: RESPONSE1:  beside W, Sp, Su, A, G1, G2 at 3:3, 1 at most",
+        "packaging/BBQsTest/id-f8e13982226c/jumble-gapMatch.xml: RESPONSE4:  beside F, C, S, H, G1, G2, G3 at 18:5, 1 at most",
+        "packaging/items/gap_match.xml: RESPONSE:  beside W, Sp, Su, A, G1, G2 at 5:2, 1 at most",
+        "packaging/items/graphic_gap_match.xml: RESPONSE:  beside CBG, EBG, EDI, GLA, MAN, MCH, A, B, C at 5:2, 1 at most",
+        "packaging/items/graphic_gap_match_text.xml: RESPONSE:  beside CBG, EBG, EDI, GLA, MAN, MCH, A, B, C at 5:3, 1 at most",
+        "packaging/items/media_coords.xml: RESPONSE: C1 squirrel beside squirrel, C1 at 5:3, 1 at most",
+        "packaging/items/media_coords.xml: scores nobody",
+        "packaging/items/multi-input.xml: RESPONSE4:  beside F, C, S, H, G1, G2, G3 at 23:5, 1 at most",
+    ];
+    assert_eq!(reported, expected.map(|fault| format!("{EXAMPLES}{fault}")));
 }

@@ -6,15 +6,15 @@
 use std::collections::BTreeMap;
 
 use provatia_api::QtiValue;
-use provatia_qti::Identifier;
 use provatia_qti::binding::to_json;
+use provatia_qti::{AssetKind, Identifier};
 use provatia_qti_runtime::ItemSession;
 use serde::Serialize;
 use serde_json::Value;
 use utoipa::ToSchema;
 
 use crate::api::problem::ApiError;
-use crate::asset_urls;
+use crate::attempts::presentation::AssetGrant;
 use crate::content::cached_test::CachedItem;
 use crate::content::modules::{StoredLocation, StoredLocations};
 
@@ -75,9 +75,8 @@ pub(crate) struct ModuleUrl {
 }
 
 /// The portable custom interactions of `item`, in document order, with the
-/// values `session` holds, the module URLs of the grant `signed_grant`, and
-/// `states`, the state each last reported by the identifier of its
-/// response.
+/// values `session` holds, the module URLs of `grant`, and `states`, the state
+/// each last reported by the identifier of its response.
 ///
 /// # Errors
 ///
@@ -86,15 +85,14 @@ pub(crate) struct ModuleUrl {
 pub(super) fn presented(
     item: &CachedItem,
     session: &ItemSession,
-    signed_grant: &str,
+    grant: &AssetGrant,
     states: Option<&BTreeMap<Identifier, String>>,
 ) -> Result<Vec<PortableInteraction>, ApiError> {
     let content = &item.content;
     let interactions = content.item().portable_custom_interactions();
-    let assets = asset_urls::root_url(signed_grant, item.location.root);
     let url = |location: &Option<StoredLocation>| {
         location.as_ref().map(|location| ModuleUrl {
-            url: asset_urls::url(&assets, &location.path),
+            url: grant.url((item.location.root, &location.path), AssetKind::Module),
             wait_seconds: location.wait_seconds,
         })
     };

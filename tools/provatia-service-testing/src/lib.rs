@@ -35,7 +35,7 @@ pub use owned_rows::{refuse_limited_deletions, rows_by_table};
 pub use port::free_address;
 pub use process::{output, output_with_input, output_within, stops_while_it_starts};
 pub use removal::remove_on_drop;
-pub use schema::validate_against_schema;
+pub use schema::{validate_against_schema, validate_all_against_schema};
 pub use stand_in::StandIn;
 pub use statement_log::{LoggedStatement, StatementLog};
 pub use test_database::{

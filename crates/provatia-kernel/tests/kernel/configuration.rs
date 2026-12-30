@@ -2,7 +2,6 @@
 
 use std::process::Output;
 
-use provatia_kernel::configuration::DatabaseName;
 use provatia_service_testing::output;
 
 use crate::support::{Installation, kernel_binary_command};
@@ -52,12 +51,11 @@ fn an_invalid_value_exits_naming_the_variable() {
 
 /// services/operations#Command given the database URLs alone
 #[tokio::test]
-async fn the_commands_on_the_databases_run_without_an_object_store() {
-    // Each command of the installation runs with its database URL variables
-    // alone: the migration that creates it, then a tenant and a credential
-    // command.
+async fn the_commands_on_the_database_run_without_an_object_store() {
+    // Each command of the installation runs with the database's URL alone:
+    // the migration that creates it, then a tenant and a credential command.
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     installation.issue_credential(&tenant, &["content:read"]);
     let listed = installation.run(&["credential", "list", "--tenant", &tenant]);
     assert_eq!(listed.lines().count(), 1, "{listed}");
@@ -69,7 +67,7 @@ async fn the_commands_on_the_databases_run_without_an_object_store() {
 #[tokio::test]
 async fn a_command_exits_with_2_when_it_refuses_and_with_1_when_the_database_does_not_answer() {
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let unknown = "ten_00000000000000000000000000";
     let credential = "crd_00000000000000000000000000";
     for refused in [

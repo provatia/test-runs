@@ -185,6 +185,26 @@ export function NotRun({
   );
 }
 
+/** What the tables of `outcomes` hold that no score reaches, if anything. */
+export function UnreachedEntries({
+  outcomes,
+}: Pick<ContentDescription, "outcomes">): ReactNode {
+  const { itemBank: words } = itemBankStrings.useStrings();
+  const tables = outcomes.flatMap(
+    ({ identifier, unreached_entries: entries = [] }) =>
+      entries.length === 0 ? [] : [{ identifier, entries }],
+  );
+  return tables.length === 0 ? null : (
+    <Notice>
+      {tables.map(({ identifier, entries }) => (
+        <p key={identifier}>
+          {words.unreachedEntries(identifier, entries.join(", "))}
+        </p>
+      ))}
+    </Notice>
+  );
+}
+
 /** The scores of the version, if it has any. */
 export function Scores({
   outcomes,

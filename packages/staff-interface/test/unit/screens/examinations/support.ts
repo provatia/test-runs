@@ -2,6 +2,7 @@
 import type {
   Entry,
   ExaminationInFull,
+  ExaminationRoom,
   ListedExamination,
   Me,
   ObservationCounts,
@@ -51,11 +52,13 @@ export const DRAFT: ExaminationInFull = {
   state: "draft",
   created_at: "2026-12-01T08:00:00Z",
   entries: 0,
+  covers_every_entry: true,
   entries_not_taken: 0,
   codes_used: false,
   entries_waiting: 0,
   replacements: [],
   rooms: [],
+  without_room: { entries: 0, without_attempt: 0 },
 };
 
 /** The test `id` titled `title`, which declares no score of its own. */
@@ -89,10 +92,23 @@ export const EMPTY_ROOM: ObservationCounts = {
   still_to_come: 0,
   refused: 0,
   completed: 0,
+  may_start_again: 0,
   withdrawn: 0,
   examination_suspended: false,
   timed_units: [],
 };
+
+/**
+ * The room `name` of an examination, with `entries` that have not begun, and
+ * the `hours` of its own if given.
+ */
+export function roomWith(
+  name: string,
+  entries: number,
+  hours: Pick<ExaminationRoom, "opens_at" | "closes_at"> = {},
+): ExaminationRoom {
+  return { name, ...hours, entries, without_attempt: entries };
+}
 
 /** A coordinator, of an organisation that holds no photos. */
 export const COORDINATOR = {

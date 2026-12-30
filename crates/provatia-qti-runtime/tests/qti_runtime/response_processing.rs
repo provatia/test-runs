@@ -185,53 +185,6 @@ fn a_run_of_processing_that_spends_its_work_sets_nothing() {
     );
 }
 
-/// The white space around a key is a part of it, and the player gives none
-/// around a typed answer.
-///
-/// The test of interpretation INT-121 of the conformance suite.
-#[test]
-fn a_key_with_white_space_around_it_is_not_the_text_without_it() {
-    let item = support::item_from(
-        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="capital" title="Capital" time-dependent="false">
-             <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string">
-               <qti-correct-response><qti-value>
-Paris
-</qti-value></qti-correct-response>
-               <qti-mapping default-value="0"><qti-map-entry map-key=" Paris " mapped-value="1"/></qti-mapping>
-             </qti-response-declaration>
-             <qti-outcome-declaration identifier="CORRECT" cardinality="single" base-type="boolean"/>
-             <qti-outcome-declaration identifier="MAPPED" cardinality="single" base-type="float"/>
-             <qti-outcome-declaration identifier="COMPARED" cardinality="single" base-type="boolean"/>
-             <qti-item-body><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body>
-             <qti-response-processing>
-               <qti-set-outcome-value identifier="CORRECT"><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match></qti-set-outcome-value>
-               <qti-set-outcome-value identifier="MAPPED"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>
-               <qti-set-outcome-value identifier="COMPARED"><qti-string-match case-sensitive="false"><qti-variable identifier="RESPONSE"/><qti-base-value base-type="string"> Paris </qti-base-value></qti-string-match></qti-set-outcome-value>
-             </qti-response-processing>
-           </qti-assessment-item>"#,
-    );
-    for (typed, right) in [("Paris", false), (" Paris ", true)] {
-        let mut session = ItemSession::new(&item, 1);
-        session.begin(&item, at(0)).expect("the attempt begins");
-        let typed = VariableValue::Single(Single::String(typed.to_owned()));
-        session
-            .respond(
-                &item,
-                BTreeMap::from([(Identifier::from_static("RESPONSE"), typed)]),
-            )
-            .expect("the string is recorded");
-        session.submit(&item, at(2_000)).expect("the attempt ends");
-        let boolean = Some(VariableValue::Single(Single::Boolean(right)));
-        let points = Some(VariableValue::Single(Single::Float(f64::from(u8::from(
-            right,
-        )))));
-        assert_eq!(
-            ["CORRECT", "MAPPED", "COMPARED"].map(|outcome| variable(&session, outcome)),
-            [boolean.clone(), points, boolean]
-        );
-    }
-}
-
 /// An item with a string response, the outcomes `SHORT`, whether it is of at
 /// most 100 characters, `LETTERS`, whether it matches the pattern `letters`,
 /// and `TRIES`, the submissions of an adaptive item, and the attribute

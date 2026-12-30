@@ -14,7 +14,7 @@ use crate::fixtures::{Fixture, FixtureId};
 pub enum Verdict {
     /// The implementation did what the fixture expects.
     Passed,
-    /// The adapter does not run the fixture, for the reason given.
+    /// The runtime does not run the fixture, for the reason given.
     Pending(String),
     /// The implementation departed from the fixture, as described.
     Failed(String),

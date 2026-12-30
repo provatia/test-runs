@@ -12,6 +12,7 @@ use provatia_qti::{AssessmentItem, Identifier};
 use super::{PackagedItem, PackagedStimulus};
 use crate::manifest::Manifest;
 use crate::path::PackagePath;
+use crate::rejection::{PackageFailure, Rejections};
 
 /// The bytes that the parts of a document of one kind take while it is read,
 /// as a tree and as a model.
@@ -78,6 +79,15 @@ pub(super) struct Memory {
 /// passed, and `None` from then on.
 pub(super) type Counted = Result<(), Option<u64>>;
 
+/// Whether `counted`, the memory of the document at `path`, stays within the
+/// limit, rejecting the document when that is first passed.
+pub(super) fn is_within(counted: Counted, path: &str, rejections: &mut Rejections) -> bool {
+    if let Err(Some(limit_bytes)) = counted {
+        rejections.push(Some(path), PackageFailure::TooMuchMemory { limit_bytes });
+    }
+    counted.is_ok()
+}
+
 impl Memory {
     pub(super) const fn new(limit: u64) -> Self {
         Self {
@@ -87,6 +97,23 @@ impl Memory {
             largest_dropped: 0,
             passed: false,
         }
+    }
+
+    /// Counts the reading of a document of `bytes` that are yet to be expanded,
+    /// each at the least it takes, before [`Self::read`] counts its text.
+    pub(super) fn begin(&mut self, bytes: u64) -> Counted {
+        self.reading = 0;
+        self.expand(bytes)
+    }
+
+    /// Counts `bytes` that are yet to be expanded for the document being read,
+    /// as [`Self::begin`] does.
+    pub(super) fn expand(&mut self, bytes: u64) -> Counted {
+        let reading = self.reading;
+        self.reading = reading.saturating_add(bytes.saturating_mul(TEXT_BYTE));
+        let counted = self.count(0);
+        self.reading = reading;
+        counted
     }
 
     /// Counts the reading of the document `text`, whose parts take `weights`.

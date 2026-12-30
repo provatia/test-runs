@@ -128,8 +128,7 @@ impl AssessmentTest {
     ///
     /// # Errors
     ///
-    /// Returns the diagnostics of a document that is not well-formed XML or
-    /// violates the QTI 3.0.1 XSD.
+    /// Rejects a document with the violations [`DocumentError`] describes.
     pub fn read(text: &str) -> Result<Self, DocumentError> {
         Self::read_tree_with_sections(&xml::parse(text)?, |_, _| None)
     }
@@ -178,7 +177,7 @@ impl AssessmentTest {
     ///
     /// # Errors
     ///
-    /// Returns the diagnostics of a tree that violates the QTI 3.0.1 XSD.
+    /// Rejects a tree with the violations [`DocumentError`] describes.
     pub fn read_tree_with_sections<'s>(
         root: &Element,
         sections: impl Fn(Option<&str>, &str) -> Option<(&'s str, &'s AssessmentSection)>,
@@ -234,7 +233,7 @@ impl AssessmentTest {
     ///
     /// # Errors
     ///
-    /// Returns the diagnostics of a tree that violates the QTI 3.0.1 XSD.
+    /// Rejects a tree with the violations [`DocumentError`] describes.
     pub fn read_tree_with_documents<'s>(
         root: &Element,
         sections: impl Fn(Option<&str>, &str) -> Option<(&'s str, &'s AssessmentSection)>,

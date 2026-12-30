@@ -78,12 +78,13 @@ impl Mapping {
 
     /// The index of the first entry whose key matches `single`.
     fn entry(&self, single: &Single) -> Option<usize> {
+        let exact = single.match_key();
         let folded = match single {
             Single::String(text) => Some(case_folded(text)),
             _ => None,
         };
         self.entries.iter().position(|(key, _)| match key {
-            Key::Exact(key) => key.matches(single),
+            Key::Exact(key) => exact.is_some() && key.match_key() == exact,
             Key::Folded(key) => folded.as_ref() == Some(key),
         })
     }

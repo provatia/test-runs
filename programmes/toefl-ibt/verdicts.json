@@ -11,38 +11,39 @@
     "verdict": "met",
     "runs": ["skd-cpns/browser: photo beside the waiting entry"]
   },
-  "free-movement-within-a-part": {
+  "device-check-before-start": {
     "verdict": "met",
-    "runs": ["scores.json"]
+    "runs": ["browser: device check"]
   },
+  "free-movement-within-a-part": { "verdict": "met", "runs": ["scores.json"] },
   "identity-check-before-start": {
     "verdict": "met",
     "runs": ["skd-cpns/browser: refused at the check"]
+  },
+  "identity-confirmed-before-start": {
+    "verdict": "met",
+    "runs": ["browser: details before start"]
   },
   "kinds-of-question": {
     "verdict": "met",
     "runs": ["scores.json", "browser: kinds of question"]
   },
-  "marker-scored-response": {
+  "level-from-score": {
     "verdict": "met",
-    "runs": ["scores.json"]
+    "runs": ["scores.json", "one-answer.json", "browser: all scores read"]
   },
-  "no-return-to-ended-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  },
+  "marker-scored-response": { "verdict": "met", "runs": ["scores.json"] },
+  "no-return-to-ended-part": { "verdict": "met", "runs": ["time-limit.json"] },
   "no-return-to-previous-question": {
     "verdict": "met",
     "runs": ["question-time-limit.json"]
   },
-  "overall-from-part-scores": {
+  "no-scores-without-an-answer": {
     "verdict": "met",
-    "runs": ["scores.json"]
+    "runs": ["no-answer.json", "one-answer.json"]
   },
-  "part-score": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "overall-from-part-scores": { "verdict": "met", "runs": ["scores.json"] },
+  "part-score": { "verdict": "met", "runs": ["scores.json"] },
   "part-scores-shown-to-candidate": {
     "verdict": "met",
     "runs": ["browser: section scores at end", "browser: all scores read"]
@@ -51,46 +52,39 @@
     "verdict": "met",
     "runs": ["recording.json", "browser: recording plays once"]
   },
-  "remaining-time-shown": {
-    "verdict": "met",
-    "runs": ["browser: time left"]
-  },
+  "remaining-time-shown": { "verdict": "met", "runs": ["browser: time left"] },
   "report-downloaded-by-candidate": {
     "verdict": "met",
     "runs": ["browser: report downloaded"]
   },
   "scaled-score-from-a-table": {
     "verdict": "met",
-    "runs": ["scores.json"]
+    "runs": ["scores.json", "one-answer.json"]
   },
-  "score-shown-at-end": {
-    "verdict": "met",
-    "runs": ["browser: score at end"]
-  },
+  "score-shown-at-end": { "verdict": "met", "runs": ["browser: score at end"] },
   "spoken-response-recorded": {
     "verdict": "met",
     "runs": ["browser: spoken answer recorded"]
   },
-  "time-limit-of-a-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  },
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] },
   "time-limit-per-question": {
     "verdict": "met",
     "runs": ["question-time-limit.json"]
+  },
+  "timer-hidden-by-candidate": {
+    "verdict": "met",
+    "runs": ["browser: time hidden and shown"]
   },
   "two-stage-adaptive": {
     "verdict": "met",
     "runs": ["routing-lower.json", "scores.json"]
   },
-  "volume-control": {
+  "unscored-items": {
     "verdict": "met",
-    "runs": ["browser: volume"]
+    "runs": ["routing-lower.json", "scores.json"]
   },
-  "word-count-shown": {
-    "verdict": "met",
-    "runs": ["browser: word count"]
-  },
+  "volume-control": { "verdict": "met", "runs": ["browser: volume"] },
+  "word-count-shown": { "verdict": "met", "runs": ["browser: word count"] },
   "writing-box-keeps-text-in": {
     "verdict": "met",
     "runs": ["browser: writing box keeps text in"]

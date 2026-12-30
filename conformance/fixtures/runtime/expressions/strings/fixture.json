@@ -41,8 +41,7 @@
         "type": "respond",
         "responses": {
           "UK": { "base": { "string": "LONDON" } },
-          "FRANCE": { "base": { "string": "paris" } },
-          "MOON": { "base": { "string": "Mars\tPhobos" } }
+          "FRANCE": { "base": { "string": "paris" } }
         }
       }
     },
@@ -61,7 +60,8 @@
             "SUBSTRING_ANY_CASE": { "base": { "boolean": true } },
             "SUBSTRING_SAME_CASE": { "base": { "boolean": false } },
             "BASE_VALUE_WITH_TAB": { "base": { "boolean": true } },
-            "VALUE_WITH_TAB": { "base": { "boolean": false } }
+            "VALUE_WITH_TAB": { "base": { "boolean": false } },
+            "VALUE_WITH_SPACE": { "base": { "boolean": true } }
           }
         }
       }

@@ -79,15 +79,23 @@ fn otherwise(rule: &str) -> String {
 const SCORE: &str =
     r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>"#;
 
-/// What the worst and the best answer give, by each range, to the item that
-/// has `declarations`, `body`, and `processing`.
-fn scores(declarations: &str, body: &str, processing: &str) -> Vec<[f64; 2]> {
+/// The item that has `declarations`, `body`, and `processing`.
+fn item(declarations: &str, body: &str, processing: &str) -> AssessmentItem {
     let document = format!(
         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">{declarations}<qti-item-body>{body}</qti-item-body>{processing}</qti-assessment-item>"#
     );
-    let item = AssessmentItem::read(&document).unwrap_or_else(|error| panic!("{error}"));
+    AssessmentItem::read(&document).unwrap_or_else(|error| panic!("{error}"))
+}
+
+/// What the worst and the best answer to `item` give, by each range.
+fn ranges(item: &AssessmentItem) -> Vec<[f64; 2]> {
     let scores = item.answer_scores().into_iter();
     scores.map(|of| [of.minimum, of.maximum]).collect()
+}
+
+/// The ranges of the item that has `declarations`, `body`, and `processing`.
+fn scores(declarations: &str, body: &str, processing: &str) -> Vec<[f64; 2]> {
+    ranges(&item(declarations, body, processing))
 }
 
 /// qti/content-inspection#Points of each option
@@ -131,6 +139,37 @@ fn a_mapping_gives_what_each_option_that_a_candidate_can_choose_gives() {
             );
         }
     }
+}
+
+/// qti/content-inspection#Lower bound beside one value
+/// qti/content-inspection#Lower bound of a container that holds one value
+#[test]
+fn the_bounds_of_a_mapping_hold_for_what_a_whole_container_gives() {
+    let bounds = r#"default-value="-1" lower-bound="0" upper-bound="0.5""#;
+    // The cardinality, how many of the options may be chosen, and what one
+    // gives.
+    for (cardinality, most, expected) in [
+        ("single", 1, [-1.0, 1.0]),
+        ("multiple", 1, [0.0, 0.5]),
+        ("multiple", 0, [-1.0, 1.0]),
+    ] {
+        let mapped = mapped(cardinality, &[("A", "1"), ("B", "-1")], "-1");
+        let declarations = mapped.replace(r#"default-value="-1""#, bounds) + SCORE;
+        let body = choice("RESPONSE", most, &["A", "B"]);
+        assert_eq!(
+            scores(&declarations, &body, &template("map_response")),
+            [expected],
+            "{cardinality}, of which {most} may be chosen"
+        );
+    }
+
+    // The default is out of the reach of a container of one option, too.
+    let each_right = mapped("multiple", &[("A", "1"), ("B", "1")], "-1") + SCORE;
+    let body = choice("RESPONSE", 1, &["A", "B"]);
+    assert_eq!(
+        scores(&each_right, &body, &template("map_response")),
+        [[1.0, 1.0]]
+    );
 }
 
 /// qti/content-inspection#Cost that rules set
@@ -289,10 +328,67 @@ fn rules_that_do_not_show_what_every_answer_gives_are_not_known() {
     let shown = r#"<qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>"#;
     let shown = SCORE.to_owned() + shown;
     assert_eq!(read(&shown, &(right + &feedback)), [[0.0, 5.0]]);
+}
 
-    // One value is all that the bounds of its mapping hold for.
-    let bounded = of_one(&mapping(r#" lower-bound="2" upper-bound="4""#)) + SCORE;
-    assert_eq!(scores(&bounded, &body, &rules(&set(map))), [[2.0, 4.0]]);
+/// qti/content-inspection#Right answer worth the greatest score
+/// qti/content-inspection#Right answer worth nothing
+/// qti/content-inspection#Wrong answer that keeps a point
+#[test]
+fn the_template_of_common_cartridge_gives_the_right_answer_the_greatest_score() {
+    let outcome = |identifier: &str, base_type: &str, default: &str| {
+        let default = match default {
+            "" => String::new(),
+            of => format!("<qti-default-value><qti-value>{of}</qti-value></qti-default-value>"),
+        };
+        format!(
+            r#"<qti-outcome-declaration identifier="{identifier}" cardinality="single" base-type="{base_type}">{default}</qti-outcome-declaration>"#
+        )
+    };
+    let set_by_template = |outcome: &str| {
+        format!(
+            r#"<qti-template-processing><qti-set-default-value identifier="{outcome}"><qti-base-value base-type="float">5</qti-base-value></qti-set-default-value></qti-template-processing>"#
+        )
+    };
+    let (sets_most, sets_start) = (set_by_template("MAXSCORE"), set_by_template("SCORE"));
+    // The defaults of MAXSCORE and of SCORE, template processing, what an
+    // answer gives, and whether that scores nobody.
+    let cases = [
+        ("5", "", "", Some([0.0, 5.0]), false),
+        ("5", "1", "", Some([1.0, 5.0]), false),
+        ("", "", "", Some([0.0, 0.0]), true),
+        ("0", "", "", Some([0.0, 0.0]), true),
+        ("", "1", "", Some([0.0, 1.0]), false),
+        ("0", "-1", "", Some([-1.0, 0.0]), true),
+        ("", "", &sets_most, None, false),
+        ("", "", &sets_start, None, false),
+    ];
+    let item_of = |most: &str, start: &str, processing: &str, options: &[&str]| {
+        item(
+            &[
+                &mapped("single", &[("B", "1")], "0"),
+                &outcome("SCORE", "float", start),
+                &outcome("MAXSCORE", "float", most),
+                &outcome("FEEDBACKBASIC", "identifier", ""),
+                processing,
+            ]
+            .concat(),
+            &choice("RESPONSE", 1, options),
+            &template("CC2_match_basic"),
+        )
+    };
+    for (most, start, processing, expected, scores_nobody) in cases {
+        let item = item_of(most, start, processing, &["A", "B"]);
+        let expected: Vec<_> = expected.into_iter().collect();
+        let case = format!("{most:?}, from {start:?}: {processing}");
+        assert_eq!(ranges(&item), expected, "{case}");
+        assert_eq!(item.scores_nobody(), scores_nobody, "{case}");
+    }
+
+    // The right answer, `B`, is no option: a wrong one keeps what SCORE holds.
+    for (start, scores_nobody) in [("0", true), ("1", false)] {
+        let keyless = item_of("5", start, "", &["A", "C"]);
+        assert_eq!(keyless.scores_nobody(), scores_nobody, "from {start}");
+    }
 }
 
 /// qti/content-inspection#Answer that a person scores

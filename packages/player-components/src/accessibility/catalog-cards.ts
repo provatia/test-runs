@@ -302,7 +302,7 @@ function filesOf(
   status.lang = language;
   status.dir = "auto";
   const control = guarded(button, " ", status);
-  // Renewed here with the grant of the item's asset URLs.
+  // Renewed here with the item's asset URLs.
   control.dataset["download"] = url;
   button.addEventListener("click", () => {
     status.textContent = "";

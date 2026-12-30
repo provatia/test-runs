@@ -54,11 +54,6 @@ async fn a_request_is_logged_with_who_made_it_and_the_code_of_its_refusal() {
         assert_eq!(answer.status(), status, "{}", answer.text());
     }
 
-    let records: Vec<Value> = served
-        .log()
-        .iter()
-        .filter_map(|line| serde_json::from_str(line).ok())
-        .collect();
     for (route, actor, code) in [
         (
             "/v1/staff-members",
@@ -72,10 +67,7 @@ async fn a_request_is_logged_with_who_made_it_and_the_code_of_its_refusal() {
         ),
         ("/v1/entry", entries[0].0.to_string().into(), Value::Null),
     ] {
-        let record = records
-            .iter()
-            .find(|record| record["route"] == route)
-            .unwrap_or_else(|| panic!("the request of {route} is logged"));
+        let record = served.logged(|record| record["route"] == route).await;
         assert_eq!((&record["actor"], &record["code"]), (&actor, &code));
     }
 }

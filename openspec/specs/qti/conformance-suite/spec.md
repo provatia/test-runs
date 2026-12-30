@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines what a complete implementation of QTI 3.0.1 does, as public fixtures any QTI implementation or player can be run against.
+Defines what a complete implementation of QTI 3.0.1 does, as fixtures from public documents, which Provatia's runtime, player, and package reader are run against.
 
 ## Requirements
 
@@ -21,12 +21,16 @@ Every fixture SHALL be derived from publicly available 1EdTech documents and SHA
 - **WHEN** a fixture quotes the QTI 3 Conformance Certification Guide with a word that the guide does not say, or with one word alone, which nobody could look up
 - **THEN** the suite's check fails, naming the fixture, the document, and the quotation
 
-### Requirement: Implementation-neutral fixtures
-A fixture SHALL consist only of data and SHALL depend on no Provatia code. A runtime fixture holds QTI documents; a script of inputs with their timestamps, seed, and context; and the expected variables, state, and visible feedback after each step. A rendering fixture holds QTI documents, the actions a candidate performs, and the responses to be recorded.
+### Requirement: Fixtures as data
+A fixture SHALL consist only of data and SHALL depend on no Provatia code. No object of a fixture, or of the schema of its format, SHALL hold a member twice, of which a JSON reader keeps one. A runtime fixture holds QTI documents; a script of inputs with their timestamps, seed, and context; and the expected variables, state, and visible feedback after each step. A rendering fixture holds QTI documents, the actions a candidate performs, and the responses to be recorded.
 
-#### Scenario: Another implementation runs the suite
-- **WHEN** an implementer writes an adapter that feeds the inputs of the fixture for a single-selection choice item (`Q-2`) to their implementation and reports its state in the documented format, and declines the fixture of a templated item
-- **THEN** the suite's runner, unmodified, reports the choice fixture as passed or failed and the templated one as pending
+#### Scenario: Fixture run from its data
+- **WHEN** the runner runs the fixture of a single-selection choice item (`Q-2`), whose steps begin, respond, submit, and respond again
+- **THEN** it opens a session from the item, the time, and the seed that the fixture states, and applies the four inputs in order, each at its timestamp
+
+#### Scenario: Member written twice
+- **WHEN** a step of a fixture holds the member `expect` twice, or a definition of a schema the member `dependentRequired`
+- **THEN** the suite's check fails and names the file
 
 ### Requirement: Documents that a reader can tell apart
 Two fixtures of the suite SHALL give no two items, tests, or stimuli that differ one identifier, so that an implementation can hold the whole suite at once; a package is read by itself. In a runtime fixture, each interaction that may hold a prompt SHALL have one, and each hotspot a label.
@@ -40,18 +44,18 @@ Two fixtures of the suite SHALL give no two items, tests, or stimuli that differ
 - **THEN** the suite's check fails, naming the fixture and the hotspot
 
 ### Requirement: Random choices in fixtures
-Where an outcome depends on a random choice, a runtime fixture SHALL state the property every valid choice has (a permutation, one in another order than the content declares, a subset of a given size, a value in a range), and SHALL let later steps refer to the choice the implementation reports.
+Where an outcome depends on a random choice, a runtime fixture SHALL state the property every valid choice has (a permutation, one in another order than the content declares, a subset of a given size, a value in a range), and SHALL let later steps refer to the choice the runtime reports.
 
 #### Scenario: Reported order used by a later step
-- **WHEN** a fixture records the order an implementation reports for a shuffled choice interaction of choices `A`, `B`, and `C`, and a later step responds with the first choice of that recorded order
-- **THEN** the response sent is the first choice the implementation presented, whichever it is
+- **WHEN** a fixture records the order the runtime reports for a shuffled choice interaction of choices `A`, `B`, and `C`, and a later step responds with the first choice of that recorded order
+- **THEN** the response sent is the first choice the runtime presented, whichever it is
 
 #### Scenario: Shuffled choices
-- **WHEN** a fixture for a shuffled choice interaction of the choices `A`, `B`, `C`, and `D`, with `D` fixed last, is run against an implementation that reports the order `C A B D` and one that reports `B C A D`
-- **THEN** the fixture passes for both
+- **WHEN** a fixture for a shuffled choice interaction of the choices `A`, `B`, `C`, and `D`, with `D` fixed last, is run twice, and the runtime reports the order `C A B D` once and `B C A D` once
+- **THEN** the fixture passes both times
 
 #### Scenario: Choices left unshuffled
-- **WHEN** a fixture for a shuffled interaction of ten choices asks for another order than the declared one, and the implementation reports the choices as declared
+- **WHEN** a fixture for a shuffled interaction of ten choices asks for another order than the declared one, and the runtime reports the choices as declared
 - **THEN** the fixture fails
 
 ### Requirement: Rendering fixtures
@@ -104,25 +108,21 @@ A fixture SHALL list the features of the QTI 3 Conformance Certification Guide w
 - **THEN** the fixture of `A-11` fails, and the report counts the failure for `A-11`, Elevated Accessibility
 
 ### Requirement: Verdict on each fixture
-The suite's runner SHALL report each runtime fixture as passed, as failed with the step and the first mismatch, or as pending when the implementation declines to run it, and SHALL succeed only when every one passed. An adapter that ends, or gives no answer in time, SHALL end the run, which names the fixture and the step.
+The suite's runner SHALL report each runtime fixture as passed, as failed with the step and the first mismatch, or as pending with the reason when the runtime does not run its content, and SHALL succeed only when every one passed.
 
-#### Scenario: Fixture the implementation declines
-- **WHEN** an implementation answers the opening of a fixture with `pending` and the reason that choice interactions are not supported
+#### Scenario: Fixture that the runtime does not run
+- **WHEN** the runtime refuses to open the session of a fixture for the reason that choice interactions are not supported
 - **THEN** the runner reports the fixture as pending with that reason, and does not succeed
-
-#### Scenario: Adapter that ends
-- **WHEN** an adapter ends at the second input of a fixture
-- **THEN** the run ends without success and names the fixture and that step
 
 ### Requirement: Conformance report
 The report of a run SHALL give the results by feature identifier of the QTI 3 Conformance Certification Guide, by the guide's Basic and Advanced levels, and for the features the guide treats as elective, and SHALL name, for a feature that no fixture of the run carries, the kinds of fixture that do.
 
 #### Scenario: Report by identifier
-- **WHEN** the suite is run against an implementation that passes two of the three fixtures carrying `Q-2` and fails the third
+- **WHEN** the runtime passes two of the three fixtures carrying `Q-2` and fails the third
 - **THEN** the report lists `Q-2` with 2 passed and 1 failed
 
 #### Scenario: Report by level
-- **WHEN** the suite is run against an implementation on 10 fixtures, 4 of features the guide requires at the Basic level, 4 of features it requires at the Advanced level, and 2 of one elective feature, and the implementation fails 1 of the Advanced fixtures
+- **WHEN** the suite holds 10 fixtures, 4 of features the guide requires at the Basic level, 4 of features it requires at the Advanced level, and 2 of one elective feature, and the runtime fails 1 of the Advanced fixtures
 - **THEN** the report lists the Basic level with 4 passed and 0 failed, the Advanced level with 3 passed and 1 failed, and the elective feature with 2 passed and 0 failed
 
 #### Scenario: Feature of another kind of fixture

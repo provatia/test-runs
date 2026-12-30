@@ -4,7 +4,6 @@
 
 use std::collections::BTreeMap;
 
-use provatia_kernel::configuration::DatabaseName;
 use reqwest::StatusCode;
 use serde_json::json;
 
@@ -33,7 +32,7 @@ fn without_parameters(path: &str) -> String {
 #[tokio::test]
 async fn every_management_operation_is_refused_with_every_scope_but_its_own() {
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let credentials: BTreeMap<&str, String> = EVERY_SCOPE
         .into_iter()
         .map(|scope| (scope, installation.issue_credential(&tenant, &[scope])))

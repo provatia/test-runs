@@ -2,7 +2,7 @@
 //! changed: the item version of each of its item references, and the
 //! version of each section document and stimulus it references.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use provatia_qti::Identifier;
 use serde::Serialize;
@@ -381,30 +381,6 @@ pub(super) async fn load_memory(
     .fetch_one(&mut **transaction)
     .await?;
     Ok(u64::try_from(memory).unwrap_or(u64::MAX))
-}
-
-/// The roots that hold version `version` of `test` and what it pins.
-pub(super) async fn list_roots(
-    transaction: &mut Transaction,
-    test: TestId,
-    version: i32,
-) -> Result<BTreeSet<RootId>, sqlx::Error> {
-    let roots: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT DISTINCT root_id FROM content_versions
-         WHERE (content_id, version) IN (
-             SELECT $1, $2
-             UNION ALL
-             SELECT item_id, item_version FROM test_version_items
-             WHERE test_id = $1 AND test_version = $2
-             UNION ALL
-             SELECT content_id, content_version FROM test_version_documents
-             WHERE test_id = $1 AND test_version = $2)",
-    )
-    .bind(test.uuid())
-    .bind(version)
-    .fetch_all(&mut **transaction)
-    .await?;
-    Ok(roots.into_iter().map(RootId::from).collect())
 }
 
 /// The section versions version `version` of `test` pins, each with a path

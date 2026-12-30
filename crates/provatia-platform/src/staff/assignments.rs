@@ -11,7 +11,7 @@ use std::str::FromStr;
 
 use provatia_api::{InvalidField, Members, RequestError, json_pointer, member};
 use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, Postgres, QueryBuilder};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -168,6 +168,37 @@ pub(crate) async fn delete_by_examination(
     Ok(())
 }
 
+/// Gives each assignment to the first room of one of `names` of the
+/// examination `examination`, of the organisation `transaction` acts for, the
+/// second, and returns the staff members who hold one.
+pub(crate) async fn rename_rooms(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    names: &[(&Room, &Room)],
+) -> Result<Vec<StaffMemberId>, sqlx::Error> {
+    let (from, to): (Vec<&str>, Vec<&str>) =
+        (names.iter().map(|(from, to)| (from.as_str(), to.as_str()))).unzip();
+    // Who was assigned to a room of the new name before there was one holds
+    // it already.
+    sqlx::query_scalar(
+        "WITH held AS (
+             DELETE FROM staff_assignments AS assignment
+             USING unnest($2::text[], $3::text[]) AS renamed (name, new_name)
+             WHERE assignment.examination_id = $1 AND assignment.room = renamed.name
+             RETURNING assignment.staff_member_id, renamed.new_name),
+         given AS (
+             INSERT INTO staff_assignments (organization_id, staff_member_id, examination_id, room)
+             SELECT provatia_current_organization(), staff_member_id, $1, new_name FROM held
+             ON CONFLICT DO NOTHING)
+         SELECT DISTINCT staff_member_id FROM held",
+    )
+    .bind(examination)
+    .bind(from)
+    .bind(to)
+    .fetch_all(transaction)
+    .await
+}
+
 /// Adds to the assignments of staff members of the organisation
 /// `transaction` acts for each of `assignments` that its staff member does
 /// not hold, and returns the staff member of each one added.
@@ -305,6 +336,14 @@ impl Coverage {
         match self {
             Self::Every => true,
             Self::Rooms(rooms) => room.is_some_and(|room| rooms.iter().any(|held| held == room)),
+        }
+    }
+
+    /// The staff member `actor` where their assignments leave an entry out.
+    pub(crate) fn bound(&self, actor: Actor) -> Option<StaffMemberId> {
+        match (self, actor) {
+            (Self::Rooms(_), Actor::StaffMember(staff_member)) => Some(staff_member),
+            _ => None,
         }
     }
 
@@ -563,6 +602,40 @@ pub(crate) async fn bound_staff_member(
         .fetch_one(transaction)
         .await?;
     Ok(bound.then_some(staff_member))
+}
+
+/// Adds to `statement` the condition that the assignments of `staff_member`,
+/// which bind them, cover the entry named `entry`: one in a room of theirs, or
+/// in an examination that they are assigned to whole or that has no room. An
+/// `EXISTS` of the latter could be answered from every entry with a room of
+/// the organisation at once.
+pub(crate) fn push_covered(
+    statement: &mut QueryBuilder<Postgres>,
+    entry: &'static str,
+    staff_member: StaffMemberId,
+) {
+    statement
+        .push(
+            "(EXISTS (SELECT FROM staff_assignments AS assignment
+                      WHERE assignment.staff_member_id = ",
+        )
+        .push_bind(staff_member)
+        .push(" AND assignment.examination_id = ")
+        .push(entry)
+        .push(".examination_id AND assignment.room IN ('', ")
+        .push(entry)
+        .push(
+            ".room))
+              OR ",
+        )
+        .push(entry)
+        .push(
+            ".room IS NULL
+                 AND (SELECT true FROM entries AS seated
+                      WHERE seated.room IS NOT NULL AND seated.examination_id = ",
+        )
+        .push(entry)
+        .push(".examination_id LIMIT 1) IS NULL)");
 }
 
 /// Refuses `actor` the candidate record `record`, of the organisation

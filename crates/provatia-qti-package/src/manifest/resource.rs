@@ -25,6 +25,10 @@ const EXTENSION_PREFIX: &str = "cpx";
 /// `imsqtiv3p0_afa3p0drd_v1p0.xsd`.
 const DRD_NAMESPACE: &str = "http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0drd_v1p0";
 
+/// The types of LTI resource links: that of the schema, and those of the QTI
+/// 3 Best Practices and Implementation Guide, section 6.2 "Content".
+const LTI_TYPES: [&str; 3] = ["imsbasiclti_xmlv1p3", "imslti_xmlv1p1", "imsltia_xmlv1p0"];
+
 /// One resource of the manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resource {
@@ -78,15 +82,22 @@ impl Resource {
         no_other_attribute(element, &declared, problems);
         let identifier = required_identifier(element, "identifier", problems);
         let resource_type = required_attribute(element, "type", problems).and_then(|attribute| {
-            let resource_type = ResourceType::from_token(&attribute.value);
+            let token = attribute.value.as_str();
+            let resource_type = ResourceType::from_token(token);
             if resource_type.is_none() {
-                problems.push(Diagnostic::new(
-                    attribute.position,
+                let message = if LTI_TYPES.contains(&token) {
+                    let name = identifier.as_ref().map_or_else(String::new, |name| format!(" {name}"));
                     format!(
-                        "attribute type of resource is \"{}\"; expected a resource type of the content package schema",
-                        excerpt(&attribute.value)
-                    ),
-                ));
+                        "resource{name} is an LTI resource link: take it out of the package, with each reference to it"
+                    )
+                } else {
+                    format!(
+                        "attribute type of resource is \"{}\"; expected {}",
+                        excerpt(token),
+                        ResourceType::EXPECTED
+                    )
+                };
+                problems.push(Diagnostic::new(attribute.position, message));
             }
             resource_type
         });
@@ -332,8 +343,6 @@ enumeration! {
         /// `webcontent`: a file that content refers to, such as an image or a
         /// stylesheet.
         WebContent = "webcontent",
-        /// `imsbasiclti_xmlv1p3`: a Basic LTI link.
-        BasicLti = "imsbasiclti_xmlv1p3",
         /// `controlfile`.
         ControlFile = "controlfile",
         /// `resourcemetadata/xml`.

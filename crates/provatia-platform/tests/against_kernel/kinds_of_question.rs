@@ -149,7 +149,8 @@ async fn a_marker_reads_the_guide_and_hears_the_recording_and_the_candidate_read
         assert!(reserved.to_string().contains(GUIDE), "{reserved}");
         let response = reserved["id"].as_str().expect("an identifier");
         let recorded = &reserved["responses"]["RESPONSE"]["base"]["file"];
-        if let Some(file) = recorded["id"].as_str() {
+        if item == "I2" {
+            let file = recorded["id"].as_str().expect("the recording");
             let path = format!("/v1/responses/{response}/files/{file}");
             let heard = published.instance.get(&path, &marker).await;
             assert_eq!(heard.body(), RECORDING);

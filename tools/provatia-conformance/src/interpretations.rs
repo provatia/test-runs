@@ -26,8 +26,7 @@ const CHOICES: [&str; 9] = [
 ];
 
 /// Each way the record `text` disagrees with `fixtures` and with the
-/// sources and documents at `paths`, relative to `repository`: a path that
-/// ends in `.md` is a document, and any other a source.
+/// sources at `paths`, relative to `repository`.
 pub(crate) fn problems(
     text: &str,
     fixtures: &[Fixture],
@@ -46,24 +45,23 @@ pub(crate) fn problems(
         .map(|pair| format!("{}: follows {} in the record", pair[1], pair[0]))
         .collect();
     let mut relied_on = BTreeSet::new();
-    let mut name = |place: &str, identifier: &str, relies: bool| {
-        if !recorded.contains(identifier) {
+    let mut name = |place: &str, identifier: &str| {
+        if recorded.contains(identifier) {
+            relied_on.insert(identifier.to_owned());
+        } else {
             problems.push(format!(
                 "{place}: names {identifier}, which the interpretation record does not hold"
             ));
-        } else if relies {
-            relied_on.insert(identifier.to_owned());
         }
     };
     for fixture in fixtures {
         for identifier in fixture.interpretations() {
-            name(fixture.id.as_str(), &identifier, true);
+            name(fixture.id.as_str(), &identifier);
         }
     }
     for path in paths {
-        let source = path.extension().is_some_and(|extension| extension != "md");
         for identifier in named(&crate::read(&repository.join(path))?) {
-            name(&path.to_string_lossy(), identifier, source);
+            name(&path.to_string_lossy(), identifier);
         }
     }
     problems.extend(
@@ -156,13 +154,12 @@ mod tests {
 
     #[test]
     fn the_record_holds_in_order_what_is_named_and_nothing_else() {
-        let [one, two, three, four, five] = ["901", "902", "903", "904", "905"].map(entry);
+        let [one, two, three, four] = ["901", "902", "903", "904"].map(entry);
         let workspace = Scratch::new();
         workspace.write(
             "src/orbits.rs",
             &format!("// As {two} reads, and {four}, where INT-NNN names none."),
         );
-        workspace.write("docs/orbits.md", &format!("By {three}, and by {five}."));
         let fixture = Fixture {
             id: FixtureId::new("runtime/orbits"),
             directory: PathBuf::new(),
@@ -176,16 +173,13 @@ mod tests {
                 &text,
                 &[fixture],
                 workspace.path(),
-                &["docs/orbits.md", "src/orbits.rs"].map(PathBuf::from)
+                &[PathBuf::from("src/orbits.rs")]
             )
             .expect("the record is read"),
             [
                 format!("{one}: follows {two} in the record"),
                 "runtime/orbits: names INT-, which the interpretation record does not hold"
                     .to_owned(),
-                format!(
-                    "docs/orbits.md: names {five}, which the interpretation record does not hold"
-                ),
                 format!(
                     "src/orbits.rs: names {four}, which the interpretation record does not hold"
                 ),

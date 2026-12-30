@@ -1,12 +1,13 @@
 //! The support `spoken`: how content is spoken.
 
+use super::choice;
 use super::support::AccessMode;
 use super::vocabulary::{Extensible, LinkIndication, ReadingType, RestrictionType, TypingEcho};
-use super::{choice, unordered};
 use crate::diagnostics::excerpt;
-use crate::element::read::{Children, Read, Reporter};
-use crate::element::{ChildField, element};
+use crate::element::element;
+use crate::element::read::Reporter;
 use crate::simple_types::Lexical;
+use crate::xml::Element;
 
 /// `spoken`: how content is spoken.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,7 +21,7 @@ pub struct Spoken {
     pub settings: Vec<SpokenSetting>,
 }
 
-element!(Spoken = "spoken" [] { replaces, settings });
+element!(Spoken [] { replaces, settings });
 
 /// A setting of `spoken`. A setting whose element the profile gives a
 /// default holds `None` when its element is empty, which stands for the
@@ -45,44 +46,29 @@ pub enum SpokenSetting {
     TypingEcho(TypingEcho),
 }
 
-choice!(SpokenSetting {
-    ReadingType(reading) = "reading-type",
-    RestrictionType(restriction) = "restriction-type",
+choice!(each SpokenSetting {
+    ReadingType(reading) = "reading-type" #[required],
+    RestrictionType(restriction) = "restriction-type" #[repeatable],
     SpeechRate(rate) = "speech-rate",
     Pitch(pitch) = "pitch",
     Volume(volume) = "volume",
-    LinkIndication(link) = "link-indication",
-    TypingEcho(echo) = "typing-echo",
-});
+    LinkIndication(link) = "link-indication" #[required],
+    TypingEcho(echo) = "typing-echo" #[required],
+} checked by volume_is_at_most_one);
 
-impl ChildField for Vec<SpokenSetting> {
-    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        let repeatable = &["restriction-type"];
-        let required = &["reading-type", "link-indication", "typing-echo"];
-        unordered(
-            reporter,
-            children,
-            repeatable,
-            required,
-            |reporter, child| {
-                let read = SpokenSetting::read(reporter, child)?;
-                // The type of `volume` admits numbers no greater than 1. XML
-                // Schema orders NaN with no other value, so NaN fails the bound
-                // too.
-                if let Ok(SpokenSetting::Volume(Some(volume))) = &read
-                    && (volume.value().is_nan() || *volume.value() > 1.0)
-                {
-                    return Some(reporter.reject(
-                        child.position,
-                        format!(
-                            "{} is \"{}\"; expected a number no greater than 1",
-                            child.qualified,
-                            excerpt(&volume.to_string())
-                        ),
-                    ));
-                }
-                Some(read)
-            },
-        )
+/// The type of `volume` admits numbers no greater than 1. XML Schema orders
+/// NaN with no other value, so NaN fails the bound too.
+fn volume_is_at_most_one(reporter: &mut Reporter, child: &Element, setting: &SpokenSetting) {
+    if let SpokenSetting::Volume(Some(volume)) = setting
+        && (volume.value().is_nan() || *volume.value() > 1.0)
+    {
+        reporter.report(
+            child.position,
+            format!(
+                "{} is \"{}\"; expected a number no greater than 1",
+                child.qualified,
+                excerpt(&volume.to_string())
+            ),
+        );
     }
 }

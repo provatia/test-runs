@@ -12,8 +12,8 @@ use utoipa::ToSchema;
 
 use super::corrected_content::load_current;
 use super::rescoring::{invalid, not_pinned};
-use super::result::answers::maximum_score;
 use crate::api::problem::{ApiCredentialProblems, ApiError};
+use crate::attempts::right_answers::maximum_score;
 use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
 use crate::database::Transaction;

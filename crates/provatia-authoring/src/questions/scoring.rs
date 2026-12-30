@@ -361,6 +361,12 @@ pub(super) fn points_together(rules: &Element) -> Option<Points> {
     score_of(branch)?.parse().ok()
 }
 
+/// Whether `processing` scores a text with gaps: by the sum of what each
+/// gives, or by points where all are right.
+pub(super) fn is_of_gaps(processing: &Element) -> bool {
+    processing.find("qti-sum").is_some() || points_together(processing).is_some()
+}
+
 /// What `rules` take away for another response than the right one.
 pub(super) fn cost_when_wrong(rules: &Element) -> Points {
     rules

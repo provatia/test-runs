@@ -10,7 +10,7 @@ use utoipa::ToSchema;
 
 use crate::api::problem::ApiError;
 use crate::content::endpoints::version;
-use crate::id::{ItemId, RootId, StimulusId};
+use crate::id::{RootId, StimulusId};
 
 /// A question to create.
 #[derive(Debug, Serialize, ToSchema)]
@@ -65,15 +65,6 @@ pub(crate) struct ChangedPassage {
     pub(crate) passage: Passage,
 }
 
-/// What a question that is not saved is previewed as.
-#[derive(Debug)]
-pub(crate) enum PreviewedQuestion {
-    /// A question to create.
-    New(NewQuestion),
-    /// A change of the question of the item.
-    Changed(ItemId, ChangedQuestion),
-}
-
 /// The question to create that `members` state.
 pub(crate) fn new_question(members: &mut Members<ApiError>) -> Option<NewQuestion> {
     let root = members.optional("root", member::identifier::<RootId>);
@@ -94,22 +85,6 @@ pub(crate) fn changed_question(members: &mut Members<ApiError>) -> Option<Change
         version: version?,
         question,
     })
-}
-
-/// The question to preview that `members` state: a change where they name
-/// an item.
-pub(crate) fn previewed_question(members: &mut Members<ApiError>) -> Option<PreviewedQuestion> {
-    let mut is_change = false;
-    let item = members.optional("item", |value| {
-        is_change = true;
-        member::identifier::<ItemId>(value)
-    });
-    if is_change {
-        let changed = changed_question(members)?;
-        Some(PreviewedQuestion::Changed(item?, changed))
-    } else {
-        new_question(members).map(PreviewedQuestion::New)
-    }
 }
 
 /// The passage to create that `members` state.

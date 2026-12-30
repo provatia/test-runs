@@ -5,7 +5,6 @@
 //! Content versions never change, so an entry is never stale;
 //! `docs/kernel.md#caches` gives each cache's size and eviction.
 
-use std::collections::BTreeSet;
 use std::future::Future;
 use std::hash::Hash;
 use std::sync::{Arc, LazyLock, Weak};
@@ -22,7 +21,7 @@ use super::Location;
 use super::cached_test::{CachedItem, CachedTest};
 use super::test_content::Replacements;
 use crate::api::problem::ApiError;
-use crate::id::{ItemId, RootId, StimulusId, TenantId, TestId};
+use crate::id::{ItemId, StimulusId, TenantId, TestId};
 use crate::turns::Turns;
 
 /// The memory the test versions an instance keeps take, in bytes, the items
@@ -38,9 +37,6 @@ const ORDINARY_BYTES: u64 = TESTS_BYTES / 8;
 
 /// The memory the stimulus versions an instance keeps take, in bytes.
 const STIMULI_BYTES: u64 = 16 * 1024 * 1024;
-
-/// The memory the sets of roots an instance keeps take, in bytes.
-const ROOTS_BYTES: u64 = 4 * 1024 * 1024;
 
 /// The memory a document takes once parsed, an item's with its `candidate`
 /// view, in bytes for each of its elements, for each of its WAI-ARIA
@@ -95,26 +91,6 @@ impl Weighed for CachedStimulus {
     }
 }
 
-/// The roots that hold a test version and the item versions it pins: those
-/// whose assets a delivery of it serves, but for those of the replacements
-/// its rescorings recorded.
-#[derive(Debug)]
-pub(crate) struct DeliveredRoots(pub(super) BTreeSet<RootId>);
-
-impl DeliveredRoots {
-    /// Whether `root` is one of them.
-    pub(crate) fn contains(&self, root: RootId) -> bool {
-        self.0.contains(&root)
-    }
-}
-
-impl Weighed for DeliveredRoots {
-    fn weight(&self) -> u64 {
-        let held = size_of::<Self>() + self.0.len() * size_of::<RootId>() * 2;
-        u64::try_from(held).unwrap_or(u64::MAX)
-    }
-}
-
 /// The content cache of an instance.
 #[derive(Debug)]
 pub(crate) struct ContentCache {
@@ -123,9 +99,6 @@ pub(crate) struct ContentCache {
     tests: Bounded<(TenantId, TestId, i32, Replacements), CachedTest>,
     /// Each stimulus version, by tenant, stimulus, and version.
     stimuli: Bounded<(TenantId, StimulusId, i32), CachedStimulus>,
-    /// The roots of each test version, by tenant, test, and version, which
-    /// a request for an asset reads without the content.
-    roots: Bounded<(TenantId, TestId, i32), DeliveredRoots>,
     /// The item versions the test versions kept hold, by tenant, item, and
     /// version, so that a test version read takes those from another. An
     /// item no test version holds any more is gone.
@@ -213,21 +186,6 @@ impl ContentCache {
             .insert((tenant, item, version), Arc::downgrade(stored));
     }
 
-    /// The roots of version `version` of `test`, read by `read` when the
-    /// instance does not hold them.
-    ///
-    /// # Errors
-    ///
-    /// Returns the failure of `read`, which is not kept.
-    pub(super) async fn roots(
-        &self,
-        tenant: TenantId,
-        (test, version): (TestId, i32),
-        read: impl Future<Output = Result<DeliveredRoots, ApiError>>,
-    ) -> Result<Arc<DeliveredRoots>, ApiError> {
-        self.roots.get_or_read(&(tenant, test, version), read).await
-    }
-
     /// Version `version` of `stimulus`, read by `read` when the instance
     /// does not hold it.
     ///
@@ -252,7 +210,6 @@ impl Default for ContentCache {
         Self {
             tests: Bounded::new(TESTS_BYTES),
             stimuli: Bounded::new(STIMULI_BYTES),
-            roots: Bounded::new(ROOTS_BYTES),
             items: Cache::new(SHARED_ITEMS),
             reading: Turns::new(usize::try_from(TESTS_BYTES).unwrap_or(usize::MAX)),
         }

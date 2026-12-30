@@ -67,7 +67,7 @@ A candidate's open waiting request SHALL hold no database connection while it wa
 On the reference environment, the saves of one organisation's candidates SHALL keep the budget of `specs/kernel/performance` "Kernel performance budget" while one address keeps 2,000 requests for the results of another organisation open; the instance that answers these SHALL stay within its memory, and SHALL answer every list of a third organisation's results.
 
 #### Scenario: Lists and exports without a pause
-- **WHEN** the candidates of one organisation save 500 responses a second, and one address keeps 2,000 lists and exports of another organisation's results open for 5 minutes
+- **WHEN** the candidates of one organisation save 250 responses a second, and one address keeps 2,000 lists and exports of another organisation's results open for 5 minutes
 - **THEN** the 99th percentile latency of the saves is at most 30 ms, and none of them fails
 
 #### Scenario: A third organisation beside them

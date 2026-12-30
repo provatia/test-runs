@@ -165,11 +165,14 @@ fn numbered(heading: &str) -> Option<(&str, &str)> {
 }
 
 /// The section that `cited`, the record's text after [`CITATION`], cites:
-/// its number, its title, each reading of the quotation that follows them,
-/// and the text after the number of a further section cited.
+/// its number, or what is written where it has none, as an appendix; its
+/// title; each reading of the quotation that follows them; and the text after
+/// the number of a further section cited.
 fn citation(cited: &str) -> (&str, &str, Vec<String>, Option<&str>) {
     let end = cited
         .find(|it: char| !it.is_ascii_digit() && it != '.')
+        .filter(|end| *end > 0)
+        .or_else(|| cited.find(" \""))
         .unwrap_or(cited.len());
     let number = cited[..end].trim_end_matches('.');
     let after = &cited[end..];
@@ -191,8 +194,11 @@ fn citation(cited: &str) -> (&str, &str, Vec<String>, Option<&str>) {
     }
     // A quotation may hold quotation marks, so each that ends one is tried,
     // up to the next citation.
-    let next = following.find("\"; section ");
-    let reach = &following[..next.map_or(following.len(), |next| next + 1)];
+    let next = ["\"; section ", "\"; its "]
+        .iter()
+        .filter_map(|further| Some((following.find(further)?, further.len())))
+        .min();
+    let reach = &following[..next.map_or(following.len(), |(next, _)| next + 1)];
     let quotes = reach
         .match_indices('"')
         .filter(|(at, _)| {
@@ -204,7 +210,7 @@ fn citation(cited: &str) -> (&str, &str, Vec<String>, Option<&str>) {
         .map(|(at, _)| reach[..at].to_owned())
         .filter(|quote| quote.contains(' '))
         .collect();
-    let further = next.map(|next| &following[next + "\"; section ".len()..]);
+    let further = next.map(|(next, length)| &following[next + length..]);
     (number, title, quotes, further)
 }
 
@@ -321,7 +327,8 @@ mod tests {
             - The QTI 3.0.1 information model, section 5.1 \"Coords\": \"An ordered pair\", and section 6.\n\
             - The QTI 3.0.1 information model, section 5.3, says nothing.\n\
             - The QTI 3.0.1 information model, section 5.1 \"Coords\", states that \"a pair\".\n\
-            - The QTI 3.0.1 information model, section 5.1.1 \"target\" gives where it leads.\n";
+            - The QTI 3.0.1 information model, section 5.1.1 \"target\" gives where it leads.\n\
+            - The QTI 3.0.1 information model, section 5.1 \"Coords\": \"An ordered list\"; its Appendix A \"Terms\": \"Ten\".\n";
         assert_eq!(
             model.record_problems(record),
             [
@@ -330,6 +337,7 @@ mod tests {
                 "line 6: the information model has no section 5.3",
                 "line 7: section 5.1 of the information model does not say \"a pair\", or it is too short to look up",
                 "line 8: section 5.1.1 of the information model is cited without a quotation of what it says",
+                "line 9: the information model has no section Appendix A",
             ]
         );
     }

@@ -7,7 +7,7 @@
 #![cfg_attr(not(test), warn(clippy::disallowed_methods))]
 
 mod api;
-pub mod asset_urls;
+mod asset_urls;
 mod attempts;
 mod cat_engines;
 pub mod collection;

@@ -173,7 +173,8 @@ type Stage =
 type Previewed =
   | { readonly item: string; readonly version: number }
   | { readonly test: string; readonly test_version: number }
-  | { readonly question: object };
+  | { readonly question: object }
+  | { readonly item: string; readonly change: object };
 
 /** The preview of `content`, which starts with `begunWith` as it is shown. */
 export function Preview({
@@ -393,20 +394,25 @@ function WrittenPreview({
 }): ReactNode {
   const words = questionStrings.useStrings();
   const drafts = useDrafts();
-  const [question] = useState(() => {
+  const [content] = useState((): Previewed | undefined => {
     const draft = drafts.read(draftKey) as Draft | undefined;
     const request = draft && requestOf(draft);
-    return request && { item: draft.changes?.item, ...request };
+    if (request === undefined) {
+      return undefined;
+    }
+    return draft?.changes === undefined
+      ? { question: request }
+      : { item: draft.changes.item, change: request };
   });
   return (
     <Page
       title={words.preview}
       parent={{ to: `${from}#preview`, title: words.back }}
       lead={
-        <p>{question === undefined ? words.notWhole : words.previewPurpose}</p>
+        <p>{content === undefined ? words.notWhole : words.previewPurpose}</p>
       }
     >
-      {question === undefined ? null : <Preview content={{ question }} />}
+      {content === undefined ? null : <Preview content={content} />}
     </Page>
   );
 }

@@ -1,4 +1,4 @@
-//! Helpers of the kernel's tests: installations with databases of their
+//! Helpers of the kernel's tests: installations with a database of their
 //! own, clients of their API, a candidate's attempt, the statements
 //! PostgreSQL logs, the migration check, and a kernel process beside a
 //! stand-in telemetry collector.
@@ -36,7 +36,6 @@ pub(crate) use tenant::Tenant;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use provatia_kernel::configuration::DatabaseName;
 use provatia_kernel::id::{AttemptId, DeliveryId};
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use time::OffsetDateTime;
@@ -228,11 +227,6 @@ pub(crate) async fn end_now(database: &PgPool, delivery: &str) -> OffsetDateTime
     }
     transaction.commit().await.expect("the end is moved");
     end
-}
-
-/// The database `eu2`, beside `main` in the installations with two.
-pub(crate) fn eu2() -> DatabaseName {
-    "eu2".parse().expect("eu2 is a database name")
 }
 
 /// The UUID the database holds for the attempt whose identifier is `id`.

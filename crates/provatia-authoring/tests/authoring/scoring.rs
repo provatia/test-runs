@@ -18,8 +18,8 @@ use provatia_authoring::questions::texts::Text;
 use provatia_authoring::questions::typed::{Accepted, Typed};
 use provatia_authoring::questions::words::Words;
 use provatia_authoring::questions::{Answers, Asked, Common, Question};
+use provatia_conformance::score_by;
 use provatia_qti::{Identifier, Pair, Single, VariableValue};
-use provatia_runtime_adapter::score_by;
 
 use crate::support::{
     answer_option, column, identifier, picture, points, question, three, three_places,
@@ -196,19 +196,25 @@ fn statements_are_scored_together_or_each() {
     assert_scores(&answers(PointsFor::Each), &scored(0.3, 0.2));
 }
 
-/// platform/questions#Number as Indonesian writes it
-/// platform/questions#Whole number of thousands of millions
-/// platform/questions#Typed text
-/// platform/questions#Whole number beside one with decimals
-#[test]
-fn a_typed_answer_is_scored_by_its_letters_or_its_value() {
-    let typed = |accepted, cost: &str| {
-        let answers = Typed {
-            accepted,
-            wrong_costs: points(cost),
-        };
-        question(Some(points("2")), Answers::Typed(answers))
+/// The question of 2 points whose one answer is typed, of which a wrong one
+/// costs `cost`.
+fn typed(accepted: Accepted, cost: &str) -> Question {
+    let answers = Typed {
+        accepted,
+        wrong_costs: points(cost),
     };
+    question(Some(points("2")), Answers::Typed(answers))
+}
+
+/// Each of `numbers`, accepted.
+fn numbers(numbers: &[&str]) -> Accepted {
+    let numbers = numbers.iter().map(|text| text.parse().expect("a number"));
+    Accepted::Number(numbers.collect())
+}
+
+/// platform/questions#Typed text
+#[test]
+fn a_typed_text_is_scored_by_its_letters() {
     let texts = ["Olympus Mons", "Mons Olympus"].map(ToOwned::to_owned);
     assert_scores(
         &typed(Accepted::Text(texts.to_vec()), "0.5"),
@@ -219,10 +225,13 @@ fn a_typed_answer_is_scored_by_its_letters_or_its_value() {
             (VariableValue::Null, 0.0),
         ],
     );
-    let numbers = |numbers: &[&str]| {
-        let numbers = numbers.iter().map(|text| text.parse().expect("a number"));
-        Accepted::Number(numbers.collect())
-    };
+}
+
+/// platform/questions#Number as Indonesian writes it
+/// platform/questions#Whole number beside one with decimals
+/// platform/questions#Zero beside a number with decimals
+#[test]
+fn a_typed_number_with_decimals_is_scored_by_its_value() {
     assert_scores(
         &typed(numbers(&["3.5", "-4"]), "1"),
         &[
@@ -270,6 +279,27 @@ fn a_typed_answer_is_scored_by_its_letters_or_its_value() {
             (text("30.00.000"), 0.0),
         ],
     );
+    assert_scores(
+        &typed(numbers(&["0", "-2.5"]), "0"),
+        &[
+            (text("0"), 2.0),
+            (text("-0"), 2.0),
+            (text("+0,00"), 2.0),
+            (text(" .0 "), 2.0),
+            (text("−,00"), 2.0),
+            (text("00."), 2.0),
+            (text("–2,5"), 2.0),
+            (text("."), 0.0),
+            (text("-"), 0.0),
+            (text("0.01"), 0.0),
+            (text("0.0.0"), 0.0),
+        ],
+    );
+}
+
+/// platform/questions#Whole number of thousands of millions
+#[test]
+fn a_typed_whole_number_is_scored_by_its_value() {
     let whole = |number| VariableValue::Single(Single::Integer(number));
     let accepted = typed(numbers(&["42"]), "0");
     assert_scores(

@@ -1,5 +1,5 @@
 {
-  "source": "@longsightgroup/qti3-core 0.14.0 of npm: scoreQtiItemServerSide() of an item of one response, drawn at random, compared to 12 digits, since a sum of tenths may differ in the last. A score of null is a SCORE that stays NULL. Left out are 4 cases that it scores against the standard: it bounds the mapped value of a single response, where section 5.88.1 bounds a container's, and holds no number within a relative tolerance of a negative one, which interpretation INT-034 reads.",
+  "source": "@longsightgroup/qti3-core 0.14.0 of npm: scoreQtiItemServerSide() of an item of one response, drawn at random, compared to 12 digits, since a sum of tenths may differ in the last. A score of null is a SCORE that stays NULL. Left out are 4 cases that it scores against the standard: it bounds the mapped value of a single response, where section 5.88.1 bounds a container's, and holds no number within a relative tolerance of a negative one, which interpretation INT-034 reads; and 2 in which a space after an answer makes it another, which it does not by interpretation INT-121.",
   "cases": [
     {
       "cardinality": "single",
@@ -693,23 +693,7 @@
       "cardinality": "single",
       "base_type": "string",
       "template": "map_response",
-      "declares": "<qti-mapping default-value=\"0\"><qti-map-entry map-key=\"York\" mapped-value=\"1\"/><qti-map-entry map-key=\"Jork\" mapped-value=\"0.5\"/></qti-mapping>",
-      "response": ["york "],
-      "score": 0
-    },
-    {
-      "cardinality": "single",
-      "base_type": "string",
-      "template": "map_response",
       "declares": "<qti-mapping default-value=\"0\"><qti-map-entry map-key=\"York\" mapped-value=\"1\" case-sensitive=\"true\"/><qti-map-entry map-key=\"Jork\" mapped-value=\"0.5\" case-sensitive=\"true\"/></qti-mapping>",
-      "response": ["york "],
-      "score": 0
-    },
-    {
-      "cardinality": "single",
-      "base_type": "string",
-      "template": "map_response",
-      "declares": "<qti-mapping default-value=\"0\"><qti-map-entry map-key=\"York\" mapped-value=\"1\" case-sensitive=\"false\"/><qti-map-entry map-key=\"Jork\" mapped-value=\"0.5\" case-sensitive=\"false\"/></qti-mapping>",
       "response": ["york "],
       "score": 0
     },

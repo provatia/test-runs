@@ -16,11 +16,11 @@ echo "$created"
 { "id": "rot_01m92q11dze3f9qng39zqa6e48", "created_at": "2026-12-05T09:02:11.903554Z", "items": [], "sections": [] }
 ```
 
-A path is relative, uses `/` between segments, holds at most 1,024 bytes, and is canonical: no empty, `.`, or `..` segments, no `\`, `:`, ASCII control character, U+FFFE, or U+FFFF, and no leading `/`. It is kept in Unicode Normalization Form C, whatever form it is sent in. The rule is that of a path in a content package, so a package's documents keep their paths when it is imported. A path holds the versions of one content object, one item version of another root, one [part](#parts), or one asset, so a reference resolves to one thing; a document or an asset created at a path that holds another is refused with `path_in_use`, and one created without a root or a path is refused with `invalid_request`, naming each.
+A path is relative, uses `/` between segments, holds at most 1,024 bytes, and is canonical: no empty, `.`, or `..` segments, no `\`, `:`, ASCII control character, U+FFFE, or U+FFFF, and no leading `/`; and it is not `imsmanifest.xml`, where a package holds its manifest. It is kept in Unicode Normalization Form C, whatever form it is sent in. The rule is that of a path in a content package, so a package's documents keep their paths when it is imported. A path holds the versions of one content object, one item version of another root, one [part](#parts), or one asset, so a reference resolves to one thing; a document or an asset created at a path that holds another is refused with `path_in_use`, and one created without a root or a path is refused with `invalid_request`, naming each.
 
 ## Assets
 
-An asset is created from its bytes at a root and path, served in the media type the request declares, which the kernel records with its type and subtype in lower case, as RFC 9110 compares them without regard to case, and its parameters as written. The answer is `201 Created`, with the asset:
+An asset is created from its bytes at a root and path, and served in the media type its extension gives, such as `image/png` for `.png`, as if a package had brought it. For another extension it is the type that the request declares, which the kernel records with its type and subtype in lower case, as RFC 9110 compares them without regard to case, and its parameters as written. The answer is `201 Created`, with the asset:
 
 ```sh
 api "$PROVATIA_URL/v1/assets?root=$root&path=images/practice.png" \
@@ -30,10 +30,20 @@ api "$PROVATIA_URL/v1/assets?root=$root&path=images/practice.png" \
 ```
 
 ```json
-{ "id": "ast_01m92q2gjbe1hs7n0zcrf5wy3k", "root": "rot_01m92q11dze3f9qng39zqa6e48", "path": "images/practice.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:02:52.104377Z" }
+{ "id": "ast_64q9ckbfmnhp6a5nar3sj1zqq1", "root": "rot_01m92q11dze3f9qng39zqa6e48", "path": "images/practice.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:02:52.104377Z" }
 ```
 
-An asset is at most 100 MB, the limit of one file of a content package, and a longer one is refused with `body_too_large`, as "Assets" in `specs/kernel/content-repository` requires; one that is not whole within 10 minutes is refused with `body_too_slow`. A body without a media type is refused with `unsupported_media_type`.
+An upload is refused when no content package may hold the file, as "Assets" in `specs/kernel/content-repository` requires, so that an [export](#exports) can, and one that the kernel could not serve:
+
+| Asset | Refused with |
+|---|---|
+| Longer than 100 MB, or than 2 MiB when it is a stylesheet | `body_too_large` |
+| A stylesheet that names a file at another host, opens a part of an image, as `filter: url(halo.svg#soft)` does, or states an encoding other than UTF-8 | `invalid_content`, each URL in `errors` |
+| A stylesheet that names more than 1,000 files, which [load where it is applied](assets.md#asset-urls) | `invalid_content` |
+| A playlist of a recording, such as `film.m3u8`, whose parts another host may hold: upload the recording itself | `invalid_content` |
+| One declared as `text/css` whose name does not end in `.css` | `invalid_request` |
+
+An asset that is not whole within 10 minutes is refused with `body_too_slow`, and a body without a media type with `unsupported_media_type`.
 
 ## Documents
 
@@ -102,6 +112,7 @@ A refusal names what is at fault:
 |---|---|
 | One that does not validate | `invalid_content`, its violations in `errors` |
 | One that names a file that is no [asset](#assets) of its root, or names it by an absolute URL: upload the file first, and name it by its path from the document | `invalid_content`, each reference in `errors` as it is written, with its line and column |
+| One that keeps as written a style that loads from another host, as a formula may | `invalid_content`, each URL in `errors` |
 | One whose QTI identifier content of its kind has | `qti_identifier_in_use` |
 | One whose parts hold more than 16 MiB | `invalid_content` |
 | A test that takes more than 128 MiB of memory, read with the section documents, items, and stimuli it pins, or a section document with those its references lead to | `invalid_content`, naming the test or the section document, and what it takes: divide it ([Limits](../kernel.md#limits)) |
@@ -161,7 +172,7 @@ Upload an item's resolution files and modules before the item. The [item view](c
 An item naming a module with no location among the assets of its root, or whose resolution file is no JSON object of `paths` with a `waitSeconds` of a whole number from 0 where it has one, is refused with `invalid_content`, and `errors` names the file at fault. So is an item created through the API that names resolution files of more than 1 MiB together:
 
 ```json
-{ "type": "about:blank", "title": "Unprocessable Entity", "status": 422, "code": "invalid_content", "detail": "the item's portable custom interactions name modules that do not resolve within its root; errors lists each problem by file", "errors": [ { "file": "items/graph.xml", "detail": "module graph has no location that is a file of the package, only the absolute URLs https://cdn.example/graph.js" } ] }
+{ "type": "about:blank", "title": "Unprocessable Entity", "status": 422, "code": "invalid_content", "detail": "the item's portable custom interactions name modules that do not resolve within its root; errors lists each problem by file", "errors": [ { "file": "items/graph.xml", "detail": "module graph has no location that is a file of the package: not https://cdn.example/graph.js" } ] }
 ```
 
 ## Listing content
@@ -320,7 +331,7 @@ The path of an item is a directory named for the root that stored the version, f
 A content package is imported whole: the kernel creates a root and places the package's tests, sections, items, stimuli, and assets in it at their paths in the package, so a reference such as `../images/mars.png` in `items/item-1.xml` resolves to `images/mars.png` of the same package. A document whose kind and QTI identifier the tenant holds becomes that object's next version, and any other a new object. Everything is stored in one transaction, or nothing is. The [start page](README.md#import-a-content-package) imports the planets package; the answer is `201 Created` with the root and what it holds, each list ordered by path:
 
 ```json
-{ "root": "rot_01m92px12qfcma3avvey6jgs5a", "tests": [ { "id": "tst_01m92px12yf8qvgv88322cfnjs", "qti_identifier": "planets", "title": "Planets", "version": 1, "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "created_at": "2026-12-05T09:00:00.481207Z", "kind": "test", "items": [ ... ], "sections": [], "stimuli": [] } ], "sections": [], "items": [ ... ], "stimuli": [], "assets": [ { "id": "ast_01m92px12rfymsb2z43pw7tw2n", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "images/mars.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:00:00.481207Z" }, ... ] }
+{ "root": "rot_01m92px12qfcma3avvey6jgs5a", "tests": [ { "id": "tst_01m92px12yf8qvgv88322cfnjs", "qti_identifier": "planets", "title": "Planets", "version": 1, "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "created_at": "2026-12-05T09:00:00.481207Z", "kind": "test", "items": [ ... ], "sections": [], "stimuli": [] } ], "sections": [], "items": [ ... ], "stimuli": [], "assets": [ { "id": "ast_1ay8gdyb1shndv9h5te424hwpd", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "images/mars.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:00:00.481207Z" }, ... ] }
 ```
 
 A test pins what [Tests](#tests) states. Each file the manifest declares is stored at its path in the root, as the package holds it:
@@ -339,10 +350,10 @@ The manifest is kept as the package holds it, so that an [export](#exports) decl
 |---|---|
 | Longer than 128 MiB | `body_too_large` |
 | Not whole within 10 minutes | `body_too_slow` |
-| Expanding past 500 MB, or holding a file past 100 MB | `invalid_content` |
+| Expanding past 500 MB, or holding a file past 100 MB or a stylesheet past 2 MiB | `invalid_content` |
 | Whose tests lead to more than 100,000 items, section documents, and stimuli together, each counted for every test, reference, and path that leads to it | `invalid_content`: send fewer tests at once |
 | Whose documents, read, take more than 256 MiB of memory less the package's length | `invalid_content`, naming the document that passed the limit: split the package. It takes [5,000 items and more](../kernel.md#limits) |
-| Unreadable, or holding a resource of another type than these and `webcontent` | `invalid_content` |
+| Unreadable, or holding an LTI resource link, a question that another tool shows | `invalid_content` |
 | Of QTI 1 or 2 | `invalid_content`, naming the version: convert the package to QTI 3 |
 | Holding two documents of one kind with one QTI identifier | `invalid_content` |
 | Holding a document [Documents](#documents) refuses | `invalid_content` |
@@ -366,14 +377,14 @@ A set of item versions is exported as `{ "items": [ { "item": "itm_01m92q1x32e5a
 | In the package | Where, and how |
 |---|---|
 | A document | At its path, once, byte for byte as stored, but for a reference to what the test's root has in several directories, which names the shortest, and the first of those as short |
-| The parts and assets of its root | At their paths |
+| The parts and assets of its root | At their paths. Where two paths differ in case alone, unpack the archive on a file system that tells them apart, which those of Windows and macOS do not by default |
 | An [item or a section of another root](#items-and-sections-of-other-roots), with the files of that root | Under the directory the test's root has it in, with what the section refers to; its modules and resolution files also at their paths in that root, since a module location starts at the top of a package |
 | The declaration of a file of an imported root | As the imported package declared it, with its type, metadata, dependencies, and variants; a version of a document stored later has a declaration of its own |
 | What an item's document states of it: its interactions, whether it holds several, its feedback, whether it has a solution, how it is scored, whether it is a template or depends on time, and the tool that wrote it | In the QTI metadata of its resource, each element that the package it was imported with did not state |
 | An item's [topic](#topics) | In the LOM metadata of its resource, as a classification of the purpose `discipline`, in place of the first of that purpose the package was imported with |
 | The package's identifier and metadata | Those of the import that stored every version exported, if one did |
 
-An item version pins no stimulus, so each is exported in the version that a test created now would pin. An export is refused with `invalid_request`, naming `/items` or `/test_version`, when no import would take it: the root of an item lacks a stimulus the item refers to, two roots hold different bytes at one path, a file of the root of a placed item has a path of more than 1,024 bytes with its directory, two versions of one item, section, or stimulus are among the documents, the files or the package are longer than 128 MiB, or the documents, with their metadata, take more memory than an import may: export fewer versions at once. The refusal of two versions names both, and where the test has each: refer to one of them, since an import knows content by its QTI identifier. The refusal of two files at one path names the path and a document of each root:
+An item version pins no stimulus, so each is exported in the version that a test created now would pin. An export is refused with `invalid_request`, naming `/items` or `/test_version`, when no import would take it: the root of an item lacks a stimulus the item refers to, two roots hold different bytes at one path, a file of the root of a placed item has a path of more than 1,024 bytes with its directory, two versions of one item, section, or stimulus are among the documents, the files or the package are longer than 128 MiB, or the documents, with their metadata, take more memory than an import may: export fewer versions at once. It is refused with `invalid_content`, and each file at fault in `errors`, when the root of one holds a file that no package may hold. The refusal of two versions names both, and where the test has each: refer to one of them, since an import knows content by its QTI identifier. The refusal of two files at one path names the path and a document of each root:
 
 | Exported | Its files are at one path when | Do |
 |---|---|---|
@@ -410,7 +421,7 @@ api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
 |---|---|
 | `kind`, `qti_identifier`, `title` | What the version is, and the QTI identifier and title it declares |
 | `root`, `path` | The root that holds the version, and its path within the root, where a test created in that root refers to it while no later version is stored at that path |
-| `outcomes` | Its outcome variables, in the order declared, each with its cardinality, its base type unless it is a record, its `normal-minimum` and `normal-maximum` as `minimum` and `maximum` when declared, and, when declared, its `external-scored`, `human` or `externalMachine`, as `external_scored`, its `view`, and its `interpretation` |
+| `outcomes` | Its outcome variables, in the order declared, each with its cardinality, its base type unless it is a record, its `normal-minimum` and `normal-maximum` as `minimum` and `maximum` when declared, and, when declared, its `external-scored`, `human` or `externalMachine`, as `external_scored`, its `view`, and its `interpretation`; as `unreached_entries`, the `source-value` of each entry of its lookup table that no number reaches, since an entry before it matches every number that it matches, as the first of a table of lower bounds does that begins with the lowest; absent where there is none |
 | `interactions` | Each kind of interaction used, named as in [the list](#listing-content), in order of first use: an item's own, a test's those of the items its version pins, and a section document's those of the items its references name now |
 | `context_variables` | Its context variables, in order of first declaration, each by `identifier` with its cardinality and its base type unless it is a record: an item's own, a test's own and then those of the items its version pins, and a section document's those of the items its references name now. A variable declared with another cardinality or base type elsewhere is listed with each |
 | `plays_sound` | Whether its content plays a sound: an `audio`, a `video`, or an `object` whose media type is of either. A test's counts the items, the section documents, and the shared stimuli its version pins, and a section document's the items and section documents its references name now; an item's leaves its shared stimuli to theirs. What a portable custom interaction plays does not count, since its document does not say |
@@ -418,9 +429,9 @@ api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
 | `vendor_extensions` | Each element of the version's own document whose behaviour a vendor defines, and then the first of each item and section document that a test version pins, or that a section document's references name now, in the order of their paths: by `kind`, at its `line` and `column` in the document whose `path` within the root and whose `title` it gives. Such an element is a `qti-custom-interaction`, a `qti-custom-operator`, or a `qti-selection` or `qti-ordering` with an attribute or an element of a vendor's namespace, and no test that leads to one is delivered |
 | `key_fault` | As [above](#documents), of an item |
 | `answer_scores` | What one answer to an item gives, as in [the list](#listing-content); empty for content of another kind |
-| `unmatched_keys` | Each response variable of an item, as `variable`, whose correct response, or whose mapping where it gives points, no candidate can give: the `values` that are none of its `options`, such as `C`, or a pair that its interaction does not make, such as `T1 G3` without a gap `G3`, or `G1 T1` for `T1 G1`; `most`, how many values of the correct response a candidate can give, where `match_correct` asks for more; the `options`; and the `line` and `column` of its declaration |
+| `unmatched_keys` | Each response variable of an item, as `variable`, whose correct response, or whose mapping where it gives points, no candidate can give: the `values` that are none of its `options`, such as `C`, or a pair that its interaction does not make, such as `T1 G3` without a gap `G3`, or `G1 T1` for `T1 G1`; `most`, how many values of the correct response a candidate can give, where it holds more; the `options`; and the `line` and `column` of its declaration |
 | `companion_materials` | Each companion material an item declares, by its `kind`, with the label of a file, or the description of any other, as `title` |
-| `structure` | A test's alone: its own `time_limits`; as `shows_solutions`, whether a [review](candidate.md#reviewing-the-completed-attempt) under `responses_and_solutions` can show the solution of any of its questions; and its `parts` in order, each with its `identifier`, its `title` when it has one, its `navigation_mode`, `submission_mode`, and `time_limits`, the context variable that chooses it for a candidate as `chosen_by`, where its only `qti-pre-condition` asks whether that holds its identifier, and its `sections` in document order, those of the section documents its version pins included. A section has its `depth`, 0 for one the test part holds and one more for each section around it, which stands before it; its `identifier`, `title`, and `time_limits`; the `identifier` of each item reference it holds itself, in document order, as `item_references`; and, when it selects, how many members it `presented`. Each `time_limits` gives `minimum_seconds` and `maximum_seconds` where its `qti-time-limits` declares them |
+| `structure` | A test's alone: its own `time_limits`; as `shows_solutions`, whether a [review](candidate.md#reviewing-the-completed-attempt) under `responses_and_solutions` can show the solution of any of its questions; and its `parts` in order, each with its `identifier`, its `title` when it has one, its `navigation_mode`, `submission_mode`, and `time_limits`, the context variable that chooses it for a candidate as `chosen_by`, where its only `qti-pre-condition` asks whether that holds its identifier, then with `presented_unchosen`, whether an attempt that is given no value of the variable is presented it, and its `sections` in document order, those of the section documents its version pins included. A section has its `depth`, 0 for one the test part holds and one more for each section around it, which stands before it; its `identifier`, `title`, and `time_limits`; the `identifier` of each item reference it holds itself, in document order, as `item_references`; and, when it selects, how many members it `presented`. Each `time_limits` gives `minimum_seconds` and `maximum_seconds` where its `qti-time-limits` declares them |
 | `items` | A test's: each item its version pins, by its `qti_identifier` and its `title`, those of the section documents it pins included, in the order of the identifiers, each once, by which a client finds the tests that can present an item, whatever their test; empty for another kind |
 | `questions` | Where an item reference of a test, or of a section document, names an item that stands for several questions or for none, how many its `data-questions` states, by the identifier of the reference, such as `{ "I2": 10 }` |
 

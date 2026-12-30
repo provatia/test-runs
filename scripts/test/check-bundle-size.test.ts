@@ -111,7 +111,7 @@ test("the font of formulas keeps to a budget of its own, and the other parts to 
   expect(player({ [font]: 207_000 })).toEqual([
     `the part ${font} takes _ bytes compressed, and its budget is _`,
   ]);
-  expect(player(others(18))).toEqual([
+  expect(player(others(20))).toEqual([
     "the sum of the parts loaded later takes _ bytes compressed, and its budget is _",
   ]);
 });

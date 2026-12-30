@@ -543,11 +543,11 @@ async fn an_item_version_a_later_one_replaced_at_its_path_is_previewed() {
 #[tokio::test]
 async fn a_preview_of_a_change_of_no_question_is_refused() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
-    let mut changed = red_planet();
-    changed["item"] = json!("itm_01m92q79rwft48nwwxbdjt2j29");
-    changed["version"] = json!(1);
+    let mut change = red_planet();
+    change["version"] = json!(1);
+    let previewed = json!({ "item": "itm_01m92q79rwft48nwwxbdjt2j29", "change": change });
 
-    let refused = start(&instance, &session, &json!({ "question": changed })).await;
+    let refused = start(&instance, &session, &previewed).await;
 
     assert_eq!(
         refused.status(),

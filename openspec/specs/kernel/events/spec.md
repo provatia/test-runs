@@ -99,7 +99,7 @@ Reads of the event log from one position SHALL yield the same events in the same
 A position SHALL reveal nothing of the events or transactions of other tenants, alone or compared with the tenant's other positions.
 
 #### Scenario: Another tenant's events between two events
-- **WHEN** tenant B records five events, on the database of tenant A, between two events of A
+- **WHEN** tenant B records five events between two events of tenant A
 - **THEN** neither the positions of A's two events nor their difference counts B's events or transactions
 
 ### Requirement: Waiting for events

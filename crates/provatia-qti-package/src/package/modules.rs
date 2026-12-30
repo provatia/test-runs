@@ -7,14 +7,14 @@
 //! outside a package, among the files beside it, resolve alike
 //! ([`ModuleResolution`]).
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
-use bytes::Bytes;
 use provatia_qti::content::PortableCustomInteraction;
 use provatia_qti::{AssessmentItem, Identifier, excerpt};
 use serde::Deserialize;
 
-use super::memory::{Memory, held_by_resolution_file};
+use super::memory::{self, Memory, held_by_resolution_file};
 use super::text_of;
 use crate::archive::{Limits, PackagedFile};
 use crate::manifest::MANIFEST;
@@ -155,7 +155,7 @@ impl ModuleResolution {
     ///
     /// Rejects a module resolution file that is none, naming the file, and
     /// the item for each module that has no location, naming the module and
-    /// its locations written as absolute URLs.
+    /// the first two locations written for it.
     pub fn resolve(
         mut self,
         path: &PackagePath,
@@ -197,8 +197,7 @@ impl<'p> ResolutionFiles<'p> {
 
     /// The locations of each module the portable custom interactions of
     /// `item`, at `path`, name, and the resolution files they were resolved
-    /// through, rejecting the item for each module that has none, with the
-    /// module's locations written as absolute URLs.
+    /// through, rejecting the item for each module that has none.
     pub(super) fn modules(
         &mut self,
         path: &PackagePath,
@@ -282,9 +281,7 @@ impl<'p> ResolutionFiles<'p> {
         let resolution = self
             .read
             .entry(file)
-            .or_insert_with_key(|file| {
-                ResolutionFile::read(file, &found.bytes(), memory, rejections)
-            })
+            .or_insert_with_key(|file| ResolutionFile::read(file, found, memory, rejections))
             .as_ref()?;
         Written::at(
             resolution.paths.get(module.as_str())?,
@@ -320,7 +317,8 @@ impl WrittenModules {
     /// The locations of each module among the files `holds` says exist,
     /// those of the first interaction naming it whose locations name a file
     /// that exists, rejecting the item at `path` for each module that has
-    /// none, with its locations written as absolute URLs.
+    /// none, with the first two locations written for it: thousands of
+    /// interactions may name one module.
     fn resolve(
         self,
         path: &PackagePath,
@@ -329,13 +327,17 @@ impl WrittenModules {
     ) -> ItemModules {
         let mut modules = BTreeMap::new();
         for (module, candidates) in self.modules {
-            let mut urls = Vec::new();
-            let mut locate = |written: Option<Written>| match written? {
-                Written::File(location) => holds(&location.file).then_some(location),
-                Written::Url(url) => {
-                    urls.push(url);
-                    None
+            let mut elsewhere = Vec::new();
+            let mut locate = |written: Option<Written>| {
+                let named = match written? {
+                    Written::File(location) if holds(&location.file) => return Some(location),
+                    Written::File(location) => location.file.to_string(),
+                    Written::Url(url) => url,
+                };
+                if elsewhere.len() < 2 {
+                    elsewhere.push(named);
                 }
+                None
             };
             let resolved = candidates.into_iter().find_map(|written| {
                 let locations = ModuleLocations {
@@ -347,7 +349,8 @@ impl WrittenModules {
             if let Some(locations) = resolved {
                 modules.insert(module, locations);
             } else {
-                let failure = PackageFailure::UnresolvedModule { module, urls };
+                let locations = elsewhere;
+                let failure = PackageFailure::UnresolvedModule { module, locations };
                 rejections.push(Some(path.as_str()), failure);
             }
         }
@@ -368,8 +371,7 @@ struct WrittenLocations {
 /// A module location as written.
 #[derive(Debug)]
 enum Written {
-    /// A path from the root of the package, `.js` appended unless it ends
-    /// the location, with its wait.
+    /// The file at a path from the root of the package, with its wait.
     File(ModuleLocation),
     /// An absolute URL, which names no file of the package, as a rejection
     /// quotes it.
@@ -383,13 +385,26 @@ impl Written {
         if path::is_absolute_url(location) {
             return Some(Written::Url(excerpt(location)));
         }
-        let file = if location.ends_with(MODULE_EXTENSION) {
-            location.to_owned()
-        } else {
-            format!("{location}{MODULE_EXTENSION}")
-        };
-        path::resolve_href(MANIFEST, &file)
+        path::resolve_href(MANIFEST, &module_file(location))
             .map(|file| Written::File(ModuleLocation { file, wait_seconds }))
+    }
+}
+
+/// The file that `location`, from which a module is loaded, names: `.js` is
+/// appended unless it ends the location.
+///
+/// ```
+/// use provatia_qti_package::module_file;
+///
+/// assert_eq!(module_file("modules/graph"), "modules/graph.js");
+/// assert_eq!(module_file("modules/graph.js"), "modules/graph.js");
+/// ```
+#[must_use]
+pub fn module_file(location: &str) -> Cow<'_, str> {
+    if location.ends_with(MODULE_EXTENSION) {
+        Cow::Borrowed(location)
+    } else {
+        Cow::Owned(format!("{location}{MODULE_EXTENSION}"))
     }
 }
 
@@ -407,22 +422,23 @@ struct ResolutionFile {
 }
 
 impl ResolutionFile {
-    /// The resolution file `bytes` hold, the file at `path`; `None`, which
-    /// rejects the file, when it is none.
+    /// The resolution file that `file`, at `path`, holds; `None`, which rejects
+    /// the file, when it is none.
     fn read(
         path: &PackagePath,
-        bytes: &Bytes,
+        file: &PackagedFile,
         memory: &mut Memory,
         rejections: &mut Rejections,
     ) -> Option<Self> {
-        if let Err(passed) = memory.count(held_by_resolution_file(bytes)) {
-            if let Some(limit_bytes) = passed {
-                let failure = PackageFailure::TooMuchMemory { limit_bytes };
-                rejections.push(Some(path.as_str()), failure);
-            }
+        let mut is_within = |counted| memory::is_within(counted, path.as_str(), rejections);
+        if !is_within(memory.expand(file.size())) {
             return None;
         }
-        let resolution = text_of(bytes).and_then(|text| {
+        let bytes = file.bytes();
+        if !is_within(memory.count(held_by_resolution_file(&bytes))) {
+            return None;
+        }
+        let resolution = text_of(&bytes).and_then(|text| {
             serde_json::from_str(text).map_err(|error| PackageFailure::InvalidModuleResolution {
                 cause: Box::new(error),
             })

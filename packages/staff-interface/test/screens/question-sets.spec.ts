@@ -62,7 +62,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
 
       // The first test begins with the set, and the second is given it.
       const [first, second] = [`${mark} First`, `${mark} Second`];
-      await follow(itemBank.putInNewTest);
+      await follow(itemBank.putInNewTest(1));
       await type(assembly.title, first);
       // Two items of the package state no maximum, which 100 needs.
       const points = page.getByRole("radio", {

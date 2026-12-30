@@ -9,7 +9,7 @@ use provatia_api::fingerprint;
 use provatia_qti::{AssessmentItem, Identifier, excerpt, xml};
 use provatia_qti_package::{
     Limits, MANIFEST, Package, PackageError, PackageFailure, PackagePath, PackagedFile,
-    ResourceType, resolve_href,
+    ResourceType, check_file, check_styles, resolve_href,
 };
 use provatia_qti_runtime::{IMAGE_HEADER_BYTES, ImageFile, ItemImages, image_files};
 use provatia_service::log;
@@ -23,18 +23,14 @@ use crate::content::item_summary::ItemSummary;
 use crate::content::{parts, pins, references, test_content, topics, versions};
 use crate::id::ContentKind;
 
-/// The resource types the kernel imports: documents, the parts of items,
-/// and web content.
-const IMPORTED: [ResourceType; 9] = [
-    ResourceType::Test,
-    ResourceType::Section,
-    ResourceType::Item,
-    ResourceType::Stimulus,
-    ResourceType::ResponseProcessingTemplate,
-    ResourceType::ResponseProcessing,
-    ResourceType::Fragment,
-    ResourceType::OutcomeDeclaration,
-    ResourceType::WebContent,
+/// The resource types whose files are for no candidate, such as usage data,
+/// which may tell an answer.
+const WITHHELD_TYPES: [ResourceType; 5] = [
+    ResourceType::ControlFile,
+    ResourceType::ResourceMetadata,
+    ResourceType::ResourceExtensionMetadata,
+    ResourceType::UsageData,
+    ResourceType::Extension,
 ];
 
 /// The resource types whose files are parts of the documents that include
@@ -85,11 +81,31 @@ pub(in crate::content) fn file_problems(detail: &str, error: PackageError) -> Ap
         .with_omitted(omitted)
 }
 
-/// A package read without error that holds only resources the kernel
-/// imports: its documents, its parts, and its assets, as the kernel stores
-/// them, and the fingerprint of the request that sent it. The bytes of each
-/// file are read from the package as the file is stored, so that an import
-/// holds those of the files it stores at once alone.
+/// Refuses `bytes` as the file at `path` where no package, and so no export,
+/// may hold it. The first ten bytes are enough, but for a stylesheet.
+pub(in crate::content) fn refuse_unpackable(path: &str, bytes: Bytes) -> Result<(), ApiError> {
+    check_file(path, &bytes.into()).map_err(unpackable)
+}
+
+/// Refuses the document at `path` whose element is `root` where a style in it
+/// keeps it from every package.
+pub(in crate::content) fn refuse_unpackable_styles(
+    path: &str,
+    root: &xml::Element,
+) -> Result<(), ApiError> {
+    check_styles(path, root).map_err(unpackable)
+}
+
+/// The refusal of a file that no package may hold for `error`.
+fn unpackable(error: PackageError) -> ApiError {
+    let detail = "no content package may hold the file; errors says why";
+    file_problems(detail, error)
+}
+
+/// A package that the kernel imports: its documents, its parts, and its
+/// assets, as the kernel stores them, and the fingerprint of the request that
+/// sent it. The bytes of each file are read from the package as the file is
+/// stored, so that an import holds those of the files it stores at once alone.
 pub(super) struct ReadPackage {
     /// The package, which holds the archive.
     pub(super) package: Package,
@@ -123,12 +139,11 @@ pub(super) struct PackagedDocument {
     pub(super) topic: Option<String>,
 }
 
-/// Reads the package `body`, refusing one that does not parse, holds a
-/// resource the kernel does not import, holds two documents of one kind
-/// with one QTI identifier, holds an item that is invalid scored by the
-/// template of the package it names, a document whose parts hold more than
-/// [`parts::MAX_PART_BYTES`], or a test that takes more memory than one may,
-/// and hashes its assets.
+/// Reads the package `body`, refusing one that does not parse, holds two
+/// documents of one kind with one QTI identifier, an item that is invalid
+/// scored by the template of the package it names, a document whose parts hold
+/// more than [`parts::MAX_PART_BYTES`], or a test that takes more memory than
+/// one may, and hashes its assets.
 pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
     let package = Package::read(body, limits(body.len())).map_err(|error| {
         file_problems(
@@ -136,7 +151,6 @@ pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
             error,
         )
     })?;
-    refuse_unimported_resources(&package)?;
     let documents = package_documents(&package)?;
     refuse_repeated_identifiers(&documents)?;
     refuse_large_tests(&package, &documents)?;
@@ -148,36 +162,6 @@ pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
         assets,
         package,
     })
-}
-
-/// Refuses a package with a resource of a type outside [`IMPORTED`].
-fn refuse_unimported_resources(package: &Package) -> Result<(), ApiError> {
-    let imported = IMPORTED.map(ResourceType::token).join(", ");
-    let errors: Vec<Invalid> = package
-        .manifest()
-        .resources
-        .iter()
-        .filter(|resource| !IMPORTED.contains(&resource.resource_type))
-        .map(|resource| {
-            Invalid::file(
-                MANIFEST,
-                None,
-                format!(
-                    "resource {} has the type {}; the kernel imports the types {imported}",
-                    resource.identifier, resource.resource_type
-                ),
-            )
-        })
-        .collect();
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(ApiError::new(
-            Code::InvalidContent,
-            "the package holds resources the kernel does not import",
-        )
-        .with_errors(errors))
-    }
 }
 
 /// The QTI documents of `package`, each as the package holds it, in the
@@ -474,6 +458,8 @@ pub(super) struct PackagedAsset {
     pub(super) digest: Vec<u8>,
     /// The image its bytes hold, if any.
     pub(super) image: Option<ImageFile>,
+    /// Whether no module loads it by a reference of its own.
+    pub(super) withheld: bool,
 }
 
 /// The files of a package beside its documents.
@@ -482,12 +468,13 @@ struct PackageFiles {
     assets: Vec<PackagedAsset>,
 }
 
-/// Refuses a package of which a document names as an asset a file that
-/// `is_asset` says is none, giving each such name once.
-fn refuse_misnamed(
+/// The assets of `package` that its documents name, refusing a package of
+/// which one names as an asset a file that `is_asset` says is none, giving each
+/// such name once.
+fn named_assets(
     package: &Package,
     is_asset: impl Fn(&PackagePath) -> bool,
-) -> Result<(), ApiError> {
+) -> Result<BTreeSet<&PackagePath>, ApiError> {
     let tests = package.tests().iter().map(|it| (&it.source, &it.assets));
     let sections = package.sections().values();
     let sections = sections.map(|it| (&it.source, &it.assets));
@@ -495,13 +482,19 @@ fn refuse_misnamed(
     let stimuli = package.stimuli().values();
     let stimuli = stimuli.map(|it| (&it.source, &it.assets));
     let documents = tests.chain(sections).chain(items).chain(stimuli);
-    let misnamed: BTreeSet<(&PackagePath, &str)> = documents
-        .flat_map(|(source, assets)| assets.iter().map(|asset| (&source.path, asset)))
-        .filter(|(_, asset)| !is_asset(&asset.path))
-        .map(|(document, asset)| (document, asset.href.as_str()))
-        .collect();
+    let mut named = BTreeSet::new();
+    let mut misnamed: BTreeSet<(&PackagePath, &str)> = BTreeSet::new();
+    for (source, assets) in documents {
+        for asset in assets {
+            if is_asset(&asset.path) {
+                named.insert(&asset.path);
+            } else {
+                misnamed.insert((&source.path, &asset.href));
+            }
+        }
+    }
     if misnamed.is_empty() {
-        return Ok(());
+        return Ok(named);
     }
     let errors = misnamed.into_iter().map(|(document, name)| {
         let detail = format!(
@@ -585,7 +578,11 @@ fn package_files(
     let is_asset = |path: &PackagePath| {
         !documents_at.contains(path) && !parts.contains(path) && path.as_str() != MANIFEST
     };
-    refuse_misnamed(package, is_asset)?;
+    let mut withheld = named_assets(package, is_asset)?;
+    let for_no_candidate = resources
+        .iter()
+        .filter(|resource| WITHHELD_TYPES.contains(&resource.resource_type));
+    withheld.extend(for_no_candidate.flat_map(|it| it.files.iter().map(|file| &file.path)));
     let declared: BTreeSet<&PackagePath> = resources
         .iter()
         .flat_map(|resource| resource.files.iter().map(|file| &file.path))
@@ -614,6 +611,7 @@ fn package_files(
                 digest,
                 image,
                 file,
+                withheld: withheld.contains(path),
             })
         })
         .collect::<Result<_, ApiError>>()?;

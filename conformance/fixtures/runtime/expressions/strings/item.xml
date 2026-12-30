@@ -29,6 +29,7 @@
   <qti-outcome-declaration identifier="SUBSTRING_SAME_CASE" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="BASE_VALUE_WITH_TAB" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="VALUE_WITH_TAB" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="VALUE_WITH_SPACE" cardinality="single" base-type="boolean"/>
   <qti-item-body>
     <p><qti-text-entry-interaction response-identifier="UK"/> <qti-text-entry-interaction response-identifier="FRANCE"/> <qti-text-entry-interaction response-identifier="MOON"/></p>
   </qti-item-body>
@@ -72,10 +73,13 @@
       </qti-substring>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="BASE_VALUE_WITH_TAB">
-      <qti-match><qti-variable identifier="MOON"/><qti-base-value base-type="string">Mars&#9;Phobos</qti-base-value></qti-match>
+      <qti-pattern-match pattern="Mars\tPhobos"><qti-base-value base-type="string">Mars&#9;Phobos</qti-base-value></qti-pattern-match>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="VALUE_WITH_TAB">
-      <qti-match><qti-variable identifier="MOON"/><qti-correct identifier="MOON"/></qti-match>
+      <qti-pattern-match pattern="Mars\tPhobos"><qti-correct identifier="MOON"/></qti-pattern-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="VALUE_WITH_SPACE">
+      <qti-pattern-match pattern="Mars Phobos"><qti-correct identifier="MOON"/></qti-pattern-match>
     </qti-set-outcome-value>
   </qti-response-processing>
 </qti-assessment-item>

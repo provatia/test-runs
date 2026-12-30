@@ -4,7 +4,8 @@
 use serde_json::{Value, json};
 
 use crate::Result;
-use crate::format_sheet::{CohortRule, FormatSheet, Placement, Section};
+use crate::cited::Cited;
+use crate::format_sheet::{CohortRule, FormatSheet, Placement, Score, Section};
 
 /// What ends the identifier of the test outcome a cohort score is written
 /// to, after that of its section or score.
@@ -19,90 +20,63 @@ pub(super) const DIFFICULTY: &str = "IRT_B";
 /// bounds of the platform's cohort score.
 const MAX_ABILITY: f64 = 4.0;
 
-/// A score or a section a cohort score of a format sheet is computed for.
+/// What a cohort score of a format sheet is computed for.
 pub(super) struct CohortUnit<'a> {
-    /// The score or the section.
+    /// The section, the score of several sections, or the total.
     pub(super) identifier: &'a str,
-    /// The test part or section an ability is estimated from, the whole
-    /// test where it is `None`.
+    /// The section an ability is estimated from, the whole test where it is
+    /// `None`.
     pub(super) items_of: Option<&'a str>,
     /// The sections whose items carry the parameters an ability is
     /// estimated from; none for a standardised score.
     pub(super) estimated: Vec<&'a str>,
 }
 
-/// The sections and scores a cohort score of `sheet` is computed for: each
-/// score of several sections, and each section that counts with points of
-/// its own outside them; none where the sheet states no cohort score. An
-/// ability is estimated from the items the kernel scores: a section's
-/// alone, or, for a score of several sections, those of the whole test,
-/// which is then the one ability; a score a marker gives has none.
-pub(super) fn cohort_units(sheet: &FormatSheet) -> Result<Vec<CohortUnit<'_>>> {
+/// What the cohort scores of `sheet` are computed for: each score of several
+/// sections, and each other section with points of its own, but none that a
+/// marker gives. An ability is estimated from the items of one section or from
+/// those of the whole test, so a test with scores of several sections has one,
+/// of its total. Nothing where the sheet states no cohort score.
+pub(super) fn cohort_units(sheet: &FormatSheet) -> Vec<CohortUnit<'_>> {
     let Some(cohort) = &sheet.cohort_score else {
-        return Ok(Vec::new());
+        return Vec::new();
     };
-    let estimated = cohort.method.method == CohortRule::Irt2pl;
-    let sections: Vec<&Section> = sheet.sections().collect();
-    let marked = |identifier: &str| {
-        sections
-            .iter()
-            .any(|section| section.identifier == identifier && section.scoring.is_marked())
-    };
-    let in_scores: Vec<&str> = sheet
+    let is_ability = cohort.method.method == CohortRule::Irt2pl;
+    let scored: Vec<&Section> = sheet
+        .sections()
+        .filter(|section| section.counted() && !section.scoring.is_marked())
+        .collect();
+    let adds = |score: &Score, section: &Section| score.sections.contains(&section.identifier);
+    let of_several: Vec<&Cited<Score>> = sheet
         .scores
         .iter()
-        .flat_map(|score| score.sections.iter().map(String::as_str))
+        .filter(|score| scored.iter().any(|section| adds(score, section)))
         .collect();
-    let mut units = Vec::new();
-    for score in &sheet.scores {
-        let summed: Vec<&str> = score.sections.iter().map(String::as_str).collect();
-        if summed.iter().all(|section| marked(section)) {
-            // A marker gives it, which the cohort does not change.
-        } else if !estimated {
-            units.push(CohortUnit {
-                identifier: &score.identifier,
-                items_of: None,
-                estimated: Vec::new(),
-            });
-        } else if summed.iter().any(|section| marked(section)) {
-            return Err(format!(
-                "{}: an ability is estimated from the items the kernel scores, and none a marker does",
-                score.identifier
-            )
-            .into());
-        } else {
-            units.push(CohortUnit {
-                identifier: &score.identifier,
-                items_of: None,
-                estimated: summed,
-            });
+    if is_ability && !of_several.is_empty() {
+        let estimated = scored.iter().map(|section| section.identifier.as_str());
+        return vec![CohortUnit {
+            identifier: "SCORE",
+            items_of: None,
+            estimated: estimated.collect(),
+        }];
+    }
+    let own = scored.iter().filter(|section| {
+        section.maximum.is_some() && !of_several.iter().any(|score| adds(score, section))
+    });
+    let own = own.map(|section| {
+        let alone = is_ability.then_some(section.identifier.as_str());
+        CohortUnit {
+            identifier: &section.identifier,
+            items_of: alone,
+            estimated: Vec::from_iter(alone),
         }
-    }
-    for section in sections {
-        let identifier = section.identifier.as_str();
-        if section.counted() && section.maximum.is_some() && !in_scores.contains(&identifier) {
-            units.push(CohortUnit {
-                identifier,
-                items_of: estimated.then_some(identifier),
-                estimated: if estimated {
-                    vec![identifier]
-                } else {
-                    Vec::new()
-                },
-            });
-        }
-    }
-    if estimated && units.len() > 1 && units.iter().any(|unit| unit.items_of.is_none()) {
-        return Err(format!(
-            "{}: the ability of a score of several sections is estimated from the whole test, and is its only one",
-            units
-                .iter()
-                .find(|unit| unit.items_of.is_none())
-                .map_or("", |unit| unit.identifier)
-        )
-        .into());
-    }
-    Ok(units)
+    });
+    let of_several = of_several.iter().map(|score| CohortUnit {
+        identifier: &score.identifier,
+        items_of: None,
+        estimated: Vec::new(),
+    });
+    of_several.chain(own).collect()
 }
 
 /// The difficulty of the item whose first question is the one at `index` of
@@ -130,7 +104,7 @@ pub(super) fn scale_refusal(sheet: &FormatSheet) -> Result<()> {
         mean,
         standard_deviation,
     } = *cohort.placement;
-    for unit in cohort_units(sheet)? {
+    for unit in cohort_units(sheet) {
         let mut difficulties = Vec::new();
         for section in sheet.sections() {
             if unit.estimated.contains(&section.identifier.as_str()) {
@@ -173,7 +147,7 @@ pub(crate) fn cohort_scores(sheet: &FormatSheet) -> Result<Option<String>> {
     };
     let mean = cohort.placement.mean;
     let standard_deviation = cohort.placement.standard_deviation.get();
-    let scores: Vec<Value> = cohort_units(sheet)?
+    let scores: Vec<Value> = cohort_units(sheet)
         .into_iter()
         .map(
             |CohortUnit {
@@ -285,12 +259,13 @@ mod tests {
     }
 
     #[test]
-    fn the_ability_of_a_score_of_several_sections_is_estimated_from_the_whole_test() {
-        let both = json!({
-            "identifier": "BOTH", "sections": ["listening1", "reading1"], "maximum": 100,
-        });
+    fn a_test_with_scores_of_several_sections_has_one_ability_of_its_total() {
+        let score = |identifier: &str, sections: &[&str], maximum: u32| json!({ "identifier": identifier, "sections": sections, "maximum": maximum });
         let format = changed(json!({
-            "/scores": cited(json!([both])),
+            "/scores": cited(json!([
+                score("BOTH", &["listening1", "reading1"], 100),
+                score("READING", &["reading1"], 50),
+            ])),
             "/cohortScore": cohort_score("irt_2pl"),
         }));
         assert_eq!(
@@ -298,7 +273,7 @@ mod tests {
             json!([{
                 "method": "irt_2pl", "discrimination": DISCRIMINATION,
                 "difficulty": DIFFICULTY, "mean": 500.0, "standard_deviation": 100.0,
-                "target": "BOTH_COHORT",
+                "target": "SCORE_COHORT",
             }])
         );
         for item in ["items/listening1-01.xml", "items/reading1-01.xml"] {

@@ -118,7 +118,7 @@ mod tests {
         for start in ['\t', '\r', '\n'] {
             assert_eq!(
                 cell(&format!("{start}x"), 200),
-                Err(TextError::ControlCharacter(start).into())
+                Err(TextError::Character(start).into())
             );
         }
         assert_eq!(cell("2027-0042", 100), Ok("2027-0042".to_owned()));

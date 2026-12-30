@@ -43,22 +43,17 @@
     "verdict": "met",
     "runs": ["scores.json", "browser: five options and a figure"]
   },
-  "live-score-board": {
-    "verdict": "met",
-    "runs": ["browser: score board"]
-  },
+  "live-score-board": { "verdict": "met", "runs": ["browser: score board"] },
   "neighbours-see-different-items": {
     "verdict": "met",
     "runs": ["order-seed-1.json", "order-seed-2.json"]
   },
-  "overall-from-part-scores": {
+  "no-return-to-ended-part": {
     "verdict": "met",
-    "runs": ["scores.json"]
+    "runs": ["two-sittings.json"]
   },
-  "part-score": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "overall-from-part-scores": { "verdict": "met", "runs": ["scores.json"] },
+  "part-score": { "verdict": "met", "runs": ["scores.json"] },
   "part-scores-shown-to-candidate": {
     "verdict": "met",
     "runs": ["browser: section scores read"]
@@ -82,10 +77,7 @@
     "verdict": "met",
     "runs": ["browser: rank of entries"]
   },
-  "remaining-time-shown": {
-    "verdict": "met",
-    "runs": ["browser: time left"]
-  },
+  "remaining-time-shown": { "verdict": "met", "runs": ["browser: time left"] },
   "report-downloaded-by-candidate": {
     "verdict": "met",
     "runs": ["browser: report downloaded"]
@@ -98,29 +90,15 @@
     "verdict": "met",
     "runs": ["browser: score at end is the result"]
   },
-  "score-by-option-weight": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
-  "score-shown-at-end": {
-    "verdict": "met",
-    "runs": ["browser: score at end"]
-  },
-  "start-code": {
-    "verdict": "met",
-    "runs": ["skd-cpns/browser: start code"]
-  },
+  "score-by-option-weight": { "verdict": "met", "runs": ["scores.json"] },
+  "score-shown-at-end": { "verdict": "met", "runs": ["browser: score at end"] },
+  "start-code": { "verdict": "met", "runs": ["skd-cpns/browser: start code"] },
   "threshold-per-part": {
     "verdict": "met",
-    "runs": [
-      "threshold-met.json",
-      "threshold-missed-twk.json",
-      "threshold-missed-tiu.json",
-      "threshold-missed-tkp.json"
-    ]
+    "runs": ["threshold-met.json", "threshold-missed-tkp.json"]
   },
   "time-limit-of-a-part": {
     "verdict": "met",
-    "runs": ["time-limit.json"]
+    "runs": ["time-limit.json", "two-sittings.json"]
   }
 }

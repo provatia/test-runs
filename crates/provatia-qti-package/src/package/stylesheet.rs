@@ -1,28 +1,126 @@
-//! The URLs by which a stylesheet of a package makes a browser request
-//! something from another host, found by the tokens of CSS Syntax Module
-//! Level 3.
+//! The URLs by which a stylesheet has a browser load files, and those that
+//! make it request something from another host, found by the tokens of CSS
+//! Syntax Module Level 3.
 
+use std::collections::BTreeSet;
 use std::str::Chars;
 
-use bytes::Bytes;
 use provatia_qti::excerpt;
+use provatia_qti::xml::{Element, Node};
 
-use crate::path::as_browsers_read;
+use crate::archive::PackagedFile;
+use crate::path::{Base, PackagePath, as_browsers_read, package_path};
 use crate::rejection::PackageFailure;
 
-/// Passes to `reject` each URL in the stylesheet `bytes` by which a browser
-/// may request something from another host, its escapes resolved: that of
-/// each `url()`, and that of each string, by which an `@import` or a function
-/// such as `image-set()` names a file. A string counts wherever it stands,
-/// since a custom property may carry it into such a function; those of
-/// `@namespace`, whose URL names no file, are left out.
-pub(super) fn check_urls(bytes: &Bytes, mut reject: impl FnMut(PackageFailure)) {
+/// The bytes of a stylesheet at most, 2 MiB. Reading one takes ten times as
+/// many of memory, since a byte that is no UTF-8 becomes three, and a long name
+/// or URL is copied twice.
+pub const MAX_STYLESHEET_BYTES: u64 = 2 * 1024 * 1024;
+
+/// Passes to `found` what [`read_urls`] finds in the stylesheet `file`, whether
+/// a document or a module applies it, or why no package may hold it at all.
+pub(super) fn read(file: &PackagedFile, mut found: impl FnMut(Result<&str, PackageFailure>)) {
+    if file.size() > MAX_STYLESHEET_BYTES {
+        return found(Err(PackageFailure::StylesheetTooLarge));
+    }
+    let bytes = file.bytes();
+    match encoding_other_than_utf_8(&bytes) {
+        Some(encoding) => found(Err(PackageFailure::StylesheetEncoding {
+            encoding: excerpt(&encoding),
+        })),
+        None => read_urls(&bytes, found),
+    }
+}
+
+/// The paths of the files that the stylesheet `bytes` at `path` names, each
+/// once, whether or not a file is there: what a browser that applies the
+/// stylesheet loads by a path from it. `None` when it names more than `most`,
+/// or `path` is not a package path by the rules of [`package_path`].
+///
+/// ```
+/// use provatia_qti_package::stylesheet_files;
+///
+/// let css = b"@import 'print.css'; h1 { background: url(../images/mars.png) }";
+/// let named = stylesheet_files("styles/planets.css", css, 2).expect("two files are named");
+/// assert!(named.iter().map(|file| file.as_str()).eq(["images/mars.png", "styles/print.css"]));
+/// assert_eq!(stylesheet_files("styles/planets.css", css, 1), None);
+/// ```
+#[must_use]
+pub fn stylesheet_files(path: &str, bytes: &[u8], most: usize) -> Option<BTreeSet<PackagePath>> {
+    let base = Base::of(&package_path(path)?);
+    let mut named = BTreeSet::new();
+    read_urls(bytes, |url| {
+        if named.len() <= most {
+            named.extend(url.ok().and_then(|url| base.resolve(url)));
+        }
+    });
+    (named.len() <= most).then_some(named)
+}
+
+/// The attributes that hold CSS: `style`, and those of SVG that may name a
+/// file.
+const STYLE_ATTRIBUTES: [&str; 10] = [
+    "clip-path",
+    "cursor",
+    "fill",
+    "filter",
+    "marker-end",
+    "marker-mid",
+    "marker-start",
+    "mask",
+    "stroke",
+    "style",
+];
+
+/// Passes to `reject` why no package may hold a style that `element` or an
+/// element inside it holds, as content kept as written may.
+pub(super) fn check_styles(element: &Element, reject: &mut impl FnMut(PackageFailure)) {
+    for attribute in &element.attributes {
+        let name = &attribute.name.local;
+        if STYLE_ATTRIBUTES
+            .iter()
+            .any(|style| name.eq_ignore_ascii_case(style))
+        {
+            check_urls(attribute.value.as_bytes(), reject);
+        }
+    }
+    for node in &element.content {
+        match node {
+            Node::Element(child) => check_styles(child, reject),
+            Node::Text { text, .. } if element.name.local.eq_ignore_ascii_case("style") => {
+                check_urls(text.as_bytes(), reject);
+            }
+            Node::Text { .. } => {}
+        }
+    }
+}
+
+/// Passes to `reject` each failure that [`read_urls`] finds in `bytes`.
+fn check_urls(bytes: &[u8], reject: &mut impl FnMut(PackageFailure)) {
+    read_urls(bytes, |url| {
+        if let Err(failure) = url {
+            reject(failure);
+        }
+    });
+}
+
+/// Passes to `found` each URL in the stylesheet `bytes` that names a file, its
+/// escapes resolved, as a browser reads it, or the failure of one by which a
+/// browser may request something from another host. The URLs are that of each
+/// `url()`, and that of each string, by which an `@import` or a function such
+/// as `image-set()` names a file. A string counts even outside of these, since
+/// a custom property may carry it into such a function, but for one that an
+/// attribute selector compares, one that `content` shows, and that of
+/// `@namespace`, whose URL names no file.
+fn read_urls(bytes: &[u8], mut found: impl FnMut(Result<&str, PackageFailure>)) {
     let text = decoded(bytes);
     let mut stylesheet = Tokens(text.chars());
     // The property, or the at-rule with its `@`, whose value comes next.
     let mut property = String::new();
+    // Each `(` and `[` that is yet to be closed.
+    let mut open = Vec::new();
     while let Some(character) = stylesheet.0.next() {
-        let (url, opens_part) = match character {
+        let (url, is_string, opens_part) = match character {
             '/' if stylesheet.skip("*") => {
                 stylesheet.skip_comment();
                 continue;
@@ -37,11 +135,25 @@ pub(super) fn check_urls(bytes: &Bytes, mut reject: impl FnMut(PackageFailure)) 
                 property = format!("@{}", stylesheet.name().to_ascii_lowercase());
                 continue;
             }
+            '(' | '[' => {
+                open.push(character);
+                continue;
+            }
+            // One that closes nothing means nothing.
+            ')' | ']' => {
+                let opening = if character == ')' { '(' } else { '[' };
+                open.pop_if(|innermost| *innermost == opening);
+                continue;
+            }
             // `image-set()` takes a string for a URL.
-            '"' | '\'' => (
-                stylesheet.string(character),
-                property.starts_with("--") || property.contains("mask"),
-            ),
+            '"' | '\'' => {
+                let string = stylesheet.string(character);
+                if open.last() == Some(&'[') || open.is_empty() && property == "content" {
+                    continue;
+                }
+                let opens_part = property.starts_with("--") || property.contains("mask");
+                (string, true, opens_part)
+            }
             _ => {
                 let Some(first) = stylesheet.name_character(character) else {
                     continue;
@@ -53,20 +165,24 @@ pub(super) fn check_urls(bytes: &Bytes, mut reject: impl FnMut(PackageFailure)) 
                     }
                     continue;
                 }
-                (stylesheet.url(), opens_parts(&property))
+                open.push('(');
+                (stylesheet.url(), false, opens_parts(&property))
             }
         };
         if property == "@namespace" {
             continue;
         }
         let read = as_browsers_read(&url);
+        let (file, part) = read.split_once('#').unzip();
         // The name of a file has a dot, written or escaped, and a `data:` URL
         // a colon, unlike a string such as `Question #1`.
-        let of_a_file = |(file, _): (&str, &str)| file.contains(['.', '%', ':']);
+        let is_name = file.unwrap_or(&read).contains(['.', '%', ':']);
         if reaches_another_host(&read) {
-            reject(PackageFailure::ExternalAsset { url: excerpt(&url) });
-        } else if opens_part && read.split_once('#').is_some_and(of_a_file) {
-            reject(PackageFailure::PartOfImage { url: excerpt(&url) });
+            found(Err(PackageFailure::ExternalAsset { url: excerpt(&url) }));
+        } else if opens_part && part.is_some() && is_name {
+            found(Err(PackageFailure::PartOfImage { url: excerpt(&url) }));
+        } else if is_name || !is_string {
+            found(Ok(&read));
         }
     }
 }
@@ -86,7 +202,7 @@ fn opens_parts(property: &str) -> bool {
 /// it is UTF-8. In another, such as ISO-2022-JP or Shift JIS, a browser may
 /// read the name of another host where UTF-8 holds none. CSS Syntax Module
 /// Level 3, section 3.2, looks for these very bytes in the first 1,024.
-pub(super) fn encoding_other_than_utf_8(bytes: &[u8]) -> Option<String> {
+fn encoding_other_than_utf_8(bytes: &[u8]) -> Option<String> {
     let declared = bytes
         .get(..1_024)
         .unwrap_or(bytes)
@@ -102,7 +218,7 @@ pub(super) fn encoding_other_than_utf_8(bytes: &[u8]) -> Option<String> {
 
 /// The text of a stylesheet: UTF-16 where a byte order mark says so, which a
 /// browser follows before anything else, and otherwise UTF-8.
-fn decoded(bytes: &Bytes) -> String {
+fn decoded(bytes: &[u8]) -> String {
     let unit: fn([u8; 2]) -> u16 = match bytes.get(..2) {
         Some([0xfe, 0xff]) => u16::from_be_bytes,
         Some([0xff, 0xfe]) => u16::from_le_bytes,
@@ -232,8 +348,8 @@ impl Tokens<'_> {
         value
     }
 
-    /// The URL of the `url(` just read, up to the quote or the `)` that ends
-    /// it.
+    /// The URL of the `url(` just read, up to the quote that ends it or before
+    /// the `)`.
     fn url(&mut self) -> String {
         self.0 = self.0.as_str().trim_start_matches(is_whitespace).chars();
         for (quote, written) in [('"', "\""), ('\'', "'")] {
@@ -242,12 +358,14 @@ impl Tokens<'_> {
             }
         }
         let mut url = String::new();
-        while let Some(character) = self.0.next() {
-            match character {
-                ')' => break,
-                '\\' => url.push(self.escaped()),
-                _ => url.push(character),
-            }
+        while !self.0.as_str().starts_with(')')
+            && let Some(character) = self.0.next()
+        {
+            url.push(if character == '\\' {
+                self.escaped()
+            } else {
+                character
+            });
         }
         url
     }
@@ -260,13 +378,47 @@ mod tests {
     /// The URLs for which the stylesheet `bytes` is rejected.
     fn found(bytes: impl AsRef<[u8]>) -> Vec<String> {
         let mut urls = Vec::new();
-        let bytes = Bytes::copy_from_slice(bytes.as_ref());
-        check_urls(&bytes, |failure| match failure {
-            PackageFailure::ExternalAsset { url } => urls.push(url),
-            PackageFailure::PartOfImage { url } => urls.push(format!("part {url}")),
-            other => panic!("{other} is no failure of a URL"),
+        read_urls(bytes.as_ref(), |url| match url {
+            Ok(_) => {}
+            Err(PackageFailure::ExternalAsset { url }) => urls.push(url),
+            Err(PackageFailure::PartOfImage { url }) => urls.push(format!("part {url}")),
+            Err(other) => panic!("{other} is no failure of a URL"),
         });
         urls
+    }
+
+    #[test]
+    fn a_stylesheet_names_the_file_of_each_url_and_of_each_string_with_a_dot() {
+        for (text, files) in [
+            ("@import 'print.css';", &["styles/print.css"][..]),
+            ("@import url(print.css) print;", &["styles/print.css"]),
+            ("p { background: url(../mars) }", &["mars"]),
+            (
+                "p { background: url('../red%20planet.png?v=2#north') }",
+                &["red planet.png"],
+            ),
+            (
+                "p { background: image-set('mars.png' 1x, \"mars%2Epng\" 2x, url(phobos.png) 3x) }",
+                &["styles/mars.png", "styles/phobos.png"],
+            ),
+            (
+                "p { --picture: 'mars.png'; background: image-set(var(--picture) 1x) }",
+                &["styles/mars.png"],
+            ),
+            (
+                "@font-face { font-family: 'Red Planet'; src: local('Mars'), url(mars.woff2) format('woff2') }",
+                &["styles/mars.woff2"],
+            ),
+            ("p::before { content: '\\f101'; }", &[]),
+            ("p { background: url(data:image/png;base64,AAAA) }", &[]),
+            ("p { background: url(../../mars.png), url(/mars.png) }", &[]),
+            ("@import 'https://other.example/mars.css';", &[]),
+        ] {
+            let named = stylesheet_files("styles/planets.css", text.as_bytes(), 2)
+                .expect("at most two files are named");
+            let named: Vec<&str> = named.iter().map(PackagePath::as_str).collect();
+            assert_eq!(named, files, "{text}");
+        }
     }
 
     #[test]
@@ -296,6 +448,11 @@ mod tests {
             "@namespace url(http://www.w3.org/1999/xhtml); p { background: url(https://other.example/a.css) }",
             "@namespace svg url(http://www.w3.org/2000/svg); @import 'https://other.example/a.css';",
             "p { & b { @namespace } background: url(https://other.example/a.css) }",
+            "p { content: image-set('https://other.example/a.css' 1x) }",
+            "p { content: url(a.png) image-set(url('b.png' c()) 1x, 'https://other.example/a.css' 2x) }",
+            "p[a='(' ] { background: image-set(url(a\\).png) 1x, 'https://other.example/a.css' 2x) }",
+            "p { background: image-set( ] 'https://other.example/a.css' 1x) }",
+            "@property --a { syntax: '<image>'; initial-value: 'https://other.example/a.css' }",
         ] {
             assert_eq!(found(text), ["https://other.example/a.css"], "{text}");
         }
@@ -386,6 +543,10 @@ mod tests {
             "/* url(https://other.example/a.png) */",
             "p::before { content: '// ' }",
             "p::before { content: 'Note: see https://other.example' }",
+            "a[href^=\"https://\"] { color: red }",
+            "a:not([href^='http:'], [href*='//other.example']) { color: red }",
+            "a::after { content: url(a.png) ' // other' }",
+            "a::after { content: '//other.example' / 'https://other.example' }",
             "p { my-url: curl(https) }",
             "p { background: my-url(https://other.example/a.png) }",
             "p { background: url(",

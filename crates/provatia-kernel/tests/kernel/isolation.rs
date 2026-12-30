@@ -23,6 +23,7 @@ const UPLOAD: &str = r#"<qti-upload-interaction response-identifier="RESPONSE">
 #[derive(Debug, Clone)]
 struct Identifiers {
     root: String,
+    asset: String,
     item: String,
     item_qti_identifier: String,
     test: String,
@@ -42,6 +43,7 @@ impl Identifiers {
         };
         Self {
             root: changed(&self.root),
+            asset: changed(&self.asset),
             item: changed(&self.item),
             item_qti_identifier: format!("{}-unknown", self.item_qti_identifier),
             test: changed(&self.test),
@@ -52,9 +54,10 @@ impl Identifiers {
     }
 
     /// Each identifier with its counterpart in `other`.
-    fn paired_with<'a>(&'a self, other: &'a Self) -> [(&'a str, &'a str); 7] {
+    fn paired_with<'a>(&'a self, other: &'a Self) -> [(&'a str, &'a str); 8] {
         [
             (&self.root, &other.root),
+            (&self.asset, &other.asset),
             (&self.item, &other.item),
             (&self.item_qti_identifier, &other.item_qti_identifier),
             (&self.test, &other.test),
@@ -345,14 +348,13 @@ fn candidate_call(operation: &str, ids: &Identifiers, own: &Own) -> Option<Call>
             Sender::Candidate,
         ),
         "get_asset" => {
-            // The calling tenant's grant, for the other tenant's root.
-            let segments: Vec<&str> = own.asset.split('/').collect();
-            let [_, "v1", "assets", grant, _, path @ ..] = segments.as_slice() else {
-                panic!("an asset URL is /v1/assets/<grant>/<root>/<path>: {}", own.asset)
+            // The calling tenant's grant, for the other tenant's asset.
+            let Some((granted, _)) = own.asset.rsplit_once('/') else {
+                panic!("an asset URL is /v1/assets/<grant>/<asset>: {}", own.asset)
             };
             Call::new(
                 Method::GET,
-                format!("/v1/assets/{grant}/{}/{}", ids.root, path.join("/")),
+                format!("{granted}/{}", ids.asset),
                 Sender::Browser,
             )
         }
@@ -444,6 +446,10 @@ async fn identifiers_of(other: &CandidateAttempt) -> Identifiers {
     assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
     let tests = client.get("/v1/content?kind=test").await.json();
     let (root, item) = root_with_an_item(client).await;
+    let asset = client
+        .upload(&root, "images/moons.png", "image/png", b"moons", None)
+        .await
+        .created_id();
     let text = |value: &Value| {
         value
             .as_str()
@@ -452,6 +458,7 @@ async fn identifiers_of(other: &CandidateAttempt) -> Identifiers {
     };
     Identifiers {
         root,
+        asset,
         item,
         item_qti_identifier: ROOT_ITEM_QTI_IDENTIFIER.to_owned(),
         test: text(&tests["data"][0]["id"]),

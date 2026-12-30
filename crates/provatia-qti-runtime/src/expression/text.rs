@@ -1,7 +1,7 @@
 //! The string operators, with QTI's NULL semantics.
 
 use provatia_qti::expression::StringMatch;
-use provatia_qti::{Single, VariableValue, case_folded, composed};
+use provatia_qti::{Single, VariableValue, as_seen, case_folded};
 
 use super::boolean;
 
@@ -41,18 +41,21 @@ impl StringComparison {
         if first.is_null() || second.is_null() {
             return VariableValue::Null;
         }
-        let compare = |whole: &str, part: &str| {
-            if self.containing {
-                whole.contains(part)
-            } else {
-                whole == part
-            }
-        };
-        boolean(if self.case_sensitive {
-            compare(&composed(whole), &composed(part))
+        let compared = if self.case_sensitive {
+            as_seen
         } else {
-            compare(&case_folded(whole), &case_folded(part))
-        })
+            case_folded
+        };
+        let whole = compared(whole);
+        if !self.containing {
+            return boolean(whole == compared(part));
+        }
+        let part = compared(&format!("|{part}|"));
+        let part = &part[1..part.len() - 1];
+        // White space at an end of a word that is looked for bounds the word,
+        // as either end of the text does.
+        let bounds = if part.trim().is_empty() { "" } else { " " };
+        boolean(!part.is_empty() && format!("{bounds}{whole}{bounds}").contains(part))
     }
 }
 
@@ -156,6 +159,26 @@ mod tests {
                 result,
                 "{comparison:?} {first:?} {second:?}"
             );
+        }
+    }
+
+    /// qti/item-processing#Word looked for in an answer
+    #[test]
+    fn white_space_at_an_end_of_what_is_looked_for_bounds_a_word() {
+        for (text, part, is_held) in [
+            ("Modern art", "\n art ", true),
+            ("modern\nart", " ART", true),
+            ("A party", " art ", false),
+            ("Olympus Mons", "\u{A0}", true),
+            ("Mars ", " ", false),
+            ("Mars", "\u{200B}", false),
+        ] {
+            let comparison = StringComparison {
+                case_sensitive: false,
+                containing: true,
+            };
+            let held = comparison.apply(&s(text), &s(part));
+            assert_eq!(held, boolean(is_held), "{text:?} {part:?}");
         }
     }
 }

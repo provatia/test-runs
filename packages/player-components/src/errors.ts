@@ -30,7 +30,7 @@ export class UnreadableResponseError extends Error {
 
 /**
  * A portable custom interaction cannot be constructed: the item view gives
- * it no module, or a module's URL is not an asset URL of the delivery; no
+ * it no module, or its first at a URL that is not the kernel's of a module; no
  * location of a module delivered it; its modules register no interaction
  * of its type; or the interaction's getInstance throws. A
  * `RenderingFailedEvent` reports it.

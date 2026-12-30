@@ -21,6 +21,8 @@ flowchart LR
 | 3. Build what is measured | `pnpm install`, `pnpm build`, and `pnpm exec playwright install chromium` | As on a Mac, but `pnpm exec playwright install --with-deps chromium`, which brings the libraries that Chromium needs |
 | 4. Measure, in about two hours | `node performance/measure.ts` | As on a Mac |
 
+The baseline is measured on the processor of a server. A save costs PostgreSQL 0.7 ms of an Apple M5 and 1.1 to 2.1 ms of a server's, so what a Mac measures shows whether a change made something slower, and not whether a budget is met.
+
 [Docker Engine](https://docs.docker.com/engine/install/) is open source. OrbStack is free for personal use alone ([Licensing](https://docs.orbstack.dev/licensing)).
 
 | Command | Does |

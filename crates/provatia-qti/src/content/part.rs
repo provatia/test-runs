@@ -56,9 +56,10 @@ macro_rules! is_part {
 /// part, the interactions of the table of [`interactions!`] first, and
 /// [`HtmlPart`] and [`HtmlPartMut`] for the elements of the HTML subset that
 /// load no resource; [`Part`] for the type of each part that
-/// [`walk_fields!`](super::walk_fields) walks; [`BodyPart::visit_content`], which walks the content of such a
-/// part; [`BodyPart::interaction`]; and [`BodyPart::attributes`]. A part of
-/// `qti`, `resources`, or `html` carries the common attributes in its field
+/// [`walk_fields!`](super::walk_fields) walks; [`BodyPart::visit_content`],
+/// which walks the content of such a part; [`BodyPart::interaction`]; and
+/// [`BodyPart::attributes`], to be changed [`BodyPartMut::attributes`]. A part
+/// of `qti`, `resources`, or `html` carries the common attributes in its field
 /// `attributes`, and one of `leaves` holds no part.
 macro_rules! body_parts {
     (
@@ -218,6 +219,25 @@ macro_rules! body_parts {
                     $(BodyPart::$plain(_))|+
                     | BodyPart::Include(_)
                     | $(BodyPart::$leaf(_))|+ => None,
+                }
+            }
+        }
+
+        impl<'a> BodyPartMut<'a> {
+            /// The common attributes of the part, to be changed, or `None`
+            /// for a part that carries none.
+            pub(crate) fn attributes(self) -> Option<&'a mut CommonAttributes> {
+                match self {
+                    $(BodyPartMut::$interaction(part) => Some(&mut part.attributes),)+
+                    $(BodyPartMut::$qti(part) => Some(&mut part.attributes),)+
+                    $(BodyPartMut::$resource(part) => Some(&mut part.attributes),)+
+                    BodyPartMut::Html(html) => match html {
+                        $(HtmlPartMut::$html(part) => Some(&mut part.attributes),)+
+                        $(HtmlPartMut::$html_plain(_))|+ => None,
+                    },
+                    $(BodyPartMut::$plain(_))|+
+                    | BodyPartMut::Include(_)
+                    | $(BodyPartMut::$leaf(_))|+ => None,
                 }
             }
         }

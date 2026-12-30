@@ -31,6 +31,7 @@ No self-hostable service stores QTI 3 content without loss, runs all of it, and 
 | Webhooks and notifications; rostering, analytics, and credentials (OneRoster, Caliper, Open Badges, CLR, CASE, LTI Names and Role Provisioning Services); proctoring, and an adapter for the 1EdTech Proctoring Services Specification; psychometric analysis, marker calibration, and agreement statistics; marking by a model; tools such as calculators | A client builds them on either public API |
 | Delivering an examination without a connection, registration, payment, and what else design decision "What Provatia leaves out, and why" names | It gives the reason of each |
 | What QTI leaves to a vendor | Such content is stored and exported without loss, and not delivered (design decision "All of QTI 3.0.1 runs, but what it leaves to vendors") |
+| A question that another tool shows, which a package names by an LTI link | The tool would give its score, which nobody here could compute again or explain |
 | Converting content of QTI 1 or 2 | It is converted before it is imported. No simulated programme asks for it |
 | An engine for adaptive tests | It needs calibrated items and a psychometrician. The CAT standard joins the engines that have both |
 | 1EdTech certification, and anything that needs membership | It is an agreement renewed each year |

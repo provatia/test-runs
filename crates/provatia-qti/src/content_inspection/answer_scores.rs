@@ -5,16 +5,19 @@
 use std::collections::{BTreeSet, HashMap};
 use std::slice;
 
-use super::unmatched_keys::Offer;
+use super::unmatched_keys::{Offer, can_be_given};
 use crate::expression::{Expression, UnaryOperator, Variable, VariableReference};
 use crate::item::AssessmentItem;
-use crate::processing::{Condition, ResponseRule, StandardTemplate};
+use crate::processing::{Condition, ResponseRule, StandardTemplate, TemplateRule, each_rule};
 use crate::simple_types::{Identifier, Lexical};
 use crate::variable_value::Single;
-use crate::variables::Cardinality;
+use crate::variables::{Cardinality, ResponseDeclaration};
 
 /// The outcome variable that holds the score of an item.
-const SCORE: &str = "SCORE";
+pub(super) const SCORE: &str = "SCORE";
+
+/// The outcome variable whose value `CC2_match_basic` gives the right answer.
+pub(super) const MAXSCORE: &str = "MAXSCORE";
 
 /// What one answer gives the score of an item: an option chosen, a gap filled,
 /// or a whole response where nothing less gives anything.
@@ -32,7 +35,7 @@ impl AssessmentItem {
     /// range, or several, each once, where its responses are scored
     /// otherwise, without those that give nothing beside others. What no
     /// answer gives, by a branch for a response that is NULL, is left out,
-    /// and so are the bounds of a mapping of several values.
+    /// and so are the bounds of what several answers to one response give.
     ///
     /// They are read of the standard response processing templates, of the
     /// declared range of a score from outside, and of rules that each set the
@@ -89,18 +92,42 @@ impl AssessmentItem {
             offers: Offer::of_each(self),
         };
         let processing = self.response_processing.as_ref()?;
-        let mut defaults = score.default_value.iter().flat_map(|of| &of.values);
+        let from_start = self.number_at_start(SCORE);
         match processing.standard_template() {
-            Some(StandardTemplate::MatchCorrect | StandardTemplate::MatchBasic) => {
+            Some(StandardTemplate::MatchCorrect) => {
                 Some(vec![AnswerScores::NOTHING.or(AnswerScores::only(1.0))])
+            }
+            Some(StandardTemplate::MatchBasic) => {
+                let right = AnswerScores::only(self.number_at_start(MAXSCORE)?);
+                Some(vec![right.or(AnswerScores::only(from_start?))])
             }
             Some(StandardTemplate::MapResponse | StandardTemplate::MapResponseFeedback) => {
                 Some(vec![reading.mapped(&Identifier::from_static("RESPONSE"))?])
             }
-            None if defaults.all(|of| *of.value.value() == Single::Float(0.0)) => {
-                reading.rules(&processing.rules)
-            }
+            None if from_start == Some(0.0) => reading.rules(&processing.rules),
             Some(StandardTemplate::MapResponsePoint) | None => None,
+        }
+    }
+
+    /// The number that the outcome variable `outcome` holds before response
+    /// processing: 0 where it declares none, and not known where template
+    /// processing sets one.
+    pub(super) fn number_at_start(&self, outcome: &'static str) -> Option<f64> {
+        let outcome = Identifier::from_static(outcome);
+        let mut is_set = false;
+        if let Some(processing) = &self.template_processing {
+            each_rule(&processing.rules, &mut |rule| {
+                is_set |=
+                    matches!(rule, TemplateRule::SetDefaultValue(set) if set.identifier == outcome);
+            });
+        }
+        let declaration = self.outcome_declaration(&outcome).filter(|_| !is_set)?;
+        let Some(default) = &declaration.default_value else {
+            return Some(0.0);
+        };
+        match default.values.first()?.value.value() {
+            Single::Float(number) => Some(number + 0.0),
+            _ => None,
         }
     }
 }
@@ -113,6 +140,39 @@ impl AnswerScores {
             minimum: number,
             maximum: number,
         }
+    }
+
+    /// What the mapping of `declaration` gives one value that a candidate can
+    /// give the interaction of `offer`. Where an answer is one of options that
+    /// are all mapped, the default is out of reach.
+    pub(super) fn mapped(
+        declaration: &ResponseDeclaration,
+        offer: Option<&Offer<'_>>,
+    ) -> Option<Self> {
+        let mapping = declaration.mapping.as_ref()?;
+        let is_whole = declaration.cardinality == Cardinality::Single
+            || offer.is_some_and(|offer| offer.most == 1);
+        let entries = mapping.entries.iter();
+        let mapped = entries.clone().map(|entry| &entry.map_key[..]).collect();
+        let is_each_mapped = is_whole && offer.is_some_and(|offer| offer.is_within(&mapped));
+        let default = mapping
+            .attributes
+            .default_value
+            .as_ref()
+            .map_or(0.0, number);
+        entries
+            .filter(|entry| can_be_given(offer, &entry.map_key))
+            .map(|entry| number(&entry.mapped_value))
+            .chain((!is_each_mapped).then_some(default))
+            .map(|given| {
+                if is_whole {
+                    bounded(declaration, given)
+                } else {
+                    given
+                }
+            })
+            .map(Self::only)
+            .reduce(Self::or)
     }
 
     /// The least and the greatest of these and `other`.
@@ -261,31 +321,24 @@ impl<'i> Reading<'i> {
         Some(Given { scores, adds })
     }
 
-    /// What the mapping of `response` gives the values that a candidate can
-    /// give. Where one is chosen of options that are all mapped, its default
-    /// is out of reach, and its bounds hold for what the one gives.
     fn mapped(&self, response: &Identifier) -> Option<AnswerScores> {
         let declaration = self.item.response_declaration(response)?;
-        let mapping = declaration.mapping.as_ref()?;
-        let bounds = &mapping.attributes;
-        let is_one = declaration.cardinality == Cardinality::Single;
-        let offer = self.offers.get(response);
-        let entries = mapping.entries.iter();
-        let is_mapped = |value: &str| entries.clone().any(|entry| entry.map_key == value);
-        let is_each_mapped = is_one && offer.is_some_and(|offer| offer.is_each(is_mapped));
-        let default = bounds.default_value.as_ref().map_or(0.0, number);
-        let given = entries
-            .clone()
-            .filter(|entry| offer.is_none_or(|offer| offer.holds(&entry.map_key)))
-            .map(|entry| number(&entry.mapped_value))
-            .chain((!is_each_mapped).then_some(default));
-        let least = bounds.lower_bound.as_ref().filter(|_| is_one).map(number);
-        let most = bounds.upper_bound.as_ref().filter(|_| is_one).map(number);
-        given
-            .map(|number| number.max(least.unwrap_or(number)))
-            .map(|number| AnswerScores::only(number.min(most.unwrap_or(number))))
-            .reduce(AnswerScores::or)
+        AnswerScores::mapped(declaration, self.offers.get(response))
     }
+}
+
+/// What the mapping of `declaration` gives a whole response whose values it
+/// gives the sum `given`: its bounds are those of a container alone (QTI 3.0.1
+/// information model, section 5.88.1).
+pub(super) fn bounded(declaration: &ResponseDeclaration, given: f64) -> f64 {
+    let is_container = declaration.cardinality != Cardinality::Single;
+    let Some(mapping) = declaration.mapping.as_ref().filter(|_| is_container) else {
+        return given;
+    };
+    let least = mapping.attributes.lower_bound.as_ref().map(number);
+    let most = mapping.attributes.upper_bound.as_ref().map(number);
+    let raised = given.max(least.unwrap_or(given));
+    raised.min(most.unwrap_or(raised))
 }
 
 /// Whether `rule` sets the score, or ends what does.

@@ -486,8 +486,9 @@ fn a_document_in_the_namespace_of_the_guides_examples_is_rejected() {
     assert_eq!(
         support::diagnostics(PnpDocument::read(&guide_example(1))),
         [format!(
-            "2:1: the root element is access-for-all-pnp; expected access-for-all-pnp in the \
-             namespace {}",
+            "2:1: the root element is access-for-all-pnp in the namespace \
+             http://www.imsglobal.org/xsd/qtiv3p0/imsafa3p0pnp_v1p0; expected access-for-all-pnp \
+             in the namespace {}",
             support::PNP
         )]
     );

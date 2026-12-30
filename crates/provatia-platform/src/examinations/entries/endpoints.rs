@@ -455,6 +455,9 @@ pub(crate) struct AddedEntries {
     /// examination does not take, so that no entry added states it; for a
     /// repeat, nothing.
     left_out: Vec<LeftOut>,
+    /// How many of the candidates have an entry that is withdrawn, which it
+    /// stays.
+    withdrawn: usize,
 }
 
 #[utoipa::path(
@@ -522,8 +525,17 @@ pub(crate) async fn add(
             request.room.as_ref(),
         )
         .await?;
+        let named = EntryQuery {
+            candidate_records: Some(&records),
+            state: Some(EntryState::Withdrawn),
+            ..EntryQuery::of(examination.id)
+        };
+        let withdrawn = super::list(transaction, &named).await?.len();
         if added.is_empty() {
-            return Ok(Changed::unchanged(Json(AddedEntries::default())));
+            return Ok(Changed::unchanged(Json(AddedEntries {
+                withdrawn,
+                ..AddedEntries::default()
+            })));
         }
         let left_out = request
             .take_along(transaction, actor, &examination, test.as_ref(), &mut added)
@@ -552,7 +564,11 @@ pub(crate) async fn add(
                 .collect()
         };
         Ok(Changed::new(
-            Json(AddedEntries { added, left_out }),
+            Json(AddedEntries {
+                added,
+                left_out,
+                withdrawn,
+            }),
             AuditRecord::new("entry.add", &examination.id),
             events,
         ))
@@ -591,16 +607,19 @@ async fn added_before(
     // cover, the first answer held nothing.
     let covered = assignments::coverage(transaction, actor, examination).await?;
     let room = request.room.as_ref().map(Room::as_str);
+    let added: Vec<EntryView> = super::list(transaction, &named)
+        .await?
+        .into_iter()
+        .filter(|entry| {
+            let entered_in = entry.room.as_deref();
+            entered_in == room || covered.covers(entered_in)
+        })
+        .map(|entry| EntryView::new(entry, None))
+        .collect();
+    let is_withdrawn = |entry: &&EntryView| entry.state == EntryState::Withdrawn;
     Ok(Json(AddedEntries {
-        added: super::list(transaction, &named)
-            .await?
-            .into_iter()
-            .filter(|entry| {
-                let entered_in = entry.room.as_deref();
-                entered_in == room || covered.covers(entered_in)
-            })
-            .map(|entry| EntryView::new(entry, None))
-            .collect(),
+        withdrawn: added.iter().filter(is_withdrawn).count(),
+        added,
         left_out: Vec::new(),
     }))
 }

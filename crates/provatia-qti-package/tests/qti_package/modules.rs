@@ -322,7 +322,43 @@ fn a_module_nothing_resolves_is_rejected_with_its_item() {
     );
     assert_eq!(
         support::rejections(&support::owned_text_archive(&files), Limits::default()),
-        ["item.xml: module graph has no location that is a file of the package"]
+        [
+            "item.xml: module graph has no location that is a file of the package: not modules/graph.js"
+        ]
+    );
+}
+
+#[test]
+fn a_rejected_module_is_told_with_two_of_its_locations() {
+    let mut item = support::item("graphing", "", "", "");
+    for number in 1..=3 {
+        let declared = format!(
+            r#"<qti-interaction-modules><qti-interaction-module id="graph" primary-path="{number}/graph" fallback-path="https://cdn.example/{number}.js"/></qti-interaction-modules>"#
+        );
+        let response = format!("RESPONSE{number}");
+        let interaction = interaction("graph", &declared).replace("RESPONSE", &response);
+        let declaration = format!(
+            r#"<qti-response-declaration identifier="{response}" cardinality="single" base-type="string"/>"#
+        );
+        item = item
+            .replacen(
+                "  <qti-outcome-declaration",
+                &(declaration + "  <qti-outcome-declaration"),
+                1,
+            )
+            .replacen(
+                "  </qti-item-body>",
+                &(interaction + "  </qti-item-body>"),
+                1,
+            );
+    }
+    let mut files = package_files("", &[("modules/graph.js", MODULE)]);
+    files[1].1 = item;
+    assert_eq!(
+        support::rejections(&support::owned_text_archive(&files), Limits::default()),
+        [
+            "item.xml: module graph has no location that is a file of the package: not 1/graph.js nor https://cdn.example/1.js"
+        ]
     );
 }
 
@@ -364,7 +400,7 @@ fn a_module_only_at_an_absolute_url_is_rejected_naming_the_url() {
         assert_eq!(
             support::rejections(&support::owned_text_archive(&files), Limits::default()),
             [format!(
-                "item.xml: module graph has no location that is a file of the package, only the absolute URLs {url}"
+                "item.xml: module graph has no location that is a file of the package: not {url}"
             )]
         );
     }
@@ -564,7 +600,7 @@ fn an_item_outside_a_package_is_rejected_for_a_module_nothing_resolves() {
     assert_eq!(
         messages(error),
         [
-            "items/item.xml: module graph has no location that is a file of the package, only the absolute URLs //cdn.example/modules/graph"
+            "items/item.xml: module graph has no location that is a file of the package: not //cdn.example/modules/graph"
         ]
     );
 }
