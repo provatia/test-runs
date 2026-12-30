@@ -18383,7 +18383,7 @@
           "content"
         ],
         "summary": "Import a content package",
-        "description": "Imports a QTI 3 content package into the organisation's tenant in the kernel, and returns each content object the import created or gave a new version.",
+        "description": "Imports a QTI 3 content package into the organisation's tenant in the kernel, and returns each content object of the package. One that the package holds as its latest version is gains no version.",
         "operationId": "import_package",
         "parameters": [
           {
@@ -18414,7 +18414,7 @@
         },
         "responses": {
           "201": {
-            "description": "The content objects the import stored",
+            "description": "The content objects of the package",
             "content": {
               "application/json": {
                 "schema": {
@@ -29421,10 +29421,6 @@
             "$ref": "#/components/schemas/Admission",
             "description": "Who admits its entries: `invigilator`, by an admission of each\nwaiting entry, or `automatic`, as its access code is accepted;\n`invigilator` when omitted."
           },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer; `false` when omitted."
-          },
           "attempt_limit": {
             "type": "integer",
             "format": "int32",
@@ -30381,7 +30377,6 @@
           "admitted_by",
           "device_check",
           "end_waits_for_answers",
-          "answers_final_when_chosen",
           "rooms",
           "without_room",
           "time_warning_minutes",
@@ -30400,10 +30395,6 @@
           "admitted_by": {
             "$ref": "#/components/schemas/Admission",
             "description": "Who admits its entries: an invigilator, or the acceptance of their\naccess code."
-          },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer, which they confirm before it is given."
           },
           "attempt_limit": {
             "type": "integer",
@@ -31377,14 +31368,15 @@
       },
       "ImportedContent": {
         "type": "object",
-        "description": "A content object an import created or gave a new version.",
+        "description": "A content object of an imported package.",
         "required": [
           "id",
           "kind",
           "qti_identifier",
           "title",
           "version",
-          "companion_materials"
+          "companion_materials",
+          "unchanged"
         ],
         "properties": {
           "companion_materials": {
@@ -31408,11 +31400,21 @@
           },
           "qti_identifier": {
             "type": "string",
-            "description": "The QTI identifier of the version the import stored."
+            "description": "The QTI identifier of the version the import stored, or found."
+          },
+          "restored_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the earlier version whose document that version has, where\nthe import put it in place of a later one; absent for any other.",
+            "minimum": 0
           },
           "title": {
             "type": "string",
             "description": "The title of that version."
+          },
+          "unchanged": {
+            "type": "boolean",
+            "description": "Whether the package holds it as its latest version is, so that the\nimport stored no version of it."
           },
           "version": {
             "type": "integer",
@@ -31424,7 +31426,7 @@
       },
       "ImportedPackage": {
         "type": "object",
-        "description": "What an import stored.",
+        "description": "What an imported package holds.",
         "required": [
           "content"
         ],
@@ -31434,7 +31436,7 @@
             "items": {
               "$ref": "#/components/schemas/ImportedContent"
             },
-            "description": "Each content object the import created or gave a new version: its\ntests, sections, items, and stimuli, each kind in order of path."
+            "description": "Each content object of the package: its tests, sections, items, and\nstimuli, each kind in order of path."
           }
         }
       },
@@ -38741,10 +38743,6 @@
           "admitted_by": {
             "$ref": "#/components/schemas/Admission",
             "description": "Who admits its entries, of a draft."
-          },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer, of a draft."
           },
           "attempt_limit": {
             "type": "integer",

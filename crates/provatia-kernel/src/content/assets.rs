@@ -850,6 +850,67 @@ pub(super) async fn list_by_roots(
     .await
 }
 
+/// The number of each of `named` whose file is another one than the version
+/// that it is compared with has: the number, a path of `root`, and the root
+/// and the path at which that version has its own. A file that neither has is
+/// none.
+pub(super) async fn list_differing(
+    transaction: &mut Transaction,
+    root: RootId,
+    named: &[(i32, &str, (RootId, String))],
+) -> Result<Vec<i32>, sqlx::Error> {
+    let mut numbers = Vec::with_capacity(named.len());
+    let mut paths = Vec::with_capacity(named.len());
+    let mut held_roots = Vec::with_capacity(named.len());
+    let mut held_paths = Vec::with_capacity(named.len());
+    for (number, path, (held_root, held_path)) in named {
+        numbers.push(*number);
+        paths.push(*path);
+        held_roots.push(held_root.uuid());
+        held_paths.push(held_path.as_str());
+    }
+    sqlx::query_scalar(
+        "SELECT DISTINCT named.number
+         FROM unnest($2::integer[], $3::text[], $4::uuid[], $5::text[])
+              AS named (number, path, held_root, held_path)
+         LEFT JOIN assets now ON now.root_id = $1 AND now.path = named.path
+         LEFT JOIN assets held ON held.root_id = named.held_root AND held.path = named.held_path
+         WHERE (now.digest, now.media_type) IS DISTINCT FROM (held.digest, held.media_type)",
+    )
+    .bind(root.uuid())
+    .bind(&numbers)
+    .bind(&paths)
+    .bind(&held_roots)
+    .bind(&held_paths)
+    .fetch_all(&mut **transaction)
+    .await
+}
+
+/// Those of `roots` that hold the assets that `root` holds, and no other, a
+/// module of each finding the same files.
+pub(super) async fn list_roots_of_same(
+    transaction: &mut Transaction,
+    root: RootId,
+    roots: &[RootId],
+) -> Result<BTreeSet<RootId>, sqlx::Error> {
+    let roots: Vec<Uuid> = roots.iter().map(|root| root.uuid()).collect();
+    let same: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT other.root_id FROM unnest($2::uuid[]) AS other (root_id)
+         WHERE (SELECT count(*) FROM assets WHERE root_id = other.root_id)
+               = (SELECT count(*) FROM assets WHERE root_id = $1)
+           AND NOT EXISTS (
+               SELECT FROM assets now WHERE now.root_id = $1 AND NOT EXISTS (
+                   SELECT FROM assets held WHERE held.root_id = other.root_id AND held.path = now.path
+                     AND (held.digest, held.media_type, held.withheld)
+                         = (now.digest, now.media_type, now.withheld)))",
+    )
+    .bind(root.uuid())
+    .bind(&roots)
+    .fetch_all(&mut **transaction)
+    .await?;
+    Ok(same.into_iter().map(RootId::from).collect())
+}
+
 /// The size of the assets of `roots`, in bytes.
 pub(super) async fn total_bytes(
     transaction: &mut Transaction,

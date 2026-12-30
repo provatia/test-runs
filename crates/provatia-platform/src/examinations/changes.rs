@@ -144,10 +144,6 @@ pub(crate) struct ExaminationChange {
     /// a draft.
     #[schema(nullable = false)]
     pub(crate) end_waits_for_answers: Option<bool>,
-    /// Whether the first option a candidate chooses in a question of one
-    /// choice is their final answer, of a draft.
-    #[schema(nullable = false)]
-    pub(crate) answers_final_when_chosen: Option<bool>,
     /// The minutes, from 0 to 1,440, that the breaks of one attempt may take
     /// together, for the candidates whose PNP document grants them, or
     /// `null` for no limit; of a draft.
@@ -276,8 +272,6 @@ impl ExaminationChange {
             admitted_by: members.optional("admitted_by", member::enumerated),
             device_check: members.optional("device_check", member::enumerated),
             end_waits_for_answers: members.optional("end_waits_for_answers", member::boolean),
-            answers_final_when_chosen: members
-                .optional("answers_final_when_chosen", member::boolean),
             break_minutes: members.optional("break_minutes", member::removable(break_minutes)),
             start_code_minutes: members
                 .optional("start_code_minutes", member::removable(start_code_minutes)),
@@ -365,10 +359,6 @@ impl ExaminationSettings {
         set(
             &mut given.end_waits_for_answers,
             change.end_waits_for_answers,
-        );
-        set(
-            &mut given.answers_final_when_chosen,
-            change.answers_final_when_chosen,
         );
         let break_minutes = change.break_minutes.map(member::Change::into_value);
         set(&mut given.break_minutes, break_minutes);
@@ -1086,12 +1076,12 @@ async fn permitted(
                     Code::ExaminationPublished,
                     format!(
                         "the examination {} is published, so its test version, its attempt \
-                         limit, its marking settings, its admission, its device check, whether its end waits \
-                         for every answer, whether a first answer is final, its breaks, its warning \
-                         minutes, when its results and solutions are released, whether its \
-                         candidates may cancel one, and whether it is taken in Safe Exam Browser \
-                         do not change, its schedule of test parts is not removed, and its score \
-                         board is not turned on",
+                         limit, its marking settings, its admission, its device check, whether \
+                         its end waits for every answer, its breaks, its warning minutes, when \
+                         its results and solutions are released, whether its candidates may \
+                         cancel one, and whether it is taken in Safe Exam Browser do not \
+                         change, its schedule of test parts is not removed, and its score board \
+                         is not turned on",
                         examination.id
                     ),
                 ));

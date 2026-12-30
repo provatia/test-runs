@@ -78,17 +78,9 @@ Once the kernel states an item closed, as after the last attempt it allows or as
 - **WHEN** the time of a question ends while the focus is on "Remove" of a pair that the kernel has refused as late
 - **THEN** the pair goes, and the focus is on the first choice of the question
 
-#### Scenario: Confirmation that goes
-- **WHEN** the time of a question whose answer is final once chosen ends while the focus is on the confirmation of an option
-- **THEN** the focus is on the question
-
 #### Scenario: Return to a closed question
 - **WHEN** a candidate returns to a question of a part with individual submission whose only attempt they submitted with the choice `A`, and activates the choice `B`
 - **THEN** the question shows `A` chosen, and the player sends no response
-
-#### Scenario: Option not confirmed as the question closes
-- **WHEN** a question whose answer is final once chosen (`specs/player/shell` "Answer final once chosen") closes while an option the candidate chose waits for its confirmation
-- **THEN** the question shows no option chosen, as none is recorded, and offers no confirmation
 
 ### Requirement: Item kept while its asset URLs are renewed
 When the host gives the item on screen again and nothing but its asset URLs' grants differ, the player SHALL keep the item as shown, with the focus and what the candidate is doing in it, and SHALL use the new URLs for what is still to be loaded. An item that holds a portable custom interaction that runs in a frame, which loads files by the grant it was made with, is rendered again.
@@ -499,7 +491,7 @@ An interaction SHALL refuse a choice that takes part in as many matches, pairs, 
 - **THEN** the response sent holds `IMG1` there alone, and a screen reader hears that `IMG2` was taken out
 
 ### Requirement: Answer taken back
-An interaction whose answer a candidate replaces but cannot undo, being a choice, hottext, hotspot, or match interaction answered by radio buttons, a slider, an order of every choice, a drawing, or an upload, SHALL offer a control beneath it, once it has an answer, that gives the response no value. Its place SHALL be kept while it does not show. It SHALL NOT be offered where a minimum asks for an answer, where an answer is final once chosen, or once the item takes none.
+An interaction whose answer a candidate replaces but cannot undo, being a choice, hottext, hotspot, or match interaction answered by radio buttons, a slider, an order of every choice, a drawing, or an upload, SHALL offer a control beneath it, once it has an answer, that gives the response no value. Its place SHALL be kept while it does not show. It SHALL NOT be offered where a minimum asks for an answer, or once the item takes none.
 
 #### Scenario: Answer cleared
 - **WHEN** a candidate chooses `B` of a choice interaction whose `max-choices` is 1, and then presses Enter twice on "Clear my answer"

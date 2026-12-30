@@ -93,11 +93,8 @@ pub(crate) async fn list(
         .await?
         .ok_or_else(|| not_found(id))?;
     let rows: Vec<Referrer> = sqlx::query_as(
-        "WITH holding AS (
-             SELECT r.content_id, coalesce(p.placed_version, (
-                 SELECT max(v.version) FROM content_versions v
-                 WHERE v.tenant_id = p.tenant_id AND v.content_id = p.content_id
-                   AND v.root_id = p.root_id AND v.path = p.path)) AS referenced
+        concat!("WITH holding AS (
+             SELECT r.content_id, ", held_version!(), " AS referenced
              FROM root_paths p JOIN content_references r USING (tenant_id, root_id, path)
              WHERE p.content_id = $1
          )
@@ -130,7 +127,7 @@ pub(crate) async fn list(
          WHERE ($2::uuid IS NULL OR o.content_id > $2)
            AND (referring.version IS NULL OR referring.version = latest.version)
          GROUP BY o.content_id, o.kind, o.qti_identifier, o.title, latest.version
-         ORDER BY o.content_id LIMIT $3",
+         ORDER BY o.content_id LIMIT $3"),
     )
     .bind(id.uuid)
     .bind(page.after())

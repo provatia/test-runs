@@ -2251,7 +2251,7 @@
             }
           },
           "409": {
-            "description": "The revision is not current, the item is not presented or is closed, its answer is final, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `answer_final`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
+            "description": "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2444,7 +2444,7 @@
             }
           },
           "409": {
-            "description": "The revision is not current, the item is not presented or is closed, as when its attempts are exhausted, its answer is final, the test part submits its items together, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `answer_final`, `simultaneous_submission`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
+            "description": "The revision is not current, the item is not presented or is closed, as when its attempts are exhausted, the test part submits its items together, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `simultaneous_submission`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9445,7 +9445,7 @@
           "content"
         ],
         "summary": "Export content as a package",
-        "description": "Writes a test version, with the sections, items, and stimuli it pins, or a set of item versions, with the stimuli they refer to in the version a test created now would pin, as a QTI 3 content package: each document byte for byte as stored at its path, with the parts and assets of its root, and those of an item or a section placed in the test's root under the directory it is placed in: of several, the shortest, and the first of those as short. A reference of a test or a section names the document where the package holds it. A file of a root an import created is declared by the resource that declared it in the package, with its metadata, unless it is a document's version the import did not store; when every document is a version one import stored, the package's identifier and metadata name the export. The QTI metadata of an item's resource gains what the item's document states and the package it was imported with did not. The topic of an item is a classification of the purpose `discipline` in the LOM metadata of its resource.",
+        "description": "Writes a test version, with the sections, items, and stimuli it pins, or a set of item versions, with the stimuli they refer to in the version a test created now would pin, as a QTI 3 content package: each document byte for byte as stored at its path, with the parts and assets of its root, and those of an item or a section placed in the test's root under the directory it is placed in: of several, the shortest, and the first of those as short. A reference of a test or a section names the document where the package holds it. A file of a root an import created is declared by the resource that declared it in the package, with its metadata, unless it is a document's version the import did not store; when every document is a version one import stored, the package's identifier and metadata name the export. The QTI metadata of an item's resource gains what the item's document states and the package it was imported with did not. The topic of an item is a classification of the purpose `discipline` in the LOM metadata of its resource. A document that an import found unchanged is taken from the root of that import where it stored another document of the export.",
         "operationId": "export_content",
         "requestBody": {
           "content": {
@@ -9787,7 +9787,7 @@
           "content"
         ],
         "summary": "Import a content package",
-        "description": "Creates a root holding the package's tests, sections, items, and stimuli, each as the package holds it, its parts, and its assets at their paths in the package. A document becomes a new version of the content object of its kind with its QTI identifier, or a new content object when the tenant has none. An item without a topic is given the first entry of the first classification of the purpose `discipline` in the LOM metadata of its resource. Everything is stored, or nothing is.",
+        "description": "Creates a root holding the package's tests, sections, items, and stimuli, each as the package holds it, its parts, and its assets at their paths in the package. A document becomes a new version of the content object of its kind with its QTI identifier, or a new content object when the tenant has none. One that is as the latest version is, with the files and the documents it refers to, becomes none, and the root holds that version at its path. An item without a topic is given the first entry of the first classification of the purpose `discipline` in the LOM metadata of its resource. Everything is stored, or nothing is.",
         "operationId": "import_package",
         "parameters": [
           {
@@ -11477,7 +11477,6 @@
           "stale_position",
           "stale_version",
           "item_not_open",
-          "answer_final",
           "move_not_available",
           "minimum_time_not_elapsed",
           "items_unanswered",
@@ -12063,10 +12062,6 @@
           "test_version"
         ],
         "properties": {
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer; `false` when omitted."
-          },
           "break_seconds": {
             "type": "integer",
             "format": "int32",
@@ -12191,7 +12186,6 @@
           "state",
           "review_policy",
           "end_waits_for_answers",
-          "answers_final_when_chosen",
           "time_warning_minutes",
           "replacements",
           "accepted_rescorings",
@@ -12205,10 +12199,6 @@
               "$ref": "#/components/schemas/Rescoring"
             },
             "description": "What each rescoring accepted for it was asked for with, in the order\nthey were accepted, those replaced again since included, so that a\nclient whose request was not answered finds whether the kernel\naccepted it."
-          },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer."
           },
           "break_seconds": {
             "type": "integer",
@@ -12351,6 +12341,13 @@
           "title"
         ],
         "properties": {
+          "externally_scored": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutcomeDescription"
+            },
+            "description": "Its outcome variables that something other than response processing\ngives their values, in the order declared."
+          },
           "qti_identifier": {
             "type": "string",
             "description": "Its QTI identifier."
@@ -12662,14 +12659,16 @@
       },
       "Import": {
         "type": "object",
-        "description": "What an import placed in its root, each content object as of the version\nthe import stored.",
+        "description": "What an import placed in its root, each content object as of the version\nthe import stored, or found unchanged.",
         "required": [
           "root",
           "tests",
           "sections",
           "items",
           "stimuli",
-          "assets"
+          "assets",
+          "unchanged",
+          "restored"
         ],
         "properties": {
           "assets": {
@@ -12685,6 +12684,13 @@
               "$ref": "#/components/schemas/ContentObject"
             },
             "description": "The items, by path."
+          },
+          "restored": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Restored"
+            },
+            "description": "The content objects of which the import stored a version with the\ndocument of an earlier one, which a later version had replaced."
           },
           "root": {
             "$ref": "#/components/schemas/RootId",
@@ -12710,6 +12716,13 @@
               "$ref": "#/components/schemas/ContentObject"
             },
             "description": "The tests, by path, each with what its version pins."
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentId"
+            },
+            "description": "The content objects that the package holds as their latest version is,\nof which the import stored none."
           }
         }
       },
@@ -13040,17 +13053,12 @@
               "validate_responses",
               "submission_mode",
               "item_state",
-              "answer_final_once_chosen",
               "comments_allowed",
               "end_waits_for_answers",
               "test_feedback",
               "asset_urls_valid_seconds"
             ],
             "properties": {
-              "answer_final_once_chosen": {
-                "type": "boolean",
-                "description": "Whether the first option the candidate chooses is the item's final\nanswer, as the delivery makes it in a question of one choice; once\none is chosen, every save and submission of the item is refused with\n`answer_final`, and a recording beside it still plays."
-              },
               "asset_urls_valid_seconds": {
                 "type": "integer",
                 "format": "int64",
@@ -13082,7 +13090,7 @@
               },
               "item_state": {
                 "$ref": "#/components/schemas/ItemSessionState",
-                "description": "The item session's state: `closed` once its attempts are over, or\nonce its answer is final and it holds no media interaction."
+                "description": "The item session's state: `closed` once its attempts are over."
               },
               "last_number": {
                 "type": "integer",
@@ -14251,6 +14259,26 @@
           "min_plays"
         ]
       },
+      "Restored": {
+        "type": "object",
+        "description": "A content object that an import gave the document of an earlier version.",
+        "required": [
+          "content",
+          "version"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/ContentId",
+            "description": "The content object."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the latest earlier version with the document.",
+            "minimum": 1
+          }
+        }
+      },
       "ResultId": {
         "type": "string",
         "description": "The identifier of a result.",
@@ -15307,7 +15335,7 @@
       },
       "TrailKind": {
         "type": "string",
-        "description": "What an entry of the trail records.\n\n- `item_viewed`: The candidate retrieved an item, or moved to one.\n- `response_saved`: A save of responses to an item, a play of its media, a file, or a\n  comment was applied. One repeated is not recorded again.\n- `item_submitted`: An item was submitted: by the candidate, by their move to the next\n  item, or by an answer that is final once chosen, whose `revision` is\n  that of its save.\n- `navigated`: The candidate moved to `item`, or the end of the time of the one\n  they were at moved them on, the actor then being the kernel.\n- `suspended`: A client suspended the attempt, the kernel did for a request from\n  outside Safe Exam Browser, or the candidate did, for a break at\n  `item`. Where a client suspends an attempt on a break, this one\n  entry ends the break too.\n- `resumed`: A client resumed the attempt. With the `reason` `break`, a break\n  ended: the candidate returned from it, a client resumed the attempt,\n  or the kernel did at the limit of the breaks.\n- `time_granted`: A client granted `seconds` to the timed unit `unit`.\n- `time_limit_elapsed`: The maximum time of the timed unit `unit` elapsed, which ended it.\n- `adaptive_stage_received`: A CAT engine's stage of the adaptive section `unit` arrived.\n- `cat_engine_failure`: A call to the CAT engine of the adaptive section `unit` failed, or\n  brought a stage the section cannot take, and is to be sent again.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `attempt_completed`: The attempt was completed: by the candidate, by the client that\n  terminated it, or by the kernel, when the time of the test elapsed\n  or the delivery ended.",
+        "description": "What an entry of the trail records.\n\n- `item_viewed`: The candidate retrieved an item, or moved to one.\n- `response_saved`: A save of responses to an item, a play of its media, a file, or a\n  comment was applied. One repeated is not recorded again.\n- `item_submitted`: An item was submitted, by the candidate or by their move to the\n  next item.\n- `navigated`: The candidate moved to `item`, or the end of the time of the one\n  they were at moved them on, the actor then being the kernel.\n- `suspended`: A client suspended the attempt, the kernel did for a request from\n  outside Safe Exam Browser, or the candidate did, for a break at\n  `item`. Where a client suspends an attempt on a break, this one\n  entry ends the break too.\n- `resumed`: A client resumed the attempt. With the `reason` `break`, a break\n  ended: the candidate returned from it, a client resumed the attempt,\n  or the kernel did at the limit of the breaks.\n- `time_granted`: A client granted `seconds` to the timed unit `unit`.\n- `time_limit_elapsed`: The maximum time of the timed unit `unit` elapsed, which ended it.\n- `adaptive_stage_received`: A CAT engine's stage of the adaptive section `unit` arrived.\n- `cat_engine_failure`: A call to the CAT engine of the adaptive section `unit` failed, or\n  brought a stage the section cannot take, and is to be sent again.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `attempt_completed`: The attempt was completed: by the candidate, by the client that\n  terminated it, or by the kernel, when the time of the test elapsed\n  or the delivery ended.",
         "enum": [
           "item_viewed",
           "response_saved",

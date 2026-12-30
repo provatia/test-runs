@@ -180,12 +180,6 @@ export const INDONESIAN: typeof ENGLISH = {
       "Peserta baru bisa mengakhiri ujian setelah semua soal dijawab. Sebelum itu, ujian berakhir pada batas waktu atau saat semua berhenti, bila ada.",
     endFreeFixed:
       "Peserta boleh mengakhiri ujian dengan soal yang belum dijawab.",
-    finalWhenChosen:
-      "Jadikan opsi pertama yang dikonfirmasi sebagai jawaban final",
-    finalWhenChosenDescription:
-      "Pada soal dengan satu pilihan, peserta mengonfirmasi opsi yang dipilihnya, dan tidak dapat mengubahnya lagi.",
-    finalWhenChosenFixed:
-      "Opsi pertama yang dikonfirmasi peserta adalah jawaban finalnya.",
     offeredSupports: "Setiap peserta boleh menyalakan",
     offeredSupportsDescription:
       "Selain yang diberikan oleh kebutuhan masing-masing peserta. Perubahan berlaku bagi ujian yang dimulai sesudahnya.",

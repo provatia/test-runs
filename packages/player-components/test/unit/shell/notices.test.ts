@@ -464,12 +464,7 @@ test("an answer refused to a question that still takes one is asked for again at
 });
 
 /** player/shell#Question that closes while the candidate types */
-test.each([
-  "answer_final",
-  "awaiting_opening",
-  "awaiting_stage",
-  "item_not_open",
-] as const)(
+test.each(["awaiting_opening", "awaiting_stage", "item_not_open"] as const)(
   "an answer refused as %s is not asked for again, as its question has closed",
   async (code) => {
     const notices = await placed();

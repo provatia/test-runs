@@ -27,6 +27,7 @@ function imported(id: string, faults: object = {}): object {
     title: `Question ${id}`,
     version: 1,
     companion_materials: [],
+    unchanged: false,
     ...faults,
   };
 }
@@ -73,6 +74,36 @@ test("an import with nothing to check lists all under one heading", async () => 
   expect(await listedAfterImport([imported("q1"), imported("q2")])).toEqual([
     [WORDS.storedHeading, "Question q1Question, q1", "Question q2Question, q2"],
   ]);
+});
+
+/** platform/staff-interface/questions#Older package imported */
+test("an import tells first what it put back to an earlier version, and last what was here", async () => {
+  expect(
+    await listedAfterImport([
+      imported("q1", { unchanged: true }),
+      imported("q2", { version: 2 }),
+      imported("q3", { version: 3, restored_version: 1 }),
+    ]),
+  ).toEqual([
+    [
+      "1 put back to an earlier version",
+      "Question q3The same as version 1Question, q3, version 3See version 2",
+    ],
+    ["The rest", "Question q2Question, q2, version 2"],
+    ["Unchanged, as it was here", "Question q1Question, q1"],
+  ]);
+  const replaced = document.querySelector('a[href$="/q3/versions/2"]');
+  expect(replaced?.getAttribute("aria-label")).toBe(
+    "See version 2 of Question q3",
+  );
+});
+
+/** platform/staff-interface/questions#Package of what is here */
+test("an import of what is here already says that nothing is new", async () => {
+  expect(
+    await listedAfterImport([imported("q1", { unchanged: true })]),
+  ).toEqual([["Unchanged, as it was here", "Question q1Question, q1"]]);
+  expect(document.body.textContent).toContain(WORDS.nothingNew);
 });
 
 /** platform/staff-interface/actions#File that is no package */

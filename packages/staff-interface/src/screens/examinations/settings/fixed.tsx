@@ -72,7 +72,6 @@ function fixedByPublication(
     (isWhole || deviceCheck !== "none") &&
       line(words.deviceCheck, words.deviceChecks[deviceCheck]),
     either(settings.endWaits, words.endWaitsFixed, words.endFreeFixed),
-    settings.finalWhenChosen && words.finalWhenChosenFixed,
     (isWhole || settings.warningMinutes !== NEW_SETTINGS.warningMinutes) &&
       words.warningMinutesFixed(Number(settings.warningMinutes)),
     either(

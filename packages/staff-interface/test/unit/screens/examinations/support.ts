@@ -39,7 +39,6 @@ export const DRAFT: ExaminationInFull = {
   admitted_by: "automatic",
   device_check: "none",
   end_waits_for_answers: false,
-  answers_final_when_chosen: false,
   time_warning_minutes: 5,
   results_released: "at_completion",
   solutions_shown: "at_completion",
@@ -204,3 +203,23 @@ export function choose(host: HTMLElement, label: string, value: string): void {
   select.value = value;
   select.dispatchEvent(new Event("change", { bubbles: true }));
 }
+
+/**
+ * The draft of the afternoon examination, of 30 entries, which shares 2
+ * questions with the morning examination.
+ */
+export const AFTERNOON: ExaminationInFull = {
+  ...DRAFT,
+  id: "exm_2",
+  title: "UTBK, afternoon",
+  entries: 30,
+  shared_items: [
+    {
+      examination: "exm_1",
+      title: "UTBK, morning",
+      same_test: false,
+      items: 2,
+      titles: ["Kinship", "Tides"],
+    },
+  ],
+};

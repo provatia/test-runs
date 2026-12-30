@@ -519,6 +519,17 @@ Where an import stored a question on which nobody can score, whose key holds an 
 - **WHEN** an author imports a package of questions with nothing to check
 - **THEN** the page lists all under one heading
 
+### Requirement: What was here before an import
+Where an import put content back to an earlier version, the interface SHALL list it before all else, say which version it is again, and lead to the version it replaced. It SHALL list last what the package holds as it was here already, and SHALL say how many versions were stored, or that nothing was new.
+
+#### Scenario: Older package imported
+- **WHEN** an author imports a package of three questions, of which one was here in the same version, one is changed, and one has the document of version 1, which version 2 had replaced
+- **THEN** the page lists the third first, as version 1 again, with a link to version 2, then the second, and then the first as unchanged
+
+#### Scenario: Package of what is here
+- **WHEN** an author imports a package whose content is all here in the same versions
+- **THEN** the page says that nothing is new
+
 ### Requirement: What will not work in a question
 The page of a question SHALL say, without being asked, that nobody can score on it, and where and how its key is wrong: the options it names that the question does not have, the pairs nobody can make, or the number of answers a candidate may give. It SHALL name each companion material, and say that Provatia does not show it to candidates, and that it is to be handed out in the room or put into the question. One notice SHALL say this and how the question is corrected, here or where it came from.
 

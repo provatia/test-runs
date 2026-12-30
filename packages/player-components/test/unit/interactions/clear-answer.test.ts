@@ -275,18 +275,6 @@ test.each([
   expect(clear()).toBeUndefined();
 });
 
-test("a choice interaction whose answer is final once chosen has no control that clears it", async () => {
-  const { item, component, clear, held } = await placeQuestion(CHOICE);
-  expect(clear()).toBeDefined();
-  item.finalOnceChosen = true;
-  await item.updateComplete;
-  await component.updateComplete;
-  expect(clear()).toBeUndefined();
-  await userEvent.click(held());
-  await component.updateComplete;
-  expect(clear()).toBeUndefined();
-});
-
 /** player/rendering#Answer that is taken no more */
 test("the control that clears the answer goes as the item closes, and its place stays; a review has neither", async () => {
   const { item, component, isOffered, beneath } = await placeQuestion(CHOICE, {
