@@ -7,32 +7,17 @@
       "SELEKSI_KOMPETENSI": 1800,
       "SELEKSI_WAWANCARA": 300
     },
-    "expect": {
-      "test": {
-        "remaining": {
-          "SELEKSI_KOMPETENSI": 9000
-        }
-      }
-    }
+    "expect": { "test": { "remaining": { "SELEKSI_KOMPETENSI": 9000 } } }
   },
   "steps": [
-    {
-      "at": "2024-12-02T08:00:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2024-12-02T08:00:05+07:00", "input": { "type": "begin" } },
     {
       "at": "2024-12-02T08:01:00+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "state": "interacting",
-          "remaining": {
-            "SELEKSI_WAWANCARA": 900
-          }
+          "remaining": { "SELEKSI_WAWANCARA": 900 }
         }
       }
     }
