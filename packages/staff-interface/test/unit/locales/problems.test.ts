@@ -6,16 +6,21 @@ import PLATFORM from "../../../../../docs/platform-api/openapi.json" with { type
 
 /** The problems whose words the one screen that meets them holds. */
 const OF_ONE_SCREEN = [
+  "attempt_changed",
   "configuration_not_served",
   "confirmation_required",
   "former_staff_member",
+  "no_quit_password",
   "question_not_editable",
   "questions_not_exchangeable",
+  "result_not_final",
+  "room_not_finished",
   "sign_in_failed",
   "staff_member_active",
   "start_code_closed",
   "start_code_not_released",
   "test_changed",
+  "too_few_entries",
 ];
 
 /** The problems of requests that candidates make. */

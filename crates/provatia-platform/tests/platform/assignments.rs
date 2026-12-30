@@ -146,14 +146,14 @@ impl Rooms {
         assignments.iter().map(Value::to_string).collect()
     }
 
-    /// Gives the rooms of the examination the hours `hours`.
-    async fn set_hours(&self, hours: &Value) {
+    /// Gives the examination the rooms `named`.
+    async fn name_rooms(&self, named: &Value) {
         let given = self
             .instance
             .patch(
                 &format!("/v1/examinations/{}", self.examination),
                 &self.administrator,
-                &json!({ "room_hours": hours }),
+                &json!({ "rooms": named }),
             )
             .await;
         assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
@@ -798,7 +798,6 @@ async fn who_did_not_take_a_closed_examination_is_counted_in_the_rooms_of_the_re
 
     for (session, count) in [(&rooms.administrator, 3), (&rooms.sari, 2)] {
         let read = rooms.instance.read(&examination, session).await;
-        assert_eq!(read["entries"], 40);
         assert_eq!(read["entries_not_taken"], count);
         let mut listed = 0;
         for state in ["absent", "refused"] {
@@ -808,6 +807,48 @@ async fn who_did_not_take_a_closed_examination_is_counted_in_the_rooms_of_the_re
         }
         assert_eq!(listed, count);
     }
+}
+
+/// platform/examinations#Readers of an examination with two rooms
+#[tokio::test]
+async fn an_examination_tells_how_many_entries_its_reader_covers() {
+    let rooms = Rooms::open().await;
+    let invigilator = &[Role::Invigilator];
+    let of_no_room =
+        (rooms.instance).staff_session(rooms.organization, "tono@example.org", invigilator);
+    let of_no_room = of_no_room.await;
+    let path = format!("/v1/examinations/{}", rooms.examination);
+    for (session, entries, covers_every) in [
+        (&rooms.administrator, 40, true),
+        (&rooms.sari, 20, false),
+        (&of_no_room, 0, false),
+    ] {
+        let read = rooms.read(session, &path).await;
+        assert_eq!(read["entries"], entries);
+        assert_eq!(read["covers_every_entry"], covers_every);
+    }
+}
+
+/// platform/examinations#Entry that waits in another room
+#[tokio::test]
+async fn what_awaits_an_invigilator_are_the_entries_that_wait_in_her_rooms() {
+    let rooms = Rooms::open().await;
+    let waiting = async |session: &str, awaiting: bool| -> Vec<Value> {
+        let path = format!("/v1/examinations?awaiting={awaiting}");
+        let listed = rooms.read(session, &path).await;
+        let listed = listed["data"].as_array().expect("the examinations");
+        (listed.iter().map(|each| each["entries_waiting"].clone())).collect()
+    };
+    let nothing: [Value; 0] = [];
+
+    rooms.wait(20..21).await;
+    assert_eq!(waiting(&rooms.sari, true).await, nothing);
+    assert_eq!(waiting(&rooms.sari, false).await, [0]);
+
+    rooms.wait(0..2).await;
+    assert_eq!(waiting(&rooms.sari, true).await, [2]);
+    assert_eq!(waiting(&rooms.sari, false).await, nothing);
+    assert_eq!(waiting(&rooms.administrator, true).await, [3]);
 }
 
 /// platform/entries#Candidate moved to a room
@@ -920,14 +961,23 @@ async fn an_examination_tells_an_invigilator_of_their_rooms_and_the_hours_of_tho
     let path = format!("/v1/examinations/{}", rooms.examination);
     let window = rooms.read(&rooms.administrator, &path).await;
     let [lab_2, lab_3] = ["Lab 2", "Lab 3"].map(|room| {
-        json!({ "room": room, "opens_at": window["opens_at"], "closes_at": window["closes_at"] })
+        json!({ "name": room, "opens_at": window["opens_at"], "closes_at": window["closes_at"] })
     });
-    rooms.set_hours(&json!([&lab_3, &lab_2])).await;
+    rooms.name_rooms(&json!([&lab_3, &lab_2])).await;
+    let in_no_room = rooms.entries[39].0;
+    let given = rooms
+        .give_room(&rooms.administrator, in_no_room, &Value::Null)
+        .await;
+    assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
 
     let read = rooms.read(&rooms.sari, &path).await;
 
-    assert_eq!(read["rooms"], json!([{ "name": "Lab 2", "entries": 20 }]));
-    assert_eq!(read["room_hours"], json!([lab_2]));
+    let mut seen = lab_2;
+    seen["entries"] = json!(20);
+    seen["without_attempt"] = json!(20);
+    assert_eq!(read["rooms"], json!([seen]));
+    let none = json!({ "entries": 0, "without_attempt": 0 });
+    assert_eq!(read["without_room"], none);
 }
 
 /// platform/assignments#Entries of one room
@@ -1116,6 +1166,13 @@ async fn the_first_room_of_an_examination_is_given_by_who_is_assigned_to_it() {
             .move_entry(rooms.entries[1].0, &created, "Lab 9")
             .await,
         patch(&entry, json!({ "room": "Lab 9" })).await,
+        (rooms.instance)
+            .change_rooms(
+                &examination,
+                &rooms.sari,
+                &json!({ "from": null, "to": [{ "room": "Lab 9", "entries": 5 }] }),
+            )
+            .await,
     ] {
         assert_eq!(
             refused.status(),
@@ -1722,9 +1779,13 @@ async fn everyone_of_a_room_is_given_another_but_who_has_begun_there() {
     for (places, statement) in [
         (
             1..=2,
-            "INSERT INTO entry_attempts (organization_id, attempt_id, entry_id, started_at)
-             SELECT organization_id, 'att_' || entry_id, entry_id, now() FROM entries
-             WHERE entry_id = ANY($1)",
+            "WITH made AS (
+                 INSERT INTO entry_attempts (organization_id, attempt_id, entry_id, started_at)
+                 SELECT organization_id, 'att_' || entry_id, entry_id, now() FROM entries
+                 WHERE entry_id = ANY($1)
+                 RETURNING entry_id, attempt_id)
+             UPDATE entries AS entry SET attempt_id = made.attempt_id FROM made
+             WHERE entry.entry_id = made.entry_id",
         ),
         (
             2..=3,
@@ -1764,7 +1825,8 @@ async fn everyone_of_a_room_is_given_another_but_who_has_begun_there() {
                 &rooms.administrator,
             )
             .header("Idempotency-Key", "session-cancelled")
-            .json(&json!({ "from": "Lab 2", "to": "Lab 3" }))
+            .header(IF_MATCH, "*")
+            .json(&json!({ "from": "Lab 2", "to": [{ "room": "Lab 3", "entries": 16 }] }))
             .send_checked()
             .await;
         assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
@@ -1778,13 +1840,16 @@ async fn everyone_of_a_room_is_given_another_but_who_has_begun_there() {
             json!({ "changed": 0, "left": 2 })
         ]
     );
-    assert_eq!(recorded().await - before, 17);
+    assert_eq!(recorded().await - before, 16);
     let read = rooms
         .send(&rooms.administrator, Method::GET, &examination)
         .await;
     assert_eq!(
         read.json::<Value>()["rooms"],
-        json!([{ "name": "Lab 2", "entries": 2 }, { "name": "Lab 3", "entries": 36 }])
+        json!([
+            { "name": "Lab 2", "entries": 2, "without_attempt": 0 },
+            { "name": "Lab 3", "entries": 36, "without_attempt": 36 },
+        ])
     );
     let entered = instance.enter(code).await;
     assert_eq!(entered.status(), StatusCode::CREATED, "{}", entered.text());
@@ -1837,11 +1902,11 @@ async fn a_room_that_is_over_is_signed_by_its_staff_whatever_happens_in_another(
     let opens_at = window["opens_at"].as_str().expect("an opening");
     let over = OffsetDateTime::parse(opens_at, &Rfc3339).expect("a time") + time::Duration::SECOND;
     let hours = json!([{
-        "room": "Lab 2",
+        "name": "Lab 2",
         "opens_at": opens_at,
         "closes_at": over.format(&Rfc3339).expect("a time"),
     }]);
-    rooms.set_hours(&hours).await;
+    rooms.name_rooms(&hours).await;
     assert_eq!(
         refused(&read(&rooms.sari, &lab_2).await),
         "room_not_finished"

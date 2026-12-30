@@ -38,7 +38,10 @@ export function QuitPassword({ id }: { readonly id: string }): ReactNode {
       >
         {password === undefined ? words.show : words.hide}
       </Button>
-      <RefusalNotice refusal={reading.refusal} />
+      <RefusalNotice
+        refusal={reading.refusal}
+        rules={{ no_quit_password: words.lost }}
+      />
       <p role="status">
         {password === undefined ? null : <code>{password}</code>}
       </p>
