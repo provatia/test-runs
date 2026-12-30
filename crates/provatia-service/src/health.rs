@@ -97,7 +97,8 @@ async fn one_answers(databases: &[Arc<Database>]) -> bool {
         .iter()
         .cloned()
         .map(|database| async move {
-            let Err(error) = Connection::take(&database.pool).await else {
+            let taken = timeout(READINESS_TIMEOUT, Connection::take(&database.pool)).await;
+            let Err(error) = taken.unwrap_or(Err(sqlx::Error::PoolTimedOut)) else {
                 return true;
             };
             // Nobody waits for the reason, which may take as long again.
