@@ -53,7 +53,6 @@ pub use problem::{
 };
 pub use qti_value::QtiValue;
 pub use query::refuse_invalid_query;
-pub use request_problems::describe_request_problems;
 pub use secret::{new_secret, secret_digest, secret_owner};
 
 /// The crates the macros of this crate expand to paths of, so that a crate
@@ -65,6 +64,7 @@ pub mod __private {
     pub use sqlx;
     pub use utoipa;
 
+    pub use crate::named::with_meanings;
     #[cfg(feature = "sqlx")]
     pub use crate::stored::decode_text;
 }

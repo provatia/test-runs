@@ -96,14 +96,11 @@ provatia_api::named_values! {
 provatia_api::named_values! {
     /// A part of a test's scoring that has a name.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    enum CorrectedScoring(
-        "a part of a test's scoring",
-        "A part of a test's scoring: the lookup table of an outcome; what an outcome counts as passed from, by its \
-         mastery value or by a rule that sets an outcome of base type `boolean`; or the weight of an item."
-    ) {
+    enum CorrectedScoring("a part of a test's scoring", "A part of a test's scoring.") {
         /// The lookup table of an outcome.
         ConversionTable = "conversion_table",
-        /// What an outcome counts as passed from.
+        /// What an outcome counts as passed from, by its mastery value or by a
+        /// rule that sets an outcome of base type `boolean`.
         PassMark = "pass_mark",
         /// The weight of an item.
         Weight = "weight",
@@ -113,49 +110,40 @@ provatia_api::named_values! {
 provatia_api::named_values! {
     /// What a later version differs in.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    enum ContentDifferenceKind(
-        "a kind of difference",
-        "What a later version differs in. Of a test: the questions, the arrangement, the time limit, or the text of a \
-         part or section. Of an item: its responses, the scores a person gives, or a passage its test does not hold. Of \
-         either: an outcome that is missing or declared otherwise. `points` is an item worth other points than the test \
-         counts, which goes with a version of the test that holds it. `content` is a version the kernel does not \
-         deliver, or not in this test."
-    ) {
-        /// The items a test part or section names.
+    enum ContentDifferenceKind("a kind of difference", "What a later version differs in.") {
+        /// Of a test: the items a part or section names.
         Questions = "questions",
-        /// The parts and sections, their order, or how a candidate goes
-        /// through them.
+        /// Of a test: the parts and sections, their order, or how a candidate
+        /// goes through them.
         Arrangement = "arrangement",
-        /// A time limit.
+        /// Of a test: a time limit.
         TimeLimit = "time_limit",
-        /// A text, or how one is presented.
+        /// Of a test: a text of a part or section, or how one is presented.
         Text = "text",
-        /// An outcome the version does not declare.
+        /// Of a test or an item: an outcome the version does not declare.
         OutcomeMissing = "outcome_missing",
-        /// An outcome the version declares otherwise.
+        /// Of a test or an item: an outcome the version declares otherwise.
         OutcomeKind = "outcome_kind",
-        /// The responses of an item.
+        /// Of an item: its responses.
         Responses = "responses",
-        /// The scores of an item that a person gives.
+        /// Of an item: the scores a person gives.
         Marks = "marks",
-        /// A passage the test does not hold.
+        /// Of an item: a passage its test does not hold.
         Passage = "passage",
-        /// The most points an item gives, which its test counts.
+        /// Of an item: the most points it gives, which its test counts. It goes
+        /// with a version of the test that holds it.
         Points = "points",
-        /// A version the kernel does not deliver.
+        /// A version the kernel does not deliver, or not in this test.
         Content = "content",
     }
 }
 
-impl CorrectedScoring {
-    /// The part as the kernel's client names it, or `None` for one this
-    /// version of the assessment platform has no name for.
-    const fn from_kernel(part: kernel_client::CorrectedScoring) -> Option<Self> {
+impl From<kernel_client::CorrectedScoring> for CorrectedScoring {
+    fn from(part: kernel_client::CorrectedScoring) -> Self {
         match part {
-            kernel_client::CorrectedScoring::ConversionTable => Some(Self::ConversionTable),
-            kernel_client::CorrectedScoring::PassMark => Some(Self::PassMark),
-            kernel_client::CorrectedScoring::Weight => Some(Self::Weight),
-            _ => None,
+            kernel_client::CorrectedScoring::ConversionTable => Self::ConversionTable,
+            kernel_client::CorrectedScoring::PassMark => Self::PassMark,
+            kernel_client::CorrectedScoring::Weight => Self::Weight,
         }
     }
 }
@@ -174,7 +162,7 @@ impl From<kernel_client::ContentDifferenceKind> for ContentDifferenceKind {
             Kind::Marks => Self::Marks,
             Kind::Passage => Self::Passage,
             Kind::Points => Self::Points,
-            _ => Self::Content,
+            Kind::Content => Self::Content,
         }
     }
 }
@@ -193,7 +181,6 @@ impl From<kernel_client::ContentDifferenceKind> for ContentDifferenceKind {
     responses(
         (status = 200, description = "A page of the corrected content", body = Page<CorrectedContent>),
         (status = 409, description = "The examination is a draft: `examination_not_published`"),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:write"]), ("platform_credential" = ["results:write"])),
@@ -246,7 +233,7 @@ pub(crate) async fn list(
                 .cloned()
                 .flatten(),
             id: content.id.to_string(),
-            kind: if content.kind == kernel_client::ContentKind::Test {
+            kind: if content.kind == kernel_client::CorrectedKind::Test {
                 CorrectedKind::Test
             } else {
                 CorrectedKind::Item
@@ -254,10 +241,8 @@ pub(crate) async fn list(
             title: content.title,
             version: content.version,
             corrected_at: content.created_at,
-            scoring: content.scoring.map(|parts| {
-                let named = parts.into_iter().filter_map(CorrectedScoring::from_kernel);
-                named.collect()
-            }),
+            scoring: (content.scoring)
+                .map(|parts| parts.into_iter().map(CorrectedScoring::from).collect()),
             items: content.items.map(|items| items.len()),
             marks_out_of_range: content
                 .differences
@@ -294,7 +279,7 @@ async fn count_out_of_range(
         .zip(corrected)
         .filter(|(_, content)| content.differences.is_empty())
         .flat_map(|(place, content)| {
-            let itself = (content.kind == kernel_client::ContentKind::Item)
+            let itself = (content.kind == kernel_client::CorrectedKind::Item)
                 .then(|| (ItemId::from(content.id.to_string()), content.version));
             let held = content.items.iter().flatten();
             itself
@@ -312,7 +297,7 @@ async fn count_out_of_range(
     let failed = |error| kernel::failure(&error);
     let (test, test_version) = examination.settings.tested();
     let held = client.get_content_as_of(&test, test_version);
-    let held = held.await.map_err(failed)?.items;
+    let held = held.await.map_err(failed)?.items.unwrap_or_default();
     let of_versions = versions.iter().map(|(_, version)| version.clone());
     let described = (state.descriptions).of_items(client, organization, of_versions);
     let described = described.await.map_err(failed)?;

@@ -15,6 +15,8 @@ use provatia_lti::KeySet;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
 
 use crate::form_post::FormPost;
 use crate::platform::{
@@ -472,9 +474,32 @@ async fn record_score(
     if let Err(problem) = check_score(&score) {
         return refuse(problem);
     }
-    lock(&platform.scores).entry(link).or_default().push(score);
+    {
+        let mut scores = lock(&platform.scores);
+        let recorded = scores.entry(link).or_default();
+        let is_latest = recorded
+            .iter()
+            .filter(|earlier| earlier["userId"] == score["userId"])
+            .all(|earlier| second(earlier) < second(&score));
+        if !is_latest {
+            return StatusCode::CONFLICT.into_response();
+        }
+        recorded.push(score);
+    }
     platform.recorded.send_modify(|recorded| *recorded += 1);
     StatusCode::NO_CONTENT.into_response()
+}
+
+/// The whole second of `score`'s timestamp, by which Moodle compares two of
+/// one user, if it is one of section 3.4.9: with a fraction of a second and a
+/// time zone.
+fn second(score: &Value) -> Option<i64> {
+    let timestamp = score["timestamp"]
+        .as_str()
+        .filter(|time| time.contains('.'))?;
+    OffsetDateTime::parse(timestamp, &Rfc3339)
+        .ok()
+        .map(OffsetDateTime::unix_timestamp)
 }
 
 /// Checks `score` against the rules of Assignment and Grade Services,
@@ -484,8 +509,8 @@ fn check_score(score: &Value) -> Result<(), &'static str> {
     if text("userId").is_none_or(str::is_empty) {
         return Err("userId is required");
     }
-    if text("timestamp").is_none() {
-        return Err("timestamp is required");
+    if second(score).is_none() {
+        return Err("timestamp is not a time of section 3.4.9");
     }
     let activity = [
         "Initialized",

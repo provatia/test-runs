@@ -58,8 +58,8 @@ The assessment platform SHALL record each version of a question, a passage, or a
 - **WHEN** the author `stf_02` creates a question at 2027-01-11T08:02:10Z, and the assessment platform's database fails once the kernel has the question
 - **THEN** the audit trail holds, within 3 minutes, a record with that time, the actor `stf_02`, and the action `content.write_unconfirmed`
 
-### Requirement: Sign-ins and refusals recorded
-The assessment platform SHALL record every successful sign-in, every failed sign-in for an email address of a staff member, every request to change one's own password with a wrong password or code, as a failed sign-in, and every request refused for a missing scope, each with its time and its actor. Sign-ins refused while `specs/platform/sign-in` "Failed sign-ins" refuses them SHALL leave one record for each period of refusal.
+### Requirement: Sign-ins recorded
+The assessment platform SHALL record every successful sign-in, every failed sign-in for an email address of a staff member, and every request to change one's own password with a wrong password or code, as a failed sign-in, each with its time and its actor. Sign-ins refused while `specs/platform/sign-in` "Failed sign-ins" refuses them SHALL leave one record for each period of refusal.
 
 #### Scenario: Failed sign-in
 - **WHEN** a sign-in for `ani@example.org` fails
@@ -69,9 +69,12 @@ The assessment platform SHALL record every successful sign-in, every failed sign
 - **WHEN** 500 sign-ins for `ani@example.org` are made during the 15 minutes in which Ani's sign-ins are refused
 - **THEN** the audit trail gains one `staff.sign_in_refused` record for those 15 minutes
 
+### Requirement: Refusals for a missing scope recorded
+The assessment platform SHALL record a request refused for a missing scope as `access.refused`, with its time, its actor, and the scope. One record SHALL stand for that actor's refusals for that scope for an hour, but refusals at once MAY each leave one.
+
 #### Scenario: Refused for a missing scope
-- **WHEN** a marker requests the results of an examination
-- **THEN** the audit trail holds a record of the action `access.refused`, naming the marker and the scope `results:read`
+- **WHEN** a marker requests the results of an examination, again 20 minutes later, and once more after 2 hours
+- **THEN** the audit trail holds two `access.refused` records, each naming the marker and the scope `results:read`
 
 ### Requirement: Disclosures recorded
 The assessment platform SHALL record every export of results or of what is held about a candidate, disclosure of access codes or of a quit password (`specs/platform/safe-exam-browser` "Reading the quit password"), return of a candidate's photo, for each entry whose photo it returns, and export of a content package, with its actor and the resource exported. The record SHALL be written before the first of what it discloses is sent, so that an export that ends early is recorded as it was asked for.

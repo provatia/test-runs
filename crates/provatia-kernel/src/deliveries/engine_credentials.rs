@@ -34,7 +34,8 @@ const MAX_SECRET_CHARACTERS: usize = 1024;
 )]
 pub(super) struct CatEngineCredentials {
     /// The engine reference: the `href` of the `qti-adaptive-engine-ref`
-    /// that names the engine, of 1 to 2048 bytes in UTF-8.
+    /// that names the engine, as the description of the test version lists it
+    /// in `adaptive_sections`, of 1 to 2048 bytes in UTF-8.
     #[schema(min_length = 1, max_length = 2048)]
     engine: String,
     /// The OAuth 2.0 client identifier the engine registered the kernel
@@ -45,7 +46,8 @@ pub(super) struct CatEngineCredentials {
     #[schema(min_length = 1, max_length = 1024)]
     client_secret: String,
     /// The `http` or `https` URL of the token endpoint that grants the
-    /// client access tokens, of at most 2048 bytes in UTF-8.
+    /// client access tokens, of at most 2048 bytes in UTF-8, without a user
+    /// name or password, which a log could show.
     #[schema(value_type = String, format = "uri", max_length = 2048)]
     token_endpoint: Url,
 }

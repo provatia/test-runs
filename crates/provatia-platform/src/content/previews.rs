@@ -17,9 +17,9 @@ use axum::http::StatusCode;
 use provatia_api::{InvalidField, Members, member};
 use provatia_authoring::questions::Question;
 use provatia_kernel_client::{
-    AttemptQuery, AttemptState, CandidateId, CatEngineCredentials, Client, ContentKind,
+    AttemptQuery, AttemptState, CandidateId, CatEngineCredentials, Client, ContentId, ContentKind,
     ContentQuery, CreateDelivery, Delivery, ItemToPlace, PlacedItem, ProblemCode, QtiValue,
-    RequestError, ResourceId, RootId, StartAttempt, TestId,
+    RequestError, RootId, StartAttempt, TestId,
 };
 use provatia_qti::Identifier;
 use provatia_service::log;
@@ -51,7 +51,9 @@ use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::id::{self, ItemId, OrganizationId, PreviewId};
-use crate::kernel::{HeldIdentifier, SETTLING_TIME, Tenant, TenantError, deliveries_titled};
+use crate::kernel::{
+    HeldIdentifier, SETTLING_TIME, Tenant, TenantError, deliveries_titled, unless_empty,
+};
 use crate::queue::{self, Kind};
 use crate::records::AuditRecord;
 use crate::state::ApiState;
@@ -270,7 +272,7 @@ async fn created(
     client: &Client,
     preview: &Preview,
     kind: ContentKind,
-) -> Result<Option<ResourceId>, RequestError> {
+) -> Result<Option<ContentId>, RequestError> {
     let name = preview.name();
     let page = client
         .list_content(&ContentQuery {
@@ -284,7 +286,7 @@ async fn created(
 
 /// Deletes `content`, and returns whether the kernel holds it no more, which
 /// it does while something refers to it.
-async fn deleted(client: &Client, content: &ResourceId) -> Result<bool, RequestError> {
+async fn deleted(client: &Client, content: &ContentId) -> Result<bool, RequestError> {
     match client.delete_content(content).await {
         Ok(()) => Ok(true),
         Err(error) if error.is_refused_with(&ProblemCode::NotFound) => Ok(true),
@@ -705,29 +707,25 @@ async fn attempt(
     let delivery = client
         .create_delivery(
             &CreateDelivery {
-                title: Some(&name),
-                cat_engine_credentials: &request.cat_engine_credentials,
+                title: Some(name.clone()),
+                cat_engine_credentials: unless_empty(request.cat_engine_credentials.clone()),
                 ..CreateDelivery::of(test, test_version)
             },
             &format!("{name}-delivery"),
         )
         .await
         .map_err(|error| kernel::refusal(&error))?;
-    let candidate = CandidateId::from(name);
+    let context_values = request.context_values.iter();
     let started = client
         .start_attempt(
             &delivery.id,
             &StartAttempt {
-                candidate: &candidate,
-                preview: true,
-                environment_identifier: request.environment_identifier.as_deref(),
-                context_values: request
-                    .context_values
-                    .iter()
-                    .map(|(name, value)| (name.as_str(), value))
-                    .collect(),
-                pnp_document: None,
-                additional_seconds: BTreeMap::new(),
+                preview: Some(true),
+                environment_identifier: request.environment_identifier.clone(),
+                context_values: unless_empty(
+                    context_values.map(|(name, value)| (name.clone().into(), value.clone())),
+                ),
+                ..StartAttempt::of(&CandidateId::from(name))
             },
         )
         .await
@@ -736,7 +734,7 @@ async fn attempt(
         id: preview.id,
         kernel_url: state.kernel.url().as_url().to_string(),
         attempt: started.attempt.id.to_string(),
-        candidate_session_token: started.candidate_session_token.token,
+        candidate_session_token: started.candidate_session_token.token.0,
         expires_at: preview.started_at + LIFETIME,
     })
 }

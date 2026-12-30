@@ -27,19 +27,20 @@ use super::references::{self, Referenced};
 use super::versions::{self, VersionPath};
 use super::{Location, interactions, parts};
 use crate::api::blocking;
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, ContentKind, RootId, TestId};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
 /// Defines a type of the API that holds a `provatia_qti` enumeration and is
-/// written as the enumeration's token, which its schema lists.
+/// written as the enumeration's token. Its schema lists the tokens, and its
+/// comment describes them there.
 macro_rules! qti_token {
-    ($(#[$meta:meta])* $name:ident) => {
-        $(#[$meta])*
+    ($(#[doc = $description:literal])+ $name:ident) => {
+        $(#[doc = $description])+
         #[derive(Debug)]
-        pub(super) struct $name(provatia_qti::$name);
+        pub(crate) struct $name(pub(crate) provatia_qti::$name);
 
         impl Serialize for $name {
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -51,6 +52,7 @@ macro_rules! qti_token {
             fn schema() -> RefOr<Schema> {
                 ObjectBuilder::new()
                     .schema_type(Type::String)
+                    .description(Some(concat!($($description),+).trim()))
                     .enum_values(Some(
                         provatia_qti::$name::ALL.iter().map(|value| value.token()),
                     ))
@@ -84,11 +86,6 @@ qti_token!(
     /// When the responses of a test part are processed: its QTI
     /// `submission-mode` token.
     SubmissionMode
-);
-qti_token!(
-    /// A feature of the QTI 3 Conformance Certification Guide, by its
-    /// identifier, such as `Q-2`.
-    Feature
 );
 qti_token!(
     /// An element whose behaviour QTI leaves to a vendor, by its name.
@@ -156,9 +153,6 @@ pub(crate) struct ContentDescription {
     /// document's references name included; empty for an item or a
     /// stimulus.
     adaptive_sections: Vec<AdaptiveSectionDescription>,
-    /// The features of the QTI 3 Conformance Certification Guide its
-    /// document uses, those of the documents it refers to left to theirs.
-    features: Vec<Feature>,
     /// Each use in its document of an element whose behaviour QTI leaves to
     /// a vendor, in document order, and then the first in each item and
     /// section document that a test version pins, or that a section
@@ -185,13 +179,12 @@ pub(crate) struct ContentDescription {
 
 impl ContentDescription {
     /// The description of a version of `kind` stored at `location`, from
-    /// what `provatia_qti` describes of its document: its `description`,
-    /// the `features` it uses, and its vendor-defined `extensions`.
+    /// what `provatia_qti` describes of its document: its `description`, and
+    /// its vendor-defined `extensions`.
     fn new(
         kind: ContentKind,
         location: Location,
         description: Description,
-        features: BTreeSet<provatia_qti::Feature>,
         extensions: Vec<VendorExtension>,
     ) -> Self {
         let (sections, structure) = match description.kind {
@@ -237,7 +230,6 @@ impl ContentDescription {
                 .collect(),
             plays_sound: description.plays_sound,
             adaptive_sections,
-            features: features.into_iter().map(Feature).collect(),
             vendor_extensions,
             structure: structure.map(TestStructureDescription::from),
             items: Vec::new(),
@@ -252,16 +244,14 @@ impl ContentDescription {
     operation_id = "describe_content_version",
     tag = "content",
     summary = "Describe a version of a content object",
-    description = "What the version declares and uses, read without executing it: its outcome variables with their declared ranges, the interactions of an item or of the items a test pins or a section document refers to, the adaptive sections with the CAT engine each references, those of the section documents a test pins included, the features of the QTI 3 Conformance Certification Guide it uses, and its uses of elements whose behaviour QTI leaves to a vendor, with the first of each document that a test pins or a section document refers to.",
+    description = "What the version declares and uses, read without executing it: its outcome variables with their declared ranges, the interactions of an item or of the items a test pins or a section document refers to, the adaptive sections with the CAT engine each references, those of the section documents a test pins included, and its uses of elements whose behaviour QTI leaves to a vendor, with the first of each document that a test pins or a section document refers to.",
     params(
         ("content" = ContentId, Path, description = "The content object"),
         ("version" = u32, Path, minimum = 1, description = "The version's number, counted from 1")
     ),
     responses(
         (status = 200, description = "The version's description", body = ContentDescription),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such content object or version, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The version is of a section document that takes too much memory with what it leads to: `invalid_content`, naming it in `errors`; or the query holds a parameter that the endpoint does not take: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The version is of a section document that takes too much memory with what it leads to: `invalid_content`, naming it in `errors`; or the query holds a parameter that the endpoint does not take: `invalid_request`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:read"])),
@@ -292,28 +282,25 @@ async fn read(credential: &Credential, path: VersionPath) -> Result<ContentDescr
     let description = match document {
         Document::Item(item) => {
             blocking::run(move || {
-                let (features, extensions) =
-                    (item.conformance_features(), item.vendor_extensions());
+                let extensions = item.vendor_extensions();
                 let description = item.describe();
                 Ok(ContentDescription {
                     key_fault: KeyFault::of(&item),
                     answer_scores: AnswerScores::of(&item),
                     unmatched_keys: unmatched_keys(&item),
                     companion_materials: companion_materials(&item),
-                    ..ContentDescription::new(id.kind, location, description, features, extensions)
+                    ..ContentDescription::new(id.kind, location, description, extensions)
                 })
             })
             .await?
         }
         Document::Stimulus(stimulus) => {
             blocking::run(move || {
-                let features = stimulus.conformance_features();
                 let description = stimulus.describe();
                 Ok(ContentDescription::new(
                     id.kind,
                     location,
                     description,
-                    features,
                     Vec::new(),
                 ))
             })
@@ -348,7 +335,7 @@ async fn describe_test(
             |document, href| documents.item(document, href),
             |document, href| documents.section(document, href),
         );
-        let (features, extensions) = (test.conformance_features(), test.vendor_extensions());
+        let extensions = test.vendor_extensions();
         let items: BTreeMap<&Identifier, &str> = referenced
             .items
             .values()
@@ -363,13 +350,8 @@ async fn describe_test(
             })
             .collect();
         let plays_sound = description.plays_sound || referenced.plays_sound;
-        let mut described = ContentDescription::new(
-            ContentKind::Test,
-            location.clone(),
-            description,
-            features,
-            extensions,
-        );
+        let mut described =
+            ContentDescription::new(ContentKind::Test, location.clone(), description, extensions);
         described
             .vendor_extensions
             .extend(extensions_in(&referenced));
@@ -401,12 +383,11 @@ async fn describe_section(
             |document, href| documents.item(document, href),
             |document, href| documents.section(document, href),
         );
-        let (features, extensions) = (section.conformance_features(), section.vendor_extensions());
+        let extensions = section.vendor_extensions();
         let mut described = ContentDescription::new(
             ContentKind::Section,
             location.clone(),
             description,
-            features,
             extensions,
         );
         described

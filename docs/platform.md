@@ -29,7 +29,7 @@ Any number of instances serves one database. Each event of the kernel and each q
 
 ## The life of an examination
 
-The API guide draws the states of an [examination](platform-api/examinations.md), of an [entry](platform-api/admission.md), and of a [response to mark](platform-api/marking.md), and what moves each. The reasons behind them:
+The API guide draws the states of an [examination](platform-api/examinations.md) and of a [response to mark](platform-api/marking.md), and `specs/platform/admission` "Entry states" those of an entry, each with what moves it. The reasons behind them:
 
 | Decision | Reason |
 |---|---|
@@ -39,7 +39,7 @@ The API guide draws the states of an [examination](platform-api/examinations.md)
 | The entries that wait, or are admitted with no open attempt, are refused 10 seconds after `closes_at`, and no attempt is started from `closes_at` on | A start asked of the kernel just before is recorded first |
 | A close on request terminates every attempt the kernel holds open, one no entry names included | A start whose commit failed, or whose entry was refused meanwhile, leaves such an attempt, with which the delivery could not be deleted |
 | No attempt starts while every attempt of the examination is suspended | A candidate who presses Start during a fire alarm would otherwise begin as the others stop; a start that passed the check as the suspension began suspends its own attempt |
-| An entry token that a refusal, a withdrawal, a completion, or a later one ended [says so](platform-api/admission.md#entry-tokens) until it expires, to any later request too | A phone sleeps and a connection drops. Refused with 401, as one that has expired is, the candidate of an attempt left open overnight would be told that somebody else entered their code |
+| An entry token that a refusal, a withdrawal, a completion, or a later one ended says so until it expires, to any later request too | A phone sleeps and a connection drops. Refused with 401, as one that has expired is, the candidate of an attempt left open overnight would be told that somebody else entered their code |
 | From when a close is asked for, the examination takes no change that a closed one does not | A delivery once closed stays closed, so a window moved later would admit nobody |
 | An access code is stored sealed, and as a digest keyed by the secret key, by which the entry is found | It has 60 bits: a digest without a key would give every code back to who tries all 2^60. What is sealed can be read back, so an invigilator who lost the printed list prints it again, during an examination too, and replaces no code |
 | A release reads no result from the kernel | Results are final once each completion is applied and each response settled |
@@ -119,7 +119,7 @@ The kernel is asked, in this order,
 4. for the result, and to take its abilities where the examination releases it at once and no item awaits a mark;
 5. for the breaks the candidate took, where they are granted any.
 
-The transaction then completes the entry, keeps who completed the attempt, [for its candidate](platform-api/admission.md#entry-tokens), the result's numeric test outcomes, and the breaks, creates the responses to mark, releases the entry, and makes the ranks of the examination due again. Where candidates may cancel a result, it is released as they keep it instead.
+The transaction then completes the entry, keeps who completed the attempt, for its candidate, the result's numeric test outcomes, and the breaks, creates the responses to mark, releases the entry, and makes the ranks of the examination due again. Where candidates may cancel a result, it is released as they keep it instead.
 
 ## Queued work
 
@@ -138,7 +138,7 @@ flowchart LR
 |---|---|---|---|
 | `expired_records` | Deletes expired entry tokens, sign-in links, device cookies, staff sessions, idempotency keys, and events, the last 1,000 a transaction. Its row always stays queued | When the first expires, or after the 90 days that an event recorded from now on is kept | 15 minutes |
 | `previews` | Removes what the kernel holds for a [preview](platform-api/item-bank.md#previewing-content) | When it is ended, or 23 hours after it began | 1 minute |
-| `erasures` | Asks the kernel for an [erasure](platform-api/candidates.md#erasing-a-candidate-record) again | 1 minute after it began, and then after as long as has passed since | 1 minute |
+| `erasures` | Asks the kernel to erase the attempts of an erased candidate record again | 1 minute after it began, and then after as long as has passed since | 1 minute |
 | `closes` | Ends the admission of an examination, closes it once no attempt is open, and settles the closes [asked of the kernel](#requests-to-the-kernel) | 10 seconds after `closes_at`, and when an attempt completes after it; 2 minutes after a request | 15 seconds |
 | `publications` | Deletes the deliveries that no examination names | 25 hours after the publication | 15 seconds |
 | `unconfirmed_records` | Moves into the audit trail what was [asked of the kernel](#requests-to-the-kernel) and whose outcome is not known | 2 minutes after it was asked | 15 seconds |
@@ -146,7 +146,7 @@ flowchart LR
 | `reports` | Checks the [score reports](platform-api/results.md#score-reports) of each entry queued against its results: issues those due, and withdraws those whose values changed, 100 entries a transaction | At a release, a result's completion, finalisation, or revision, a choice, a close that ends one, a name given by an import, a withdrawal, a termination the kernel refused, and a change of the examination's title, outcomes read, or `score_reports` | 15 seconds |
 | `ranks` | Computes the [ranks](platform-api/results.md#rank) of each examination in which something they depend on changed | At a change, and no sooner than 15 seconds after the last computation | 15 seconds |
 | `right_answers` | Counts how often each question of a closed examination whose results staff release was [answered right](platform-api/results.md#release), 100 candidates a request, for 10 seconds at a time | At the close, and at the end of a rescoring | 15 seconds |
-| `photos` | Erases each [photo](platform-api/candidates.md#photos) whose retention has passed since the later of its storage and the close of its record's last examination, the first 1,000 a transaction; a draft counts as closed at its `closes_at`. A photo whose record has a published examination is looked at again after the retention from then, and one whose entry or draft is deleted, or whose draft is changed, at once | When the first may be due: the retention after its storage, or after it was last looked at | 15 minutes |
+| `photos` | Erases each photo of a candidate whose retention has passed since the later of its storage and the close of its record's last examination, the first 1,000 a transaction; a draft counts as closed at its `closes_at`. A photo whose record has a published examination is looked at again after the retention from then, and one whose entry or draft is deleted, or whose draft is changed, at once | When the first may be due: the retention after its storage, or after it was last looked at | 15 minutes |
 | `given_scores` | Gives the kernel the [scores from elsewhere](platform-api/results.md#scores-from-elsewhere) that the results of completed attempts do not hold yet, 100 entries a time | 30 seconds after a change, whose request gives them itself, and at once when a result is read that holds another | 15 seconds |
 | `marks` | Gives the kernel the scores that the [marks and the corrections](platform-api/marking.md#recording-a-mark) of a response give, which its result does not hold yet | 30 seconds after the mark or the correction, whose request gives them itself | 15 seconds |
 | `releases` | Releases the results of an examination that releases them at completion where no completion does: those kept without a [choice](platform-api/results.md#cancelling-a-result) by its close, and those of a reinstated entry, once the kernel has given its delivery the review policy of a first release | At the close, a completion after it, or a reinstatement | 15 seconds |

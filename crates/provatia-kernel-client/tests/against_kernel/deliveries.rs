@@ -2,9 +2,9 @@
 //! reading the client's own API credential.
 
 use provatia_kernel_client::{
-    ANY_TAG, CreateDelivery, DeliveryEnd, DeliveryQuery, DeliveryState, EventQuery, EventType,
-    EventWait, ProblemCode, QtiIdentifier, RequestError, ResourceId, ReviewPolicy, ScheduledPart,
-    Scope, StartAttempt, UpdateDelivery,
+    ANY_TAG, CreateDelivery, DeliveryQuery, DeliveryState, EventQuery, EventType, EventWait,
+    ProblemCode, QtiIdentifier, RequestError, ReviewPolicy, ScheduledPart, Scope, StartAttempt,
+    UpdateDelivery,
 };
 use time::{Duration, OffsetDateTime};
 
@@ -27,7 +27,7 @@ async fn a_created_delivery_is_listed_among_the_open_ones_and_created_once_for_i
         .await
         .expect("the test");
     let request = CreateDelivery {
-        review_policy: ReviewPolicy::ResponsesAndSolutions,
+        review_policy: Some(ReviewPolicy::ResponsesAndSolutions),
         ..CreateDelivery::of(&test.id, test.version)
     };
     let key = candidate("delivery-key").to_string();
@@ -90,7 +90,7 @@ async fn a_delivery_created_and_changed_carries_the_end_given() {
         .update_delivery(
             &created.id,
             &UpdateDelivery {
-                ends_at: Some(DeliveryEnd::At(later)),
+                ends_at: Some(Some(later)),
                 ..UpdateDelivery::default()
             },
             &read.tag,
@@ -99,7 +99,7 @@ async fn a_delivery_created_and_changed_carries_the_end_given() {
         .expect("the delivery changed");
     assert_eq!(moved.value.ends_at, Some(later));
     let removal = UpdateDelivery {
-        ends_at: Some(DeliveryEnd::Removed),
+        ends_at: Some(None),
         ..UpdateDelivery::default()
     };
     match client
@@ -137,7 +137,7 @@ async fn a_delivery_carries_the_schedule_given_which_changes_until_an_attempt_st
         .replace_nanosecond(0)
         .expect("0 nanoseconds is a valid time");
     let scheduled = |opens_at: OffsetDateTime| {
-        [ScheduledPart {
+        vec![ScheduledPart {
             test_part: QtiIdentifier::from("P1".to_owned()),
             opens_at,
             closes_at: opens_at + Duration::HOUR,
@@ -145,27 +145,24 @@ async fn a_delivery_carries_the_schedule_given_which_changes_until_an_attempt_st
     };
     let schedule = scheduled(now - Duration::MINUTE);
     let request = CreateDelivery {
-        part_schedule: &schedule,
+        part_schedule: Some(schedule.clone()),
         ..CreateDelivery::of(&test.id, test.version)
     };
     let created = client
         .create_delivery(&request, &candidate("schedule-key").to_string())
         .await
         .expect("a delivery");
-    assert_eq!(created.part_schedule.as_deref(), Some(schedule.as_slice()));
+    assert_eq!(created.part_schedule, request.part_schedule);
     let moved = scheduled(now - Duration::SECOND);
     let change = UpdateDelivery {
-        part_schedule: Some(&moved),
+        part_schedule: Some(moved),
         ..UpdateDelivery::default()
     };
     let changed = client
         .update_delivery(&created.id, &change, ANY_TAG)
         .await
         .expect("the delivery changed");
-    assert_eq!(
-        changed.value.part_schedule.as_deref(),
-        Some(moved.as_slice())
-    );
+    assert_eq!(changed.value.part_schedule, change.part_schedule);
     client
         .start_attempt(&created.id, &StartAttempt::of(&candidate("scheduled")))
         .await
@@ -175,7 +172,7 @@ async fn a_delivery_carries_the_schedule_given_which_changes_until_an_attempt_st
         .update_delivery(
             &created.id,
             &UpdateDelivery {
-                part_schedule: Some(&schedule),
+                part_schedule: Some(schedule),
                 ..UpdateDelivery::default()
             },
             ANY_TAG,
@@ -250,7 +247,7 @@ async fn the_event_log_reports_a_delivery_closed() {
         assert!(!page.data.is_empty(), "the close is reported within a wait");
         if page.data.iter().any(|event| {
             assert_eq!(event.event_type, EventType::DeliveryClosed.to_string());
-            event.resource.id.as_ref().map(ResourceId::as_str) == Some(delivery.as_str())
+            event.resource.id.as_deref() == Some(delivery.as_str())
         }) {
             return;
         }

@@ -17,6 +17,12 @@
   min-height: var(--provatia-semantic-size-target);
 }
 
+/* A section beneath the test part, or the section, that holds it. */
+.staff-within {
+  display: block;
+  padding-inline-start: var(--provatia-semantic-space-inset-region);
+}
+
 .staff-versions {
   display: flex;
   flex-wrap: wrap;

@@ -20,6 +20,9 @@ static DURATION: LazyLock<Identifier> = LazyLock::new(|| Identifier::from_static
 /// The built-in variable `completionStatus`.
 pub(super) static COMPLETION_STATUS: LazyLock<Identifier> =
     LazyLock::new(|| Identifier::from_static("completionStatus"));
+/// The outcome variable of the performance on an item, a float where the item
+/// declares it (QTI 3.0.1 information model, section 2.2.2.3).
+pub(super) static SCORE: LazyLock<Identifier> = LazyLock::new(|| Identifier::from_static("SCORE"));
 /// The built-in context variable `QTI_CONTEXT`.
 pub(crate) static QTI_CONTEXT: LazyLock<Identifier> =
     LazyLock::new(|| Identifier::from_static("QTI_CONTEXT"));
@@ -85,21 +88,26 @@ impl ItemSession {
     }
 
     /// The value of a variable as the expressions of a test read it: as
-    /// [`ItemSession::variable`] gives it, but for a response while the
-    /// responses are not submitted, before an attempt that counts has ended:
-    /// then that of the last submission, and NULL before the first
-    /// (interpretation INT-095).
+    /// [`ItemSession::variable`] gives it, but for a response, whose value is
+    /// that of the last submission, and NULL before the first.
     pub(crate) fn submitted(&self, identifier: &Identifier) -> VariableValue {
-        let is_submitted =
-            self.state == ItemState::Closed || self.ended_attempt == Some(AttemptEnd::Counted);
-        if !is_submitted && self.responses.contains_key(identifier) {
-            return self
-                .last_submission
-                .get(identifier)
-                .cloned()
-                .unwrap_or(VariableValue::Null);
+        let value = if self.responses.contains_key(identifier) {
+            self.submission()
+                .and_then(|responses| responses.get(identifier).cloned())
+        } else {
+            self.variable(identifier)
+        };
+        value.unwrap_or(VariableValue::Null)
+    }
+
+    /// The responses of the last submission, which the end of an attempt that
+    /// counts makes, and that of the session; `None` before the first
+    /// (interpretation INT-095).
+    pub(crate) fn submission(&self) -> Option<&BTreeMap<Identifier, VariableValue>> {
+        if self.state == ItemState::Closed || self.ended_attempt == Some(AttemptEnd::Counted) {
+            return Some(&self.responses);
         }
-        self.variable(identifier).unwrap_or(VariableValue::Null)
+        (!self.last_submission.is_empty()).then_some(&self.last_submission)
     }
 
     /// The value of a variable, as [`ItemSession::variable`] gives it, not

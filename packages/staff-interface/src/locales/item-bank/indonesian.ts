@@ -92,9 +92,9 @@ export const INDONESIAN: typeof ENGLISH = {
           remedy: "Betulkan setiap nilainya di hasil ujian.",
         },
         no_highest_score: {
-          title: "Soal ini tidak menyebutkan berapa poinnya",
+          title: "Tidak jelas berapa poin soal ini",
           remedy:
-            "Ubah soalnya supaya menyebutkannya, lalu hitung ulang ujian dengan versi itu. Setelah itu semua bisa mendapat poinnya.",
+            "Penilaiannya harus memberi poin saja, tanpa angka lain, dan menyebutkan poin paling banyak. Ubah soalnya begitu, lalu hitung ulang ujian dengan versi itu. Setelah itu semua bisa mendapat poinnya.",
         },
       },
       toResults: "Buka hasil ujian",
@@ -202,25 +202,23 @@ export const INDONESIAN: typeof ENGLISH = {
     putInNewTest: "Masukkan ke tes baru",
     useInExamination: "Pakai untuk ujian",
     export: "Ekspor",
-    structure: "Bagian dan subbagian",
     testTimeLimit: "Batas waktu tes",
     leastTime: (time) => `paling sedikit ${time}`,
-    noTimeLimit: "Tidak punya sendiri",
+    noTimeLimit: "Tidak ada",
     partHeading: (number, part) => `Bagian ${String(number)}: ${part}`,
     navigation: "Cara peserta berpindah soal",
     timeLimit: "Batas waktu",
-    sectionsOf: (part) => `Subbagian ${part}`,
-    section: "Subbagian",
-    within: "Di dalam",
+    section: "Bagian",
     presented: (presented, held) =>
-      `${String(presented)} dari ${String(held)}, dipilih acak`,
+      `${shown(presented)} dari ${shown(held)}, dipilih acak`,
+    atMost: (held) => `paling banyak ${shown(held)}`,
     cannotRun:
       "Sebagian isinya dibuat untuk sistem lain, dan Provatia tidak dapat menjalankannya. Isinya disimpan, dan diekspor apa adanya, tetapi tidak ada pratinjaunya, dan ujian yang memuatnya tidak dapat diterbitkan.",
     extensions: {
       "qti-custom-interaction": "Sebuah soal",
       "qti-custom-operator": "Sebuah langkah penskoran",
-      "qti-ordering": "Urutan soal sebuah subbagian",
-      "qti-selection": "Pemilihan soal sebuah subbagian",
+      "qti-ordering": "Urutan soal sebuah bagian",
+      "qti-selection": "Pemilihan soal sebuah bagian",
     },
     extensionAt: (extension, place, title) =>
       `${extension} ${place}${title === undefined ? "" : ` dalam “${title}”`}`,

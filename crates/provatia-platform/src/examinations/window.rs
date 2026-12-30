@@ -75,6 +75,11 @@ impl Window {
     pub(crate) const fn ends_at(self) -> Option<OffsetDateTime> {
         self.ends_at
     }
+
+    /// Whether an access code is accepted at `time`.
+    pub(crate) fn is_open_at(self, time: OffsetDateTime) -> bool {
+        (self.opens_at..self.closes_at).contains(&time)
+    }
 }
 
 /// Times that do not make a window.

@@ -69,10 +69,10 @@ Where the assessment platform compares names, references, or email addresses wit
 - **THEN** the creation is refused with 409 and the code `email_address_in_use`, and the list holds the other
 
 ### Requirement: Resources named in one request
-The assessment platform SHALL refuse with 422, naming the member, a request that names more than 1,000 candidate records to enter in an examination or to add to a group, or more than 1,000 entries to admit or to release, and an export that names more than 100 item versions, the kernel's bound.
+The assessment platform SHALL refuse with 422, naming the member, a request that names more than 1,000 candidate records to enter in an examination or to add to a group, more than 1,000 entries to admit or to release, or more than 1,000 item versions to export, the kernel's bound.
 
 #### Scenario: A thousand and one named
-- **WHEN** a request enters 1,001 candidate records in an examination, adds them to a group, admits 1,001 entries, or releases them
+- **WHEN** a request enters 1,001 candidate records in an examination, adds them to a group, admits 1,001 entries, releases them, or exports 1,001 item versions
 - **THEN** the assessment platform refuses it, naming the member, and changes nothing
 
 ### Requirement: Requests that take no key

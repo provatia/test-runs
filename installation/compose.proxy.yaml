@@ -3,18 +3,27 @@
 # exams.<domain>, with the bounds of docs/installing.md, "In front of the
 # services". The services themselves stay unpublished, so that nothing goes
 # round the bounds.
+
+# The authorities that the host trusts, an institution's own among them, in
+# the place of those that an image holds.
+x-authorities: &authorities ${PROVATIA_AUTHORITIES:?set the file that lists the authorities that the host trusts}:/etc/ssl/certs/ca-certificates.crt:ro
+
 services:
   kernel:
     ports: !reset []
+    volumes: [*authorities]
 
   lti-tool:
     ports: !reset []
+    volumes: [*authorities]
 
   platform:
     ports: !reset []
+    volumes: [*authorities]
 
   proxy:
     image: nginx:1.31.10@sha256:a786635fd3c7b9a57ea089ab1c0713e510f3b548b65fe699ce3d59e4a926b37e
+    command: [/etc/nginx/serve.sh]
     volumes:
       # The directory and not its files, since a checkout replaces a file,
       # and a container goes on with the one it was given.
@@ -59,6 +68,37 @@ services:
       lti-tool:
         condition: service_started
         required: false
+
+  # Where the installation was given no certificate.
+  certificate:
+    profiles: [certificate]
+    image: certbot/certbot:v5.12.1@sha256:413b8d8eecba42541b89c2e0fa9bcc858ac110447371a7f4fd79b789283344dc
+    # Who owns the directory that it writes to.
+    user: ${PROVATIA_CERTIFICATE_OWNER:-}
+    entrypoint: [/etc/nginx/certificate.sh]
+    environment:
+      PROVATIA_DOMAIN: ${PROVATIA_DOMAIN}
+      COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
+      # Python trusts a list of its own otherwise.
+      REQUESTS_CA_BUNDLE: /etc/ssl/certs/ca-certificates.crt
+    volumes:
+      - ./proxy:/etc/nginx:ro
+      - ${PROVATIA_CERTIFICATE_DIRECTORY}:/etc/letsencrypt
+      - *authorities
+    # With their mode, without which a container that starts again finds them
+    # closed to all but root.
+    tmpfs:
+      - /var/lib/letsencrypt:mode=1777
+      - /var/log/letsencrypt:mode=1777
+    # Passes on the signal to stop, which a shell that is the first process of
+    # its container does not take.
+    init: true
+    restart: unless-stopped
+    logging:
+      driver: local
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 
 volumes:
   proxy:

@@ -226,6 +226,7 @@ async fn the_save_operation_counts_its_requests_and_errors_with_a_latency_for_ea
 
     // Each export holds the counts since the start, by status.
     let mut counts = BTreeMap::new();
+    let mut bounds = Vec::new();
     for data in kernel.metric_data("http.server.request.duration") {
         let Data::Histogram(histogram) = data else {
             continue;
@@ -240,6 +241,7 @@ async fn the_save_operation_counts_its_requests_and_errors_with_a_latency_for_ea
             {
                 let count = counts.entry(*status).or_insert(0);
                 *count = point.count.max(*count);
+                bounds = point.explicit_bounds;
             }
         }
     }
@@ -250,6 +252,11 @@ async fn the_save_operation_counts_its_requests_and_errors_with_a_latency_for_ea
         .map(|(_, count)| count)
         .sum();
     assert_eq!((requests, errors), (10, 2), "{counts:?}");
+    assert_eq!(
+        (bounds.first(), bounds.last()),
+        (Some(&0.005), Some(&10.0)),
+        "{bounds:?}"
+    );
 }
 
 /// services/operations#Request whose client disconnects

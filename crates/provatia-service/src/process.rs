@@ -1,14 +1,17 @@
 //! A service as a process: its start, its telemetry, what it serves, and its
 //! end.
 
-use std::io;
 use std::net::SocketAddr;
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::Duration;
+use std::{io, process, thread};
 
 use axum::{Router, middleware};
 use nix::sys::resource::{Resource, getrlimit, setrlimit};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use thiserror::Error;
+use tokio::runtime::Handle;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
@@ -119,7 +122,8 @@ impl Process {
     /// terminated; then stops as [`SHUTDOWN`] says, unready from the signal
     /// on, and exports the telemetry left. It returns a second before the end
     /// of [`TERMINATION_PERIOD`] after the signal at the latest, and at once,
-    /// having logged `stopped`, when the signal comes before the service.
+    /// having logged `stopped`, when the signal comes before the service. A
+    /// process that hangs meanwhile ends itself, with status 1.
     ///
     /// # Errors
     ///
@@ -149,6 +153,7 @@ impl Process {
             ("otlp_endpoint", json!(self.otlp_endpoint)),
         ];
         log::info("listening", shared.into_iter().chain(fields));
+        watch_runtime(Handle::current(), Duration::from_secs(10), end_hung);
         report_pool_use(service.pools());
         let app = app_until(&service, listener.stopping());
         let signaled = listener
@@ -169,6 +174,39 @@ impl Process {
         }
         Ok(())
     }
+}
+
+/// Calls `end` once `runtime` has run none of three tasks in a row, each
+/// waited for as long as `limit`, as when its threads all wait for one
+/// another. A process that was paused, or whose machine was, misses one of them
+/// at most. The watch ends with the runtime.
+fn watch_runtime(runtime: Handle, limit: Duration, end: impl FnOnce() + Send + 'static) {
+    thread::spawn(move || {
+        let mut missed = 0;
+        while missed < 3 {
+            let (run, ran) = mpsc::channel();
+            runtime.spawn(async move { run.send(()) });
+            match ran.recv_timeout(limit) {
+                Ok(()) => {
+                    missed = 0;
+                    thread::sleep(limit);
+                }
+                Err(RecvTimeoutError::Timeout) => missed += 1,
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        }
+        end();
+    });
+}
+
+/// Ends a process that hangs, so that Docker starts it again, which it does
+/// for a container that exits and for none that only answers no more ("Start
+/// containers automatically").
+fn end_hung() {
+    // The process may hang for want of its log, which then takes no record.
+    thread::spawn(|| log::error("the instance hangs, and ends to be started again", []));
+    thread::sleep(Duration::from_secs(1));
+    process::exit(1);
 }
 
 /// Raises the soft limit of open files to the hard one. Each connection is an
@@ -197,13 +235,13 @@ pub(crate) mod tests {
 
     use std::future::{pending, ready};
     use std::sync::{Arc, Mutex, PoisonError};
-    use std::time::Duration;
 
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use axum::routing::get;
     use provatia_service_testing::{FreezingProxy, TestDatabase, free_address, http_client};
     use reqwest::Url;
+    use tokio::runtime::{Builder, Runtime};
     use tokio::time::timeout;
     use tower::ServiceExt as _;
 
@@ -371,5 +409,26 @@ pub(crate) mod tests {
         .await
         .expect("it waits for the service no longer")
         .expect("it ends as after any other stop");
+    }
+
+    /// services/operations#Instance that hangs
+    #[test]
+    fn a_runtime_that_runs_no_task_ends_the_process_and_one_that_has_ended_does_not() {
+        let watched = |runtime: &Runtime, limit| {
+            let (end, ended) = mpsc::channel();
+            let told = move || end.send(()).expect("the test waits");
+            watch_runtime(runtime.handle().clone(), limit, told);
+            move || ended.recv_timeout(Duration::from_secs(30))
+        };
+        // Nobody drives it.
+        let hung = Builder::new_current_thread().build().expect("a runtime");
+        let running = Runtime::new().expect("a runtime");
+
+        let hung_ended = watched(&hung, Duration::from_millis(10));
+        let running_ended = watched(&running, Duration::from_secs(1));
+
+        assert_eq!(hung_ended(), Ok(()));
+        drop(running);
+        assert_eq!(running_ended(), Err(RecvTimeoutError::Disconnected));
     }
 }

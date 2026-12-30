@@ -1,5 +1,4 @@
 /** The rank of an examination, and who passes by it. */
-import type { DeclaredOutcome, Test } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
 import { ReadInPlace } from "../../../api/reads.tsx";
@@ -20,6 +19,7 @@ import {
   examinationsStrings,
 } from "../../../locales/part-strings.ts";
 import type { Offered } from "../offered.ts";
+import { type NamedOutcome, namedOutcomes } from "../outcomes.ts";
 import { type FieldsProps, Fixed, useLast } from "./group.tsx";
 import { type EnteredCut, NEW_CUT, type Settings } from "./settings.ts";
 
@@ -28,52 +28,23 @@ const MAX_RANKED_BY = 5;
 
 /** What the fields of a rank show, with what the test `declares`. */
 type RankFieldsProps = FieldsProps & {
-  readonly declared: readonly DeclaredOutcome[];
+  readonly declared: readonly NamedOutcome[];
 };
 
 /** What the fields of a rank show, with the test `offered`. */
 type OfferedRankProps = FieldsProps & { readonly offered: Offered };
 
-/**
- * The outcomes `test` declares. One that candidates do not read has no label,
- * and is given the title of the test part or section it is the score of.
- */
-export function labelledOutcomes(
-  test: Test | undefined,
-): readonly DeclaredOutcome[] {
-  const titled = (test?.parts ?? []).flatMap((part) => [
-    part,
-    ...part.sections,
-  ]);
-  return (test?.outcomes ?? []).map((outcome) => {
-    const label =
-      outcome.label ??
-      titled.find(({ identifier }) => identifier === outcome.identifier)?.title;
-    return label === undefined ? outcome : { ...outcome, label };
-  });
+/** The outcomes of the test `offered`, once it is read. */
+function useDeclared({ test }: Offered): readonly NamedOutcome[] {
+  const { scores: words } = useStrings();
+  return test === undefined ? [] : namedOutcomes(test, words);
 }
 
-/**
- * What the outcome `identifier` is called among those `declared`: by the
- * label candidates read, with the identifier where two have the same. Whether
- * they passed has a name without a label, too.
- */
-export function outcomeName(
-  identifier: string,
-  declared: readonly DeclaredOutcome[],
-  { passed }: { readonly passed: string },
-): string {
-  const outcome = declared.find((each) => each.identifier === identifier);
-  const label =
-    outcome?.label ??
-    (identifier === "PASS" && outcome?.base_type === "boolean"
-      ? passed
-      : undefined);
-  return label === undefined
-    ? identifier
-    : declared.filter((each) => each.label === label).length > 1
-      ? `${label} (${identifier})`
-      : label;
+/** What the outcome `identifier` is called among those `declared`. */
+function nameIn(declared: readonly NamedOutcome[], identifier: string): string {
+  return (
+    declared.find((each) => each.identifier === identifier)?.name ?? identifier
+  );
 }
 
 /**
@@ -175,7 +146,7 @@ function CutFields({
                   ]),
                 ].map((identifier) => ({
                   value: identifier,
-                  label: outcomeName(identifier, declared, words),
+                  label: nameIn(declared, identifier),
                 })),
               ]}
               onChange={(chosen) => change({ eligible: chosen })}
@@ -198,9 +169,10 @@ function RankFields({
   rules,
   refusal,
   onChange,
-  offered: { test, isAwaited, refusal: unread, retry },
+  offered: tested,
 }: OfferedRankProps): ReactNode {
-  const declared = labelledOutcomes(test);
+  const { isAwaited, refusal: unread, retry } = tested;
+  const declared = useDeclared(tested);
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
   const { moveUp, moveDown, movedTo } = strings.order;
@@ -208,13 +180,15 @@ function RankFields({
   const [announcement, setAnnouncement] = useState("");
   const [group, onRemoval] = useRemoval<HTMLFieldSetElement>();
   const chosen = settings.rankedBy;
-  const nameOf = (outcome: string) => outcomeName(outcome, declared, words);
+  const nameOf = (outcome: string) => nameIn(declared, outcome);
   const change = (rankedBy: readonly string[]) => {
     onChange({ ...settings, rankedBy });
   };
   const rankable = declared.filter(
-    ({ cardinality, base_type: type }) =>
-      cardinality === "single" && (type === "integer" || type === "float"),
+    ({ cardinality, base_type: type, isRepeated }) =>
+      cardinality === "single" &&
+      (type === "integer" || type === "float") &&
+      !isRepeated,
   );
   const offered = rankable.filter(
     ({ identifier }) => !chosen.includes(identifier),
@@ -356,6 +330,7 @@ export function RankField({
   ...fields
 }: OfferedRankProps & { readonly fixedBy: string | undefined }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
+  const declared = useDeclared(fields.offered);
   const { rankedBy } = fields.settings;
   return fixedBy === undefined ? (
     <RankFields {...fields} />
@@ -368,13 +343,7 @@ export function RankField({
           <p>{words.rankInOrder}</p>
           <ol>
             {rankedBy.map((outcome) => (
-              <li key={outcome}>
-                {outcomeName(
-                  outcome,
-                  labelledOutcomes(fields.offered.test),
-                  words,
-                )}
-              </li>
+              <li key={outcome}>{nameIn(declared, outcome)}</li>
             ))}
           </ol>
         </>

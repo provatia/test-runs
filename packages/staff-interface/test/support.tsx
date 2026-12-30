@@ -22,6 +22,7 @@ import {
   newTestStrings,
   settingsStrings,
 } from "../src/locales/part-strings.ts";
+import { readWorkbook } from "../src/spreadsheets/workbook.ts";
 
 // A screen is shown at once, as it is where its area was loaded before.
 await itemBankStrings.load("en");
@@ -179,6 +180,35 @@ export function answerRequests(
     });
   onTestFinished(() => fetching.mockRestore());
   return () => paths;
+}
+
+/** The files that the page saves from here on, none of which leaves it. */
+export function savedFiles(): readonly Blob[] {
+  const saved: Blob[] = [];
+  const address = vi
+    .spyOn(URL, "createObjectURL")
+    .mockImplementation((content) => {
+      if (content instanceof Blob) {
+        saved.push(content);
+      }
+      return "blob:saved";
+    });
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(() => undefined);
+  onTestFinished(() => {
+    address.mockRestore();
+    click.mockRestore();
+  });
+  return saved;
+}
+
+/** The cells of the rows of `workbook`. */
+export async function cellsOf(
+  workbook: Blob | undefined,
+): Promise<readonly (readonly string[])[]> {
+  const rows = await readWorkbook(workbook ?? new Blob());
+  return rows.map(({ cells }) => cells);
 }
 
 /** A refusal by the API with `status` and `code`, which names `fields`. */

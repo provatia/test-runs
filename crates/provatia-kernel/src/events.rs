@@ -18,7 +18,7 @@ use tokio::time::Instant;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid};
 use crate::api::separated::separated;
 use crate::database::notifications::Subject;
 use crate::database::{Transaction, tenant_transaction};
@@ -40,43 +40,27 @@ const MAX_EXAMINED: i64 = 10_000;
 const NOT_A_POSITION: &str = "is not a position this log returned";
 
 provatia_api::named_values! {
-    /// What an event records.
+    /// What an event records, as the table "Event types" of
+    /// `docs/kernel-api/events.md` says of each type, with its actor and state.
     #[derive(Debug, Clone, Copy)]
-    pub(crate) enum EventType("an event type", "What an event records.") {
-        /// A delivery was created.
+    pub(crate) enum EventType(
+        "an event type",
+        "What an event records. The guide to events says of each type when it is recorded, by which actor, and with which state."
+    ) {
         DeliveryCreated = "delivery.created",
-        /// A delivery's title, review policy, end, schedule, or keys of Safe
-        /// Exam Browser were changed.
         DeliveryUpdated = "delivery.updated",
-        /// A delivery was closed.
         DeliveryClosed = "delivery.closed",
-        /// The rescoring of a delivery ended: every completed attempt reflects
-        /// its replacements.
         DeliveryRescored = "delivery.rescored",
-        /// A client deleted a delivery: it and its attempts are no longer
-        /// retrievable, and their data is being removed.
         DeliveryDeleted = "delivery.deleted",
-        /// The data of a deleted delivery and of its attempts was removed.
         DeliveryRemoved = "delivery.removed",
-        /// An attempt was started.
         AttemptStarted = "attempt.started",
-        /// A client suspended an attempt, or the kernel did at a request from
-        /// outside Safe Exam Browser.
         AttemptSuspended = "attempt.suspended",
-        /// A client resumed a suspended attempt.
         AttemptResumed = "attempt.resumed",
-        /// An attempt was completed.
         AttemptCompleted = "attempt.completed",
-        /// A client erased a candidate: the candidate's attempts are no longer
-        /// retrievable, and their data is being removed.
         CandidateErased = "candidate.erased",
-        /// The data of an erasure's attempts was removed.
         CandidateRemoved = "candidate.removed",
-        /// The result of a completed attempt was created.
         ResultCreated = "result.created",
-        /// A result gained a revision that did not make it final.
         ResultRevised = "result.revised",
-        /// A result became final: no outcome awaits an external score.
         ResultFinalized = "result.finalized",
     }
 }
@@ -335,9 +319,7 @@ pub(crate) struct EventPage {
     params(EventQuery),
     responses(
         (status = 200, description = "The events after the position", body = EventPage),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 410, description = "Events after the position are deleted; `position` is the one to read after once the resources are read again: `position_expired`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A parameter is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 410, description = "Events after the position are deleted; `position` is the one to read after once the resources are read again: `position_expired`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["events:read"])),
@@ -565,15 +547,15 @@ async fn record_read(
     .map(|_| ())
 }
 
-/// The type of the resource an event concerns.
-#[derive(Debug, Clone, Copy, Serialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-enum ResourceType {
-    Delivery,
-    Attempt,
-    Result,
-    Candidate,
+provatia_api::named_values! {
+    /// The type of the resource an event concerns.
+    #[derive(Debug, Clone, Copy)]
+    enum ResourceType("a type of resource", "The type of the resource an event concerns.") {
+        Delivery = "delivery",
+        Attempt = "attempt",
+        Result = "result",
+        Candidate = "candidate",
+    }
 }
 
 impl ResourceType {

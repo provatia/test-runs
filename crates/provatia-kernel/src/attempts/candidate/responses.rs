@@ -22,7 +22,7 @@ use super::changes::{
 };
 use super::submission::{answer_final, make_final};
 use crate::api::body::{self, Members};
-use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Invalid, Problem};
+use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Invalid};
 use crate::attempts::interaction_states::{self, MAX_STATE_BYTES};
 use crate::attempts::rejections::{Input, input_rejected};
 use crate::attempts::session::{AttemptSession, Following, Restored};
@@ -96,12 +96,9 @@ impl SaveResponses {
     request_body(content = SaveResponses, content_type = "application/json"),
     responses(
         (status = 200, description = "The save is recorded, or was recorded before", body = SavedResponses),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The revision is not current, the item is not presented or is closed, its answer is final, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `answer_final`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid, or a response is one the item cannot accept: `invalid_request`, `invalid_response`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`"),
+        (status = 409, description = "The revision is not current, the item is not presented or is closed, its answer is final, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `answer_final`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
+        (status = 422, description = "The body is invalid, or a response is one the item cannot accept: `invalid_request`, `invalid_response`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),
@@ -196,12 +193,9 @@ impl PlayMedia {
     request_body(content = PlayMedia, content_type = "application/json"),
     responses(
         (status = 200, description = "The play is counted, or was counted before", body = SavedResponses),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid, the response is bound to no media interaction, or its plays are exhausted: `invalid_request`, `invalid_response`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`"),
+        (status = 409, description = "The revision is not current, the item is not presented or is closed, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
+        (status = 422, description = "The body is invalid, the response is bound to no media interaction, or its plays are exhausted: `invalid_request`, `invalid_response`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),

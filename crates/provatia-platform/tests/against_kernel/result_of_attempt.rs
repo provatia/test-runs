@@ -2,7 +2,7 @@
 //! scope that reads content, the candidate's responses, files, and
 //! comments.
 
-use provatia_kernel_client::{AttemptId, OutcomeScore, QtiValue, SupplyScores};
+use provatia_kernel_client::{AttemptId, QtiValue, SuppliedScore, SupplyScores};
 use provatia_platform::access::Role;
 use reqwest::header::CONTENT_DISPOSITION;
 use reqwest::{Method, StatusCode};
@@ -23,12 +23,12 @@ pub(crate) async fn score(published: &Published, attempt: &AttemptId, key: &str,
         .supply_external_scores(
             attempt,
             &SupplyScores {
-                scorer: "stf_01m9tjr2q8e4yv5s0w7n3xkc6b",
+                scorer: "stf_01m9tjr2q8e4yv5s0w7n3xkc6b".to_owned(),
                 explanation: None,
-                scores: &[OutcomeScore {
-                    key: Some(key),
-                    outcome: "SCORE",
-                    value: &QtiValue(json!({ "base": { "float": score } })),
+                scores: vec![SuppliedScore {
+                    key: Some(key.to_owned()),
+                    outcome: "SCORE".to_owned().into(),
+                    value: QtiValue(json!({ "base": { "float": score } })),
                 }],
             },
             &format!("{key}-{score}"),

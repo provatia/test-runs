@@ -94,7 +94,7 @@ impl fmt::Debug for StartStaffSession {
             ("WWW-Authenticate" = String, description = "The challenge `Cookie realm=\"staff_session\"`, of the cookie an accepted sign-in sets"),
         )),
         (status = 422, description = "A member is missing or is not a string: `invalid_request`"),
-        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated"),
+        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password, which counts as no failed sign-in: `temporarily_unavailable`; the request may be repeated"),
     ),
 )]
 pub(crate) async fn sign_in(
@@ -217,7 +217,9 @@ const REALM: &str = "sign_in_link";
 /// A password to set through a sign-in link.
 #[derive(Debug, ToSchema)]
 struct SetPassword {
-    /// The password: any text of 15 to 128 characters.
+    /// The password: any text of 15 to 128 characters, counted, compared,
+    /// and hashed in Unicode Normalization Form C, so that an accented
+    /// letter typed on another keyboard is the same.
     #[schema(value_type = String, min_length = 15, max_length = 128)]
     password: Password,
 }
@@ -262,10 +264,11 @@ impl fmt::Debug for ConfirmEnrollment {
     tag = "sign-in",
     summary = "Set a password through a sign-in link",
     description = "Sets the password of the staff member the sign-in link was issued for, which the assessment \
-                   platform stores only as its Argon2id hash. A password that is one of the commonly used \
-                   passwords the assessment platform holds, or made of the name `Provatia`, the organisation's name, \
-                   the staff member's display name, or their email address, compared without regard to case, is \
-                   refused.",
+                   platform stores only as its Argon2id hash. Refuses one that, without regard to case, is among \
+                   the commonly used passwords the assessment platform holds, or is made of nothing but digits, \
+                   marks, and words of the name `Provatia`, the organisation's name, the staff member's display \
+                   name, and their email address, as `northfield-ani-2027` is for Ani in the organisation \
+                   Northfield.",
     request_body(content = SetPassword, content_type = "application/json"),
     responses(
         (status = 204, description = "The password is set"),

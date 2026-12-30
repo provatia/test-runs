@@ -2,8 +2,8 @@
 //! tokens, and terminating an attempt.
 
 use provatia_kernel_client::{
-    AttemptQuery, AttemptState, CreateDelivery, EarlierTokens, ProblemCode, QtiIdentifier,
-    RequestError, ReviewPolicy, StartAttempt, SuspensionReason, TrailActor, TrailKind,
+    AttemptQuery, AttemptState, CreateDelivery, EarlierTokens, EventActor, ProblemCode,
+    QtiIdentifier, RequestError, ReviewPolicy, StartAttempt, SuspensionReason, TrailKind,
 };
 use provatia_kernel_testing::candidate_status;
 use reqwest::{Method, StatusCode};
@@ -218,13 +218,13 @@ async fn an_attempt_is_suspended_and_resumed_its_trail_says_so_and_an_untimed_un
     };
     assert_eq!(problem(&suspended_again), ProblemCode::AttemptSuspended);
     assert_eq!(problem(&untimed), ProblemCode::InvalidRequest);
-    let kinds: Vec<TrailKind> = trail.data.iter().map(|entry| entry.kind).collect();
-    assert_eq!(kinds, [TrailKind::Suspended, TrailKind::Resumed]);
+    let kinds: Vec<_> = trail.data.iter().map(|entry| &entry.kind).collect();
+    assert_eq!(kinds, [&TrailKind::Suspended, &TrailKind::Resumed]);
     assert!(
         trail
             .data
             .iter()
-            .all(|entry| matches!(entry.actor, TrailActor::Credential { .. }))
+            .all(|entry| matches!(entry.actor, EventActor::Credential { .. }))
     );
 }
 
@@ -243,7 +243,7 @@ async fn a_break_of_a_candidate_is_observed_with_its_time_and_named_in_the_trail
         .expect("a delivery");
     let pnp_document = r#"<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><environment><breaks>true</breaks></environment></access-for-all-pnp>"#;
     let start = StartAttempt {
-        pnp_document: Some(pnp_document),
+        pnp_document: Some(pnp_document.to_owned()),
         ..StartAttempt::of(&candidate)
     };
     let started = client

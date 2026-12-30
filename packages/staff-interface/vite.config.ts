@@ -43,6 +43,16 @@ export default defineConfig({
         import.meta.url,
       ),
     ),
+    // Vite takes the one licence of each package, and those of Temml and
+    // MathLive name nobody else whose code they hold.
+    bundledLicense(
+      "temml-and-mathlive-notices.txt",
+      new URL(
+        "src/screens/item-bank/question/formula/temml-and-mathlive-notices.txt",
+        import.meta.url,
+      ),
+      new URL("../player/LICENSE", import.meta.url),
+    ),
     // The hash sources of the scripts that the frame of a portable custom
     // interaction runs inline, which the assessment platform adds to the
     // page's content security policy.

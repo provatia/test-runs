@@ -15,10 +15,6 @@ import { NewExamination } from "../../../../src/screens/examinations/new.tsx";
 import { Publication } from "../../../../src/screens/examinations/publication.tsx";
 import { FixedByPublication } from "../../../../src/screens/examinations/settings/fixed.tsx";
 import {
-  labelledOutcomes,
-  outcomeName,
-} from "../../../../src/screens/examinations/settings/rank.tsx";
-import {
   creationOf,
   likenessOf,
 } from "../../../../src/screens/examinations/settings/settings.ts";
@@ -795,8 +791,33 @@ test("the settings say whom standardised scores compare, where the examination h
   expect(await shown("irt_2pl")).not.toContain(WORDS.standardisedCompare);
 });
 
-/** platform/staff-interface/examinations#Fifth score of a rank */
-/** platform/staff-interface/examinations#Every score of the test in the rank */
+/** platform/staff-interface/examinations#Scores that are one */
+test("a test of one part and one section offers its total to rank by, and nothing else", async () => {
+  const title = "Ulangan Matematika 7";
+  const host = await settingsShown(["examinations:write"], DRAFT, {
+    ...SIMAK,
+    outcomes: ["SCORE", "P1", "S1"].map((identifier) => ({
+      identifier,
+      cardinality: "single",
+      base_type: "float",
+    })),
+    parts: [
+      { identifier: "P1", title, sections: [{ identifier: "S1", title }] },
+    ],
+  });
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll(".staff-inline-form option")].map(
+        ({ textContent }) => textContent,
+      ),
+    )
+    .toEqual([WORDS.chooseOutcome, ENGLISH.scores.total]);
+});
+
+/**
+ * platform/staff-interface/examinations#Fifth score of a rank
+ * platform/staff-interface/examinations#Every score of the test in the rank
+ */
 test.for([
   [6, 5, WORDS.rules["/rank/outcomes"]],
   [2, 2, WORDS.rankHasAll],
@@ -851,56 +872,6 @@ test.for([
       );
   },
 );
-
-/** platform/staff-interface/examinations#Outcomes of a rank by their labels */
-test("an outcome of the rank is named by its label, with its identifier where two have the same", () => {
-  const outcome = { cardinality: "single", base_type: "float" } as const;
-  const declared = [
-    { ...outcome, identifier: "TOTAL", label: "Total score" },
-    { ...outcome, identifier: "MATH_1", label: "Mathematics" },
-    { ...outcome, identifier: "MATH_2", label: "Mathematics" },
-    { ...outcome, identifier: "SCORE" },
-    { ...outcome, identifier: "PASS", base_type: "boolean" },
-  ] as const;
-  expect(
-    ["TOTAL", "MATH_1", "SCORE", "PASS", "GONE"].map((identifier) =>
-      outcomeName(identifier, declared, WORDS),
-    ),
-  ).toEqual([
-    "Total score",
-    "Mathematics (MATH_1)",
-    "SCORE",
-    WORDS.passed,
-    "GONE",
-  ]);
-});
-
-/** platform/staff-interface/examinations#Scores that candidates do not read */
-test("a score without a label is named by the section or the part it is of", () => {
-  const outcome = { cardinality: "single", base_type: "float" } as const;
-  const declared = labelledOutcomes({
-    ...SIMAK,
-    outcomes: [
-      { ...outcome, identifier: "SCORE" },
-      { ...outcome, identifier: "P1" },
-      { ...outcome, identifier: "S1" },
-      { ...outcome, identifier: "S2", label: "Listening score" },
-    ],
-    parts: [
-      {
-        identifier: "P1",
-        title: "English",
-        sections: [
-          { identifier: "S1", title: "Reading" },
-          { identifier: "S2", title: "Listening" },
-        ],
-      },
-    ],
-  });
-  expect(
-    declared.map(({ identifier }) => outcomeName(identifier, declared, WORDS)),
-  ).toEqual(["SCORE", "English", "Reading", "Listening score"]);
-});
 
 test("the settings stand in groups in the order in which they act on a candidate", async () => {
   const host = await settingsShown([

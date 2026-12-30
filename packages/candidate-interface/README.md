@@ -94,7 +94,7 @@ The first load holds the entry page, and the one that says that a page could not
 
 Where one does not load, Try again loads the page again, since the files a page names are gone once a later release is served. A review that does not load leaves the results shown, with a notice, as does a score report that is not downloaded.
 
-The kernel names to the player how an attempt ended, and does not tell a termination by an invigilator from one by the close of the examination: the page of a terminated attempt says which it was once the entry does. A page that slept as the attempt ended has it from the entry alone (`attempt_end`, [How an entry token ended](../../docs/platform-api/admission.md#entry-tokens)).
+The kernel names to the player how an attempt ended, and does not tell a termination by an invigilator from one by the close of the examination: the page of a terminated attempt says which it was once the entry does. A page that slept as the attempt ended has it from the entry alone (`attempt_end`).
 
 The PDF document of a score report is written by the assessment platform ([Score reports](../../docs/platform-api/results.md#score-reports)), which the result page asks for in its own language and the browser's time zone. In Safe Exam Browser that page offers none, but names the candidate's own browser and offers the link that leaves: the address filter of the configuration keeps Safe Exam Browser for macOS and iOS from a file that a page made, and the one for Windows saves it on the computer of the room. The lookup page takes the number from its address, `/reports/7K3M9QX2T4HW8RNC`, or from its field, and sends it alone: what follows `#`, the signed statement a QR code holds, stays in the browser.
 

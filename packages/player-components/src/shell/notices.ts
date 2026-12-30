@@ -12,6 +12,7 @@ import { heldFor } from "../content/response-values.js";
 import { numbersOf, questionsOf } from "./questions.js";
 import { TEXT_STYLES } from "./text-styles.js";
 import {
+  duration,
   isWithinWarning,
   type Limit,
   limitsShown,
@@ -273,20 +274,20 @@ export class ProvatiaNotices extends LocalizedElement {
 
   /**
    * Takes up the answers refused since `before`, and drops those given again
-   * and, at a move, those to another item than the one left, of which the
-   * candidate was told while they were on it.
+   * and, at a move, those to another item than the one left that takes no
+   * answer any more, of which the candidate was told while they were on it.
    */
   #followRefusals(before: Snapshot | undefined, snapshot: Snapshot): void {
     const left = before?.item?.item;
     const item = snapshot.item?.item;
     const hasMoved = item !== undefined && left !== undefined && item !== left;
     this.#refusals = [
-      ...this.#refusals.filter(
-        (refusal) =>
-          (!hasMoved || refusal.item === left) &&
-          (refusal.item !== item ||
-            (heldFor(snapshot.saves, refusal.response) ?? "refused") ===
-              "refused"),
+      ...this.#refusals.filter(({ item: refused, response }) =>
+        refused === item
+          ? (heldFor(snapshot.saves, response) ?? "refused") === "refused"
+          : !hasMoved ||
+            refused === left ||
+            snapshot.refusedItems.includes(refused),
       ),
       ...snapshot.refusals.slice(before?.refusals.length ?? 0),
     ];
@@ -294,8 +295,9 @@ export class ProvatiaNotices extends LocalizedElement {
 
   /**
    * Tells each time that came to the delivery's warning minutes since
-   * `before`, or appeared with less, for a minute, and which parts' time was
-   * up at the last move, or closed the question on screen.
+   * `before`, or appeared with less, for a minute, or until half of it has
+   * gone, so that it says at most twice what is left; and which parts' time
+   * was up at the last move, or closed the question on screen.
    */
   #followTimes(before: Snapshot | undefined, snapshot: Snapshot): void {
     const placeOf = (of: Snapshot | undefined) =>
@@ -319,7 +321,8 @@ export class ProvatiaNotices extends LocalizedElement {
         }
         const told = this.#timesLeft.find(isOfPart);
         return told !== undefined &&
-          told.seconds - limit.seconds < MINUTE_SECONDS
+          told.seconds - limit.seconds <
+            Math.min(MINUTE_SECONDS, told.seconds / 2)
           ? [told]
           : [];
       });
@@ -433,15 +436,20 @@ export class ProvatiaNotices extends LocalizedElement {
     ];
   }
 
-  /** What is told of a refusal. */
-  #refusalNotice({ item, problem }: Refusal): Notice {
+  /** What is told of a refusal, whose item may still take an answer. */
+  #refusalNotice(
+    { item, problem }: Refusal,
+    { refusedItems }: Snapshot,
+  ): Notice {
     const { unsaved } = this.locale.strings.notices;
     const reason =
-      problem.code === "item_not_open"
-        ? unsaved.closed
+      problem === undefined
+        ? unsaved.elsewhere
         : problem.code === "attempt_not_in_progress"
           ? unsaved.ended
-          : unsaved.other;
+          : refusedItems.includes(item)
+            ? unsaved.other
+            : unsaved.closed;
     return {
       key: `refusal ${item}`,
       text: reason(this.#places.get(item)),
@@ -451,7 +459,8 @@ export class ProvatiaNotices extends LocalizedElement {
 
   /** When what a minimum time holds back is allowed, or that it is now. */
   #minimumTimeText({ holds, seconds }: MinimumTimeHold): string {
-    const { notices } = this.locale.strings;
+    const { language, strings } = this.locale;
+    const { notices } = strings;
     const [allowed, told] = (
       {
         test_end: [notices.endAllowed, notices.endAfterMinimumTime],
@@ -463,9 +472,11 @@ export class ProvatiaNotices extends LocalizedElement {
       return allowed;
     }
     const whole = Math.ceil(seconds);
-    return whole < MINUTE_SECONDS
-      ? told(whole, "second")
-      : told(Math.ceil(whole / MINUTE_SECONDS), "minute");
+    return told(
+      whole < MINUTE_SECONDS
+        ? duration(language, 0, whole)
+        : duration(language, Math.ceil(whole / MINUTE_SECONDS), 0),
+    );
   }
 
   /** What a sentence calls the part of the test known by `place`. */
@@ -494,13 +505,18 @@ export class ProvatiaNotices extends LocalizedElement {
             },
           ]),
       ...this.#timesLeft.map(({ identifier, place, seconds }) => {
-        const minutes = Math.ceil(seconds / MINUTE_SECONDS);
+        const whole = Math.ceil(seconds);
+        const time = duration(
+          language,
+          Math.floor(whole / MINUTE_SECONDS),
+          whole % MINUTE_SECONDS,
+        );
         return {
           key: `time ${identifier ?? ""}`,
           text:
             place === undefined
-              ? notices.minutesLeft(minutes)
-              : notices.minutesLeftFor(minutes, this.#named(place)),
+              ? notices.timeLeft(time)
+              : notices.timeLeftFor(time, this.#named(place)),
         };
       }),
       // One for each question, however often its answers were refused.
@@ -513,7 +529,7 @@ export class ProvatiaNotices extends LocalizedElement {
               !Object.hasOwn(snapshot.brokenConstraints, response),
           )
           .map((refusal) => {
-            const notice = this.#refusalNotice(refusal);
+            const notice = this.#refusalNotice(refusal, snapshot);
             return [notice.key, notice];
           }),
       ).values(),

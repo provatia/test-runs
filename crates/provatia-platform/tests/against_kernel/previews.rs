@@ -5,8 +5,8 @@
 use std::time::Duration;
 
 use provatia_kernel_client::{
-    ContentQuery, CreateDelivery, DeliveryId, DeliveryQuery, EventQuery, EventType, EventWait,
-    ResourceId,
+    ContentId, ContentQuery, CreateDelivery, DeliveryId, DeliveryQuery, EventQuery, EventType,
+    EventWait,
 };
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_kernel_testing::{IssuedCredential, move_to_item, send_as_candidate};
@@ -80,7 +80,7 @@ async fn answer(token: &str, attempt: &str, key: &str, choice: &str) -> Value {
 
 /// The deliveries and the tests of one item that the kernel, asked with
 /// `credential`, holds for `preview`, whose name they bear.
-async fn held(credential: &IssuedCredential, preview: &str) -> (Vec<DeliveryId>, Vec<ResourceId>) {
+async fn held(credential: &IssuedCredential, preview: &str) -> (Vec<DeliveryId>, Vec<ContentId>) {
     let client = kernel(credential);
     let name = format!("preview-{preview}");
     let deliveries = client
@@ -478,7 +478,7 @@ async fn an_item_version_a_later_one_replaced_at_its_path_is_previewed() {
     let item = imported(&instance, &session, &package("First"), "item")
         .await
         .remove(0);
-    let id = ResourceId::from(item.clone());
+    let id = ContentId::from(item.clone());
     let stored = kernel(&credential)
         .describe_content_version(&id, 1)
         .await
@@ -672,7 +672,7 @@ async fn a_preview_whose_request_may_still_be_at_work_is_kept() {
     kernel(&credential)
         .create_delivery(
             &CreateDelivery {
-                title: Some(&name),
+                title: Some(name),
                 ..CreateDelivery::of(&test, 1)
             },
             "late-creation",

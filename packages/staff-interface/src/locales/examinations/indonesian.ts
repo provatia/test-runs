@@ -325,7 +325,6 @@ export const INDONESIAN: typeof ENGLISH = {
       "Peserta membacanya di samping peringkatnya, dengan keterangan bahwa batas ini menerapkan aturan itu dan bukan keputusan pemilik program ujian.",
     cutEligible: "Hanya hasil yang skor ini benar",
     anyResult: "Hasil apa pun",
-    passed: "Lulus",
     candidatesRead: "Yang dilihat peserta setelah dirilis",
     reads: {
       nothing: "tidak ada",
@@ -663,15 +662,16 @@ export const INDONESIAN: typeof ENGLISH = {
     turnKeysOn: "Nilai dengan papan ketik",
   },
   absences: {
-    title: "Masukkan yang tidak hadir ke ujian lain",
-    count: (count) => `${shown(count)} tidak hadir`,
+    title: "Masukkan peserta ke ujian lain",
+    count: (count) => `${shown(count)} peserta tidak ikut`,
     others: (count) => `${shown(count)} lainnya`,
     enter: "Masukkan ke ujian lain",
-    nobody:
-      "Tidak ada yang tidak hadir. Peserta tercatat tidak hadir jika ujian sudah ditutup dan kodenya belum pernah dimasukkan.",
+    nobody: "Semua peserta ikut.",
+    notClosed: "Siapa yang tidak ikut baru diketahui setelah ujian ditutup.",
     who: "Siapa saja",
     chosenOf: (count, all) =>
-      `${shown(count)} dari ${shown(all)} peserta yang tidak hadir`,
+      `${shown(count)} dari ${shown(all)} peserta yang tidak ikut`,
+    notAdmitted: "Sudah memasukkan kode, tetapi tidak diterima masuk.",
     whichExamination: "Ke ujian mana?",
     noOther: "Tidak ada ujian lain yang sedang atau akan dibuka.",
     create: "Buat ujian susulan baru",
@@ -683,7 +683,7 @@ export const INDONESIAN: typeof ENGLISH = {
       count === 0
         ? `Tidak ada yang ditambahkan ke ${title}`
         : `${count === 1 ? name : `${shown(count)} peserta`} masuk ke ${title}`,
-    stayAbsent: (title) => `Di ${title}, tetap tercatat tidak hadir.`,
+    stays: (title) => `Di ${title} tidak ada yang berubah.`,
   },
   leftOut: {
     title: (title) =>
@@ -697,13 +697,15 @@ export const INDONESIAN: typeof ENGLISH = {
     candidate: "Peserta",
     heading: (name) => `Pindahkan ${name} ke ujian lain`,
     purpose:
-      "Untuk peserta yang tidak bisa menyelesaikan ujian, misalnya karena sakit. Jawabannya sejauh ini tersimpan, ia keluar dari ujian ini, dan ujian lain memberinya kode baru. Untuk membatalkannya, keluarkan ia di ujian itu, lalu masukkan kembali di sini.",
+      "Untuk peserta yang tidak bisa menyelesaikan ujian, misalnya karena sakit. Jawabannya sejauh ini tersimpan, ia keluar dari ujian ini, dan ujian lain memberinya kode baru.",
     standing: {
       notBegun: "Ia belum mulai mengerjakan tesnya.",
-      open: "Tesnya sedang terbuka, dan berakhir di sini dengan jawaban yang tersimpan sejauh ini.",
+      open: "Tesnya sedang terbuka, dan berakhir di sini dengan jawaban yang tersimpan sejauh ini. Setelah itu ia tidak bisa melanjutkannya, baik di sini maupun di ujian lain.",
       ended:
         "Ia sudah selesai mengerjakan. Hasilnya ikut keluar dari ujian ini.",
     },
+    takeBack:
+      "Untuk membatalkan pemindahannya, keluarkan ia di ujian lain itu, lalu masukkan kembali di sini.",
     to: "Ujian",
     choose: "Pilih ujian susulan",
     noneToMoveTo: "Buat ujian susulan lebih dulu.",
@@ -715,7 +717,7 @@ export const INDONESIAN: typeof ENGLISH = {
         ? "Pindahkan peserta ke ujian lain"
         : `Pindahkan peserta ${room} ke ujian lain`,
     purposeOfSeveral:
-      "Percobaan setiap orang di sini berakhir dengan jawaban yang tersimpan sejauh ini, dan tidak bisa dilanjutkan. Di ujian lain mereka mulai dari awal, masing-masing dengan kode baru. Untuk membatalkannya bagi seseorang, keluarkan ia di ujian itu, lalu masukkan kembali di sini.",
+      "Percobaan setiap orang di sini berakhir dengan jawaban yang tersimpan sejauh ini, dan tidak bisa dilanjutkan, juga oleh yang dimasukkan kembali di sini. Di ujian lain mereka mulai dari awal, masing-masing dengan kode baru.",
     who: "Yang dipindahkan",
     chosenOf: (count, all) => `${shown(count)} dari ${shown(all)} peserta`,
     chooseAll: (count) => `Pilih semua ${shown(count)} orang`,
@@ -862,10 +864,14 @@ export const INDONESIAN: typeof ENGLISH = {
       releaseRule:
         "Token bisa dirilis sejak 30 menit sebelum ujian dibuka sampai ujian ditutup, setelah ujian diterbitkan.",
       changesAt: (time) => `Umumkan token ini. Token berganti pukul ${time}.`,
+      awaitedBy: (count) => [`${shown(count)} orang`, "menunggu token"],
+      notReleased: "Koordinator belum merilis token",
     },
     needYou: (count) => [`${shown(count)} orang`, "menunggu Anda"],
     lookAtEach: "Periksa satu per satu",
     waitingToStart: "Menunggu mulai",
+    stillToCome: (count) => `${shown(count)} orang belum datang`,
+    notStarted: (count) => `${shown(count)} orang belum mulai`,
     allIsWell: "Semua berjalan baik",
     nobodyYours: "Belum ada peserta untuk Anda di sini",
     askForRoom:
