@@ -958,6 +958,12 @@ const REPORT: Report = {
           ],
   })),
   happenings: [
+    ...ENTRIES.slice(0, 4).map(({ id }, index) => ({
+      type: "attempt.suspended",
+      actor: MEMBERS[1]?.id ?? "",
+      entry: id,
+      occurred_at: `2027-01-08T02:41:0${String(index)}Z`,
+    })),
     {
       type: "attempt.time_granted",
       actor: MEMBERS[1]?.id ?? "",
@@ -966,6 +972,7 @@ const REPORT: Report = {
       occurred_at: "2027-01-08T03:02:00Z",
     },
   ],
+  staff: [{ id: MEMBERS[1]?.id ?? "", name: "Fajar Nugroho" }],
   signatures: [
     {
       staff_member: MEMBERS[1]?.id ?? "",

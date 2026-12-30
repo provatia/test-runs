@@ -282,6 +282,29 @@ pub(crate) async fn load_last_end(
         .map(|end| end.parse().expect("the query gives an end of an attempt")))
 }
 
+/// The attempts of `entries` that a close on request ended, each with its
+/// entry and its end, in no order: a request completed it that was no
+/// intervention, neither for misconduct nor for a move.
+pub(crate) async fn list_ended_by_close(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+) -> Result<Vec<(EntryId, AttemptId, OffsetDateTime)>, sqlx::Error> {
+    let ended: Vec<(EntryId, String, OffsetDateTime)> = sqlx::query_as(
+        "SELECT entry_id, attempt_id, completed_at FROM entry_attempts AS attempt
+         WHERE entry_id = ANY($1) AND completed_by = 'request' AND NOT EXISTS (
+             SELECT FROM interventions AS asked
+             WHERE asked.entry_id = attempt.entry_id AND asked.attempt_id = attempt.attempt_id
+               AND asked.kind = 'termination')",
+    )
+    .bind(entries)
+    .fetch_all(transaction)
+    .await?;
+    Ok(ended
+        .into_iter()
+        .map(|(entry, attempt, at)| (entry, AttemptId::from(attempt), at))
+        .collect())
+}
+
 /// Records that the result of each of `attempts` is final, and returns those
 /// of which it was not recorded before.
 pub(crate) async fn update_finalized_at(

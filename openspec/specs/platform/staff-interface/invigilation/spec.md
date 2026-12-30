@@ -217,6 +217,25 @@ More time for everyone that is asked for again since its answer was lost SHALL b
 - **WHEN** an invigilator gives everyone 5 minutes, the answer is lost, and they press the same button again
 - **THEN** everyone has 5 minutes more, and the screen says that it was given already, and not that it was given to nobody
 
+### Requirement: What happened to a room, written down once
+From what is done for a whole room, from the list of what was written down, and, while everyone is paused, from its top, the invigilation screen SHALL lead to a page that records an incident of the room chosen there, of another, or, for whoever covers every entry, of the whole examination. The page SHALL ask that what concerns one candidate be written down at that candidate. That list, the report, and the record of an entry SHALL name the room, or the whole examination, at such an incident.
+
+#### Scenario: Power cut written down for a room
+- **WHEN** an administrator has chosen "Lab 2" on the invigilation screen, opens the page from what is done for the whole room, and records that the power was out
+- **THEN** one incident of "Lab 2" is recorded, and the list of what was written down names "Lab 2" at it
+
+#### Scenario: Everyone paused
+- **WHEN** an invigilator has paused everyone who writes
+- **THEN** the way to write down what happened stands beside the control that resumes them
+
+#### Scenario: Two rooms, and none chosen
+- **WHEN** an invigilator assigned to "Lab 2" and "Lab 3" records what happened without having chosen a room
+- **THEN** nothing is recorded, the page asks for the room, and the whole examination is not among the choices
+
+#### Scenario: Fire alarm in the report and in a record
+- **WHEN** staff read the report, and the record of an entry, after the fire alarm was recorded of the whole examination
+- **THEN** both say once that the alarm rang, for the whole examination
+
 ### Requirement: Common end on the invigilation screen
 Where an examination states when everyone stops, the invigilation screen and that of a candidate SHALL say when, and that neither a suspension nor a grant of time moves it, and SHALL lead whoever may change the examination to its settings.
 
@@ -237,6 +256,21 @@ The report of an examination SHALL begin with how many of its candidates did not
 #### Scenario: Candidate withdrawn before the examination
 - **WHEN** one of 40 candidates is withdrawn the day before, and the others take the examination
 - **THEN** its report says that 39 of 39 took it, and its attendance list holds 40, one as withdrawn
+
+### Requirement: Report that says who did what
+The report of an examination on the screen SHALL name who did each thing that happened, but for a candidate, whom the line is about. What a staff member did to several candidates within a minute, such as a grant of time, SHALL be one line with how many, which opens to their names and stands open as it is printed. A close on request SHALL be one line with how many it found writing. The record of an entry SHALL tell an attempt ended by that close from one terminated for misconduct.
+
+#### Scenario: Power cut in a room of three
+- **WHEN** an invigilator suspends the 3 attempts of a room at once and gives each 5 minutes, and an administrator later closes the examination while 2 write
+- **THEN** the report says so in three lines, the first two with the 3 names and the invigilator's, the third with 2 names and the administrator's
+
+#### Scenario: Closed while nobody writes
+- **WHEN** an administrator closes an examination whose candidates have finished
+- **THEN** the report says that it was closed, and by whom
+
+#### Scenario: Record of a candidate cut off by the close
+- **WHEN** an invigilator ends one attempt for misconduct, an administrator closes the examination while a second candidate writes, and staff read both records
+- **THEN** the first says that the attempt was ended for misconduct, with the invigilator, and the second that the examination was closed, with the administrator
 
 ### Requirement: Report signed as it was read
 Where a report has changed since the screen read it, the control that signs it SHALL sign nothing, and the screen SHALL show the report as it is now and say so. The next press SHALL sign that.
