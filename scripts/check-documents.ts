@@ -273,16 +273,13 @@ export function unknownControls(
 
 /**
  * The environment variables that `document` names and that are none of
- * `variables`, those that stand in code. The kernel reads each that begins with
- * `PROVATIA_DATABASE_URL_`, and `PROVATIA_S3_*` names several.
+ * `variables`, those that stand in code. `PROVATIA_S3_*` names several.
  */
 export function unreadVariables(
   document: RepositoryFile,
   variables: ReadonlySet<string>,
 ): Finding[] {
-  return Array.from(
-    document.text.matchAll(/\bPROVATIA_(?!DATABASE_URL_)\w+\b(?!\*)/g),
-  )
+  return Array.from(document.text.matchAll(/\bPROVATIA_\w+\b(?!\*)/g))
     .filter(([name]) => !variables.has(name))
     .map(({ index, 0: name }) => ({
       place: placeOf(document, index),

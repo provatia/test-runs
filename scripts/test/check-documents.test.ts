@@ -108,7 +108,7 @@ test("a name in bold that no screen shows whole is found, with what a screen fil
 
 test("a variable of the environment that a document names and no code reads is found", () => {
   const text =
-    "Set `PROVATIA_S3_*`, `PROVATIA_S3_REGION`, `PROVATIA_DATABASE_URL_EU`,\nand `PROVATIA_SECRETS_KEY`.";
+    "Set `PROVATIA_S3_*`, `PROVATIA_S3_REGION`,\nand `PROVATIA_SECRETS_KEY`.";
   expect(
     unreadVariables(
       { path: "docs/operating.md", text },
