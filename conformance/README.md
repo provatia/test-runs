@@ -121,6 +121,7 @@ An item may carry these beside what QTI defines. Each is an extension the XSD ad
 | Card `ext:tests-listening` | The catalog an `audio` refers to | Empty | Shows the same | INT-120 |
 | Card `ext:says-nothing` | The catalog a `video` refers to | Empty | Shows the same | INT-120 |
 | `data-preparation-seconds`, `data-response-seconds` | `qti-portable-custom-interaction` of the type `urn:provatia:interaction:recording` | Seconds | Runs the module the package holds | [The recording interaction](../docs/player.md#the-recording-interaction) |
+| `data-begin-early`, `data-playback` | The same | `true` | Prepares and records for the whole times, and plays nothing back | The same |
 
 Provatia also answers otherwise, in these cases, than an engine or a player that keeps to the letter of the standard, or that computes as most do. The fixtures that show them list no feature, so that neither fails a feature by them:
 

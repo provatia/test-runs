@@ -109,10 +109,11 @@ jobs:
       # the crates again for a program alone, which asks for other features.
       - run: cargo build --locked --workspace --exclude provatia-kernel --bins --tests
       - run: cargo test --locked --no-fail-fast --workspace --exclude provatia-kernel
-      - name: Check the testing programmes, and validate the documents of their reference simulations
+      - name: Check the testing programmes, run their scripts, and validate the documents of their reference simulations
         if: "!cancelled()"
         run: |
           target/debug/provatia-programmes check
+          target/debug/provatia-programmes run
           target/debug/provatia-programmes write-simulations "$RUNNER_TEMP/simulations"
           conformance/validate-documents.sh "$RUNNER_TEMP/simulations"
       - name: Check the conformance suite, and run it against provatia-qti-runtime
@@ -173,9 +174,9 @@ jobs:
         timeout-minutes: 5
         run: >-
           pnpm exec playwright install --with-deps chromium
-          ${{ (contains(matrix.suites, 'end-to-end/launch') || contains(matrix.suites, 'end-to-end/access')) && 'firefox webkit'
+          ${{ contains(matrix.suites, 'end-to-end/launch') && 'firefox webkit'
           || contains(format('{0} ', matrix.suites), 'packages/player ') && 'webkit' || '' }}
-      - if: contains(matrix.suites, 'end-to-end/access')
+      - if: contains(matrix.suites, 'pte-academic')
         uses: ./.github/actions/sound-device
       - run: pnpm build
       - run: docker compose --file local-services/compose.yaml up --detach --wait postgres
@@ -285,7 +286,8 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      # The unit tests of the player's components run in all three.
+      # The unit tests of the player's components run in all three, as those of
+      # the staff interface's small copies of photos do.
       - name: Install the browsers of the packages
         timeout-minutes: 5
         run: pnpm exec playwright install --with-deps chromium firefox webkit
