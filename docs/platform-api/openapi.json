@@ -739,6 +739,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "412": {
             "description": "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
             "content": {
@@ -1253,6 +1263,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Another candidate record of the organisation has the reference: `reference_in_use`",
             "content": {
@@ -1418,6 +1438,16 @@
           },
           "403": {
             "description": "The staff session or the platform credential lacks `candidates:write`: `missing_scope`; or every entry of the record is in an examination with rooms, and no assignment of the staff member covers one: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1872,6 +1902,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Another candidate record of the organisation has the reference: `reference_in_use`",
             "content": {
@@ -2239,8 +2279,28 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The organisation holds no photos: `photos_off`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body has not arrived within 10 minutes: `body_too_slow`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3160,6 +3220,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "412": {
             "description": "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
             "content": {
@@ -4034,6 +4104,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The examination opens later, at the `opens_at` of the problem: `examination_not_open`; or the entry has made as many attempts as the examination allows, and has no result to read or to choose: `attempt_limit_reached`; or staff terminated its last attempt, and it has no such result: `attempt_terminated`; or the entry is withdrawn: `entry_withdrawn`; or it was moved to another examination, whose `examination_title` and `opens_at` the problem gives: `entry_moved`",
             "content": {
@@ -4173,8 +4253,18 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the entry may start later, at the `opens_at` of the problem: `examination_not_open`; its `closes_at` has passed, or the examination is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; or the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`",
+            "description": "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the entry may start later, at the `opens_at` of the problem: `examination_not_open`; its `closes_at` has passed, or the examination is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`; or the test has no part for the entry, whose candidate has chosen none or whose chosen parts have closed, which leaves it admitted as well until staff give it one: `nothing_presented`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4467,6 +4557,16 @@
           },
           "404": {
             "description": "No completed attempt of the entry has the identifier: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4856,6 +4956,16 @@
           },
           "404": {
             "description": "No issued report of the entry has the number: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5444,6 +5554,16 @@
           },
           "403": {
             "description": "The staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores, `content:read`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6053,6 +6173,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The change is none a published examination takes, as a schedule removed: `examination_published`; none a closed one takes, or of an end that has passed: `examination_closed`; of the schedule, after an attempt of it started: `attempt_started`; or of what candidates read, the rank, or the cohort scores, after the first release: `results_released`",
             "content": {
@@ -6427,6 +6557,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7425,6 +7565,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The examination is closed: `examination_closed`; or what the entries take along, or the test that takes it, was changed meanwhile: `examination_changed`",
             "content": {
@@ -7590,6 +7740,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8085,6 +8245,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8642,6 +8812,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
@@ -8815,6 +8995,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9160,6 +9350,16 @@
           },
           "404": {
             "description": "The examination has no such entry, or its test needs no such score from elsewhere: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9820,6 +10020,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10512,6 +10722,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The entry has no open attempt: `no_open_attempt`; or the request names no timed unit of the test with a time limit: `no_time_limit`; or one whose time is over for the attempt: `timed_unit_ended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`",
             "content": {
@@ -10694,6 +10914,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11862,6 +12092,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The examination is closed: `examination_closed`; its `closes_at` has passed: `admission_closed`; or it was changed while the kernel was asked for its delivery: `examination_changed`",
             "content": {
@@ -12176,6 +12416,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12545,6 +12795,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The examination is not closed: `examination_not_closed`; or a candidate in the room named may still start, or has not finished: `room_not_finished`",
             "content": {
@@ -12734,6 +12994,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13566,6 +13836,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The examination is a draft: `examination_not_published`; or it issues no score reports: `reports_off`",
             "content": {
@@ -13739,6 +14019,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13921,6 +14211,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14702,6 +15002,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The examination is a draft: `examination_not_published`; or closed: `examination_closed`",
             "content": {
@@ -14884,6 +15194,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The request names no timed unit of the test with a time limit: `no_time_limit`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`",
             "content": {
@@ -15033,6 +15353,16 @@
           },
           "403": {
             "description": "The staff session or the platform credential lacks `content:read`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15327,6 +15657,16 @@
           },
           "403": {
             "description": "The staff session or the platform credential lacks `candidates:write`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15791,6 +16131,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Another group of the organisation has the name: `group_name_in_use`",
             "content": {
@@ -15984,6 +16334,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16382,6 +16742,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "412": {
             "description": "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
             "content": {
@@ -16546,6 +16916,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
@@ -16674,6 +17054,16 @@
           },
           "403": {
             "description": "The current password or the code is wrong: `reauthentication_failed`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17302,6 +17692,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "412": {
             "description": "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
             "content": {
@@ -17482,8 +17882,18 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
-            "description": "The package is longer than 128 MiB: `body_too_large`",
+            "description": "The package is longer than 128 MiB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17645,6 +18055,16 @@
           },
           "404": {
             "description": "The passage an earlier request with the idempotency key created was deleted since: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17987,6 +18407,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The version the request changes holds what a passage does not, which `errors` names: `question_not_editable`",
             "content": {
@@ -18276,6 +18706,16 @@
           },
           "403": {
             "description": "The request is no staff session of a staff member who holds the administrator role: `administrator_required`; or its staff member did not confirm who they are within the last 10 minutes: `confirmation_required`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18691,8 +19131,18 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "The version that a change of a question names holds what a question does not, which `errors` names: `question_not_editable`",
+            "description": "The version that a change of a question names holds what a question does not, which `errors` names: `question_not_editable`; or the test presents nothing with the context values given: `nothing_presented`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19005,8 +19455,18 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
-            "description": "The body is longer than 95 MiB: `body_too_large`",
+            "description": "The body is longer than 95 MiB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19294,6 +19754,16 @@
           },
           "404": {
             "description": "The question set an earlier request with the idempotency key created was deleted since: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19636,6 +20106,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The section was imported, so it is no question set: `not_a_question_set`",
             "content": {
@@ -19809,6 +20289,16 @@
           },
           "404": {
             "description": "The question an earlier request with the idempotency key created was deleted since: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20143,6 +20633,16 @@
           },
           "404": {
             "description": "No item of the item bank has the identifier, or it has no version of the number the request changes: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20523,6 +21023,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The report holds letters that none of the fonts has, which the problem names: `report_not_printable`",
             "content": {
@@ -20850,6 +21360,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21337,6 +21857,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21834,6 +22364,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
@@ -22050,6 +22590,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "No enrolment was started through the link: `enrollment_not_started`",
             "content": {
@@ -22170,6 +22720,16 @@
                 "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22563,6 +23123,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Another staff member of the installation has the email address, compared without regard to case: `email_address_in_use`",
             "content": {
@@ -22712,6 +23282,16 @@
           },
           "403": {
             "description": "The request is no staff session of a staff member who holds the administrator role: `administrator_required`; or its staff member did not confirm who they are within the last 10 minutes: `confirmation_required`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23020,6 +23600,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24045,6 +24635,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
@@ -24360,6 +24960,16 @@
           },
           "404": {
             "description": "The test an earlier request with the idempotency key assembled was deleted since: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24855,6 +25465,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The test has a later version than the one named: `test_changed`; it was assembled, so its assembly is revised instead: `test_assembled`; or it uses a file of its package, which its next version would lack, or is too large: `questions_not_exchangeable`",
             "content": {
@@ -25180,6 +25800,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -26844,6 +27474,10 @@
           "parts"
         ],
         "properties": {
+          "every_part_chosen": {
+            "type": "boolean",
+            "description": "Whether the test has no part but these, so that a candidate who chose\nnone may have nothing to start; absent without such parts."
+          },
           "parts": {
             "type": "array",
             "items": {
@@ -33000,6 +33634,7 @@
           "organization_suspended",
           "not_found",
           "method_not_allowed",
+          "request_timeout",
           "password_not_set",
           "enrollment_not_started",
           "email_address_in_use",
@@ -33046,6 +33681,7 @@
           "attempt_not_started",
           "examination_suspended",
           "examination_settings_refused",
+          "nothing_presented",
           "entry_moved",
           "entry_withdrawn",
           "entry_exists",
@@ -33066,6 +33702,7 @@
           "position_expired",
           "precondition_failed",
           "body_too_large",
+          "body_too_slow",
           "unsupported_media_type",
           "invalid_request",
           "too_many_rows",
