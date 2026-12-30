@@ -15,7 +15,7 @@ use std::pin::pin;
 
 use futures_util::{StreamExt, stream};
 use provatia_kernel_client::{
-    Attempt, AttemptId, AttemptResult, Client, DeliveryId, ErasureId, Event, EventType,
+    Attempt, AttemptId, AttemptResult, Client, DeliveryId, ErasureId, Event, EventActor, EventType,
     ProblemCode, QtiIdentifier, RequestError, ResultStatus, ReviewPolicy, RevisionReason,
     ScoredItem,
 };
@@ -32,6 +32,7 @@ use crate::kernel::descriptions::Descriptions;
 use crate::kernel::numbering::Numberings;
 use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held};
 use crate::marking::{self, Rescorable};
+use crate::outages::KernelOutage;
 use crate::records::{self, Actor};
 use crate::results::rescorings::{self, Rescored};
 use crate::results::{ranks, releases, rescoring_changes};
@@ -49,6 +50,10 @@ pub(super) enum Effect {
     Close(DeliveryId),
     /// The rescoring of an examination's delivery has ended.
     Rescoring(Rescoring),
+    /// The kernel has moved the end of the delivery of an examination.
+    MovedEnd(ExaminationId),
+    /// An outage of the kernel has ended.
+    Outage(KernelOutage),
     /// The data of an erased candidate is removed.
     Removal(ErasureId),
     /// Nothing: the attempt is no entry's, or the delivery no
@@ -63,7 +68,12 @@ impl Effect {
             Self::Completion(Completion { entry, .. })
             | Self::Finalization(Revision { entry, .. })
             | Self::Revision(Revision { entry, .. }) => Some(entry.id),
-            Self::Close(_) | Self::Rescoring(_) | Self::Removal(_) | Self::None => None,
+            Self::Close(_)
+            | Self::Rescoring(_)
+            | Self::MovedEnd(_)
+            | Self::Outage(_)
+            | Self::Removal(_)
+            | Self::None => None,
         }
     }
 }
@@ -280,6 +290,7 @@ async fn load_named(tenant: &Tenant, events: &[Event]) -> Result<Named, sqlx::Er
         .filter_map(|event| {
             rescored_delivery(event)
                 .or_else(|| closed_delivery(event))
+                .or_else(|| postponed_delivery(event))
                 .or_else(|| event.state.delivery.clone())
         })
         .collect();
@@ -330,6 +341,23 @@ fn rescored_delivery(event: &Event) -> Option<DeliveryId> {
     named_by(event, EventType::DeliveryRescored).map(DeliveryId::from)
 }
 
+/// The delivery whose end `event` says that the kernel moved, if it says so:
+/// the kernel changes nothing else of one by itself.
+fn postponed_delivery(event: &Event) -> Option<DeliveryId> {
+    matches!(event.actor, Some(EventActor::Kernel))
+        .then(|| named_by(event, EventType::DeliveryUpdated))?
+        .map(DeliveryId::from)
+}
+
+/// The outage of the kernel `event` tells of, if it tells of one.
+fn outage(event: &Event) -> Option<KernelOutage> {
+    if event.event_type != EventType::OutageEnded.as_str() {
+        return None;
+    }
+    let (began_at, ended_at) = event.state.began_at.zip(event.state.ended_at)?;
+    Some(KernelOutage { began_at, ended_at })
+}
+
 /// The identifier of the resource `event` concerns, when it is of the type
 /// `kind`.
 fn named_by(event: &Event, kind: EventType) -> Option<String> {
@@ -355,6 +383,15 @@ async fn effect(asking: &Asking<'_>, named: &Named, event: &Event) -> Result<Eff
     }
     if let Some(delivery) = rescored_delivery(event) {
         return rescoring(asking, named, delivery, event.state.skipped.clone()).await;
+    }
+    if let Some(delivery) = postponed_delivery(event) {
+        let delivered = named.examinations.get(&delivery);
+        return Ok(delivered.map_or(Effect::None, |delivered| {
+            Effect::MovedEnd(delivered.examination)
+        }));
+    }
+    if let Some(outage) = outage(event) {
+        return Ok(Effect::Outage(outage));
     }
     if let Some(attempt) = completed_attempt(event) {
         return completion(asking, named, (event, attempt)).await;

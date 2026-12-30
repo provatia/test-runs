@@ -238,7 +238,7 @@ async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
             .await
             .map_err(|error| {
                 format!(
-                    "the database cannot be listened on for notifications: {}",
+                    "the database cannot be listened on for notifications, or takes no note: {}",
                     log::chain(&error)
                 )
             })?;

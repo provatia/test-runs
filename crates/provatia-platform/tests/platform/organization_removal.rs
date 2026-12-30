@@ -28,6 +28,8 @@ const FILLED: &str = "
             (organization_id, kernel_key, audit_record_id, recorded_at, actor, actor_id, action, resource)
         SELECT organization_id, 'key', staff_member_id, now(), 'staff_member', staff_member_id, 'group.create', 'grp_1'
         FROM staff_members;
+    INSERT INTO kernel_outages (organization_id, ended_at, began_at)
+        SELECT organization_id, now(), now() - interval '1 minute' FROM organizations;
     INSERT INTO events (organization_id, type, actor, resource, state)
         SELECT organization_id, 'candidate.created', 'candidate', 'cnd_1', '{}' FROM organizations;
     INSERT INTO candidate_photos (organization_id, candidate_record_id, photo, stored_at, due_at)

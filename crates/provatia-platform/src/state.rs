@@ -28,7 +28,7 @@ use crate::score_reports::document::ReportFonts;
 use crate::staff::passwords::Hashing;
 use crate::turns::SharedTurns;
 use crate::worker::process_due;
-use crate::{pictures, results};
+use crate::{outages, pictures, results};
 
 /// What the endpoints share: the database and its outbox; the requests
 /// waiting for its changes; what goes on beside the requests until the last
@@ -119,8 +119,11 @@ impl ApiState {
             numberings: Arc::clone(&numberings),
             lags: lags.clone(),
         };
+        // Before whatever judges by an hour.
+        let noting = outages::keep_noting(database.pool().clone()).await?;
         let background = vec![
             listening,
+            noting,
             Background::start(follow_every_organization(following)),
             Background::start(process_due(database.clone(), kernel.clone())),
         ];
