@@ -17,6 +17,7 @@ import {
 } from "../../steps/simulation.ts";
 import { kindsOfPackage, take } from "../../steps/take.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   answeredCountRun,
   detailsRun,
@@ -201,3 +202,5 @@ test("candidates of EPS-TOPIK, one of them on a tablet by touch, read their resu
     ).toHaveCount(1);
   });
 });
+
+takenByEachHand({ programme: "eps-topik", test: "EPS-TOPIK" });

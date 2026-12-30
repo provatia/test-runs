@@ -1,6 +1,6 @@
 # End-to-end tests
 
-`@provatia/end-to-end` uses the services as people and clients do. Each directory but `steps/` is a suite of its own, with its Playwright configuration, its setup, its tests, and what they share. `steps/` holds what several suites share:
+`@provatia/end-to-end` uses the services as people and clients do. Each directory but `steps/` and `test/` is a suite of its own, with its Playwright configuration, its setup, its tests, and what they share. `test/` holds the tests, run by `pnpm test`, of how the suite `simulations` judges its runs, and `steps/` what several suites share:
 
 | File | Holds |
 |---|---|
@@ -17,8 +17,7 @@ flowchart LR
   launch["launch"] -- "a learner" --> learning["test learning platform"] --> tool["LTI tool"] --> kernel[("kernel")]
   attempts["attempts"] -- "a client" --> kernel
   examination["examination"] -- "staff, candidates" --> platform["assessment platform"] --> kernel
-  simulations["simulations"] -- "staff, candidates" --> platform
-  access["access"] -- "candidates without a mouse" --> platform
+  simulations["simulations"] -- "staff, candidates, some without a mouse" --> platform
   reader["screen-reader"] -- "a candidate, with VoiceOver" --> platform
   start["local-start"] -- "a developer" --> local["what pnpm serve-local prints"]
 ```
@@ -27,7 +26,7 @@ flowchart LR
 
 | Command | Runs | Needs |
 |---|---|---|
-| `pnpm test-with-kernel tools/end-to-end/launch` | One suite: `launch`, `attempts`, `examination`, `simulations`, or `access`, which `pnpm test-with-kernel` runs one after another | What [Commands](../../docs/testing.md#commands) says of `pnpm test-with-kernel` |
+| `pnpm test-with-kernel tools/end-to-end/launch` | One suite: `launch`, `attempts`, `examination`, or `simulations`, which `pnpm test-with-kernel` runs one after another | What [Commands](../../docs/testing.md#commands) says of `pnpm test-with-kernel` |
 | `pnpm --filter @provatia/end-to-end test-screen-reader` | `screen-reader`, with VoiceOver, which [Screen reader run](../../docs/testing.md#screen-reader-run) describes | The same, and macOS |
 | `pnpm test-local-start` | `local-start`, against a local start of its own | What the [README](../../README.md#run-the-whole-system-locally) says |
 
@@ -42,7 +41,7 @@ Every suite runs in Chromium. These run in Firefox and WebKit too, the engines o
 | Suite | In Firefox and WebKit |
 |---|---|
 | `launch` | Whole, since each engine keeps the cookies and the storage of a frame by its own rules |
-| `access` | In Firefox PTE Academic and TKA SD/MI and SMP/MTs, which between them hold every kind of question of the reference simulations; in WebKit IELTS Academic and TOEFL ITP, which hold every kind of those without a recording, since Playwright's WebKit records nothing on Linux. Their staff work in Chromium |
+| `simulations`, by the keyboard alone and by touch | In Firefox PTE Academic and TKA SD/MI and SMP/MTs, which between them hold every kind of question of the reference simulations; in WebKit IELTS Academic and TOEFL ITP, which hold every kind of those without a recording, since Playwright's WebKit records nothing on Linux. Their staff work in Chromium |
 
 ## Launch
 
@@ -112,22 +111,22 @@ The first item is worth 1, and an essay up to 5, with a tolerance of 1 between i
 
 ## Simulations
 
-Each reference simulation of [`programmes/`](../../programmes/README.md) taken as its candidates take it, through both interfaces, and then the judgement of every verdict. A run in a browser shows one demand held or not, and is recorded by its name, `browser: <name>`, passed or failed with what it saw, in a directory made for the suite. A run that fails fails its test too, which first goes on to the others, unless a verdict `unmet` names it. A run that no verdict names is refused. No browser waits out an hour: in the package it takes, the least time of a part is cut to 30 seconds and that of a question to none, and a long recording goes on from just before its end; the scripts hold each time whole. Where a test failed, no verdict is judged: Playwright counts `verdicts.spec.ts` as the one that `did not run`.
+Each reference simulation of [`programmes/`](../../programmes/README.md) taken as its candidates take it, through both interfaces, in two examinations side by side: one goes as its journey sheet says, and the other is taken from the access code to the end page with the keyboard alone and by touch on a screen 320 pixels wide. The attempts of each hand between them answer every kind of interaction of the package, under the settings that change what a candidate operates, such as the check of the microphone.
+
+A run in a browser shows one demand held or not, and is judged at once by the verdicts that name it, those of other programmes too. One that they do not agree with, either way, fails its test, which first goes on to the others, and so does one that no verdict names. At the end the suite fails where a verdict names a run of a programme taken that no test performed. So any machine can take any programme: `scripts/test-with-kernel.sh` cuts them into shares of equal length. `provatia-programmes run` judges the scripts, without a browser.
+
+No browser waits out an hour: in the package it takes, the least time of a part is cut to 30 seconds and that of a question to none, and a long recording goes on from just before its end; the scripts hold each time whole.
 
 | File | Holds |
 |---|---|
 | `simulations/programmes/<programme>.spec.ts` | One or more candidates taking the reference simulation as its journey sheet says, whose results the test's name states, and each of its runs in a browser that a verdict names; the three of IELTS share `ielts.ts`, and the two of TKA `tka.ts` |
-| `simulations/verdicts.spec.ts` | `provatia-programmes run` with the results of the runs in the browser, which runs every script and fails where a verdict disagrees with its runs, either way. Its project depends on that of the candidates, so it comes last, once each of their tests has passed |
+| `simulations/steps/each-hand.ts` | The test of the two hands, which each programme calls with the settings and the entries that it needs |
 | `simulations/steps/question-screen.ts` | The runs on the start page and the question screen that the journeys of several programmes share |
 | `simulations/steps/skd.ts` | SKD, which two programmes hold: its options, its question screen, and its scores |
 | `simulations/steps/delivery.ts` | The runs of the demands of delivering a real examination, which several programmes make alike: the signed report, the questions two examinations share, the cut of a rank, and the start page before Start |
 | `simulations/steps/room.ts` | The day of a room, which SKD CPNS shows for every programme, since none of it differs with the test: a slip with a photo and a room, the photo beside a waiting candidate, one refused at the check, the start code that a coordinator releases and an invigilator announces, a candidate moved to another examination, and one who comes after the close |
 | `simulations/steps/results.ts` | The runs of the demands on results that several programmes make alike: the rank of each entry, the score board read while an attempt is in progress and after the close, a score report downloaded by its candidate, verified by the signature of its QR code and looked up by its number, the reports of the examination downloaded by staff in one document, and no report for an attempt an invigilator ended |
-| `simulations/steps/runs.ts` | A test of a testing programme with its runs, whose results it writes for the judgement of `verdicts.spec.ts` |
-
-## Access
-
-`access.spec.ts`, with the configuration and the setup of `simulations`: each reference simulation is taken from the access code to the end page with the keyboard alone and, side by side in the same examination, by touch on a screen 320 pixels wide. Its entries by each hand between them answer every kind of interaction of its package, under the settings of its own test that change what a candidate operates, such as the check of the microphone.
+| `simulations/steps/runs.ts`, `simulations/steps/verdicts.ts` | A test of a testing programme with its runs, and what the verdicts say of each |
 
 ## Screen reader
 

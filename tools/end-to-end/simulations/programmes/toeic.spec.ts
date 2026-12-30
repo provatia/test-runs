@@ -18,6 +18,7 @@ import {
   question,
   through,
 } from "../../steps/simulation.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   reportRuns,
   resultLaterRun,
@@ -176,4 +177,21 @@ test("a candidate of TOEIC Listening and Reading hears each recording once, goes
     ["report downloaded", "report verified by code"],
   );
   await terminatedRuns(runs, browser, { ...simulation, parts: ["Reading"] });
+});
+
+takenByEachHand({
+  programme: "toeic",
+  test: "TOEIC",
+  entries: [
+    { needed: { parts: ["Listening", "Reading"] } },
+    {
+      needed: {
+        parts: [
+          "Speaking",
+          "Writing, questions 1 to 5",
+          "Writing, questions 6 to 8",
+        ],
+      },
+    },
+  ],
 });

@@ -16,6 +16,7 @@ import {
   publishExamination,
 } from "../../steps/simulation.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import { answerEach, detailsRun, optionOf } from "../steps/question-screen.ts";
 import {
   openScoreBoard,
@@ -188,3 +189,5 @@ test("three times the places of Seleksi Kedinasan pass its cut, and every entry 
     },
   });
 });
+
+takenByEachHand({ programme: "seleksi-kedinasan", test: "Seleksi Kedinasan" });
