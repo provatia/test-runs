@@ -37,7 +37,7 @@ export const ENGLISH = {
     notFound: "No page of yours has this address.",
     notLoadedTitle: "This page could not be loaded",
     toStart: "Go to the start",
-    timeZone: (zone: string) => `Times are those of ${zone}.`,
+    timeZone: (zone: string) => `Times are in ${zone}.`,
   },
   signIn: {
     title: "Sign in",
@@ -152,7 +152,6 @@ export const ENGLISH = {
     examination_not_closed: "The examination is still open. Close it first.",
     report_not_printable:
       "Some letters of this report cannot be printed. Write the name or the title in Latin letters, and another report is issued.",
-    reports_off: "This examination issues no score reports.",
     request_timeout: "The connection was interrupted. Try again.",
     examination_not_published:
       "The examination is not published, so this cannot be done.",
@@ -213,8 +212,6 @@ export const ENGLISH = {
       "Their time in this part is over, so it takes no more time.",
     too_many_entries:
       "An examination has at most 999,999 candidates. Create another for the rest.",
-    too_many_reports:
-      "One file holds at most 10,000 score reports. If the examination has rooms, download them one room at a time.",
     too_many_rows:
       "The list has more than 10,000 lines. Divide it, and enter each part.",
     unauthenticated: "You were signed out, so this was not done. Do it again.",

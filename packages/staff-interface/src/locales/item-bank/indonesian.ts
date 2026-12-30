@@ -44,12 +44,13 @@ export const INDONESIAN: typeof ENGLISH = {
     examinations: (count) => `${String(count)} ujian`,
     changeTest: "Ubah tes",
     changeSet: "Ubah kumpulan",
+    of: (action, title) => `${action}: ${title}`,
     setFirst: (sets) => `Mengambilnya dari ${sets}: ubah dulu kumpulan soalnya`,
     examinationsOf: "Ujian dengan soal ini",
     noneOnPage: "Tidak ada di halaman ini.",
     useCorrected: "Pakai soal yang sudah dibetulkan",
     reachesExaminations: (version) =>
-      `Skor semua yang sudah mulai dihitung dengan versi ${String(version)}. Yang belum mulai mendapat versi ${String(version)}.`,
+      `Skor semua yang sudah mulai dihitung dengan versi ${String(version)}. Peserta yang belum mulai mendapat versi yang sudah diperbaiki.`,
     byAdministrator: "Administrator yang melakukannya.",
     withoutRightAnswer:
       "Bila tidak ada jawaban yang benar, semua bisa mendapat poinnya.",

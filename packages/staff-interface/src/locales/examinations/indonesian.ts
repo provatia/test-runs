@@ -38,7 +38,9 @@ export const INDONESIAN: typeof ENGLISH = {
       "Tidak ada lagi yang bisa mulai. Ujian tertutup setelah tidak ada yang mengerjakan lagi.",
     waiting: (count) => `${shown(count)} orang menunggu`,
     toMark: (count) => `${shown(count)} jawaban belum dinilai`,
-    toRelease: (count) => `${shown(count)} hasil belum dirilis`,
+    toRelease: (count) => `${shown(count)} hasil siap dirilis`,
+    awaitScore: (count) =>
+      `${shown(count)} hasil masih menunggu nilai atau skor`,
     cohortRefused: (reason) => `Skor kohortnya tidak dapat dihitung: ${reason}`,
     finish: "Selesaikan",
     shareCodes: "Bagikan kode",
@@ -51,7 +53,8 @@ export const INDONESIAN: typeof ENGLISH = {
       draft: "Belum terbit, jadi belum ada yang bisa masuk.",
       published: "Sudah terbit.",
       marking: "Sudah ditutup.",
-      releasing: "Sudah ditutup dan dinilai.",
+      releasing: "Sudah ditutup.",
+      awaiting: "Sudah ditutup.",
       scoring: "Sudah ditutup, dan skor kohortnya tidak dapat dihitung.",
       done: "Sudah ditutup.",
     },
@@ -305,7 +308,7 @@ export const INDONESIAN: typeof ENGLISH = {
     rankOutcome: "Skor pemeringkat",
     addToRank: "Tambahkan ke peringkat",
     rankHasAll: "Semua skor tes sudah masuk peringkat.",
-    removeRankOutcome: (outcome) => `Berhenti memeringkat menurut ${outcome}`,
+    removeRankOutcome: (outcome) => `Hapus ${outcome} dari peringkat`,
     rankOutcomeRemoved: (outcome) => `${outcome} tidak lagi memeringkat.`,
     rankShown: "Peserta melihat peringkatnya",
     rankedByAttempt: {
@@ -400,13 +403,17 @@ export const INDONESIAN: typeof ENGLISH = {
     didNotCome: "tidak hadir",
     leave: "Keluarkan dari ujian ini",
     goesWithout: "Tanpa skor ini",
+    scoreless: "Tidak punya skornya",
+    noScoreOf: (score) => `Tanpa ${score}`,
+    scorelessDescription:
+      "Hasilnya dihitung tanpa skor itu, dan tidak menunggunya.",
     noScoreYet: "Belum ada",
     scoreReason: "Alasan perubahan",
     scoreReasonDescription:
       "Hasilnya sudah dirilis. Alasan ini disimpan bersama perubahannya.",
     scoreReasonRule: "Isi alasannya, 1 sampai 2.000 karakter.",
     chosenParts: "Bagian pilihan",
-    noPartChosen: "belum dipilih",
+    noPartChosen: "tidak ada",
     untilStart: "Bisa diubah sampai ia mulai.",
     noTimeOfOwn: "Tidak ada",
     needsUnread:
@@ -449,7 +456,7 @@ export const INDONESIAN: typeof ENGLISH = {
     showEveryone: "Tampilkan semua",
     taking: (entries, parts) =>
       parts === 0
-        ? `${shown(entries)} belum memilih`
+        ? `${shown(entries)} tidak memilih`
         : `${shown(entries)} ikut ${shown(parts)} bagian`,
     list: {
       download: "Unduh daftar",
@@ -564,7 +571,6 @@ export const INDONESIAN: typeof ENGLISH = {
     deleteReports: (count) =>
       `${shown(count)} laporan skornya ikut hilang: siapa pun yang memeriksa nomornya tidak menemukannya lagi.`,
     room: "Ruang",
-    inRoom: (room) => `ruang ${room}`,
     roomDescription:
       "Tempat duduknya, misalnya Lab 2. Staf yang ditugaskan ke suatu ruang melihat pesertanya.",
     roomRule: "Isi ruang 1 sampai 100 karakter, atau kosongkan.",
@@ -781,8 +787,7 @@ export const INDONESIAN: typeof ENGLISH = {
     choose: "Pilih ujian susulan",
     noneToMoveTo: "Buat ujian susulan lebih dulu.",
     reason: "Alasan",
-    reasonDescription:
-      "Disimpan bersama kedua peserta, misalnya: Sakit, 09.20.",
+    reasonDescription: "Disimpan di kedua ujian, misalnya: Sakit, 09.20.",
     headingOfSeveral: (room) =>
       room === undefined
         ? "Pindahkan peserta ke ujian lain"
@@ -923,7 +928,7 @@ export const INDONESIAN: typeof ENGLISH = {
     ofRoomAlone: "Untuk ruang ini saja. Ruang lain ditandatangani pengawasnya.",
     signed: (name, time, room) =>
       `${name}, ${time}${room === undefined ? "" : `, untuk ruang ${room}`}.`,
-    holds: "Sesuai dengan yang ditandatangani.",
+    holds: "Tidak berubah sejak itu.",
     changedSince: "Berita acara sudah berubah sejak itu.",
     notSigned:
       "Berita acara berubah setelah Anda membukanya, jadi belum ditandatangani. Baca lagi, lalu tandatangani.",
@@ -959,6 +964,7 @@ export const INDONESIAN: typeof ENGLISH = {
     stillToCome: (count) => `${shown(count)} orang belum datang`,
     notStarted: (count) => `${shown(count)} orang belum mulai`,
     allIsWell: "Semua berjalan baik",
+    notUpToDate: "Belum diperbarui",
     nobodyTakesIt: "Belum ada pesertanya",
     nobodyYours: "Belum ada peserta untuk Anda di sini",
     askForRoom:
@@ -1195,6 +1201,9 @@ export const INDONESIAN: typeof ENGLISH = {
     reportsPurpose:
       "Satu berkas untuk dicetak satu sisi, urut nomor ujian. Yang belum punya laporan tercantum paling depan, beserta alasannya.",
     reportsFile: "laporan skor",
+    reportsOff: "Ujian ini tidak menerbitkan laporan skor.",
+    tooManyReports:
+      "Satu berkas memuat paling banyak 10.000 laporan skor. Jika ujiannya memakai ruang, unduh per ruang, satu demi satu.",
     exportDocuments: (count) => `Unduh ${shown(count)} hasil sebagai QTI`,
     documentsPurpose:
       "Untuk sistem lain. Isinya jawaban setiap peserta, tanpa nama.",
@@ -1204,6 +1213,8 @@ export const INDONESIAN: typeof ENGLISH = {
     completed: (time) => `Selesai: ${time}.`,
     releasedAt: (time) => `Dirilis: ${time}.`,
     notReleased: "Belum dirilis.",
+    neverReleased:
+      "Hasil ini tidak pernah dirilis, dan peserta tidak membacanya.",
     candidateReads: "Yang dibaca peserta",
     scores: "Skor",
     otherScores: "Skor yang tidak dibaca peserta",
@@ -1252,7 +1263,9 @@ export const INDONESIAN: typeof ENGLISH = {
       given === undefined || right === undefined
         ? isRight
           ? "Benar."
-          : "Tidak benar."
+          : given === ""
+            ? "Tidak dijawab."
+            : "Tidak benar."
         : isRight
           ? `Jawabannya ${given}, benar.`
           : `${given === "" ? "Tidak dijawab" : `Jawabannya ${given}`}, yang benar ${right}.`,
@@ -1261,8 +1274,7 @@ export const INDONESIAN: typeof ENGLISH = {
     annulledQuestion: (question) => `${question}: semua dapat poinnya`,
     points: (points) => `${shown(points)} poin`,
     rightAnswer: "Jawaban yang benar",
-    inItemBank: (version) =>
-      `Soal ini di kumpulan soal, versi ${String(version)}`,
+    inItemBank: (version) => `Halaman soal ini, versi ${String(version)}`,
     trace: "Cara skornya dihitung",
     key: "Pengenal di tes",
     duration: "Lamanya",
@@ -1444,7 +1456,7 @@ export const INDONESIAN: typeof ENGLISH = {
     replacements: "Dihitung ulang dengan",
     rescoreWith: (title) => `Hitung ulang dengan ${title}`,
     rescoreConsequences:
-      "Skor semua yang sudah mulai dihitung dengan yang Anda pilih, dan hasil yang sudah dirilis ikut berubah. Yang belum mulai mendapat versi itu. Nilai dari penilai tetap, tetapi jawaban yang nilainya tidak diizinkan versi itu dinilai lagi.",
+      "Skor semua yang sudah mulai dihitung dengan yang Anda pilih, dan hasil yang sudah dirilis ikut berubah. Peserta yang belum mulai mendapat versi yang sudah diperbaiki. Nilai dari penilai tetap, tetapi jawaban yang nilainya tidak diizinkan versi itu dinilai lagi.",
     leavesEngineScore:
       "Skor yang dihitung mesin CAT, misalnya kemampuan, tidak ikut berubah. Hasil ujian lalu menampilkan skor siapa saja itu, dan apa yang perlu dilakukan.",
     correctedSince: "Sudah diperbaiki sejak ujian ini",
