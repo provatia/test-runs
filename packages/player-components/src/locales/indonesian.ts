@@ -93,6 +93,7 @@ export const INDONESIAN: Locale = {
         "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai.",
     },
     item: {
+      region: "Soal",
       stimuli: "Bacaan",
       timeCounts:
         "Waktu yang Anda pakai untuk soal ini ikut menentukan skornya.",
