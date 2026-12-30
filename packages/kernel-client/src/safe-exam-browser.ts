@@ -7,11 +7,17 @@
  * hash of a key for the address the page was loaded from.
  */
 
+/**
+ * The longest the hashes are awaited from the load of the page on, in
+ * milliseconds.
+ */
+const LONGEST_WAIT_MILLISECONDS = 5000;
+
 /** The part of the browser's JavaScript API read here. */
 interface SafeExamBrowserApi {
   readonly security?: {
-    readonly configKey?: unknown;
-    readonly browserExamKey?: unknown;
+    readonly configKey?: string;
+    readonly browserExamKey?: string;
   };
 }
 
@@ -21,21 +27,33 @@ interface SafeExamBrowserApi {
  * address, without its fragment, the page was loaded from, for which the
  * browser computed them; none outside the browser.
  */
-export function safeExamBrowserHeaders(): Record<string, string> {
+export async function safeExamBrowserHeaders(): Promise<
+  Record<string, string>
+> {
   const security = (globalThis as { SafeExamBrowser?: SafeExamBrowserApi })
     .SafeExamBrowser?.security;
-  const configKey = security?.configKey;
-  const browserExamKey = security?.browserExamKey;
-  if (typeof configKey !== "string" || typeof browserExamKey !== "string") {
+  // The browser for macOS gives empty strings as the scripts of the page
+  // begin, and the hashes, both at once, some hundred milliseconds later
+  // (SEBAbstractModernWebView.swift of its version 3.7.2).
+  while (
+    security?.configKey === "" &&
+    performance.now() < LONGEST_WAIT_MILLISECONDS
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  const { configKey, browserExamKey } = security ?? {};
+  if (!configKey || !browserExamKey) {
     return {};
   }
   // The address of the document as it was loaded, which a later change of
   // the address bar, such as the removal of an access code from the
   // fragment, leaves as it was.
   const [loaded] = performance.getEntriesByType("navigation");
-  const page = (loaded?.name ?? location.href).split("#")[0] ?? "";
   return {
-    "Safe-Exam-Browser-Page": page,
+    "Safe-Exam-Browser-Page": (loaded?.name ?? location.href).replace(
+      /#.*/,
+      "",
+    ),
     "Safe-Exam-Browser-Config-Key-Hash": configKey,
     "Safe-Exam-Browser-Request-Hash": browserExamKey,
   };

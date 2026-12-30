@@ -142,6 +142,10 @@ In an examination that requires Safe Exam Browser, from `opens_at` until the ent
 - **WHEN** a candidate in Safe Exam Browser, opened with the examination's configuration, enters the access code
 - **THEN** the entry is `waiting`
 
+#### Scenario: Page loaded again on macOS
+- **WHEN** a candidate in Safe Exam Browser for macOS, whose JavaScript API gives a page its hashes 300 ms after the page began, loads the page again during the attempt
+- **THEN** the attempt goes on, with the responses saved before
+
 #### Scenario: Browser of another version
 - **WHEN** a candidate whose Safe Exam Browser computes a Browser Exam Key the examination does not list enters the access code
 - **THEN** the assessment platform refuses with 403 and the code `safe_exam_browser_required`, and the entry is still `absent`
@@ -151,11 +155,15 @@ In an examination that requires Safe Exam Browser, from `opens_at` until the ent
 - **THEN** the candidate reads the result
 
 ### Requirement: Entry outside Safe Exam Browser
-When an access code is refused with `safe_exam_browser_required`, the entry page SHALL say that the examination is taken in Safe Exam Browser, SHALL offer a link that opens the browser with the examination's configuration, by the address of "Configuration served to the examination's candidates" under the scheme `sebs`, and SHALL say what to do where the browser is not installed.
+When an access code is refused with `safe_exam_browser_required`, the entry page SHALL say that the examination is taken in Safe Exam Browser, SHALL offer a link that opens the browser with the examination's configuration, by the address of "Configuration served to the examination's candidates" under the scheme `sebs`, and SHALL say what to do where the browser is not installed. Read in Safe Exam Browser, it SHALL say instead that this is not the one the examination expects, and whom to tell.
 
 #### Scenario: Code entered in an ordinary browser
 - **WHEN** a candidate enters the access code of an examination that requires Safe Exam Browser in an ordinary browser at 08:01
 - **THEN** the page says that the examination is taken in Safe Exam Browser, offers the link that opens it, and the entry is still `absent`
+
+#### Scenario: Code entered in another Safe Exam Browser
+- **WHEN** a candidate enters the access code in a Safe Exam Browser of a version whose Browser Exam Key the examination does not list
+- **THEN** the page says that this Safe Exam Browser is not the one the examination expects, and to tell whoever gave them the code, and offers no link
 
 #### Scenario: Before the opening
 - **WHEN** a candidate does so at 07:40 in an examination that opens at 08:00

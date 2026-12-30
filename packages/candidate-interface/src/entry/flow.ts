@@ -20,6 +20,7 @@ import type {
   Entered,
 } from "@provatia/platform-client";
 
+import { isInSafeExamBrowser } from "../page/safe-exam-browser.ts";
 import { CODE_SYMBOLS, symbolsOf } from "../page/symbols.ts";
 import type { EntryRefusal, ResultView, View } from "./views.ts";
 
@@ -122,6 +123,9 @@ export function refusalOf(
             opensAt: problem.opens_at,
           };
     case "safe_exam_browser_required":
+      if (isInSafeExamBrowser()) {
+        return { reason: "otherSafeExamBrowser" };
+      }
       return problem.configuration === undefined
         ? { reason: "unavailable" }
         : {

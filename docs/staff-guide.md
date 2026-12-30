@@ -43,6 +43,7 @@ A staff member sees only the areas their roles give: **Examinations**, **Questio
 | Register candidates and their access needs | Invigilator, coordinator, administrator | [Candidates](#candidates) |
 | Create an examination, enter its candidates, publish it | Invigilator, coordinator, administrator | [Preparing an examination](#preparing-an-examination) |
 | Hold an examination in several places or sessions | Invigilator, coordinator, administrator | [Hold it in many places](#hold-it-in-many-places) |
+| Hold an examination in Safe Exam Browser | Invigilator, coordinator, administrator | [Take it in Safe Exam Browser](#take-it-in-safe-exam-browser) |
 | Hand out the access codes | Invigilator, coordinator, administrator | [Access codes](#access-codes) |
 | Admit candidates, pause, give time, end an attempt | Invigilator, coordinator, administrator | [Invigilation](#invigilation) |
 | Release the start code | Coordinator, administrator | [Start code](#start-code) |
@@ -449,7 +450,7 @@ On the page of a candidate, **Take out of this examination** takes them off a dr
 | | **Opens at**, **Nobody starts after** | Who has started goes on until their own time is over |
 | | **Everyone stops at** | Ends every attempt at one time, whatever is left |
 | | **Most minutes of breaks, for each candidate** | For those whose [access needs](#candidates) let them take breaks. The test goes on by itself once these minutes are used up. Empty for no limit |
-| **Safe Exam Browser** | **Taken in Safe Exam Browser** | With its **Browser Exam Keys**, **Save the configuration**, and the [quit password](#quit-password) |
+| **Safe Exam Browser** | **Taken in Safe Exam Browser** | [Its keys and its configuration](#take-it-in-safe-exam-browser), and the [quit password](#quit-password) |
 | **Admission** | **Who lets candidates in** | **An invigilator, who checks each**, or **Their code alone, as they enter it** |
 | | **Minutes after which the start code changes** | From 5 to 120. Candidates then start only with the [start code](#start-code). Empty for none |
 | | **Device check before Start** | **None**; **Sound: they hear a sample sound**; or **Sound and microphone: they also record their voice and hear it played back**. A new examination starts with the one that fits its test |
@@ -470,6 +471,17 @@ On the page of a candidate, **Take out of this examination** takes them off a dr
 | **Score board** | **Show the score board** | A public page of released results by entry number, without names. It needs results that candidates see **As soon as they end** |
 
 Only an administrator, or an invigilator with the role **Results** too, lets candidates cancel, issues score reports, and shows the score board. To anyone else the screen shows how these stand.
+
+### Take it in Safe Exam Browser
+
+Safe Exam Browser, installed on each computer, shows candidates the examination and nothing else.
+
+1. Before you publish, tick **Taken in Safe Exam Browser** in the settings, and press **Save the configuration**.
+2. On one computer of each kind that candidates use, read the key of that file under "Exam": on Windows in the SEB Configuration Tool, which is installed beside the browser, and on a Mac in the browser's own settings. Save nothing there, as a file saved again has another key.
+3. Enter each key under **Browser Exam Keys**, one a line. Each version has its own, and so have the browser for a Mac, for 32-bit, and for 64-bit Windows. You can add one until the examination closes.
+4. On the day, open the file on every computer before the candidates come, and answer what it asks the first time. Windows may ask about the location, which you can refuse. A Mac asks twice for the microphone where the examination records: allow it both times.
+
+The browser does not open in a virtual machine, nor, on Windows, over Remote Desktop or beside a second screen. A candidate who reads "This is not the Safe Exam Browser that this examination expects." sits at a computer whose key is not entered, or whose browser was opened with the file of another examination.
 
 ### Publish it
 

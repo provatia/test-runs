@@ -32,6 +32,8 @@ export const ENGLISH = {
       "It is more than 12 hours since your code was entered here. Enter it again to go on.",
     safeExamBrowser:
       "This examination is taken in Safe Exam Browser. Open it with the link below, and enter your code there.",
+    otherSafeExamBrowser:
+      "This is not the Safe Exam Browser that this examination expects. Tell whoever gave you the code.",
     openSafeExamBrowser: "Open Safe Exam Browser",
     withoutSafeExamBrowser:
       "If nothing opens, Safe Exam Browser is not installed on this computer: tell whoever gave you the code.",
