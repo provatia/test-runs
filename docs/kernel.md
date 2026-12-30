@@ -5,8 +5,7 @@ How the kernel works, the binary `provatia-kernel`, for whoever builds on it or 
 ```mermaid
 flowchart LR
   clients["Clients and candidates' browsers"] --> instances["Kernel instances, each serving any request"]
-  instances --> main[("main: tenant directory, leases, and tenants")]
-  instances --> further[("Further databases, for tenants")]
+  instances --> database[("PostgreSQL: everything but files")]
   instances --> store[("Object store: assets and candidate files")]
   instances --> engines["CAT engines"]
   instances --> collector["OpenTelemetry collector"]
@@ -16,7 +15,7 @@ An instance keeps no state of an attempt: whatever it caches it can read again.
 
 ## Tenants
 
-The tenant directory on `main` holds each tenant's name, state, and database. An API credential and a candidate session token begin with the tenant's identifier, so a request finds the tenant's database before it reads any of its data, and reads and writes that data there only. That database holds the tenant's state too, which the statement that finds the secret reads, so `main` is asked only for a tenant the instance has not served before. A tenant stays on the database it was created on.
+An API credential and a candidate session token begin with the tenant's identifier, so a request names its tenant to the database before it reads anything there. The statement that finds the secret reads the tenant's state too.
 
 Three layers keep tenants apart, and each has tests that fail without it:
 
@@ -24,7 +23,7 @@ Three layers keep tenants apart, and each has tests that fail without it:
 |---|---|
 | The credential | A request acts for the tenant that its API credential or candidate session token belongs to, and can name no other |
 | The policies | Row-level security, forced on every table that names a tenant, shows a transaction only the rows of the tenant it acts for, so a query without a condition on the tenant answers `not_found` for another's |
-| The roles | A transaction takes a role that may do only its work, as `provatia_tenant` for a tenant's data and `provatia_directory` for the directory |
+| The roles | A transaction takes a role that may do only its work, as `provatia_tenant` for a tenant's data, and `provatia_directory` for what goes on across tenants, which reads their names and states alone |
 
 A tenant has one client that starts attempts, since whoever holds a second API credential with `attempts:write` starts attempts in every delivery of the tenant, those of the other client included. While one is neither revoked nor expired, `credential issue` refuses another and names the first: create a tenant for the new client. To replace the credential of the client there is, issue the second with `--even-if-another-starts-attempts`, and revoke the first once the client has it.
 
@@ -48,8 +47,6 @@ A tenant has one client that starts attempts, since whoever holds a second API c
 
 `provatia-kernel tenant suspend --tenant <tenant>` suspends a tenant, and `tenant reinstate` ends the suspension. Its data is kept meanwhile, and a request with a valid API credential, candidate session token, or asset URL of it is answered with `403` and `tenant_suspended`. Every instance refuses the requests it receives once the command has ended; one received before, such as a read that waits for an event, is answered. The suspension stops no time and no work asked for before: an attempt whose time ends is completed, a delivery closes at its `ends_at`, and an erasure is carried out.
 
-The state is stored on the tenant's database, where each request finds it, and in the tenant directory on `main`, which `tenant list` shows. When a database fails between the two, the command fails, and the tenant may be shown as `active` while its requests are refused, never as `suspended` while they are accepted. Give the command again to complete it.
-
 ### Deleting a tenant
 
 `provatia-kernel tenant delete --tenant <tenant>` deletes a tenant for good. While a delivery of it is open or an attempt not completed, it refuses, with exit status 2 and how many there are; `--even-if-open` deletes those too.
@@ -58,7 +55,7 @@ The state is stored on the tenant's database, where each request finds it, and i
 flowchart LR
   mark["Mark the tenant as deleting, from when on its requests are refused"] --> rows["Delete its rows: 10 attempts or deliveries, or 100 rows, a transaction"]
   rows --> objects["Remove its objects"]
-  objects --> entry["Replace its entry in the directory by its identifier"]
+  objects --> record["Replace its own row by its identifier"]
 ```
 
 - Read [what the tenant used](#what-a-tenant-uses) first, where you bill by it: the deletion takes the events and files it is counted by.
@@ -95,23 +92,19 @@ No object still needed is removed, since a request commits the row that names an
 
 ## Capacity
 
-Measured in [`performance/baseline.md`](../performance/baseline.md), with instances of 0.5 CPUs and PostgreSQL with 1.5:
+What a candidate takes of the processors, in milliseconds, with tests of 100 questions on the processors of servers (AMD EPYC 7763, 9V45, and 9V74):
 
-| Measured | Value |
-|---|---|
-| Requests one instance serves within the budgets, each operation alone for 5 minutes | 500 saves, 500 retrievals of an item, 250 moves, 125 submissions, 75 starts, or 25 completions per second |
-| Saves two instances serve with one database | 1,000 per second, which took 0.46 of the database's 1.5 CPUs |
-| Candidates who start together, on two instances | 9,000 within a minute |
-| Candidates who wait on one instance | 10,000 |
+| A candidate who | Kernel | Its PostgreSQL | Assessment platform | Its PostgreSQL |
+|---|---|---|---|---|
+| Enters with an access code, and waits | 0 | 0 | 1.3 to 2.0 | 2.8 to 4.4 |
+| Starts, and gets the first question | 4.0 to 4.4 | 8.0 to 8.6 | 1.8 to 2.0 | 3.9 to 4.0 |
+| Works for a minute: saves an answer, moves on, and waits for changes | 2.4 | 3.8 | 0 | 0 |
+| Comes back after a power cut | 2.7 to 3.2 | 4.2 to 5.3 | 2.7 to 3.3 | 4.6 to 5.3 |
+| Ends, with 1 answer, and with 100 | 6.3, 7.4 | 7.0, 7.3 | 1.1 with 1 | 0.9 with 1 |
 
-Calculated from these, and shown by no run:
+Multiply by the candidates, and divide by the milliseconds in which they come: 10,000 who start within a minute take 0.7 CPUs of the kernel and 1.4 of its PostgreSQL, and at work 0.4 and 0.6. Give twice what this comes to. A candidate waits longer once a processor is busy, and an instance of 0.5 CPUs that answered 99 of 100 saves within 7 ms with 8,000 candidates at work, for which it took 0.32, kept 12,000 waiting for seconds.
 
-| Calculated | Value | If |
-|---|---|---|
-| A mix of operations on one instance | The sum of each rate divided by its rate above is at most 1, as of 250 saves and 125 moves | Operations do not slow each other |
-| Candidates one instance serves | 500 for each second between a candidate's saves: 15,000 when each saves every 30 seconds | Saves are most of what they send |
-| 10,000 candidates who start at once on one instance | The last starts after 134 seconds | The rate of a minute holds for longer |
-| Saves one database serves | About 3,000 per second | Its work grows in proportion up to its last CPU |
+Whatever the processors, an instance has room for 10,000 candidates who wait, and ends attempts one after another, some 25 to 30 a second.
 
 The memory of an instance adds up from its bounds:
 
@@ -225,7 +218,7 @@ A position is the event's number in the sequence of its database, encrypted unde
 
 ## Background work
 
-Every instance runs each worker on each database, and the three kinds that run once for the installation hold a lease on `main`:
+Every instance runs each worker, and the three kinds that run once for the installation hold a lease:
 
 | Work | Listed in | Runs |
 |---|---|---|
@@ -332,7 +325,6 @@ Content never changes, so a cached version is never stale:
 | Stimuli | 16 MiB, counted alike |
 | The roots of a test's items, for asset requests | 4 MiB |
 | Tenants' asset keys | 4,096 |
-| Tenants' databases | Every tenant looked up |
 
 ## Limits
 
