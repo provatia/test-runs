@@ -36748,9 +36748,17 @@
           "speak_seconds"
         ],
         "properties": {
+          "begin_early": {
+            "type": "boolean",
+            "description": "Whether a candidate may end the preparation, and speak at once;\n`false` when absent."
+          },
           "guide": {
             "$ref": "#/components/schemas/QuestionText",
             "description": "How to mark an answer, which markers read beside each and candidates\nnever do."
+          },
+          "playback": {
+            "type": "boolean",
+            "description": "Whether a candidate may end the recording, and hear it; `false` when\nabsent."
           },
           "prepare_seconds": {
             "type": "integer",

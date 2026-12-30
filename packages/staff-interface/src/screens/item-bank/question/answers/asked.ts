@@ -243,6 +243,10 @@ export interface Asked {
   readonly greatestWords: string;
   readonly prepareSeconds: string;
   readonly speakSeconds: string;
+  /** Whether a candidate may end the preparation, and speak at once. */
+  readonly beginEarly: boolean;
+  /** Whether a candidate may end the recording, and hear it. */
+  readonly playback: boolean;
   /** What markers read of an essay and a spoken answer, as markup. */
   readonly guide: string;
   readonly pairs: DraftPairs;

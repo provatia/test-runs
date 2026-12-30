@@ -58,11 +58,14 @@ test("a portable custom interaction runs in the LTI tool's player page, whose po
     (response) => response.url() === page.url(),
   );
   const policy = await playerPage?.headerValue("content-security-policy");
-  expect(directives(policy ?? "").get("script-src")).toEqual([
+  const allowed = directives(policy ?? "");
+  expect(allowed.get("script-src")).toEqual([
     "'self'",
     ...FRAME_SCRIPT_HASHES,
     expect.stringMatching(/\/v1\/assets\/$/u),
   ]);
+  // What a candidate has just recorded is played from a blob.
+  expect(allowed.get("media-src")).toContain("blob:");
 
   const client = await playerClient(page);
   await expect

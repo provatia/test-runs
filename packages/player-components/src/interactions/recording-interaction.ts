@@ -8,6 +8,7 @@
 import { fileValue } from "@provatia/attempt-controller";
 import type { ItemView } from "@provatia/kernel-client";
 import { NOTICE } from "@provatia/tokens/parts/notice";
+import { ignoreSecondPress } from "@provatia/tokens/presses";
 import { css, html, nothing, type PropertyValues } from "lit";
 
 import { childText, numberOf } from "../accessibility/pnp-document.js";
@@ -15,6 +16,8 @@ import { valuesOf } from "../content/response-values.js";
 import { ResponseDelayedEvent, ResponseKeptEvent } from "../events.js";
 import { LoadedWords } from "../locales/loaded-words.js";
 import type { RecordingStrings } from "../locales/locale.js";
+import { booleanAttribute } from "./boolean-attribute.js";
+import { heldBytes } from "./held-file.js";
 import {
   INTERACTION_STYLES,
   InteractionElement,
@@ -142,6 +145,11 @@ function fileName(type: string): string {
  * that it says, where the page was reloaded before the recording was saved,
  * that the recording was lost, and starts again.
  *
+ * Where its `data-begin-early` is true, the candidate may end the preparation,
+ * and record at once. Where its `data-playback` is true, they may end the
+ * recording, and hear it once it is recorded, as often as they like: its bytes
+ * are those just recorded, or those a `RetrieveFileEvent` asks the host for.
+ *
  * It asks for the microphone through a frame of its own, which holds no
  * content, runs no script, and has the page's origin, since a browser
  * grants a microphone to no frame of an opaque origin, as the frames of the
@@ -208,6 +216,12 @@ class ProvatiaRecordingInteraction
         font-weight: var(--provatia-semantic-font-weight-heading);
         font-variant-numeric: tabular-nums;
       }
+      .playback {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--provatia-semantic-space-gap-medium);
+      }
     `,
   ];
 
@@ -249,6 +263,12 @@ class ProvatiaRecordingInteraction
    * or the component leaves the page, whose frame then never answers.
    */
   #asking: symbol | undefined;
+  /** Plays the recording to the candidate, once it is given its bytes. */
+  readonly #audio = new Audio();
+  /** The candidate's wish to hear the recording, until it ends. */
+  #hearing: symbol | undefined;
+  /** Whether the recording could not be played as the candidate asked. */
+  #isUnplayed = false;
 
   constructor() {
     super();
@@ -256,6 +276,7 @@ class ProvatiaRecordingInteraction
     this.secondsLeft = () => Infinity;
     this.state = undefined;
     this.status = "interacting";
+    this.#audio.addEventListener("ended", () => this.#silence());
   }
 
   get isRecording(): boolean {
@@ -292,6 +313,9 @@ class ProvatiaRecordingInteraction
     // The frame it asked through is gone, and never answers.
     this.#asking = undefined;
     this.#stop();
+    this.#silence();
+    URL.revokeObjectURL(this.#audio.src);
+    this.#audio.removeAttribute("src");
   }
 
   protected override renderContent(): void {
@@ -306,8 +330,20 @@ class ProvatiaRecordingInteraction
         this.#phase = "recorded";
       }
       this.#isLost = this.state === RECORDING_STATE;
+      if (this.#lets("data-playback")) {
+        this.context.waitFor(() => import("../content/volume-control.js"));
+      }
     }
     this.#follow();
+  }
+
+  /** Keeps the focus in the interaction where the control that has it goes. */
+  protected override update(changed: PropertyValues<this>): void {
+    const focused = this.shadowRoot?.activeElement;
+    super.update(changed);
+    if (focused?.isConnected === false) {
+      this.focusAfterUpdate(".phase");
+    }
   }
 
   /** Settles once the component shows its words, where they load. */
@@ -334,10 +370,6 @@ class ProvatiaRecordingInteraction
       return;
     }
     if (!this.#takesAnswer) {
-      if (this.shadowRoot?.activeElement?.localName === "button") {
-        // The control that asks again goes.
-        this.focusAfterUpdate(".phase");
-      }
       this.#stop();
     } else if (
       this.#phase === "asking" &&
@@ -676,9 +708,48 @@ class ProvatiaRecordingInteraction
     this.#end(isEmpty ? this.#next : "recorded");
   }
 
+  /** Whether the attribute `name` of the interaction lets the candidate. */
+  #lets(name: "data-begin-early" | "data-playback"): boolean {
+    return booleanAttribute(this.interaction, name);
+  }
+
+  /** Plays the recording from its start, or says that it cannot. */
+  async #hear(): Promise<void> {
+    const hearing = Symbol("hearing");
+    this.#hearing = hearing;
+    this.#isUnplayed = false;
+    this.requestUpdate();
+    try {
+      if (!this.#audio.hasAttribute("src")) {
+        const recorded = await heldBytes(this, this.response);
+        if (this.#hearing !== hearing) {
+          return;
+        }
+        this.#audio.src = URL.createObjectURL(recorded);
+      }
+      this.#audio.currentTime = 0;
+      await this.#audio.play();
+    } catch {
+      // Not where the candidate stopped it before it played.
+      if (this.#hearing === hearing) {
+        this.#isUnplayed = true;
+        this.#silence();
+      }
+    }
+  }
+
+  /** Stops playing the recording. */
+  #silence(): void {
+    this.#hearing = undefined;
+    this.#audio.pause();
+    this.requestUpdate();
+  }
+
   /** What the status says of `phase`. */
   #said(phase: Phase, strings: RecordingStrings): string {
     switch (phase) {
+      case "recorded":
+        return this.#isUnplayed ? strings.unplayed : strings.recorded;
       case "preparing":
       case "recording":
         return strings[phase](this.#counted);
@@ -699,7 +770,7 @@ class ProvatiaRecordingInteraction
         : this.#phase;
     const mayAskAgain =
       phase === "refused" || phase === "missing" || phase === "empty";
-    const isError = mayAskAgain || phase === "impossible";
+    const isError = mayAskAgain || phase === "impossible" || this.#isUnplayed;
     const isCounted = phase === "preparing" || phase === "recording";
     return html`${this.promptTemplate()}
       <iframe
@@ -737,6 +808,58 @@ class ProvatiaRecordingInteraction
                 >
                 <span>${clock(this.#left)}</span>
               </p>`
+            : nothing
+        }
+        ${
+          phase === "preparing" && this.#lets("data-begin-early")
+            ? html`<button
+                class="provatia-button"
+                @click=${() => {
+                  if (this.#stream !== undefined) {
+                    this.#record(this.#stream);
+                  }
+                  this.focusAfterUpdate(".phase");
+                }}
+              >
+                ${strings.begin}
+              </button>`
+            : nothing
+        }
+        ${
+          phase === "recording" && this.#lets("data-playback")
+            ? html`<button
+                class="provatia-button"
+                @click=${() => {
+                  this.#stop("empty");
+                  this.focusAfterUpdate(".phase");
+                }}
+              >
+                ${strings.end}
+              </button>`
+            : nothing
+        }
+        ${
+          phase === "recorded" && this.#lets("data-playback")
+            ? html`<div class="playback">
+                <button
+                  class="provatia-button"
+                  @click=${() => {
+                    if (this.#hearing === undefined) {
+                      void this.#hear();
+                    } else {
+                      this.#silence();
+                    }
+                    // It would undo the first.
+                    ignoreSecondPress();
+                  }}
+                >
+                  ${this.#hearing === undefined ? strings.play : strings.stopPlaying}
+                </button>
+                <provatia-volume-control
+                  .media=${this.#audio}
+                  .locale=${locale}
+                ></provatia-volume-control>
+              </div>`
             : nothing
         }
         ${

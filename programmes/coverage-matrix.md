@@ -26,7 +26,7 @@ In every simulation the questions are plain words, the pictures simple shapes, a
 | TOEFL iBT | yes | — | the bands rise evenly with the points, while ETS allows for how hard the questions were; 12 of the 20 points of a first module lead to the harder second one, where ETS does not publish how many do; questions that do not count open both Reading and Listening, while the real test has them in one of the two; the time of each question of Listening, and that of Build a Sentence, are estimates; a marker scores what is written and spoken in place of ETS's program |
 | TOEFL ITP | yes | — | Level 1 is the only level; the scores follow the two practice tests that ETS publishes, while each real form has a table of its own; all 140 questions count, while some of the real test may not |
 | TOEIC | yes | — | the scores follow those that ETS's studies give, while each real form has a table of its own; the time of each question of Listening is that of recorded samples, since ETS does not publish it; after a spoken answer a candidate goes on themselves, while the real test goes on by itself; the adaptive form of Listening and Reading is left out |
-| UKBI Adaptif | yes | — | the questions follow a candidate's answers by a rule of the simulation, which never leads back to an easier level; each group of questions has a time of its own, while one time covers a section of the real test; each question has a page of its own, while those of a testlet share one in the real test; the recordings start by themselves, while a candidate starts those of the real test; a spoken answer is recorded once the time to prepare is over, and cannot be heard again; the line from right answers to scores, and the points of what is written and spoken, are estimates |
+| UKBI Adaptif | yes | — | the questions follow a candidate's answers by a rule of the simulation, which never leads back to an easier level; each group of questions has a time of its own, while one time covers a section of the real test; each question has a page of its own, while those of a testlet share one in the real test; the recordings start by themselves, while a candidate starts those of the real test; the line from right answers to scores, and the points of what is written and spoken, are estimates |
 | UTBK SNBT | yes | — | the scores compare a candidate with the others of the examination, since Panitia SNPMB does not publish its rule; how many questions have each form, and how long the texts are, are estimates; Literasi Ilmu Pengetahuan gives one score, where the certificate of 2026 gives two for the subtest that it replaces |
 
 Every practice demand is met.
@@ -118,6 +118,7 @@ Every practice demand is met.
 | `seb-mismatch-stops` | |  | |  | |  | |  | | met | |  | |  | |  | |  | |  | |
 | `seb-quit` | |  | |  | |  | |  | | met | |  | |  | |  | |  | |  | |
 | `slip-with-photo` | |  | |  | |  | |  | |  | |  | | met | met | |  | |  | met | |
+| `spoken-answer-at-own-pace` | |  | |  | |  | |  | |  | |  | |  | |  | |  | met | |  |
 | `spoken-response-recorded` | |  | |  | |  | | met | |  | |  | |  | | met | | met | |  | |
 | `staff-roles-of-an-examination` | |  | |  | |  | |  | |  | |  | | met | met | |  | |  | |  |
 | `standard-score-across-candidates` | |  | |  | |  | |  | |  | |  | |  | |  | |  | | met | |

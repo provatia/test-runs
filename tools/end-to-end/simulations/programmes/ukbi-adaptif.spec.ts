@@ -31,7 +31,7 @@ const MARK = crypto.randomUUID().slice(0, 8);
 const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 
-test("a candidate of UKBI Adaptif of Paket 1 meets one more testlet after the first of each section, chooses the correction of a sentence, reads at the end the score, which has no predikat, and that of each section, and downloads the report, and one of Paket 3 writes in Menulis and meets the preparation of Berbicara, as the journey sheet says", async ({
+test("a candidate of UKBI Adaptif of Paket 1 meets one more testlet after the first of each section, chooses the correction of a sentence, reads at the end the score, which has no predikat, and that of each section, and downloads the report, and one of Paket 3 writes in Menulis and prepares, records, and hears an answer of Berbicara, as the journey sheet says", async ({
   browser,
   runs,
 }) => {
@@ -101,8 +101,8 @@ test("a candidate of UKBI Adaptif of Paket 1 meets one more testlet after the fi
   });
 
   // Budi, of Paket 3, goes through the same six testlets to Menulis and to
-  // Berbicara, whose first task counts down its 7 minutes of preparation
-  // before recording.
+  // Berbicara, whose first task counts down its 7 minutes of preparation,
+  // which they end.
   const budi = await newPage(browser);
   await enterCode(budi, codeOf(BUDI));
   await checkDevices(budi);
@@ -121,6 +121,26 @@ test("a candidate of UKBI Adaptif of Paket 1 meets one more testlet after the fi
     await expect(
       budi.locator('provatia-recording-interaction [role="timer"]'),
     ).toContainText("Preparation left");
+  });
+  await runs.run("recording begun early and heard", async () => {
+    await budi.getByRole("button", { name: "Start recording now" }).click();
+    const recording = budi.locator(
+      'provatia-recording-interaction [data-phase="recording"]',
+    );
+    await expect(recording).toContainText("180 seconds");
+    // A recorder stopped as it starts hands nothing over.
+    await expect(
+      budi.locator('provatia-recording-interaction [role="timer"]'),
+    ).toContainText("2:58");
+    await budi.getByRole("button", { name: "Stop recording" }).click();
+    await expect(budi.getByText("Your answer is recorded.")).toBeVisible();
+    await budi.getByRole("button", { name: "Play your recording" }).click();
+    await expect(
+      budi.getByRole("button", { name: "Stop playing" }),
+    ).toBeVisible();
+    await expect(
+      budi.getByRole("button", { name: "Play your recording" }),
+    ).toBeVisible();
   });
 
   // Ani's 205 is below 251, from which on a score has a predikat, and the

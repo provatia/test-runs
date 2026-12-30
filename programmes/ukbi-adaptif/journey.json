@@ -319,7 +319,7 @@
               "quote": "Anda dapat mengecek hasil perekaman yang sudah dilakukan dengan mengeklik tombol play."
             }
           ],
-          "note": "The recording of the reference simulation opens at the end of the time to prepare, and is not played back."
+          "demands": ["spoken-answer-at-own-pace"]
         },
         {
           "statement": "Paket 1 holds Mendengarkan, Merespons Kaidah, and Membaca; Paket 2 adds Menulis, and Paket 3 Berbicara.",

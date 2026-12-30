@@ -132,10 +132,11 @@ export class MediaPlayedEvent extends Event {
 /**
  * A component shows a file that a response names by its `id` alone, as the
  * kernel gives one, and asks for its bytes: dispatched by the drawing
- * interaction, it bubbles out of the item renderer to the host, whose listener
+ * interaction, and by the recording interaction as the candidate plays their
+ * recording, it bubbles out of the item renderer to the host, whose listener
  * sets {@link RetrieveFileEvent.bytes}. Where none does, or the promise
- * rejects, the interaction says that the drawing could not be loaded, and
- * asks again as the candidate does.
+ * rejects, the interaction says that the drawing could not be loaded, or the
+ * recording not played, and asks again as the candidate does.
  *
  * @example
  * ```ts

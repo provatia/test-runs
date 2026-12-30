@@ -54,6 +54,12 @@ pub(super) fn is_module(path: &str) -> bool {
     })
 }
 
+/// The attribute that lets a candidate end the preparation.
+const BEGIN_EARLY: &str = "data-begin-early";
+
+/// The attribute that lets a candidate end the recording, and hear it.
+const PLAYBACK: &str = "data-playback";
+
 /// What a spoken question states beside its text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Spoken {
@@ -63,6 +69,14 @@ pub struct Spoken {
     /// The seconds to speak, at most.
     #[schema(minimum = 1, maximum = 600)]
     pub speak_seconds: u16,
+    /// Whether a candidate may end the preparation, and speak at once;
+    /// `false` when absent.
+    #[schema(required = false)]
+    pub begin_early: bool,
+    /// Whether a candidate may end the recording, and hear it; `false` when
+    /// absent.
+    #[schema(required = false)]
+    pub playback: bool,
     /// How to mark an answer, which markers read beside each and candidates
     /// never do.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -82,6 +96,8 @@ impl Spoken {
             .with("custom-interaction-type-identifier", RECORDING)
             .with("data-preparation-seconds", self.prepare_seconds)
             .with("data-response-seconds", self.speak_seconds)
+            .with_optional(BEGIN_EARLY, self.begin_early.then_some(true))
+            .with_optional(PLAYBACK, self.playback.then_some(true))
             .child(Element::new("qti-interaction-modules").child(module))
             .child(Element::new("qti-interaction-markup"));
         let mut body = asked(ask.text, interaction);
@@ -105,9 +121,12 @@ impl Spoken {
         };
         let prepare_seconds = seconds("data-preparation-seconds");
         let speak_seconds = seconds("data-response-seconds");
+        let lets = |name| reading.interaction.attribute(name) == Some("true");
         let spoken = Self {
             prepare_seconds: prepare_seconds?,
             speak_seconds: speak_seconds?,
+            begin_early: lets(BEGIN_EARLY),
+            playback: lets(PLAYBACK),
             guide: reading.guide(),
         };
         Some((spoken, reading.points_of_marker()))

@@ -94,7 +94,6 @@
     "each group of questions has a time of its own, while one time covers a section of the real test",
     "each question has a page of its own, while those of a testlet share one in the real test",
     "the recordings start by themselves, while a candidate starts those of the real test",
-    "a spoken answer is recorded once the time to prepare is over, and cannot be heard again",
     "the line from right answers to scores, and the points of what is written and spoken, are estimates"
   ],
   "total": {
@@ -1099,24 +1098,6 @@
               { "document": "UM", "at": "5", "quote": "Jumlah soal 2 butir" }
             ]
           },
-          "told": [
-            {
-              "id": "Pada tes aslinya, Anda dapat mulai merekam sebelum waktu persiapan habis dengan tombol Mulai Sekarang, dan mendengarkan hasilnya sesudahnya.",
-              "en": "In the real test you can begin to record before the time to prepare is over, with the button Mulai Sekarang, and hear the recording afterwards.",
-              "cites": [
-                {
-                  "document": "PU23",
-                  "at": "p. 33, angka 9",
-                  "quote": "Anda dapat mengeklik tombol Mulai Sekarang"
-                },
-                {
-                  "document": "PU23",
-                  "at": "p. 35, angka 13",
-                  "quote": "Anda dapat mengecek hasil perekaman yang sudah dilakukan"
-                }
-              ]
-            }
-          ],
           "questionKinds": [
             {
               "interaction": "spokenAnswer",
@@ -1124,11 +1105,28 @@
               "figure": true,
               "preparationSeconds": 420,
               "responseSeconds": 180,
+              "beginEarly": true,
+              "playback": true,
               "cites": [
                 {
                   "document": "UM",
                   "at": "5",
                   "quote": "Untuk soal pertama, waktu berbicara maksimal 10 menit yang terdiri atas 7 menit persiapan dan 3 menit perekaman."
+                },
+                {
+                  "document": "PU23",
+                  "at": "p. 33, angka 9",
+                  "quote": "Namun, jika sudah siap untuk melakukan perekaman sebelum menit ke-8, Anda dapat mengeklik tombol Mulai Sekarang."
+                },
+                {
+                  "document": "PU23",
+                  "at": "p. 34, angka 12",
+                  "quote": "Klik berhenti jika perekaman sudah selesai."
+                },
+                {
+                  "document": "PU23",
+                  "at": "p. 35, angka 13",
+                  "quote": "Anda dapat mengecek hasil perekaman yang sudah dilakukan dengan mengeklik tombol play."
                 }
               ],
               "demands": ["kinds-of-question", "preparation-then-response"]
@@ -1147,11 +1145,28 @@
               "figure": true,
               "preparationSeconds": 480,
               "responseSeconds": 420,
+              "beginEarly": true,
+              "playback": true,
               "cites": [
                 {
                   "document": "UM",
                   "at": "5",
                   "quote": "Untuk soal kedua, waktu berbicara maksimal 15 menit yang terdiri atas 8 menit persiapan dan 7 menit perekaman."
+                },
+                {
+                  "document": "PU23",
+                  "at": "p. 33, angka 9",
+                  "quote": "Namun, jika sudah siap untuk melakukan perekaman sebelum menit ke-8, Anda dapat mengeklik tombol Mulai Sekarang."
+                },
+                {
+                  "document": "PU23",
+                  "at": "p. 34, angka 12",
+                  "quote": "Klik berhenti jika perekaman sudah selesai."
+                },
+                {
+                  "document": "PU23",
+                  "at": "p. 35, angka 13",
+                  "quote": "Anda dapat mengecek hasil perekaman yang sudah dilakukan dengan mengeklik tombol play."
                 }
               ],
               "demands": ["kinds-of-question", "preparation-then-response"]

@@ -71,6 +71,8 @@ export function emptyAsked(
     greatestWords: "",
     prepareSeconds: "30",
     speakSeconds: "60",
+    beginEarly: false,
+    playback: false,
     guide: "",
     pairs: emptyPairs(),
     gaps: NO_GAPS,
