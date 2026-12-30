@@ -36,14 +36,14 @@ flowchart LR
 
 | Service | Address on the host | Access | Answers with |
 |---|---|---|---|
-| PostgreSQL | `127.0.0.1:5433` | User `provatia`, password `provatia`; databases `provatia_kernel` and `provatia_platform`, which the local start creates where they are missing | `docker compose --file local-services/compose.yaml exec postgres psql --username=provatia --dbname=postgres --command='SELECT version()'` |
+| PostgreSQL | `127.0.0.1:5433` | User `provatia`, with any password; databases `provatia_kernel` and `provatia_platform`, which the local start creates where they are missing | `docker compose --file local-services/compose.yaml exec postgres psql --username=provatia --dbname=postgres --command='SELECT version()'` |
 | SeaweedFS | `http://127.0.0.1:8334` (S3) | Any bucket: with no credential configured, every S3 operation is permitted without authentication (SeaweedFS wiki, [S3-Credentials](https://github.com/seaweedfs/seaweedfs/wiki/S3-Credentials)), and the kernel's tests sign their requests with the credential `provatia`, which it serves | `curl --write-out '%{http_code}\n' --request PUT http://127.0.0.1:8334/provatia` |
 
 `POSTGRES_INITDB_ARGS` takes effect only when the data volume is created, so a change of it needs `down --volumes`.
 
 PostgreSQL does not wait for the disk (`fsync=off`), since each test creates and drops a database, and each drop would wait until all the tests' writes had reached it. A crash of the host may therefore lose every local database: nothing kept there may be the only copy, and no installation may copy the setting. After such a crash, recreate them with `down --volumes`.
 
-It hashes a password in one round (`scram_iterations=1`) in place of 4,096, which a client repeats at each connection. In a build without optimisation these took 0.08 of the 0.09 seconds of a processor that a command of the kernel used, and 11 of the 59 that 34 tests of the LTI tool did. No installation may copy this setting either: the rounds slow down whoever guesses a password from a stolen hash.
+It asks for no password (`POSTGRES_HOST_AUTH_METHOD=trust`), which no installation may copy either. Dropping a database waits for whoever is signing in, anywhere on the server, and a test that drops its own keeps its thread from finishing a sign-in that it had begun: both then stood still, and every other drop with them, until PostgreSQL gave the sign-in up after 60 seconds.
 
 PostgreSQL keeps the last hour of its log.
 

@@ -68,8 +68,6 @@ export interface ItemRendering {
   };
   /** The components of the item's interactions. */
   readonly interactions: readonly InteractionComponent[];
-  /** Those of its choice interactions. */
-  readonly choices: readonly InteractionComponent[];
   /** Those of its portable custom interactions. */
   readonly portable: readonly PortableCustomInteractionComponent[];
   /** Why the markup cannot be shown, where it cannot. */
@@ -92,7 +90,6 @@ export const NOTHING_SHOWN: ItemRendering = {
     shown: () => NO_PARTS,
   },
   interactions: [],
-  choices: [],
   portable: [],
 };
 
@@ -253,7 +250,6 @@ export function renderItem(
       shown: () => feedbackShown,
     },
     interactions,
-    choices: ofKind("qti-choice-interaction"),
     portable: ofKind(
       "qti-portable-custom-interaction",
     ) as PortableCustomInteractionComponent[],

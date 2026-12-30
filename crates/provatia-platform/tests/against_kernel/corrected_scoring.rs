@@ -676,7 +676,7 @@ async fn what_was_corrected_is_listed_with_who_stored_it() {
     let files = with_table(planets_with(first, key));
     test_version(&published, &sari, &files).await;
 
-    // Her package holds the question too, which it stores again.
+    // Her package holds the question too, as Rina had stored it.
     let listed = corrected(&published, &rina).await;
     assert_eq!(
         listed.iter().map(said).collect::<Vec<_>>(),
@@ -688,7 +688,7 @@ async fn what_was_corrected_is_listed_with_who_stored_it() {
                 Some(json!(["conversion_table"])),
                 nothing.clone(),
             ],
-            question_of("Sari Lestari"),
+            question_of("Rina Halim"),
         ]
     );
 
@@ -717,7 +717,9 @@ async fn what_was_corrected_is_listed_with_who_stored_it() {
     let listed = corrected(&published, &rina).await;
     assert_eq!(listed.len(), 3, "{listed:?}");
     for content in listed {
-        assert!(content.get("corrected_by").is_none(), "{content}");
+        // The credential's package holds the first question as Rina stored it.
+        let named = (content["title"] == "Red planet").then(|| json!("Rina Halim"));
+        assert_eq!(content.get("corrected_by"), named.as_ref(), "{content}");
     }
 }
 

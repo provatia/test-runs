@@ -8,8 +8,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::support::documents::{
-    FRAGMENT_TYPE, ITEM_TYPE, TEMPLATE_TYPE, TEST_TYPE, half_credit, item, item_package, item_ref,
-    moons, package, test, with_parts,
+    ITEM_TYPE, TEST_TYPE, item, item_package, item_ref, package, test,
 };
 use crate::support::{
     CANDIDATE, CandidateAttempt, Installation, SCOPES, Tenant, TenantClient, attempt_uuid,
@@ -108,23 +107,16 @@ async fn a_recording_in_two_packages_is_stored_once() {
     let recording = "x".repeat(1_000_000);
     let mut others = 0;
     for title in ["Red planet", "Blue planet"] {
-        let half = with_parts(
-            &item("half", title, None),
-            "../fragments/moons.xml",
-            "../rptemplates/half-credit.xml",
-        );
         let files = package(&[
             (
                 TEST_TYPE,
                 "test.xml".to_owned(),
                 test("half", &item_ref("I1", "items/half.xml")),
             ),
-            (ITEM_TYPE, "items/half.xml".to_owned(), half),
-            (FRAGMENT_TYPE, "fragments/moons.xml".to_owned(), moons()),
             (
-                TEMPLATE_TYPE,
-                "rptemplates/half-credit.xml".to_owned(),
-                half_credit(),
+                ITEM_TYPE,
+                "items/half.xml".to_owned(),
+                item("half", title, None),
             ),
             (
                 "webcontent",

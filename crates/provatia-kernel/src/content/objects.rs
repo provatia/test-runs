@@ -275,8 +275,8 @@ pub(super) async fn load(
         .ok_or_else(|| not_found(id))
 }
 
-/// The content objects an import stored a version of in `root`, each as of
-/// that version, in order of path.
+/// The content objects of the package that an import created `root` from, each
+/// as of the version it stored, or found there already, in order of path.
 pub(super) async fn list_imported(
     transaction: &mut Transaction,
     root: RootId,
@@ -284,11 +284,14 @@ pub(super) async fn list_imported(
     let rows = sqlx::query_as(concat!(
         "SELECT o.content_id AS id, o.kind, o.qti_identifier, v.title, v.version, ",
         topic_of_object!(),
-        ", v.root_id AS root, v.path, v.key_fault, v.companion_materials, o.created_at
-         FROM content_versions v
-         JOIN content_objects o ON o.tenant_id = v.tenant_id AND o.content_id = v.content_id
-         WHERE v.root_id = $1 AND v.imported
-         ORDER BY v.path"
+        ", p.root_id AS root, p.path, v.key_fault, v.companion_materials, o.created_at
+         FROM root_paths p
+         JOIN content_objects o ON o.tenant_id = p.tenant_id AND o.content_id = p.content_id
+         JOIN content_versions v ON v.tenant_id = p.tenant_id AND v.content_id = p.content_id
+              AND (v.version = p.unchanged_version
+                   OR v.imported AND v.root_id = p.root_id AND v.path = p.path)
+         WHERE p.root_id = $1
+         ORDER BY p.path"
     ))
     .bind(root.uuid())
     .fetch_all(&mut **transaction)

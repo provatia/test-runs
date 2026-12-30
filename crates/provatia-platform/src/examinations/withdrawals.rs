@@ -123,9 +123,10 @@ impl EntryReason {
                    a closed one, whether its result is released or not, at one with `results:release`, which gives \
                    the reason. From then on its access code is refused, its entry token too, it leaves the rank and \
                    the score board, and its score report is withdrawn within 60 seconds, until the entry is \
-                   reinstated. Cohort scores written before stay until they are computed again. Its results stay \
-                   and say that it is withdrawn, and by whom, when, and why. A withdrawn entry is answered as it \
-                   is. A request may send no body.",
+                   reinstated. A review its candidate has open goes on until its candidate session token ends, and \
+                   cohort scores written before stay until they are computed again. Its results stay and say that \
+                   it is withdrawn, and by whom, when, and why. A withdrawn entry is answered as it is. A request \
+                   may send no body.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),

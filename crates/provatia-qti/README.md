@@ -85,7 +85,7 @@ A rejected document comes back with its first `MAX_DIAGNOSTICS_REPORTED` violati
 | The document type declaration | Not read, so a reference to an entity it declares is rejected |
 | MathML and SSML | Trees of `ExtensionElement`, once checked against the schemas the XSD imports |
 | The content of a custom interaction, and a `template` of a portable custom one | Trees of `ExtensionElement`, unchecked but for unsafe markup |
-| `xi:include` | An `Include`, unresolved, its fallback read as the content it stands in for |
+| `xi:include` | Rejected: a document holds all of its content itself |
 
 Markup that would run script in the candidate's browser is rejected: an event-handler attribute and a URL with a scripting scheme anywhere (INT-003), and in content kept as written also an element that runs script or opens a browsing context, and a `data:` URL (INT-012). The interpretations named here are those of the [conformance suite](../../conformance/interpretations.md).
 
@@ -95,7 +95,6 @@ MathML and SSML, the vocabularies QTI embeds, are kept as written, as trees of `
 
 - Five things that the XSD refuses are read all the same: `specs/qti/content-model` "What reading leaves to a validator" names them.
 - An element of another vocabulary in MathML or SSML, such as one of SVG in an `annotation-xml`, is not checked against the schema of its own.
-- The file an inclusion names may hold what a check misses, such as the target of a branch rule, so such a check reports nothing where a document holds an inclusion.
 - A section document may branch to a node of the test that includes it. Reading the test with its section documents and items checks what each names of the others.
 - A model built or changed in code is written as it is. One that `read` returned is written as a document that validates and reads back to an equal model, unless the document read was at one of the reader's limits of attributes, namespace declarations, or elements and attributes: the writer declares `xsi:schemaLocation` on the root, and a namespace where an element first needs it, which may pass the limit.
 

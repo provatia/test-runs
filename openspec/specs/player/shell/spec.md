@@ -797,36 +797,6 @@ Once a minimum time of which the player told the candidate has passed, the playe
 - **WHEN** a supervisor suspends the attempt 40 seconds after the player told of 45, and resumes it a minute later
 - **THEN** the player says that the candidate can go on only once these 45 seconds have passed since then
 
-### Requirement: Answer final once chosen
-Where the kernel says that a question's answer is final once chosen (`specs/kernel/candidate-session` "Answer final once chosen"), the player SHALL say so at the question, and SHALL give an option the candidate chooses only once they confirm it by a control beside the options that names it, as WCAG 2.2 success criterion 3.3.4 asks of a response that cannot be changed. The confirmation SHALL be offered only while the attempt takes answers.
-
-#### Scenario: Choice confirmed by the keyboard
-- **WHEN** a candidate moves through the options by the arrow keys to B, then presses Tab and Enter on the control that confirms B
-- **THEN** the player gives B alone, once, shows it chosen, announces the other options as unavailable, and says that the answer is final
-
-#### Scenario: Choice changed before it is confirmed
-- **WHEN** a candidate chooses the option C, then B, and confirms B
-- **THEN** the player gives nothing before the confirmation, and then gives B alone
-
-#### Scenario: Suspended before the confirmation
-- **WHEN** a candidate chooses B, and the attempt is suspended before they confirm it
-- **THEN** the player offers no confirmation while the attempt is suspended, and offers the confirmation of B once it is resumed
-
-### Requirement: Final answer shown
-Once a question's answer ("What is answered") is final, the player SHALL show the option chosen and no option that can be chosen, visibly and to assistive technology, and SHALL say that the answer is final, while a recording beside the options still plays.
-
-#### Scenario: Final answer after a reload
-- **WHEN** a candidate whose answer B was confirmed reloads the page
-- **THEN** the question shows B chosen and no option that can be chosen, and says that the answer is final
-
-#### Scenario: Recording beside a final answer
-- **WHEN** a candidate confirms B while the recording of the question plays
-- **THEN** the recording can still be played, and no option can be chosen
-
-#### Scenario: Default beside a recording
-- **WHEN** a question with a recording gives its response the default B, and the candidate has confirmed nothing
-- **THEN** the options can be chosen, and the player does not say that the answer is final
-
 ### Requirement: Question that may not be reviewed
 Where the kernel gives an item without its content (`specs/kernel/candidate-session` "Item that may not be reviewed"), the player SHALL say in its place, to assistive technology too, that the question is handed in and is not shown again, and SHALL take it for answered as the kernel does.
 

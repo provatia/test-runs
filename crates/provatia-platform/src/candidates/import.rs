@@ -1,9 +1,10 @@
 //! The import of candidate records from a file of comma-separated values,
-//! whose first record names the columns `reference`, `name`, and `groups`, the
-//! last holding names of groups separated by `;`: it creates and changes the
-//! records, and the groups they name, in one transaction
-//! (`specs/platform/candidates` "Import is atomic and bounded"), and gives a
-//! record another name only where the request asks for it.
+//! whose first record names the columns `reference`, `name`, and, where the
+//! file says to which groups the records belong, `groups`, which holds their
+//! names separated by `;`: it creates and changes the records, and the groups
+//! they name, in one transaction (`specs/platform/candidates` "Import is
+//! atomic and bounded"), and gives a record another name only where the
+//! request asks for it.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
@@ -56,8 +57,9 @@ pub(crate) struct ImportRow {
     pub(crate) reference: CandidateReference,
     /// The candidate's name.
     pub(crate) name: CandidateName,
-    /// The names of the groups the candidate record belongs to.
-    pub(crate) groups: BTreeSet<GroupName>,
+    /// The names of the groups the candidate record belongs to, or `None` for
+    /// those it belongs to already.
+    pub(crate) groups: Option<BTreeSet<GroupName>>,
 }
 
 /// The rows of the file `text`, in order.
@@ -70,7 +72,10 @@ pub(crate) struct ImportRow {
 pub(crate) fn read(text: &str) -> Result<Vec<ImportRow>, ImportError> {
     let mut held: HashMap<String, usize> = HashMap::new();
     let mut named = NamedGroups::default();
-    imports::read(text, COLUMNS, |number, [reference, name, groups], fault| {
+    let mut row = |number,
+                   [reference, name]: [String; 2],
+                   groups: Option<String>,
+                   fault: &mut dyn FnMut(&'static str, String)| {
         let reference = reference
             .parse::<CandidateReference>()
             .map_err(|error| fault(REFERENCE, error.to_string()));
@@ -83,24 +88,36 @@ pub(crate) fn read(text: &str) -> Result<Vec<ImportRow>, ImportError> {
         let name = name
             .parse::<CandidateName>()
             .map_err(|error| fault(NAME, error.to_string()));
-        let within = named.add(&groups);
-        if let Err((bound, of)) = within {
-            fault(
-                GROUPS,
-                format!("passes the {bound} {of} that a file may give"),
-            );
-        }
-        let groups = imports::names(&groups)
-            .filter(|_| within == Ok(true))
-            .map(str::parse::<GroupName>)
-            .collect::<Result<BTreeSet<_>, _>>()
-            .map_err(|error| fault(GROUPS, format!("names a group that {error}")));
+        let groups = groups.map(|groups| {
+            let within = named.add(&groups);
+            if let Err((bound, of)) = within {
+                fault(
+                    GROUPS,
+                    format!("passes the {bound} {of} that a file may give"),
+                );
+            }
+            imports::names(&groups)
+                .filter(|_| within == Ok(true))
+                .map(str::parse::<GroupName>)
+                .collect::<Result<BTreeSet<_>, _>>()
+                .map_err(|error| fault(GROUPS, format!("names a group that {error}")))
+        });
         Some(ImportRow {
             reference: reference.ok()?,
             name: name.ok()?,
-            groups: groups.ok()?,
+            groups: groups.transpose().ok()?,
         })
-    })
+    };
+    match imports::read(text, [REFERENCE, NAME], |number, fields, fault| {
+        row(number, fields, None, fault)
+    }) {
+        Err(ImportError::Columns(_)) => {
+            imports::read(text, COLUMNS, |number, [reference, name, groups], fault| {
+                row(number, [reference, name], Some(groups), fault)
+            })
+        }
+        read => read,
+    }
 }
 
 /// The groups the rows of a file read so far name.
@@ -188,12 +205,13 @@ pub(crate) struct ImportedCandidateRecords {
     tag = "candidates",
     summary = "Import candidate records",
     description = "Creates a candidate record for each row of a file whose reference no record has, and gives the \
-                   record of any other row the row's groups, creating each group not held. A row that names \
-                   somebody else than the record of its reference is invalid, unless `replace_names` asks for the \
-                   row's name. A row that is invalid leaves every record as it was. A repeat of the request finds \
-                   each record as its row gives it, and changes nothing.",
+                   record of any other row the row's groups, creating each group not held; a file without the \
+                   column `groups` leaves each record in its groups. A row that names somebody else than the \
+                   record of its reference is invalid, unless `replace_names` asks for the row's name. A row that \
+                   is invalid leaves every record as it was. A repeat of the request finds each record as its row \
+                   gives it, and changes nothing.",
     params(ImportQuery),
-    request_body(content = String, content_type = "text/csv", description = "Comma-separated values (RFC 4180) in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together"),
+    request_body(content = String, content_type = "text/csv", description = "Comma-separated values (RFC 4180) in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups` or `reference,name`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together"),
     responses(
         (status = 200, description = "What the import did with the rows, or would do", body = ImportedCandidateRecords),
         (status = 400, description = "The query cannot be decoded, or the file cannot be received whole or is not UTF-8: `malformed_request`"),
@@ -228,10 +246,11 @@ pub(crate) async fn import(
 }
 
 /// Gives the candidate records of the organisation `organization`, which
-/// `transaction` acts for, the groups that `rows` name and no other, and the
-/// names of the rows where `replaces_names`, creating those it does not hold;
-/// refuses each row that names somebody else otherwise, and `actor` a record
-/// it changes that their assignments do not cover.
+/// `transaction` acts for, the groups that `rows` name and no other, where
+/// these say any, and the names of the rows where `replaces_names`, creating
+/// those it does not hold; refuses each row that names somebody else
+/// otherwise, and `actor` a record it changes that their assignments do not
+/// cover.
 async fn apply(
     transaction: &mut PgConnection,
     (organization, actor): (OrganizationId, Actor),
@@ -290,18 +309,23 @@ async fn apply(
     super::update_names(transaction, &replacements).await?;
     let score_reports = score_reports::queue_records(transaction, &records_renamed).await?;
 
+    let grouped: Vec<CandidateRecordId> = rows
+        .iter()
+        .filter(|row| row.groups.is_some())
+        .map(|row| records[row.reference.as_str()])
+        .collect();
     let wanted: HashSet<Member> = rows
         .iter()
         .flat_map(|row| {
             let record = records[row.reference.as_str()];
-            row.groups.iter().map(move |name| (record, name))
+            row.groups.iter().flatten().map(move |name| (record, name))
         })
         .map(|(record, name)| Member {
             group: groups[name.as_str()],
             record,
         })
         .collect();
-    let (joined, left) = change_members(transaction, organization, &held, &wanted).await?;
+    let (joined, left) = change_members(transaction, organization, &grouped, &wanted).await?;
     let regrouped: HashSet<CandidateRecordId> = (joined.iter().chain(&left))
         .map(|member| member.record)
         .filter(|record| names.contains_key(record))
@@ -337,15 +361,15 @@ async fn apply(
 }
 
 /// Makes `wanted` the memberships of the organisation `organization`, which
-/// `transaction` acts for, in which its candidate records `held` stand, and
-/// adds those of other records; returns those added and those ended.
+/// `transaction` acts for, in which its candidate records `grouped` stand;
+/// returns those added and those ended.
 async fn change_members(
     transaction: &mut PgConnection,
     organization: OrganizationId,
-    held: &[CandidateRecordId],
+    grouped: &[CandidateRecordId],
     wanted: &HashSet<Member>,
 ) -> Result<(Vec<Member>, Vec<Member>), sqlx::Error> {
-    let current: HashSet<Member> = groups::list_memberships(transaction, held)
+    let current: HashSet<Member> = groups::list_memberships(transaction, grouped)
         .await?
         .into_iter()
         .collect();
@@ -388,7 +412,10 @@ async fn named_groups(
     organization: OrganizationId,
     rows: &[ImportRow],
 ) -> Result<(HashMap<String, GroupId>, Vec<GroupId>), ApiError> {
-    let names: BTreeSet<&GroupName> = rows.iter().flat_map(|row| &row.groups).collect();
+    let names: BTreeSet<&GroupName> = rows
+        .iter()
+        .flat_map(|row| row.groups.iter().flatten())
+        .collect();
     let names: Vec<&GroupName> = names.into_iter().collect();
     let mut groups: HashMap<String, GroupId> = groups::load_by_names(transaction, &names)
         .await?
@@ -425,13 +452,12 @@ mod tests {
         let rows = read("\u{FEFF}reference,name,groups\r\n2027-0042,\"Santoso, Budi\",Year 12; Resit;\r\n2027-0043,Citra Dewi,\r\n")
             .expect("the file is read");
         assert_eq!(rows[0].name, "Santoso, Budi".parse().expect("a name"));
-        assert_eq!(
-            rows[0].groups,
-            ["Year 12", "Resit"]
-                .map(|group| group.parse().expect("a group's name"))
-                .into()
-        );
-        assert_eq!(rows[1].groups, BTreeSet::new());
+        let named = |names: &[&str]| {
+            let names = names.iter().map(|name| name.parse());
+            Some(names.collect::<Result<_, _>>().expect("names of groups"))
+        };
+        assert_eq!(rows[0].groups, named(&["Year 12", "Resit"]));
+        assert_eq!(rows[1].groups, named(&[]));
     }
 
     #[test]
@@ -475,7 +501,10 @@ mod tests {
             )
         };
         let at_bound = read(&file(&[names(1_000), names(1)]));
-        assert_eq!(at_bound.map(|rows| rows[0].groups.len()), Ok(1_000));
+        assert_eq!(
+            at_bound.map(|rows| rows[0].groups.as_ref().map(BTreeSet::len)),
+            Ok(Some(1_000))
+        );
         assert_eq!(
             faults(&file(&[names(1), names(1_001), names(2)])),
             [(2, Some("groups"))]

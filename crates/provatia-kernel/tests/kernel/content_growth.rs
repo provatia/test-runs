@@ -7,12 +7,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use provatia_service_testing::LoggedStatement;
+use provatia_service_testing::content::revised;
 use reqwest::StatusCode;
 use serde_json::json;
 
 use crate::support::documents::{
-    FRAGMENT_TYPE, ITEM_TYPE, SECTION_TYPE, STIMULUS_TYPE, TEMPLATE_TYPE, TEST_TYPE, half_credit,
-    item, item_ref, moons, package, section, section_ref, stimulus, test, with_parts,
+    ITEM_TYPE, SECTION_TYPE, STIMULUS_TYPE, TEMPLATE_TYPE, TEST_TYPE, half_credit, item, item_ref,
+    package, scored_by_template, section, section_ref, stimulus, test,
 };
 use crate::support::{
     CANDIDATE, CandidateAttempt, SCOPES, Tenant, TenantClient, assert_constant,
@@ -23,10 +24,9 @@ use crate::support::{
 const SIZES: [usize; 2] = [1, 20];
 
 /// The choice item `identifier`, which presents the stimulus `number` of a
-/// package of [`package_of`], includes its fragment `number`, is scored by
-/// its template `number`, and also asks a portable custom interaction,
-/// whose module its root holds.
-fn item_with_parts(identifier: &str, number: usize) -> String {
+/// package of [`package_of`], is scored by its template `number`, and also
+/// asks a portable custom interaction, whose module its root holds.
+fn item_with_template(identifier: &str, number: usize) -> String {
     let presented = format!("../stimuli/{number}.xml");
     let item = item(identifier, "Red planet", Some(&presented))
         .replace(
@@ -42,11 +42,7 @@ fn item_with_parts(identifier: &str, number: usize) -> String {
     </qti-portable-custom-interaction>
   </qti-item-body>"#,
         );
-    with_parts(
-        &item,
-        &format!("../fragments/{number}.xml"),
-        &format!("../rptemplates/{number}.xml"),
-    )
+    scored_by_template(&item, &format!("../rptemplates/{number}.xml"))
 }
 
 /// References to the `size` section documents of a package of [`package_of`].
@@ -57,7 +53,7 @@ fn section_refs(size: usize) -> String {
 }
 
 /// The files of a package of the test `name` of `size` section documents,
-/// each of one item of [`item_with_parts`], with as many assets.
+/// each of one item of [`item_with_template`], with as many assets.
 fn package_of(name: &str, size: usize) -> Vec<(String, Vec<u8>)> {
     let mut resources = vec![(
         TEST_TYPE,
@@ -79,14 +75,13 @@ fn package_of(name: &str, size: usize) -> Vec<(String, Vec<u8>)> {
             (
                 ITEM_TYPE,
                 format!("items/{number}.xml"),
-                item_with_parts(&identifier, number),
+                item_with_template(&identifier, number),
             ),
             (
                 STIMULUS_TYPE,
                 format!("stimuli/{number}.xml"),
                 stimulus(&identifier, "The red planet"),
             ),
-            (FRAGMENT_TYPE, format!("fragments/{number}.xml"), moons()),
             (
                 TEMPLATE_TYPE,
                 format!("rptemplates/{number}.xml"),
@@ -118,6 +113,7 @@ async fn statements_by_request(
     let files = package_of(&name, size);
     let (first, importing) = tenant.statements_of(client.import(&files)).await;
     assert_eq!(first.status, StatusCode::CREATED, "{}", first.text());
+    let files = revised(files);
     let (second, importing_again) = tenant.statements_of(client.import(&files)).await;
     assert_eq!(second.status, StatusCode::CREATED, "{}", second.text());
     let second = second.json();
@@ -193,13 +189,14 @@ async fn an_import_holds_fewer_locks_than_it_has_documents() {
     let files = package_of("planets", 20);
     let first = tenant.client.import(&files).await;
     assert_eq!(first.status, StatusCode::CREATED, "{}", first.text());
+    let revised = revised(files);
     let database = tenant.database();
     let mut holding = hold_after_insertion(&database, "test_version_items").await;
     let holder = server_process(&mut holding).await;
     let ended = AtomicBool::new(false);
     let (second, locks) = tokio::join!(
         async {
-            let second = tenant.client.import(&files).await;
+            let second = tenant.client.import(&revised).await;
             ended.store(true, Ordering::SeqCst);
             second
         },
@@ -236,8 +233,8 @@ async fn an_export_reads_the_bytes_that_its_assets_share_once() {
     }
     let (imported, stored) = tenant.object_requests_of(client.import(&files)).await;
     assert_eq!(imported.status, StatusCode::CREATED, "{}", imported.text());
-    // 19 notes and the module.
-    assert_eq!(stored.len(), 20, "{stored:?}");
+    // 19 notes, the module, and the template.
+    assert_eq!(stored.len(), 21, "{stored:?}");
     let test = imported.json()["tests"][0]["id"].clone();
 
     let body = json!({ "test": test, "test_version": 1 });
@@ -248,7 +245,7 @@ async fn an_export_reads_the_bytes_that_its_assets_share_once() {
 
     assert_eq!(exported.status, StatusCode::OK);
     let distinct: BTreeSet<&String> = read.iter().collect();
-    assert_eq!((read.len(), distinct.len()), (20, 20), "{read:?}");
+    assert_eq!((read.len(), distinct.len()), (21, 21), "{read:?}");
     assert!(read.iter().all(|request| request.starts_with("GET ")));
     let small = package_of("moons", 1);
     let imported = client.import(&small).await.json();

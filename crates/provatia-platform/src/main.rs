@@ -485,3 +485,16 @@ async fn tenant_of(
         RefusalError::new(format!("no organisation has the identifier {organization}")).into()
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory as _;
+    use provatia_service_testing::assert_commands_told;
+
+    use super::Cli;
+
+    #[test]
+    fn the_guide_gives_each_command_with_its_options() {
+        assert_commands_told(&Cli::command(), include_str!("../../../docs/operating.md"));
+    }
+}

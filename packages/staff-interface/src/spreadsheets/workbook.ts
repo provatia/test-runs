@@ -23,6 +23,14 @@ export interface SheetRow {
   readonly cells: readonly string[];
 }
 
+/** What a workbook shows whoever opens it. */
+export interface Workbook {
+  /** The rows of its first sheet that hold any text. */
+  readonly rows: readonly SheetRow[];
+  /** The names of its other sheets that hold anything. */
+  readonly otherSheets: readonly string[];
+}
+
 /** The bytes the files of a workbook that is read may inflate to together. */
 const MAX_INFLATED_BYTES = 64 * 1024 * 1024;
 
@@ -62,7 +70,7 @@ function escaped(text: string): string {
 }
 
 /** The letters of the column at `place`, from 0: `A`, `B`, up to `XFD`. */
-function letters(place: number): string {
+export function letters(place: number): string {
   const before = Math.floor(place / 26) - 1;
   return (
     (before < 0 ? "" : letters(before)) +
@@ -190,24 +198,62 @@ function columnOf(reference: string): number {
 }
 
 /**
- * The rows of the first sheet of the workbook `file` that hold any text, each
- * cell as it was typed: a number as its shortest digits, whatever its format.
+ * The least digits that each style of `styles`, by its place, shows of a whole
+ * number: more than one where its format is made of zeros alone, by which a
+ * number keeps those it begins with.
+ */
+function digitsOf(styles: string | undefined): readonly number[] {
+  if (styles === undefined) {
+    return [];
+  }
+  const document = parsed(styles);
+  const within = (name: string) => [
+    ...(document.getElementsByTagNameNS("*", name)[0]?.children ?? []),
+  ];
+  const codes = new Map(
+    within("numFmts").map((format) => [
+      format.getAttribute("numFmtId"),
+      format.getAttribute("formatCode") ?? "",
+    ]),
+  );
+  return within("cellXfs").map((style) => {
+    const code = codes.get(style.getAttribute("numFmtId")) ?? "";
+    return /^0+$/.test(code) ? code.length : 1;
+  });
+}
+
+/**
+ * What the workbook `file` holds, each cell as it was typed: a number as its
+ * shortest digits, whatever its format, but for the zeros that this shows
+ * before it.
  *
  * @throws when `file` is no workbook, or inflates to more than one may.
  */
-export async function readWorkbook(file: Blob): Promise<readonly SheetRow[]> {
+export async function readWorkbook(file: Blob): Promise<Workbook> {
   const archive = await openArchive(file, MAX_INFLATED_BYTES);
-  const first = parsed(await archive.text("xl/workbook.xml"))
-    .getElementsByTagNameNS("*", "sheet")[0]
-    ?.getAttributeNS(RELATIONSHIPS, "id");
-  const target = [
-    ...parsed(
-      await archive.text("xl/_rels/workbook.xml.rels"),
-    ).getElementsByTagNameNS("*", "Relationship"),
-  ]
-    .find((relationship) => relationship.getAttribute("Id") === first)
-    ?.getAttribute("Target");
-  if (target == null) {
+  /** The elements `name` of the file at `path`. */
+  const elements = async (path: string, name: string) => [
+    ...parsed(await archive.text(path)).getElementsByTagNameNS("*", name),
+  ];
+  const sheets = await elements("xl/workbook.xml", "sheet");
+  const files = new Map(
+    (await elements("xl/_rels/workbook.xml.rels", "Relationship")).map(
+      (relationship) => [
+        relationship.getAttribute("Id"),
+        relationship.getAttribute("Target") ?? "",
+      ],
+    ),
+  );
+  const [first, ...others] = sheets
+    .filter((sheet) => (sheet.getAttribute("state") ?? "visible") === "visible")
+    .map((sheet) => {
+      const file = files.get(sheet.getAttributeNS(RELATIONSHIPS, "id")) ?? "";
+      return {
+        name: sheet.getAttribute("name") ?? "",
+        path: new URL(file, "file:///xl/").pathname.slice(1),
+      };
+    });
+  if (first === undefined) {
     throw new WorkbookError("the workbook has no sheet");
   }
   const strings = await archive.text("xl/sharedStrings.xml");
@@ -215,13 +261,10 @@ export async function readWorkbook(file: Blob): Promise<readonly SheetRow[]> {
     strings === undefined
       ? []
       : [...parsed(strings).getElementsByTagNameNS("*", "si")].map(textOf);
-  const path = new URL(target, "file:///xl/").pathname.slice(1);
+  const digits = digitsOf(await archive.text("xl/styles.xml"));
   const rows: SheetRow[] = [];
   let number = 0;
-  for (const row of parsed(await archive.text(path)).getElementsByTagNameNS(
-    "*",
-    "row",
-  )) {
+  for (const row of await elements(first.path, "row")) {
     number = Number(row.getAttribute("r") ?? number + 1);
     const cells: string[] = [];
     let place = -1;
@@ -230,13 +273,16 @@ export async function readWorkbook(file: Blob): Promise<readonly SheetRow[]> {
       place = reference === null ? place + 1 : columnOf(reference);
       const value = cell.getElementsByTagNameNS("*", "v")[0]?.textContent ?? "";
       const type = cell.getAttribute("t") ?? "n";
+      const least = digits[Number(cell.getAttribute("s"))] ?? 1;
       cells[place] =
         type === "s"
           ? (shared[Number(value)] ?? "")
           : type === "inlineStr"
             ? textOf(cell)
             : type === "n" && value !== ""
-              ? String(Number(value))
+              ? String(Number(value)).replace(/^\d+$/, (whole) =>
+                  whole.padStart(least, "0"),
+                )
               : value;
     }
     if (cells.some((cell) => cell !== "")) {
@@ -247,5 +293,12 @@ export async function readWorkbook(file: Blob): Promise<readonly SheetRow[]> {
       });
     }
   }
-  return rows;
+  const otherSheets: string[] = [];
+  for (const { name, path } of others) {
+    // A value, or a text that no other cell shares.
+    if (/<(?:\w+:)?(?:v|is)>/.test((await archive.text(path)) ?? "")) {
+      otherSheets.push(name);
+    }
+  }
+  return { rows, otherSheets };
 }

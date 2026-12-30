@@ -108,8 +108,12 @@ impl TextError {
     }
 }
 
-/// The text of a question, as the markup of its blocks. The last of them
-/// may be words in no paragraph.
+/// A text, as the markup of its blocks, such as `<p>`, in the HTML that QTI
+/// takes; the last of them may be words in no paragraph. An `<img>` states
+/// its `alt`, empty where it only decorates. An `<audio>` or a `<video>`
+/// stands between the blocks and holds nothing, with its file as its `src`:
+/// in the text that asks and in that of a passage, and a video in an
+/// explanation too.
 #[derive(Debug, Clone, Default, PartialEq, Eq, ToSchema)]
 #[schema(
     as = QuestionText,
@@ -152,7 +156,9 @@ impl Mark<'_> {
     }
 }
 
-/// One line of text, such as an option's, as markup.
+/// One line of text, such as an option's, as markup without a line break or
+/// a block, such as a table: words, a formula, or a picture that its `alt`
+/// describes.
 #[derive(Debug, Clone, PartialEq, Eq, ToSchema)]
 #[schema(value_type = String, example = "Mars")]
 pub struct Line(Vec<Node>);

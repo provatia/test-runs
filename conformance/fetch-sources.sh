@@ -44,7 +44,6 @@ https://www.imsglobal.org/spec/cat/v1p0/impl
 https://www.imsglobal.org/spec/cat/v1p0/info
 https://www.imsglobal.org/spec/cat/v1p0/bind
 https://www.imsglobal.org/spec/afa/v3p0/info
-https://www.w3.org/TR/2006/REC-xinclude-20061115
 https://www.w3.org/TR/2004/REC-xmlschema-2-20041028
 https://www.w3.org/TR/2004/REC-xmlschema-1-20041028
 https://www.w3.org/TR/2000/REC-xml-20001006

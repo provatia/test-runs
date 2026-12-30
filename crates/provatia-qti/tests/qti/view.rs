@@ -11,7 +11,7 @@ use crate::support::corpus::{self, Kind, QTI};
 
 /// The namespace declarations of a root element of the documents written
 /// for these tests.
-const NAMESPACES: &str = r#"xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xi="http://www.w3.org/2001/XInclude""#;
+const NAMESPACES: &str = r#"xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0""#;
 
 /// What no candidate view may hold, as the requirement "Content the
 /// candidate view omits" of
@@ -306,28 +306,6 @@ fn scorer_view_holds_the_rubric_block_for_scorers_alone() {
     assert_eq!(rubric_uses(&item.view(View::Scorer)), ["scoring"]);
     assert_eq!(rubric_uses(&item.view(View::Candidate)), ["instructions"]);
     assert_eq!(rubric_uses(&item.view(View::Tutor)), Vec::<String>::new());
-}
-
-#[test]
-fn candidate_view_removes_feedback_from_the_fallback_of_an_inclusion() {
-    let item = AssessmentItem::read(
-        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xi="http://www.w3.org/2001/XInclude" identifier="moons" title="Moons" time-dependent="false">
-             <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
-             <qti-item-body>
-               <xi:include href="passage.xml"><xi:fallback><p>Mars has two moons.</p><qti-feedback-block outcome-identifier="FEEDBACK" identifier="A"><qti-content-body><p>Phobos and Deimos.</p></qti-content-body></qti-feedback-block></xi:fallback></xi:include>
-             </qti-item-body>
-           </qti-assessment-item>"#,
-    )
-    .expect("the item reads");
-    let markup = item.view(View::Candidate).to_xml();
-    assert!(
-        !markup.contains("qti-feedback-block"),
-        "the candidate view contains feedback:\n{markup}"
-    );
-    assert!(
-        markup.contains("<p>Mars has two moons.</p>"),
-        "the candidate view lacks the fallback's paragraph:\n{markup}"
-    );
 }
 
 #[test]

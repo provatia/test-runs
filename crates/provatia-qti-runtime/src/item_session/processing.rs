@@ -161,7 +161,6 @@ fn add(
             }
             return Ok(());
         }
-        ResponseRule::Include(_) => return Err(ItemSupportError::ResponseRule("xi:include")),
     });
     Ok(())
 }

@@ -452,7 +452,8 @@ pub(crate) struct PreviewAccess {
     attempt: String,
     /// A candidate session token of the attempt.
     candidate_session_token: String,
-    /// When the preview is removed, unless it is ended before.
+    /// When the preview is removed, unless it is ended before: 23 hours after
+    /// it began.
     #[serde(with = "time::serde::rfc3339")]
     expires_at: OffsetDateTime,
 }

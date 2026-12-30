@@ -43,7 +43,7 @@ While the engine fails, the attempt waits, and its trail holds each `cat_engine_
 
 ## What an engine receives
 
-An engine receives the [PNP document](accommodations.md#starting-an-attempt-with-a-pnp-document) of an attempt that has one, and the results of the items its section presented. It receives no identifier of the candidate or of the attempt, and nothing of an earlier attempt, so it may choose the same items for a candidate who starts again: a second attempt needs a test with other items.
+An engine receives the PNP document of an attempt that has one, and the results of the items its section presented. It receives no identifier of the candidate or of the attempt, and nothing of an earlier attempt, so it may choose the same items for a candidate who starts again: a second attempt needs a test with other items.
 
 ## The last report
 

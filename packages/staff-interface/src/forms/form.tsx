@@ -1,6 +1,7 @@
 /**
- * The form of an operation: its refusal at its head, and the focus on the
- * first field refused, so that what to correct is read at once.
+ * The form of an operation: its refusal at its head, the focus on the first
+ * field refused, so that what to correct is read at once, and at its end that
+ * the operation is still under way.
  */
 import {
   type Dispatch,
@@ -14,6 +15,7 @@ import {
 
 import { disputed, isSame, isStored, rebased } from "../api/merge-patch.ts";
 import type { Operation } from "../api/operation.ts";
+import { Fetching } from "../api/reads.tsx";
 import { type FieldRules, RefusalNotice } from "../api/refusal.tsx";
 import type { Act } from "../components/index.ts";
 import { useStrings } from "../locales/localization.tsx";
@@ -200,6 +202,7 @@ export function Form({
   rules,
   layout = "column",
   isAlone = false,
+  underWay,
   onSubmit,
   children,
 }: {
@@ -220,10 +223,13 @@ export function Form({
   readonly layout?: keyof typeof LAYOUTS;
   /** Whether its head gives the rules, since no field shows its own. */
   readonly isAlone?: boolean;
+  /** What is said while the operation takes long, where that is known. */
+  readonly underWay?: string;
   readonly onSubmit: Act;
   readonly children: ReactNode;
 }): ReactNode {
-  const { refusal } = operation;
+  const strings = useStrings();
+  const { refusal, isPending } = operation;
   const form = useRefusalFocus<HTMLFormElement>(missing ?? refusal);
   return (
     <form
@@ -243,6 +249,7 @@ export function Form({
         {...(rules === undefined ? {} : { rules })}
       />
       {children}
+      <Fetching isAwaited={isPending} text={underWay ?? strings.underWay} />
     </form>
   );
 }

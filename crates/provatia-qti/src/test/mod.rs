@@ -23,8 +23,6 @@ pub use scoring::{
 };
 pub use section::{AssessmentSection, AssessmentSectionRef, SectionMember};
 
-pub(crate) use walk::Member;
-
 use std::collections::HashSet;
 
 use crate::content::TestRubricBlock;
@@ -266,20 +264,17 @@ impl AssessmentTest {
     }
 
     /// The item references of the test's inline sections, in document
-    /// order, those in the fallbacks of inclusions included, since reading
-    /// takes a fallback for the content it stands in for. Those of a section
-    /// document that a `qti-assessment-section-ref` names are in that
-    /// document.
+    /// order. Those of a section document that a `qti-assessment-section-ref`
+    /// names are in that document.
     pub fn item_refs(&self) -> impl Iterator<Item = &AssessmentItemRef> {
         self.inline_sections()
             .flat_map(AssessmentSection::item_refs)
     }
 
     /// The section references of the test's parts and of the sections they
-    /// define inline, in document order, those in the fallbacks of
-    /// inclusions included. Those of a section document that a reference
-    /// names are in that document, whose [`AssessmentSection::section_refs`]
-    /// gives them.
+    /// define inline, in document order. Those of a section document that a
+    /// reference names are in that document, whose
+    /// [`AssessmentSection::section_refs`] gives them.
     ///
     /// ```
     /// use provatia_qti::AssessmentTest;

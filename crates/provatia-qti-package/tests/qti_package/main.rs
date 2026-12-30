@@ -5,9 +5,9 @@
 mod archive;
 mod builder;
 mod fixtures;
-mod inclusion;
 mod manifest;
 mod modules;
 mod package;
 mod resources;
 mod support;
+mod xml_base;

@@ -41,7 +41,8 @@ pub(crate) struct Awaited {
     #[schema(required = false, nullable = false, minimum = 0)]
     responses_to_mark: Option<i64>,
     /// The entries whose attempts are completed and whose results are not
-    /// released, for a request with `results:read`.
+    /// released, without those whose every result is cancelled, for a request
+    /// with `results:read`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
     entries_unreleased: Option<i64>,

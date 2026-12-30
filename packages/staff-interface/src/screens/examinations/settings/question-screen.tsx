@@ -49,15 +49,6 @@ export function QuestionScreenFields({
             onChange={(endWaits) => onChange({ ...settings, endWaits })}
             {...errorAt(refusal, rules, "/end_waits_for_answers")}
           />
-          <Checkbox
-            label={words.finalWhenChosen}
-            description={words.finalWhenChosenDescription}
-            isSelected={settings.finalWhenChosen}
-            onChange={(finalWhenChosen) => {
-              onChange({ ...settings, finalWhenChosen });
-            }}
-            {...errorAt(refusal, rules, "/answers_final_when_chosen")}
-          />
           <TextField
             label={words.warningMinutes}
             description={words.warningMinutesDescription}

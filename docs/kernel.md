@@ -119,7 +119,7 @@ The memory of an instance adds up from its bounds:
 | Packages it receives, imports, and exports | 256 MiB |
 | The documents of the one package it works on | With that package, 256 MiB |
 | The assets of that package, sent to the object store as they are expanded | 64 MiB |
-| QTI documents and stylesheets sent alone, and the documents it describes | 272 MiB: 16 for the documents sent that wait for their turn, and 256 for the one being read, with its parts and the documents it refers to |
+| QTI documents and stylesheets sent alone, and the documents it describes | 272 MiB: 16 for the documents sent that wait for their turn, and 256 for the one being read, with the documents it refers to |
 | The files of the [adaptive sections](#limits) it creates on their CAT engines, and the requests that send them | 150 MiB, measured with 48 MiB of files |
 | **An instance that also takes content and creates deliveries** | **2,220 MiB** |
 
@@ -353,9 +353,9 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | An export | 1,000 item versions; its files uncompressed, 128 MiB together, and its package, 128 MiB |
 | Packages an instance works on at once | 1; a further request waits, and an instance holds at most 256 MiB of packages, those it receives and the exports it sends included. An import goes on when its client leaves, and a repeat with the same idempotency key is answered with what it stored |
 | The documents of a package, read | 256 MiB of memory less the length of the package, or of the files of an export ([below](#the-memory-of-a-packages-documents)) |
-| A QTI document, with what it includes | 100,000 elements and attributes; the largest of the conformance fixtures has 4,602. 1,000 references to assets and stimuli, each image of a `srcset` counted. 2 MiB when it is sent alone |
+| A QTI document | 100,000 elements and attributes; the largest of the conformance fixtures has 4,602. 1,000 references to assets and stimuli, each image of a `srcset` counted. 2 MiB when it is sent alone |
 | QTI documents, sent alone or described, and stylesheets sent alone, that an instance reads at once | 1; a further request waits its turn, and the instance holds at most 16 MiB of those received |
-| The parts a document includes or names | 16 MiB, and as much for what the inclusions of one sent alone expand it by |
+| The rules that the response processing templates of a package write into its items | 500 MB together |
 | The documents a test sent alone refers to, read | 128 MiB of memory, counted as those of a package are |
 | Tests and stimuli of attempts that an instance reads at once | 128 MiB of memory, counted as the documents of a package are; one that takes more, as a test with its corrections may, is read alone |
 | What the tests of one request lead to | 100,000 items, section documents, and stimuli, each counted for every reference and path that leads to it |

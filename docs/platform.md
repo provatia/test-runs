@@ -17,7 +17,7 @@ flowchart LR
 | Path | Served |
 |---|---|
 | `/v1`, `/health` | The API and the health endpoints |
-| `/candidate/` | The candidate interface; at `/candidate/#` and an [access code](platform-api/examinations.md#access-codes), as a printed QR code gives it, the same, entered with that code; at `/candidate/board.html` the [score board](platform-api/results.md#score-board); and at `/candidate/quit.html` the page that [Safe Exam Browser](platform-api/examinations.md#safe-exam-browser) leaves at, which says that the examination is over |
+| `/candidate/` | The candidate interface; at `/candidate/#` and an [access code](staff-guide.md#access-codes), as a printed QR code gives it, the same, entered with that code; at `/candidate/board.html` the [score board](platform-api/results.md#score-board); and at `/candidate/quit.html` the page that Safe Exam Browser leaves at, which says that the examination is over |
 | `/reports/` | The lookup page of [score reports](platform-api/results.md#score-reports), into which a number is typed, and under it at a report's number, from the candidate interface's bundle |
 | Every other | The staff interface, whose page shows the screen of the path |
 
@@ -29,7 +29,7 @@ Any number of instances serves one database. Each event of the kernel and each q
 
 ## The life of an examination
 
-The API guide draws the states of an [examination](platform-api/examinations.md) and of a [response to mark](platform-api/marking.md), and `specs/platform/admission` "Entry states" those of an entry, each with what moves it. The reasons behind them:
+`specs/platform/examinations` "Examination states" draws the states of an examination, `specs/platform/admission` "Entry states" those of an entry, and the API guide those of a [response to mark](platform-api/marking.md), each with what moves it. The reasons behind them:
 
 | Decision | Reason |
 |---|---|
@@ -78,7 +78,7 @@ sequenceDiagram
 | The suspension of an attempt outside Safe Exam Browser, or of one started in a suspension of its examination, and the completion of a moved entry's | `interventions` | It answers so: the queue asks again until it does |
 | A rescoring | `rescorings` | The delivery lists the version of the item, or of the test, more often than it is recorded |
 | The deletion of a content object | `content_deletions` | The kernel holds it no more |
-| The erasure of a candidate | `erasures` | Its event log names, as removed, an erasure asked for 2 minutes after the deletion or later, which covers an attempt that a start under way at the deletion started. A [retention](platform-api/examinations.md#retention-of-closed-examinations) that leaves a record without an entry and in no group has the queue alone ask |
+| The erasure of a candidate | `erasures` | Its event log names, as removed, an erasure asked for 2 minutes after the deletion or later, which covers an attempt that a start under way at the deletion started. A [retention](staff-guide.md#have-old-examinations-deleted) that leaves a record without an entry and in no group has the queue alone ask |
 | The import of a package, an assembly, a test made from a template, a question, a passage, a question set, an exchange of questions, and an outcome given where a CAT engine left it out | `unconfirmed_records` | The platform cannot tell: nothing the kernel lists names the request that made it. Its audit record, written before the kernel is asked, enters the trail as an [`_unconfirmed`](platform-api/audit.md#what-is-recorded) one, and the cohort scores of the attempt given an outcome are due again |
 | What a preview creates | `previews` | The kernel holds a test, an item, or a delivery named `preview-<identifier>`, which is deleted |
 
@@ -137,7 +137,7 @@ flowchart LR
 | Kind | Work | First due | Interval |
 |---|---|---|---|
 | `expired_records` | Deletes expired entry tokens, sign-in links, device cookies, staff sessions, idempotency keys, and events, the last 1,000 a transaction. Its row always stays queued | When the first expires, or after the 90 days that an event recorded from now on is kept | 15 minutes |
-| `previews` | Removes what the kernel holds for a [preview](platform-api/item-bank.md#previewing-content) | When it is ended, or 23 hours after it began | 1 minute |
+| `previews` | Removes what the kernel holds for a [preview](staff-guide.md#preview) | When it is ended, or 23 hours after it began | 1 minute |
 | `erasures` | Asks the kernel to erase the attempts of an erased candidate record again | 1 minute after it began, and then after as long as has passed since | 1 minute |
 | `closes` | Ends the admission of an examination, closes it once no attempt is open, and settles the closes [asked of the kernel](#requests-to-the-kernel) | 10 seconds after `closes_at`, and when an attempt completes after it; 2 minutes after a request | 15 seconds |
 | `publications` | Deletes the deliveries that no examination names | 25 hours after the publication | 15 seconds |
@@ -150,7 +150,7 @@ flowchart LR
 | `given_scores` | Gives the kernel the [scores from elsewhere](platform-api/results.md#scores-from-elsewhere) that the results of completed attempts do not hold yet, 100 entries a time | 30 seconds after a change, whose request gives them itself, and at once when a result is read that holds another | 15 seconds |
 | `marks` | Gives the kernel the scores that the [marks and the corrections](platform-api/marking.md#recording-a-mark) of a response give, which its result does not hold yet | 30 seconds after the mark or the correction, whose request gives them itself | 15 seconds |
 | `releases` | Releases the results of an examination that releases them at completion where no completion does: those kept without a [choice](platform-api/results.md#cancelling-a-result) by its close, and those of a reinstated entry, once the kernel has given its delivery the review policy of a first release | At the close, a completion after it, or a reinstatement | 15 seconds |
-| `deletions` | Deletes the closed examinations whose [retention](platform-api/examinations.md#retention-of-closed-examinations) has passed, the first 10 closed, settles the deletions [asked of the kernel](#requests-to-the-kernel), and removes the rows left of each [examination deleted](platform-api/examinations.md#deleting-an-examination), 1,000 entries a transaction, for 5 seconds at a time | When the first retention passes, as each close and each change of the retention finds it; 2 minutes after a request; at once while rows are left | 15 seconds |
+| `deletions` | Deletes the closed examinations whose [retention](staff-guide.md#have-old-examinations-deleted) has passed, the first 10 closed, settles the deletions [asked of the kernel](#requests-to-the-kernel), and removes the rows left of each examination deleted, 1,000 entries a transaction, for 5 seconds at a time | When the first retention passes, as each close and each change of the retention finds it; 2 minutes after a request; at once while rows are left | 15 seconds |
 | `ends`, `interventions`, `rescorings`, `content_deletions` | Settles what was [asked of the kernel](#requests-to-the-kernel) | 2 minutes after it was asked | 15 seconds; 1 minute for content |
 
 The worker of an instance processes up to three rows at once: two of any kind, and a third of `closes`, `ends`, `interventions`, or `ranks` alone. Of one organisation it processes at most one row of these four kinds and one of the others, so work that runs long delays no close and no rank beyond the 15 seconds the worker waits between looks; only closes that run long themselves, in every place, make another wait.
@@ -197,7 +197,7 @@ Roles belong to the PostgreSQL cluster, so the platform's databases on one clust
 |---|---|---|
 | Any, before its own | 5, which authenticate it and read its scopes | None |
 | A page of a list, members added to a group, the markers of an examination chosen, candidate records or staff members imported, what there is to mark | Constant | None |
-| Candidate records entered | Constant. One counts the entries of a draft against the [most it may have](platform-api/examinations.md#entries), in 8 ms at 100,000 entries, and in 40 while the table's last vacuum is before them | None, or 1 for the test version's description, as below, where they take along what the entries of an examination of another test state |
+| Candidate records entered | Constant. One counts the entries of a draft against the 999,999 it may have, in 8 ms at 100,000 entries, and in 40 while the table's last vacuum is before them | None, or 1 for the test version's description, as below, where they take along what the entries of an examination of another test state |
 | A publication | Constant | 1 for the delivery, 1 for the test version's description, 1 for the versions of its items, and, the first time an instance reads them, 1 for the description of each |
 | A change of an entry's settings, or of an examination's context or test | Constant | 1 for the test version's description, the first time an instance reads it, which it keeps, and 1 where the kernel did not answer the entry's start |
 | An examination read alone | Constant | 1 for the test version's description, the first time an instance reads it, which it keeps; and once it was rescored, 1 for its delivery, and 1 for each question annulled by its last rescoring |

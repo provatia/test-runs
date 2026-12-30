@@ -16,7 +16,8 @@ use crate::support::adaptive::{
     CAT_ENGINE_VARIABLES, adaptive_package, adaptive_section, engine_credentials, presented,
 };
 use crate::support::documents::{
-    ITEM_TYPE, TEST_TYPE, item_of, item_package, item_ref, package, processed_item_of, test,
+    ITEM_TYPE, TEMPLATE_TYPE, TEST_TYPE, half_credit, item_of, item_package, item_ref, package,
+    processed_item_of, test,
 };
 use crate::support::{
     BACKENDS, CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, TenantClient,
@@ -1338,9 +1339,11 @@ async fn a_text_file_that_an_item_names_as_a_stylesheet_opens_no_other_file() {
 #[tokio::test]
 async fn a_module_loads_no_file_that_its_package_declares_for_no_candidate() {
     let lom = r#"<lom xmlns="http://ltsc.ieee.org/xsd/LOM"/>"#;
+    let template = half_credit();
     let withheld = [
         ("controlfile", "settings.txt", "settings"),
         ("extension", "vendor.json", "{}"),
+        (TEMPLATE_TYPE, "half-credit.xml", template.as_str()),
         ("qtiusagedata/xml", "usage.xml", "<usageData/>"),
         ("resourceextmetadata/xml", "review.xml", lom),
         ("resourcemetadata/xml", "lom.xml", lom),

@@ -6,7 +6,7 @@ How a shop gives each buyer their way into an examination from a system of its o
 
 Staff create the examination in the staff interface, where the address of its page holds its identifier, or as here. One to practise with admits automatically, so that a buyer begins when they choose, and [releases each result](results.md#release-at-completion) as its attempt is completed.
 
-The shop sells it from its publication until `closes_at`, 30 days from now, after which nobody begins. It goes by that time rather than by a refusal, since a list is taken until the examination [closes](examinations.md#closing-an-examination), which it does once no attempt is open, or at `ends_at`, a day later, at the latest:
+The shop sells it from its publication until `closes_at`, 30 days from now, after which nobody begins. It goes by that time rather than by a refusal, since a list is taken until the examination closes, which it does once no attempt is open, or at `ends_at`, a day later, at the latest:
 
 ```sh
 sold_item=$(staff "$PROVATIA_PLATFORM_URL/v1/content?kind=item&title=larger" | jq --raw-output '.data[0].id')
@@ -39,7 +39,7 @@ shop() {
 
 ## A sale
 
-Once the buyer has paid, the shop enters them as a [list](examinations.md#from-a-list) of one, by the number it knows them by, and asks for the [access code](examinations.md#access-codes) of that number:
+Once the buyer has paid, the shop enters them as a list of one, by the number it knows them by, and asks for the access code of that number:
 
 ```sh
 shop "$PROVATIA_PLATFORM_URL/v1/examinations/$tryout/entries/import" \
@@ -68,7 +68,7 @@ The number is one of the customer rather than of the order, so that staff read [
 
 ## A refund
 
-The shop finds the entry by the same number, and [withdraws](examinations.md#withdrawal) it, after which the link says that the buyer is no longer registered. `attempt_count` tells whether they began. An entry whose attempt is open is not withdrawn, but refused with 409 and `attempt_open`, and once the examination is closed [staff withdraw it](examinations.md#after-the-close). Whoever buys again is reinstated, with the link they had:
+The shop finds the entry by the same number, and withdraws it, after which the link says that the buyer is no longer registered. `attempt_count` tells whether they began. An entry whose attempt is open is not withdrawn, but refused with 409 and `attempt_open`, and once the examination is closed [staff withdraw it](../staff-guide.md#withdraw-a-result). Whoever buys again is reinstated, with the link they had:
 
 ```sh
 bought=$(shop "$PROVATIA_PLATFORM_URL/v1/examinations/$tryout/entries?reference=customer-1042")

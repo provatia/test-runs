@@ -92,9 +92,9 @@ Publishing an examination SHALL create a delivery of its test version in the ker
 - **WHEN** an administrator publishes an examination whose end waits for every answer and whose `time_warning_minutes` is 1
 - **THEN** the kernel returns the examination's delivery with `end_waits_for_answers` true and `time_warning_minutes` 1
 
-#### Scenario: Rules of an examination given to the delivery
-- **WHEN** an administrator publishes an examination whose answers are final when chosen, and whose parts `math` and `english` are scheduled from 08:30 to 09:25 and from 09:25 to 09:55 WIB
-- **THEN** the kernel returns the examination's delivery with `answers_final_when_chosen` true and that `part_schedule`
+#### Scenario: Schedule given to the delivery
+- **WHEN** an administrator publishes an examination whose parts `math` and `english` are scheduled from 08:30 to 09:25 and from 09:25 to 09:55 WIB
+- **THEN** the kernel returns the examination's delivery with that `part_schedule`
 
 ### Requirement: Outcomes that a mark can score
 The assessment platform SHALL refuse to publish an examination whose test holds an item with an externally scored outcome that is no single `float` or `integer`, with 422 naming the item and the outcome, since no mark (`specs/platform/marking` "Recording a mark") could score it and no result with the item would be final.

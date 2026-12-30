@@ -160,7 +160,10 @@ fn children(reporter: &mut Reporter, parent: &Element, model: &'static Particle,
             })
         });
         let Some((admitted, after)) = next else {
-            reporter.add(child.not_allowed_in(parent));
+            // An included file is reported as the tree is kept.
+            if child.inclusion_rejection().is_none() {
+                reporter.add(child.not_allowed_in(parent));
+            }
             let mut admitted = Vec::new();
             grammar::next(rest.clone(), &mut admitted);
             past = admitted.into_iter().map(|(_, after)| after).collect();

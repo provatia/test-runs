@@ -10,7 +10,7 @@ How everything held of one candidate, or of a whole organisation, is taken out. 
 
 ## One candidate
 
-`GET /v1/candidate-records/{record}/export` returns a ZIP archive of what is held about a candidate, for the person who asks for a copy. In Indonesia an organisation owes it within 3 × 24 hours of the request, with the trail of what was done to their data ([Law 27 of 2022](https://jdih.komdigi.go.id/produk_hukum/view/id/832/t/undang-undang-nomor-27-tahun-2022), articles 7 and 32). It needs the scope of each part: `candidates:read`, `audit:read`, `examinations:read`, `invigilation:read`, `results:read`, `content:read`, `marks:read`, and, for a photo, `admission:write`. The audit trail holds each such export as `candidate.export`:
+`GET /v1/candidate-records/{record}/export` returns a ZIP archive of what is held about a candidate, for the person who asks for a copy. In Indonesia an organisation owes it within 3 × 24 hours of the request, with the trail of what was done to their data ([Law 27 of 2022](https://jdih.komdigi.go.id/produk_hukum/view/id/832/t/undang-undang-nomor-27-tahun-2022), articles 7 and 32). It needs the scope of each part: `candidates:read`, `audit:read`, `examinations:read`, `invigilation:read`, `results:read`, `content:read`, `marks:read`, and, whether or not a photo is held, `admission:write`. The audit trail holds each such export as `candidate.export`:
 
 ```sh
 ani=$(staff "$PROVATIA_PLATFORM_URL/v1/candidate-records?starts_with=2027-0041" | jq --raw-output '.data[0].id')
@@ -22,7 +22,6 @@ unzip -p /tmp/provatia-candidate.zip candidate.json \
 ```json
 [
   { "title": "Mars", "awaiting_release": false, "attempts": 1 },
-  { "title": "Mars, resit", "awaiting_release": false, "attempts": 0 },
   { "title": "Mars, second sitting", "awaiting_release": false, "attempts": 1 }
 ]
 ```
@@ -126,11 +125,6 @@ take_organisation() (
   done
 )
 take_organisation /tmp/provatia-organisation
-jq --raw-output 'select(.state == "draft") | .title' /tmp/provatia-organisation/examinations.jsonl
-```
-
-```text
-Mars, draft
 ```
 
 | File | Holds |
@@ -139,7 +133,7 @@ Mars, draft
 | `candidate-records.jsonl`, `groups.jsonl`, `<group>.jsonl` | Each candidate, each group, and the members of each |
 | `staff-members.jsonl`, `platform-credentials.jsonl` | Who had access, without a secret |
 | `content.jsonl` | The item bank |
-| `content/<test>-<version>.zip`, `content/<item>-<version>.zip` | Each test and item as a [QTI package](item-bank.md#exporting-content), which another system imports: its latest version, each that an examination offers, and each that scored an answer |
+| `content/<test>-<version>.zip`, `content/<item>-<version>.zip` | Each test and item as a QTI package, which another system imports: its latest version, each that an examination offers, and each that scored an answer |
 | `content/<section>-<version>.xml`, `content/<stimulus>-<version>.xml` | The QTI document of each question set and passage |
 | `examinations.jsonl`, `<examination>/markers.json`, `<examination>/entries.jsonl`, `<examination>/incidents.jsonl` | Each examination with its settings, the [markers chosen](marking.md#who-marks-an-examination) for it, its candidates, and its incidents |
 | `<examination>/results.jsonl`, `<attempt>.json`, `<attempt>-<file>`, `<entry>.json` | Each entry's scores, rank, and score reports; [the result](results.md#the-result-of-an-attempt) of each completed attempt, and the files uploaded in it; and what happened to each entry. A draft has no results |

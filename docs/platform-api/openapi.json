@@ -1382,7 +1382,7 @@
           "candidates"
         ],
         "summary": "Import candidate records",
-        "description": "Creates a candidate record for each row of a file whose reference no record has, and gives the record of any other row the row's groups, creating each group not held. A row that names somebody else than the record of its reference is invalid, unless `replace_names` asks for the row's name. A row that is invalid leaves every record as it was. A repeat of the request finds each record as its row gives it, and changes nothing.",
+        "description": "Creates a candidate record for each row of a file whose reference no record has, and gives the record of any other row the row's groups, creating each group not held; a file without the column `groups` leaves each record in its groups. A row that names somebody else than the record of its reference is invalid, unless `replace_names` asks for the row's name. A row that is invalid leaves every record as it was. A repeat of the request finds each record as its row gives it, and changes nothing.",
         "operationId": "import_candidate_records",
         "parameters": [
           {
@@ -1405,7 +1405,7 @@
           }
         ],
         "requestBody": {
-          "description": "Comma-separated values (RFC 4180) in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together",
+          "description": "Comma-separated values (RFC 4180) in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups` or `reference,name`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together",
           "content": {
             "text/csv": {
               "schema": {
@@ -3004,7 +3004,7 @@
           "content"
         ],
         "summary": "Delete a content object",
-        "description": "Deletes a content object of the item bank and every version of it, permanently, unless an examination, a test version, or a delivery references one of its versions.",
+        "description": "Deletes a content object of the item bank and every version of it, permanently, unless an examination, a test version, or a delivery references one of its versions. The questions of a deleted test stay.",
         "operationId": "delete_content",
         "parameters": [
           {
@@ -3070,7 +3070,7 @@
             }
           },
           "409": {
-            "description": "An examination, a test version, or a delivery references a version of the content, which `referenced_by` states: `content_in_use`",
+            "description": "An examination, a test version, or a delivery references a version of the content, which `referenced_by` states: `content_in_use`. Where only previews hold it, `referenced_by` names nothing, the previews are ended, and the request succeeds when it is repeated some seconds later",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3513,7 +3513,7 @@
           "content"
         ],
         "summary": "List where a content object is used",
-        "description": "The content objects whose latest versions hold a version of the content object, oldest first, a page at a time: the tests, each with the number of examinations that offer a version of it, the sections kept as documents of their own, and, for a stimulus, the items that present it.",
+        "description": "The content objects whose latest versions hold a version of the content object, oldest first, a page at a time: the tests, each with the number of examinations that offer a version of it, the sections kept as documents of their own, and, for a stimulus, the items that present it. The test of a preview is not among them.",
         "operationId": "list_content_references",
         "parameters": [
           {
@@ -5352,7 +5352,7 @@
           {
             "name": "awaiting",
             "in": "query",
-            "description": "With `true`, only the examinations that await something of the staff\nthat the request's scopes read: an entry that waits; a response to\nmark, with `marks:write`; or, with `results:read`, the release of a\nclosed examination whose candidates read something of their results.\nWith `false`, only the others.",
+            "description": "With `true`, only the examinations that await something of the staff\nthat the request's scopes read: an entry that waits; a response to\nmark, with `marks:write`; or, with `results:read`, the release of a\nclosed examination whose candidates read something of their results,\nor cohort scores whose last computation was refused. With `false`,\nonly the others.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -6091,7 +6091,7 @@
           "examinations"
         ],
         "summary": "Change an examination",
-        "description": "Changes an examination: a draft, anything a request that creates one gives; a published one, its title, its window, its rooms, the context of its attempts, its offered supports, its Browser Exam Keys, whether its results are issued as score reports, and its score board to off, and, until an attempt of it starts, the schedule of its test parts; and a closed one, its title, whether its results are issued as score reports, and its score board to off. Until its first release, what its candidates read, its rank, and its cohort scores change in any state. A change of a published examination's `ends_at`, `part_schedule`, or `browser_exam_keys` changes its delivery's in the kernel. In an examination with rooms, an invigilator or a coordinator who is not an administrator changes it only with an assignment to the whole of it.",
+        "description": "Changes an examination: a draft, anything a request that creates one gives, and its Browser Exam Keys; and a published one, its window, its rooms, the context of its attempts, its offered supports, its Browser Exam Keys, and, until an attempt of it starts, the schedule of its test parts. In any state its title changes, whether its results are issued as score reports, whether its candidates read the comments of their markers, and its score board to off, and, until its first release, what its candidates read, its rank, and its cohort scores. A change of a published examination's `ends_at`, `part_schedule`, or `browser_exam_keys` changes its delivery's in the kernel. In an examination with rooms, an invigilator or a coordinator who is not an administrator changes it only with an assignment to the whole of it.",
         "operationId": "update_examination",
         "parameters": [
           {
@@ -8923,7 +8923,7 @@
           "examinations"
         ],
         "summary": "Move an entry to another examination",
-        "description": "Moves an entry of a published examination to another examination of the organisation, as a candidate who could not finish to a make-up examination, with the reason: in one step it withdraws the entry, as a withdrawal does, and adds to the other an entry of the same candidate record that has made no attempt, with an access code once that examination is published, which the answer discloses once, and in the room the request names, if any, as adding an entry does. The entry added states the additional time, the values of context variables, and the scores from elsewhere of the one withdrawn, but for those that the test there does not take, which the answer names. The request names the attempt of the entry as it was read, and is refused where the candidate has begun or ended one since. An attempt open at the move is completed with the responses saved so far, once the kernel answers, which is no termination: the record of the entry and the report of the examination hold the move. A moved entry is not reinstated.",
+        "description": "Moves an entry of a published examination to another examination of the organisation, as a candidate who could not finish to a make-up examination, with the reason: in one step it withdraws the entry, as a withdrawal does, and adds to the other an entry of the same candidate record that has made no attempt, with an access code once that examination is published, which the answer discloses once, and in the room the request names, if any, as adding an entry does. The entry added states the additional time, the values of context variables, and the scores from elsewhere of the one withdrawn, but for those that the test there does not take, which the answer names. The request names the attempt of the entry as it was read, and is refused where the candidate has begun or ended one since. An attempt open at the move is completed with the responses saved so far, once the kernel answers, which is no termination: the record of the entry and the report of the examination hold the move. A moved entry is neither reinstated nor moved again before the entry added is withdrawn or deleted.",
         "operationId": "move_entry",
         "parameters": [
           {
@@ -10843,7 +10843,7 @@
           "examinations"
         ],
         "summary": "Withdraw an entry",
-        "description": "Withdraws an entry that neither waits nor has an open attempt, one admitted whose candidate has not started included: of a published examination at a request with `entries:write`, and of a closed one, whether its result is released or not, at one with `results:release`, which gives the reason. From then on its access code is refused, its entry token too, it leaves the rank and the score board, and its score report is withdrawn within 60 seconds, until the entry is reinstated. Cohort scores written before stay until they are computed again. Its results stay and say that it is withdrawn, and by whom, when, and why. A withdrawn entry is answered as it is. A request may send no body.",
+        "description": "Withdraws an entry that neither waits nor has an open attempt, one admitted whose candidate has not started included: of a published examination at a request with `entries:write`, and of a closed one, whether its result is released or not, at one with `results:release`, which gives the reason. From then on its access code is refused, its entry token too, it leaves the rank and the score board, and its score report is withdrawn within 60 seconds, until the entry is reinstated. A review its candidate has open goes on until its candidate session token ends, and cohort scores written before stay until they are computed again. Its results stay and say that it is withdrawn, and by whom, when, and why. A withdrawn entry is answered as it is. A request may send no body.",
         "operationId": "withdraw_entry",
         "parameters": [
           {
@@ -15055,7 +15055,7 @@
           "invigilation"
         ],
         "summary": "Disclose the quit password of Safe Exam Browser",
-        "description": "The password that quits Safe Exam Browser before the end of an examination taken in it, and unlocks it where it has locked itself, for the invigilator to type on a candidate's computer. It is the examination's own, from the draft on. Each disclosure is recorded in the audit trail. In an examination with rooms, an invigilator or a coordinator who is not an administrator reads it only with an assignment that covers one of its entries.",
+        "description": "The password that quits Safe Exam Browser before the end of an examination taken in it, and unlocks it where it has locked itself, for the invigilator to type on a candidate's computer. It is the examination's own, and stays from the draft on, since another would give the configuration other keys. Each disclosure is recorded in the audit trail. In an examination with rooms, an invigilator or a coordinator who is not an administrator reads it only with an assignment that covers one of its entries.",
         "operationId": "disclose_quit_password",
         "parameters": [
           {
@@ -18383,7 +18383,7 @@
           "content"
         ],
         "summary": "Import a content package",
-        "description": "Imports a QTI 3 content package into the organisation's tenant in the kernel, and returns each content object the import created or gave a new version.",
+        "description": "Imports a QTI 3 content package into the organisation's tenant in the kernel, and returns each content object of the package. One that the package holds as its latest version is gains no version.",
         "operationId": "import_package",
         "parameters": [
           {
@@ -18414,7 +18414,7 @@
         },
         "responses": {
           "201": {
-            "description": "The content objects the import stored",
+            "description": "The content objects of the package",
             "content": {
               "application/json": {
                 "schema": {
@@ -19969,7 +19969,7 @@
           }
         ],
         "requestBody": {
-          "description": "A JPEG or PNG picture of at most 10 MiB and 10,000 pixels on a side, an MP3, M4A, or WAV sound of at most 50 MiB, an MP4 video of at most 95 MiB, or WebVTT captions of at most 1 MiB",
+          "description": "A JPEG or PNG picture of at most 10 MiB and 10,000 pixels on a side, an MP3, M4A, or WAV sound of at most 50 MiB, an MP4 video of at most 95 MiB, or WebVTT captions of at most 1 MiB. A PNG and a progressive JPEG, which are held whole while they are copied, take at most 96 MiB then: 25 million pixels of a PNG with transparency",
           "content": {
             "application/octet-stream": {
               "schema": {
@@ -20190,7 +20190,7 @@
             }
           },
           "404": {
-            "description": "The organisation has no such root, or no file at the path: `not_found`",
+            "description": "The organisation has no such root, or no file at the path but a document, such as that of a question: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25345,7 +25345,7 @@
           "content"
         ],
         "summary": "Make a test from a template",
-        "description": "Creates a test of the item bank that has the test parts, the times, the rules, and the scoring of a template, and in each of its sections the questions and the question sets named, in order, each in the version named or its latest at that moment. The questions of a section give together the points it asks for, or each those of its place where the section has places.",
+        "description": "Creates a test of the item bank that has the test parts, the times, the rules, and the scoring of a template, and in each of its sections the questions and the question sets named, in order, each in the version named or its latest at that moment. The questions of a section give together the points it asks for, or each those of its place where the section has places. Each declares the most points it gives, and gives for one answer what the section's `answer_points` say, where it shows that; a question set presents all of its items.",
         "operationId": "make_test_from_template",
         "parameters": [
           {
@@ -25687,7 +25687,7 @@
           "content"
         ],
         "summary": "Assemble a test",
-        "description": "Creates a test of the item bank from test parts of sections of its items, in order, stored in the kernel as a QTI 3.0.1 test, whose first version refers to the version of each item and each question set the request names or, where it names none, to the latest at that moment. The test declares `SCORE`, and an outcome named by each test part and section, as the sum of the `SCORE`s of the items presented in it; `score_scale` may make `SCORE` a score out of 100.",
+        "description": "Creates a test of the item bank from test parts of sections of its items, in order, stored in the kernel as a QTI 3.0.1 test, whose first version refers to the version of each item and each question set the request names or, where it names none, to the latest at that moment. The test declares `SCORE`, and an outcome named by each test part and section, as the sum of the `SCORE`s of the items presented in it; `score_scale` may make `SCORE` a score out of 100. What an assembly has no member for, such as a table that turns points into another score, the time of one question, or a test part that the candidate chooses, a template or an imported package brings.",
         "operationId": "assemble_test",
         "parameters": [
           {
@@ -26375,7 +26375,7 @@
           "content"
         ],
         "summary": "List the questions of a test that can be exchanged",
-        "description": "The questions that the latest version of an imported test, or of one made from a template, holds in each of its places, by test part and section, with their points, in the version the test holds: what an exchange of questions names.",
+        "description": "The questions that the latest version of an imported test, or of one made from a template, holds in each of its places, by test part and section, with their points, in the version the test holds: what an exchange of questions names. A page of instructions is no question, and is left out.",
         "operationId": "list_test_questions",
         "parameters": [
           {
@@ -26854,7 +26854,7 @@
         "oneOf": [
           {
             "type": "object",
-            "description": "A number, which counts by its value: `3.5`, `3.50`, and `3,5` are the\nsame. Where every accepted number is whole, a whole number is typed.",
+            "description": "A number, which counts by its value: `3.5`, `3.50`, and `3,5` are the\nsame, as are `1384.5` and `1.384,5`. Where every accepted number is\nwhole, a whole number is typed.",
             "required": [
               "accepted",
               "answer"
@@ -26865,7 +26865,7 @@
                 "items": {
                   "$ref": "#/components/schemas/AcceptedNumber"
                 },
-                "description": "A number, which counts by its value: `3.5`, `3.50`, and `3,5` are the\nsame. Where every accepted number is whole, a whole number is typed."
+                "description": "A number, which counts by its value: `3.5`, `3.50`, and `3,5` are the\nsame, as are `1384.5` and `1.384,5`. Where every accepted number is\nwhole, a whole number is typed."
               },
               "answer": {
                 "type": "string",
@@ -26877,7 +26877,7 @@
           },
           {
             "type": "object",
-            "description": "A text, in any case, and with its apostrophes, quotation marks, dashes,\nand dots as a keyboard types them or as a word processor writes them.",
+            "description": "A text, in any case, and with its apostrophes, quotation marks, dashes,\nand dots as a keyboard types them or as a word processor writes them.\nIt is kept without characters that show nothing, with one space between\nits words and none around them.",
             "required": [
               "accepted",
               "answer"
@@ -26888,7 +26888,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "A text, in any case, and with its apostrophes, quotation marks, dashes,\nand dots as a keyboard types them or as a word processor writes them."
+                "description": "A text, in any case, and with its apostrophes, quotation marks, dashes,\nand dots as a keyboard types them or as a word processor writes them.\nIt is kept without characters that show nothing, with one space between\nits words and none around them."
               },
               "answer": {
                 "type": "string",
@@ -27179,12 +27179,12 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "What names the option in a response, unique within the question: a\nletter or `_`, then letters, digits, `.`, `-`, and `_`. An option that\nstays in a later version keeps it, so that a response given to an\nearlier one counts for the option its candidate chose.",
+            "description": "What names the option in a response, unique within the question: a\nletter or `_`, then letters, digits, `.`, `-`, and `_`. An option that\nstays in a later version keeps it, so that a response given to an\nearlier one counts for the option its candidate chose. It reaches the\ncandidate's browser, as the order of the options does, and the `uses`\nor the `takes` of one: none of them should tell what is right.",
             "example": "B"
           },
           "text": {
             "$ref": "#/components/schemas/Line",
-            "description": "Its text: one line, in the markup of QTI's HTML subset."
+            "description": "Its text: one line, in the markup of QTI's HTML subset, which reads\notherwise than that of each other option."
           }
         }
       },
@@ -27960,7 +27960,7 @@
           "entries_unreleased": {
             "type": "integer",
             "format": "int64",
-            "description": "The entries whose attempts are completed and whose results are not\nreleased, for a request with `results:read`.",
+            "description": "The entries whose attempts are completed and whose results are not\nreleased, without those whose every result is cancelled, for a request\nwith `results:read`.",
             "minimum": 0
           },
           "entries_waiting": {
@@ -28754,7 +28754,7 @@
           },
           "variable": {
             "type": "string",
-            "description": "The context variable, a list of identifiers, whose value names the\nparts chosen, such as `CHOSEN_PARTS`."
+            "description": "The context variable, a list of identifiers, whose value names the\nparts chosen, such as `CHOSEN_PARTS`. A candidate for whom it holds\nnone is presented the part, unless its condition also asks whether\nthere are any, since a condition that is NULL keeps nobody from a part."
           }
         }
       },
@@ -29421,10 +29421,6 @@
             "$ref": "#/components/schemas/Admission",
             "description": "Who admits its entries: `invigilator`, by an admission of each\nwaiting entry, or `automatic`, as its access code is accepted;\n`invigilator` when omitted."
           },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer; `false` when omitted."
-          },
           "attempt_limit": {
             "type": "integer",
             "format": "int32",
@@ -29461,7 +29457,7 @@
           },
           "context_values": {
             "type": "object",
-            "description": "The value of each context variable its attempts start with, by the\nvariable's identifier, in the JSON binding of QTI values, at most\n65,536 bytes and 1,000 values in all, each a value its test takes.",
+            "description": "The value of each context variable its attempts start with, by the\nvariable's identifier, in the JSON binding of QTI values, at most\n65,536 bytes and 1,000 values in all, each a value its test takes: of\na variable that chooses test parts, the identifiers of those alone.",
             "additionalProperties": {
               "$ref": "#/components/schemas/QtiValue"
             },
@@ -29471,11 +29467,11 @@
           },
           "device_check": {
             "$ref": "#/components/schemas/DeviceCheck",
-            "description": "What its candidates check before Start: `none`, when omitted,\n`sound`, that they hear a sample sound, or `sound_and_microphone`,\nthat they also hear a recording of their voice played back."
+            "description": "What its candidates check before Start: `none`, when omitted,\n`sound`, that they hear a sample sound, or `sound_and_microphone`,\nthat they also hear a recording of their voice played back. The list\nof the tests gives the one that fits each."
           },
           "end_waits_for_answers": {
             "type": "boolean",
-            "description": "Whether a candidate's end waits until every question they can still\nanswer is answered; `false` when omitted."
+            "description": "Whether a candidate's end waits until every question they can still\nanswer is answered; `false` when omitted. In a test without a time\nlimit, nothing but `ends_at` then ends the attempt of whoever leaves\none open."
           },
           "ends_at": {
             "type": "string",
@@ -29694,7 +29690,7 @@
           "entries": {
             "type": "integer",
             "format": "int64",
-            "description": "How many entries.",
+            "description": "How many entries, among them, where the examination states no\n`break_minutes`, each whose candidate is granted breaks.",
             "minimum": 0
           },
           "finishes_at": {
@@ -30381,7 +30377,6 @@
           "admitted_by",
           "device_check",
           "end_waits_for_answers",
-          "answers_final_when_chosen",
           "rooms",
           "without_room",
           "time_warning_minutes",
@@ -30400,10 +30395,6 @@
           "admitted_by": {
             "$ref": "#/components/schemas/Admission",
             "description": "Who admits its entries: an invigilator, or the acceptance of their\naccess code."
-          },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer, which they confirm before it is given."
           },
           "attempt_limit": {
             "type": "integer",
@@ -30451,7 +30442,7 @@
           },
           "config_key": {
             "type": "string",
-            "description": "The Config Key of its configuration of Safe Exam Browser, which its\npublication writes; absent before."
+            "description": "The Config Key of its configuration of Safe Exam Browser, which its\npublication writes; absent before. Whoever reads the configuration\ncomputes it, while a Browser Exam Key rests on the browser's own code\ntoo."
           },
           "context_values": {
             "type": "object",
@@ -30685,7 +30676,7 @@
               },
               "paper_points": {
                 "$ref": "#/components/schemas/PaperPoints",
-                "description": "Of a draft, what the papers of its candidates are worth, where its test\nis scored in points and gives them items worth different points."
+                "description": "Of a draft, what the papers of its candidates are worth, where its test\nis scored in points and gives them items worth different points; absent\nwhere an item declares no maximum of its score."
               },
               "score_reports_issued": {
                 "type": "integer",
@@ -31278,7 +31269,9 @@
             "items": {
               "$ref": "#/components/schemas/Translation"
             },
-            "description": "What they say in other languages, one text for each, for\n`keyword-translation`."
+            "description": "What they say in other languages, one text for each, for\n`keyword-translation`.",
+            "maxItems": 20,
+            "minItems": 1
           }
         }
       },
@@ -31313,7 +31306,7 @@
       },
       "HowMany": {
         "type": "object",
-        "description": "How many a candidate chooses.",
+        "description": "How many a candidate chooses: bounds within which the number of right ones\nlies.",
         "properties": {
           "greatest": {
             "type": "integer",
@@ -31377,14 +31370,15 @@
       },
       "ImportedContent": {
         "type": "object",
-        "description": "A content object an import created or gave a new version.",
+        "description": "A content object of an imported package.",
         "required": [
           "id",
           "kind",
           "qti_identifier",
           "title",
           "version",
-          "companion_materials"
+          "companion_materials",
+          "unchanged"
         ],
         "properties": {
           "companion_materials": {
@@ -31408,11 +31402,21 @@
           },
           "qti_identifier": {
             "type": "string",
-            "description": "The QTI identifier of the version the import stored."
+            "description": "The QTI identifier of the version the import stored, or found."
+          },
+          "restored_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the earlier version whose document that version has, where\nthe import put it in place of a later one; absent for any other.",
+            "minimum": 0
           },
           "title": {
             "type": "string",
             "description": "The title of that version."
+          },
+          "unchanged": {
+            "type": "boolean",
+            "description": "Whether the package holds it as its latest version is, so that the\nimport stored no version of it."
           },
           "version": {
             "type": "integer",
@@ -31424,7 +31428,7 @@
       },
       "ImportedPackage": {
         "type": "object",
-        "description": "What an import stored.",
+        "description": "What an imported package holds.",
         "required": [
           "content"
         ],
@@ -31434,7 +31438,7 @@
             "items": {
               "$ref": "#/components/schemas/ImportedContent"
             },
-            "description": "Each content object the import created or gave a new version: its\ntests, sections, items, and stimuli, each kind in order of path."
+            "description": "Each content object of the package: its tests, sections, items, and\nstimuli, each kind in order of path."
           }
         }
       },
@@ -31562,10 +31566,7 @@
         ],
         "properties": {
           "expires_at": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "format": "date-time",
             "description": "When it expires, a time to come; it does not when omitted."
           },
@@ -31911,7 +31912,7 @@
       },
       "Line": {
         "type": "string",
-        "description": "One line of text, such as an option's, as markup.",
+        "description": "One line of text, such as an option's, as markup without a line break or\na block, such as a table: words, a formula, or a picture that its `alt`\ndescribes.",
         "example": "Mars"
       },
       "LinkKind": {
@@ -34099,7 +34100,7 @@
         "allOf": [
           {
             "$ref": "#/components/schemas/Asked",
-            "description": "What it asks, and its points; it states none where the question does,\nwhich a candidate then gets only where every part is right."
+            "description": "What it asks, and its points. Where the question states points, which\na candidate then gets only where every part is right, a part states\nnone, nor `wrong_costs`, nor a `points_for` other than `all`."
           },
           {
             "$ref": "#/components/schemas/Answers",
@@ -34580,7 +34581,7 @@
           "expires_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the preview is removed, unless it is ended before."
+            "description": "When the preview is removed, unless it is ended before: 23 hours after\nit began."
           },
           "id": {
             "$ref": "#/components/schemas/PreviewId",
@@ -35238,7 +35239,7 @@
       },
       "QuestionText": {
         "type": "string",
-        "description": "The text of a question, as the markup of its blocks. The last of them\nmay be words in no paragraph.",
+        "description": "A text, as the markup of its blocks, such as `<p>`, in the HTML that QTI\ntakes; the last of them may be words in no paragraph. An `<img>` states\nits `alt`, empty where it only decorates. An `<audio>` or a `<video>`\nstands between the blocks and holds nothing, with its file as its `src`:\nin the text that asks and in that of a passage, and a video in an\nexplanation too.",
         "example": "<p>Which planet is known as the red planet?</p>"
       },
       "QuestionsOfPart": {
@@ -35450,10 +35451,7 @@
         ],
         "properties": {
           "comment": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "description": "What the marker notes, of 1 to 2,000 characters, none a control\ncharacter but tabs and line breaks. Its candidate may read it with\ntheir result where the response was taken with `comment_shown` true.",
             "maxLength": 2000,
             "minLength": 1
@@ -37377,7 +37375,7 @@
       },
       "Sound": {
         "type": "object",
-        "description": "A sound of a text, and what stands for it: a transcript, or that the\nquestion tests listening.",
+        "description": "A sound of a text, and what stands for it: a transcript, or that the\nquestion tests listening. A request has to state one of them; only an\nimported document may lack both.",
         "required": [
           "file"
         ],
@@ -37615,10 +37613,7 @@
         "description": "A request to start the attempt.",
         "properties": {
           "start_code": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": "string",
             "description": "The start code the invigilator announces, in an examination that\nasks for one, read as an access code is.",
             "maxLength": 100,
             "minLength": 1
@@ -38708,7 +38703,7 @@
               "object",
               "null"
             ],
-            "description": "A merge patch of the values of context variables the entry's attempts start with in the place of the examination's, by the variable's identifier: a value sets its variable's, and `null` removes it, or, in place of the object, every one; at most 4,096 bytes of JSON and 100 values in all.",
+            "description": "A merge patch of the values of context variables the entry's attempts start with in the place of the examination's, by the variable's identifier: a value sets its variable's, and `null` removes it, or, in place of the object, every one; at most 4,096 bytes of JSON and 100 values in all. They go to the kernel, which learns no candidate's name, so none of them holds one.",
             "additionalProperties": {
               "oneOf": [
                 {
@@ -38742,10 +38737,6 @@
             "$ref": "#/components/schemas/Admission",
             "description": "Who admits its entries, of a draft."
           },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer, of a draft."
-          },
           "attempt_limit": {
             "type": "integer",
             "format": "int32",
@@ -38768,7 +38759,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The Browser Exam Keys of the versions of Safe Exam Browser its\ncandidates run, from 1 to 20, in the place of those it listed, until\nthe close, which its delivery takes at once. Those of a draft count as\ncomputed from its configuration downloaded last.",
+            "description": "The Browser Exam Keys of the versions of Safe Exam Browser its\ncandidates run, from 1 to 20, each 64 hexadecimal digits, in the place\nof those it listed, until the close, which its delivery takes at once.\nThose of a draft count as computed from its configuration downloaded\nlast, which another test or device check may change.",
             "maxItems": 20
           },
           "candidates_may_cancel": {
@@ -39219,7 +39210,7 @@
       },
       "Video": {
         "type": "object",
-        "description": "A video of a text, and what stands for what is said in it: captions, or\nthat nothing is.",
+        "description": "A video of a text, and what stands for what is said in it: captions, or\nthat nothing is. A request has to state one of them; only an imported\ndocument may lack both.",
         "required": [
           "file"
         ],
