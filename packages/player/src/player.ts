@@ -1693,8 +1693,6 @@ export class ProvatiaPlayer extends LitElement {
                   .portableCustomInteractions=${item?.portable_custom_interactions ?? []}
                   .status=${item?.item_state ?? "interacting"}
                   .secondsLeft=${this.#secondsLeft}
-                  .finalOnceChosen=${item?.answer_final_once_chosen ?? false}
-                  .answered=${item !== undefined && answered.includes(item.item)}
                   .registry=${this.registry}
                   .locale=${locale}
                   .responses=${snapshot?.responses ?? {}}

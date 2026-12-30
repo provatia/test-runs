@@ -40,10 +40,6 @@ The player SHALL make every standard interaction and every control of its own op
 - **WHEN** a screen reader user moves to the control that undoes a pair of an associate or a graphic associate interaction
 - **THEN** the control is announced with both choices of the pair, joined by a word of the player's language, so that two choices of several words stay apart
 
-#### Scenario: Question after an answer confirmed by the keyboard
-- **WHEN** a candidate confirms a final answer by the keyboard, goes on to the next question, and presses Tab on the control before it
-- **THEN** the focus is on the first option of the next question
-
 #### Scenario: Question after a highlight taken off by the keyboard
 - **WHEN** a candidate takes off the highlight of "two moons" by the keyboard, and then presses Tab on the control before the question
 - **THEN** the focus is on the first control of the question, as the highlight of "Mars" before those words
@@ -73,10 +69,6 @@ In content in English or Indonesian, the name of a control, a message, and read-
 #### Scenario: Letter of another alphabet put on a picture
 - **WHEN** a screen reader user has placed the choices v and 𝐯 of a graphic gap match interaction, in English, on two hotspots, and takes the second out
 - **THEN** the hotspots, which show "v" and "𝐯", are announced with "v" and "bold v", and the message says that "bold v" is taken out
-
-#### Scenario: Final answer that differs by the alphabet of a letter
-- **WHEN** a candidate chooses 𝐯 beside v, in English, in an item whose first option chosen is its final answer
-- **THEN** the control that confirms it is named "Confirm “bold v” as your final answer"
 
 #### Scenario: Letter of another alphabet read aloud
 - **WHEN** a candidate has the text "the speed 𝐯, of length v" read aloud, in English and in Indonesian
@@ -505,7 +497,7 @@ When answer masking is active, the player SHALL hide each choice of a choice int
 - **THEN** the portable custom interaction is shown unmasked
 
 ### Requirement: Read-aloud
-Read-aloud is active while `spoken` is active with the `reading-type` `computer-read-aloud`; the player SHALL then read content aloud through the browser's speech synthesis, at the PNP document's `speech-rate` relative to its default of 180, and its `pitch` and `volume` relative to their defaults of 0.5. With the `reading-type` `screen-reader`, the default of the PNP XSD, the player SHALL synthesise no speech and offer no read-aloud control, leaving speech to the candidate's screen reader.
+Read-aloud is active while `spoken` is active with the `reading-type` `computer-read-aloud`; the player SHALL then read content aloud through the browser's speech synthesis, at the PNP document's `speech-rate` relative to its default of 180, its `pitch` relative to that of 0.5, and its `volume`. With the `reading-type` `screen-reader`, the default of the PNP XSD, the player SHALL synthesise no speech and offer no read-aloud control, which leaves speech to the screen reader.
 
 #### Scenario: Rate and volume
 - **WHEN** the PNP document sets the `reading-type` `computer-read-aloud`, `speech-rate` 270, and `volume` 0.8, and the candidate has a prompt read aloud

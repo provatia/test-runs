@@ -226,6 +226,7 @@ async fn an_outcome_scored_by_a_person_is_described_as_scored_externally() {
 
 /// kernel/content-repository#Client reads a test's context variables
 /// kernel/content-repository#Client reads the items a test version pins
+/// kernel/content-repository#Client reads which items of a test need a score from outside
 #[tokio::test]
 async fn a_test_versions_description_lists_the_items_it_pins_and_their_interactions() {
     let tenant = Tenant::new(&["content:read", "content:write"]).await;
@@ -252,11 +253,18 @@ async fn a_test_versions_description_lists_the_items_it_pins_and_their_interacti
             r#"  <qti-context-declaration identifier="COHORT" cardinality="single" base-type="string"/>
   <qti-test-part"#,
         );
-    let subjects = text_entry_item("q2").replace(
-        "  <qti-response-declaration",
-        r#"  <qti-context-declaration identifier="SUBJECTS" cardinality="multiple" base-type="identifier"/>
+    let subjects = text_entry_item("q2")
+        .replace(
+            "  <qti-response-declaration",
+            r#"  <qti-context-declaration identifier="SUBJECTS" cardinality="multiple" base-type="identifier"/>
   <qti-response-declaration"#,
-    );
+        )
+        .replace(
+            "  <qti-item-body>",
+            r#"  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="5" external-scored="human"/>
+  <qti-outcome-declaration identifier="MOONS" cardinality="single" base-type="integer"/>
+  <qti-item-body>"#,
+        );
     let documents = [
         ("items/q1.xml", item("q1", "Red planet", None)),
         ("items/q2.xml", subjects),
@@ -312,7 +320,14 @@ async fn a_test_versions_description_lists_the_items_it_pins_and_their_interacti
         description["items"],
         json!([
             { "qti_identifier": "q1", "title": "Red planet" },
-            { "qti_identifier": "q2", "title": "Moons" },
+            {
+                "qti_identifier": "q2",
+                "title": "Moons",
+                "externally_scored": [{
+                    "identifier": "SCORE", "cardinality": "single", "base_type": "float",
+                    "maximum": 5.0, "external_scored": "human"
+                }]
+            },
         ])
     );
     let description = description_of(client, &created[2]).await;

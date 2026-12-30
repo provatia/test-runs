@@ -7,6 +7,7 @@ import { expect, type Page } from "@playwright/test";
 import type {
   ContentDescription,
   ExaminationInFull,
+  ImportedContent,
   ImportedPackage,
   ObservationCounts,
   ResultOfOneAttempt,
@@ -173,25 +174,37 @@ function describedWith(described: Partial<ContentDescription>): Answers {
   };
 }
 
-/** What the import of a test and its three questions stored, two faulty. */
-const IMPORTED_PACKAGE: ImportedPackage = {
-  content: (
-    [
-      ["tst_ipa", "test", "Ulangan IPA", {}],
-      ["itm_1", "item", "Fotosintesis", { key_fault: "scores_nobody" }],
-      ["itm_2", "item", "Massa atom", { companion_materials: ["calculator"] }],
-      ["itm_3", "item", "Rantai makanan", {}],
-    ] as const
-  ).map(([id, kind, title, faults]) => ({
-    id,
-    kind,
-    title,
-    qti_identifier: id,
-    version: 1,
-    companion_materials: [],
-    ...faults,
-  })),
-};
+/** What an import answers of a test and its three questions, each so. */
+function importOf(
+  ...states: readonly Partial<ImportedContent>[]
+): ImportedPackage {
+  const content = [
+    ["tst_ipa", "test", "Ulangan IPA"],
+    ["itm_1", "item", "Fotosintesis"],
+    ["itm_2", "item", "Massa atom"],
+    ["itm_3", "item", "Rantai makanan"],
+  ] as const;
+  return {
+    content: content.map(([id, kind, title], index) => ({
+      id,
+      kind,
+      title,
+      qti_identifier: id,
+      version: 1,
+      companion_materials: [],
+      unchanged: false,
+      ...states[index],
+    })),
+  };
+}
+
+/** Chooses the package to import. */
+const chooseImport: Step = (page) =>
+  page.locator("input[type=file]").setInputFiles({
+    name: "mars.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from("package"),
+  });
 
 /** The refusal of a request that names the member at `pointer`. */
 function refusedAt(...pointers: readonly string[]): object {
@@ -1017,16 +1030,33 @@ export function screens(
       "package to import": { at: "/item-bank/import" },
       "package imported, two to check": {
         at: "/item-bank/import",
-        answers: { "POST /v1/packages": IMPORTED_PACKAGE },
+        answers: {
+          "POST /v1/packages": importOf(
+            {},
+            { key_fault: "scores_nobody" },
+            { companion_materials: ["calculator"] },
+          ),
+        },
         then: each(
-          (page) =>
-            page.locator("input[type=file]").setInputFiles({
-              name: "mars.zip",
-              mimeType: "application/zip",
-              buffer: Buffer.from("package"),
-            }),
+          chooseImport,
           press(strings.files.import),
           see(itemBank.toCheck(2)),
+        ),
+      },
+      "older package imported": {
+        at: "/item-bank/import",
+        answers: {
+          "POST /v1/packages": importOf(
+            { version: 3 },
+            { version: 3, restored_version: 1 },
+            { version: 2 },
+            { unchanged: true },
+          ),
+        },
+        then: each(
+          chooseImport,
+          press(strings.files.import),
+          see(itemBank.broughtBack(1)),
         ),
       },
     },

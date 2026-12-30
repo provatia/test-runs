@@ -109,6 +109,8 @@ export const ENGLISH = {
   tooManyRequests:
     "Too many requests come from this network. Try again in a minute.",
   fileChanged: "The file has changed since you chose it. Choose it again.",
+  /** What a form says while its operation takes long. */
+  underWay: "Still working.",
   /**
    * What a field says that keeps what was entered over what has been changed
    * since, to `now` where that can be said.

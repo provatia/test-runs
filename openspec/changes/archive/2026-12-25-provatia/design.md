@@ -182,7 +182,6 @@ One package then serves examinations that differ in them. QTI comes near each ru
 
 | Rule | In the QTI 3.0.1 information model | What that leaves open |
 |---|---|---|
-| An answer is final once chosen | `max-attempts`, in a part that submits each question by itself (2.2.1, 7.19.1) | The question closes with its answer, and its recording with it, which EPS-TOPIK plays twice (`programmes/eps-topik/format.json`) |
 | The end waits until every question is answered | `allow-skipping`, in such a part too (7.19.6) | The candidate can end the part while questions are neither submitted nor answered |
 | A test part opens and closes at a time of day | Time limits, which count how long a part takes (7.40) | When it begins |
 
@@ -317,6 +316,12 @@ A table is one of statements by its shape, in any language, and a sheet is read 
 QTI lets a key name an option that the question does not have, and an item ask for a calculator that the candidate interface does not show. The answer to an import names each such item.
 
 *Alternative: refuse the package.* Such a document is valid QTI, the package may come whole from elsewhere, and the rest of it is wanted.
+
+#### An import stores no version of what did not change
+
+A package holds a whole test, and is imported again for one corrected question. A version for each document would name every question corrected, and each examination would be offered them all. A document that is as the latest version is, with all it refers to, therefore gains none, and the import's root holds that version at its path. An older package still stores what differs, and the answer names what it put back.
+
+*Alternative: refuse a package that would bring an earlier document back.* Whoever wants the earlier question again could not import it.
 
 #### A question has one topic, held by the kernel
 

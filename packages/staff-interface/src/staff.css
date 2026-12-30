@@ -127,6 +127,11 @@ body,
   position: absolute;
 }
 
+/* The screen behind a dialog waits for whom the dialog asks. */
+:root:has(dialog:modal) .staff-fetching:not(dialog *) {
+  display: none;
+}
+
 /* It stands after the screen, and in view of who is further up on it. */
 .staff-fetching:not(:empty) {
   position: sticky;

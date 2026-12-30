@@ -58,7 +58,7 @@ macro_rules! bounded_setting_columns {
     () => {
         "title, test_id, test_version, opens_at, closes_at, ends_at, attempt_limit, markers,
          tolerance, resolution, candidates_read, admission, device_check, end_waits_for_answers,
-         answers_final_when_chosen, break_minutes, start_code_minutes, part_schedule,
+         break_minutes, start_code_minutes, part_schedule,
          time_warning_minutes, offered_supports, results_released, solutions_shown,
          candidates_may_cancel, cohort_scores, rank, score_board, score_reports,
          marker_comments_shown, safe_exam_browser, browser_exam_keys"

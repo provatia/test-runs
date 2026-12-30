@@ -9,8 +9,8 @@ use provatia_qti::{CappedList, Diagnostic, DocumentError, rewrite_file_reference
 use super::inclusion::{based, included_files};
 use crate::path::{Base, PackagePath};
 
-/// `text`, that of the test or the section document at `path`, each of whose
-/// item and section references names the path that `moved` gives for its
+/// `text`, that of the document at `path`, each of whose item, section, and
+/// stimulus references names the path that `moved` gives for its
 /// identifier and the path it names, where it gives one. The rest of the text
 /// is unchanged.
 ///
@@ -125,9 +125,14 @@ fn names_file(element: &mut Element, base: Option<&Base>) -> bool {
         })
 }
 
-/// Whether `element` refers to an item or a section of a test.
+/// Whether `element` refers to an item, a section, or a stimulus.
 fn is_reference(element: &Element) -> bool {
-    ["qti-assessment-item-ref", "qti-assessment-section-ref"].contains(&element.name.local.as_str())
+    [
+        "qti-assessment-item-ref",
+        "qti-assessment-section-ref",
+        "qti-assessment-stimulus-ref",
+    ]
+    .contains(&element.name.local.as_str())
 }
 
 /// Appends `reference`, in which [`Base::href_to`] encodes each `<` and `"`,
@@ -142,8 +147,8 @@ fn push_escaped(written: &mut String, reference: &str) {
     }
 }
 
-/// Appends to `renamed` the `href` of each item and section reference of
-/// `element`, whose parent's base is `base`, that `moved` gives another path,
+/// Appends to `renamed` the `href` of each item, section, and stimulus
+/// reference of `element`, whose parent's base is `base`, that `moved` gives another path,
 /// with the base it resolves against and that path, in document order.
 fn collect_moved<'e>(
     element: &'e Element,
@@ -197,7 +202,7 @@ mod tests {
     #[test]
     fn references_are_named_wherever_they_stand_and_the_rest_is_kept() {
         let text = "\u{FEFF}<?xml version=\"1.0\"?>\r\n<!-- href=\"b.xml\" é --><q:s xmlns:q=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\">\r\n\
-            é<q:qti-assessment-item-ref identifier='b.xml' href = 'b.xml'/><q:qti-assessment-section-ref\n href=\"&#98;.xml\"/>\
+            é<q:qti-assessment-stimulus-ref identifier='b.xml' href = 'b.xml'/><q:qti-assessment-section-ref\n href=\"&#98;.xml\"/>\
             <q:d xml:base=\"far/\"><q:qti-assessment-item-ref href=\"../b.xml\"/><q:qti-assessment-item-ref href=\"b.xml\"/>\
             <q:qti-assessment-item-ref identifier=\" I1 \" href=\"b.xml\"/></q:d>\
             <q:a href=\"b.xml\"/></q:s>";

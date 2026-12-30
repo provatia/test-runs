@@ -4,7 +4,7 @@ An organisation's item bank, which `specs/platform/item-bank` requires: the cont
 
 ## Importing a package
 
-`POST /v1/packages`, with `content:write`, takes a QTI 3 content package as `application/zip`, of at most 128 MiB, the kernel's bound, and imports it into the kernel with the organisation's API credential. A request repeated with its [`Idempotency-Key`](conventions.md#idempotency) imports nothing and is answered with what the first imported; one without a key imports the package again and adds versions. It answers with 201 and each content object the import created or gave a new version: its identifier, `kind`, QTI identifier, title, and version, and what of that version will not work, as the [kernel](../kernel-api/content.md#documents) states it: `key_fault`, where nobody can score on an item or its key holds an answer that no candidate can give, and `companion_materials`, the kinds of material it declares, which no candidate gets:
+`POST /v1/packages`, with `content:write`, takes a QTI 3 content package as `application/zip`, of at most 128 MiB, the kernel's bound, and imports it into the kernel with the organisation's API credential. A request repeated with its [`Idempotency-Key`](conventions.md#idempotency) imports nothing and is answered with what the first imported; one without a key imports the package again, which adds a version of what changed alone. It answers with 201 and each content object of the package: its identifier, `kind`, QTI identifier, title, and version, and what of that version will not work, as the [kernel](../kernel-api/content.md#documents) states it: `key_fault`, where nobody can score on an item or its key holds an answer that no candidate can give, and `companion_materials`, the kinds of material it declares, which no candidate gets. `unchanged` says that the tenant had it so already, and `restored_version` which earlier version an older package put in the place of a later one, whose change is then undone. The package that the [start page](README.md) imported is held already:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/packages" --header "Content-Type: application/zip" \
@@ -17,8 +17,9 @@ staff "$PROVATIA_PLATFORM_URL/v1/packages" --header "Content-Type: application/z
   "kind": "test",
   "qti_identifier": "examination-mars",
   "title": "Mars examination",
-  "version": 2,
-  "companion_materials": []
+  "version": 1,
+  "companion_materials": [],
+  "unchanged": true
 }
 ```
 
@@ -69,7 +70,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/content?kind=test&title=mars" | jq '.data[] | {
 ```
 
 ```json
-{ "kind": "test", "qti_identifier": "examination-mars", "title": "Mars examination", "version": 2 }
+{ "kind": "test", "qti_identifier": "examination-mars", "title": "Mars examination", "version": 1 }
 ```
 
 `GET /v1/content/{content}`, with `content:read`, returns one content object by its identifier, as the list shows it but without its kinds of question and its points:
@@ -79,7 +80,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/content/$test" | jq '{kind, title, version}'
 ```
 
 ```json
-{ "kind": "test", "title": "Mars examination", "version": 2 }
+{ "kind": "test", "title": "Mars examination", "version": 1 }
 ```
 
 The item bank is the content of the organisation's tenant, so it lists content another client of the tenant created through the kernel as well.
@@ -120,7 +121,7 @@ change "$PROVATIA_PLATFORM_URL/v1/content/$essay" --data '{"topic": "Planets"}' 
 ```
 
 ```json
-{ "title": "Red planet, essay", "version": 2, "topic": "Planets" }
+{ "title": "Red planet, essay", "version": 1, "topic": "Planets" }
 ```
 
 `GET /v1/topics`, with `content:read`, lists the topics that items have, a page at a time, in the order in which they were first written:
@@ -142,7 +143,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/references" | jq '.data[0] | {ki
 ```
 
 ```json
-{ "kind": "test", "title": "Mars examination", "version": 2, "referenced_versions": [2] }
+{ "kind": "test", "title": "Mars examination", "version": 1, "referenced_versions": [1] }
 ```
 
 A test that holds it through a question set names the set in `through`, with the versions that the set's own latest version holds: a later version of a question reaches such a test once the set holds it, and the test is changed after that.
@@ -621,7 +622,7 @@ jq '.parts[0].sections[0]' <<<"$placed"
     {
       "place": "MOONS",
       "item": "itm_01m9tjr8vb3kq0s5ghm1x4z7dn",
-      "version": 2,
+      "version": 1,
       "title": "Moons of Mars",
       "question_kinds": ["choice"],
       "answer_points": [{ "least": 0.0, "most": 1.0 }],
@@ -630,7 +631,7 @@ jq '.parts[0].sections[0]' <<<"$placed"
     {
       "place": "LARGER",
       "item": "itm_01m9tjr8vj6t2wd9rcf5y0e8ka",
-      "version": 2,
+      "version": 1,
       "title": "Larger moon",
       "question_kinds": ["choice"],
       "answer_points": [{ "least": 0.0, "most": 1.0 }],
@@ -649,7 +650,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/tests/$mars/question-exchanges" --json "$exchan
 ```
 
 ```json
-{ "version": 3, "unchecked_places": ["MOONS"] }
+{ "version": 2, "unchecked_places": ["MOONS"] }
 ```
 
 - A question gives the points of the one before it, for the whole and for [one answer](#what-an-answer-gives): another is refused with 422, and `errors` names its `item`. Where the question before declares no maximum, or one of the two has no `answer_points`, the place is exchanged without that comparison, and `unchecked_places` names it.
@@ -817,7 +818,6 @@ jq '.referenced_by' <<<"$refused"
   "examinations": 0,
   "test_versions": [
     { "test": "tst_01mabnsjd4e6sbdg07vs31w2ss", "title": "Mars examination", "version": 1 },
-    { "test": "tst_01mabnsjd4e6sbdg07vs31w2ss", "title": "Mars examination", "version": 2 },
     { "test": "tst_01mabnst39ebpv2pf9k5k0s5mv", "title": "Planets, assembled", "version": 1 },
     { "test": "tst_01mabnst39ebpv2pf9k5k0s5mv", "title": "Planets, assembled", "version": 2 }
   ],
@@ -825,5 +825,5 @@ jq '.referenced_by' <<<"$refused"
 }
 ```
 
-The Mars test's versions pin the item, so the item stays while the test does. A deletion takes the object it names and nothing else: the questions of a deleted test stay in the item bank, and can then be deleted themselves ([Deletion](../kernel-api/content.md#deletion)). A deletion is recorded as `content.delete`, with the event `content.deleted`; one the kernel does not answer is answered with 503 and `kernel_unavailable`, which leaves the content unless the kernel deleted it without the answer reaching the assessment platform; the queue then records the deletion within about 3 minutes. While a test's deletion is under way, an examination is neither created with the test nor given it, and the request is refused with 422 and `invalid_request`, naming `/test`.
+The Mars test pins the item, so the item stays while the test does. A deletion takes the object it names and nothing else: the questions of a deleted test stay in the item bank, and can then be deleted themselves ([Deletion](../kernel-api/content.md#deletion)). A deletion is recorded as `content.delete`, with the event `content.deleted`; one the kernel does not answer is answered with 503 and `kernel_unavailable`, which leaves the content unless the kernel deleted it without the answer reaching the assessment platform; the queue then records the deletion within about 3 minutes. While a test's deletion is under way, an examination is neither created with the test nor given it, and the request is refused with 422 and `invalid_request`, naming `/test`.
 

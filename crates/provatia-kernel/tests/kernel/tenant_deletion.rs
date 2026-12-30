@@ -34,9 +34,9 @@ const UPLOAD: &str = r#"<qti-upload-interaction response-identifier="RESPONSE">
 /// queued is never due.
 const FILLED: [&str; 20] = [
     "INSERT INTO deliveries (tenant_id, delivery_id, test_id, test_version, title, review_policy, state,
-                             end_waits_for_answers, answers_final_when_chosen, time_warning_minutes)
+                             end_waits_for_answers, time_warning_minutes)
      SELECT tenant_id, gen_random_uuid(), test_id, test_version, title, 'none', 'closed',
-            end_waits_for_answers, answers_final_when_chosen, time_warning_minutes
+            end_waits_for_answers, time_warning_minutes
      FROM (SELECT * FROM deliveries WHERE tenant_id = $1 LIMIT 1) one, generate_series(1, 25)",
     "INSERT INTO attempts (tenant_id, attempt_id, delivery_id, candidate, preview, state, position_change,
                            awaiting_stage, test_session, timers, breaks_granted, pinned_rescoring,

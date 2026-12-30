@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines what an examination states of how its attempts go, and gives to its delivery: when they end, the schedule of the test parts, when an answer is final, how often a question may be shown, the supports and breaks offered, and the context values they start with.
+Defines what an examination states of how its attempts go, and gives to its delivery: when they end, the schedule of the test parts, how often a question may be shown, the supports and breaks offered, and the context values they start with.
 
 ## Requirements
 
@@ -38,13 +38,6 @@ An examination MAY state as `part_schedule` the time each test part of its test 
 #### Scenario: Schedule of a part the test does not hold
 - **WHEN** an administrator schedules the part `physics`, which the examination's test does not hold
 - **THEN** the assessment platform refuses with 422, naming `/part_schedule/0/test_part`
-
-### Requirement: Answers final when chosen
-An examination SHALL state as `answers_final_when_chosen` whether the first option a candidate chooses in a question of one choice is their final answer, `false` unless the request states otherwise, which publication SHALL give to its delivery (`specs/kernel/deliveries` "Answers final when chosen").
-
-#### Scenario: Answer final in EPS-TOPIK
-- **WHEN** a candidate of an examination whose answers are final when chosen confirms the option B of question 3, and then chooses C
-- **THEN** question 3 keeps the answer B
 
 ### Requirement: Supports offered to every candidate
 An examination MAY state as `offered_supports` a PNP document of at most 8,192 bytes of UTF-8 that only offers supports as options, and SHALL refuse one that activates or prohibits a support or declares additional testing time, naming it. Each attempt SHALL start with the candidate record's PNP document, to which each support the examination's offers is added as an option, with its parameters, unless the candidate's names that support; a change SHALL apply to the attempts started after it.
