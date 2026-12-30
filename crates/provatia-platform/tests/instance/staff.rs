@@ -318,6 +318,17 @@ impl Instance {
             .await
     }
 
+    /// The answer to the change of rooms `body` of the examination at `path`
+    /// with the staff session `session`, made on it as it is read now.
+    pub(crate) async fn change_rooms(&self, path: &str, session: &str, body: &Value) -> Answer {
+        let change = format!("{path}/room-change");
+        let mut request = self.with_session(Method::POST, &change, session).json(body);
+        if let Some(tag) = self.tag_of(path, session).await {
+            request = request.header(IF_MATCH, tag);
+        }
+        request.send_checked().await
+    }
+
     /// The answer to the signature of the report of `examination`, or of its
     /// room `room`, with the staff session `session`, as a `GET` of it with
     /// the session reads it now.
