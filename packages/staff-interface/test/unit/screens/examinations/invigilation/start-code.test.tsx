@@ -103,6 +103,24 @@ test("a start code released too early says from when it can be", async () => {
     .toBe(WORDS.releaseRule);
 });
 
+/** platform/staff-interface/accessibility#Start code released with the keyboard */
+test("whoever releases the start code is at it next, to announce it", async () => {
+  let isReleased = false;
+  vi.spyOn(window, "fetch").mockImplementation((_, init) => {
+    isReleased ||= init?.method === "POST";
+    return Promise.resolve(
+      isReleased ? codeOf("K7M2XQ") : refused(409, "start_code_not_released"),
+    );
+  });
+  const { host } = showScreen(<Panel />);
+  const release = await shownButton(host, WORDS.release);
+  release.focus();
+  press(release);
+  await expect
+    .poll(() => document.activeElement?.textContent)
+    .toContain("K7M2XQ");
+});
+
 test("the release of the start code is offered once the API says that nobody has released it", async () => {
   let answer: (response: Response) => void = () => undefined;
   const fetching = vi.spyOn(window, "fetch").mockImplementation(

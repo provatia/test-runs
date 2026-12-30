@@ -151,7 +151,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await press(words.releaseSome);
       await reach(
         page,
-        main.getByRole("checkbox", { name: words.choose(second?.name ?? "") }),
+        main.getByRole("checkbox", { name: words.choose(first?.name ?? "") }),
       );
       await page.keyboard.press("Space");
       await press(words.release(1));
@@ -163,7 +163,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       // Then every final one, which leaves the third out.
       await press(words.release(1));
       await expect(page.getByRole("alertdialog")).toContainText(
-        words.releaseConsequences(1),
+        words.releaseConsequences(1, 0),
       );
       await expect(toastOf(page)).toBeEmpty();
       await confirm(words.release(1));
@@ -180,19 +180,19 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await press(strings.more);
       await press(words.export);
       expect((await downloaded).suggestedFilename()).toBe(
-        `${words.exportFile}.xlsx`,
+        `${words.exportFile} ${title}.xlsx`,
       );
       const archived = page.waitForEvent("download");
       await press(strings.more);
       await press(words.exportDocuments(3));
       expect((await archived).suggestedFilename()).toBe(
-        `${words.exportFile}.zip`,
+        `${words.exportFile} ${title}.zip`,
       );
       const printed = page.waitForEvent("download");
       await press(strings.more);
       await press(words.downloadReports);
       expect((await printed).suggestedFilename()).toBe(
-        `${words.reportsFile}.pdf`,
+        `${words.reportsFile} ${title}.pdf`,
       );
 
       await untilReported(id, 2);

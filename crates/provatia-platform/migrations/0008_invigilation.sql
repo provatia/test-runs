@@ -29,6 +29,8 @@ CREATE TABLE interventions (
     actor           text        NOT NULL CHECK (actor IN (
                                     'staff_member', 'platform_credential', 'assessment_platform')),
     actor_id        uuid        CHECK ((actor = 'assessment_platform') = (actor_id IS NULL)),
+    -- Why whoever asked for a termination did.
+    stated_reason   text,
     kernel_key      text        NOT NULL,
     asked_at        timestamptz NOT NULL,
     recorded_at     timestamptz,
@@ -39,7 +41,8 @@ CREATE TABLE interventions (
     CHECK (cause IS NULL OR kind = CASE cause WHEN 'move' THEN 'termination'
                                               WHEN 'examination_resumed' THEN 'resumption'
                                               ELSE 'suspension' END),
-    CHECK ((actor = 'assessment_platform') = (cause IS NOT NULL AND cause <> 'move'))
+    CHECK ((actor = 'assessment_platform') = (cause IS NOT NULL AND cause <> 'move')),
+    CHECK ((kind = 'termination' AND cause IS NULL) = (stated_reason IS NOT NULL))
 );
 
 CREATE INDEX interventions_of_entry ON interventions (organization_id, entry_id, asked_at);

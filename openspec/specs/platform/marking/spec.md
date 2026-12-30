@@ -56,7 +56,25 @@ Once an administrator leaves a marker out of the choice, a response reserved to 
 - **THEN** all three are chosen, and once "Dewi" is left out, naming "Dewi" again is refused with 422
 
 ### Requirement: Responses to mark
-A response to mark SHALL be one item of the result of one attempt of an examination, other than a preview attempt, that has an externally scored outcome awaiting its score. It SHALL exist from the completion of its attempt.
+A response to mark SHALL be one item of the result of one attempt of an examination, other than a preview attempt, that has an externally scored outcome awaiting its score. It SHALL exist from the completion of its attempt, and SHALL change its state only as shown:
+
+```mermaid
+stateDiagram-v2
+  state "awaiting first mark" as first
+  state "awaiting second mark" as second
+  state "awaiting adjudication" as adjudication
+  [*] --> first: the kernel completes the attempt, an outcome awaiting a score
+  first --> settling: marked, with one marker
+  first --> second: marked, with two
+  second --> settling: marked, and the two resolved
+  second --> adjudication: marked, and the two too far apart
+  adjudication --> settling: marked by a third, or one of the two marks changed, and they are resolved
+  settling --> settled: the kernel holds the scores
+  settling --> first: the kernel refuses the scores
+  settled --> settling: a mark changed, or a score corrected, or let go by a rescoring
+  settled --> adjudication: one of two marks changed, and they are too far apart
+  first --> settling: a rescoring allows again what was refused
+```
 
 #### Scenario: Essay in a completed attempt
 - **WHEN** 30 attempts of an examination whose test has one essay item and nineteen machine-scored items are completed

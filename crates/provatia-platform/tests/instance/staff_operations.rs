@@ -141,6 +141,9 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
             "/v1/examinations/{examination}/entries/{entry}/withdrawal"
             | "/v1/examinations/{examination}/entries/{entry}/reinstatement",
         ) => Some(json!({ "reason": "Taken ill" })),
+        ("POST", "/v1/examinations/{examination}/entries/{entry}/termination") => {
+            Some(json!({ "reason": "A second telephone" }))
+        }
         (
             "POST",
             "/v1/examinations/{examination}/entries/{entry}/incidents"

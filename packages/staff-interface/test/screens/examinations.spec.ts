@@ -197,7 +197,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       const downloaded = page.waitForEvent("download");
       await press(words.saveAccessCodes);
       expect((await downloaded).suggestedFilename()).toBe(
-        `${words.accessCodesFile}.xlsx`,
+        `${words.accessCodesFile} ${usual}.xlsx`,
       );
 
       await follow(usual);

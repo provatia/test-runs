@@ -235,7 +235,7 @@ export function ItemBank(): ReactNode {
           <ChosenItems
             choices={choices}
             onEnd={() => {
-              choices.clear();
+              choices.reset();
               setIsChoosing(false);
               focusHeading();
             }}

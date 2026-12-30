@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use crate::instance::{Answer, SendChecked};
 use crate::support::{
-    Published, invigilator_of, numbered_package, open_window, run_queue, sectioned, taken_attempt,
-    timed_package,
+    MISCONDUCT, Published, invigilator_of, numbered_package, open_window, run_queue, sectioned,
+    taken_attempt, timed_package,
 };
 
 /// The examination `published` with each of its entries admitted.
@@ -522,6 +522,7 @@ async fn time_is_granted_to_a_timed_section_and_to_no_unit_without_a_limit() {
 }
 
 /// platform/invigilation#Candidate removed from the room
+/// platform/invigilation#Candidate asks why their attempt was ended
 #[tokio::test]
 async fn a_terminated_attempt_is_completed_with_the_responses_it_held() {
     let published = Published::of_package(&numbered_package("twenty", 1..=20), 1).await;
@@ -544,6 +545,16 @@ async fn a_terminated_attempt_is_completed_with_the_responses_it_held() {
         .await;
     }
 
+    let of_entry = format!("/v1/examinations/{}/entries/{entry}", published.examination);
+    let without_reason = published
+        .instance
+        .post(
+            &format!("{of_entry}/termination"),
+            &published.session,
+            &json!({}),
+        )
+        .await;
+    assert_eq!(without_reason.status(), StatusCode::UNPROCESSABLE_ENTITY);
     let terminated = published.act(&format!("entries/{entry}/termination")).await;
 
     assert_eq!(terminated.status(), StatusCode::OK, "{}", terminated.text());
@@ -572,6 +583,20 @@ async fn a_terminated_attempt_is_completed_with_the_responses_it_held() {
     );
     let again = published.act(&format!("entries/{entry}/termination")).await;
     assert_eq!(again.conflict(), "no_open_attempt");
+    let report = format!("/v1/examinations/{}/report", published.examination);
+    for (path, kind) in [
+        (format!("{of_entry}/record"), "terminated"),
+        (report, "attempt.terminated"),
+    ] {
+        let told = published.instance.read(&path, &published.session).await;
+        let happenings = told["happenings"].as_array().expect("the happenings");
+        let reasons: Vec<&Value> = happenings
+            .iter()
+            .filter(|happening| happening["type"] == kind)
+            .map(|happening| &happening["stated_reason"])
+            .collect();
+        assert_eq!(reasons, [MISCONDUCT], "{told}");
+    }
 }
 
 /// Once the kernel stops, each attempt it was not asked for, or did not

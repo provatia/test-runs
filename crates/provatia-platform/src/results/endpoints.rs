@@ -24,7 +24,7 @@ use crate::api::change::authorized;
 use crate::api::filter_text;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::api::problem::{ApiError, Code, ReadingProblems};
 use crate::candidates::{self, CandidateQuery, CandidateRecord};
 use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryQuery, EntryState};
 use crate::examinations::{self, Examination, ExaminationQuery};
@@ -290,7 +290,7 @@ impl ResultsFilter {
     responses(
         (status = 200, description = "A page of results", body = Page<ResultsOfEntry>),
         (status = 409, description = "The examination is a draft: `examination_not_published`"),
-        KernelProblems,
+        ReadingProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
 )]
@@ -452,7 +452,7 @@ fn results_of_each(
     params(("record" = CandidateRecordId, Path, description = "The candidate record"), PageQuery),
     responses(
         (status = 200, description = "A page of results", body = Page<ResultsInExamination>),
-        KernelProblems,
+        ReadingProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
 )]

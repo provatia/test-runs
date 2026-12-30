@@ -2,7 +2,7 @@ import "../../../../../src/screens/examinations/examinations.css";
 
 import type { ResultsOfEntry, Scope } from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
@@ -19,6 +19,7 @@ import {
   heldAnswer,
   press,
   refused,
+  savedFiles,
   settle,
   shownButton,
   showScreen,
@@ -91,6 +92,7 @@ const CLOSED = {
 const RELEASED = {
   releasable: 0,
   releasable_entries: [],
+  releasable_with_incidents: [],
   not_final: 0,
   released: 1,
   results: 1,
@@ -351,6 +353,67 @@ test("a release of a result that is not final any more says that none was releas
   await expect
     .poll(() => host.querySelector("[role=alert]")?.textContent)
     .toBe(WORDS.notFinal);
+});
+
+/** platform/staff-interface/results#Candidate under investigation held back */
+test("a release of some begins with everyone, and says of whom something was written down", async () => {
+  const [attempt] = CORRECTED.attempts;
+  const entries = ["Ani", "Budi", "Citra"].map((name) => ({
+    ...CORRECTED,
+    entry: `ent_${name}`,
+    name,
+    attempts: [{ ...attempt, attempt: `att_${name}` }],
+  }));
+  const released: unknown[] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      released.push(body);
+      return { released: ["ent_Ani", "ent_Citra"] };
+    }
+    return path.endsWith("/results")
+      ? { data: entries }
+      : path.endsWith("/release")
+        ? {
+            ...RELEASED,
+            releasable: 3,
+            releasable_entries: entries.map(({ entry }) => entry),
+            releasable_with_incidents: ["ent_Budi"],
+            released: 0,
+            results: 3,
+          }
+        : CLOSED;
+  });
+  const { host } = showScreen(
+    <ExaminationResults
+      id="exm_1"
+      scopes={["results:read", "results:release"]}
+    />,
+  );
+  await expect.poll(() => host.textContent).toContain(WORDS.hasIncident);
+  const noted = [...host.querySelectorAll("li")].filter((row) =>
+    row.textContent.includes(WORDS.hasIncident),
+  );
+  expect(noted.map((row) => row.querySelector("a")?.textContent)).toEqual([
+    "Budi",
+  ]);
+  const asked = () => document.querySelector("[role=alertdialog]")?.textContent;
+  press(await shownButton(host, WORDS.release(3)));
+  await expect.poll(asked).toContain(WORDS.releaseConsequences(0, 1));
+  await userEvent.keyboard("{Escape}");
+
+  press(buttonOf(host, ENGLISH.more));
+  await page.getByRole("button", { name: WORDS.releaseSome }).click();
+  await page.getByRole("checkbox", { name: WORDS.choose("Budi") }).click();
+  press(await shownButton(host, WORDS.release(2)));
+  await expect.poll(asked).toContain(WORDS.releaseConsequences(1, 0));
+  settle();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: WORDS.release(2) })
+    .click();
+  await expect
+    .poll(() => released)
+    .toEqual([JSON.stringify({ entries: ["ent_Ani", "ent_Citra"] })]);
 });
 
 /** platform/staff-interface/results#Section cut short */
@@ -1277,8 +1340,37 @@ test("the download says that standardised scores compare within one examination,
   expect(await more("irt_2pl")).not.toContain(said);
 });
 
+/** platform/staff-interface/examinations#Results of two subjects */
+test("the results of each examination are saved under its title", async () => {
+  const saved = savedFiles();
+  const subjects = ["Mathematics XI, mid-term", "Physics XI, mid-term"];
+  for (const [index, title] of subjects.entries()) {
+    answerRequests((path) =>
+      path.includes("/results/export")
+        ? new Response("reference,name\n0041,Ani\n")
+        : path.endsWith("/results")
+          ? { data: [CORRECTED] }
+          : path.endsWith("/release")
+            ? RELEASED
+            : { ...CLOSED, title },
+    );
+    const { host } = showScreen(
+      <ExaminationResults
+        id={`exm_${String(index)}`}
+        scopes={["results:read"]}
+      />,
+    );
+    (await shownButton(host, ENGLISH.more)).click();
+    (await shownButton(host, WORDS.export)).click();
+    await expect.poll(() => saved).toHaveLength(index + 1);
+  }
+  expect(saved.map(({ name }) => name)).toEqual(
+    subjects.map((title) => `results ${title}.xlsx`),
+  );
+});
+
 /** platform/staff-interface/results#Reports of one room */
-test("the score reports of the room chosen are saved as one file", async () => {
+test("the score reports of the room chosen are saved as one file, named after the examination and the room", async () => {
   const words = EXAMINATIONS_IN_INDONESIAN.results;
   const asked: unknown[] = [];
   let examination: object = {
@@ -1297,12 +1389,7 @@ test("the score reports of the room chosen are saved as one file", async () => {
         ? RELEASED
         : examination;
   });
-  const saved: string[] = [];
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
-    this: HTMLAnchorElement,
-  ) {
-    saved.push(this.download);
-  });
+  const saved = savedFiles();
   const more = async () => {
     const { host } = showScreen(
       <LocaleContext value={{ language: "id", strings: INDONESIAN }}>
@@ -1318,7 +1405,9 @@ test("the score reports of the room chosen are saved as one file", async () => {
   await page.getByLabelText(words.reportsOf).selectOptions("Lab 2");
   (await shownButton(host, words.downloadReports)).click();
 
-  await expect.poll(() => saved).toEqual(["laporan skor Lab 2.pdf"]);
+  await expect
+    .poll(() => saved.map(({ name }) => name))
+    .toEqual([`laporan skor ${CLOSED.title} Lab 2.pdf`]);
   expect(asked).toEqual([
     { language: "id", time_zone: localTimeZone(), room: "Lab 2" },
   ]);

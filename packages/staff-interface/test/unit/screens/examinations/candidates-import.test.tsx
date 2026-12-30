@@ -170,6 +170,7 @@ test("the list saved is entered again with two scores changed, each shown from w
   await expect.poll(() => host.querySelectorAll("li").length).toBe(3);
   press(await shownButton(host, WORDS.list.download));
   await expect.poll(() => saved).toHaveLength(1);
+  expect(saved[0]?.name).toBe(`${WORDS.list.fileName} ${DRAFT.title}.xlsx`);
   expect(await cellsOf(saved[0])).toEqual([
     HEADINGS,
     ["P001", "Ani", "Sabtu pagi", "398", "Psikotes"],
@@ -310,6 +311,7 @@ test("a list whose score stands under a heading that the test does not know says
     .poll(() => host.querySelector("h1")?.textContent)
     .toBe(WORDS.list.wouldChangeNothing);
   expect(host.textContent).toContain(LISTS.notRead("“Nilai SKDD”"));
+  expect(host.querySelector("[type=submit]")).toBeNull();
 });
 
 /** platform/staff-interface/examinations#Released scores in a list */

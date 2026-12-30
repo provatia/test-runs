@@ -819,6 +819,7 @@ export function screens(
             not_final: 0,
             releasable: 0,
             releasable_entries: [],
+            releasable_with_incidents: [],
             released: 0,
             results: 0,
             not_rescored: 0,

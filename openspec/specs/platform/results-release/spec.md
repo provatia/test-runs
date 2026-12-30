@@ -64,11 +64,15 @@ A request with `results:release` SHALL release the results of a closed examinati
 - **THEN** the assessment platform refuses with 409 and the code `examination_not_closed`
 
 ### Requirement: Counting a release
-The assessment platform SHALL return to a request with `results:read`, how many entries of an examination a release of every entry would release, and which they are, how many it would leave out since an attempt of theirs has a status other than `final` or `cancelled`, and how many are released, so that a release is confirmed with its count and releases those it counted. An entry whose every completed attempt is cancelled SHALL be counted in none of the three.
+The assessment platform SHALL return to a request with `results:read` how many entries of an examination a release of every entry would release, which they are, and of which of them an incident is recorded, how many it would leave out since an attempt of theirs has a status other than `final` or `cancelled`, and how many are released, so that a release is confirmed with its count and takes those counted. An entry whose every completed attempt is cancelled SHALL be counted in none of the three.
 
 #### Scenario: Counted before and after
 - **WHEN** a request counts the release of an examination of three completed entries, two of them marked, before its release and after it
 - **THEN** the counts are 2 to release, named, 1 left out, and 0 released before, and 0, 1, and 2 after
+
+#### Scenario: Counted with an incident
+- **WHEN** a request counts the release of an examination of two completed entries, both final, of one of which an invigilator recorded an incident
+- **THEN** the counts are 2 to release, and that one is named as having an incident
 
 #### Scenario: Counted with a cancelled result
 - **WHEN** a request counts the release of an examination of three completed entries, all final, the only attempt of one of them cancelled

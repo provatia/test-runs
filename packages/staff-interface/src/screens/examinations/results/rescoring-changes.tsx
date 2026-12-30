@@ -133,7 +133,7 @@ export function RescoringChanges({ id }: { readonly id: string }): ReactNode {
     if (every.ok) {
       saveFile(
         await workbookOf(every.value, words, list, language),
-        `${words.changed.file}.xlsx`,
+        `${words.changed.file} ${value.title}.xlsx`,
       );
     }
   };

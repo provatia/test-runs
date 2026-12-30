@@ -28,6 +28,7 @@ import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { Link, useNavigate } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
 import { type Offered, useOffered } from "./offered.ts";
+import { printedQuery } from "./rooms/printed-before.tsx";
 import { SavedForm } from "./saved-form.tsx";
 import { TestChoice } from "./sentence.tsx";
 import { SettingsFields } from "./settings/fields.tsx";
@@ -199,7 +200,15 @@ function ChangeForm({
       })) !== undefined;
     if (isSaved) {
       say(strings.saved);
-      navigate(`/examinations/${examination.id}`);
+      const isPrinted =
+        examination.state === "published" &&
+        examination.entries > 0 &&
+        ("opens_at" in body || "closes_at" in body);
+      navigate(
+        `/examinations/${examination.id}${
+          isPrinted ? printedQuery(areaStrings.rooms.formerTimes) : ""
+        }`,
+      );
     }
     return isSaved;
   };
