@@ -13,12 +13,27 @@ import type { ReactNode } from "react";
 import { ActorName } from "../../../api/actor-names.tsx";
 import { Table } from "../../../components/index.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
-import { examinationsStrings } from "../../../locales/part-strings.ts";
+import {
+  type ExaminationsStrings,
+  examinationsStrings,
+} from "../../../locales/part-strings.ts";
 import { shownTime } from "../../../time/shown.ts";
 
 /** The outcomes markers give values to, as the marks `given` hold them. */
 export function markedOutcomes(given: MarksOfResponse): readonly string[] {
   return Object.keys(given.marks[0]?.values ?? {});
+}
+
+/** Why `given`, a mark or a correction, does not count, if so. */
+export function whyUncounted(
+  given: Pick<Mark, "refused" | "replaced_at">,
+  words: ExaminationsStrings["results"],
+): string | undefined {
+  return given.refused !== undefined
+    ? words.outsideRange
+    : given.replaced_at !== undefined
+      ? words.changedByMarker
+      : undefined;
 }
 
 /** The marks and the corrections `given` of the response to `question`. */
@@ -41,15 +56,14 @@ export function Marks({
   const number = new Intl.NumberFormat(language);
   const outcomes = markedOutcomes(given);
   // Only where one does not count, which is rare.
-  const refusedIn = (each: readonly (Mark | Correction)[]) =>
-    each.every(({ refused }) => refused === undefined)
+  const uncountedIn = (each: readonly (Mark | Correction)[]) =>
+    each.every((one) => whyUncounted(one, words) === undefined)
       ? []
       : [
           {
-            id: "refused",
+            id: "uncounted",
             name: words.doesNotCount,
-            cell: ({ refused }: Mark | Correction) =>
-              refused === undefined ? "" : words.outsideRange,
+            cell: (one: Mark | Correction) => whyUncounted(one, words) ?? "",
           },
         ];
   return (
@@ -89,7 +103,7 @@ export function Marks({
               name: words.markedAt,
               cell: (mark) => shownTime(mark.marked_at, language),
             },
-            ...refusedIn(given.marks),
+            ...uncountedIn(given.marks),
           ]}
           rows={given.marks}
           rowKey={({ id }) => id}
@@ -136,7 +150,7 @@ export function Marks({
                 cell: (correction) =>
                   shownTime(correction.corrected_at, language),
               },
-              ...refusedIn(given.corrections),
+              ...uncountedIn(given.corrections),
             ]}
             rows={given.corrections}
             rowKey={({ id }) => id}

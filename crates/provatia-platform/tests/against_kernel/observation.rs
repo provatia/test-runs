@@ -184,11 +184,11 @@ async fn whoever_waits_for_an_engine_that_fails_stands_apart_from_those_who_writ
     assert_eq!(listed.len(), 1, "{listed:?}");
     assert_eq!(listed[0]["id"], held.to_string());
     assert!(listed[0]["attempt"]["cat_engine_failed_at"].is_string());
-    let writing = read("?standing=writing").await;
-    let writing = writing["data"].as_array().expect("the entries");
-    assert_eq!(writing.len(), 1, "{writing:?}");
-    assert_eq!(writing[0]["id"], published.codes[0].0.to_string());
-    assert_eq!(writing[0]["attempt"].get("cat_engine_failed_at"), None);
+    let others = read("?standing=writing").await;
+    let others = others["data"].as_array().expect("the entries");
+    assert_eq!(others.len(), 1, "{others:?}");
+    assert_eq!(others[0]["id"], published.codes[0].0.to_string());
+    assert_eq!(others[0]["attempt"].get("cat_engine_failed_at"), None);
 }
 
 /// platform/invigilation#Started late before a common end

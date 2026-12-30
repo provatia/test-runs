@@ -8,7 +8,7 @@
 import { fileValue } from "@provatia/attempt-controller";
 import type { ItemView } from "@provatia/kernel-client";
 import { NOTICE } from "@provatia/tokens/parts/notice";
-import { ignoreSecondPress } from "@provatia/tokens/presses";
+import { ignorePresses, ignoreSecondPress } from "@provatia/tokens/presses";
 import { css, html, nothing, type PropertyValues } from "lit";
 
 import { childText, numberOf } from "../accessibility/pnp-document.js";
@@ -595,7 +595,11 @@ class ProvatiaRecordingInteraction
       this.#countDown(
         "preparing",
         (passed) => seconds - passed,
-        () => this.#record(stream),
+        () => {
+          // "Stop recording" takes the place of "Start recording now".
+          ignorePresses(this, "recording");
+          this.#record(stream);
+        },
       );
     }
   }
@@ -779,7 +783,7 @@ class ProvatiaRecordingInteraction
         allow="microphone"
         srcdoc=""
       ></iframe>
-      <div class="recording" lang=${locale.language}>
+      <div part="recording" class="recording" lang=${locale.language}>
         ${
           this.#isLost && phase !== "recorded" && phase !== "unrecorded"
             ? html`<p class="notice provatia-notice">

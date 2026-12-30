@@ -137,6 +137,8 @@ pub(super) struct PackagedDocument {
     pub(super) scorers: Vec<&'static str>,
     /// The topic its resource states, when it is an item.
     pub(super) topic: Option<String>,
+    /// Whether it is read with parts of the package.
+    pub(super) reads_parts: bool,
 }
 
 /// Reads the package `body`, refusing one that does not parse, holds two
@@ -151,10 +153,17 @@ pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
             error,
         )
     })?;
-    let documents = package_documents(&package)?;
+    let mut documents = package_documents(&package)?;
     refuse_repeated_identifiers(&documents)?;
     refuse_large_tests(&package, &documents)?;
-    let PackageFiles { parts, assets } = package_files(&package, &documents)?;
+    let PackageFiles {
+        parts,
+        assets,
+        reading_parts,
+    } = package_files(&package, &documents)?;
+    for document in &mut documents {
+        document.reads_parts = reading_parts.contains(&document.path);
+    }
     Ok(ReadPackage {
         fingerprint: fingerprint("import package", &[body]),
         documents,
@@ -188,6 +197,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
             item: None,
             scorers: Vec::new(),
             topic: None,
+            reads_parts: false,
         });
     }
     let mut image_problems = Vec::new();
@@ -229,6 +239,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
             item: Some(item),
             scorers,
             topic: topics.get(path).cloned(),
+            reads_parts: false,
         });
     }
     for (path, packaged) in package.sections() {
@@ -242,6 +253,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
             item: None,
             scorers: Vec::new(),
             topic: None,
+            reads_parts: false,
         });
     }
     for packaged in package.tests() {
@@ -255,6 +267,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
             item: None,
             scorers: versions::scorers(&test.outcome_declarations),
             topic: None,
+            reads_parts: false,
         });
     }
     if !image_problems.is_empty() {
@@ -466,6 +479,8 @@ pub(super) struct PackagedAsset {
 struct PackageFiles {
     parts: Vec<(PackagePath, PackagedFile)>,
     assets: Vec<PackagedAsset>,
+    /// The documents that are read with parts.
+    reading_parts: BTreeSet<PackagePath>,
 }
 
 /// The assets of `package` that its documents name, refusing a package of
@@ -510,6 +525,33 @@ fn named_assets(
     .with_errors(errors))
 }
 
+/// The asset that `file`, at `path` of a package, is.
+fn packaged_asset(
+    path: &PackagePath,
+    file: PackagedFile,
+    withheld: bool,
+) -> Result<PackagedAsset, ApiError> {
+    let mut passing = Passing::default();
+    file.read_chunks(CHUNK_BYTES, |chunk| {
+        passing.pass(&chunk);
+        Ok(())
+    })
+    .map_err(|error| {
+        ApiError::internal(
+            "a file of a package is not expanded again",
+            [("error", json!(log::chain(&error)))],
+        )
+    })?;
+    let (digest, image) = passing.finish();
+    Ok(PackagedAsset {
+        path: path.as_str().to_owned(),
+        digest,
+        image,
+        file,
+        withheld,
+    })
+}
+
 /// The files of `package` beside its `documents`, each once, by path: its
 /// parts, the files of its resources of [`PART_TYPES`] and the other files
 /// its documents include, and its assets, every other file its manifest
@@ -535,6 +577,7 @@ fn package_files(
     // The parts of each template, read once for the items that name it.
     let mut of_templates: BTreeMap<&PackagePath, BTreeSet<PackagePath>> = BTreeMap::new();
     let mut oversized = Vec::new();
+    let mut reading_parts = BTreeSet::new();
     for document in documents {
         // Every document parsed when the package was read.
         let Some(document_tree) = tree(&document.path) else {
@@ -555,6 +598,9 @@ fn package_files(
                 named
             });
             read_with.extend(of_template.iter().cloned());
+        }
+        if !read_with.is_empty() {
+            reading_parts.insert(document.path.clone());
         }
         let bytes: u64 = read_with
             .iter()
@@ -593,27 +639,7 @@ fn package_files(
         .into_iter()
         .filter(|path| is_asset(path))
         .filter_map(|path| Some((path, package.file(path.as_str())?.clone())))
-        .map(|(path, file)| {
-            let mut passing = Passing::default();
-            file.read_chunks(CHUNK_BYTES, |chunk| {
-                passing.pass(&chunk);
-                Ok(())
-            })
-            .map_err(|error| {
-                ApiError::internal(
-                    "a file of a package is not expanded again",
-                    [("error", json!(log::chain(&error)))],
-                )
-            })?;
-            let (digest, image) = passing.finish();
-            Ok(PackagedAsset {
-                path: path.as_str().to_owned(),
-                digest,
-                image,
-                file,
-                withheld: withheld.contains(path),
-            })
-        })
+        .map(|(path, file)| packaged_asset(path, file, withheld.contains(path)))
         .collect::<Result<_, ApiError>>()?;
     let parts = parts
         .into_iter()
@@ -622,5 +648,9 @@ fn package_files(
             Some((path, file))
         })
         .collect();
-    Ok(PackageFiles { parts, assets })
+    Ok(PackageFiles {
+        parts,
+        assets,
+        reading_parts,
+    })
 }

@@ -86,6 +86,22 @@ test("the focus on the control that starts the recording moves, as the preparati
   item.remove();
 });
 
+/** player/rendering#Press as the preparation ends */
+test("a press meant for the control that starts the recording does not end it as the preparation has just ended by itself", async () => {
+  const { item, component, reported } = await placeRecording({
+    preparation: 1,
+    response: 45,
+    attributes: BEGIN_EARLY + PLAYBACK,
+  });
+  await expect.poll(buttons).toEqual([ENGLISH_RECORDING.begin]);
+  await expect.poll(buttons).toEqual([ENGLISH_RECORDING.end]);
+  component.shadowRoot?.querySelector("button")?.click();
+  await recordASecond(component);
+  expect(await buttons()).toEqual([ENGLISH_RECORDING.end]);
+  expect(reported.map(({ state }) => state)).toEqual(["recording"]);
+  item.remove();
+});
+
 /** player/rendering#Recording ended and heard by its candidate */
 test("the candidate ends the recording by the keyboard, hears it, and stops what they hear, and the interaction records no other", async () => {
   const { item, component, reported } = await placeRecording({

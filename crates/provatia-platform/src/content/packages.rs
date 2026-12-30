@@ -2,6 +2,7 @@
 //! of a test version or of item versions as one, both carried out by the
 //! kernel.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::time::Duration;
 
@@ -85,14 +86,14 @@ pub(crate) async fn room_for(
         })
 }
 
-/// A content object an import created or gave a new version.
+/// A content object of an imported package.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 struct ImportedContent {
     /// Its identifier in the kernel, with the prefix of its kind.
     id: String,
     /// Its kind.
     kind: ContentKind,
-    /// The QTI identifier of the version the import stored.
+    /// The QTI identifier of the version the import stored, or found.
     qti_identifier: String,
     /// The title of that version.
     title: String,
@@ -106,29 +107,48 @@ struct ImportedContent {
     /// The kinds of companion material that version of an item declares,
     /// each once; empty for content of another kind.
     companion_materials: Vec<CompanionMaterialKind>,
+    /// Whether the package holds it as its latest version is, so that the
+    /// import stored no version of it.
+    unchanged: bool,
+    /// The number of the earlier version whose document that version has, where
+    /// the import put it in place of a later one; absent for any other.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    restored_version: Option<u32>,
 }
 
-/// What an import stored.
+/// What an imported package holds.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub(crate) struct ImportedPackage {
-    /// Each content object the import created or gave a new version: its
-    /// tests, sections, items, and stimuli, each kind in order of path.
+    /// Each content object of the package: its tests, sections, items, and
+    /// stimuli, each kind in order of path.
     content: Vec<ImportedContent>,
 }
 
 impl From<Import> for ImportedPackage {
     fn from(import: Import) -> Self {
-        Self {
-            content: imported(ContentKind::Test, import.tests)
-                .chain(imported(ContentKind::Section, import.sections))
-                .chain(imported(ContentKind::Item, import.items))
-                .chain(imported(ContentKind::Stimulus, import.stimuli))
-                .collect(),
+        let mut content: Vec<ImportedContent> = imported(ContentKind::Test, import.tests)
+            .chain(imported(ContentKind::Section, import.sections))
+            .chain(imported(ContentKind::Item, import.items))
+            .chain(imported(ContentKind::Stimulus, import.stimuli))
+            .collect();
+        let unchanged: BTreeSet<String> =
+            import.unchanged.iter().map(ToString::to_string).collect();
+        let restored: BTreeMap<String, u32> = import
+            .restored
+            .iter()
+            .map(|restored| (restored.content.to_string(), restored.version))
+            .collect();
+        for each in &mut content {
+            each.unchanged = unchanged.contains(&each.id);
+            each.restored_version = restored.get(&each.id).copied();
         }
+        Self { content }
     }
 }
 
-/// The content objects of `kind` an import stored, as the API writes them.
+/// The content objects of `kind` of an import, as the API writes them, each as
+/// if the import had stored it anew.
 fn imported<I: fmt::Display>(
     kind: ContentKind,
     content: Vec<ContentObject<I>>,
@@ -146,6 +166,8 @@ fn imported<I: fmt::Display>(
             .flatten()
             .map(CompanionMaterialKind::from)
             .collect(),
+        unchanged: false,
+        restored_version: None,
     })
 }
 
@@ -156,11 +178,11 @@ fn imported<I: fmt::Display>(
     tag = "content",
     summary = "Import a content package",
     description = "Imports a QTI 3 content package into the organisation's tenant in the kernel, and returns each \
-                   content object the import created or gave a new version.",
+                   content object of the package. One that the package holds as its latest version is gains no version.",
     params(IdempotencyKey),
     request_body(content = Vec<u8>, content_type = "application/zip", description = "The package, at most 128 MiB"),
     responses(
-        (status = 201, description = "The content objects the import stored", body = ImportedPackage),
+        (status = 201, description = "The content objects of the package", body = ImportedPackage),
         (status = 413, description = "The package is longer than 128 MiB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`"),
         (status = 415, description = "The body is not `application/zip`: `unsupported_media_type`"),
         (status = 422, description = "The kernel refused the package: `invalid_content`"),
@@ -226,6 +248,7 @@ pub(crate) async fn import(
     let events = imported
         .content
         .iter()
+        .filter(|content| !content.unchanged)
         .map(|content| Event {
             kind: EventType::ContentVersioned,
             resource: content.id.clone(),

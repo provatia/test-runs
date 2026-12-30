@@ -32,7 +32,7 @@ use super::assets::{self, RootAsset};
 use super::packages::PackageTurns;
 use super::parts::{self, RootPart};
 use super::versions::{self, ExportedVersion, VersionSize};
-use super::{modules, packages, pins, references, topics};
+use super::{Location, modules, packages, pins, references, roots, topics};
 use crate::api::blocking;
 use crate::api::body::Members;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid};
@@ -49,6 +49,15 @@ const MAX_EXPORTED_ITEMS: usize = 1_000;
 /// Versions to export, each a content object and the number of its version,
 /// with the paths the exported test's root holds it at.
 type ExportedPaths = Vec<((Uuid, i32), Vec<String>)>;
+
+/// Where other roots than the one that an export takes a version from hold it,
+/// by the content object and the number of the version: those whose import
+/// found it unchanged, and the one that stored it.
+type HeldUnchanged = BTreeMap<(Uuid, i32), Vec<Location>>;
+
+/// The versions of an export that it takes from another root than the one that
+/// stored them, each with the location there.
+type Elsewhere = BTreeMap<(Uuid, i32), Location>;
 
 /// A request to export a test version, with what it pins, or a set of item
 /// versions.
@@ -294,7 +303,8 @@ struct ExportedItem {
                    version one import stored, the package's identifier and metadata name the export. The QTI \
                    metadata of an item's resource gains what the item's document states and the package it was \
                    imported with did not. The topic of an item is a classification of the purpose `discipline` in \
-                   the LOM metadata of its resource.",
+                   the LOM metadata of its resource. A document that an import found unchanged is taken from the \
+                   root of that import where it stored another document of the export.",
     request_body(content = ExportContent, content_type = "application/json"),
     responses(
         (status = 200, description = "The content package", body = Vec<u8>, content_type = "application/zip"),
@@ -314,7 +324,7 @@ pub(crate) async fn export(
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
     let paths = exported.versions(&mut transaction).await?;
     let versions: Vec<(Uuid, i32)> = paths.iter().map(|(version, _)| *version).collect();
-    let sizes: BTreeMap<(Uuid, i32), VersionSize> =
+    let mut sizes: BTreeMap<(Uuid, i32), VersionSize> =
         versions::list_sizes(&mut transaction, &versions)
             .await?
             .into_iter()
@@ -322,7 +332,17 @@ pub(crate) async fn export(
             .collect();
     exported.refuse_missing(&sizes)?;
     exported.refuse_two_versions(&paths, &sizes)?;
-    let layout = Layout::of(&paths, &sizes)?;
+    let roots: BTreeSet<RootId> = sizes.values().map(VersionSize::root).collect();
+    let roots: Vec<RootId> = roots.into_iter().collect();
+    let mut unchanged = roots::list_unchanged_at(&mut transaction, &roots, &versions).await?;
+    let elsewhere = elsewhere(&sizes, &unchanged);
+    for (version, location) in &elsewhere {
+        if let Some(size) = sizes.get_mut(version) {
+            let stored = std::mem::replace(&mut size.stored.location, location.clone());
+            unchanged.entry(*version).or_default().push(stored);
+        }
+    }
+    let layout = Layout::of(&paths, &sizes, &unchanged)?;
     let length = file_bytes(&mut transaction, &layout, &sizes).await?;
     transaction.commit().await?;
     // Room and the turn are awaited in no transaction. Versions never change, but
@@ -335,7 +355,8 @@ pub(crate) async fn export(
         let _turn = turn;
         let of = (&credential, &storage);
         let limits = packages::limits(length);
-        archive(of, &exported, &versions, sizes, layout, limits).await
+        let versions = (versions.as_slice(), elsewhere);
+        archive(of, &exported, versions, sizes, layout, limits).await
     })
     .await?;
     let headers = [
@@ -371,19 +392,60 @@ fn archive_body(archive: Bytes, held: OwnedSemaphorePermit) -> Body {
     packages::received_body(receiver)
 }
 
-/// The archive of `versions`, those `exported` names, of `sizes`, at the
-/// paths of `layout`, for the client of `credential`, its assets read from
-/// `storage`, and what describes it held within `limits`.
+/// The location from which the export takes each version of `sizes` that is not
+/// exported from the root that stored it: that of a root which holds it
+/// unchanged, as `unchanged` says, and which stored another version of the
+/// export, when the root that stored it stored no other. The files that it
+/// names are the same in both, and the package so holds those of one.
+fn elsewhere(sizes: &BTreeMap<(Uuid, i32), VersionSize>, unchanged: &HeldUnchanged) -> Elsewhere {
+    let mut exported: BTreeSet<RootId> = sizes
+        .iter()
+        .filter(|(version, _)| !unchanged.contains_key(version))
+        .map(|(_, size)| size.root())
+        .collect();
+    loop {
+        let mut elsewhere = BTreeMap::new();
+        let mut alone = None;
+        for (version, size) in sizes {
+            if exported.contains(&size.root()) {
+                continue;
+            }
+            let held = unchanged.get(version).into_iter().flatten();
+            match { held }.find(|location| exported.contains(&location.root)) {
+                Some(location) => drop(elsewhere.insert(*version, location.clone())),
+                None => alone = Some(size.root()),
+            }
+        }
+        let Some(root) = alone else {
+            return elsewhere;
+        };
+        exported.insert(root);
+    }
+}
+
+/// The archive of `versions`, those `exported` names, of which some are taken
+/// from [`elsewhere`], of `sizes`, at the paths of `layout`, for the client of
+/// `credential`, its assets read from `storage`, and what describes it held
+/// within `limits`.
 async fn archive(
     (credential, storage): (&Credential, &Storage),
     exported: &ExportContent,
-    versions: &[(Uuid, i32)],
+    (versions, elsewhere): (&[(Uuid, i32)], Elsewhere),
     mut sizes: BTreeMap<(Uuid, i32), VersionSize>,
     layout: Layout,
     limits: Limits,
 ) -> Result<Bytes, ApiError> {
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
     let mut stored = load_documents(&mut transaction, versions).await?;
+    // Two items may be taken from one other root.
+    let mut taken: BTreeMap<RootId, RootId> = BTreeMap::new();
+    for (version, location) in elsewhere {
+        if let Some(document) = stored.get_mut(&version) {
+            taken.insert(document.version.location.root, location.root);
+            document.version.location = location;
+            document.imported = true;
+        }
+    }
     sizes.retain(|version, _| stored.contains_key(version));
     exported.refuse_missing(&sizes)?;
     let documents = versions
@@ -395,7 +457,13 @@ async fn archive(
         })
         .collect::<Result<Vec<_>, _>>()?;
     let placed = layout.placed(&sizes);
-    let module_files = modules::list_files(&mut transaction, &placed).await?;
+    let mut module_files = modules::list_files(&mut transaction, &placed).await?;
+    // An item with a module is unchanged at one path in both roots alone.
+    let moved: Vec<(RootId, String)> = module_files
+        .iter()
+        .filter_map(|(root, path)| Some((*taken.get(root)?, path.clone())))
+        .collect();
+    module_files.extend(moved);
     let roots: Vec<RootId> = layout.directories.keys().copied().collect();
     let manifests = load_manifests(&mut transaction, &roots, &documents, limits).await?;
     let root_parts = parts::list_by_roots(&mut transaction, &roots).await?;
@@ -553,27 +621,42 @@ struct Layout {
 
 impl Layout {
     /// The layout of the export of the versions of `sizes`, each held at
-    /// its `paths`, or at the path it was stored at.
+    /// its `paths`, or at the path of its location, and by other roots as
+    /// `unchanged` says.
     fn of(
         paths: &ExportedPaths,
         sizes: &BTreeMap<(Uuid, i32), VersionSize>,
+        unchanged: &HeldUnchanged,
     ) -> Result<Self, ApiError> {
         let mut layout = Self::default();
         // The root whose files each directory holds for the test.
         let mut roots: BTreeMap<String, RootId> = BTreeMap::new();
         // One deleted meanwhile has no size.
         let located = || {
-            paths
-                .iter()
-                .filter_map(|(version, held)| Some((held, &sizes.get(version)?.stored.location)))
+            paths.iter().filter_map(|(version, held)| {
+                let at = unchanged.get(version).map_or(&[][..], Vec::as_slice);
+                Some((held, &sizes.get(version)?.stored.location, at))
+            })
         };
-        for (held, stored) in located() {
+        // First those that say by themselves which root each directory holds.
+        let (alone, shared): (Vec<_>, Vec<_>) = located().partition(|(_, _, at)| at.is_empty());
+        for (held, stored, at) in alone.into_iter().chain(shared) {
             if held.is_empty() {
                 roots.insert(String::new(), stored.root);
                 layout.directories.insert(stored.root, String::new());
             }
             for path in held {
-                let directory = directory_of(path, &stored.path)?;
+                let own = directory_of(path, &stored.path);
+                let is_of_another = at.iter().any(|other| {
+                    let directory = directory_of(path, &other.path);
+                    directory.is_ok_and(|directory| {
+                        own.is_err() || roots.get(&directory) == Some(&other.root)
+                    })
+                });
+                if is_of_another {
+                    continue;
+                }
+                let directory = own?;
                 roots.insert(directory.clone(), stored.root);
                 let chosen = layout.directories.entry(stored.root);
                 let chosen = chosen.or_insert_with(|| directory.clone());
@@ -582,8 +665,15 @@ impl Layout {
                 }
             }
         }
-        for (held, stored) in located() {
+        for (held, stored, unchanged_at) in located() {
             let at = stored_package_path(&layout.path(stored.root, &stored.path))?;
+            for other in unchanged_at {
+                let named = stored_package_path(&layout.path(other.root, &other.path))?;
+                if named != at {
+                    let moved = layout.moved.entry(other.root).or_default();
+                    moved.insert(named, at.clone());
+                }
+            }
             for path in held {
                 // Each directory that holds the path, from the top, holds
                 // what a document of its root names.
@@ -628,9 +718,9 @@ impl Layout {
         under(self.directory(root), path)
     }
 
-    /// `text`, that of the test or the section document at `path` of
-    /// `root`, each of whose references names a document where the
-    /// package holds it; `None` when they do already.
+    /// `text`, that of the document at `path` of `root`, each of whose
+    /// references names a document where the package holds it; `None` when they
+    /// do already.
     fn renamed(&self, root: RootId, path: &str, text: &str) -> Result<Option<String>, ApiError> {
         let Some(moved) = self.moved.get(&root) else {
             return Ok(None);
@@ -801,10 +891,8 @@ impl Files {
             };
             let text = document.version.document;
             let renamed = match document.kind {
-                ContentKind::Test | ContentKind::Section => {
-                    layout.renamed(location.root, &location.path, &text)?
-                }
-                ContentKind::Item | ContentKind::Stimulus => None,
+                ContentKind::Stimulus => None,
+                _ => layout.renamed(location.root, &location.path, &text)?,
             };
             let bytes = Bytes::from(renamed.unwrap_or(text));
             let directory = layout.directory(location.root);
@@ -1140,7 +1228,8 @@ mod tests {
             };
             sizes.insert(size.stored.key(), size);
         }
-        let layout = Layout::of(&paths, &sizes).expect("each path is one of a package");
+        let layout = Layout::of(&paths, &sizes, &HeldUnchanged::new());
+        let layout = layout.expect("each path is one of a package");
         assert_eq!(layout.directory(root), "near");
     }
 

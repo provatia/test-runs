@@ -318,6 +318,12 @@ QTI lets a key name an option that the question does not have, and an item ask f
 
 *Alternative: refuse the package.* Such a document is valid QTI, the package may come whole from elsewhere, and the rest of it is wanted.
 
+#### An import stores no version of what did not change
+
+A package holds a whole test, and is imported again for one corrected question. A version for each document would name every question corrected, and each examination would be offered them all. A document that is as the latest version is, with all it refers to, therefore gains none, and the import's root holds that version at its path. An older package still stores what differs, and the answer names what it put back.
+
+*Alternative: refuse a package that would bring an earlier document back.* Whoever wants the earlier question again could not import it.
+
 #### A question has one topic, held by the kernel
 
 A content package has a place for it, so the topic survives an export, and the kernel narrows its pages by it.
@@ -413,6 +419,12 @@ The player calls the kernel itself, so the kernel checks its requests as the ass
 
 *Alternative: one configuration of the browser for all examinations of an organisation.* What it allows differs between them, such as the microphone or the choice of a file, and so does the password that leaves it. The Browser Exam Keys are computed from it, and those of a past examination would admit to the next.
 
+#### The photos of a class are stored one by one, made small first
+
+The browser names each file by the reference it is called, makes a copy of 400 pixels, and sends that with the operation that stores one photo. What fails is told for each, and sending all again changes nothing. A class whose photos have 4 MB each would take an hour on a line of 3 Mbit/s.
+
+*Alternative: an archive in one request.* A lost connection would begin a gigabyte again, and its faults would need a report of their own.
+
 ### Marking and results
 
 #### Marking is blind, by item, with one or two marks
@@ -420,6 +432,30 @@ The player calls the kernel itself, so the kernel checks its requests as the ass
 A marker receives a response chosen at random, which names no candidate. An examination asks for one mark or for two, as IELTS does: "A minimum of two examiners will mark your Writing test, and sometimes even up to three or four" ([IDP](https://ielts.idp.com/thailand/results/how-ielts-is-marked)). The examination's tolerance settles two that lie close, and a third marker decides the rest.
 
 *Alternative: every difference to a third marker.* On a scale of 0 to 10, marks a point apart would send much of an examination there.
+
+#### What was decided on a mark fixes it
+
+Until then its marker changes it: the new mark is a row of its own, and the one it replaces stays and counts no more, so that a contested score is explained by what was given, and when. A mark stands once somebody may have acted on it: a candidate, by a result it adds to; an administrator, by a correction; a third marker, who has seen both marks.
+
+*Alternative: a time limit, such as ten minutes.* A marker who sees after forty essays that they began too strictly would need an administrator for each.
+
+#### No answer tells a marker whether two marks agree
+
+A marker who learned it could try one value after another until theirs does. A mark is therefore answered without where its response stands, and one that awaits an adjudicator counts as marked to those who gave its two marks.
+
+*Alternative: say the state once the response is settled.* That it is not said would tell the same.
+
+#### A response may await adjudication again after it was settled
+
+Where a changed mark leaves two that give no score, the kernel still holds the score of before and calls the result final. The response keeps in `scored` that it does, and wherever the platform reads such a result, it takes it for one that awaits marking.
+
+*Alternative: refuse such a change.* It would tell the marker how their colleague marked.
+
+#### The markers of an examination are asked for at each request
+
+An administrator chooses staff members and platform credentials, and while there is none, every marker marks. A choice acts at once, also on whoever is marking, and what somebody holds who marks no more is free for the others. Who leaves stays chosen, so that the examination does not open to everybody unseen, and administrators can always mark.
+
+*Alternative: `staff_assignments`.* Its rows name a room, and none means nobody, while here none means everybody.
 
 #### A result may be released when the attempt ends
 

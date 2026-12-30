@@ -169,6 +169,69 @@ async fn an_import_repeated_with_its_key_answers_the_first_and_another_package_i
     assert_eq!(other.json::<Value>()["code"], "idempotency_key_reused");
 }
 
+/// The number, whether it was unchanged, and the version brought back of each
+/// content object that the import of `files` answers with.
+async fn numbered(
+    instance: &Instance,
+    session: &str,
+    files: &[(String, Vec<u8>)],
+) -> Vec<(u64, bool, Option<u64>)> {
+    let imported = import_package(instance, session, files).await;
+    assert_eq!(
+        imported.status(),
+        StatusCode::CREATED,
+        "{}",
+        imported.text()
+    );
+    imported.json::<Value>()["content"]
+        .as_array()
+        .expect("the content imported")
+        .iter()
+        .map(|content| {
+            (
+                content["version"].as_u64().expect("a version"),
+                content["unchanged"].as_bool().expect("a truth value"),
+                content["restored_version"].as_u64(),
+            )
+        })
+        .collect()
+}
+
+/// platform/item-bank#Package with one changed question
+#[tokio::test]
+async fn an_import_tells_what_was_here_and_what_it_brought_back() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let planets = provatia_service_testing::content::files();
+    let revised = provatia_service_testing::content::edited(
+        "items/item-2.xml",
+        "title=",
+        r#"data-revised="1" title="#,
+    );
+    let mut imported = Vec::new();
+    for package in [&planets, &revised, &revised, &planets] {
+        imported.push(numbered(&instance, &session, package).await);
+    }
+
+    // The test, and its three items.
+    let new = |version| (version, false, None);
+    let here = |version| (version, true, None);
+    let back = |version| (version, false, Some(1));
+    assert_eq!(
+        imported,
+        [
+            [new(1), new(1), new(1), new(1)],
+            [new(2), here(1), new(2), here(1)],
+            [here(2), here(1), here(2), here(1)],
+            [new(3), here(1), back(3), here(1)],
+        ]
+    );
+    assert_eq!(
+        recorded(&instance, "content.import", "content.versioned").await,
+        (4, 8),
+        "an event for each version stored"
+    );
+}
+
 /// platform/item-bank#Package of 129 MiB
 #[tokio::test]
 async fn a_package_longer_than_128_mib_is_refused_as_too_large() {
@@ -270,7 +333,8 @@ async fn content_of_the_kind_test_lists_the_tests_with_their_versions() {
             imported.text()
         );
     }
-    let revised = import_package(&instance, &session, &numbered_package("second", 16..=30)).await;
+    let second = provatia_service_testing::content::revised(numbered_package("second", 16..=30));
+    let revised = import_package(&instance, &session, &second).await;
     assert_eq!(revised.status(), StatusCode::CREATED, "{}", revised.text());
 
     let tests = instance.read("/v1/content?kind=test", &session).await;
@@ -296,8 +360,10 @@ async fn content_of_the_kind_test_lists_the_tests_with_their_versions() {
 #[tokio::test]
 async fn a_content_object_is_read_by_its_identifier_as_the_list_shows_it() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
-    for _ in 0..2 {
-        let imported = import_package(&instance, &session, &numbered_package("first", 1..=3)).await;
+    let first = numbered_package("first", 1..=3);
+    let revised = provatia_service_testing::content::revised(first.clone());
+    for package in [&first, &revised] {
+        let imported = import_package(&instance, &session, package).await;
         assert_eq!(
             imported.status(),
             StatusCode::CREATED,

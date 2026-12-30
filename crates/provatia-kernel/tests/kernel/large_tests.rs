@@ -45,9 +45,9 @@ fn weighed(statements: &[LoggedStatement]) -> usize {
 async fn a_crowd_at_large_tests_leaves_a_connection_to_everybody_else() {
     let other = CandidateAttempt::start_logging_statements().await;
     let tenant = &other.tenant;
-    let files = provatia_service_testing::content::files();
     let mut deliveries = Vec::new();
-    for _ in 0..2 {
+    for revision in ["data-revised=\"1\" title=", "data-revised=\"2\" title="] {
+        let files = provatia_service_testing::content::edited("test.xml", "title=", revision);
         deliveries.push(tenant.client.deliver(&files).await.1);
     }
     // One connection for the test that is read, and one for everybody else.

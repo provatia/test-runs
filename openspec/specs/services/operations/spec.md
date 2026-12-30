@@ -222,7 +222,7 @@ One command SHALL write a backup beside the last one, and then upgrade an instal
 - **THEN** the earlier platform goes on, beside the new kernel
 
 #### Scenario: Platform that does not start
-- **WHEN** the new assessment platform has migrated its database, and is not ready within 60 seconds
+- **WHEN** the new assessment platform has migrated its database, and is not ready within 60 seconds, or ends five times before
 - **THEN** the earlier platform answers again, and nothing that was recorded is lost
 
 #### Scenario: Upgrade cut off

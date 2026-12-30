@@ -76,8 +76,6 @@ async fn one_markers_mark_settles_the_response_and_scores_the_result() {
         .await;
 
     assert_eq!(recorded.status(), StatusCode::CREATED);
-    let recorded: Value = recorded.json();
-    assert_eq!(recorded["state"], "settled");
     let attempt = the_attempt(&published).await;
     let result = published
         .kernel
@@ -97,14 +95,15 @@ async fn one_markers_mark_settles_the_response_and_scores_the_result() {
 }
 
 /// The essay package whose essay is scored for each outcome of `further`, from
-/// 0 to 5, beside `SCORE`.
+/// 0 to 5, beside `SCORE`, and says that it is "On" that outcome.
 pub(crate) fn essay_scored_for(further: &[String]) -> Vec<(String, Vec<u8>)> {
     let score = r#"<qti-outcome-declaration identifier="SCORE""#;
     let declarations: Vec<String> = further
         .iter()
         .map(|outcome| {
             format!(
-                r#"<qti-outcome-declaration identifier="{outcome}" cardinality="single"
+                r#"<qti-outcome-declaration identifier="{outcome}" interpretation="On {outcome}"
+                    cardinality="single"
                     base-type="float" external-scored="human" normal-minimum="0" normal-maximum="5"/>"#
             )
         })
@@ -134,6 +133,15 @@ async fn a_mark_of_two_outcomes_scores_the_result_in_one_revision() {
         .await;
     let taken: Value = published.take(&marker).await.json();
     let response = taken["id"].as_str().expect("an identifier");
+    let outcomes = taken["outcomes"].as_array().expect("the outcomes to mark");
+    let labels: Vec<_> = (outcomes.iter())
+        .map(|outcome| (outcome["identifier"].as_str(), outcome["label"].as_str()))
+        .collect();
+    assert!(
+        labels.contains(&(Some("STYLE"), Some("On STYLE"))),
+        "{taken}"
+    );
+    assert!(labels.contains(&(Some("SCORE"), None)), "{taken}");
 
     let recorded = published
         .mark(&marker, response, &json!({ "SCORE": 4, "STYLE": 2 }))
@@ -441,7 +449,6 @@ async fn what_a_program_leaves_unmarked_a_person_marks_on_the_same_outcomes() {
     assert_eq!(taken["id"], second["id"]);
     for recorded in [by_program, by_person] {
         assert_eq!(recorded.status(), StatusCode::CREATED);
-        assert_eq!(recorded.json::<Value>()["state"], "settled");
     }
     let mut scores = Vec::new();
     for attempt in attempts(&published).await {

@@ -9445,7 +9445,7 @@
           "content"
         ],
         "summary": "Export content as a package",
-        "description": "Writes a test version, with the sections, items, and stimuli it pins, or a set of item versions, with the stimuli they refer to in the version a test created now would pin, as a QTI 3 content package: each document byte for byte as stored at its path, with the parts and assets of its root, and those of an item or a section placed in the test's root under the directory it is placed in: of several, the shortest, and the first of those as short. A reference of a test or a section names the document where the package holds it. A file of a root an import created is declared by the resource that declared it in the package, with its metadata, unless it is a document's version the import did not store; when every document is a version one import stored, the package's identifier and metadata name the export. The QTI metadata of an item's resource gains what the item's document states and the package it was imported with did not. The topic of an item is a classification of the purpose `discipline` in the LOM metadata of its resource.",
+        "description": "Writes a test version, with the sections, items, and stimuli it pins, or a set of item versions, with the stimuli they refer to in the version a test created now would pin, as a QTI 3 content package: each document byte for byte as stored at its path, with the parts and assets of its root, and those of an item or a section placed in the test's root under the directory it is placed in: of several, the shortest, and the first of those as short. A reference of a test or a section names the document where the package holds it. A file of a root an import created is declared by the resource that declared it in the package, with its metadata, unless it is a document's version the import did not store; when every document is a version one import stored, the package's identifier and metadata name the export. The QTI metadata of an item's resource gains what the item's document states and the package it was imported with did not. The topic of an item is a classification of the purpose `discipline` in the LOM metadata of its resource. A document that an import found unchanged is taken from the root of that import where it stored another document of the export.",
         "operationId": "export_content",
         "requestBody": {
           "content": {
@@ -9787,7 +9787,7 @@
           "content"
         ],
         "summary": "Import a content package",
-        "description": "Creates a root holding the package's tests, sections, items, and stimuli, each as the package holds it, its parts, and its assets at their paths in the package. A document becomes a new version of the content object of its kind with its QTI identifier, or a new content object when the tenant has none. An item without a topic is given the first entry of the first classification of the purpose `discipline` in the LOM metadata of its resource. Everything is stored, or nothing is.",
+        "description": "Creates a root holding the package's tests, sections, items, and stimuli, each as the package holds it, its parts, and its assets at their paths in the package. A document becomes a new version of the content object of its kind with its QTI identifier, or a new content object when the tenant has none. One that is as the latest version is, with the files and the documents it refers to, becomes none, and the root holds that version at its path. An item without a topic is given the first entry of the first classification of the purpose `discipline` in the LOM metadata of its resource. Everything is stored, or nothing is.",
         "operationId": "import_package",
         "parameters": [
           {
@@ -12662,14 +12662,16 @@
       },
       "Import": {
         "type": "object",
-        "description": "What an import placed in its root, each content object as of the version\nthe import stored.",
+        "description": "What an import placed in its root, each content object as of the version\nthe import stored, or found unchanged.",
         "required": [
           "root",
           "tests",
           "sections",
           "items",
           "stimuli",
-          "assets"
+          "assets",
+          "unchanged",
+          "restored"
         ],
         "properties": {
           "assets": {
@@ -12685,6 +12687,13 @@
               "$ref": "#/components/schemas/ContentObject"
             },
             "description": "The items, by path."
+          },
+          "restored": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Restored"
+            },
+            "description": "The content objects of which the import stored a version with the\ndocument of an earlier one, which a later version had replaced."
           },
           "root": {
             "$ref": "#/components/schemas/RootId",
@@ -12710,6 +12719,13 @@
               "$ref": "#/components/schemas/ContentObject"
             },
             "description": "The tests, by path, each with what its version pins."
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentId"
+            },
+            "description": "The content objects that the package holds as their latest version is,\nof which the import stored none."
           }
         }
       },
@@ -14250,6 +14266,26 @@
           "pattern_mask",
           "min_plays"
         ]
+      },
+      "Restored": {
+        "type": "object",
+        "description": "A content object that an import gave the document of an earlier version.",
+        "required": [
+          "content",
+          "version"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/ContentId",
+            "description": "The content object."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the latest earlier version with the document.",
+            "minimum": 1
+          }
+        }
       },
       "ResultId": {
         "type": "string",
