@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use provatia_kernel_client::{ANY_TAG, AttemptState, DeliveryEnd, DeliveryState, UpdateDelivery};
+use provatia_kernel_client::{ANY_TAG, AttemptState, DeliveryState, UpdateDelivery};
 use provatia_platform::access::Role;
 use provatia_platform::examinations::changes;
 use reqwest::StatusCode;
@@ -289,7 +289,7 @@ async fn a_change_of_the_end_read_before_another_recorded_is_refused_and_undone(
         })
         .await;
         let update = UpdateDelivery {
-            ends_at: Some(DeliveryEnd::At(other)),
+            ends_at: Some(Some(other)),
             ..UpdateDelivery::default()
         };
         published

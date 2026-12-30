@@ -100,7 +100,7 @@ To stop serving an organisation, as one that does not pay or does harm, [suspend
 | A request that needs the kernel | Refused with 403 and `organization_suspended`. Staff read that the service is suspended and to ask who runs the installation, and candidates to ask whoever gave them the access code; no candidate is told why |
 | Any other request, such as a sign-in or a list of candidates | Served |
 | An open attempt | Kept, and its time goes on: one whose time ends meanwhile is completed. The page holds the answers given meanwhile on the candidate's device, and sends them once the tenant is reinstated; one whose question's time has ended by then is refused |
-| Time lost by an open attempt | Given back by an invigilator, who [grants time](platform-api/invigilation.md#granting-time) once the tenant is reinstated |
+| Time lost by an open attempt | Given back by an invigilator, who [grants time](staff-guide.md#the-whole-room) once the tenant is reinstated |
 | [Work no request triggers](platform.md#queued-work), and the [kernel's events](platform.md#following-the-kernel) | Held back, with no failure counted and no lag reported, and carried out within 5 minutes of the reinstatement |
 
 ### Removing an organisation
@@ -278,14 +278,14 @@ What others ended, they end again. Tell them the moment of the backup before you
 | The administrators of each organisation, first: what runs by itself | The examinations closed by hand, what was changed of others, such as their times, and the attempts suspended or terminated. Where a terminated attempt is not open again, it has ended by itself, with a score report and a rank, or is gone, and the access code starts another: that entry is [withdrawn](platform-api/examinations.md#withdrawal) |
 | The same, then: who gets in | The staff members deactivated, the roles and assignments taken away, the email addresses changed, the sign-ins reset, the platform credentials revoked, the access codes replaced, and the entries withdrawn or moved. Whoever has joined since is reset too, since their invitation is good again, and whoever has changed their password since changes it again |
 | The same, last: what is seen and kept | The score boards and score reports turned off, what candidates read of their results where it was narrowed, the examinations and content deleted, the candidate records erased, the photos removed, the names of those who left, and the days for which examinations and photos are kept. A candidate who [cancelled a result](platform-api/results.md#cancelling-a-result) cancels it again before the close, which keeps it otherwise |
-| Each other client of the kernel | The deliveries it closed or deleted, the attempts it suspended or terminated, and the candidates it [erased](kernel-api/attempts.md#erasing-a-candidate) |
+| Each other client of the kernel | The deliveries it closed or deleted, the attempts it suspended or terminated, and the candidates it erased, with `POST /v1/erasures` |
 
 The restored databases name none of it. It can still be read here:
 
 | In | Stands |
 |---|---|
 | The [audit trail](platform-api/audit.md) of the installation that you replace, while it answers | All that staff did, with who did it and when. Let the administrators read it from the moment of the backup on before you delete that installation |
-| The printed [report](platform-api/invigilation.md#report-of-an-examination) of an examination | Who was suspended, terminated, moved, or withdrawn |
+| The printed [report](staff-guide.md#closing-and-the-report) of an examination | Who was suspended, terminated, moved, or withdrawn |
 | The log of the assessment platform, where you [send it on](#logs-and-telemetry) | When each request came, with its `route`, such as `/v1/examinations/{examination}/close`, and its `actor`, the staff member to ask |
 | The [events](platform-api/events.md) that another system has read | Which examinations were closed, changed, or deleted, which entries withdrawn or moved, which attempts suspended, and which candidates erased. A termination reads as any completion |
 
@@ -346,7 +346,7 @@ No command undoes a migration, so [back up](#backup) before `migrate`. When an u
 
 ### An installation by Compose
 
-An installation [on one machine](installing.md#on-one-machine) is upgraded while attempts are open, by one command from a checkout of the new release. The host needs the 2,022 MiB of a second kernel meanwhile. So that you can choose a quiet hour, the metric `provatia.attempts.in_progress` says how many candidates of every customer sit an examination now, and where nothing collects it, `installation/installation.sh compose exec postgres psql --username=postgres --dbname=provatia --command='SELECT provatia_attempts_in_progress()'`. Then:
+An installation [on one machine](installing.md#on-one-machine) is upgraded while attempts are open, by one command from a checkout of the new release. The command builds the images beside the services that serve, for which the machine needs [more than at any other time](installing.md#what-it-needs), and then has two kernels run at once. So that you can choose a quiet hour, the metric `provatia.attempts.in_progress` says how many candidates of every customer sit an examination now, and where nothing collects it, `installation/installation.sh compose exec postgres psql --username=postgres --dbname=provatia --command='SELECT provatia_attempts_in_progress()'`. Then:
 
 ```sh
 installation/installation.sh upgrade
@@ -354,7 +354,7 @@ installation/installation.sh upgrade
 
 ```mermaid
 flowchart LR
-  backup["Write a backup<br/>beside the last one"] --> kernel["Replace the kernel:<br/>candidates go on"] --> stop["Stop the platform and the LTI tool:<br/>attempts go on; launches, entry,<br/>and the staff's pages are away"] --> start["Migrate both, and start them"]
+  backup["Write a backup<br/>beside the last one"] --> build["Build the images,<br/>the longest step"] --> kernel["Replace the kernel:<br/>candidates go on"] --> stop["Stop the platform and the LTI tool:<br/>attempts go on; launches, entry,<br/>and the staff's pages are away"] --> start["Migrate both, and start them"]
 ```
 
 The platform and the LTI tool are away while their databases are copied, some 10 seconds for each GB, and while they migrate and start. The command prints how long that was. Of the platform's database, photos take the most.
@@ -427,14 +427,14 @@ A secret sealed under a lost key opens under no other. The service goes on witho
 | | An organisation's report key | No report of the organisation is issued; those issued still verify, since the key set holds public parts alone | The operator, with `organization rotate-report-key` |
 | | A candidate's photo | The record is shown without it | A staff member, who [stores](staff-guide.md#candidates) it again |
 | | The secret of a start code | The code reads as not released, and no candidate starts with one | A coordinator, whose next [release](staff-guide.md#start-code) draws another |
-| | The quit password of a draft taken in Safe Exam Browser | None is needed yet | The next read of it, or of the draft's [configuration](platform-api/examinations.md#safe-exam-browser), draws another, so staff open the configuration on the reference computer again, and list the keys it computes |
+| | The quit password of a draft taken in Safe Exam Browser | None is needed yet | The next read of it, or of the draft's [configuration](platform-api/examinations.md#safe-exam-browser), draws another. Its publication then refuses the keys listed before, so staff open the configuration on the reference computer again, and list the keys it computes |
 | | The quit password of a published examination | It cannot be read, and the browser is left by the quit link alone | Nothing, since the published configuration holds its SHA-256: an invigilator [moves](platform-api/examinations.md#moving-an-entry) the entries to another examination |
 
 Run while the recorded key is at hand, `replace-lost-key` leaves the same secrets unreadable: a key that is not lost is [replaced](#replacing-a-key).
 
 ### The credentials of a CAT engine
 
-The assessment platform passes the credentials that an examination is published with to the kernel, and keeps none. When an engine's owner replaces the secret, or the kernel's key is lost, give them anew to each delivery on the engine, with [a change of the delivery](kernel-api/deliveries.md#adaptive-sections) and an API credential of its tenant:
+The assessment platform passes the credentials that an examination is published with to the kernel, and keeps none. When an engine's owner replaces the secret, or the kernel's key is lost, give them anew to each delivery on the engine, with [a change of the delivery](kernel-api/adaptive-tests.md#credentials-given-anew) and an API credential of its tenant:
 
 1. After a lost key, `replace-lost-key` prints how many engines need them, and then each as a JSON object with its `tenant`, `delivery`, and `engine`. Run again, it prints those that are left. For a replaced secret, list the tenant's deliveries, and take those whose `cat_engines` name the engine.
 2. Issue the credential with `credential issue --tenant <tenant> --scope deliveries:read --scope deliveries:write`, and revoke it afterwards.
@@ -516,7 +516,7 @@ Each service writes one JSON object a line on standard output, which `installati
 | `code` | A refused request | The [code](kernel-api/conventions.md#errors) of its problem |
 | `actor` | A request once authenticated | The identifier of its API credential; in the assessment platform, of the staff member, the platform credential, or the entry |
 | `tenant`, `attempt` | The same, in the kernel | The tenant, and the attempt of a candidate session token |
-| `queue`, `row`, `failures` | A queued row's failure, in the kernel, with its `tenant` | [Queues](kernel.md#queues) |
+| `queue`, `failures` | A queued row's failure, in the kernel, with its `tenant` and the `attempt` or `delivery` it concerns. A bulk job and a call to a CAT engine have a `row` in its place, an identifier that the database alone holds | [Queues](kernel.md#queues) |
 | `engine`, `call`, `attempt` | A failed call to a CAT engine | The engine's URL, the call, and the attempt that waits |
 | `delivery`, `engine_section`, `engine_session` | An ending call given up, beside its `engine`, `call`, and `tenant` | The delivery, and the engine's own identifiers of the section and, for End Session, the session |
 | `dependency` | What readiness finds not reachable | `database <name>`, or `signing key` |
@@ -573,7 +573,7 @@ With its [`OTLP_ENDPOINT`](installing.md#of-every-service) set, a service export
 
 | Signal of the LTI tool | Is |
 |---|---|
-| `provatia.lti.launches` | Launches whose ID token was looked at, by `provatia.lti.launch.outcome`: `accepted`, or the check that failed, such as `nonce_mismatch` |
+| `provatia.lti.launches` | Launches, by `provatia.lti.launch.outcome`: `accepted`, `state_mismatch` from a browser that kept no cookie of the login, `no_login` for a login that is over or used, or the check of the ID token that failed, such as `nonce_mismatch` |
 | `provatia.lti.score.publications` | Attempts to publish a score, by `provatia.lti.publication.outcome`: `published`, `not_scored`, `refused`, `retried`, or `expired` |
 | `provatia.lti.scores.pending.oldest_age` | The seconds since the result of the oldest score that waits changed, 0 when none waits. Every instance reports the same value, read every 5 seconds |
 
@@ -607,7 +607,7 @@ Of the machine:
 |---|---|---|---|
 | Failed requests of `https://exams.<domain>/health/ready`, `https://kernel.<domain>/health/ready`, and, with the LTI tool, `https://lti.<domain>/health/ready` | Nobody can enter, or nobody can save: the machine, its network, its certificate, or a service is away | 2 in a row, a minute apart. An [upgrade](#an-installation-by-compose) stops the platform for less, unless its database holds several GB | See [Health](#health). On one machine, `installation/installation.sh compose ps` shows which service is away, `installation/installation.sh compose logs --tail 50 platform` why, and `installation/installation.sh compose restart platform` starts it again |
 | The age of the certificate of `exams.<domain>` | It is not renewed | 10 days before its end, when `openssl s_client -connect exams.<domain>:443 </dev/null \| openssl x509 -noout -checkend 864000` fails. One of 45 days, as Let's Encrypt [issues](https://letsencrypt.org/2025/12/02/from-90-to-45.html) from February 2028 on, is renewed 15 days before | Read `installation/installation.sh compose logs certificate`, end the cause that it names, and have it ask again with `installation/installation.sh compose restart certificate`. [One of your own](installing.md#the-certificate) is replaced by you |
-| The disk used | Everything is written to it. Once it is full, saves are refused with `temporarily_unavailable` while readiness still answers 200, and then PostgreSQL stops | Less free than twice what the day with the most candidates took, which the disk before it and after it tells. `check`, which does not know that day, tells of a disk more than 90 % full | Make room, or a larger disk, before the next examination |
+| The disk used | Everything is written to it. Once it is full, saves are refused with `temporarily_unavailable` while readiness still answers 200, and then PostgreSQL stops | Less free than twice what the day with the most candidates took, which the disk before it and after it tells. `check`, which does not know that day, tells of a disk more than 90 % full | Make room, or a larger disk, before the next examination. `docker builder prune` and `docker image prune` remove what the builds of the releases left, some GB each |
 | Whether a time server sets the clock: `timedatectl show --property=NTPSynchronized --value` | None does any more, while examinations open, attempts end, and the codes of the staff's authenticators are checked by it | `no` for 10 minutes, since it says so right after a start too | Start the program that sets it, such as chrony, or let it reach its time servers |
 | The age of the newest [backup](#a-plan-for-backups), and of its copy: on the other machine, that of the newest file in `provatia/snapshots` | The nightly unit fails | Above 26 hours. `check` tells of the copy as soon as it failed | Read `journalctl --unit provatia-backup`, end the cause, and give `systemctl start provatia-backup`. Where the disk is full, remove the oldest, or give them a larger one: the nights to come do neither |
 
@@ -629,7 +629,7 @@ Of the kernel:
 | `provatia.cat_engine.calls.failed` | An engine does not answer, or refuses | Above 0 for 2 minutes. After 10 the adaptive section ends with the items presented | Read the warnings that name the engine, and call whoever runs it. A secret that they have replaced is [given anew](#the-credentials-of-a-cat-engine) |
 | `provatia.events.lag` of a tenant | Its reader stopped, or a transaction of the kernel that recorded an event stays open | Above 120 seconds. The assessment platform and the LTI tool read an event as it is recorded, and again within a minute of a failure | Look at the reader's log, then for the transaction ([Event visibility](kernel.md#event-visibility)) |
 | `provatia.test_content.builds` | The instance serves more tests than its cache holds | Still rising 10 minutes after an examination began, by when each instance has read its test | Route the candidates of one delivery to the same instances |
-| `provatia.stored_data.unusable` | The kernel cannot use what it stored. Of the kind `attempt`, a candidate gets a 500 to every request, and a rescoring leaves the scores of an attempt that has ended | Any, since it does not pass by itself | Read the `reason` in the log's `stored attempt cannot be used`, and the `attempt` in the request's record. Staff press "End their examination", which scores the answers stored, and give the candidate one more attempt with "Move to another examination" |
+| `provatia.stored_data.unusable` | The kernel cannot use what it stored. Of the kind `attempt`, a candidate gets a 500 for each item they open or answer, and a rescoring leaves the scores of an attempt that has ended | Any, since it does not pass by itself | Read the `reason` in the log's `stored attempt cannot be used`, and the `attempt` in the request's record. Staff move the candidate with "Move to another examination", which completes the attempt with the answers stored. A record that names an `item` as that happens is of an answer the kernel could not read: the item awaits its score, and what was stored of it stays in the column `unreadable` of the table `item_sessions` |
 
 Of the assessment platform:
 
@@ -645,7 +645,7 @@ Of the LTI tool:
 |---|---|---|---|
 | `provatia.lti.scores.pending.oldest_age` | A learning platform takes no scores, or the kernel gives no results, as while a tenant is suspended | Above 1 hour. Six tries have failed by then, and 7 days after the first failure the score is deleted | Read the log, which names the learning platform and the answer ([Scores](lti-tool.md#scores)) |
 | `provatia.lti.score.publications` with the outcome `refused` or `expired` | A score is deleted, and the gradebook will not have it | Any, since nothing sends it again but a later revision | [Find the learner](lti-tool.md#the-learner-of-a-refused-score) of the attempt that the log names, and enter the score in the gradebook by hand |
-| `provatia.lti.launches` with an outcome other than `accepted` | A learning platform changed its keys, its deployment, or its clock, or somebody forges launches | More than those `accepted` over 15 minutes. A reload or a slow login refuses single ones | The outcome names the check that failed: compare the [registration](lti-tool.md#learning-platforms) with the learning platform's settings |
+| `provatia.lti.launches` with an outcome other than `accepted` | The browsers of a school keep no cookie of the tool, a learning platform changed its keys, its deployment, or its clock, or somebody forges launches | More than those `accepted` over 15 minutes. A reload or a slow login refuses single ones | `state_mismatch`: have the school allow the tool's cookie, or open the assessment in a tab of its own ([Launches](lti-tool.md#launches)). Another outcome names the check that failed: compare the [registration](lti-tool.md#learning-platforms) with the learning platform's settings |
 
 Of a primary with [standbys](installing.md#on-several-machines), by a query:
 

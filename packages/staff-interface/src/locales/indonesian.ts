@@ -63,8 +63,9 @@ export const INDONESIAN: Strings = {
       `${organization}, di ${address}. Peran Anda: ${roles.join(", ")}`,
     verificationHeading: "Tambahkan aplikasi autentikator",
     verificationInstructions:
-      "Pindai ini dengan aplikasi autentikator, atau ketik kuncinya di sana. Lalu isi 6 angka yang muncul.",
-    eachSignIn: "Setiap kali masuk, Anda mengetik 6 angka dari aplikasi itu.",
+      "Pindai ini dengan aplikasi autentikator di ponsel, misalnya Google Authenticator, atau ketik kuncinya di sana. Lalu isi 6 angka yang muncul.",
+    eachSignIn:
+      "Setiap kali masuk, Anda mengetik 6 angka dari aplikasi itu. Bila belum punya, pasang dulu, misalnya Google Authenticator.",
     openApp: "Buka aplikasinya",
     copyKey: "Salin kuncinya",
     keyCopied: "Kuncinya sudah disalin.",
@@ -102,13 +103,13 @@ export const INDONESIAN: Strings = {
       "Hanya administrator yang boleh. Mungkin peran Anda berubah: muat ulang halaman ini.",
     admission_closed:
       "Waktunya sudah lewat, jadi tidak ada yang bisa mulai. Pilih waktu yang lebih akhir dulu.",
-    attempt_changed:
-      "Peserta ini mulai atau selesai mengerjakan sesudah halaman ini dibuka. Lihat keadaannya sekarang, lalu tekan lagi bila ia tetap dipindahkan.",
     attempt_not_suspended: "Mereka tidak sedang dijeda.",
     attempt_open: "Mereka sedang mengerjakan, atau pindah dari komputer lain.",
     attempt_started: "Sudah ada yang mulai, jadi ini tetap seperti semula.",
     attempt_suspended: "Mereka sudah dijeda.",
     body_too_large: "Ini terlalu besar.",
+    body_too_slow:
+      "Pengiriman ini terlalu lama. Kirim berkas yang lebih kecil, atau pakai koneksi yang lebih cepat.",
     cat_engine_failed:
       "Mesin CAT tidak menjawab atau menolak. Periksa alamat dan kredensialnya, lalu coba lagi.",
     cat_engine_refused:
@@ -131,8 +132,7 @@ export const INDONESIAN: Strings = {
     report_not_printable:
       "Ada huruf di laporan ini yang tidak bisa dicetak. Tulis nama atau judulnya dengan huruf Latin, lalu laporan baru terbit.",
     reports_off: "Ujian ini tidak menerbitkan laporan skor.",
-    room_not_finished:
-      "Masih ada peserta di ruang ini yang bisa mulai atau belum selesai. Berita acaranya ada setelah semuanya selesai.",
+    request_timeout: "Koneksi terputus. Coba lagi.",
     examination_not_published:
       "Ujian belum diterbitkan, jadi ini tidak bisa dilakukan.",
     examination_published:
@@ -150,16 +150,16 @@ export const INDONESIAN: Strings = {
     kernel_unavailable:
       "Layanan yang menyimpan tes dan jawaban tidak menjawab. Coba lagi.",
     last_administrator:
-      "Ini administrator terakhir. Jadikan orang lain administrator dulu.",
+      "Belum ada administrator lain yang bisa masuk. Jadikan orang lain administrator, lalu tunggu sampai orang itu menyiapkan akunnya.",
     missing_scope:
       "Peran Anda tidak mengizinkan ini. Mungkin peran Anda berubah: muat ulang halaman ini.",
     no_open_attempt: "Mereka tidak mengerjakan lagi.",
-    no_quit_password:
-      "Kata sandi keluarnya tidak bisa dibaca lagi: kunci yang menyegelnya hilang. Browser hanya bisa ditinggalkan lewat tautan di halaman terakhir.",
     no_response_to_mark:
       "Tidak ada lagi bagian Anda di sini: sisanya ada pada penilai lain, atau sudah Anda nilai.",
     no_time_limit: "Bagian ini tanpa batas waktu, jadi tidak perlu tambahan.",
     not_found: "Ini sudah tidak ada, atau memang tidak pernah ada.",
+    nothing_presented:
+      "Dengan konteks ini, tidak ada bagian tes yang ditampilkan. Atur konteks yang variabelnya memilih paling sedikit satu.",
     organization_suspended:
       "Layanan organisasi Anda sedang dihentikan sementara, jadi ini belum bisa dilakukan. Tanyakan kepada pengelola instalasi ini.",
     password_too_common:
@@ -183,8 +183,6 @@ export const INDONESIAN: Strings = {
       "Jawaban ini tidak lagi pada Anda, jadi nilainya tidak dicatat.",
     response_not_settled:
       "Jawaban ini belum dinilai, atau skornya masih disimpan, jadi skornya belum bisa dikoreksi.",
-    result_not_final:
-      "Salah satu yang dipilih belum final lagi, jadi tidak ada yang dirilis. Lihat lagi daftarnya.",
     results_released:
       "Hasil sudah dirilis, jadi yang dilihat peserta tetap seperti sekarang.",
     temporarily_unavailable: "Sedang terlalu sibuk. Coba lagi.",

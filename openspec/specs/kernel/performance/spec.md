@@ -122,15 +122,15 @@ The rows that an external score of one item writes, and their stored size, SHALL
 - **THEN** the last score of the 40 writes as many rows as the last of the 10, of less than 10 % more bytes
 
 ### Requirement: Rows read by a candidate's request
-A request for an item, and a request that changes one, SHALL read the plan rows and item sessions of only the items it returns or changes, and at most the keys of the others, which list the moves, whatever other attempts the database holds and whichever tenants its statistics were gathered from. A move or submission that ends a test part, asks for a stage, or is of a test that reads its outcomes before it ends (`specs/qti/test-processing` "Restoring some of the items") reads those of every item.
+A request for an item, or that changes one, SHALL read the item sessions of only the item the candidate is at and those it returns or changes, and one row of plans, which a save to the item the candidate is at SHALL NOT read, whichever tenants the database's statistics were gathered from. A move or submission that ends a test part, asks for a stage, or is of a test that reads its outcomes before it ends (`specs/qti/test-processing` "Restoring some of the items") reads every item session.
 
 #### Scenario: Move in a linear test
 - **WHEN** a candidate moves from the first item to the second of a linear test of 300 items with individual submission, whose outcome processing sums the items' scores
-- **THEN** the move reads the plan rows and item sessions of those two items, and no more than the keys of the others, and stores no item session of an item the candidate has not reached
+- **THEN** the move reads the item sessions of those two items and no other, and stores none of an item the candidate has not reached
 
 #### Scenario: Tenant absent from the statistics
 - **WHEN** the database's statistics were gathered before a tenant started its first attempt, of a test of 300 items, and a candidate of that tenant then retrieves the first item and saves a response to it
-- **THEN** each of the two requests reads the plan row of the first item, and no more than the keys of the others, the save by the item's place in the plan and by its key
+- **THEN** each of the two requests reads the item session of the first item and no other, the first request one row of plans, and the save none
 
 ### Requirement: Rows read beside another tenant's
 No request SHALL read more rows as another tenant of its database holds more, whichever tenants' rows the database's statistics were gathered from.

@@ -351,6 +351,12 @@ An assignment binds them to an examination, or to one room of it. So a programme
 
 *Alternative: an organisation for each school.* The examinations, the items, and the results of one programme would be split across hundreds of organisations.
 
+#### An examination names rooms, and an entry may state any other
+
+A room that entries alone state is answered after those named, for as long as one does. A room is renamed in the change that gives the rooms, and its entries and assignments follow in the same transaction. Candidates are divided by how many each room is given, in the order of the list; where fewer are left, nobody is given one, so that of two who divide at once one is refused.
+
+*Alternative: a table of rooms, to which entries refer.* A list would be refused for a room that nobody named before, or would leave each one typed wrongly behind.
+
 #### Access codes are read by the reference, and no answer to a list holds them
 
 A shop enters each buyer by a reference of its own, and reads the code by it. Both requests may be repeated, so it keeps no code. Whoever was withdrawn stays so: a list cannot tell a returning buyer from one withdrawn for fraud.

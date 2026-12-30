@@ -19,7 +19,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::attempts::interaction_states;
 use crate::attempts::reevaluation::{self, Refused};
 use crate::content::cache::ContentCache;
@@ -78,25 +78,33 @@ pub(crate) struct CorrectedContent {
     differences: Vec<Difference>,
 }
 
-/// What of a delivery a corrected version is of.
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-enum CorrectedKind {
-    Item,
-    Test,
+provatia_api::named_values! {
+    /// What of a delivery a corrected version is of.
+    #[derive(Debug, Clone, Copy)]
+    enum CorrectedKind(
+        "a kind of corrected content",
+        "What of a delivery a corrected version is of."
+    ) {
+        Item = "item",
+        Test = "test",
+    }
 }
 
-/// A part of a test's scoring that has a name.
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-enum CorrectedScoring {
-    /// The lookup table of an outcome.
-    ConversionTable,
-    /// The mastery value of an outcome, or a rule of outcome processing that
-    /// sets an outcome of base type `boolean`.
-    PassMark,
-    /// The weight of an item reference.
-    Weight,
+provatia_api::named_values! {
+    /// A part of a test's scoring that has a name.
+    #[derive(Debug, Clone, Copy)]
+    enum CorrectedScoring(
+        "a part of a test's scoring",
+        "A part of a test's scoring that has a name."
+    ) {
+        /// The lookup table of an outcome.
+        ConversionTable = "conversion_table",
+        /// The mastery value of an outcome, or a rule of outcome processing
+        /// that sets an outcome of base type `boolean`.
+        PassMark = "pass_mark",
+        /// The weight of an item reference.
+        Weight = "weight",
+    }
 }
 
 impl From<ScoringPart> for CorrectedScoring {
@@ -113,7 +121,7 @@ impl From<ScoringPart> for CorrectedScoring {
 #[derive(Debug, PartialEq, Eq, Serialize, ToSchema)]
 #[schema(as = ContentDifference)]
 pub(super) struct Difference {
-    kind: DifferenceKind,
+    kind: ContentDifferenceKind,
     /// Where in the test: the title of the test part, section, or item, or
     /// its identifier where it has none; or the interpretation of the
     /// outcome, or its identifier. Absent for the whole test, and for what
@@ -126,43 +134,46 @@ pub(super) struct Difference {
     pub(super) detail: String,
 }
 
-/// What a later version differs in, of a test up to `outcome_kind`, and of an
-/// item from `outcome_missing` on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-#[schema(as = ContentDifferenceKind)]
-#[serde(rename_all = "snake_case")]
-enum DifferenceKind {
-    /// The items a test part or section names, or the values it gives their
-    /// templates.
-    Questions,
-    /// The parts and sections, their order, or how a candidate goes through
-    /// them.
-    Arrangement,
-    TimeLimit,
-    /// A title, a rubric block, a test feedback, or how one is presented.
-    Text,
-    /// The version does not declare the outcome.
-    OutcomeMissing,
-    /// The version declares the outcome with another type, or lets other
-    /// scores be given for it.
-    OutcomeKind,
-    /// The version declares a response variable otherwise, or asks for it by
-    /// no portable custom interaction where the item delivered does.
-    Responses,
-    /// The version declares an externally scored outcome otherwise.
-    Marks,
-    /// The version presents a stimulus the delivery does not.
-    Passage,
-    /// The version of an item has another highest score than the one that the
-    /// test counts.
-    Points,
-    /// The kernel does not deliver the version, or not in this test.
-    Content,
+provatia_api::named_values! {
+    /// What a later version differs in, of a test up to `outcome_kind`, and of
+    /// an item from `outcome_missing` on.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum ContentDifferenceKind(
+        "a difference of a version",
+        "What a later version differs in: of a test each value up to `outcome_kind`, and of an item each from `outcome_missing` on."
+    ) {
+        /// The items a test part or section names, or the values it gives their
+        /// templates.
+        Questions = "questions",
+        /// The parts and sections, their order, or how a candidate goes through
+        /// them.
+        Arrangement = "arrangement",
+        TimeLimit = "time_limit",
+        /// A title, a rubric block, a test feedback, or how one is presented.
+        Text = "text",
+        /// The version does not declare the outcome.
+        OutcomeMissing = "outcome_missing",
+        /// The version declares the outcome with another type, or lets other
+        /// scores be given for it.
+        OutcomeKind = "outcome_kind",
+        /// The version declares a response variable otherwise, or asks for it
+        /// by no portable custom interaction where the item delivered does.
+        Responses = "responses",
+        /// The version declares an externally scored outcome otherwise.
+        Marks = "marks",
+        /// The version presents a stimulus the delivery does not.
+        Passage = "passage",
+        /// The version of an item has another highest score than the one that
+        /// the test counts.
+        Points = "points",
+        /// The kernel does not deliver the version, or not in this test.
+        Content = "content",
+    }
 }
 
 impl Difference {
     /// A difference of an item, of the kind `kind`, that `detail` states.
-    fn of_item(kind: DifferenceKind, detail: String) -> Self {
+    fn of_item(kind: ContentDifferenceKind, detail: String) -> Self {
         Self {
             kind,
             place: None,
@@ -177,15 +188,15 @@ impl Difference {
             ItemVersionError::Outcome { outcome, .. } => {
                 let mut outcomes = version.item().outcome_declarations.iter();
                 let kind = if outcomes.any(|declared| declared.identifier == *outcome) {
-                    DifferenceKind::OutcomeKind
+                    ContentDifferenceKind::OutcomeKind
                 } else {
-                    DifferenceKind::OutcomeMissing
+                    ContentDifferenceKind::OutcomeMissing
                 };
                 (kind, Some(outcome.to_string()))
             }
             ItemVersionError::UnknownReference(_)
             | ItemVersionError::TemplateDefault { .. }
-            | ItemVersionError::Test(_) => (DifferenceKind::Content, None),
+            | ItemVersionError::Test(_) => (ContentDifferenceKind::Content, None),
         };
         Self {
             kind,
@@ -196,7 +207,7 @@ impl Difference {
 
     /// Another highest score of an item, that `detail` states.
     fn of_points(detail: &str) -> Self {
-        Self::of_item(DifferenceKind::Points, detail.to_owned())
+        Self::of_item(ContentDifferenceKind::Points, detail.to_owned())
     }
 }
 
@@ -209,27 +220,27 @@ impl From<TestDifference> for Difference {
         let outcome = || place.as_deref().unwrap_or_default();
         let (kind, detail) = match kind {
             TestDifferenceKind::Questions => (
-                DifferenceKind::Questions,
+                ContentDifferenceKind::Questions,
                 format!("changes the questions{}", of(&place)),
             ),
             TestDifferenceKind::Arrangement => (
-                DifferenceKind::Arrangement,
+                ContentDifferenceKind::Arrangement,
                 format!("changes the arrangement{}", of(&place)),
             ),
             TestDifferenceKind::TimeLimit => (
-                DifferenceKind::TimeLimit,
+                ContentDifferenceKind::TimeLimit,
                 format!("changes the time limit{}", of(&place)),
             ),
             TestDifferenceKind::Text => (
-                DifferenceKind::Text,
+                ContentDifferenceKind::Text,
                 format!("changes the text{}", of(&place)),
             ),
             TestDifferenceKind::OutcomeMissing => (
-                DifferenceKind::OutcomeMissing,
+                ContentDifferenceKind::OutcomeMissing,
                 format!("does not declare the outcome {}", outcome()),
             ),
             TestDifferenceKind::OutcomeKind => (
-                DifferenceKind::OutcomeKind,
+                ContentDifferenceKind::OutcomeKind,
                 format!(
                     "declares the outcome {} with another type, or lets other scores be given for it",
                     outcome()
@@ -253,13 +264,11 @@ impl From<TestDifference> for Difference {
     description = "Each item of the delivery whose latest version is later than the one that scores it there and has \
                    another document, and the delivery's test where the scoring of its latest version, or the highest \
                    score of an item it pins, differs from the one in force; the latest stored first, a page at a \
-                   time. Each has what a rescoring with that version would be refused for.",
+                   time. Each has what a rescoring with that version would be refused for. A fragment or a response \
+                   processing template that an item includes is no part of its document.",
     params(("delivery" = DeliveryId, Path, description = "The delivery"), PageQuery),
     responses(
         (status = 200, description = "A page of the corrected content", body = Page<CorrectedContent>),
-        (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The limit or cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:read"])),
@@ -501,7 +510,7 @@ impl ComparedItem {
         let detail = "the kernel does not deliver".to_owned();
         Self {
             counts_otherwise: false,
-            differences: vec![Difference::of_item(DifferenceKind::Content, detail)],
+            differences: vec![Difference::of_item(ContentDifferenceKind::Content, detail)],
         }
     }
 
@@ -557,7 +566,7 @@ pub(super) async fn compare_items(
             let mut compared = compare(current, item, &version)?;
             compared.differences.extend(unpinned.next().flatten().map(|href| {
                 Difference::of_item(
-                    DifferenceKind::Passage,
+                    ContentDifferenceKind::Passage,
                     format!(
                         "presents the stimulus {href}, which the test version the delivery delivers does not pin"
                     ),
@@ -634,19 +643,19 @@ fn compare(
         let found = [
             replaced.differing_response(&version.content).map(|response| {
                 Difference::of_item(
-                    DifferenceKind::Responses,
+                    ContentDifferenceKind::Responses,
                     format!("declares the response variable {response} otherwise than the version the delivery delivers"),
                 )
             }),
             differing_external_outcome(ours, theirs).map(|outcome| {
                 Difference::of_item(
-                    DifferenceKind::Marks,
+                    ContentDifferenceKind::Marks,
                     format!("declares the externally scored outcome {outcome} otherwise than the version the delivery delivers"),
                 )
             }),
             unbound_response(ours, theirs).map(|response| {
                 Difference::of_item(
-                    DifferenceKind::Responses,
+                    ContentDifferenceKind::Responses,
                     format!("binds no portable custom interaction to the response {response}, which the version the delivery delivers binds one to"),
                 )
             }),

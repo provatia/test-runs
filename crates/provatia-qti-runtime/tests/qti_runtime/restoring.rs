@@ -4,8 +4,8 @@
 
 use provatia_qti::{AssessmentItem, Identifier, Single, VariableValue};
 use provatia_qti_runtime::{
-    ItemContent, ItemSession, Move, RestoreError, Restored, SavedTestSession, TestContent,
-    TestSession,
+    ItemContent, ItemSession, ItemState, LostPart, Move, RestoreError, Restored, SavedTestSession,
+    StoppedProcessing, TestContent, TestSession,
 };
 use serde_json::{Value as Json, json};
 
@@ -14,10 +14,42 @@ use crate::support::{
 };
 
 /// Why `saved`, a session whose walk through the test is out of order, does
-/// not restore, though it restores as ended.
+/// not restore, though each of its parts restores as ended.
 fn walk_failure(content: &TestContent, saved: &SavedTestSession) -> RestoreError {
-    TestSession::restore_ended(content, saved).expect("the session restores as ended");
+    let (_, lost) = restored_as_ended(content, saved);
+    assert!(lost.is_empty(), "{lost:?}");
     restore_failure(content, saved)
+}
+
+/// The session of `saved` restored as ended, and what of it did not restore.
+fn restored_as_ended(
+    content: &TestContent,
+    saved: &SavedTestSession,
+) -> (TestSession, Vec<LostPart>) {
+    TestSession::restore_ended(content, saved).expect("the session restores as ended")
+}
+
+/// A session of [`individual`] whose candidate has answered both items right,
+/// and submitted neither.
+fn both_answered(content: &TestContent) -> TestSession {
+    let mut session = TestSession::new(content, at(0), 3);
+    for (item, begun, answered) in [("I1", 0, 5_000), ("I2", 5_000, 9_000)] {
+        session.begin(content, at(begun)).expect("the item begins");
+        session
+            .respond(content, at(answered), &key(item), choice("B"))
+            .expect("the item takes the answer");
+        if item == "I1" {
+            session
+                .navigate(content, at(answered), Move::Next)
+                .expect("the candidate moves on");
+        }
+    }
+    session
+}
+
+/// The test's `SCORE` in `session`.
+fn score(session: &TestSession) -> Option<&VariableValue> {
+    session.outcome(&Identifier::from_static("SCORE"))
 }
 
 #[test]
@@ -568,7 +600,7 @@ fn a_session_whose_engine_outcomes_or_adaptive_sections_differ_from_the_content_
     ));
     let missing = with_test(&|state| {
         state["adaptive"] = json!([]);
-        state["awaiting"] = Json::Null;
+        state["phase"] = json!("interacting");
     });
     assert!(matches!(
         restore_failure(&content, &missing),
@@ -738,14 +770,14 @@ fn an_open_session_whose_parts_are_out_of_order_restores_as_ended_alone() {
         RestoreError::ReferenceMismatch(reference) if reference == saved.items[&0].reference
     ));
 
-    let ended = TestSession::restore_ended(&content, &reordered)
-        .expect("each item restores, whatever the order");
+    let (ended, lost) = restored_as_ended(&content, &reordered);
+    assert!(lost.is_empty(), "{lost:?}");
     session
         .terminate(&content, at(9_000))
         .expect("an open session is terminated");
     for ended in [&ended, &session] {
         assert_eq!(
-            ended.outcome(&Identifier::from_static("SCORE")),
+            score(ended),
             Some(&VariableValue::Single(Single::Float(2.0)))
         );
     }
@@ -757,6 +789,123 @@ fn an_open_session_whose_parts_are_out_of_order_restores_as_ended_alone() {
     }
     let restored = TestSession::restore(&content, &ended.save(), Restored::All);
     assert_eq!(restored.expect("an ended session restores"), ended);
+}
+
+/// qti/test-processing#Session of an item that does not restore
+#[test]
+fn a_session_ends_with_the_answers_of_every_item_that_restores() {
+    let content = individual();
+    let mut saved = both_answered(&content).save();
+    let first = saved.items.get_mut(&0).expect("the test has I1");
+    first.session = Some(json!({ "version": 0 }));
+    assert!(matches!(
+        restore_failure(&content, &saved),
+        RestoreError::Version(0)
+    ));
+
+    let (mut ended, lost) = restored_as_ended(&content, &saved);
+    assert!(
+        matches!(
+            &lost[..],
+            [LostPart {
+                item: Some(0),
+                error: RestoreError::Version(0)
+            }]
+        ),
+        "{lost:?}"
+    );
+    let item = |session: &TestSession, item| {
+        let session = session.item_session(&content, &key(item));
+        let session = session.expect("the test has the item");
+        (
+            session.state(),
+            session.num_attempts(),
+            session.stopped_processing(),
+        )
+    };
+    assert_eq!(
+        [item(&ended, "I1"), item(&ended, "I2")],
+        [
+            (ItemState::Closed, 1, Some(StoppedProcessing::Response)),
+            (ItemState::Closed, 1, None),
+        ]
+    );
+    assert_eq!(
+        score(&ended),
+        Some(&VariableValue::Single(Single::Float(1.0)))
+    );
+    assert_eq!(
+        ended.unsettled_outcomes(&content),
+        [&Identifier::from_static("SCORE")]
+    );
+    let restored = TestSession::restore(&content, &ended.save(), Restored::All);
+    assert_eq!(restored.expect("an ended session restores"), ended);
+
+    // A version of the item scores it as one not answered.
+    let version = content
+        .item(&Identifier::from_static("I1"))
+        .expect("the test has I1");
+    ended
+        .reevaluate(&content, at(10_000), &key("I1"), version)
+        .expect("the item takes a version");
+    assert_eq!(
+        ended.unsettled_outcomes(&content),
+        Vec::<&Identifier>::new()
+    );
+}
+
+/// qti/test-processing#Test-level part that does not restore
+#[test]
+fn a_session_ends_with_its_answers_where_its_test_level_part_does_not_restore() {
+    let content = individual();
+    let session = both_answered(&content);
+    let malformed = edited(&session, |state| state["position"] = json!("I2"));
+    let unknown = edited(&session, |state| state["ended"] = json!(["S9"]));
+    for saved in [malformed, unknown] {
+        let (mut ended, lost) = restored_as_ended(&content, &saved);
+        assert!(
+            matches!(&lost[..], [LostPart { item: None, .. }]),
+            "{lost:?}"
+        );
+        for item in ["I1", "I2"] {
+            let session = ended.item_session(&content, &key(item));
+            let session = session.expect("the test has the item");
+            assert_eq!(
+                support::variable(&session, "SCORE"),
+                Some(VariableValue::Single(Single::Float(1.0)))
+            );
+        }
+        assert!(ended.outcome_processing_stopped());
+        assert_eq!(
+            score(&ended),
+            Some(&VariableValue::Single(Single::Float(0.0)))
+        );
+        let restored = TestSession::restore(&content, &ended.save(), Restored::All);
+        assert_eq!(restored.expect("an ended session restores"), ended);
+
+        // A version of the test scores the items' answers.
+        ended
+            .reevaluate_outcomes(&content, at(10_000))
+            .expect("the outcomes are processed again");
+        assert!(!ended.outcome_processing_stopped());
+        assert_eq!(
+            score(&ended),
+            Some(&VariableValue::Single(Single::Float(2.0)))
+        );
+    }
+}
+
+/// An instance that does not restore gives no session to end.
+#[test]
+fn a_session_whose_plan_is_not_the_tests_does_not_end() {
+    let content = individual();
+    let mut saved = both_answered(&content).save();
+    let first = saved.items.get_mut(&0).expect("the test has I1");
+    first.reference = Identifier::from_static("I9");
+    assert!(matches!(
+        TestSession::restore_ended(&content, &saved),
+        Err(RestoreError::UnknownReference(reference)) if reference.as_str() == "I9"
+    ));
 }
 
 #[test]

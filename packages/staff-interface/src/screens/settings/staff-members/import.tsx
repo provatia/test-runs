@@ -29,7 +29,7 @@ import { ActionLink } from "../../../navigation/routing.tsx";
 import type { ListColumn, ListRow } from "../../../spreadsheets/lists.ts";
 import { readSeparatedValues } from "../../../spreadsheets/separated-values.ts";
 import { writeWorkbook } from "../../../spreadsheets/workbook.ts";
-import { shownMoment } from "../../../time/shown.ts";
+import { shownEnd } from "../../../time/shown.ts";
 
 /** A row of a list whose staff member has not set up their sign-in. */
 interface InvitedRow extends ListRow {
@@ -124,7 +124,11 @@ function ToEnter({
     <Page
       title={invited === undefined ? words.toImport(rows.length) : words.title}
       parent={{ ...parent, onFollow: onLeave }}
-      lead={invited === undefined ? <p>{words.notYet(file)}</p> : undefined}
+      lead={
+        invited === undefined && entering.refusal === undefined ? (
+          <p>{words.notYet(file)}</p>
+        ) : undefined
+      }
     >
       <div className="staff-section">
         <RefusalNotice refusal={entering.refusal} />
@@ -148,7 +152,7 @@ function ToEnter({
               {linked[0] !== undefined
                 ? words.links(
                     peopleIn(linked),
-                    shownMoment(linked[0].expiresAt, language),
+                    shownEnd(linked[0].expiresAt, language),
                   )
                 : waiting.length > 0
                   ? words.entered

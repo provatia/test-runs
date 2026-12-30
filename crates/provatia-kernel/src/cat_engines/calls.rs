@@ -6,7 +6,7 @@
 //! them.
 
 use provatia_qti::Identifier;
-use serde_json::Value;
+use serde_json::{Value, json};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -33,6 +33,7 @@ const RETRY_PERIOD: time::Duration = time::Duration::minutes(10);
 pub(crate) const QUEUE: QueueTable = QueueTable {
     name: "cat_engine_calls",
     id: "call_id",
+    logged: |row| ("row", json!(row)),
 };
 
 /// A call to queue.

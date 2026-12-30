@@ -90,7 +90,10 @@ function ToEnter({
       title={words.toImport(rows.length)}
       parent={{ ...parent, onFollow: onLeave }}
       lead={
-        <p>{`${said(preview, words.wouldImport)} ${words.notYet(file)}`}</p>
+        <p>
+          {said(preview, words.wouldImport)}{" "}
+          {entering.refusal === undefined ? words.notYet(file) : null}
+        </p>
       }
     >
       <div className="staff-section">

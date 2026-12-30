@@ -1,7 +1,7 @@
 //! The attempts learners launched, and the line items their scores go to,
-//! until the kernel erases their candidate.
+//! until the kernel erases their candidate or deletes their delivery.
 
-use provatia_kernel_client::AttemptId;
+use provatia_kernel_client::{AttemptId, DeliveryId};
 use reqwest::Url;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
@@ -33,12 +33,13 @@ pub(crate) struct RecordedAttempt {
     pub(crate) line_items: Vec<String>,
 }
 
-/// Stores that `attempt`, which the kernel started at `created_at` for the
-/// learner whose subject claim is `subject`, was launched last through the
-/// learning platform of `registration_id`, for which `connection` acts, in
-/// place of an earlier launch's registration: two registrations of one issuer
-/// on one tenant give a learner the same candidate, and so the same attempt.
-/// The attempt is of the registration's tenant, which its row records.
+/// Stores that `attempt`, which the kernel started in `delivery` at
+/// `created_at` for the learner whose subject claim is `subject`, was launched
+/// last through the learning platform of `registration_id`, for which
+/// `connection` acts, in place of an earlier launch's registration: two
+/// registrations of one issuer on one tenant give a learner the same candidate,
+/// and so the same attempt. The attempt is of the registration's tenant, which
+/// its row records.
 ///
 /// # Errors
 ///
@@ -46,16 +47,17 @@ pub(crate) struct RecordedAttempt {
 pub(crate) async fn insert(
     connection: &mut PgConnection,
     registration_id: RegistrationId,
-    (attempt, created_at): (&AttemptId, OffsetDateTime),
+    (attempt, delivery, created_at): (&AttemptId, &DeliveryId, OffsetDateTime),
     subject: &str,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-         VALUES ($1, $2, $3, $4)
+        "INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+         VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (attempt_id) DO UPDATE SET registration_id = excluded.registration_id",
     )
     .bind(attempt.as_str())
     .bind(registration_id.0)
+    .bind(delivery.as_str())
     .bind(subject)
     .bind(created_at)
     .execute(connection)
@@ -149,20 +151,26 @@ pub(crate) async fn load(
     Ok(recorded)
 }
 
-/// Deletes `erased`, attempts whose candidate the kernel erased, with the
-/// subject claims of their learners, their waiting scores, and their line
-/// items, through `connection`, which acts for a registration of their
-/// tenant.
+/// Deletes `attempts` and every attempt of `deliveries`, with the subject
+/// claims of their learners, their waiting scores, and their line items,
+/// through `connection`, which acts for a registration of their tenant.
 ///
 /// # Errors
 ///
 /// Returns a failure of the database.
 pub(crate) async fn delete(
     connection: &mut PgConnection,
-    erased: &[AttemptId],
+    attempts: &[AttemptId],
+    deliveries: &[DeliveryId],
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM attempts WHERE attempt_id = ANY($1)")
-        .bind(erased.iter().map(AttemptId::as_str).collect::<Vec<_>>())
+    sqlx::query("DELETE FROM attempts WHERE attempt_id = ANY($1) OR delivery_id = ANY($2)")
+        .bind(attempts.iter().map(AttemptId::as_str).collect::<Vec<_>>())
+        .bind(
+            deliveries
+                .iter()
+                .map(DeliveryId::as_str)
+                .collect::<Vec<_>>(),
+        )
         .execute(connection)
         .await
         .map(drop)

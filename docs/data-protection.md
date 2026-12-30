@@ -32,12 +32,12 @@ Row-level security keeps tenants apart. In the object store the kernel alone doe
 | Score reports, each with the name, the reference, and the scores it shows | Personal | Assessment platform | The same, or the report is withdrawn, which leaves its number and its times |
 | Email address and name of a staff member | Personal | Assessment platform | An administrator [removes them](staff-guide.md#remove-the-name-of-someone-who-left) after the staff member left, or the [organisation is removed](operating.md#commands) |
 | The roles and the language of a staff member, and the examinations and rooms they are assigned to | Personal | Assessment platform | The organisation is removed, or the examination deleted |
-| The name in a signature of an [examination's report](platform-api/invigilation.md#report-of-an-examination) | Personal | Assessment platform | The examination is deleted, or the organisation removed |
+| The name in a signature of an [examination's report](staff-guide.md#closing-and-the-report) | Personal | Assessment platform | The examination is deleted, or the organisation removed |
 | The browser a staff member signed in with, and when they last used it | Personal | Assessment platform | The staff session ends, or within 1 hour of its expiry |
 | How many sign-ins of a staff member failed in a row, counted for each browser they signed in with and once for all others | Personal | Assessment platform | A sign-in succeeds or is reset, or 90 days have passed since that browser signed in |
 | The audit trail, which names staff members and candidate records by identifier | Personal | Assessment platform | The organisation is removed |
 | Events, which name the same by identifier | Personal | Kernel and assessment platform | 90 days have passed |
-| The subject claim of a learner | Personal | LTI tool | The kernel erases the candidate, or the registration is removed ([Scores](lti-tool.md#scores)) |
+| The subject claim of a learner | Personal | LTI tool | The kernel erases the candidate or deletes the delivery, or the registration is removed ([Scores](lti-tool.md#scores)) |
 | Tests, items, stimuli, recordings | Confidential | Kernel | The content is deleted |
 | Responses not yet acknowledged, notes, flags, the supports a candidate turned on, a mark or a question begun | Personal or confidential | The browser | [Limits](threat-model.md#limits) of the threat model |
 | Passwords, sessions, credentials, codes, keys | Secret | Each service | [Keys and secrets](#keys-and-secrets) |
@@ -57,7 +57,7 @@ The reason of a [withdrawal](platform-api/examinations.md#withdrawal) or a reins
 | Who | Learns the reason |
 |---|---|
 | Staff and credentials with `results:read` | In the [result of the attempt](platform-api/results.md#the-result-of-an-attempt) |
-| Those with `invigilation:read` | In the [record](platform-api/invigilation.md#record-of-an-entry) of the entry and the [report](platform-api/invigilation.md#report-of-an-examination) of the examination |
+| Those with `invigilation:read` | In [everything that happened](staff-guide.md#help-one-candidate) to the candidate, and in the [report](staff-guide.md#closing-and-the-report) of the examination |
 | The candidate | When they ask for [what is held of them](platform-api/data-export.md#one-candidate). Their code says that they are no longer registered, and not why |
 | Whoever looks up a score report | Not at all: it says that the report was withdrawn |
 | Whoever reads the exported results, the audit trail, or the events | Not at all: each says that the entry was withdrawn, and not why |
