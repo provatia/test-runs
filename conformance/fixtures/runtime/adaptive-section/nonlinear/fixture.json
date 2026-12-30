@@ -44,7 +44,7 @@
       },
       "expect": {
         "test": {
-          "state": "initial",
+          "state": "interacting",
           "position": {
             "testPart": "P1",
             "item": "Q2"

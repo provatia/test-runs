@@ -300,6 +300,39 @@ test("Page Down goes on by no more than what can be read, where the bars take ha
   expect(step).toBeGreaterThan(room / 2);
 });
 
+/** player/shell#Text box reached with Tab */
+test("the text box of an essay is wholly in sight between the bars once Tab has reached it", async ({
+  page,
+}) => {
+  await openHostPage(page, await startEssay());
+  await page.addStyleTag({ content: ROOM_AROUND });
+  await untilBarsAreWatched(page);
+  const box = page.locator("provatia-player textarea");
+  const { top } = await boxOf(box);
+  const bar = page.locator("provatia-player .bottom");
+  await page.evaluate(
+    (by) => {
+      window.scrollBy({ top: by, behavior: "instant" });
+    },
+    top + 40 - (await boxOf(bar)).top,
+  );
+  expect((await boxOf(box)).bottom).toBeGreaterThan((await boxOf(bar)).top);
+
+  await box.evaluate((shown) => {
+    const before = document.createElement("button");
+    shown.before(before);
+    before.focus({ preventScroll: true });
+  });
+  await page.keyboard.press("Tab");
+  await expect(box).toBeFocused();
+  await expect
+    .poll(async () => (await boxOf(box)).bottom)
+    .toBeLessThanOrEqual((await boxOf(bar)).top);
+  expect((await boxOf(box)).top).toBeGreaterThanOrEqual(
+    (await boxOf(page.locator("provatia-player .top"))).bottom,
+  );
+});
+
 /** player/shell#Host page with a bar of its own */
 test("what a host page keeps clear at its top stays clear beside the player's bar, and alone once the player is gone", async ({
   page,

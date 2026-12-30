@@ -7,7 +7,7 @@ import {
   answerRequests,
   buttonOf,
   press,
-  refuseRequests,
+  refused,
   shownButton,
   showScreen,
 } from "../../../support.tsx";
@@ -39,13 +39,13 @@ test("the quit password is asked for at a press, and hidden at the next", async 
   expect(buttonOf(host, WORDS.show)).toBeDefined();
 });
 
-test("a quit password that is refused says why", async () => {
-  refuseRequests(() => true);
+test("a quit password whose key is lost says so", async () => {
+  answerRequests(() => refused(409, "no_quit_password"));
   const { host } = showScreen(<QuitPassword id="exm_1" />);
 
   press(buttonOf(host, WORDS.show));
 
   await expect
     .poll(() => host.querySelector("[role=alert]")?.textContent)
-    .toBeTruthy();
+    .toBe(WORDS.lost);
 });

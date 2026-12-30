@@ -31,7 +31,7 @@ import { isOf, LeftOutNotice, useLeftOut } from "./left-out.tsx";
 import { partsOf } from "./named.ts";
 import { NewCodes } from "./new-codes.tsx";
 import { describedBy, useOthers } from "./others.ts";
-import { roomsOf, shownHours } from "./rooms/rooms.ts";
+import { haveHours, roomsOf, shownHours } from "./rooms/rooms.ts";
 
 /** What entering the absent has come to. */
 interface Entered {
@@ -201,9 +201,9 @@ export function AbsentCandidates({
                 enter(withRooms.id, room.name),
               )}
             >
-              {(withRooms.room_hours ?? []).length === 0
-                ? null
-                : shownHours(room, withRooms, language)}
+              {haveHours(withRooms)
+                ? shownHours(room, withRooms, language)
+                : null}
             </Row>
           )}
         </Rows>

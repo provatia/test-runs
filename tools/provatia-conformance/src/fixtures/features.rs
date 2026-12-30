@@ -1,22 +1,22 @@
 //! The feature check: each feature a fixture lists is an identifier of
 //! Appendix A of the Conformance Certification Guide, and one that a document
-//! can use, a [`Feature`] of `provatia-qti`, is one that the QTI documents or
-//! the PNP document of the fixture use. A feature that no document uses by
-//! interpretation INT-024, such as T-14 or a feature of content packaging, is
-//! not checked against the documents. No document uses a feature beyond the
-//! level at which its fixture counts, and each feature the guide requires is
-//! carried by a fixture. Those it leaves elective are the coverage check's.
+//! can use is one that the QTI documents or the PNP document of the fixture
+//! use. A feature that no document uses by interpretation INT-024, such as
+//! T-14 or a feature of content packaging, is not checked against the
+//! documents. No document uses a feature beyond the level at which its fixture
+//! counts, and each feature the guide requires is carried by a fixture. Those
+//! it leaves elective are the coverage check's.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::pnp::PnpDocument;
 use provatia_qti::{
-    AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest, DocumentError, Feature,
-    xml,
+    AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest, DocumentError, xml,
 };
 
 use super::Fixture;
 use crate::certification::{Identifier, Requirement, level_of};
+use crate::constructs::{features_used, is_usable};
 use crate::{PNP, QTI, Result};
 
 /// Each problem of the features `fixture` lists: a document of the fixture
@@ -51,7 +51,7 @@ pub(crate) fn problems(fixture: &Fixture) -> Result<Vec<String>> {
             continue;
         };
         listed.push(identifier);
-        if Feature::from_token(&token).is_some_and(|feature| !used.contains_key(&feature)) {
+        if is_usable(identifier) && !used.contains_key(&identifier) {
             problems.push(format!(
                 "{}: lists {token}, which none of its documents uses",
                 fixture.id
@@ -60,12 +60,11 @@ pub(crate) fn problems(fixture: &Fixture) -> Result<Vec<String>> {
     }
     if let Some(level) = level_of(&listed) {
         for (feature, name) in &used {
-            let requirement = Identifier::parse(feature.token()).map(Identifier::requirement);
-            if let Some(requirement) = requirement.filter(|requirement| *requirement > level) {
+            let requirement = feature.requirement();
+            if requirement > level {
                 problems.push(format!(
-                    "{}: {name} uses {}, {requirement}, and the features it lists count it at the {level} level",
-                    fixture.id,
-                    feature.token()
+                    "{}: {name} uses {feature}, {requirement}, and the features it lists count it at the {level} level",
+                    fixture.id
                 ));
             }
         }
@@ -98,26 +97,27 @@ pub(crate) fn uncarried(
         .filter(move |token| !carried.contains(token))
 }
 
-/// The features the document `text` uses when it is an item, a test, a
+/// The features that the document `text` uses when it is an item, a test, a
 /// section document, a shared stimulus, or a PNP document. Any other
 /// document, such as a response processing template or a manifest, uses
 /// none.
-fn features(text: &str) -> Result<BTreeSet<Feature>, DocumentError> {
+pub(crate) fn features(text: &str) -> Result<BTreeSet<Identifier>, DocumentError> {
     let root = xml::parse(text)?;
     let is = |local| root.name.is(Some(QTI), local);
-    Ok(if root.name.is(Some(PNP), "access-for-all-pnp") {
-        PnpDocument::read(text)?.conformance_features()
+    if root.name.is(Some(PNP), "access-for-all-pnp") {
+        PnpDocument::read(text)?;
     } else if is("qti-assessment-item") {
-        AssessmentItem::read_tree(&root)?.conformance_features()
+        AssessmentItem::read_tree(&root)?;
     } else if is("qti-assessment-test") {
-        AssessmentTest::read_tree_with_sections(&root, |_, _| None)?.conformance_features()
+        AssessmentTest::read_tree_with_sections(&root, |_, _| None)?;
     } else if is("qti-assessment-section") {
-        AssessmentSection::read_tree(&root)?.conformance_features()
+        AssessmentSection::read_tree(&root)?;
     } else if is("qti-assessment-stimulus") {
-        AssessmentStimulus::read_tree(&root)?.conformance_features()
+        AssessmentStimulus::read_tree(&root)?;
     } else {
-        BTreeSet::new()
-    })
+        return Ok(BTreeSet::new());
+    }
+    Ok(features_used(&root))
 }
 
 #[cfg(test)]

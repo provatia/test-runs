@@ -14,5 +14,5 @@ What checks, starts, and releases the repository as a whole, run from its root. 
 | `build-release.ts` | The [release build](../docs/releasing.md) |
 | `executable-notices.sh`, `notices/` | The licences, the notices, and the software bill of materials of an executable, in a release and in an image, and the texts that nothing it is built from brings along |
 | `bundles/` | What the bundles of the player and of both interfaces take beside Vite: plugins of their builds, the compressed copies that a service sends, and what the measurements of their size read |
-| `changed-parts.ts` | What each job of CI runs for a change |
+| `changed-parts.sh` | What each job of CI runs for a change |
 | `lib/` | What the scripts share, and what one of them keeps apart for its test |

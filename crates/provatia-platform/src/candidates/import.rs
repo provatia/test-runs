@@ -196,6 +196,7 @@ pub(crate) struct ImportedCandidateRecords {
     request_body(content = String, content_type = "text/csv", description = "Comma-separated values (RFC 4180) in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `reference,name,groups`; `groups` holds names of groups separated by `;`, at most 1,000 names in the file, and 100,000 in its rows together"),
     responses(
         (status = 200, description = "What the import did with the rows, or would do", body = ImportedCandidateRecords),
+        (status = 400, description = "The query cannot be decoded, or the file cannot be received whole or is not UTF-8: `malformed_request`"),
         (status = 403, description = RECORD_NOT_ASSIGNED),
         (status = 413, description = "The file is longer than 2 MiB: `body_too_large`"),
         (status = 415, description = "The body is not `text/csv`: `unsupported_media_type`"),

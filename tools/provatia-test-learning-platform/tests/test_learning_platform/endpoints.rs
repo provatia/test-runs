@@ -343,7 +343,8 @@ async fn a_score_without_a_user_is_refused_and_not_recorded() {
 }
 
 #[tokio::test]
-async fn the_recorded_scores_of_a_link_are_served_in_the_order_they_arrived() {
+async fn the_scores_of_a_link_are_served_in_the_order_they_arrived_and_none_is_older_than_the_last()
+{
     let installation = start().await;
     let (platform, tool) = (&installation.platform, &installation.tool);
     Browser::new()
@@ -353,7 +354,15 @@ async fn the_recorded_scores_of_a_link_are_served_in_the_order_they_arrived() {
     let token = access_token(platform, &tool.key).await;
     let mut second = score();
     second["scoreGiven"] = json!(9);
-    for posted in [score(), second.clone()] {
+    second["timestamp"] = json!("2026-12-05T10:00:01.000Z");
+    let mut within_the_second = second.clone();
+    within_the_second["timestamp"] = json!("2026-12-05T10:00:01.900Z");
+    for (posted, expected) in [
+        (score(), StatusCode::NO_CONTENT),
+        (second.clone(), StatusCode::NO_CONTENT),
+        (within_the_second, StatusCode::CONFLICT),
+        (score(), StatusCode::CONFLICT),
+    ] {
         let status = http_client()
             .post(scores_url(platform, "link-1"))
             .bearer_auth(&token)
@@ -363,7 +372,7 @@ async fn the_recorded_scores_of_a_link_are_served_in_the_order_they_arrived() {
             .await
             .expect("a response")
             .status();
-        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert_eq!(status, expected);
     }
     let url = Url::parse(&platform.issuer())
         .expect("the issuer is a URL")

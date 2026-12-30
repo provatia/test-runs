@@ -26,6 +26,11 @@ pub(crate) struct CandidateNeeds {
     pub(crate) scores: Vec<NeededScore>,
     /// The test parts of which a candidate takes those they chose, in order.
     pub(crate) parts: Vec<ChosenPart>,
+    /// Whether the test has no part but these, so that a candidate who chose
+    /// none may have nothing to start; absent without such parts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    every_part_chosen: Option<bool>,
     /// How many entries of the examination take how many of the parts, the
     /// most parts first; absent of a test alone, and without such parts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -89,7 +94,19 @@ impl CandidateNeeds {
     /// What the test `described` needs, some of whose outcomes `scores`, the
     /// cohort scores of an examination or a template, target.
     pub(crate) fn of(described: &ContentDescription, scores: &[CohortScore]) -> Self {
-        let parts = described.structure.iter().flat_map(|test| &test.parts);
+        let parts: Vec<_> = (described.structure.iter())
+            .flat_map(|test| &test.parts)
+            .collect();
+        let chosen: Vec<ChosenPart> = parts
+            .iter()
+            .filter_map(|part| {
+                Some(ChosenPart {
+                    identifier: part.identifier.as_str().to_owned(),
+                    title: part.title.clone(),
+                    variable: part.chosen_by.as_ref()?.as_str().to_owned(),
+                })
+            })
+            .collect();
         Self {
             scores: described
                 .outcomes
@@ -106,15 +123,8 @@ impl CandidateNeeds {
                     })
                 })
                 .collect(),
-            parts: parts
-                .filter_map(|part| {
-                    Some(ChosenPart {
-                        identifier: part.identifier.as_str().to_owned(),
-                        title: part.title.clone(),
-                        variable: part.chosen_by.as_ref()?.as_str().to_owned(),
-                    })
-                })
-                .collect(),
+            every_part_chosen: (!chosen.is_empty()).then_some(chosen.len() == parts.len()),
+            parts: chosen,
             parts_taken: None,
         }
     }
@@ -226,6 +236,7 @@ pub(crate) fn value_of(
 
 #[cfg(test)]
 mod tests {
+    use provatia_kernel_testing::answer;
     use serde_json::json;
 
     use super::*;
@@ -233,72 +244,67 @@ mod tests {
     /// platform/access#Score of an earlier stage, and a part that some take
     #[test]
     fn a_test_needs_the_scores_from_elsewhere_and_the_choice_among_its_parts() {
-        let part = |identifier: &str, title: &str| {
-            json!({
-                "identifier": identifier, "title": title, "navigation_mode": "nonlinear",
-                "submission_mode": "individual", "time_limits": {}, "sections": [],
-            })
-        };
+        let part =
+            |identifier: &str, title: &str| json!({ "identifier": identifier, "title": title });
         let mut chosen = part("PSI", "Psikotes tambahan");
         chosen["chosen_by"] = json!("CHOSEN_PARTS");
-        let described = |adaptive_sections: serde_json::Value| -> ContentDescription {
-            serde_json::from_value(json!({
-                "title": "SKB CPNS", "qti_identifier": "skb", "root": "rot_1", "path": "test.xml",
-                "outcomes": [
-                    { "identifier": "SCORE", "cardinality": "single", "base_type": "float" },
-                    { "identifier": "SKD", "interpretation": "Nilai SKD", "cardinality": "single",
-                      "base_type": "float", "external_scored": "externalMachine",
-                      "minimum": 0.0, "maximum": 550.0 },
-                    { "identifier": "BANDS", "cardinality": "ordered", "base_type": "float",
-                      "external_scored": "externalMachine" },
-                    { "identifier": "INTERVIEW", "cardinality": "single", "base_type": "float",
-                      "external_scored": "human" },
-                ],
-                "structure": {
-                    "time_limits": {}, "shows_solutions": false,
-                    "parts": [part("SKB", "Bidang"), chosen],
-                },
-                "interactions": [], "context_variables": [], "adaptive_sections": adaptive_sections,
-                "features": [], "items": [], "vendor_extensions": [],
-                "plays_sound": false,
-            }))
-            .expect("a description")
-        };
-
-        let needs = |adaptive_sections| {
-            serde_json::to_value(CandidateNeeds::of(&described(adaptive_sections), &[]))
+        let needs = |parts: &[&serde_json::Value], adaptive_sections: serde_json::Value| {
+            let described = answer(
+                "ContentDescription",
+                json!({
+                    "outcomes": [
+                        { "identifier": "SCORE", "cardinality": "single", "base_type": "float" },
+                        { "identifier": "SKD", "interpretation": "Nilai SKD", "cardinality": "single",
+                          "base_type": "float", "external_scored": "externalMachine",
+                          "minimum": 0.0, "maximum": 550.0 },
+                        { "identifier": "BANDS", "cardinality": "ordered", "base_type": "float",
+                          "external_scored": "externalMachine" },
+                        { "identifier": "INTERVIEW", "cardinality": "single", "base_type": "float",
+                          "external_scored": "human" },
+                    ],
+                    "structure": { "parts": parts },
+                    "adaptive_sections": adaptive_sections,
+                }),
+            );
+            let described: ContentDescription =
+                serde_json::from_value(described).expect("a description");
+            serde_json::to_value(CandidateNeeds::of(&described, &[]))
                 .expect("the needs are written")
         };
+        let everyones = part("SKB", "Bidang");
 
         assert_eq!(
-            needs(json!([])),
+            needs(&[&everyones, &chosen], json!([])),
             json!({
                 "scores": [{ "identifier": "SKD", "label": "Nilai SKD", "number_type": "float",
                              "minimum": 0.0, "maximum": 550.0 }],
                 "parts": [{ "identifier": "PSI", "title": "Psikotes tambahan",
                             "variable": "CHOSEN_PARTS" }],
+                "every_part_chosen": false,
             })
         );
         // The engine of an adaptive section can set the score.
-        let adaptive = json!([{ "identifier": "S1", "parameters": [] }]);
-        assert_eq!(needs(adaptive)["scores"], json!([]));
+        let adaptive = json!([{ "identifier": "S1" }]);
+        let chosen_alone = needs(&[&chosen], adaptive);
+        assert_eq!(chosen_alone["scores"], json!([]));
+        assert_eq!(chosen_alone["every_part_chosen"], true);
+        assert_eq!(
+            needs(&[&everyones], json!([])).get("every_part_chosen"),
+            None
+        );
     }
 
     /// platform/entries#Score below 0
     #[test]
     fn a_score_from_elsewhere_begins_at_0_where_a_greatest_value_alone_is_declared() {
         let refusals = |minimum: Option<f64>, maximum: Option<f64>| {
-            let described: ContentDescription = serde_json::from_value(json!({
-                "title": "SKB CPNS", "qti_identifier": "skb", "root": "rot_1", "path": "test.xml",
-                "outcomes": [{
-                    "identifier": "SKD", "cardinality": "single", "base_type": "float",
-                    "external_scored": "externalMachine", "minimum": minimum, "maximum": maximum,
-                }],
-                "interactions": [], "context_variables": [], "adaptive_sections": [],
-                "features": [], "items": [], "vendor_extensions": [],
-                "plays_sound": false,
-            }))
-            .expect("a description");
+            let outcome = json!({
+                "identifier": "SKD", "cardinality": "single", "base_type": "float",
+                "external_scored": "externalMachine", "minimum": minimum, "maximum": maximum,
+            });
+            let described = answer("ContentDescription", json!({ "outcomes": [outcome] }));
+            let described: ContentDescription =
+                serde_json::from_value(described).expect("a description");
             [-5, 0, 550, 4_400]
                 .map(|given| needed_value(&described, "SKD", &json!(given), &[]).err())
         };

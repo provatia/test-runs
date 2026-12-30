@@ -169,6 +169,10 @@ The assessment platform SHALL let a request with `content:read` take a test vers
 - **WHEN** an author previews a test whose item prints the context variable `COHORT`, stating `"B2"` for it
 - **THEN** the item the author sees shows `B2`
 
+#### Scenario: Preview of a test whose parts are chosen
+- **WHEN** a client previews a test whose parts `physics`, `chemistry`, and `biology` are each chosen by `SUBJECTS`, first without a value for it, and then with `chemistry`
+- **THEN** the platform refuses the first with 409 and `nothing_presented`, and the second begins at the item of `chemistry`
+
 ### Requirement: Preview of an unsaved question
 The assessment platform SHALL let a request with `content:write` preview a question it carries and has not saved, as "Preview" states for an item version, SHALL refuse one it would refuse to save, and SHALL list the item of the preview nowhere.
 

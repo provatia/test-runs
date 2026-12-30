@@ -5,6 +5,7 @@ import {
   type WayOut,
   waysOutOf,
 } from "@provatia/player-testing/ways-out";
+import { ENGLISH as WORDS } from "@provatia/staff-interface/strings";
 import { ENGLISH as EXAMINATIONS } from "@provatia/staff-interface/strings/examinations";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -18,7 +19,7 @@ import {
   place,
   publishExamination,
 } from "../../steps/simulation.ts";
-import { closeExamination, releaseOthers } from "../../steps/staff.ts";
+import { closeExamination, press, releaseOthers } from "../../steps/staff.ts";
 import { expectOptions } from "../steps/question-screen.ts";
 import { resultLaterRun } from "../steps/results.ts";
 import { type Runs, test } from "../steps/runs.ts";
@@ -73,12 +74,13 @@ async function giveKeys(
  * The runs of an examination of SIMAK UI taken in Safe Exam Browser and
  * admitted by an invigilator, each in an ordinary browser whose page is
  * given the keys as `giveKeys` says; no run is made in Safe Exam Browser
- * itself. A code entered without the keys, or with one the examination does
- * not hold, is answered with the link that opens Safe Exam Browser, whose
- * configuration is the one staff save. With them the candidate enters,
- * waits, starts, answers, is stopped once their page lacks the keys, goes on
- * once resumed, goes through the five subtests, and ends, while every link,
- * form, `target`, and window a page offers is recorded as it is rendered.
+ * itself. A code entered without the keys is answered with the link that opens
+ * Safe Exam Browser, whose configuration is the one staff save, and one entered
+ * with a key the examination does not hold, with what is wrong. With the keys
+ * the candidate enters, waits, starts, answers, is stopped once their page
+ * lacks them, goes on once resumed, goes through the five subtests, and ends,
+ * while every link, form, `target`, and window a page offers is recorded as it
+ * is rendered.
  */
 async function safeExamBrowserRuns(
   runs: Runs,
@@ -111,11 +113,21 @@ async function safeExamBrowserRuns(
     closes_at: new Date(Date.now() + 10_800_000).toISOString(),
     attempt_limit: 1,
     safe_exam_browser: true,
-    browser_exam_keys: BROWSER_EXAM_KEYS,
   });
   await staff(`/v1/examinations/${created.id}/entries`, {
     candidate_records: [record.id],
   });
+  // What each version of the browser computes its key from.
+  const { browserExamKeys, saveConfiguration } = EXAMINATIONS.examinations;
+  await administrator.goto(`/examinations/${created.id}/settings`);
+  const download = administrator.waitForEvent("download");
+  await press(administrator, saveConfiguration);
+  const saved = readFileSync(await (await download).path());
+  await administrator
+    .getByRole("textbox", { name: browserExamKeys })
+    .fill(BROWSER_EXAM_KEYS.join("\n"));
+  await press(administrator, WORDS.save);
+  await administrator.waitForURL(`**/examinations/${created.id}`);
   const published = await staff<{ config_key: string }>(
     `/v1/examinations/${created.id}/publication`,
     {},
@@ -129,14 +141,6 @@ async function safeExamBrowserRuns(
   const opening = (page: Page) =>
     page.getByRole("link", { name: "Open Safe Exam Browser" });
   await runs.run("configuration for staff and candidates", async () => {
-    await administrator.goto(`/examinations/${created.id}/settings`);
-    const download = administrator.waitForEvent("download");
-    await administrator
-      .getByRole("button", {
-        name: EXAMINATIONS.examinations.saveConfiguration,
-      })
-      .click();
-    const saved = readFileSync(await (await download).path());
     const ordinary = await newPage(browser);
     await enterCode(ordinary, code);
     await expect(opening(ordinary)).toHaveAttribute("href", /^sebs?:/);
@@ -145,15 +149,25 @@ async function safeExamBrowserRuns(
     expect(served.status()).toBe(200);
     expect((await served.body()).equals(saved)).toBe(true);
   });
-  for (const [name, keys] of [
-    ["another config key", [sha256("another"), BROWSER_EXAM_KEYS[0]]],
-    ["another browser exam key", [configKey, sha256("version 3")]],
+  for (const [name, keys, said] of [
+    [
+      "another config key",
+      [sha256("another"), BROWSER_EXAM_KEYS[0]],
+      "This Safe Exam Browser was not opened for this examination.",
+    ],
+    [
+      "another browser exam key",
+      [configKey, sha256("version 3")],
+      "This examination does not accept this version of Safe Exam Browser.",
+    ],
   ] as const) {
     await runs.run(name, async () => {
       const other = await newPage(browser);
       await giveKeys(other, loaded, ...keys);
       await enterCode(other, code);
-      await expect(opening(other)).toBeVisible();
+      await expect(other.getByText(said)).toBeVisible();
+      // Safe Exam Browser would block it.
+      await expect(opening(other)).toHaveCount(0);
     });
   }
   for (const [name, key] of [

@@ -75,9 +75,10 @@ export const ENGLISH = {
       `${organization}, at ${address}. Your ${roles.length === 1 ? "role" : "roles"}: ${roles.join(", ")}`,
     verificationHeading: "Add your authenticator app",
     verificationInstructions:
-      "Scan this with an authenticator app, or type the key into it. Then enter the 6 digits it shows.",
+      "Scan this with an authenticator app on your phone, such as Google Authenticator, or type the key into it. Then enter the 6 digits it shows.",
     /** On a device that cannot scan its own screen. */
-    eachSignIn: "Each time you sign in, you type 6 digits from that app.",
+    eachSignIn:
+      "Each time you sign in, you type 6 digits from that app. If you have none, install one first, such as Google Authenticator.",
     openApp: "Open the app",
     copyKey: "Copy the key",
     keyCopied: "The key is copied.",
@@ -120,13 +121,13 @@ export const ENGLISH = {
       "Only an administrator does this. Your roles may have changed: reload the page.",
     admission_closed:
       "Its time has passed, so nobody could start. Choose a later time first.",
-    attempt_changed:
-      "The candidate has begun or ended the test since this page was read. See where they stand now, and press again if they are still to go.",
     attempt_not_suspended: "They are not paused.",
     attempt_open: "They are writing, or were on another computer.",
     attempt_started: "Someone has started already, so this stays as it is.",
     attempt_suspended: "They are paused already.",
     body_too_large: "This is too large to be taken.",
+    body_too_slow:
+      "This took too long to arrive. Send a smaller file, or use a faster connection.",
     cat_engine_failed:
       "A CAT engine did not answer, or refused. Check its addresses and credentials, and try again.",
     cat_engine_refused:
@@ -150,8 +151,7 @@ export const ENGLISH = {
     report_not_printable:
       "Some letters of this report cannot be printed. Write the name or the title in Latin letters, and another report is issued.",
     reports_off: "This examination issues no score reports.",
-    room_not_finished:
-      "A candidate in this room may still start, or has not finished. The report is there once everyone has.",
+    request_timeout: "The connection was interrupted. Try again.",
     examination_not_published:
       "The examination is not published, so this cannot be done.",
     examination_published:
@@ -169,16 +169,16 @@ export const ENGLISH = {
     kernel_unavailable:
       "The service that holds the tests and the answers did not respond. Try again.",
     last_administrator:
-      "This is the last administrator. Make someone else one first.",
+      "No other administrator can sign in yet. Make someone else one, and wait until they have set up their sign-in.",
     missing_scope:
       "Your roles do not let you do this. They may have changed: reload the page.",
     no_open_attempt: "They are not writing any more.",
-    no_quit_password:
-      "Its quit password can no longer be read: the key that sealed it is lost. The browser is left by the link on the last page alone.",
     no_response_to_mark:
       "Nothing more is yours to mark here: the rest is with other markers, or you have marked it.",
     no_time_limit: "This part has no time limit, so it takes no more time.",
     not_found: "This is no longer there, or never was.",
+    nothing_presented:
+      "No part of this test is shown with this context. Set a context whose variables choose at least one.",
     organization_suspended:
       "Your organisation’s service is suspended, so this cannot be done now. Ask who runs this installation.",
     password_too_common:
@@ -202,8 +202,6 @@ export const ENGLISH = {
       "This response is no longer with you, so your mark was not recorded.",
     response_not_settled:
       "This response is not marked yet, or its score is still being stored, so its score cannot be corrected.",
-    result_not_final:
-      "One of those chosen is not final any more, so none was released. Look at the list again.",
     results_released:
       "Results were released, so what candidates see stays as it is.",
     temporarily_unavailable: "It is too busy to answer now. Try again.",

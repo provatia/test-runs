@@ -136,7 +136,7 @@ When the entry is admitted with no open attempt, the candidate interface SHALL s
 - **THEN** the page says that the examination is suspended and shows no item, and Start starts the attempt once it is resumed
 
 ### Requirement: What an attempt allows is said before it
-The start page, and the waiting page of a new attempt, SHALL say what `specs/platform/admission` "What an attempt allows" gives of it: the room, the time, the questions, the times of the test parts, until when it may start, when everyone stops, and, where there are several attempts, which one this is and which one a rank counts. They SHALL say that the time begins at the press of Start, and not where test parts follow the clock, and SHALL say within a minute what of it changes.
+The start page, and the waiting page of a new attempt, SHALL say what `specs/platform/admission` "What an attempt allows" gives of it: the room, the time, the questions, the times of the test parts, until when it may start, when everyone stops, and, where there are several attempts, which one this is and which one a rank counts. They SHALL say that a time they give begins at the press of Start, and not where test parts follow the clock, and SHALL say within a minute what of it changes.
 
 #### Scenario: Time, questions, and the last start
 - **WHEN** a candidate with 12.5 minutes of additional time is admitted at 08:00 to a test of 100 minutes and 110 questions, which may be started until 08:30
@@ -145,6 +145,10 @@ The start page, and the waiting page of a new attempt, SHALL say what `specs/pla
 #### Scenario: Everyone stops at one time
 - **WHEN** the start page is shown in an examination whose `ends_at` is 12:30
 - **THEN** it says that everyone stops at 12:30, whenever they started
+
+#### Scenario: Test without a time limit
+- **WHEN** the start page of a test without a time limit is shown
+- **THEN** it says that the test begins at the press of Start, and speaks of no time of the candidate's own
 
 #### Scenario: Parts that follow the clock
 - **WHEN** the start page is shown in an examination whose first part, "Reading", is open from 08:00 to 09:00
@@ -165,9 +169,16 @@ The start page SHALL say that a candidate whose details these are not presses no
 - **WHEN** a candidate enters the access code of an examination that admits automatically
 - **THEN** the start page is shown at once, with no waiting page, and says that a candidate whose details these are not tells whoever gave them the access code
 
+### Requirement: Start that staff have to mend
+When a start is refused for what staff gave the examination or the entry, the start page SHALL stay and offer Start again. It SHALL say that the examination could not start, or, where the test has no part for the candidate (`specs/platform/attempt-settings` "Entry without a part"), that no part of it is open for them, and to tell the invigilator, or, where entries are admitted automatically, whoever gave them the access code.
+
 #### Scenario: Start that the kernel refuses
 - **WHEN** a candidate presses Start and the assessment platform answers with the kernel's refusal of the examination's context
 - **THEN** the page says that the examination could not start and that the candidate should tell the invigilator, or whoever gave them the access code where the examination admits automatically, keeps the start page, and offers Start again
+
+#### Scenario: Candidate whose parts nobody entered
+- **WHEN** a candidate whose entry names no part presses Start in an examination whose every test part is one that candidates choose, and presses it again once a coordinator has entered theirs
+- **THEN** the page first says that no part of the examination is open for them, and to tell the invigilator, and then shows the first item
 
 ### Requirement: Start code on the start page
 Where the examination states a start code (`specs/platform/admission` "Start code setting"), the start page SHALL take it in a field beside Start, SHALL say that the invigilator announces it, and, when the start is refused for it, SHALL say under the field whether the code is wrong or not yet released, keeping the code typed.
@@ -278,7 +289,7 @@ The candidate interface SHALL load the player once an access code is accepted wh
 - **THEN** the page says that it could not be loaded, and then shows the first item, without the access code being entered again
 
 ### Requirement: The examination in the player
-The candidate interface SHALL present the attempt in the complete player of `specs/player/composition`, with the candidate session token the assessment platform gives its entry token.
+The candidate interface SHALL present the attempt in the complete player of `specs/player/composition`, with the candidate session token the assessment platform gives its entry token. Where the kernel refuses to open an attempt, but for its token, the page SHALL say that it could not be loaded, and SHALL offer to try again; where it refuses to open a review, the results SHALL say that the answers could not be opened.
 
 #### Scenario: Timed test
 - **WHEN** a candidate presses Start in an examination whose test has a time limit of 90 minutes
@@ -287,6 +298,14 @@ The candidate interface SHALL present the attempt in the complete player of `spe
 #### Scenario: Examination with an end
 - **WHEN** a candidate presses Start at 12:10 in an examination whose `ends_at` is 12:30 and whose test has a time limit of 90 minutes
 - **THEN** the player shows 20 minutes remaining, and no other time
+
+#### Scenario: Attempt that the kernel refuses to open
+- **WHEN** a candidate presses Start, and the kernel refuses to open the attempt, as for a request that it takes to be from outside Safe Exam Browser
+- **THEN** the page says that it could not be loaded, and shows the first item once the kernel opens the attempt after the candidate has pressed the control that tries again
+
+#### Scenario: Review that the kernel refuses to open
+- **WHEN** a candidate opens the review of a result, and the kernel refuses to open it
+- **THEN** the page shows the results again, and says that the answers could not be opened
 
 ### Requirement: Reload continues the attempt
 The candidate interface SHALL keep its entry token for the browser tab only, so that reloading the tab continues the attempt without an access code, and a new tab or a restarted browser asks for the access code. A browser gives the duplicate of a tab its entry token too, so that a tab SHALL take the attempt again only while it is shown, and a start page SHALL leave an attempt that it did not begin where it is.

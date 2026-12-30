@@ -106,6 +106,11 @@ pub struct Score {
     /// user and line item (section 3.4.9).
     #[serde(serialize_with = "serialize_in_utc_milliseconds")]
     pub timestamp: OffsetDateTime,
+    /// When the user ended the work, the same in each score of it
+    /// (section 3.4.10.2). Canvas takes a score that names another time, or
+    /// none, for a further submission.
+    #[serde(rename = "submission", serialize_with = "serialize_submission")]
+    pub submitted_at: OffsetDateTime,
     /// The points, absent when there is no score, which clears the score
     /// the learning platform holds.
     #[serde(flatten)]
@@ -140,6 +145,7 @@ pub struct Score {
 /// let score = Score {
 ///     user_id: "user-7".to_owned(),
 ///     timestamp: OffsetDateTime::now_utc(),
+///     submitted_at: OffsetDateTime::now_utc(),
 ///     points: Points::new(8.0, 10.0),
 ///     grading_progress: GradingProgress::FullyGraded,
 /// };
@@ -245,7 +251,7 @@ fn line_item_url<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Ur
     Ok(Some(url))
 }
 
-/// Writes `time` as section 3.4.9 requires a timestamp: ISO 8601, in UTC,
+/// Writes `time` as sections 3.4.9 and 3.4.10.2 require it: ISO 8601, in UTC,
 /// to the millisecond.
 fn serialize_in_utc_milliseconds<S: Serializer>(
     time: &OffsetDateTime,
@@ -256,6 +262,23 @@ fn serialize_in_utc_milliseconds<S: Serializer>(
         .format(&Iso8601::<ISO8601_MILLISECONDS>)
         .map_err(serde::ser::Error::custom)?;
     serializer.serialize_str(&text)
+}
+
+/// Writes `submitted_at` as the `submission` of section 3.4.10.
+fn serialize_submission<S: Serializer>(
+    submitted_at: &OffsetDateTime,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Submission {
+        #[serde(serialize_with = "serialize_in_utc_milliseconds")]
+        submitted_at: OffsetDateTime,
+    }
+    Submission {
+        submitted_at: *submitted_at,
+    }
+    .serialize(serializer)
 }
 
 /// The score service of the line item at `line_item`: its URL with
@@ -279,6 +302,7 @@ mod tests {
         let score = Score {
             user_id: "user-7".to_owned(),
             timestamp: datetime!(2026-12-05 17:00:00 +07:00),
+            submitted_at: datetime!(2026-12-05 16:40:00.5 +07:00),
             points: Some(Points {
                 given: 8.0,
                 maximum: 10.0,
@@ -290,6 +314,7 @@ mod tests {
             json!({
                 "userId": "user-7",
                 "timestamp": "2026-12-05T10:00:00.000Z",
+                "submission": { "submittedAt": "2026-12-05T09:40:00.500Z" },
                 "scoreGiven": 8.0,
                 "scoreMaximum": 10.0,
                 "activityProgress": "Completed",
@@ -303,6 +328,7 @@ mod tests {
         let score = Score {
             user_id: "user-7".to_owned(),
             timestamp: datetime!(2026-12-05 10:00:00.123456 UTC),
+            submitted_at: datetime!(2026-12-05 09:40:00 UTC),
             points: None,
             grading_progress: GradingProgress::PendingManual,
         };
@@ -311,6 +337,7 @@ mod tests {
             json!({
                 "userId": "user-7",
                 "timestamp": "2026-12-05T10:00:00.123Z",
+                "submission": { "submittedAt": "2026-12-05T09:40:00.000Z" },
                 "activityProgress": "Completed",
                 "gradingProgress": "PendingManual",
             })

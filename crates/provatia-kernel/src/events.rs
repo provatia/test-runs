@@ -18,7 +18,7 @@ use tokio::time::Instant;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid};
 use crate::api::separated::separated;
 use crate::database::notifications::Subject;
 use crate::database::{Transaction, tenant_transaction};
@@ -319,9 +319,7 @@ pub(crate) struct EventPage {
     params(EventQuery),
     responses(
         (status = 200, description = "The events after the position", body = EventPage),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 410, description = "Events after the position are deleted; `position` is the one to read after once the resources are read again: `position_expired`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A parameter is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 410, description = "Events after the position are deleted; `position` is the one to read after once the resources are read again: `position_expired`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["events:read"])),
@@ -549,15 +547,15 @@ async fn record_read(
     .map(|_| ())
 }
 
-/// The type of the resource an event concerns.
-#[derive(Debug, Clone, Copy, Serialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-enum ResourceType {
-    Delivery,
-    Attempt,
-    Result,
-    Candidate,
+provatia_api::named_values! {
+    /// The type of the resource an event concerns.
+    #[derive(Debug, Clone, Copy)]
+    enum ResourceType("a type of resource", "The type of the resource an event concerns.") {
+        Delivery = "delivery",
+        Attempt = "attempt",
+        Result = "result",
+        Candidate = "candidate",
+    }
 }
 
 impl ResourceType {

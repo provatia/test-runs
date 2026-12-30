@@ -7,7 +7,12 @@ import { isNull, valuesOf } from "../content/response-values.js";
 import { ResponseChangedEvent } from "../events.js";
 import { DelayedReport } from "./delayed-report.js";
 import { FieldInteraction } from "./field-interaction.js";
-import { textResponse, typedStrings } from "./text-response.js";
+import type { Words } from "./interaction-element.js";
+import { textResponse, twoNumbers, typedStrings } from "./text-response.js";
+
+/** The interactions into which the candidate types. */
+const TEXT_INTERACTIONS =
+  "qti-text-entry-interaction, qti-extended-text-interaction";
 
 /** The number base of a text interaction that declares none. */
 const DECIMAL = 10;
@@ -50,6 +55,21 @@ export abstract class TextInteraction extends FieldInteraction {
     return Promise.resolve();
   }
 
+  /** How a number is written, beside the first field of an item for one. */
+  protected override get hint(): Words | undefined {
+    const { interaction, context } = this;
+    const isDecimal = (text: Element) =>
+      context.declarations.get(
+        text.getAttribute("response-identifier") as ResponseId,
+      )?.baseType === "float";
+    const [first] = [
+      ...interaction.ownerDocument.querySelectorAll(TEXT_INTERACTIONS),
+    ].filter(isDecimal);
+    return this.wasOpen && first === interaction
+      ? ({ strings }) => strings.answer.number
+      : undefined;
+  }
+
   /**
    * Shows the strings of the response the item renderer gives, unless it is
    * the one the candidate's typing gave, or is older than typing that waits
@@ -64,6 +84,7 @@ export abstract class TextInteraction extends FieldInteraction {
       this.texts = this.#textsOf(this.response).map((text) =>
         this.shownText(text),
       );
+      this.noteChange();
     }
     super.willUpdate(changed);
   }
@@ -155,10 +176,18 @@ export abstract class TextInteraction extends FieldInteraction {
    * names, then the response the strings give: a number the interaction
    * is bound to is the one its strings read as, so a recipient that checks
    * it against them, as the kernel does, holds them first. Text that is no
-   * such number gives no response, which the candidate is told.
+   * such number gives no response, and none gives either where one of them may
+   * be two numbers, in the language of the content or of the interface, which
+   * the candidate is told.
    */
   #report(): void {
-    const recorded = this.texts.map((typed) => this.recordedText(typed));
+    const typed = this.texts.map((text) => this.recordedText(text));
+    const languages = [languageOf(this) ?? "", this.locale.language];
+    const two =
+      this.declaration?.baseType === "float"
+        ? typed.map((text) => twoNumbers(text, languages)).find(Boolean)
+        : undefined;
+    const recorded = two === undefined ? typed : [];
     const stringIdentifier = this.interaction.getAttribute(
       "string-identifier",
     ) as ResponseId | null;
@@ -178,10 +207,16 @@ export abstract class TextInteraction extends FieldInteraction {
       const response = textResponse(recorded, this.declaration, this.#base);
       this.#reported = response;
       this.report(response);
-      if (isNull(response) && recorded.some((text) => text !== "")) {
+      if (isNull(response) && typed.some((text) => text !== "")) {
         const isWhole = this.declaration.baseType === "integer";
-        this.refuse(({ strings: { answer } }) =>
-          isWhole ? answer.notWhole : answer.notNumber,
+        this.refuse(
+          ({ strings: { answer } }) =>
+            two !== undefined
+              ? answer.twoNumbers(...two)
+              : isWhole
+                ? answer.notWhole
+                : answer.notNumber,
+          true,
         );
       }
     }

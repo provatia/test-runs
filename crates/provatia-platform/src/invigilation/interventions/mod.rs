@@ -15,8 +15,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::slice;
 
 use provatia_kernel_client::{
-    Attempt, AttemptId, Client, Cursor, ProblemCode, QtiIdentifier, RequestError, SuspensionReason,
-    TrailActor, TrailEntry, TrailKind,
+    Attempt, AttemptId, Client, ClientSuspensionReason, Cursor, EventActor, ProblemCode,
+    QtiIdentifier, RequestError, TrailEntry, TrailKind,
 };
 use serde_json::json;
 use sqlx::postgres::PgRow;
@@ -110,7 +110,7 @@ impl Act {
     /// when it records none, as of a break, which its candidate starts and
     /// the candidate or the kernel ends.
     fn of_trail(entry: &TrailEntry) -> Option<Self> {
-        if !matches!(entry.actor, TrailActor::Credential { .. }) {
+        if !matches!(entry.actor, EventActor::Credential { .. }) {
             return None;
         }
         match entry.kind {
@@ -452,7 +452,7 @@ impl Intervention {
         match &self.act {
             Act::Suspend => {
                 let reason = (self.cause == Some(Cause::OutsideSafeExamBrowser))
-                    .then_some(SuspensionReason::SafeExamBrowserRequired);
+                    .then_some(ClientSuspensionReason::SafeExamBrowserRequired);
                 client.suspend_attempt(attempt, reason, key).await
             }
             Act::Resume => client.resume_attempt(attempt, key).await,
@@ -609,7 +609,7 @@ pub(crate) fn carried_out<'a>(
     attempt: &AttemptId,
     trail: &[TrailEntry],
     asked: &'a [Intervention],
-) -> HashMap<i64, &'a Intervention> {
+) -> HashMap<u64, &'a Intervention> {
     let mut entries: HashMap<Act, Vec<&TrailEntry>> = HashMap::new();
     for entry in trail {
         if let Some(act) = Act::of_trail(entry) {
@@ -743,7 +743,7 @@ async fn settle(
 
 #[cfg(test)]
 mod tests {
-    use provatia_kernel_client::CredentialId;
+    use provatia_kernel_client::{CredentialId, SuspensionReason};
 
     use super::*;
     use crate::id::StaffMemberId;
@@ -752,29 +752,30 @@ mod tests {
         AttemptId::from("att_1".to_owned())
     }
 
-    fn at(seconds: i64) -> OffsetDateTime {
-        OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(seconds)
+    fn at(seconds: u64) -> OffsetDateTime {
+        OffsetDateTime::UNIX_EPOCH + std::time::Duration::from_secs(seconds)
     }
 
     /// The suspension `sequence` of the trail.
-    fn suspended(sequence: i64) -> TrailEntry {
+    fn suspended(sequence: u64) -> TrailEntry {
         TrailEntry {
             sequence,
             kind: TrailKind::Suspended,
-            actor: TrailActor::Credential {
+            actor: EventActor::Credential {
                 credential: CredentialId::from("crd_1".to_owned()),
             },
             occurred_at: at(sequence),
             item: None,
             unit: None,
             seconds: None,
+            revision: None,
             reason: None,
         }
     }
 
     /// A suspension asked for at `asked`, and recorded or not, with its
     /// actor.
-    fn suspension(asked: i64, recorded: bool) -> Intervention {
+    fn suspension(asked: u64, recorded: bool) -> Intervention {
         Intervention {
             id: InterventionId::generate(),
             entry: EntryId::generate(),
@@ -790,7 +791,7 @@ mod tests {
 
     /// The place in `asked` of the intervention that each entry of `trail`
     /// records, by the entry's sequence number.
-    fn places(trail: &[TrailEntry], asked: &[Intervention]) -> Vec<(i64, usize)> {
+    fn places(trail: &[TrailEntry], asked: &[Intervention]) -> Vec<(u64, usize)> {
         let made = carried_out(&attempt(), trail, asked);
         let place = |made: &Intervention| asked.iter().position(|asked| asked.id == made.id);
         let mut places: Vec<_> = made
@@ -849,7 +850,7 @@ mod tests {
     #[test]
     fn a_break_takes_no_intervention() {
         let taken = TrailEntry {
-            actor: TrailActor::Candidate,
+            actor: EventActor::Candidate,
             reason: Some(SuspensionReason::Break),
             ..suspended(1)
         };

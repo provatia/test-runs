@@ -12,7 +12,7 @@ use std::slice;
 use axum::Json;
 use axum::extract::State;
 use provatia_api::{InvalidField, Members, RequestError, member};
-use provatia_kernel_client::{AttemptId, EventActor};
+use provatia_kernel_client::AttemptId;
 use provatia_service::log;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -22,7 +22,7 @@ use utoipa::ToSchema;
 
 use super::endpoints::{closed, not_published, unknown};
 use super::entries::endpoints::{EntryView, issue, lock_entry, read_entry, read_entry_again};
-use super::entries::{self, Entry, EntryQuery, EntryState};
+use super::entries::{self, CompletedBy, Entry, EntryQuery, EntryState};
 use super::taken_along::{self, LeftOut, ReadTest};
 use super::withdrawals::reason;
 use super::{Examination, ExaminationState};
@@ -136,12 +136,12 @@ pub(crate) async fn moved_to(
              UNION
              SELECT move.to_entry_id FROM moved JOIN entry_moves AS move USING (entry_id)
          )
-         SELECT target.title, COALESCE((hours->>'opens_at')::timestamptz, target.opens_at)
+         SELECT target.title, COALESCE((named->>'opens_at')::timestamptz, target.opens_at)
          FROM moved
          JOIN entries AS added USING (entry_id)
          JOIN examinations AS target USING (examination_id)
-         LEFT JOIN jsonb_array_elements(target.room_hours) AS hours
-             ON hours->>'room' = added.room
+         LEFT JOIN jsonb_array_elements(target.rooms) AS named
+             ON named->>'name' = added.room
          WHERE added.state <> 'withdrawn'",
     )
     .bind(entry)
@@ -357,7 +357,7 @@ async fn record(
         Some(attempt) => {
             // The follower of the kernel's events finds it completed, and
             // leaves the entry withdrawn.
-            let completion = (attempt, Some(EventActor::Credential), None);
+            let completion = (attempt, Some(CompletedBy::Request), None);
             entries::update_completed_at(transaction, &[completion]).await?;
             let of = (entry, attempt);
             let stored =

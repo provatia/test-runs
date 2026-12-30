@@ -692,7 +692,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -731,6 +731,16 @@
           },
           "404": {
             "description": "No completed attempt of an examination of the organisation has the identifier, it names another type, or the test declares no such outcome for staff to give: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -962,7 +972,7 @@
             }
           },
           "422": {
-            "description": "The actor, a time, the limit, or the cursor is invalid, or the action or the resource holds a control character: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1216,7 +1226,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1245,6 +1255,16 @@
           },
           "403": {
             "description": "The staff session or the platform credential lacks `candidates:write`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1389,7 +1409,7 @@
             }
           },
           "400": {
-            "description": "The query or the body cannot be decoded: `malformed_request`",
+            "description": "The query cannot be decoded, or the file cannot be received whole or is not UTF-8: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1418,6 +1438,16 @@
           },
           "403": {
             "description": "The staff session or the platform credential lacks `candidates:write`: `missing_scope`; or every entry of the record is in an examination with rooms, and no assignment of the staff member covers one: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1825,7 +1855,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1864,6 +1894,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2192,7 +2232,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2239,8 +2279,28 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The organisation holds no photos: `photos_off`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body has not arrived within 10 minutes: `body_too_slow`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2545,7 +2605,7 @@
             }
           },
           "422": {
-            "description": "The limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2725,7 +2785,7 @@
             }
           },
           "422": {
-            "description": "An identifier is none of a content object, the kind or the question kind is none of the kinds, the title or the topic holds a control character, or the limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3113,7 +3173,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3152,6 +3212,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3363,7 +3433,7 @@
             }
           },
           "422": {
-            "description": "The limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3517,7 +3587,7 @@
             }
           },
           "422": {
-            "description": "The limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3940,7 +4010,7 @@
             }
           },
           "422": {
-            "description": "`seen` or `wait` is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4015,7 +4085,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4025,7 +4095,17 @@
             }
           },
           "403": {
-            "description": "The examination is taken in Safe Exam Browser, whose configuration is at the `configuration` of the problem, and the code, which would admit the entry or make it wait, was entered in another browser, which suspends no attempt: `safe_exam_browser_required`",
+            "description": "The examination is taken in Safe Exam Browser, whose configuration is at the `configuration` of the problem, and the code, which would admit the entry or make it wait, was entered in another browser, or, where the problem has no `configuration`, in Safe Exam Browser open with it, of a version whose Browser Exam Key the examination does not list; no attempt is suspended: `safe_exam_browser_required`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4136,7 +4216,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4173,8 +4253,18 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the entry may start later, at the `opens_at` of the problem: `examination_not_open`; its `closes_at` has passed, or the examination is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; or the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`",
+            "description": "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the entry may start later, at the `opens_at` of the problem: `examination_not_open`; its `closes_at` has passed, or the examination is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`; or the test has no part for the entry, whose candidate has chosen none or whose chosen parts have closed, which leaves it admitted as well until staff give it one: `nothing_presented`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4428,7 +4518,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4467,6 +4557,16 @@
           },
           "404": {
             "description": "No completed attempt of the entry has the identifier: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4817,7 +4917,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4864,6 +4964,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The report holds letters that none of the fonts has, which the problem names: `report_not_printable`",
             "content": {
@@ -4895,7 +5005,7 @@
             }
           },
           "422": {
-            "description": "A member is missing or invalid: `invalid_request`",
+            "description": "The query or the body is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5314,7 +5424,7 @@
             }
           },
           "422": {
-            "description": "The state, `awaiting`, the order, the limit, or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5415,7 +5525,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5444,6 +5554,16 @@
           },
           "403": {
             "description": "The staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores, `content:read`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5608,7 +5728,7 @@
             }
           },
           "422": {
-            "description": "The limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5668,7 +5788,7 @@
           "examinations"
         ],
         "summary": "Retrieve an examination",
-        "description": "The examination, with the number of its entries, the rooms they are in, when its first result was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the progress of a rescoring while one runs, the last two as the kernel holds them, and the other examinations that can present items of its test version; of a draft, also how many of its entries may not finish before its end with the breaks their candidates are granted, and what their papers are worth where that differs.",
+        "description": "The examination, with the number of its entries, when its first result was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the progress of a rescoring while one runs, the last two as the kernel holds them, and the other examinations that can present items of its test version; of a draft, also how many of its entries may not finish before its end with the breaks their candidates are granted, and what their papers are worth where that differs.",
         "operationId": "get_examination",
         "parameters": [
           {
@@ -5951,7 +6071,7 @@
           "examinations"
         ],
         "summary": "Change an examination",
-        "description": "Changes an examination: a draft, anything a request that creates one gives; a published one, its title, its window, the hours of its rooms, the context of its attempts, its offered supports, its Browser Exam Keys, whether its results are issued as score reports, and its score board to off, and, until an attempt of it starts, the schedule of its test parts; and a closed one, its title, whether its results are issued as score reports, and its score board to off. Until its first release, what its candidates read, its rank, and its cohort scores change in any state. A change of a published examination's `ends_at`, `part_schedule`, or `browser_exam_keys` changes its delivery's in the kernel. In an examination with rooms, an invigilator or a coordinator who is not an administrator changes it only with an assignment to the whole of it.",
+        "description": "Changes an examination: a draft, anything a request that creates one gives; a published one, its title, its window, its rooms, the context of its attempts, its offered supports, its Browser Exam Keys, whether its results are issued as score reports, and its score board to off, and, until an attempt of it starts, the schedule of its test parts; and a closed one, its title, whether its results are issued as score reports, and its score board to off. Until its first release, what its candidates read, its rank, and its cohort scores change in any state. A change of a published examination's `ends_at`, `part_schedule`, or `browser_exam_keys` changes its delivery's in the kernel. In an examination with rooms, an invigilator or a coordinator who is not an administrator changes it only with an assignment to the whole of it.",
         "operationId": "update_examination",
         "parameters": [
           {
@@ -6006,7 +6126,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6045,6 +6165,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6102,7 +6232,7 @@
             }
           },
           "422": {
-            "description": "A member is unknown or invalid, the times changed make no window, or one that does not hold the hours of a room, named as `/room_hours/0/closes_at`, the marking settings changed do not go together, a value of a context variable is none or one the test does not take, as after a change of the test, named as `/context_values/COHRT`, the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test given is being deleted from the item bank, named as `/test`, or the kernel refuses the end, as one not in the future: `invalid_request`",
+            "description": "A member is unknown or invalid, the times changed make no window, or one that does not hold the hours of a room, named as `/rooms/0/closes_at`, a room renamed is none of the examination, named as `/rooms/0/renamed_from`, or takes the name of another, named as `/rooms/0/name`, a Browser Exam Key of a draft was listed before another configuration was downloaded, named as `/browser_exam_keys/0`, the marking settings changed do not go together, a value of a context variable is none or one the test does not take, as after a change of the test, named as `/context_values/COHRT`, the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test given is being deleted from the item bank, named as `/test`, or the kernel refuses the end, as one not in the future: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6285,7 +6415,7 @@
             }
           },
           "422": {
-            "description": "The reference holds a control character, or the limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6388,7 +6518,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6427,6 +6557,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7086,7 +7226,7 @@
             }
           },
           "422": {
-            "description": "The limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7276,7 +7416,7 @@
             }
           },
           "422": {
-            "description": "The state, the room, the outcome, the reference, the limit, or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7378,7 +7518,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7417,6 +7557,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7551,7 +7701,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7590,6 +7740,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8046,7 +8206,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8085,6 +8245,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8595,7 +8765,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8634,6 +8804,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8776,7 +8956,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8815,6 +8995,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9121,7 +9311,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9160,6 +9350,16 @@
           },
           "404": {
             "description": "The examination has no such entry, or its test needs no such score from elsewhere: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9781,7 +9981,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9820,6 +10020,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10090,7 +10300,7 @@
           "invigilation"
         ],
         "summary": "Suspend an attempt",
-        "description": "Suspends the entry's open attempt in the kernel: its time stops, and its candidate's requests are refused until it is resumed.",
+        "description": "Suspends the entry's open attempt in the kernel: its time stops, and its candidate's requests are refused until it is resumed. It ends a break of the candidate, who then cannot return by themselves, and the time from then on counts as no break.",
         "operationId": "suspend_attempt",
         "parameters": [
           {
@@ -10181,7 +10391,7 @@
             }
           },
           "409": {
-            "description": "The entry has no open attempt: `no_open_attempt`; or it is suspended already: `attempt_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`",
+            "description": "The entry has no open attempt: `no_open_attempt`; or it is suspended already, but for a break: `attempt_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10251,7 +10461,7 @@
           "invigilation"
         ],
         "summary": "Terminate an attempt",
-        "description": "Completes the entry's open attempt with the responses saved so far. The entry is `completed` once the assessment platform has followed the kernel's event of it.",
+        "description": "Completes the entry's open attempt with the responses saved so far. The entry is `completed` once the assessment platform has followed the kernel's event of it. This is the measure for misconduct: the attempt has no score report, and the entry no rank and no further attempt. An entry whose candidate cannot go on for another cause, as one taken ill, is moved to another examination instead.",
         "operationId": "terminate_attempt",
         "parameters": [
           {
@@ -10465,7 +10675,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10504,6 +10714,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10655,7 +10875,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10694,6 +10914,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11570,7 +11800,7 @@
             }
           },
           "422": {
-            "description": "The standing is unknown, `room` or `starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11712,7 +11942,7 @@
             }
           },
           "422": {
-            "description": "`room` holds the character U+0000: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11815,7 +12045,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11862,6 +12092,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The examination is closed: `examination_closed`; its `closes_at` has passed: `admission_closed`; or it was changed while the kernel was asked for its delivery: `examination_changed`",
             "content": {
@@ -11893,7 +12133,7 @@
             }
           },
           "422": {
-            "description": "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, an item of it declares an outcome that no mark can score, named as `/test`, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, or lists those of another configuration than its own, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, an item of it declares an outcome that no mark can score, named as `/test`, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12137,7 +12377,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12176,6 +12416,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12345,7 +12595,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or No assignment of the staff member covers the room or, where none is named, every room: `not_assigned`",
+            "description": "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or no assignment of the staff member covers the room or, where none is named, every room: `not_assigned`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12375,7 +12625,7 @@
             }
           },
           "422": {
-            "description": "`room` holds the character U+0000: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12498,7 +12748,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12537,6 +12787,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12695,7 +12955,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12734,6 +12994,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12937,7 +13207,7 @@
             }
           },
           "422": {
-            "description": "The limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13119,7 +13389,7 @@
             }
           },
           "422": {
-            "description": "`starts_with` holds a control character, or `not_rescored`, the limit, or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13519,7 +13789,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13558,6 +13828,16 @@
           },
           "404": {
             "description": "No examination has the identifier, or it has no entry in the room, or none at all: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13700,7 +13980,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13739,6 +14019,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13837,9 +14127,9 @@
         "tags": [
           "examinations"
         ],
-        "summary": "Give everyone of a room another",
-        "description": "Gives each entry of the room `from` that has no attempt, nor one that is starting, the room `to`, whose hours are then the entry's, and answers with how many it gave it to and how many stay, each with an attempt that the report of their room tells of. Their access codes stay good. A repeat with the idempotency key of a request that completed changes none, and answers so.",
-        "operationId": "change_room",
+        "summary": "Give entries of a room, or without one, other rooms",
+        "description": "Gives entries of the room `from`, or those without a room, the rooms `to`: the first `entries` of them, in the order in which they were entered, the first room, the next the second, and so on. An entry that is withdrawn, has an attempt, or has one that is starting is left out. The answer says how many were given a room and how many stay. The hours of its room are then the entry's, and its access code stays good. Where fewer entries can be given a room than the request names, as after a colleague's change, it gives none. It is made on the examination as it was read, by its entity tag, so that no entry is given a room that a colleague has renamed since. A repeat with the idempotency key of a request that completed changes none, and answers so.",
+        "operationId": "change_rooms",
         "parameters": [
           {
             "name": "examination",
@@ -13858,13 +14148,25 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The `ETag` of the resource as the client read it, from its `GET` or\nits last change: the change is refused with `precondition_failed`\nwhen another has changed it since.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ChangeRoom"
+                "$ref": "#/components/schemas/ChangeRooms"
               }
             }
           },
@@ -13876,13 +14178,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RoomChanged"
+                  "$ref": "#/components/schemas/RoomsChanged"
                 }
               }
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13929,8 +14231,28 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "The examination is closed: `examination_closed`",
+            "description": "Fewer entries can be given a room than the request names: `too_few_entries`; or the examination is closed: `examination_closed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13961,6 +14283,16 @@
           },
           "422": {
             "description": "The query or the body is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "The request has no `If-Match`: `precondition_required`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14020,7 +14352,7 @@
           "examinations"
         ],
         "summary": "Download the configuration of Safe Exam Browser",
-        "description": "The configuration file of the examination, taken in Safe Exam Browser: a file of the media type `application/seb`, whose Config Key the examination gives once published. A request with `examinations:write` is served it from the draft until the close, to compute the Browser Exam Keys on a reference computer of each version of the browser before the publication; one with `examinations:read` alone from 30 minutes before `opens_at` until `closes_at`, to open the browser with it on each computer of the room. A draft's is written as its publication writes it, from the test version it offers.",
+        "description": "The configuration file of the examination, taken in Safe Exam Browser: a file of the media type `application/seb`, whose Config Key the examination gives once published. A request with `examinations:write` is served it from the draft until the close, to compute the Browser Exam Keys on a reference computer of each version of the browser before the publication; one with `examinations:read` alone from 30 minutes before `opens_at` until `closes_at`, to open the browser with it on each computer of the room. A draft's is written as its publication writes it, from the test version it offers, and the Browser Exam Keys that are listed next count as those computed from it.",
         "operationId": "get_safe_exam_browser_configuration",
         "parameters": [
           {
@@ -14655,7 +14987,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14694,6 +15026,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14837,7 +15179,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14876,6 +15218,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15004,7 +15356,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15033,6 +15385,16 @@
           },
           "403": {
             "description": "The staff session or the platform credential lacks `content:read`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15197,7 +15559,7 @@
             }
           },
           "422": {
-            "description": "The limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15298,7 +15660,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15327,6 +15689,16 @@
           },
           "403": {
             "description": "The staff session or the platform credential lacks `candidates:write`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15744,7 +16116,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15783,6 +16155,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15945,7 +16327,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15984,6 +16366,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16345,7 +16737,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16374,6 +16766,16 @@
           },
           "403": {
             "description": "The request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16509,7 +16911,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16546,6 +16948,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
@@ -16567,7 +16979,7 @@
             }
           },
           "422": {
-            "description": "A member is missing, unknown, or no string: `invalid_request`",
+            "description": "The query or the body is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16645,7 +17057,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16674,6 +17086,16 @@
           },
           "403": {
             "description": "The current password or the code is wrong: `reauthentication_failed`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16821,7 +17243,7 @@
             }
           },
           "422": {
-            "description": "The limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17265,7 +17687,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17294,6 +17716,16 @@
           },
           "403": {
             "description": "The request is no staff session of a staff member who holds the administrator role: `administrator_required`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17445,7 +17877,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17482,8 +17914,18 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
-            "description": "The package is longer than 128 MiB: `body_too_large`",
+            "description": "The package is longer than 128 MiB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17606,7 +18048,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17645,6 +18087,16 @@
           },
           "404": {
             "description": "The passage an earlier request with the idempotency key created was deleted since: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17828,7 +18280,7 @@
             }
           },
           "422": {
-            "description": "The version is no whole number from 1: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17940,7 +18392,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17979,6 +18431,16 @@
           },
           "404": {
             "description": "No stimulus of the item bank has the identifier, or it has no version of the number the request changes: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18153,7 +18615,7 @@
             }
           },
           "422": {
-            "description": "The limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18247,7 +18709,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18276,6 +18738,16 @@
           },
           "403": {
             "description": "The request is no staff session of a staff member who holds the administrator role: `administrator_required`; or its staff member did not confirm who they are within the last 10 minutes: `confirmation_required`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18644,7 +19116,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18691,8 +19163,18 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "The version that a change of a question names holds what a question does not, which `errors` names: `question_not_editable`",
+            "description": "The version that a change of a question names holds what a question does not, which `errors` names: `question_not_editable`; or the test presents nothing with the context values given: `nothing_presented`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18968,7 +19450,7 @@
             }
           },
           "400": {
-            "description": "The query or the body cannot be decoded: `malformed_request`",
+            "description": "The query cannot be decoded, or the body cannot be received whole: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19005,8 +19487,18 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
-            "description": "The body is longer than 95 MiB: `body_too_large`",
+            "description": "The body is longer than 95 MiB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19255,7 +19747,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19294,6 +19786,16 @@
           },
           "404": {
             "description": "The question set an earlier request with the idempotency key created was deleted since: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19477,7 +19979,7 @@
             }
           },
           "422": {
-            "description": "The version is no whole number from 1: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19589,7 +20091,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19628,6 +20130,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19770,7 +20282,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19809,6 +20321,16 @@
           },
           "404": {
             "description": "The question an earlier request with the idempotency key created was deleted since: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19992,7 +20514,7 @@
             }
           },
           "422": {
-            "description": "The version is no whole number from 1: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20104,7 +20626,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20143,6 +20665,16 @@
           },
           "404": {
             "description": "No item of the item bank has the identifier, or it has no version of the number the request changes: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20476,7 +21008,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20523,6 +21055,16 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "The report holds letters that none of the fonts has, which the problem names: `report_not_printable`",
             "content": {
@@ -20554,7 +21096,7 @@
             }
           },
           "422": {
-            "description": "A member is missing or invalid: `invalid_request`",
+            "description": "The query or the body is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20811,7 +21353,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20850,6 +21392,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21298,7 +21850,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21337,6 +21889,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21734,7 +22296,7 @@
             }
           },
           "422": {
-            "description": "The page is not a number of 1 or more: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21807,7 +22369,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21826,6 +22388,16 @@
                 "description": "The challenge `Cookie realm=\"staff_session\"`, of the cookie an accepted sign-in sets"
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22023,7 +22595,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22042,6 +22614,16 @@
                 "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22151,7 +22733,7 @@
             "description": "The password is set"
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22170,6 +22752,16 @@
                 "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
               }
             },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22432,7 +23024,7 @@
             }
           },
           "422": {
-            "description": "`starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22526,7 +23118,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22555,6 +23147,16 @@
           },
           "403": {
             "description": "The request is no staff session of a staff member who holds the administrator role: `administrator_required`; or its staff member did not confirm who they are within the last 10 minutes: `confirmation_required`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22594,7 +23196,7 @@
             }
           },
           "422": {
-            "description": "A member is missing or invalid, or unknown: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The query or the body is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22683,7 +23285,7 @@
             }
           },
           "400": {
-            "description": "The query or the body cannot be decoded: `malformed_request`",
+            "description": "The query cannot be decoded, or the file cannot be received whole or is not UTF-8: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22712,6 +23314,16 @@
           },
           "403": {
             "description": "The request is no staff session of a staff member who holds the administrator role: `administrator_required`; or its staff member did not confirm who they are within the last 10 minutes: `confirmation_required`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22981,7 +23593,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23028,8 +23640,18 @@
               }
             }
           },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "Another staff member of the installation has the email address, compared without regard to case: `email_address_in_use`; the roles would leave the organisation without an active administrator: `last_administrator`; or the staff member's name is removed: `former_staff_member`",
+            "description": "Another staff member of the installation has the email address, compared without regard to case: `email_address_in_use`; the roles would leave the organisation without an active administrator who has enrolled: `last_administrator`; or the staff member's name is removed: `former_staff_member`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23367,7 +23989,7 @@
             }
           },
           "409": {
-            "description": "The staff member is the organisation's last active administrator: `last_administrator`",
+            "description": "The staff member is the organisation's last active administrator who has enrolled: `last_administrator`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23998,7 +24620,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24037,6 +24659,16 @@
           },
           "404": {
             "description": "No template of the release has the identifier, or the test an earlier request with the idempotency key made was deleted since: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24210,7 +24842,7 @@
             }
           },
           "422": {
-            "description": "The title holds a control character, or the limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24321,7 +24953,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be decoded: `malformed_request`",
+            "description": "The body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24360,6 +24992,16 @@
           },
           "404": {
             "description": "The test an earlier request with the idempotency key assembled was deleted since: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24543,7 +25185,7 @@
             }
           },
           "422": {
-            "description": "The version is no whole number from 1: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24808,7 +25450,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24847,6 +25489,16 @@
           },
           "404": {
             "description": "No test of the item bank has the identifier, or it has no such version: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25141,7 +25793,7 @@
             }
           },
           "400": {
-            "description": "The path or the body cannot be decoded: `malformed_request`",
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25180,6 +25832,16 @@
           },
           "404": {
             "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25354,7 +26016,7 @@
             }
           },
           "422": {
-            "description": "The limit or the cursor is invalid: `invalid_request`",
+            "description": "The query is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25696,7 +26358,7 @@
           "maximum": {
             "type": "number",
             "format": "double",
-            "description": "The points each of them has then; absent where the question cannot be\nannulled, and for one that gives other outcomes than a score."
+            "description": "The points each of them has then; absent where the question cannot be\nannulled."
           },
           "refusal": {
             "$ref": "#/components/schemas/AnnulmentRefusal",
@@ -25712,7 +26374,7 @@
       },
       "AnnulmentRefusal": {
         "type": "string",
-        "description": "Why a question cannot be annulled.\n\n- `annulled`: It is annulled already.\n- `marked`: A person gives its score, which is corrected in each result.\n- `no_highest_score`: It does not say how many points it gives at most. A corrected\n  version of it can, with which the examination is rescored first.",
+        "description": "Why a question cannot be annulled.\n\n- `annulled`: It is annulled already.\n- `marked`: A person gives its score, which is corrected in each result.\n- `no_highest_score`: It does not say how many points it gives at most, or gives another\n  number beside them, such as a penalty. Rescore the examination\n  with a version that sets no number but `SCORE` and declares its\n  `normal-maximum`, and then annul the question.",
         "enum": [
           "annulled",
           "marked",
@@ -26507,7 +27169,7 @@
           "entries_waiting": {
             "type": "integer",
             "format": "int64",
-            "description": "The entries that wait for admission.",
+            "description": "The entries that wait for admission, of those that the assignments of\nthe staff member cover.",
             "minimum": 0
           },
           "responses_to_mark": {
@@ -26844,6 +27506,10 @@
           "parts"
         ],
         "properties": {
+          "every_part_chosen": {
+            "type": "boolean",
+            "description": "Whether the test has no part but these, so that a candidate who chose\nnone may have nothing to start; absent without such parts."
+          },
           "parts": {
             "type": "array",
             "items": {
@@ -27173,25 +27839,31 @@
           }
         }
       },
-      "ChangeRoom": {
+      "ChangeRooms": {
         "type": "object",
-        "description": "A request to give everyone of one room another.",
+        "description": "A request to give entries of one room, or of none, other rooms.",
         "required": [
           "from",
           "to"
         ],
         "properties": {
           "from": {
-            "type": "string",
-            "description": "The room whose entries are given another, of 1 to 100 characters.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The room whose entries are given others, of 1 to 100 characters, or\n`null` for the entries without a room.",
             "maxLength": 100,
             "minLength": 1
           },
           "to": {
-            "type": "string",
-            "description": "The room they are given, of 1 to 100 characters.",
-            "maxLength": 100,
-            "minLength": 1
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomShare"
+            },
+            "description": "The rooms they are given, each once, and none of them `from`.",
+            "maxItems": 1000,
+            "minItems": 1
           }
         }
       },
@@ -27960,14 +28632,6 @@
             "maximum": 1440,
             "minimum": 0
           },
-          "browser_exam_keys": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The Browser Exam Keys of the versions of Safe Exam Browser its\ncandidates run, from 1 to 20 where it is taken in the browser, each\n64 hexadecimal digits; none otherwise.",
-            "maxItems": 20
-          },
           "candidates_may_cancel": {
             "type": "boolean",
             "description": "Whether its candidates may cancel the result of an attempt, once they\nhave read it at its end, until the close: `false` when omitted;\n`true` needs `results:release`, and candidates who read something."
@@ -28009,7 +28673,7 @@
           "ends_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the kernel completes every attempt still open, an RFC 3339 time\nno earlier than `closes_at`; no end when omitted, so that an\nattempt open at `closes_at` runs until its own time ends."
+            "description": "When the kernel completes every attempt still open, an RFC 3339 time\nno earlier than `closes_at`; no end when omitted, so that an\nattempt open at `closes_at` runs until its candidate or its own time\nends it."
           },
           "marker_comments_shown": {
             "type": "boolean",
@@ -28053,17 +28717,17 @@
             "$ref": "#/components/schemas/ResultsReleased",
             "description": "When its results are released: `by_staff`, when omitted, or\n`at_completion`, which needs no standardised cohort score, and\n`results:release`, but where entries are admitted automatically: there\nnothing else where candidates read no solutions, and `content:read` in\nits place where they do."
           },
-          "room_hours": {
+          "rooms": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/RoomHours"
+              "$ref": "#/components/schemas/NamedRoom"
             },
-            "description": "The hours of the rooms that have their own, each room once and within\nthe window; every other room has the window's.",
+            "description": "Its rooms, each once, with hours of its own within the window or\nwith the window's; none when omitted.",
             "maxItems": 1000
           },
           "safe_exam_browser": {
             "type": "boolean",
-            "description": "Whether its attempts are taken in Safe Exam Browser, which needs\nadmission by an invigilator; `false` when omitted."
+            "description": "Whether its attempts are taken in Safe Exam Browser, which needs\nadmission by an invigilator; `false` when omitted. A change lists its\nBrowser Exam Keys, once a browser has computed them from its\nconfiguration."
           },
           "score_board": {
             "type": "boolean",
@@ -28879,6 +29543,8 @@
           "device_check",
           "end_waits_for_answers",
           "answers_final_when_chosen",
+          "rooms",
+          "without_room",
           "time_warning_minutes",
           "offered_needs",
           "other_offered",
@@ -28926,6 +29592,11 @@
           "candidates_read": {
             "$ref": "#/components/schemas/CandidatesRead",
             "description": "What a candidate reads with their access code once their result is\nreleased."
+          },
+          "closed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was closed: before its `closes_at` where a request closed it\nearly; absent until it is."
           },
           "closes_at": {
             "type": "string",
@@ -29025,12 +29696,12 @@
             "$ref": "#/components/schemas/ResultsReleased",
             "description": "When its results are released: by a release of staff after its close,\nor as each attempt is completed."
           },
-          "room_hours": {
+          "rooms": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/RoomHours"
+              "$ref": "#/components/schemas/ExaminationRoom"
             },
-            "description": "The rooms with hours of their own, each time in UTC: those the\nassignments of a staff member who is not an administrator cover;\nabsent when none has."
+            "description": "Its rooms: those it names, in the order it was given them, and every\nother in which one of its entries is; in an examination with rooms,\nthose the assignments of a staff member who is not an administrator\ncover."
           },
           "safe_exam_browser": {
             "type": "boolean",
@@ -29084,6 +29755,10 @@
           "title": {
             "type": "string",
             "description": "Its title."
+          },
+          "without_room": {
+            "$ref": "#/components/schemas/RoomEntries",
+            "description": "Its entries without a room; none for a staff member who is not an\nadministrator and is assigned to rooms alone."
           }
         }
       },
@@ -29106,8 +29781,8 @@
             "type": "object",
             "required": [
               "entries",
-              "entries_not_taken",
-              "rooms"
+              "covers_every_entry",
+              "entries_not_taken"
             ],
             "properties": {
               "candidate_needs": {
@@ -29122,6 +29797,10 @@
                 "type": "boolean",
                 "description": "Whether its right answers are being counted, for a request with\n`results:read`, once it is closed and staff release its results: the\ncount of a release names no question until they are. `false` where it\nwould name none, as of fewer than 30 candidates."
               },
+              "covers_every_entry": {
+                "type": "boolean",
+                "description": "Whether these assignments cover every entry of it, whatever its room."
+              },
               "deletes_at": {
                 "type": "string",
                 "format": "date-time",
@@ -29130,13 +29809,13 @@
               "entries": {
                 "type": "integer",
                 "format": "int64",
-                "description": "The entries it has, without those withdrawn.",
+                "description": "The entries it has, without those withdrawn, of those that the\nassignments of the staff member cover.",
                 "minimum": 0
               },
               "entries_not_taken": {
                 "type": "integer",
                 "format": "int64",
-                "description": "Those of them that are `absent` or `refused`, whose candidates did not\ntake the examination once it is closed: in an examination with rooms,\nthose in the rooms that `rooms` names, for a staff member who is not an\nadministrator.",
+                "description": "Those of the `entries` that are `absent` or `refused`, whose candidates\ndid not take the examination once it is closed.",
                 "minimum": 0
               },
               "first_released_at": {
@@ -29157,13 +29836,6 @@
               "paper_points": {
                 "$ref": "#/components/schemas/PaperPoints",
                 "description": "Of a draft, what the papers of its candidates are worth, where its test\nis scored in points and gives them items worth different points."
-              },
-              "rooms": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/RoomOfEntries"
-                },
-                "description": "The rooms of its entries, in order of their names: in an examination\nwith rooms, those the assignments of a staff member who is not an\nadministrator cover."
               },
               "score_reports_issued": {
                 "type": "integer",
@@ -29246,6 +29918,17 @@
             "minItems": 1
           }
         }
+      },
+      "ExaminationRoom": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/NamedRoom"
+          },
+          {
+            "$ref": "#/components/schemas/RoomEntries"
+          }
+        ],
+        "description": "A room of an examination, with its entries, as the API writes it."
       },
       "ExaminationState": {
         "type": "string",
@@ -29672,7 +30355,7 @@
         "properties": {
           "actor": {
             "type": "string",
-            "description": "Who: the identifier of a staff member or of a platform credential,\n`candidate`, `assessment_platform`, or `kernel`, as when a time limit\nelapses."
+            "description": "Who: the identifier of a staff member or of a platform credential;\n`candidate`, also for the admission in an examination that admits\nautomatically; `assessment_platform` for what it did by itself, such\nas a refusal at the end of admission or a termination by the close; or\n`kernel`, as when a time limit elapses."
           },
           "attempt": {
             "$ref": "#/components/schemas/AttemptId",
@@ -29699,7 +30382,7 @@
           "occurred_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When, by the clock of the assessment platform, or of the kernel for\nwhat its activity trail records."
+            "description": "When, by the clock of the assessment platform, or of the kernel for\nwhat its activity trail records: two that are less apart than the\nclocks are may stand in either order."
           },
           "reason": {
             "type": "string",
@@ -29923,7 +30606,7 @@
       },
       "Incident": {
         "type": "object",
-        "description": "An incident, as the API writes it.",
+        "description": "An incident, as the API writes it. It is removed with its entry alone. Its\ntext may hold personal data, so neither the audit trail nor the event log\nholds it.",
         "required": [
           "id",
           "entry",
@@ -29991,7 +30674,7 @@
         "properties": {
           "changed": {
             "type": "integer",
-            "description": "The attempts the request changed.",
+            "description": "The attempts the request changed. One that stood so already, or has\nended meanwhile, is neither among them nor in `not_changed`.",
             "minimum": 0
           },
           "not_changed": {
@@ -29999,7 +30682,7 @@
             "items": {
               "$ref": "#/components/schemas/EntryRefusal"
             },
-            "description": "Each entry whose attempt the request could not change, with its\nreason."
+            "description": "Each entry whose attempt the request could not change, with its\nreason: `kernel_unavailable` for each not yet asked for once the\nkernel does not answer. A suspension or a resumption with another\nidempotency key, or none, then acts on the attempts left. Time is\ngranted to each of these entries whose attempt an observation shows\nwithout it, since a grant to the examination adds it again to the\nothers."
           }
         }
       },
@@ -30520,6 +31203,11 @@
               "candidates_read": {
                 "$ref": "#/components/schemas/CandidatesRead",
                 "description": "What a candidate reads with their access code once their result is\nreleased."
+              },
+              "closed_at": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When it was closed: before its `closes_at` where a request closed it\nearly; absent until it is."
               },
               "closes_at": {
                 "type": "string",
@@ -31212,6 +31900,31 @@
         ],
         "description": "A question of a section, or a question set, whose items it holds."
       },
+      "NamedRoom": {
+        "type": "object",
+        "description": "A room that an examination names, as a request gives it and the database\nholds it.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "After when none of its entries starts an attempt, an RFC 3339 time\nafter `opens_at` and no later than the examination's `closes_at`."
+          },
+          "name": {
+            "type": "string",
+            "description": "The room, as staff name it.",
+            "maxLength": 100,
+            "minLength": 1
+          },
+          "opens_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "From when the access codes of its entries are accepted, an RFC 3339\ntime no earlier than the examination's `opens_at`; the examination's\nwhen omitted, with `closes_at`."
+          }
+        }
+      },
       "NamedSet": {
         "type": "object",
         "description": "A question set in a section of a template.",
@@ -31436,6 +32149,7 @@
           "still_to_come",
           "refused",
           "completed",
+          "may_start_again",
           "withdrawn",
           "examination_suspended",
           "timed_units"
@@ -31461,6 +32175,12 @@
             "type": "number",
             "format": "double",
             "description": "The most `seconds_left` of an attempt in progress, when one has any.",
+            "minimum": 0
+          },
+          "may_start_again": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Those of the `completed` whose access code is accepted at this moment\nfor a further attempt, by the hours of their room where it has its\nown.",
             "minimum": 0
           },
           "not_started": {
@@ -32932,7 +33652,7 @@
           "configuration": {
             "type": "string",
             "format": "uri",
-            "description": "With `safe_exam_browser_required` of an access code: the `https`\naddress, for 10 minutes, of the examination's configuration, which\nSafe Exam Browser opens under the scheme `sebs`."
+            "description": "With `safe_exam_browser_required` of an access code: the `https`\naddress, for 10 minutes, of the examination's configuration, which\nSafe Exam Browser opens under the scheme `sebs`; absent where the\nbrowser is open with it, and is of a version whose Browser Exam Key\nthe examination does not list."
           },
           "detail": {
             "type": "string",
@@ -33000,6 +33720,7 @@
           "organization_suspended",
           "not_found",
           "method_not_allowed",
+          "request_timeout",
           "password_not_set",
           "enrollment_not_started",
           "email_address_in_use",
@@ -33017,6 +33738,7 @@
           "examination_not_published",
           "examination_not_closed",
           "room_not_finished",
+          "too_few_entries",
           "result_not_final",
           "cohort_scoring_in_progress",
           "no_cohort_scores",
@@ -33046,6 +33768,7 @@
           "attempt_not_started",
           "examination_suspended",
           "examination_settings_refused",
+          "nothing_presented",
           "entry_moved",
           "entry_withdrawn",
           "entry_exists",
@@ -33066,6 +33789,7 @@
           "position_expired",
           "precondition_failed",
           "body_too_large",
+          "body_too_slow",
           "unsupported_media_type",
           "invalid_request",
           "too_many_rows",
@@ -34873,9 +35597,53 @@
           "results"
         ]
       },
-      "RoomChanged": {
+      "RoomEntries": {
         "type": "object",
-        "description": "What a change of a room did.",
+        "description": "The entries of an examination in one room, or in none.",
+        "required": [
+          "entries",
+          "without_attempt"
+        ],
+        "properties": {
+          "entries": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many there are, without those withdrawn.",
+            "minimum": 0
+          },
+          "without_attempt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many of them have no attempt, nor one that is starting, and so are\ngiven another room by a change of rooms.",
+            "minimum": 0
+          }
+        }
+      },
+      "RoomShare": {
+        "type": "object",
+        "description": "How many entries are given one room.",
+        "required": [
+          "room",
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many entries it is given.",
+            "minimum": 1
+          },
+          "room": {
+            "type": "string",
+            "description": "The room, of 1 to 100 characters.",
+            "maxLength": 100,
+            "minLength": 1
+          }
+        }
+      },
+      "RoomsChanged": {
+        "type": "object",
+        "description": "What a change of rooms did.",
         "required": [
           "changed",
           "left"
@@ -34883,60 +35651,15 @@
         "properties": {
           "changed": {
             "type": "integer",
-            "description": "The entries that were given the other room, without those withdrawn,\nwhich were given it too.",
+            "format": "int64",
+            "description": "The entries that were given a room.",
             "minimum": 0
           },
           "left": {
             "type": "integer",
             "format": "int64",
-            "description": "The entries left in the room, each of which has an attempt there,\nwithout those withdrawn."
-          }
-        }
-      },
-      "RoomHours": {
-        "type": "object",
-        "description": "The hours of one room of an examination, as the API writes them and the\ndatabase holds them.",
-        "required": [
-          "room",
-          "opens_at",
-          "closes_at"
-        ],
-        "properties": {
-          "closes_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "After when none of its entries starts an attempt, an RFC 3339 time\nafter `opens_at` and no later than the examination's `closes_at`."
-          },
-          "opens_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "From when the access codes of its entries are accepted, an RFC 3339\ntime no earlier than the examination's `opens_at`."
-          },
-          "room": {
-            "type": "string",
-            "description": "The room, as staff name it.",
-            "maxLength": 100,
-            "minLength": 1
-          }
-        }
-      },
-      "RoomOfEntries": {
-        "type": "object",
-        "description": "A room of an examination's entries.",
-        "required": [
-          "name",
-          "entries"
-        ],
-        "properties": {
-          "entries": {
-            "type": "integer",
-            "format": "int64",
-            "description": "The entries in it, without those withdrawn.",
+            "description": "The entries that stay in the room `from`, or without one: those that\nthe request leaves there, and those with an attempt; without those\nwithdrawn.",
             "minimum": 0
-          },
-          "name": {
-            "type": "string",
-            "description": "Its name."
           }
         }
       },
@@ -36347,6 +37070,12 @@
             "$ref": "#/components/schemas/DeviceCheck",
             "description": "The device check that fits the test, which an examination of it\nstates as any other: `sound_and_microphone` where a question of it\nrecords a spoken answer, `sound` where it plays a sound and records\nnone, and `none` otherwise. What a portable custom interaction plays\ndoes not count, since its document does not say."
           },
+          "maximum_seconds": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The longest an attempt at it runs without additional time, in seconds;\nabsent where nothing limits it.",
+            "minimum": 0
+          },
           "outcomes": {
             "type": "array",
             "items": {
@@ -36885,7 +37614,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The Browser Exam Keys of the versions of Safe Exam Browser its\ncandidates run, from 1 to 20, in the place of those it listed, until\nthe close, which its delivery takes at once.",
+            "description": "The Browser Exam Keys of the versions of Safe Exam Browser its\ncandidates run, from 1 to 20, in the place of those it listed, until\nthe close, which its delivery takes at once. Those of a draft count as\ncomputed from its configuration downloaded last.",
             "maxItems": 20
           },
           "candidates_may_cancel": {
@@ -36999,12 +37728,12 @@
             "$ref": "#/components/schemas/ResultsReleased",
             "description": "When its results are released, of a draft; `at_completion` needs\n`results:release`, but where entries are admitted automatically: there\nnothing else where candidates read no solutions, and `content:read` in\nits place where they do. While it is `at_completion`, a change that\ncomes to need more, or that gives another test whose solutions\ncandidates read, needs it too."
           },
-          "room_hours": {
+          "rooms": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/RoomHours"
+              "$ref": "#/components/schemas/UpdateRoom"
             },
-            "description": "The hours of the rooms that have their own, in the place of those it\nheld, until the close.",
+            "description": "Its rooms, each once, in the place of those it named, until the\nclose. One left out stays a room of it while an entry is in it.",
             "maxItems": 1000
           },
           "safe_exam_browser": {
@@ -37229,6 +37958,43 @@
           "shown_to_candidates": {
             "type": "boolean",
             "description": "Whether its candidates read their rank with their result, before the\nclose as the rank so far; false where they read `nothing`."
+          }
+        }
+      },
+      "UpdateRoom": {
+        "type": "object",
+        "description": "A room as a change of an examination gives it.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "closes_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "After when none of its entries starts an attempt, an RFC 3339 time\nafter `opens_at` and no later than the examination's `closes_at`."
+          },
+          "name": {
+            "type": "string",
+            "description": "The room, as staff name it.",
+            "maxLength": 100,
+            "minLength": 1
+          },
+          "opens_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "From when the access codes of its entries are accepted, an RFC 3339\ntime no earlier than the examination's `opens_at`; the examination's\nwhen `null` or omitted, with `closes_at`."
+          },
+          "renamed_from": {
+            "type": "string",
+            "description": "The room of the examination that has this name from now on, by its\nformer one: its entries, those with an attempt included, and the\nassignments to it take the name.",
+            "maxLength": 100,
+            "minLength": 1
           }
         }
       },
