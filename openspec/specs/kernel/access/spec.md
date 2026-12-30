@@ -255,7 +255,7 @@ From the start of a tenant's deletion the kernel SHALL refuse its requests as th
 
 #### Scenario: Object written during the deletion
 - **WHEN** a request accepted before a tenant's deletion began writes an object of it after the deletion has ended
-- **THEN** the first collection that begins 45 minutes or more after the object was written removes it
+- **THEN** the first collection that begins 1 hour or more after the object was written removes it
 
 ### Requirement: Reading the API credential of a request
 The kernel SHALL return, to a request that carries an API credential and whatever its scopes, that API credential's identifier, tenant, scopes, and expiry, and no secret.

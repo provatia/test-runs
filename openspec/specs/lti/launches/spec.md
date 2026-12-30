@@ -207,6 +207,10 @@ A page of the tool that refuses a login, a launch, a deep linking request, or a 
 - **WHEN** a learner without an attempt launches a link to a closed delivery
 - **THEN** the tool refuses with 409, and the page says that the assessment is closed, and to ask the teacher
 
+#### Scenario: Assessment whose every part is chosen
+- **WHEN** a learner launches a link to a test of which each candidate takes the test parts they chose, which no launch names
+- **THEN** the tool refuses with 409, and the page says that the assessment has no part for the learner, and to tell the teacher
+
 #### Scenario: Assessment deleted
 - **WHEN** a learner launches a link whose delivery the kernel no longer holds
 - **THEN** the tool refuses with 404, and the page says that a teacher can choose it again

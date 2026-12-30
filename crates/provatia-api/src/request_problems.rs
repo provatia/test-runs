@@ -14,6 +14,9 @@ use crate::responses::{described, hold_problem, not_a_merge_patch};
 /// Why an idempotency key is refused.
 const KEY_REFUSED: &str = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`";
 
+/// Why a body is refused with 408.
+const BODY_STOPPED: &str = "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`";
+
 /// Adds to each operation of `description` the problems that follow from what
 /// it takes, but the 422 of a query or a body that is invalid, which it holds
 /// already.
@@ -22,6 +25,7 @@ const KEY_REFUSED: &str = "The `Idempotency-Key` header is invalid: `invalid_req
 /// |---|---|
 /// | Parameters, or a body | 400, that one cannot be decoded or received |
 /// | A path with parameters | 404, that they name no resource |
+/// | A body | 408, that it stopped arriving |
 /// | A JSON body, or a merge patch | 413 and 415, that it is too long, or of another media type |
 /// | `If-Match` | 412, that the resource was changed since, and 428, that a header required is missing |
 /// | `Idempotency-Key` | 422, that the key is refused |
@@ -83,6 +87,7 @@ fn problems(operation: &Operation) -> Vec<(String, RefOr<Response>)> {
         (false, false) => {}
     }
     if let Some(body) = &operation.request_body {
+        problems.push(described(StatusCode::REQUEST_TIMEOUT, BODY_STOPPED));
         if let Some(refusal) = other_media_type(body) {
             malformed.push("body cannot be received whole or is not JSON within its bounds");
             problems.push(refusal);
@@ -199,6 +204,7 @@ mod tests {
         let missing =
             "No resource has the identifiers in the path, or one names another type: `not_found`";
         let changed = "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`";
+        let stopped = "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`";
         assert_eq!(
             refusals("/moons", "get"),
             json!({
@@ -210,6 +216,7 @@ mod tests {
             refusals("/moons", "post"),
             json!({
                 "400": ["The body cannot be received whole or is not JSON within its bounds: `malformed_request`", true],
+                "408": [stopped, true],
                 "409": ["A moon has the title: `title_in_use`", true],
                 "413": ["The body is longer than the endpoint accepts: `body_too_large`", true],
                 "415": ["The body is not `application/json`: `unsupported_media_type`", true],
@@ -221,6 +228,7 @@ mod tests {
             json!({
                 "400": ["The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`", true],
                 "404": [missing, true],
+                "408": [stopped, true],
                 "412": [changed, true],
                 "415": ["The body is not `application/merge-patch+json`: `unsupported_media_type`", true],
                 "422": ["The title is empty: `invalid_request`", true],
@@ -232,6 +240,7 @@ mod tests {
             json!({
                 "400": ["The path cannot be decoded, or the body cannot be received whole: `malformed_request`", true],
                 "404": [missing, true],
+                "408": [stopped, true],
                 "412": [changed, true],
                 "416": ["The body is empty", false],
                 "422": [format!("The body is no picture: `invalid_request`. {key}"), true],

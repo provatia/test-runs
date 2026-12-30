@@ -109,6 +109,8 @@ export const INDONESIAN: Strings = {
     attempt_started: "Sudah ada yang mulai, jadi ini tetap seperti semula.",
     attempt_suspended: "Mereka sudah dijeda.",
     body_too_large: "Ini terlalu besar.",
+    body_too_slow:
+      "Pengiriman ini terlalu lama. Kirim berkas yang lebih kecil, atau pakai koneksi yang lebih cepat.",
     cat_engine_failed:
       "Mesin CAT tidak menjawab atau menolak. Periksa alamat dan kredensialnya, lalu coba lagi.",
     cat_engine_refused:
@@ -131,6 +133,7 @@ export const INDONESIAN: Strings = {
     report_not_printable:
       "Ada huruf di laporan ini yang tidak bisa dicetak. Tulis nama atau judulnya dengan huruf Latin, lalu laporan baru terbit.",
     reports_off: "Ujian ini tidak menerbitkan laporan skor.",
+    request_timeout: "Koneksi terputus. Coba lagi.",
     room_not_finished:
       "Masih ada peserta di ruang ini yang bisa mulai atau belum selesai. Berita acaranya ada setelah semuanya selesai.",
     examination_not_published:
@@ -160,6 +163,8 @@ export const INDONESIAN: Strings = {
       "Tidak ada lagi bagian Anda di sini: sisanya ada pada penilai lain, atau sudah Anda nilai.",
     no_time_limit: "Bagian ini tanpa batas waktu, jadi tidak perlu tambahan.",
     not_found: "Ini sudah tidak ada, atau memang tidak pernah ada.",
+    nothing_presented:
+      "Dengan konteks ini, tidak ada bagian tes yang ditampilkan. Atur konteks yang variabelnya memilih paling sedikit satu.",
     organization_suspended:
       "Layanan organisasi Anda sedang dihentikan sementara, jadi ini belum bisa dilakukan. Tanyakan kepada pengelola instalasi ini.",
     password_too_common:

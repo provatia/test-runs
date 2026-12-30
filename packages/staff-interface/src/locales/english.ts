@@ -127,6 +127,8 @@ export const ENGLISH = {
     attempt_started: "Someone has started already, so this stays as it is.",
     attempt_suspended: "They are paused already.",
     body_too_large: "This is too large to be taken.",
+    body_too_slow:
+      "This took too long to arrive. Send a smaller file, or use a faster connection.",
     cat_engine_failed:
       "A CAT engine did not answer, or refused. Check its addresses and credentials, and try again.",
     cat_engine_refused:
@@ -150,6 +152,7 @@ export const ENGLISH = {
     report_not_printable:
       "Some letters of this report cannot be printed. Write the name or the title in Latin letters, and another report is issued.",
     reports_off: "This examination issues no score reports.",
+    request_timeout: "The connection was interrupted. Try again.",
     room_not_finished:
       "A candidate in this room may still start, or has not finished. The report is there once everyone has.",
     examination_not_published:
@@ -179,6 +182,8 @@ export const ENGLISH = {
       "Nothing more is yours to mark here: the rest is with other markers, or you have marked it.",
     no_time_limit: "This part has no time limit, so it takes no more time.",
     not_found: "This is no longer there, or never was.",
+    nothing_presented:
+      "No part of this test is shown with this context. Set a context whose variables choose at least one.",
     organization_suspended:
       "Your organisation’s service is suspended, so this cannot be done now. Ask who runs this installation.",
     password_too_common:

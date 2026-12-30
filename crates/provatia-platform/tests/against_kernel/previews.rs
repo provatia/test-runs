@@ -18,6 +18,7 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use crate::context::subjects_package;
 use crate::instance::{Answer, Instance};
 use crate::questions::{created, red_planet, test_of};
 use crate::support::{
@@ -355,6 +356,30 @@ async fn a_preview_with_a_context_shows_the_value_its_item_prints() {
             .is_some_and(|markup| markup.contains("Your cohort is B2.")),
         "{item}"
     );
+}
+
+/// platform/item-bank#Preview of a test whose parts are chosen
+#[tokio::test]
+async fn a_preview_to_which_the_test_would_present_nothing_is_refused() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let test = imported(&instance, &session, &subjects_package(), "test")
+        .await
+        .remove(0);
+    let choosing = |subjects: &[&str]| {
+        json!({
+            "test": test, "test_version": 1,
+            "context_values": { "SUBJECTS": { "list": { "identifier": subjects } } },
+        })
+    };
+
+    let without = json!({ "test": test, "test_version": 1 });
+    let refused = start(&instance, &session, &without).await;
+
+    assert_eq!(refused.conflict(), "nothing_presented");
+    let (_, attempt, token) = started(&instance, &session, &choosing(&["chemistry"])).await;
+    let path = ["v1", "attempts", &attempt, "item"];
+    let first = send_as_candidate(&token, Method::GET, &path, None).await;
+    assert_eq!(first["position"], "I2", "{first}");
 }
 
 /// What it created is left to the queue, so that an author waits once for a
