@@ -1,7 +1,5 @@
 //! The client, and how it sends a request and reads its answer. The requests
-//! and the representations they exchange stand in the modules, by what they
-//! are about. A representation holds the members this client reads, and
-//! ignores the others, so a later kernel may add some.
+//! stand in the modules, by what they are about.
 
 #![expect(
     clippy::missing_errors_doc,
@@ -33,38 +31,12 @@ use serde::Serializer;
 use serde::de::DeserializeOwned;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
 
-pub use self::attempts::{
-    Attempt, AttemptQuery, AttemptState, Break, CandidateSessionToken, EarlierTokens, Erasure,
-    RemainingTime, StartAttempt, StartedAttempt, SuspensionReason, TrailActor, TrailEntry,
-    TrailKind,
-};
-pub use self::content::{
-    AdaptiveSectionDescription, AnswerScores, BaseType, Cardinality, CompanionMaterialDescription,
-    CompanionMaterialKind, ContentDescription, ContentKind, ContentObject, ContentQuery,
-    ContentSummary, ContextVariableDescription, DeliveryOfItem, DescribedItem, ExportContent,
-    ExportedItem, ExternalScored, Import, ItemToPlace, KeyFault, NavigationMode,
-    OutcomeDescription, PartStructure, PinnedItem, PlacedItem, PlacedSection, ReferringContent,
-    ReferringSection, Root, SectionStructure, SectionToPlace, SubmissionMode, TestQuery,
-    TestStructure, TestSummary, TimeLimits, Topic, UnmatchedKeyDescription,
-    VendorExtensionDescription,
-};
-pub use self::credential::{RequestCredential, Scope};
-pub use self::deliveries::{
-    Annulment, AnnulmentRefusal, CatEngineCredentials, ContentDifference, ContentDifferenceKind,
-    CorrectedContent, CorrectedScoring, CreateDelivery, Delivery, DeliveryEnd, DeliveryQuery,
-    DeliveryState, ItemVersion, Rescoring, RescoringProgress, ReviewPolicy, SafeExamBrowserKeys,
-    ScheduledPart, UpdateDelivery,
-};
-pub use self::events::{
-    Event, EventActor, EventPage, EventQuery, EventResource, EventState, EventType, EventWait,
-};
+pub use self::attempts::{AttemptQuery, EarlierTokens};
+pub use self::content::{ContentQuery, TestQuery};
+pub use self::deliveries::DeliveryQuery;
+pub use self::events::{Event, EventPage, EventQuery, EventResource, EventState, EventWait};
 use self::repeats::Repeats;
-pub use self::results::{
-    AttemptResult, Choice, ChosenItem, HeldFile, ItemAnswer, ItemProcessing, LeftOut,
-    LeftOutReason, OutcomeScore, PresentedStimulus, QtiValue, RecordedItem, ResultItem,
-    ResultQuery, ResultStatus, RevisionChange, RevisionReason, RoleView, ScoredItem, ScoredOutcome,
-    SupplyScores,
-};
+pub use self::results::{Choice, ChosenItem, HeldFile, QtiValue, ResultQuery};
 use crate::connection::{ApiCredential, KernelUrl};
 use crate::error::{Problem, RequestError};
 

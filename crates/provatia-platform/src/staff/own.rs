@@ -355,7 +355,6 @@ impl fmt::Debug for Confirm {
     responses(
         (status = 204, description = "The staff member confirmed who they are", headers(("Set-Cookie" = String, description = "The staff session's cookie from now on; the former one ends"))),
         (status = 403, description = "the password or the code is wrong: `reauthentication_failed`"),
-        (status = 422, description = "A member is missing, unknown, or no string: `invalid_request`"),
         (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("staff_session" = [])),
@@ -432,7 +431,6 @@ pub(crate) struct OwnStaffSession {
     params(PageQuery),
     responses(
         (status = 200, description = "A page of staff sessions", body = Page<OwnStaffSession>),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]

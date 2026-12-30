@@ -122,7 +122,7 @@ pub(crate) fn nfc(text: &str) -> String {
 
 /// The problem of `id`, which names no content object of the tenant.
 fn not_found(id: ContentId) -> ApiError {
-    ApiError::not_found(format!("no {} has the identifier {id}", id.kind.noun()))
+    ApiError::not_found(format!("no {} has the identifier {id}", id.kind.name()))
 }
 
 fn required_parameter(value: Option<String>) -> Result<String, String> {

@@ -9,7 +9,6 @@ The assessment platform's HTTP API, for clients: the staff interface, the candid
 | [Audit trail](audit.md) | Reading the audit trail, limited to an actor, an action, a resource, and a range of time |
 | [Events](events.md) | Reading the event log, in the order its events were recorded, after a position |
 | [Examinations](examinations.md) | Creating, reading, and listing examinations, entering candidates, publishing, disclosing and replacing access codes, changing, closing, and deleting, at a request or by a retention |
-| [Invigilation](invigilation.md) | Observing the attempts of an examination, suspending, resuming, and terminating them, granting them time, recording and listing incidents, and the record of an entry |
 | [Marking](marking.md) | The examinations to mark and their progress, taking, reading, and returning a response, recording a mark, adjudicating two marks, reading the marks of a response, and correcting a score |
 | [Results](results.md) | The results of an examination, of a candidate record, and of an attempt, their export, rescoring an examination, the release, the score board, score reports and their keys, and what a candidate reads and reviews |
 | [Selling a tryout](selling.md) | Entering each buyer from a shop's own system, handing them their link, and taking a sale back |

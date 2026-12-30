@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Derives from a QTI document, without executing it, how an item appears in each QTI view, which catalog cards a PNP document selects, what it declares, and which features it uses.
+Derives from a QTI document, without executing it, how an item appears in each QTI view, which catalog cards a PNP document selects, and what it declares.
 
 ## Requirements
 
@@ -144,13 +144,6 @@ The description of a document SHALL say whether its content plays a sound: an `a
 #### Scenario: Pictures alone
 - **WHEN** a test is described whose items hold an `img` and an `object` of the type `image/svg+xml`
 - **THEN** its description says that it plays none
-
-### Requirement: Conformance feature inventory
-For any valid document, the library SHALL report the conformance features it uses, identified by the feature identifiers of the QTI 3 Conformance Certification Guide.
-
-#### Scenario: Choice item with a response processing template
-- **WHEN** the inventory is requested for an item with one choice interaction scored by the `match_correct` template
-- **THEN** the inventory includes `Q-2` and `I-9b` and does not include `I-9a`
 
 ### Requirement: Vendor-defined extensions are identified
 For any valid document, the library SHALL report, with its location, each element whose behaviour a vendor defines: each `qti-custom-interaction`, each `qti-custom-operator`, and each `qti-selection` and `qti-ordering` that carries an attribute or an element of a vendor's namespace (interpretation INT-132).

@@ -14,7 +14,7 @@ use provatia_api::{
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
     AttemptResult, BaseType, Cardinality, Client, ContentDescription, ExternalScored,
-    OutcomeDescription, OutcomeScore, ProblemCode, QtiValue, SupplyScores, Tagged,
+    OutcomeDescription, ProblemCode, QtiValue, SuppliedScore, SupplyScores, Tagged,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -235,14 +235,13 @@ async fn have_taken(
     resource: &str,
     given: &GivenOutcome<'_>,
 ) -> Result<Option<String>, ApiError> {
-    let scorer = authenticated.staff_actor().to_string();
     let supplied = SupplyScores {
-        scorer: &scorer,
-        explanation: given.reason,
-        scores: &[OutcomeScore {
+        scorer: authenticated.staff_actor().to_string(),
+        explanation: given.reason.map(str::to_owned),
+        scores: vec![SuppliedScore {
             key: None,
-            outcome: given.outcome,
-            value: given.value,
+            outcome: given.outcome.to_owned().into(),
+            value: given.value.clone(),
         }],
     };
     // Of the reading too, so that a value given again after another is new.

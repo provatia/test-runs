@@ -1,10 +1,10 @@
 //! Score publication: for each registered learning platform, the tool
 //! follows its tenant's event log from a stored position, deletes what it
-//! stores of the attempts of a candidate the kernel erases, and, beside the
-//! reads, so that a learning platform that does not answer delays none,
-//! publishes the score of each result created, finalised, or revised for an
-//! attempt launched through the learning platform with a line item, retrying
-//! a publication that fails.
+//! stores of the attempts that the kernel erases with their candidate or
+//! deletes with their delivery, and, beside the reads, so that a learning
+//! platform that does not answer delays none, publishes the score of each
+//! result created, finalised, or revised for an attempt launched through the
+//! learning platform with a line item, retrying a publication that fails.
 //! `publisher` publishes them, `queue` stores the position read after and
 //! the scores still to publish, `timestamps` the latest timestamp sent for
 //! each line item and user, `results` asks the kernel for a result,
@@ -25,7 +25,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use provatia_kernel_client::{
-    AttemptId, Client, Event, EventPosition, EventQuery, EventType, EventWait, RequestError,
+    AttemptId, Client, DeliveryId, Event, EventPosition, EventQuery, EventType, EventWait,
+    RequestError,
 };
 use provatia_service::log;
 use provatia_service::transactions::unless_server_gone;
@@ -36,6 +37,7 @@ use tokio::sync::watch;
 use tokio::task::{self, JoinSet};
 
 use self::publisher::publish_pending;
+use self::queue::Gone;
 use self::results::ResultRevision;
 pub use self::unrecorded::Unrecorded;
 use crate::id::RegistrationId;
@@ -58,14 +60,15 @@ const FIRST_RETRY_WAIT: Duration = Duration::from_secs(5);
 /// The event types the tool follows: those whose results it publishes, a
 /// result created, final or awaiting external scoring, a result that became
 /// final, and a result revised, as by a corrected score or a rescoring; and
-/// an erasure, whose attempts it deletes. The two events of a result final
-/// at once replace one another in the queue, so its score is published
-/// once.
-const FOLLOWED_EVENT_TYPES: [EventType; 4] = [
+/// the erasure of a candidate and the deletion of a delivery, whose attempts
+/// it deletes. The two events of a result final at once replace one another
+/// in the queue, so its score is published once.
+const FOLLOWED_EVENT_TYPES: [EventType; 5] = [
     EventType::ResultCreated,
     EventType::ResultFinalized,
     EventType::ResultRevised,
     EventType::CandidateErased,
+    EventType::DeliveryDeleted,
 ];
 
 /// How many scores of a learning platform are published at once after its
@@ -278,10 +281,10 @@ enum FollowError {
 /// Reads the events after the stored position of `registration_id`, and
 /// moves the position past them with a pending score for each result's event,
 /// whose attempt is recorded if its launch has not yet, and without the
-/// attempts of each erasure; returns whether a result's event was among
-/// them. The position moves only from the one read after, so that of two
-/// instances one adds the scores of an event, and no lock or transaction is
-/// held while a request is in flight.
+/// attempts of each erasure and of each delivery deleted; returns whether a
+/// result's event was among them. The position moves only from the one read
+/// after, so that of two instances one adds the scores of an event, and no
+/// lock or transaction is held while a request is in flight.
 async fn read_next_events(
     state: &ToolState,
     registration_id: RegistrationId,
@@ -324,13 +327,14 @@ async fn read_next_events(
         return Ok(false);
     }
     let mut results = Vec::new();
-    let mut erased = Vec::new();
+    let mut gone = Gone::default();
     for event in &page.data {
         match followed(event) {
             Followed::Result(result) => results.push(result),
-            Followed::Erasure(attempts) => erased.extend_from_slice(attempts),
-            Followed::NoResult => log::error(
-                "an event names no attempt or no revision",
+            Followed::Erasure(attempts) => gone.attempts.extend_from_slice(attempts),
+            Followed::Deletion(delivery) => gone.deliveries.push(delivery),
+            Followed::Nothing => log::error(
+                "an event names no attempt, no revision, or no delivery",
                 [
                     ("registration", json!(registration_id.0)),
                     ("issuer", json!(registration.platform.issuer)),
@@ -350,7 +354,7 @@ async fn read_next_events(
         position.as_ref(),
         &page.position,
         &results,
-        &erased,
+        &gone,
         &unrecorded,
     )
     .await?;
@@ -362,7 +366,7 @@ async fn read_next_events(
 /// the scores of their results that were not added before, and deletes the
 /// launches. Returns whether it found a result. Nothing is changed when
 /// another instance has moved the position from `position` meanwhile,
-/// perhaps past the erasure of such an attempt; the next read settles them.
+/// perhaps past the deletion of such an attempt; the next read settles them.
 async fn settle(
     pool: &PgPool,
     kernel: &Client,
@@ -373,9 +377,10 @@ async fn settle(
     if cut_off.settled.is_empty() {
         return Ok(false);
     }
-    let (read, next) = (Some(position), position);
+    let (read, next, gone) = (Some(position), position, Gone::default());
     let is_settled =
-        queue::update_position(pool, registration_id, read, next, &results, &[], &cut_off).await?;
+        queue::update_position(pool, registration_id, read, next, &results, &gone, &cut_off)
+            .await?;
     Ok(is_settled && !results.is_empty())
 }
 
@@ -387,8 +392,11 @@ enum Followed<'event> {
     /// A `candidate.erased` event: delete these attempts, which may be none,
     /// since the kernel records an erasure of a candidate with no attempt.
     Erasure(&'event [AttemptId]),
-    /// A result's event that names no attempt or no revision.
-    NoResult,
+    /// A `delivery.deleted` event: delete the attempts of this delivery, which
+    /// no erasure names from then on.
+    Deletion(DeliveryId),
+    /// An event that does not name what it concerns.
+    Nothing,
 }
 
 /// What `event`, of [`FOLLOWED_EVENT_TYPES`], asks of the tool, by its type.
@@ -396,13 +404,19 @@ fn followed(event: &Event) -> Followed<'_> {
     if event.event_type == EventType::CandidateErased.to_string() {
         return Followed::Erasure(&event.state.attempts);
     }
+    if event.event_type == EventType::DeliveryDeleted.to_string() {
+        let delivery = event.resource.id.as_ref();
+        return delivery.map_or(Followed::Nothing, |id| {
+            Followed::Deletion(DeliveryId::from(id.as_str().to_owned()))
+        });
+    }
     match (&event.state.attempt, event.state.revision) {
         (Some(attempt), Some(revision)) => Followed::Result(ResultRevision {
             attempt: attempt.clone(),
             revision,
             made_at: event.occurred_at,
         }),
-        _ => Followed::NoResult,
+        _ => Followed::Nothing,
     }
 }
 
@@ -439,9 +453,11 @@ mod tests {
     }
 
     #[test]
-    fn a_result_s_event_without_an_attempt_names_no_result() {
-        let finalized = event("result.finalized", &json!({ "status": "final" }));
-        assert_eq!(followed(&finalized), Followed::NoResult);
+    fn an_event_without_what_it_concerns_asks_for_nothing() {
+        for event_type in ["result.finalized", "delivery.deleted"] {
+            let unnamed = event(event_type, &json!({ "status": "final" }));
+            assert_eq!(followed(&unnamed), Followed::Nothing, "{event_type}");
+        }
     }
 
     #[test]

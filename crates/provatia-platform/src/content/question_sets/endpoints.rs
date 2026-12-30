@@ -4,7 +4,7 @@ use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use provatia_api::{Members, member};
-use provatia_kernel_client::{Client, ResourceId};
+use provatia_kernel_client::{Client, ContentId};
 use provatia_qti::Identifier;
 use serde::Serialize;
 use serde_json::json;
@@ -156,7 +156,6 @@ pub(crate) async fn change(
         (status = 200, description = "The version", body = QuestionSetVersion),
         (status = 404, description = "No section of the item bank has the identifier, or the question set has no such version: `not_found`"),
         (status = 409, description = "The section was imported, so it is no question set: `not_a_question_set`"),
-        (status = 422, description = "The version is no whole number from 1: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -204,7 +203,7 @@ async fn held(
     }
     let client = kernel::client_in(state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    let content = ResourceId::from(section.to_string());
+    let content = ContentId::from(section.to_string());
     Err(match client.get_content(&content).await {
         Ok(_) => ApiError::new(
             Code::NotAQuestionSet,

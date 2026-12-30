@@ -10,17 +10,15 @@ use axum::http::{StatusCode, header};
 use provatia_kernel_client::{
     AttemptId, CandidateId, EarlierTokens, HttpClient, RequestError, StartAttempt,
 };
+use provatia_kernel_testing::answer;
 use provatia_service_testing::LocalServer;
+use serde_json::json;
 
 use crate::support::{client_through, delivery};
 
 /// The answer of an overloaded kernel.
 const BUSY: &str = r#"{ "type": "about:blank", "title": "Service Unavailable", "status": 503,
     "code": "temporarily_unavailable", "detail": "the database did not answer in time" }"#;
-
-/// An attempt started, as the kernel answers it.
-const STARTED: &str = r#"{ "attempt": { "id": "att_01m92qk88xekcvsskd1yrmwf1d", "candidate": "candidate-7f3a", "state": "in_progress", "created_at": "2026-12-05T09:12:08.733905Z", "items_presented": 0, "items_responded": 0, "remaining_times": [] },
-    "candidate_session_token": { "token": "<candidate session token>" } }"#;
 
 /// A kernel that is busy at its first request and starts an attempt at each
 /// other, and how many it received.
@@ -32,10 +30,11 @@ async fn busy_at_first() -> (LocalServer, Arc<AtomicU8>) {
             (
                 StatusCode::SERVICE_UNAVAILABLE,
                 "application/problem+json",
-                BUSY,
+                BUSY.to_owned(),
             )
         } else {
-            (StatusCode::OK, "application/json", STARTED)
+            let started = answer("StartedAttempt", json!({}));
+            (StatusCode::OK, "application/json", started.to_string())
         };
         future::ready((status, [(header::CONTENT_TYPE, media_type)], body))
     });

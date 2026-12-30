@@ -24,7 +24,7 @@ use crate::kernel::HeldIdentifier;
 use crate::records::Event;
 use crate::records::event_type::EventType;
 
-pub(crate) use self::attempts::{AdmittedAttempt, AttemptEnd, Choice};
+pub(crate) use self::attempts::{AdmittedAttempt, AttemptEnd, Choice, CompletedBy};
 pub(crate) use self::attempts::{
     ReadOutcomes, awaits_cohort_score, list_attempts, list_attempts_of_each,
     list_awaiting_outcomes, list_completed_attempts, list_documented_attempts,

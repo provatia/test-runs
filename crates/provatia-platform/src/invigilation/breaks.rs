@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use provatia_kernel_client::{AttemptId, SuspensionReason, TrailActor, TrailEntry, TrailKind};
+use provatia_kernel_client::{AttemptId, EventActor, SuspensionReason, TrailEntry, TrailKind};
 use sqlx::postgres::PgRow;
 use sqlx::{FromRow, PgConnection, Row};
 use time::OffsetDateTime;
@@ -112,9 +112,9 @@ fn taken(trail: &[TrailEntry], asked_by: impl Fn(&TrailEntry) -> Actor) -> Vec<B
                 started_at,
                 ended_at: entry.occurred_at,
                 ended_by: match entry.actor {
-                    TrailActor::Candidate => EndedBy::Actor(Actor::Candidate),
-                    TrailActor::Kernel => EndedBy::Kernel,
-                    TrailActor::Credential { .. } => EndedBy::Actor(asked_by(entry)),
+                    EventActor::Candidate => EndedBy::Actor(Actor::Candidate),
+                    EventActor::Kernel => EndedBy::Kernel,
+                    EventActor::Credential { .. } => EndedBy::Actor(asked_by(entry)),
                 },
             });
         }
@@ -198,12 +198,12 @@ mod tests {
     use super::*;
     use crate::id::StaffMemberId;
 
-    fn at(minutes: i64) -> OffsetDateTime {
-        OffsetDateTime::UNIX_EPOCH + time::Duration::minutes(minutes)
+    fn at(minutes: u64) -> OffsetDateTime {
+        OffsetDateTime::UNIX_EPOCH + std::time::Duration::from_mins(minutes)
     }
 
     /// The entry of a trail made at `minutes`, for a break where `of_break`.
-    fn entry(minutes: i64, kind: TrailKind, actor: TrailActor, of_break: bool) -> TrailEntry {
+    fn entry(minutes: u64, kind: TrailKind, actor: EventActor, of_break: bool) -> TrailEntry {
         TrailEntry {
             sequence: minutes,
             kind,
@@ -212,32 +212,33 @@ mod tests {
             item: None,
             unit: None,
             seconds: None,
+            revision: None,
             reason: of_break.then_some(SuspensionReason::Break),
         }
     }
 
     #[test]
     fn a_break_lasts_until_the_attempt_goes_on_is_held_or_completed() {
-        let credential = || TrailActor::Credential {
+        let credential = || EventActor::Credential {
             credential: CredentialId::from("crd_1".to_owned()),
         };
         let staff = Actor::StaffMember(StaffMemberId::generate());
         let trail = [
-            entry(1, TrailKind::Suspended, TrailActor::Candidate, true),
-            entry(2, TrailKind::Resumed, TrailActor::Kernel, true),
+            entry(1, TrailKind::Suspended, EventActor::Candidate, true),
+            entry(2, TrailKind::Resumed, EventActor::Kernel, true),
             entry(3, TrailKind::Suspended, credential(), false),
             entry(4, TrailKind::Resumed, credential(), false),
-            entry(5, TrailKind::Suspended, TrailActor::Candidate, true),
+            entry(5, TrailKind::Suspended, EventActor::Candidate, true),
             entry(6, TrailKind::TimeGranted, credential(), false),
             entry(7, TrailKind::Suspended, credential(), false),
             entry(8, TrailKind::Resumed, credential(), false),
-            entry(9, TrailKind::Suspended, TrailActor::Candidate, true),
-            entry(10, TrailKind::AttemptCompleted, TrailActor::Kernel, false),
+            entry(9, TrailKind::Suspended, EventActor::Candidate, true),
+            entry(10, TrailKind::AttemptCompleted, EventActor::Kernel, false),
         ];
 
         let breaks = taken(&trail, |_| staff);
 
-        let lasting = |started: i64, ended: i64, ended_by| Break {
+        let lasting = |started: u64, ended: u64, ended_by| Break {
             started_at: at(started),
             ended_at: at(ended),
             ended_by,

@@ -14,8 +14,8 @@ use axum::http::StatusCode;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_api::{Members, ResourceIdError, member};
 use provatia_kernel_client::{
-    Client, DeliveryId, ItemVersion, LeftOut, LeftOutReason, RequestError, Rescoring,
-    RescoringProgress,
+    AnnulledItem, Client, DeliveryId, ItemVersion, LeftOut, LeftOutReason, RequestError, Rescoring,
+    RescoringProgress, ScoringVersion,
 };
 use serde::Serialize;
 use sqlx::PgConnection;
@@ -109,23 +109,23 @@ impl Replacement {
     fn to_kernel(self) -> Rescoring {
         let number = |version| u32::try_from(version).expect("a version is positive");
         match self {
-            Self::Item { item, version } => Rescoring::Item(ItemVersion {
+            Self::Item { item, version } => Rescoring::ItemVersion(ItemVersion {
                 item: provatia_kernel_client::ItemId::from(item.to_string()),
                 version: number(version),
             }),
-            Self::Test { version, .. } => Rescoring::Test {
+            Self::Test { version, .. } => Rescoring::ScoringVersion(ScoringVersion {
                 test_version: number(version),
-            },
-            Self::Annulment { item } => Rescoring::Annulment {
+            }),
+            Self::Annulment { item } => Rescoring::AnnulledItem(AnnulledItem {
                 item: provatia_kernel_client::ItemId::from(item.to_string()),
                 annulled: true,
-            },
+            }),
         }
     }
 }
 
 /// What the rescorings of an examination did, as the kernel holds it.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct Rescored {
     /// The item versions in the place of those its test presents.
     pub(crate) replacements: Vec<ReplacedItem>,
@@ -209,7 +209,7 @@ pub(crate) async fn load_rescored(
             Ok::<_, RequestError>(ReplacedItem {
                 item,
                 title: described.title.clone(),
-                qti_identifier: described.qti_identifier.to_string(),
+                qti_identifier: described.qti_identifier.clone(),
                 version,
             })
         })
