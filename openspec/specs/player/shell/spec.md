@@ -332,6 +332,21 @@ For a completed attempt, the player SHALL show, read-only, the end-of-test feedb
 - **WHEN** the kernel returns no items for review
 - **THEN** the player shows that the attempt is complete, with any end-of-test feedback
 
+### Requirement: Question shown once in review
+Where the kernel returns the correct responses of an item and each belongs to a choice interaction, the player SHALL show the item once, with words beneath each choice that the candidate chose or that is correct, which say so to the eye and in the name of the choice. It SHALL show any other item once where the candidate's responses are the correct ones, in whatever order they gave the values of a multiple response, and say so, and else a second time with its correct responses.
+
+#### Scenario: Choice reviewed
+- **WHEN** the kernel returns for review a choice of three planets, of which the candidate chose Venus, and Mars is correct
+- **THEN** the player shows it once, with "Your answer" beneath Venus, "Correct answer" beneath Mars, and nothing beneath the third
+
+#### Scenario: Several choices reviewed
+- **WHEN** the candidate chose Mars and Venus of three planets, and Mars and Earth are correct
+- **THEN** "Your answer, correct" stands beneath Mars, "Your answer" beneath Venus, and "Correct answer" beneath Earth
+
+#### Scenario: Pairs reviewed
+- **WHEN** the kernel returns for review two items whose terms are paired, one paired as is correct, in another order, and one not
+- **THEN** the player shows the first once, under "Your answer, correct", and the second twice, under "Your answer" and "Correct answer"
+
 ### Requirement: Awaited scores in review
 Where the kernel returns scores for review and the attempt's result still awaits one (`specs/kernel/review` "Review while a score is awaited"), the player SHALL say above the questions that some answers are still to be marked and that what it shows may change, and SHALL say of each question whose score is awaited, in the place of the score, that it awaits a mark.
 
@@ -351,18 +366,18 @@ In review, the player SHALL head each question by the number it had during the a
 - **THEN** the player heads them "Question 1" to "Question 5" in that order, and says of the second and the fifth that they were not opened, and of the fourth that it is not shown there
 
 ### Requirement: Explanation in review
-In review, the player SHALL show the feedback blocks the kernel returns with an item last, after the item as the candidate answered it and the item with its correct responses, under the heading "Explanation", so that a candidate finds each question's explanation (`specs/kernel/review` "Explanation of each question") in one place after its answer; inline and modal feedback stay where the item places them.
+In review, the player SHALL show the feedback blocks the kernel returns with an item last, after the item as the candidate answered it and, where that is shown, the item with its correct responses, under the heading "Explanation", so that a candidate finds each question's explanation (`specs/kernel/review` "Explanation of each question") in one place after its answer; inline and modal feedback stay where the item places them.
 
 #### Scenario: Explanation after the answer
 - **WHEN** the kernel returns for review an item with the candidate's response, its correct response, and the feedback block "Mars has two moons"
-- **THEN** the player shows, in order, the item with the candidate's response, the item with its correct response, and "Mars has two moons" under the heading "Explanation", which the item with the candidate's response does not show
+- **THEN** the player shows the item with the candidate's response, and after it "Mars has two moons" under the heading "Explanation", which the item itself does not show
 
 ### Requirement: Feedback that asks in review
 In review, a feedback block that holds an interaction, as one of an adaptive item may, SHALL stay where the item places it, as part of the question and not of its explanation.
 
 #### Scenario: Question asked in a feedback block
 - **WHEN** the kernel returns for review an adaptive item that asks its question in a feedback block, with the candidate's response, its correct response, and the feedback block "Mars has two moons"
-- **THEN** the player shows the question with the candidate's response and with its correct response, and "Mars has two moons" alone under the heading "Explanation"
+- **THEN** the player shows the question with the candidate's response and the correct one, and "Mars has two moons" alone under the heading "Explanation"
 
 ### Requirement: Supports in review
 The player SHALL show the review with the candidate's active supports and the catalog cards the kernel returns with the review; the candidate turns the supports of `specs/player/accessibility` "PNP support sets" on and off as during the attempt.
@@ -640,11 +655,11 @@ The list of questions SHALL show beside each answered question the labels of its
 - **THEN** the list says that question 3 is answered, and shows no label beside it
 
 ### Requirement: End that waits for every answer
-Where the kernel says that the end waits for every answer (`specs/kernel/candidate-session` "End that waits for every answer"), the page before the end SHALL offer no control that ends the attempt or a test part while a question that holds an interaction and that the candidate can still answer is not answered, and SHALL say how many are not answered, and that the end comes once each is answered or when the time ends.
+Where the kernel says that the end waits for every answer (`specs/kernel/candidate-session` "End that waits for every answer"), the page before the end SHALL offer no control that ends the attempt or a test part while a question that holds an interaction and that the candidate can still answer is not answered, and SHALL say how many are not answered, that the end comes once each is, and to give the answer they think best where they do not know one.
 
 #### Scenario: End asked for with questions open
 - **WHEN** a candidate in such a delivery has answered 8 of 10 questions and asks for the end
-- **THEN** the page before the end says that 2 questions are not answered and lists them, says that the test can be ended once they are answered, and offers no control that ends it
+- **THEN** the page before the end says that 2 questions are not answered and lists them, says that the test can be ended once they are answered and to give the answer they think best where they do not know one, and offers no control that ends it
 
 #### Scenario: End once every question is answered
 - **WHEN** that candidate answers the two questions and asks for the end again

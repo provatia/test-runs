@@ -23,7 +23,7 @@ export const INDONESIAN_LATER: LaterStrings = {
       "Jika diakhiri sekarang, soal-soal itu tetap tidak terjawab, dan jawaban Anda tidak bisa diubah lagi.",
     finalPart: "Setelah itu, Anda tidak bisa kembali ke soal-soal ini.",
     waits:
-      "Tes bisa diakhiri setelah semua soal dijawab. Sampai saat itu, tes berakhir sendiri ketika waktu habis.",
+      "Tes bisa diakhiri setelah semua soal dijawab. Bila Anda tidak tahu jawabannya, berikan yang menurut Anda paling tepat.",
     goOn: "Lanjut tanpa menjawab",
     back: "Kembali ke soal",
     backToLast: "Kembali ke soal",
@@ -44,6 +44,7 @@ export const INDONESIAN_LATER: LaterStrings = {
     notShown: "Tidak ditampilkan di sini",
     response: "Jawaban Anda",
     correct: "Jawaban benar",
+    right: "Jawaban Anda, benar",
     explanation: "Pembahasan",
     awaitingMarks:
       "Sebagian jawaban masih dinilai, jadi halaman ini bisa berubah.",

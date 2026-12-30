@@ -51,13 +51,14 @@ function withFigure(text: string, count: number) {
  * QTI 3.0.1 information model, section 8.42, asks of plain and preformatted
  * text, and text of the format `xhtml` is recorded as the XHTML its paragraphs
  * and line breaks mark up. A response that is only read, as in a review or by a
- * marker, is shown as text of the page, or as the locale's `answer.none` where
- * there is none; a field closed while the attempt is suspended stays a field,
- * so that the page stands still. The fields of a container form a group, named
- * by the prompt, and each is named by the locale's `answer.label` and its
- * number; a single field is named by the prompt, or else by `answer.label`, and
- * carries the ARIA attributes the interaction declares, but its role, each ID
- * reference as the element it names.
+ * marker, is shown as text of the page, with a line beside it that tells it
+ * from the question, or as the locale's `answer.none` where there is none; a
+ * field closed while the attempt is suspended stays a field, so that the page
+ * stands still. The fields of a container form a group, named by the prompt,
+ * and each is named by the locale's `answer.label` and its number; a single
+ * field is named by the prompt, or else by `answer.label`, and carries the ARIA
+ * attributes the interaction declares, but its role, each ID reference as the
+ * element it names.
  *
  * An interaction of the class `qti-counter-down` shows beneath each field how
  * many characters of its `expected-length` remain, and past it how many it
@@ -89,6 +90,12 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
       }
       [part="field"] {
         inline-size: 100%;
+      }
+      [part="answer"] {
+        margin-block-end: var(--provatia-semantic-space-gap-medium);
+        border-inline-start: var(--provatia-semantic-size-focus-width) solid
+          var(--provatia-semantic-color-border-default);
+        padding-inline-start: var(--provatia-semantic-space-inset-control);
       }
       .given {
         overflow-wrap: anywhere;
