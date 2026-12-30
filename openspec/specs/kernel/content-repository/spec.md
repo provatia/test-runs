@@ -339,11 +339,26 @@ A topic SHALL be a text of 1 to 100 characters, each a character of XML 1.0 (pro
 - **THEN** both items have the one topic, and the list of either spelling holds both
 
 ### Requirement: Assets
-The kernel SHALL store the binary assets content references, with each asset's media type, and SHALL refuse an asset larger than 100 MB, the limit `specs/qti/content-packages` "Archive limits" sets for one file of a package.
+The kernel SHALL store the binary assets content references, each in the media type that its extension gives, or else in the one its upload declares. It SHALL refuse one that no package may hold, by the rules of `specs/qti/content-packages` for one file, such as a stylesheet that loads from another host, a playlist, and a file of more than 100 MB, so that whatever a root holds can be exported.
 
 #### Scenario: Oversized asset
-- **WHEN** a client uploads an asset of 101 MB
-- **THEN** the kernel refuses the upload
+- **WHEN** a client uploads an asset of 101 MB, and a stylesheet of 2 MiB and one byte
+- **THEN** the kernel refuses each with 413 and the code `body_too_large`
+
+#### Scenario: Asset that no package may hold
+- **WHEN** a client uploads to `a.css` a stylesheet that imports `https://other.example/x.css`, and to `film.mp4` a file that begins with `#EXTM3U`
+- **THEN** the kernel refuses each with 422 and the code `invalid_content`, naming the file, and the path holds nothing
+
+#### Scenario: Media type of an uploaded asset
+- **WHEN** a client uploads a file to `graph.js` as `application/x-javascript`, and one to `moons.csv` as `text/csv`
+- **THEN** the first is served as `text/javascript`, as it is once it is exported and imported, and the second as `text/csv`
+
+### Requirement: Files that an uploaded stylesheet names
+Since it serves the files that a stylesheet names (`specs/kernel/candidate-session` "Files that an asset loads"), the kernel SHALL refuse an uploaded one that names more than 1,000 with 422 and the code `invalid_content`.
+
+#### Scenario: Stylesheet naming more than 1,000 files
+- **WHEN** a client uploads a stylesheet with 1,001 rules, each with a background image of its own
+- **THEN** the kernel refuses it with 422 and the code `invalid_content`
 
 ### Requirement: Content paths
 Every content document and asset SHALL have a path within a root, and the kernel SHALL refuse a request to create one that names no root or no path. A reference from a document to another document or an asset SHALL resolve by relative path within that root, to the latest version stored at that path, or to the version of a placed item. A package import SHALL create one root holding the package's documents, parts, and assets at their paths in the package.
@@ -379,6 +394,17 @@ A path of a root SHALL hold the versions of at most one content object, one asse
 - **WHEN** a client uploads an asset to a path that holds another asset, without an idempotency key or with one that an earlier request used for another resource
 - **THEN** the kernel responds with 409 and the code `path_in_use` without reading the body
 
+#### Scenario: Two assets sent to one path at once
+- **WHEN** two clients upload different images to one path of a root at once
+- **THEN** one is stored, and the other is refused with 409 and the code `path_in_use`
+
+### Requirement: Path of the manifest
+The kernel SHALL refuse a document or an asset created at `imsmanifest.xml`, where a package holds its manifest, so that an export of the root has a place for one.
+
+#### Scenario: Item at the path of the manifest
+- **WHEN** a client creates an item at `imsmanifest.xml`
+- **THEN** the kernel refuses the request, naming the path, and stores nothing
+
 ### Requirement: Package import is atomic
 Importing a content package SHALL store either every item, test, section, stimulus, and asset in the package, as new versions where "Content identity" finds the object already in the tenant, or nothing, and SHALL answer with what it stored: the root, each content object as of the version it stored, and each asset.
 
@@ -408,6 +434,17 @@ Importing a content package SHALL accept the resources `specs/qti/content-packag
 #### Scenario: Package with a template and a fragment
 - **WHEN** a package is imported whose item includes a fragment of the package and names in its `template-location` a response processing template of the package
 - **THEN** the kernel stores the item as the package holds it, which, resolved within its root, holds the fragment's content and is scored by the template's rules, and creates no content object for the template or the fragment
+
+### Requirement: Resources of other types
+Importing a content package SHALL store each file of a resource of any other type of the content package schema, such as external metadata, usage data, or a pronunciation lexicon, as an asset, which an export declares with that type again. It SHALL refuse a package with an LTI resource link, naming the resource: another tool shows what a test names there in the place of an item, which the kernel can neither deliver nor score.
+
+#### Scenario: Files that are neither content nor shown
+- **WHEN** a client imports a package of an item and a resource of each such type, and exports the item
+- **THEN** the import lists the file of each resource among its assets, and the export declares each with the type it came with
+
+#### Scenario: LTI resource link in an import
+- **WHEN** a client imports a package with a resource of type `imsbasiclti_xmlv1p3`
+- **THEN** the kernel refuses it with 422 and the code `invalid_content`, naming the resource, and stores nothing
 
 ### Requirement: Parts resolved within the root
 Each `xi:include` of a document, and the `template-location` of an item scored by a template that is not standard, SHALL resolve by relative path within the document's root to a part, as within a package, whenever the kernel creates the document or reads it to deliver, score, or describe it. The kernel SHALL refuse a document with an inclusion that has no fallback or such a template that resolves to nothing, or that is invalid once resolved.
@@ -469,7 +506,7 @@ The kernel SHALL refuse with 422 and the code `invalid_content` a package whose 
 - **THEN** the kernel responds with 422 and the code `invalid_content`, names the first item and the limit, and stores nothing
 
 ### Requirement: Memory for content
-An instance SHALL read one QTI document at a time that is sent alone or that a client asks it to describe, a further request waiting for its turn after the instance received its body, of which it SHALL hold at most 16 MiB. Content then takes a stated memory however many requests carry it, and no operation of a candidate waits for that turn.
+An instance SHALL read one at a time of the QTI documents and stylesheets that are sent alone and of the documents that a client asks it to describe, a further request waiting for its turn after the instance received its body; of documents that wait it SHALL hold at most 16 MiB. Content then takes a stated memory however many requests carry it, and no operation of a candidate waits for that turn.
 
 #### Scenario: Many documents sent at once
 - **WHEN** clients send at once 12 items of 99,000 elements and text, and 4 tests of 33,000 item references
@@ -574,6 +611,13 @@ The kernel SHALL export a test version, or a set of 1 to 1,000 item versions, as
 #### Scenario: Export of 1,000 item versions
 - **WHEN** a client exports a set of 1,000 item versions, and one of 1,001
 - **THEN** the package of the first holds each of them, and the kernel refuses the second with 422, naming `/items`
+
+### Requirement: Export that no package can hold
+The kernel SHALL refuse an export whose files break a rule of `specs/qti/content-packages` with 422 and the code `invalid_content`, naming each file and what is wrong with it.
+
+#### Scenario: Export of a file that no package may hold
+- **WHEN** a client exports an item whose root holds a file `film.mp4` that begins with `#EXTM3U`
+- **THEN** the kernel refuses the export, naming `film.mp4`
 
 ### Requirement: Stimuli of exported items
 The kernel SHALL export with an item version the stimulus it refers to, in the latest version at that path of the item's root, as a test created then would pin it.

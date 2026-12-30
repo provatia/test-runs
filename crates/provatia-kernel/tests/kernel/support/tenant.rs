@@ -1,7 +1,7 @@
 //! A tenant of a new installation that the test serves, with a client
 //! authenticated as it.
 
-use provatia_kernel::configuration::{self, DatabaseName};
+use provatia_kernel::configuration;
 use provatia_service_testing::{LocalServer, LoggedStatement, StatementLog};
 use sqlx::PgPool;
 
@@ -15,7 +15,7 @@ pub(crate) struct Tenant {
     /// The client authenticated as the tenant.
     pub(crate) client: TenantClient,
     // Declared before the installation, so that the server stops before
-    // the databases are dropped.
+    // the database is dropped.
     server: LocalServer,
     installation: Installation,
     /// Where the server's log stood when the tenant began logging its
@@ -68,7 +68,7 @@ impl Tenant {
     /// [`pages_read`]: super::statements::pages_read
     pub(crate) async fn logging_plans(scopes: &[&str]) -> Self {
         let installation = Installation::new().await;
-        let database = installation.database(&DatabaseName::main());
+        let database = installation.database();
         let log = StatementLog::start(database).await;
         for (setting, value) in [
             ("session_preload_libraries", "auto_explain"),
@@ -105,7 +105,7 @@ impl Tenant {
         variables: &[(&str, &str)],
     ) -> Self {
         let installation = Installation::new().await;
-        let log = StatementLog::start(installation.database(&DatabaseName::main())).await;
+        let log = StatementLog::start(installation.database()).await;
         let server = installation.serve_with(variables).await;
         Self {
             statements: Some(log),
@@ -117,7 +117,7 @@ impl Tenant {
     /// object store, a bucket, counted as well.
     pub(crate) async fn counting_object_requests(scopes: &[&str]) -> Self {
         let installation = Installation::on_backend(Backend::S3).await;
-        let log = StatementLog::start(installation.database(&DatabaseName::main())).await;
+        let log = StatementLog::start(installation.database()).await;
         let requests = ObjectRequests::start().await;
         let endpoint = [(configuration::S3_ENDPOINT, requests.endpoint())];
         let server = installation.serve_with(&endpoint).await;
@@ -180,7 +180,7 @@ impl Tenant {
             .statements
             .as_ref()
             .expect("the tenant logs its statements, as Tenant::logging_statements makes it");
-        log.statements_once(self.installation.database(&DatabaseName::main()), ready)
+        log.statements_once(self.installation.database(), ready)
             .await
     }
 
@@ -196,7 +196,7 @@ impl Tenant {
             .as_ref()
             .expect("the tenant logs its statements, as Tenant::logging_statements makes it");
         let (returned, statements) = log
-            .statements_of(self.installation.database(&DatabaseName::main()), operation)
+            .statements_of(self.installation.database(), operation)
             .await;
         (returned, in_tenant_transactions(statements))
     }
@@ -213,7 +213,7 @@ impl Tenant {
     /// A client of another tenant of the installation, authenticated with a
     /// credential of `scopes`.
     pub(crate) async fn other_tenant(&self, scopes: &[&str]) -> TenantClient {
-        let tenant = self.installation.create_tenant(&DatabaseName::main());
+        let tenant = self.installation.create_tenant();
         let credential = self.installation.issue_credential(&tenant, scopes);
         TenantClient::new(self.server.url(), credential).await
     }
@@ -223,10 +223,10 @@ impl Tenant {
         &self.installation
     }
 
-    /// A connection pool to the tenant's database, as the test server's
+    /// A connection pool to the database, as the test server's
     /// user, whom row-level security does not limit.
     pub(crate) fn database(&self) -> PgPool {
-        self.installation.pool(&DatabaseName::main())
+        self.installation.pool()
     }
 
     /// A tenant of `installation`, served by `server`, with a credential of

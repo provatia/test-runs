@@ -213,6 +213,50 @@ async fn a_review_with_solutions_shows_the_correct_response_and_score_where_show
     );
 }
 
+/// kernel/review#Pair made from its other end
+#[tokio::test]
+async fn a_review_says_whether_the_answer_is_right_where_it_shows_the_right_one() {
+    let characters = ["Antonio", "Prospero", "Romeo"].map(|name| {
+        format!(
+            r#"<qti-simple-associable-choice identifier="{name}" match-max="1">{name}</qti-simple-associable-choice>"#
+        )
+    });
+    let brothers = item_of(
+        "brothers",
+        r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="pair"><qti-correct-response><qti-value>Antonio Prospero</qti-value></qti-correct-response></qti-response-declaration>"#,
+        &format!(
+            r#"<qti-associate-interaction response-identifier="RESPONSE" max-associations="1">{}</qti-associate-interaction>"#,
+            characters.concat()
+        ),
+    );
+    let first = CandidateAttempt::start_of_package(&package(&[
+        (
+            TEST_TYPE,
+            "test.xml".to_owned(),
+            reviewed_test(r#"show-solution="true""#).replace("items/planets.xml", "brothers.xml"),
+        ),
+        (ITEM_TYPE, "brothers.xml".to_owned(), brothers),
+    ]))
+    .await;
+    let second = first.start_for("another").await;
+    for (attempt, pair, is_right) in [
+        (first, ["Prospero", "Antonio"], true),
+        (second, ["Romeo", "Antonio"], false),
+    ] {
+        attempt.view().await;
+        let pair = json!({ "RESPONSE": { "base": { "pair": pair } } });
+        let saved = attempt.save_responses("I1", "save", 0, &pair).await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+        assert_eq!(attempt.end().await.status, StatusCode::OK);
+        attempt.set_review_policy("responses").await;
+        let review = attempt.review().await;
+        assert_eq!(items(&review)[0].get("correct"), None, "{review}");
+        attempt.set_review_policy("responses_and_solutions").await;
+        let review = attempt.review().await;
+        assert_eq!(items(&review)[0]["correct"], is_right, "{review}");
+    }
+}
+
 /// kernel/review#Review of responses only
 #[tokio::test]
 async fn a_review_of_responses_shows_no_correct_response_or_score() {

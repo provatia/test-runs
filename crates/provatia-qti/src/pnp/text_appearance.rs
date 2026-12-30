@@ -2,10 +2,10 @@
 
 use super::support::AccessMode;
 use super::vocabulary::{GenericFontFace, HexColor};
-use super::{SettingValue, choice, unordered};
-use crate::element::read::{Children, Read, Reporter};
+use super::{SettingValue, choice};
+use crate::element::read::{Read, Reporter};
 use crate::element::write::Writer;
-use crate::element::{ChildField, ElementType, element};
+use crate::element::{ElementType, element};
 use crate::simple_types::Lexical;
 use crate::xml::Element;
 
@@ -18,7 +18,7 @@ pub struct TextAppearance {
     pub settings: Vec<TextAppearanceSetting>,
 }
 
-element!(TextAppearance = "text-appearance" [] { replaces, settings });
+element!(TextAppearance [] { replaces, settings });
 
 /// A setting of `text-appearance`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,7 +49,7 @@ pub enum TextAppearanceSetting {
     WordWrapping,
 }
 
-choice!(TextAppearanceSetting {
+choice!(each TextAppearanceSetting {
     BackgroundColor(color) = "background-color",
     FontColor(color) = "font-color",
     FontSize(size) = "font-size",
@@ -61,12 +61,6 @@ choice!(TextAppearanceSetting {
     WordSpacing(spacing) = "word-spacing",
     WordWrapping = "word-wrapping",
 });
-
-impl ChildField for Vec<TextAppearanceSetting> {
-    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        unordered(reporter, children, &[], &[], TextAppearanceSetting::read)
-    }
-}
 
 /// `font-face`: the fonts of text.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,19 +91,7 @@ pub enum Font {
     Generic(GenericFontFace),
 }
 
-choice!(Font {
-    Name(name) = "font-name",
-    Generic(face) = "generic-font-face",
+choice!(each Font {
+    Name(name) = "font-name" #[repeatable],
+    Generic(face) = "generic-font-face" #[required],
 });
-
-impl ChildField for Vec<Font> {
-    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        unordered(
-            reporter,
-            children,
-            &["font-name"],
-            &["generic-font-face"],
-            Font::read,
-        )
-    }
-}

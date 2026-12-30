@@ -3,8 +3,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use provatia_api::{Members, RequestError, member};
-use provatia_qti::{Identifier, case_folded};
+use provatia_api::{Members, RequestError, member, text};
+use provatia_qti::{Identifier, as_seen};
 use serde_json::Value;
 
 use super::scope::Scope;
@@ -13,27 +13,18 @@ use crate::questions::AnswerKind;
 use crate::questions::Answers;
 use crate::questions::choices::{AnswerOption, HowMany, PointsFor, ScoredOption};
 use crate::questions::essay::Essay;
+use crate::questions::limits::{MAX_ACCEPTED_CHARACTERS, MAX_ANSWERS, max_columns};
 use crate::questions::one_answer::OneAnswer;
 use crate::questions::points::Points;
 use crate::questions::several_answers::SeveralAnswers;
 use crate::questions::spoken::Spoken;
 use crate::questions::statements::{Column, Statement, Statements};
 use crate::questions::texts::{Line, Text};
-use crate::questions::typed::{Accepted, Number, Typed, evenly_spaced};
-
-/// The options of a question at most, and its statements, and the answers
-/// that a typed one accepts.
-pub(super) const MAX_ANSWERS: usize = 20;
-
-/// The columns of a table of statements at most.
-const MAX_TABLE_COLUMNS: usize = 5;
+use crate::questions::typed::{Accepted, Number, Typed};
 
 /// The characters at most of what a candidate is told who chooses too few
 /// or too many.
 const MAX_MESSAGE_CHARACTERS: usize = 200;
-
-/// The characters of an accepted text at most.
-const MAX_ACCEPTED_CHARACTERS: usize = 200;
 
 /// The seconds to prepare and to speak at most.
 const MAX_SECONDS: i32 = 600;
@@ -58,26 +49,29 @@ pub(super) fn read<E: From<RequestError>>(
     scope: &mut Scope,
 ) -> Option<Answers> {
     Some(match kind {
-        AnswerKind::OneAnswer => Answers::OneAnswer(one_answer(members)?),
-        AnswerKind::SeveralAnswers => Answers::SeveralAnswers(several_answers(members)?),
-        AnswerKind::Statements => Answers::Statements(statements(members)?),
+        AnswerKind::OneAnswer => Answers::OneAnswer(one_answer(members, scope)?),
+        AnswerKind::SeveralAnswers => Answers::SeveralAnswers(several_answers(members, scope)?),
+        AnswerKind::Statements => Answers::Statements(statements(members, scope)?),
         AnswerKind::Typed => Answers::Typed(typed(members)?),
-        AnswerKind::Essay => Answers::Essay(essay(members)),
-        AnswerKind::Spoken => Answers::Spoken(spoken(members)?),
+        AnswerKind::Essay => Answers::Essay(essay(members, scope)),
+        AnswerKind::Spoken => Answers::Spoken(spoken(members, scope)?),
         AnswerKind::Gaps => Answers::Gaps(places::gaps(members, text, scope)?),
         AnswerKind::Words => Answers::Words(places::words(members, text, scope)?),
-        AnswerKind::Places => Answers::Places(pictures::places(members)?),
-        AnswerKind::Labels => Answers::Labels(pictures::labels(members)?),
+        AnswerKind::Places => Answers::Places(pictures::places(members, scope)?),
+        AnswerKind::Labels => Answers::Labels(pictures::labels(members, scope)?),
         AnswerKind::Parts => unreachable!("the parts of a question are read by themselves"),
     })
 }
 
 /// The options, and which is right.
-fn one_answer<E: From<RequestError>>(members: &mut Members<E>) -> Option<OneAnswer> {
+fn one_answer<E: From<RequestError>>(
+    members: &mut Members<E>,
+    scope: &mut Scope,
+) -> Option<OneAnswer> {
     let mut identifiers = HashSet::new();
     let mut line = apart("an option before it");
     let options = members.required_each("options", 2..=MAX_ANSWERS, |entry| {
-        let option = option(entry, &mut identifiers, &mut line);
+        let option = option(entry, &mut identifiers, &mut line, scope);
         let points = entry.optional("points", points);
         Some(ScoredOption {
             option: option?,
@@ -102,19 +96,28 @@ fn one_answer<E: From<RequestError>>(members: &mut Members<E>) -> Option<OneAnsw
             "must not be stated beside points of the options",
         );
     }
+    let right = right?;
+    let most = options.iter().filter_map(|option| option.points).max();
+    let is_best = |option: &ScoredOption| option.option.id != right || option.points == most;
+    if scored == options.len() && !options.iter().all(is_best) {
+        members.fault("right", "must name an option that gives the most points");
+    }
     Some(OneAnswer {
         options,
-        right: right?,
+        right,
         wrong_costs: wrong_costs.unwrap_or(Points::ZERO),
     })
 }
 
 /// The options, and which are right.
-fn several_answers<E: From<RequestError>>(members: &mut Members<E>) -> Option<SeveralAnswers> {
+fn several_answers<E: From<RequestError>>(
+    members: &mut Members<E>,
+    scope: &mut Scope,
+) -> Option<SeveralAnswers> {
     let mut identifiers = HashSet::new();
     let mut line = apart("an option before it");
     let options = members.required_each("options", 2..=MAX_ANSWERS, |entry| {
-        option(entry, &mut identifiers, &mut line)
+        option(entry, &mut identifiers, &mut line, scope)
     });
     let right = right_ones(members, MAX_ANSWERS, options.as_ref().map(|_| &identifiers));
     let most = options.as_ref().map(Vec::len);
@@ -128,19 +131,17 @@ fn several_answers<E: From<RequestError>>(members: &mut Members<E>) -> Option<Se
 }
 
 /// The statements, the columns, and which columns are right for each.
-fn statements<E: From<RequestError>>(members: &mut Members<E>) -> Option<Statements> {
+fn statements<E: From<RequestError>>(
+    members: &mut Members<E>,
+    scope: &mut Scope,
+) -> Option<Statements> {
     let as_pairs = members.optional("as_pairs", member::boolean);
     // At fault, it is taken as what allows more.
     let as_pairs = as_pairs.unwrap_or_else(|| states(members, "as_pairs"));
     let mut identifiers = HashSet::new();
-    let most = if as_pairs {
-        MAX_ANSWERS
-    } else {
-        MAX_TABLE_COLUMNS
-    };
     let mut line = apart("a column before it, whose takes says how many statements it takes");
-    let columns = members.required_each("columns", 2..=most, |entry| {
-        let column = option(entry, &mut identifiers, &mut line);
+    let columns = members.required_each("columns", 2..=max_columns(as_pairs), |entry| {
+        let column = option(entry, &mut identifiers, &mut line, scope);
         let takes = entry.optional("takes", number);
         Some(Column {
             column: column?,
@@ -155,7 +156,7 @@ fn statements<E: From<RequestError>>(members: &mut Members<E>) -> Option<Stateme
     let most = if as_pairs { MAX_ANSWERS } else { 1 };
     let mut line = apart("a statement before it");
     let statements = members.required_each("statements", 1..=MAX_ANSWERS, |entry| {
-        let statement = option(entry, &mut identifiers, &mut line);
+        let statement = option(entry, &mut identifiers, &mut line, scope);
         let mut named = HashSet::new();
         let right = entry.required_list("right", 1..=most, |value| {
             let right = one_of(value, columns.is_some(), &of_columns)?;
@@ -201,42 +202,24 @@ fn typed<E: From<RequestError>>(members: &mut Members<E>) -> Option<Typed> {
 pub(super) fn typed_answer<E: From<RequestError>>(members: &mut Members<E>) -> Option<Accepted> {
     let answer = members.required("answer", member::enumerated::<TypedAnswer>);
     match answer {
-        Some(TypedAnswer::Number) => accepted(members, member::parsed::<Number>, |number| {
-            number.to_string()
-        })
-        .map(Accepted::Number),
-        Some(TypedAnswer::Text) => {
-            // Without the white space around it, as a response is saved.
-            let text = |value: &Value| {
-                member::line(value, MAX_ACCEPTED_CHARACTERS).map(|text| evenly_spaced(&text))
-            };
-            let texts = accepted(members, text, |text| case_folded(text));
-            texts.map(with_typed_forms).map(Accepted::Text)
-        }
+        Some(TypedAnswer::Number) => members
+            .required_list("accepted", 1..=MAX_ANSWERS, member::parsed::<Number>)
+            .map(Accepted::numbers),
+        Some(TypedAnswer::Text) => members
+            .required_list("accepted", 1..=MAX_ANSWERS, accepted_text)
+            .map(Accepted::texts),
         None => members.optional("accepted", |_| Ok(())).and(None),
     }
 }
 
-/// `texts`, and after them each as a keyboard types its apostrophes, straight
-/// or curly, and its dashes, unless they have it, up to as many as may be
-/// accepted. A word processor writes others.
-fn with_typed_forms(mut texts: Vec<String>) -> Vec<String> {
-    const DASHES: [char; 5] = ['\u{2010}', '\u{2011}', '–', '—', '−'];
-    for index in 0..texts.len() {
-        let straight = texts[index].replace(['‘', '’'], "'").replace(DASHES, "-");
-        let curly = straight.replace('\'', "’");
-        for typed in [straight, curly] {
-            if !(texts.iter()).any(|text| case_folded(text) == case_folded(&typed)) {
-                texts.push(typed);
-            }
-        }
-    }
-    texts.truncate(MAX_ANSWERS);
-    texts
+/// The accepted text that `value` is, as a reader sees it.
+fn accepted_text(value: &Value) -> Result<String, String> {
+    text::bounded(&as_seen(&member::string(value)?), MAX_ACCEPTED_CHARACTERS)
+        .map_err(|error| error.to_string())
 }
 
 /// How many words are asked for, and the guide for markers.
-fn essay<E: From<RequestError>>(members: &mut Members<E>) -> Essay {
+fn essay<E: From<RequestError>>(members: &mut Members<E>, scope: &mut Scope) -> Essay {
     let least_words = members.optional("least_words", number);
     let greatest_words = members.optional("greatest_words", number);
     if least_words > greatest_words && greatest_words.is_some() {
@@ -245,12 +228,12 @@ fn essay<E: From<RequestError>>(members: &mut Members<E>) -> Essay {
     Essay {
         least_words,
         greatest_words,
-        guide: members.optional("guide", silent_text),
+        guide: members.optional("guide", |value| silent_text(value, scope)),
     }
 }
 
 /// How long a candidate prepares and speaks, and the guide for markers.
-fn spoken<E: From<RequestError>>(members: &mut Members<E>) -> Option<Spoken> {
+fn spoken<E: From<RequestError>>(members: &mut Members<E>, scope: &mut Scope) -> Option<Spoken> {
     let seconds = |least: i32| {
         move |value: &Value| {
             let seconds = member::integer_within(value, least..=MAX_SECONDS)?;
@@ -259,7 +242,7 @@ fn spoken<E: From<RequestError>>(members: &mut Members<E>) -> Option<Spoken> {
     };
     let prepare_seconds = members.required("prepare_seconds", seconds(0));
     let speak_seconds = members.required("speak_seconds", seconds(1));
-    let guide = members.optional("guide", silent_text);
+    let guide = members.optional("guide", |value| silent_text(value, scope));
     Some(Spoken {
         prepare_seconds: prepare_seconds?,
         speak_seconds: speak_seconds?,
@@ -269,41 +252,48 @@ fn spoken<E: From<RequestError>>(members: &mut Members<E>) -> Option<Spoken> {
 
 /// The option, the statement, the column, or the word that `entry` states,
 /// whose `id` is none of `identifiers`, those before it, and is added to
-/// them, and whose text is what `text` reads.
+/// them, and whose text is what `text` reads. What both name is added to
+/// `scope`.
 pub(super) fn option<E: From<RequestError>>(
     entry: &mut Members<E>,
     identifiers: &mut HashSet<Identifier>,
     text: impl FnOnce(&Value) -> Result<Line, String>,
+    scope: &mut Scope,
 ) -> Option<AnswerOption> {
-    let id = entry.required("id", |value| new_id(value, identifiers));
-    let text = entry.required("text", text);
+    let id = entry.required("id", |value| new_id(value, identifiers, scope));
+    let text = entry.required("text", |value| scope.line(text(value)?));
     Some(AnswerOption {
         id: id?,
         text: text?,
     })
 }
 
-/// Reads the texts of one list, and refuses one that reads the same as that
-/// of `another`.
+/// Reads the texts of one list, and refuses one that says nothing, or reads
+/// the same as that of `another`.
 pub(super) fn apart(another: &str) -> impl FnMut(&Value) -> Result<Line, String> {
     let mut lines = HashSet::new();
     move |value| {
         let line = member::parsed::<Line>(value)?;
-        if lines.insert(line.as_read()) {
-            Ok(line)
-        } else {
-            Err(format!("must not read the same as that of {another}"))
+        if line.is_silent() {
+            return Err(
+                "must hold words, a formula, or a picture whose alt describes it".to_owned(),
+            );
         }
+        if !lines.insert(line.as_read()) {
+            return Err(format!("must not read the same as that of {another}"));
+        }
+        Ok(line)
     }
 }
 
 /// The identifier that `value` is, none of `identifiers`, to which it is
-/// added.
+/// added, as it is to the choices of `scope`.
 pub(super) fn new_id(
     value: &Value,
     identifiers: &mut HashSet<Identifier>,
+    scope: &mut Scope,
 ) -> Result<Identifier, String> {
-    let identifier = member::parsed::<Identifier>(value)?;
+    let identifier = scope.choice(member::parsed(value)?)?;
     if identifiers.insert(identifier.clone()) {
         Ok(identifier)
     } else {
@@ -446,22 +436,5 @@ fn how_many<E: From<RequestError>>(
             greatest,
             text,
         })
-    })
-}
-
-/// The answers accepted, each read by `read`, of which no two are the same
-/// by what `compared` makes of them.
-fn accepted<E: From<RequestError>, T>(
-    members: &mut Members<E>,
-    read: impl Fn(&Value) -> Result<T, String>,
-    compared: impl Fn(&T) -> String,
-) -> Option<Vec<T>> {
-    let mut before = HashSet::new();
-    members.required_list("accepted", 1..=MAX_ANSWERS, |value| {
-        let accepted = read(value)?;
-        if !before.insert(compared(&accepted)) {
-            return Err("must not be the same as one before it".to_owned());
-        }
-        Ok(accepted)
     })
 }

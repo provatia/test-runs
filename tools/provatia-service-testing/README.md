@@ -22,5 +22,5 @@
 | `http_client`, `output`, `output_with_input`, `output_within` | Requests, and child processes |
 | `stops_while_it_starts` | A service that is told to stop while it waits for its database |
 | `content` | The packages of `content/`: the files of `content/planets`, one file, the package with one file edited, a ZIP archive of files, or a writer of one to which a test adds entries; and the files of any other package whole |
-| `validate_against_schema` | A document held to an XSD of QTI 3, by `xmllint` |
+| `validate_against_schema`, `validate_all_against_schema` | Documents held to an XSD of QTI 3, by one run of `xmllint` |
 | `remove_on_drop`, `seconds_since_epoch` | What the helpers above and the tests of tokens use |

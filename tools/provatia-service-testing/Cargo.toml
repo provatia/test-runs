@@ -16,6 +16,7 @@ provatia-service = { workspace = true, features = ["capture"] }
 reqwest = { workspace = true, features = ["rustls"] }
 serde_json.workspace = true
 sqlx = { workspace = true, features = ["time"] }
+tempfile.workspace = true
 time = { workspace = true, features = ["parsing"] }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "test-util", "time"] }
 uuid.workspace = true

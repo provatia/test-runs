@@ -8,20 +8,14 @@ use provatia_qti::Identifier;
 use serde_json::Value;
 
 use super::answers::{
-    MAX_ANSWERS, Uses, apart, number, one_of, option, points_for, points_for_several, right_ones,
-    typed_answer,
+    Uses, apart, number, one_of, option, points_for, points_for_several, right_ones, typed_answer,
 };
 use super::scope::Scope;
 use crate::questions::bank::BankWord;
 use crate::questions::gaps::{BankGap, Filled, Gaps, ListGap, MAX_DASHES, TypedGap};
+use crate::questions::limits::{MAX_ANSWERS, MAX_PLACES, MAX_WORDS};
 use crate::questions::texts::{Mark, Text};
 use crate::questions::words::Words;
-
-/// The places that a text marks, or a picture has, at most.
-pub(super) const MAX_PLACES: usize = 50;
-
-/// The words of a bank at most.
-const MAX_WORDS: usize = 40;
 
 /// The elements that hold no gap themselves.
 const NO_GAP_IN: [&str; 6] = ["blockquote", "details", "figure", "rt", "ruby", "summary"];
@@ -45,8 +39,12 @@ pub(super) fn gaps<E: From<RequestError>>(
     text: Option<&Text>,
     scope: &mut Scope,
 ) -> Option<Gaps> {
-    let marked = text.and_then(|text| marked(members, text, scope, gap_fault));
     let filled = members.required("filled", member::enumerated::<FilledBy>);
+    let add = match filled {
+        Some(FilledBy::Bank) => Scope::choice,
+        _ => Scope::variable,
+    };
+    let marked = text.and_then(|text| marked(members, text, scope, add, gap_fault));
     let mut named = HashSet::new();
     let mut id = |gap: &mut Members<E>| {
         gap.required("id", |value| {
@@ -68,7 +66,7 @@ pub(super) fn gaps<E: From<RequestError>>(
                 let mut identifiers = HashSet::new();
                 let mut line = apart("a choice before it");
                 let choices = gap.required_each("choices", 2..=MAX_ANSWERS, |choice| {
-                    option(choice, &mut identifiers, &mut line)
+                    option(choice, &mut identifiers, &mut line, scope)
                 });
                 let right = gap.required("right", |value| {
                     one_of(value, choices.is_some(), &identifiers)
@@ -84,7 +82,7 @@ pub(super) fn gaps<E: From<RequestError>>(
             refuse_media_after_a_mark(members, text);
             // A word and a gap name each other in one response.
             let mut identifiers = marked.iter().flatten().cloned().collect();
-            let bank = bank(members, &mut identifiers);
+            let bank = bank(members, &mut identifiers, scope);
             let mut uses = uses(bank.as_ref());
             let gaps = members.required_each("gaps", gaps, |gap| {
                 let id = id(gap);
@@ -142,7 +140,7 @@ pub(super) fn words<E: From<RequestError>>(
     scope: &mut Scope,
 ) -> Option<Words> {
     refuse_media_after_a_mark(members, text);
-    let marked = text.and_then(|text| marked(members, text, scope, word_fault));
+    let marked = text.and_then(|text| marked(members, text, scope, Scope::choice, word_fault));
     let marked: Option<HashSet<_>> = marked.map(|marked| marked.into_iter().collect());
     let right = right_ones(members, MAX_PLACES, marked.as_ref());
     let most = marked.as_ref().map(HashSet::len);
@@ -154,12 +152,13 @@ pub(super) fn words<E: From<RequestError>>(
     })
 }
 
-/// The `id` of each place that `text` marks, which are added to `scope`, or
+/// The `id` of each place that `text` marks, which `add` adds to `scope`, or
 /// `None` where one is at fault, by its name or as `fault` says.
 fn marked<E: From<RequestError>>(
     members: &mut Members<E>,
     text: &Text,
     scope: &mut Scope,
+    add: fn(&mut Scope, Identifier) -> Result<Identifier, String>,
     fault: impl Fn(&Mark<'_>) -> Option<String>,
 ) -> Option<Vec<Identifier>> {
     let marks = text.marks();
@@ -172,7 +171,8 @@ fn marked<E: From<RequestError>>(
     for mark in &marks {
         let id = mark.id.parse::<Identifier>();
         let id = id.map_err(|error| error.to_string());
-        match id.and_then(|id| scope.add(id)) {
+        scope.release(mark.id);
+        match id.and_then(|id| add(scope, id)) {
             Err(detail) => {
                 members.fault(
                     "text",
@@ -203,7 +203,7 @@ fn refuse_media_after_a_mark<E: From<RequestError>>(members: &mut Members<E>, te
 /// Why `mark` is no gap.
 fn gap_fault(mark: &Mark<'_>) -> Option<String> {
     let id = mark.id;
-    if !mark.is_empty || !mark.is_bare {
+    if !mark.is_empty() || !mark.is_bare() {
         return Some(format!(
             "must mark the gap {id} by a span that is empty and has an id alone"
         ));
@@ -217,7 +217,7 @@ fn gap_fault(mark: &Mark<'_>) -> Option<String> {
 /// Why `mark` is no word to mark.
 fn word_fault(mark: &Mark<'_>) -> Option<String> {
     let id = mark.id;
-    if mark.is_empty || !mark.is_bare || mark.is_nested {
+    if mark.is_silent() || !mark.is_bare() || mark.is_nested {
         return Some(format!(
             "must mark the words {id} by a span around them that has an id alone and stands in no other"
         ));
@@ -229,10 +229,11 @@ fn word_fault(mark: &Mark<'_>) -> Option<String> {
 pub(super) fn bank<E: From<RequestError>>(
     members: &mut Members<E>,
     identifiers: &mut HashSet<Identifier>,
+    scope: &mut Scope,
 ) -> Option<Vec<BankWord>> {
     let mut line = apart("a word before it, whose uses says how often it may be used");
     members.required_each("bank", 2..=MAX_WORDS, |entry| {
-        let word = option(entry, identifiers, &mut line);
+        let word = option(entry, identifiers, &mut line, scope);
         let uses = entry.optional("uses", number);
         Some(BankWord { word: word?, uses })
     })

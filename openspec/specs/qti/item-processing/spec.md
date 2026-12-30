@@ -245,15 +245,27 @@ The library SHALL give NULL for a `qti-repeat` of more than 65,536 rounds, or th
 The library SHALL read a string or URI value as its type in the XSD states: the content of a `qti-value` and a `map-key`, both `xs:normalizedString`, with each tab, line feed, and carriage return a space; the content of a `qti-base-value` and the values of a lookup table, all `xs:string`, as written.
 
 #### Scenario: String base value kept as written
-- **WHEN** response processing matches the string response `Mars<TAB>Phobos` against `<qti-base-value base-type="string">Mars&#9;Phobos</qti-base-value>`
+- **WHEN** response processing matches `<qti-base-value base-type="string">Mars&#9;Phobos</qti-base-value>` against the pattern `Mars\tPhobos`
 - **THEN** the match is true, since the content of `qti-base-value` is an `xs:string`
 
 #### Scenario: String value with its whitespace replaced
-- **WHEN** a string response's correct response is `<qti-value>Mars&#9;Phobos</qti-value>` and the candidate responds `Mars<TAB>Phobos`
-- **THEN** `qti-match` of the response and `qti-correct` is false, since the content of `qti-value`, like a `map-key`, is an `xs:normalizedString` whose tab is read as a space
+- **WHEN** response processing matches the correct response `<qti-value>Mars&#9;Phobos</qti-value>` against the patterns `Mars\tPhobos` and `Mars Phobos`
+- **THEN** the second match alone is true, since the content of `qti-value`, like a `map-key`, is an `xs:normalizedString` whose tab is read as a space
 
-### Requirement: Strings compared in Normalization Form C
-The library SHALL compare strings, and match a string against a pattern, after Unicode Normalization Form C (Unicode Standard Annex #15), and SHALL record a response as it was given.
+### Requirement: Strings compared as a reader sees them
+The library SHALL compare strings as a reader sees them (interpretations INT-121 and INT-122): in Unicode Normalization Form C, without the white space around them, with one space for that between two words, and without the characters that show nothing. It SHALL match a string against a pattern in the same form, but with its white space as it is. It SHALL record a response as it was given.
+
+#### Scenario: Key on a line of its own
+- **WHEN** the correct response of a text entry stands on a line of its own in its `qti-value`, as an XML formatter writes it, and the candidate's response is the same words
+- **THEN** `match_correct` sets `SCORE` to 1
+
+#### Scenario: Soft hyphen in a key
+- **WHEN** a mapping gives points for `fotosintesis` with a soft hyphen in it, and the candidate types the word without one
+- **THEN** `map_response` gives the points
+
+#### Scenario: Word looked for in an answer
+- **WHEN** `qti-string-match`, whose `substring` is true, looks for ` art `, with white space around it, in `Modern art` and in `A party`
+- **THEN** it finds the word in the first alone
 
 #### Scenario: Letter and accent typed as two characters
 - **WHEN** the correct response is `Huế`, and the candidate's keyboard gives the last letter as `ê` and a combining acute accent

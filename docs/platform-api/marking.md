@@ -309,7 +309,7 @@ read_aloud() {
   local revision
   revision=$(candidate "$attempt/moves" --json "{\"save\": \"to-$3\", \"from\": \"$1\", \"move\": \"$2\"}" | jq '.revision')
   candidate "$attempt/items/$3/files?response=RESPONSE&save=recording-$3&revision=$revision&name=answer.wav" \
-    --header "Content-Type: audio/wav" --data-binary @$spoken_package/media/recording.wav >/dev/null
+    --header "Content-Type: audio/wav" --data-binary @$spoken_package/media/recording-14.wav >/dev/null
 }
 read_aloud INTRODUCTION-01 end_test_part READ_ALOUD-01
 read_aloud READ_ALOUD-01 next READ_ALOUD-02
@@ -342,7 +342,7 @@ jq --compact-output '(.responses.RESPONSE.base.file | {mime}), (.outcomes[] | {i
 response=$(jq --raw-output '.id' <<<"$taken")
 file=$(jq --raw-output '.responses.RESPONSE.base.file.id' <<<"$taken")
 program "$PROVATIA_PLATFORM_URL/v1/responses/$response/files/$file" > /tmp/provatia-spoken.wav
-cmp /tmp/provatia-spoken.wav $spoken_package/media/recording.wav
+cmp /tmp/provatia-spoken.wav $spoken_package/media/recording-14.wav
 ```
 
 ```json

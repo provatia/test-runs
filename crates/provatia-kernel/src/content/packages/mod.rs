@@ -31,7 +31,9 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use self::reading::{PackagedAsset, ReadPackage, read_package};
-pub(super) use self::reading::{file_problems, limits};
+pub(super) use self::reading::{
+    file_problems, limits, refuse_unpackable, refuse_unpackable_styles,
+};
 use self::storing::Storing;
 use super::assets::{self, Asset, MAX_ASSET_BYTES};
 use super::objects::{self, ContentObject};

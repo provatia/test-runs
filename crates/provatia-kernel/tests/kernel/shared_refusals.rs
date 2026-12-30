@@ -3,7 +3,7 @@
 //! does not answer, and of a failure of the kernel; and what every endpoint
 //! that takes an idempotency key does for it once.
 
-use provatia_kernel::configuration::{self, DatabaseName};
+use provatia_kernel::configuration;
 use provatia_service_testing::FreezingProxy;
 use reqwest::StatusCode;
 use serde_json::json;
@@ -55,7 +55,7 @@ async fn every_endpoint_of_a_candidate_refuses_a_browser_that_is_not_safe_exam_b
 #[tokio::test]
 async fn every_endpoint_says_when_to_ask_again_while_the_database_does_not_answer() {
     let installation = Installation::new().await;
-    let direct = installation.database(&DatabaseName::main()).url();
+    let direct = installation.database().url();
     let (proxy, url) = FreezingProxy::before(direct).await;
     let server = installation
         .serve_with(&[(configuration::DATABASE_URL, &url)])
@@ -79,7 +79,7 @@ async fn every_endpoint_answers_a_failure_of_the_kernel_without_its_cause() {
     sqlx::raw_sql(
         "ALTER TABLE api_credentials RENAME TO lost_credentials;
          ALTER TABLE candidate_session_tokens RENAME TO lost_tokens;
-         ALTER TABLE tenant_directory RENAME TO lost_tenants;
+         ALTER TABLE tenants RENAME TO lost_tenants;
          ALTER TABLE assets RENAME TO lost_assets;",
     )
     .execute(&tenant.database())

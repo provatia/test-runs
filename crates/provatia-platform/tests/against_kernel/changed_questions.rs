@@ -315,12 +315,11 @@ async fn an_imported_choice_item_is_previewed_and_changed_as_a_question() {
     );
 
     question["text"] = json!("Which planet is the red one?");
-    let mut previewed = question.clone();
-    previewed["item"] = item.clone();
-    previewed["version"] = json!(1);
+    let mut change_of_1 = question.clone();
+    change_of_1["version"] = json!(1);
+    let previewed = json!({ "item": item, "change": change_of_1 });
     // Two previews at once stand in the root of the item.
     for _ in 0..2 {
-        let previewed = json!({ "question": previewed });
         let attempt = PreviewAttempt::of(&instance, &session, &previewed).await;
         let shown = attempt.item().await;
         let markup = shown["markup"].as_str().expect("the markup");
@@ -383,11 +382,9 @@ async fn an_item_that_holds_more_than_a_question_is_refused_naming_it_and_stays(
         let read = instance.get(&format!("/v1/questions/{id}"), &session).await;
         let changed = change(&instance, &session, (&item, 1), &red_planet(), key).await;
         let mut previewed = red_planet();
-        previewed["item"] = item.clone();
         previewed["version"] = json!(1);
-        let previewed = instance
-            .post("/v1/previews", &session, &json!({ "question": previewed }))
-            .await;
+        let previewed = json!({ "item": item, "change": previewed });
+        let previewed = instance.post("/v1/previews", &session, &previewed).await;
         for refused in [read, changed, previewed] {
             assert_eq!(
                 refused.status(),

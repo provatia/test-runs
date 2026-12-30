@@ -85,7 +85,7 @@ impl QtiMetadata {
                 child,
                 problems,
                 InteractionType::from_token,
-                "an interaction type of the QTI metadata schema",
+                InteractionType::EXPECTED,
             )?),
             QtiMetadataElement::PortableCustomInteractionContext => {
                 self.portable_custom_interaction_context =
@@ -96,7 +96,7 @@ impl QtiMetadata {
                     child,
                     problems,
                     FeedbackType::from_token,
-                    "adaptive, nonadaptive, or none",
+                    FeedbackType::EXPECTED,
                 )?);
             }
             QtiMetadataElement::SolutionAvailable => {
@@ -106,7 +106,7 @@ impl QtiMetadata {
                 child,
                 problems,
                 ScoringMode::from_token,
-                "human, externalmachine, or responseprocessing",
+                ScoringMode::EXPECTED,
             )?),
             QtiMetadataElement::ToolName => self.tool_name = Some(tool(child, problems)?),
             QtiMetadataElement::ToolVersion => self.tool_version = Some(tool(child, problems)?),

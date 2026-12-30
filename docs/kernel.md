@@ -5,8 +5,7 @@ How the kernel works, the binary `provatia-kernel`, for whoever builds on it or 
 ```mermaid
 flowchart LR
   clients["Clients and candidates' browsers"] --> instances["Kernel instances, each serving any request"]
-  instances --> main[("main: tenant directory, leases, and tenants")]
-  instances --> further[("Further databases, for tenants")]
+  instances --> database[("PostgreSQL: everything but files")]
   instances --> store[("Object store: assets and candidate files")]
   instances --> engines["CAT engines"]
   instances --> collector["OpenTelemetry collector"]
@@ -16,7 +15,7 @@ An instance keeps no state of an attempt: whatever it caches it can read again.
 
 ## Tenants
 
-The tenant directory on `main` holds each tenant's name, state, and database. An API credential and a candidate session token begin with the tenant's identifier, so a request finds the tenant's database before it reads any of its data, and reads and writes that data there only. That database holds the tenant's state too, which the statement that finds the secret reads, so `main` is asked only for a tenant the instance has not served before. A tenant stays on the database it was created on.
+An API credential and a candidate session token begin with the tenant's identifier, so a request names its tenant to the database before it reads anything there. The statement that finds the secret reads the tenant's state too.
 
 Three layers keep tenants apart, and each has tests that fail without it:
 
@@ -24,7 +23,7 @@ Three layers keep tenants apart, and each has tests that fail without it:
 |---|---|
 | The credential | A request acts for the tenant that its API credential or candidate session token belongs to, and can name no other |
 | The policies | Row-level security, forced on every table that names a tenant, shows a transaction only the rows of the tenant it acts for, so a query without a condition on the tenant answers `not_found` for another's |
-| The roles | A transaction takes a role that may do only its work, as `provatia_tenant` for a tenant's data and `provatia_directory` for the directory |
+| The roles | A transaction takes a role that may do only its work, as `provatia_tenant` for a tenant's data, and `provatia_directory` for what goes on across tenants, which reads their names and states alone |
 
 A tenant has one client that starts attempts, since whoever holds a second API credential with `attempts:write` starts attempts in every delivery of the tenant, those of the other client included. While one is neither revoked nor expired, `credential issue` refuses another and names the first: create a tenant for the new client. To replace the credential of the client there is, issue the second with `--even-if-another-starts-attempts`, and revoke the first once the client has it.
 
@@ -48,8 +47,6 @@ A tenant has one client that starts attempts, since whoever holds a second API c
 
 `provatia-kernel tenant suspend --tenant <tenant>` suspends a tenant, and `tenant reinstate` ends the suspension. Its data is kept meanwhile, and a request with a valid API credential, candidate session token, or asset URL of it is answered with `403` and `tenant_suspended`. Every instance refuses the requests it receives once the command has ended; one received before, such as a read that waits for an event, is answered. The suspension stops no time and no work asked for before: an attempt whose time ends is completed, a delivery closes at its `ends_at`, and an erasure is carried out.
 
-The state is stored on the tenant's database, where each request finds it, and in the tenant directory on `main`, which `tenant list` shows. When a database fails between the two, the command fails, and the tenant may be shown as `active` while its requests are refused, never as `suspended` while they are accepted. Give the command again to complete it.
-
 ### Deleting a tenant
 
 `provatia-kernel tenant delete --tenant <tenant>` deletes a tenant for good. While a delivery of it is open or an attempt not completed, it refuses, with exit status 2 and how many there are; `--even-if-open` deletes those too.
@@ -58,7 +55,7 @@ The state is stored on the tenant's database, where each request finds it, and i
 flowchart LR
   mark["Mark the tenant as deleting, from when on its requests are refused"] --> rows["Delete its rows: 10 attempts or deliveries, or 100 rows, a transaction"]
   rows --> objects["Remove its objects"]
-  objects --> entry["Replace its entry in the directory by its identifier"]
+  objects --> record["Replace its own row by its identifier"]
 ```
 
 - Read [what the tenant used](#what-a-tenant-uses) first, where you bill by it: the deletion takes the events and files it is counted by.
@@ -95,44 +92,40 @@ No object still needed is removed, since a request commits the row that names an
 
 ## Capacity
 
-Measured in [`performance/baseline.md`](../performance/baseline.md), with instances of 0.5 CPUs and PostgreSQL with 1.5:
+What a candidate takes of the processors, in milliseconds, with tests of 100 questions on the processors of servers (AMD EPYC 7763, 9V45, and 9V74):
 
-| Measured | Value |
-|---|---|
-| Requests one instance serves within the budgets, each operation alone for 5 minutes | 500 saves, 500 retrievals of an item, 250 moves, 125 submissions, 75 starts, or 25 completions per second |
-| Saves two instances serve with one database | 1,000 per second, which took 0.46 of the database's 1.5 CPUs |
-| Candidates who start together, on two instances | 9,000 within a minute |
-| Candidates who wait on one instance | 10,000 |
+| A candidate who | Kernel | Its PostgreSQL | Assessment platform | Its PostgreSQL |
+|---|---|---|---|---|
+| Enters with an access code, and waits | 0 | 0 | 1.3 to 2.0 | 2.8 to 4.4 |
+| Starts, and gets the first question | 4.0 to 4.4 | 8.0 to 8.6 | 1.8 to 2.0 | 3.9 to 4.0 |
+| Works for a minute: saves an answer, moves on, and waits for changes | 2.4 | 3.8 | 0 | 0 |
+| Comes back after a power cut | 2.7 to 3.2 | 4.2 to 5.3 | 2.7 to 3.3 | 4.6 to 5.3 |
+| Ends, with 1 answer, and with 100 | 6.3, 7.4 | 7.0, 7.3 | 1.1 with 1 | 0.9 with 1 |
 
-Calculated from these, and shown by no run:
+Multiply by the candidates, and divide by the milliseconds in which they come: 10,000 who start within a minute take 0.7 CPUs of the kernel and 1.4 of its PostgreSQL, and at work 0.4 and 0.6. Give twice what this comes to. A candidate waits longer once a processor is busy, and an instance of 0.5 CPUs that answered 99 of 100 saves within 7 ms with 8,000 candidates at work, for which it took 0.32, kept 12,000 waiting for seconds.
 
-| Calculated | Value | If |
-|---|---|---|
-| A mix of operations on one instance | The sum of each rate divided by its rate above is at most 1, as of 250 saves and 125 moves | Operations do not slow each other |
-| Candidates one instance serves | 500 for each second between a candidate's saves: 15,000 when each saves every 30 seconds | Saves are most of what they send |
-| 10,000 candidates who start at once on one instance | The last starts after 134 seconds | The rate of a minute holds for longer |
-| Saves one database serves | About 3,000 per second | Its work grows in proportion up to its last CPU |
+Whatever the processors, an instance has room for 10,000 candidates who wait, and ends attempts one after another, some 25 to 30 a second.
 
 The memory of an instance adds up from its bounds:
 
 | For | Memory |
 |---|---|
 | The process, serving the budgeted rates | 64 MiB |
-| Its [caches](#caches) | 148 MiB |
+| Its [caches](#caches) | 144 MiB |
 | The tests and stimuli it reads for attempts, each until it is built | 128 MiB |
 | Candidates who wait for a change | 66 kB each while they arrive at once, and 55 kB while they wait, 16 KiB of it the HTTP library's two buffers: 630 MiB for 10,000 |
 | The files that candidates hand in, and assets sent alone, as they [arrive](#limits) | 256 MiB |
-| **An instance of an examination** | **1,226 MiB** |
+| **An instance of an examination** | **1,222 MiB** |
 | Packages it receives, imports, and exports | 256 MiB |
 | The documents of the one package it works on | With that package, 256 MiB |
 | The assets of that package, sent to the object store as they are expanded | 64 MiB |
-| QTI documents sent alone, and those it describes | 272 MiB: 16 for those sent that wait for their turn, and 256 for the one being read, with its parts and the documents it refers to |
+| QTI documents and stylesheets sent alone, and the documents it describes | 272 MiB: 16 for the documents sent that wait for their turn, and 256 for the one being read, with its parts and the documents it refers to |
 | The files of the [adaptive sections](#limits) it creates on their CAT engines, and the requests that send them | 150 MiB, measured with 48 MiB of files |
-| **An instance that also takes content and creates deliveries** | **2,224 MiB** |
+| **An instance that also takes content and creates deliveries** | **2,220 MiB** |
 
-Give the kernel's container 2,278 MiB, as `installation/compose.yaml` does. An instance that only delivers needs the 1,226 MiB.
+Give the kernel's container 2,278 MiB, as `installation/compose.yaml` does. An instance that only delivers needs the 1,222 MiB.
 
-Beside these, ending an attempt takes up to 32 MiB when its responses are as long as they [may be](#limits), about half a million words; files are not among them. While every bound above is reached, the 54 MiB left of 2,278 hold one such end. Beside the 907 MiB that the process was measured to take at most, below, they hold 42 at once.
+Beside these, ending an attempt takes up to 32 MiB when its responses are as long as they [may be](#limits), about half a million words; files are not among them. While every bound above is reached, the 58 MiB left of 2,278 hold one such end. Beside the 907 MiB that the process was measured to take at most, below, they hold 42 at once.
 
 Reading a stored test takes at most what is [counted](#the-memory-of-a-packages-documents) for its documents: 16 MiB for 100 items of 6 kB of prose, of which it took 6, and 125 MiB for one near the most that a test [may take](#limits), of which it took 101. Those asked for at the same moment share the 128 MiB above, and one that finds no room [waits](#limits): candidates who start several tests near that limit at once are let in one test after the other, and keep no connection from anybody else meanwhile. Describing a test holds one of its items at a time.
 
@@ -225,7 +218,7 @@ A position is the event's number in the sequence of its database, encrypted unde
 
 ## Background work
 
-Every instance runs each worker on each database, and the three kinds that run once for the installation hold a lease on `main`:
+Every instance runs each worker, and the three kinds that run once for the installation hold a lease:
 
 | Work | Listed in | Runs |
 |---|---|---|
@@ -330,9 +323,7 @@ Content never changes, so a cached version is never stale:
 |---|---|
 | Test versions, each with its items as candidates see them | 128 MiB, at the most that they take, 1,250 bytes for each element, 1,750 more for each WAI-ARIA attribute, and 3 for each byte of XML: about 40 tests of 100 items of 1.5 kB. A larger test is kept in the place of the others, and tests share the items they have in common |
 | Stimuli | 16 MiB, counted alike |
-| The roots of a test's items, for asset requests | 4 MiB |
 | Tenants' asset keys | 4,096 |
-| Tenants' databases | Every tenant looked up |
 
 ## Limits
 
@@ -356,12 +347,12 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 
 | Size | At most |
 |---|---|
-| A package | 128 MiB; its files uncompressed, 100 MB each and 500 MB together |
+| A package | 128 MiB; its files uncompressed, 100 MB each, a stylesheet 2 MiB, and 500 MB together |
 | An export | 1,000 item versions; its files uncompressed, 128 MiB together, and its package, 128 MiB |
 | Packages an instance works on at once | 1; a further request waits, and an instance holds at most 256 MiB of packages, those it receives and the exports it sends included. An import goes on when its client leaves, and a repeat with the same idempotency key is answered with what it stored |
 | The documents of a package, read | 256 MiB of memory less the length of the package, or of the files of an export ([below](#the-memory-of-a-packages-documents)) |
 | A QTI document, with what it includes | 100,000 elements and attributes; the largest of the conformance fixtures has 4,602. 1,000 references to assets and stimuli, each image of a `srcset` counted. 2 MiB when it is sent alone |
-| QTI documents, sent alone or described, that an instance reads at once | 1; a further request waits its turn, and the instance holds at most 16 MiB of those received |
+| QTI documents, sent alone or described, and stylesheets sent alone, that an instance reads at once | 1; a further request waits its turn, and the instance holds at most 16 MiB of those received |
 | The parts a document includes or names | 16 MiB, and as much for what the inclusions of one sent alone expand it by |
 | The documents a test sent alone refers to, read | 128 MiB of memory, counted as those of a package are |
 | Tests and stimuli of attempts that an instance reads at once | 128 MiB of memory, counted as the documents of a package are; one that takes more, as a test with its corrections may, is read alone |
@@ -371,7 +362,7 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 | Candidate files and assets that an instance receives at once | 256 MiB, of each at most 5, however slowly it is sent: 51 whose length is more or unknown, or more that are shorter. A further one waits. Slow senders take none of it behind a proxy that [takes a body whole](installing.md#in-front-of-the-services) before it passes it on |
 | The responses of an attempt together, in JSON | 4 MiB, each value of a list counted as 150 bytes more; what ending it takes is under [Capacity](#capacity) |
 | A page of results | 8 MiB, or one result of more |
-| An asset | 100 MB |
+| An asset | 100 MB; a stylesheet, 2 MiB, and 1,000 files that one sent alone names |
 | Items placed when a root is created, and sections | 1,000 of each |
 | A file of an adaptive section | 16 MiB |
 | The files of adaptive sections that an instance sends CAT engines at once | 48 MiB, those of one section at least; a further section waits, and after 10 seconds its delivery is refused with 503 and `Retry-After` |

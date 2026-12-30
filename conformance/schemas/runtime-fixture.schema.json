@@ -857,12 +857,6 @@
           "uniqueItems": true
         }
       },
-      "dependentRequired": {
-        "$fixed": ["$permutationOf"],
-        "$reordered": ["$permutationOf"],
-        "$size": ["$subsetOf"],
-        "$includes": ["$subsetOf"]
-      },
       "not": {
         "anyOf": [
           {

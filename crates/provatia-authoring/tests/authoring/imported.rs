@@ -10,9 +10,10 @@ use provatia_authoring::questions::one_answer::OneAnswer;
 use provatia_authoring::questions::passage::Passage;
 use provatia_authoring::questions::points::Points;
 use provatia_authoring::questions::statements::{Statement, Statements};
+use provatia_authoring::questions::typed::Accepted;
 use provatia_authoring::questions::videos::{Captions, Video};
 use provatia_authoring::questions::{Answers, Obstacle, Question};
-use provatia_runtime_adapter::score_by;
+use provatia_conformance::score_by;
 
 use crate::scoring::several;
 use crate::support::{answer_option, column, identifier, question, stated_question};
@@ -139,16 +140,24 @@ fn a_choice_item_written_elsewhere_is_read_as_a_question() {
 }
 
 /// platform/questions#Imported question with the same option twice
+/// platform/questions#Imported option that only decorates
 #[tokio::test]
-async fn an_imported_question_with_the_same_option_twice_opens_and_is_stored_once_they_differ() {
-    let document = imported("", &choice("")).replace("Venus", "Mars");
-    let question = Question::read(&document).expect("a question");
-    let mut body = serde_json::to_value(&question).expect("JSON");
-    let refused = stated_question(&body).await.expect_err("a refusal");
-    let fields: Vec<_> = refused.iter().map(|error| error.field.as_str()).collect();
-    assert_eq!(fields, ["/options/1/text"]);
-    body["options"][1]["text"] = "Venus".into();
-    stated_question(&body).await.expect("a question");
+async fn an_imported_question_whose_options_say_the_same_or_nothing_opens_and_can_be_mended() {
+    let picture = |alt: &str| format!("<img src=\"venus.png\" alt=\"{alt}\"/>");
+    let cases = [
+        ("Mars".to_owned(), 1, "Venus".to_owned()),
+        (picture(""), 0, picture("Venus")),
+    ];
+    for (option, at_fault, mended) in cases {
+        let document = imported("", &choice("")).replace("Venus", &option);
+        let question = Question::read(&document).expect("a question");
+        let mut body = serde_json::to_value(&question).expect("JSON");
+        let refused = stated_question(&body).await.expect_err("a refusal");
+        let fields: Vec<_> = refused.iter().map(|error| error.field.as_str()).collect();
+        assert_eq!(fields, [format!("/options/{at_fault}/text")]);
+        body["options"][at_fault]["text"] = mended.into();
+        stated_question(&body).await.expect("a question");
+    }
 }
 
 /// platform/questions#Imported item without a language
@@ -250,6 +259,57 @@ fn an_imported_question_whose_wrong_options_take_nothing_away_is_read_so_and_kep
 
     let of_any_number = document.replace("max-choices=\"2\"", "max-choices=\"0\"");
     assert!(Question::read(&of_any_number).is_err());
+}
+
+/// An item written elsewhere accepts a text in one of the ways to type it, or
+/// in several, and its key stands on a line of its own.
+///
+/// platform/questions#Imported answer that is typed
+#[test]
+fn an_imported_answer_is_read_without_the_ways_to_type_it() {
+    let read = |entries: &str| {
+        let document = format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="Book" xml:lang="id" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string">
+    <qti-correct-response>
+      <qti-value>
+        Al-Qur’an
+      </qti-value>
+    </qti-correct-response>
+    <qti-mapping>{entries}</qti-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body><p>Which? <qti-text-entry-interaction response-identifier="RESPONSE"/></p></qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response.xml"/>
+</qti-assessment-item>"#
+        );
+        let question = Question::read(&document);
+        question.map(|question| match question.answers {
+            Answers::Typed(typed) => typed.accepted,
+            answers => panic!("typed: {answers:?}"),
+        })
+    };
+    let entry = |(key, points): (&str, &str)| {
+        format!(r#"<qti-map-entry map-key="{key}" mapped-value="{points}"/>"#)
+    };
+    let one = Ok(Accepted::Text(vec!["Al-Qur’an".to_owned()]));
+    for entries in [
+        &[("Al-Qur’an", "1")][..],
+        &[("Al-Qur’an", "1"), ("Al-Qur'an", "1")],
+        &[(" Al-\u{ad}Qur’an ", "1.0"), ("al-qur'an", "1.0")],
+    ] {
+        assert_eq!(
+            read(&entries.iter().copied().map(entry).collect::<String>()),
+            one
+        );
+    }
+    for entries in [
+        &[("Al-Qur’an", "2"), ("Al-Qur'an", "1")][..],
+        &[("\u{200b}", "1")],
+    ] {
+        let read = read(&entries.iter().copied().map(entry).collect::<String>());
+        read.expect_err("something would be lost");
+    }
 }
 
 /// What the documents say of a word and of a video where the player looks

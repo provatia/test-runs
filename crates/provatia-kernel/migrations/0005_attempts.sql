@@ -214,7 +214,8 @@ CREATE TABLE item_sessions (
     interaction_states json    NOT NULL,
     -- The session and the interaction states as they stood when an end of the
     -- attempt could not read them, and put others in their place, so that
-    -- whoever scores the item finds the answer; NULL otherwise.
+    -- whoever scores the item finds the answer; the states alone where the
+    -- session could be read; NULL otherwise.
     unreadable         json,
     PRIMARY KEY (tenant_id, attempt_id, plan_index),
     FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id)

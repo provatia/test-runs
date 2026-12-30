@@ -17,22 +17,20 @@ use crate::database::{Database, Opening, Transaction, tenant_snapshot, tenant_tr
 use crate::deliveries::SafeExamBrowser;
 use crate::id::{AttemptId, TenantId};
 use crate::secret;
-use crate::tenancy::Directory;
 use crate::tenancy::tenants::TenantState;
 
 /// The name of the security scheme of candidate session tokens.
 pub(crate) const CANDIDATE_SESSION_TOKEN_SCHEME: &str = "candidate_session_token";
 
-/// A request that carries a candidate session token, not yet verified: its
-/// tenant and the database that holds the tenant's data. The token is
-/// verified by [`Candidate::verify`], in the transaction of the request's
-/// work, which is opened once the request has been read, so that no
+/// A request that carries a candidate session token, not yet verified: the
+/// token is verified by [`Candidate::verify`], in the transaction of the
+/// request's work, which is opened once the request has been read, so that no
 /// transaction waits for a client's body.
 #[derive(Debug)]
 pub(crate) struct Candidate {
     /// The tenant the token begins with.
     pub(crate) tenant: TenantId,
-    /// The database that holds the tenant's data.
+    /// The database, whose transactions the request begins as the tenant.
     pub(crate) database: Database,
     /// The digest of the token, as it is stored.
     digest: Vec<u8>,
@@ -76,6 +74,38 @@ impl Verified<'_> {
 }
 
 impl Candidate {
+    /// The request of `parts`, refused where it carries no candidate session
+    /// token.
+    fn of(parts: &Parts, database: Database) -> Result<Self, ApiError> {
+        let unauthenticated = || {
+            ApiError::unauthenticated(
+                &parts.headers,
+                CANDIDATE_SESSION_TOKEN_SCHEME,
+                CANDIDATE_REFUSAL,
+            )
+        };
+        let (token, tenant) = provatia_api::bearer_token(&parts.headers)
+            .and_then(|token| Some((token, secret::candidate_session_token_tenant(token)?)))
+            .ok_or_else(unauthenticated)?;
+        let carries_safe_exam_browser =
+            [safe_exam_browser::CONFIG_KEY_HASH, safe_exam_browser::PAGE]
+                .iter()
+                .any(|header| parts.headers.contains_key(*header));
+        // The router of `/v1` sees the path without its prefix.
+        let uri = parts
+            .extensions
+            .get::<OriginalUri>()
+            .map_or(&parts.uri, |original| &original.0);
+        Ok(Self {
+            tenant,
+            database,
+            digest: provatia_api::secret_digest(token),
+            safe_exam_browser: carries_safe_exam_browser
+                .then(|| (parts.headers.clone(), uri.clone())),
+            context: parts.extensions.get::<Arc<RequestContext>>().cloned(),
+        })
+    }
+
     /// Opens the transaction of the request's work and verifies the
     /// candidate session token in it: the token exists and has not expired,
     /// its tenant is active, and, while its attempt is open in a delivery
@@ -165,44 +195,16 @@ const CANDIDATE_REFUSAL: &str = "the request needs an Authorization header of th
 
 impl<S> FromRequestParts<S> for Candidate
 where
-    Arc<Directory>: FromRef<S>,
+    Database: FromRef<S>,
     S: Send + Sync,
 {
     type Rejection = ApiError;
 
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, ApiError> {
-        let directory = Arc::<Directory>::from_ref(state);
-        let unauthenticated = || {
-            ApiError::unauthenticated(
-                &parts.headers,
-                CANDIDATE_SESSION_TOKEN_SCHEME,
-                CANDIDATE_REFUSAL,
-            )
-        };
-        let (token, tenant) = provatia_api::bearer_token(&parts.headers)
-            .and_then(|token| Some((token, secret::candidate_session_token_tenant(token)?)))
-            .ok_or_else(unauthenticated)?;
-        let database = directory
-            .database(tenant)
-            .await?
-            .ok_or_else(unauthenticated)?;
-        let carries_safe_exam_browser =
-            [safe_exam_browser::CONFIG_KEY_HASH, safe_exam_browser::PAGE]
-                .iter()
-                .any(|header| parts.headers.contains_key(*header));
-        // The router of `/v1` sees the path without its prefix.
-        let uri = parts
-            .extensions
-            .get::<OriginalUri>()
-            .map_or(&parts.uri, |original| &original.0);
-        Ok(Self {
-            tenant,
-            database,
-            digest: provatia_api::secret_digest(token),
-            safe_exam_browser: carries_safe_exam_browser
-                .then(|| (parts.headers.clone(), uri.clone())),
-            context: parts.extensions.get::<Arc<RequestContext>>().cloned(),
-        })
+    fn from_request_parts(
+        parts: &mut Parts,
+        state: &S,
+    ) -> impl Future<Output = Result<Self, ApiError>> + Send {
+        std::future::ready(Self::of(parts, Database::from_ref(state)))
     }
 }
 

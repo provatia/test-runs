@@ -2,10 +2,10 @@
 
 /// Defines an enumeration whose values are written as tokens, as those of
 /// the QTI 3.0.1 XSD and of the content package schema are: the enum, its
-/// constant `ALL`, its methods `token` and `from_token`, and `Display`,
-/// which writes the token. The enum and its items have the visibility
-/// written before its name; a private enumeration may leave some of them
-/// unused.
+/// constants `ALL` and `EXPECTED`, its methods `token` and `from_token`, and
+/// `Display`, which writes the token. The enum and its items have the
+/// visibility written before its name; a private enumeration may leave some
+/// of them unused.
 ///
 /// ```
 /// provatia_qti::enumeration! {
@@ -21,6 +21,7 @@
 /// assert_eq!(PlanetKind::from_token("gasGiant"), Some(PlanetKind::GasGiant));
 /// assert_eq!(PlanetKind::Terrestrial.to_string(), "terrestrial");
 /// assert_eq!(PlanetKind::ALL, [PlanetKind::Terrestrial, PlanetKind::GasGiant]);
+/// assert_eq!(PlanetKind::EXPECTED, "one of terrestrial or gasGiant");
 /// ```
 #[macro_export]
 macro_rules! enumeration {
@@ -40,6 +41,10 @@ macro_rules! enumeration {
         impl $name {
             /// Every value, in the order the definition lists them.
             $vis const ALL: &'static [$name] = &[$($name::$variant,)+];
+
+            /// The tokens, as a message names them where another was written.
+            $vis const EXPECTED: &'static str =
+                concat!("one of ", $crate::enumeration!(@series $($token),+));
 
             /// The token that represents the value.
             #[must_use]
@@ -62,6 +67,14 @@ macro_rules! enumeration {
             }
         }
     };
+    // The tokens as a series: `a or b`, or `a, b, or c`.
+    (@series $only:literal) => { $only };
+    (@series $first:literal, $second:literal) => { concat!($first, " or ", $second) };
+    (@series $($token:literal),+) => { $crate::enumeration!(@list $($token),+) };
+    (@list $last_but_one:literal, $last:literal) => { concat!($last_but_one, ", or ", $last) };
+    (@list $first:literal, $($rest:literal),+) => {
+        concat!($first, ", ", $crate::enumeration!(@list $($rest),+))
+    };
 }
 
 /// Defines an enumeration of the QTI 3.0.1 XSD or the PNP profile with
@@ -78,21 +91,12 @@ macro_rules! qti_enumeration {
         }
 
         impl $crate::simple_types::FromText for $name {
-            const EXPECTED: &'static str =
-                concat!("one of ", $crate::simple_types::qti_enumeration!(@series $($token),+));
+            const EXPECTED: &'static str = $name::EXPECTED;
 
             fn from_text(text: &str) -> Option<Self> {
                 $name::from_token(text)
             }
         }
-    };
-    // The tokens as a series: `a or b`, or `a, b, or c`.
-    (@series $only:literal) => { $only };
-    (@series $first:literal, $second:literal) => { concat!($first, " or ", $second) };
-    (@series $($token:literal),+) => { $crate::simple_types::qti_enumeration!(@list $($token),+) };
-    (@list $last_but_one:literal, $last:literal) => { concat!($last_but_one, ", or ", $last) };
-    (@list $first:literal, $($rest:literal),+) => {
-        concat!($first, ", ", $crate::simple_types::qti_enumeration!(@list $($rest),+))
     };
 }
 

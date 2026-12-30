@@ -279,8 +279,7 @@ pub(crate) fn discover(root: &Path) -> Result<Vec<Fixture>> {
                 .map(|component| component.as_os_str().to_string_lossy())
                 .collect::<Vec<_>>()
                 .join("/");
-            let document = serde_json::from_str(&crate::read(&path)?)
-                .map_err(|error| format!("{}: {error}", path.display()))?;
+            let document = crate::read_json(&path)?;
             Ok(Fixture {
                 id: FixtureId::new(id),
                 directory: directory.to_path_buf(),
@@ -303,6 +302,30 @@ mod tests {
         let fixtures = discover(root.path()).expect("the fixtures are found");
         let ids: Vec<_> = fixtures.iter().map(|fixture| fixture.id.as_str()).collect();
         assert_eq!(ids, ["runtime/choice"]);
+    }
+
+    /// qti/conformance-suite#Member written twice
+    #[test]
+    fn a_member_written_twice_is_an_error_that_names_the_file() {
+        for (document, twice) in [
+            (
+                r#"{ "a": "b: \"c\": \\", "d": [{ "a": 1 }, { "a": 2 }] }"#,
+                false,
+            ),
+            (r#"{ "a": 1, "b": { "c": 2, "c": 2 } }"#, true),
+        ] {
+            let root = Scratch::new();
+            root.write("runtime/choice/fixture.json", document);
+            let read = discover(root.path());
+            let error = read.err().map(|error| error.to_string());
+            assert_eq!(
+                error.is_some_and(|error| {
+                    error.ends_with("runtime/choice/fixture.json: an object holds a member twice")
+                }),
+                twice,
+                "{document}"
+            );
+        }
     }
 
     /// qti/conformance-suite#Document that its fixture names nowhere

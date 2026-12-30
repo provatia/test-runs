@@ -116,10 +116,7 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
   });
 
   // While the examination is open, her review gives her answers alone.
-  const correct = ani.getByRole("heading", {
-    name: "Correct answer",
-    exact: true,
-  });
+  const correct = ani.getByText("Your answer, correct", { exact: true });
   await ani.getByRole("button", { name: "See my answers" }).click();
   await expect(
     ani.getByRole("heading", { name: `Question ${String(QUESTIONS)}` }),
@@ -185,15 +182,12 @@ test("a candidate of SKD CPNS enters, moves through its 110 questions, ends, and
     await expect(correct).toHaveCount(QUESTIONS);
     expect(await solving()).not.toEqual([]);
     for (const number of [1, FIRST_TIU, FIRST_TKP, QUESTIONS]) {
-      await expect(
-        ani
-          .getByRole("article", { name: `Question ${String(number)}` })
-          .locator("provatia-item")
-          .nth(1)
-          .getByRole("radio", {
-            name: `Jawaban ${optionOf(keys[number - 1] ?? "")}`,
-          }),
-      ).toBeChecked();
+      const best = ani
+        .getByRole("article", { name: `Question ${String(number)}` })
+        .getByRole("radio")
+        .nth("ABCDE".indexOf(optionOf(keys[number - 1] ?? "")));
+      await expect(best).toBeChecked();
+      await expect(best).toHaveAccessibleName(/Your answer, correct$/);
     }
   });
   await runs.run("explanation of each question", async () => {

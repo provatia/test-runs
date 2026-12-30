@@ -1,11 +1,11 @@
 //! Assets: files that content refers to, such as images and stylesheets,
 //! uploaded at a root and path or imported in a package.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use axum::Json;
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -15,7 +15,7 @@ use provatia_qti::{
     CappedList, Diagnostic, DocumentError, MAX_DIAGNOSTICS_REPORTED, Position, excerpt,
     visit_asset_references,
 };
-use provatia_qti_package::resolve_href;
+use provatia_qti_package::{PackagePath, resolve_href, stylesheet_files};
 use provatia_qti_runtime::{IMAGE_HEADER_BYTES, ImageFile};
 use provatia_service::log;
 use serde::Serialize;
@@ -25,12 +25,17 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::creation::DocumentTurns;
 use super::roots::{self, PathHolder};
-use super::{Location, LocationQuery, documents};
-use provatia_api::{MAX_BODY_READ_TIME, RequestError, fingerprint, held_length};
+use super::versions::joined;
+use super::{Location, LocationQuery, documents, packages};
+use provatia_api::{
+    MAX_BODY_READ_TIME, MAX_DOCUMENT_BYTES, RequestError, fingerprint, held_length, read_limited,
+};
 
+use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{AssetId, RootId, TenantId};
 use crate::storage::{
@@ -48,9 +53,9 @@ pub(crate) const MAX_ASSET_BYTES: usize = 100_000_000;
 /// once: 256 MiB, a part of each of 51, or the whole of more that are smaller.
 /// Whoever sends slowly keeps its room for as long as it sends.
 const MAX_HELD_UPLOAD_BYTES: usize = 256 * 1024 * 1024;
-/// The references of a document whose assets one statement looks for, each
-/// a path of at most 1,024 bytes.
-const NAMED_AT_ONCE: usize = 1000;
+/// The files that an uploaded stylesheet may name, as many as the assets of a
+/// document.
+const MAX_LOADS: usize = 1_000;
 /// The optional whitespace of RFC 9110, section 5.6.3: spaces and tabs.
 const WHITESPACE: [char; 2] = [' ', '\t'];
 
@@ -92,26 +97,31 @@ pub(crate) struct Asset {
     operation_id = "create_asset",
     tag = "content",
     summary = "Create an asset",
-    description = "Stores the body as an asset at a path of a root, in the media type the request declares, \
-                   with which it is served.",
+    description = "Stores the body as an asset at a path of a root, served in the media type that the extension of \
+                   its path gives, or else in the one the request declares. A file that no content package may hold \
+                   is refused, such as a stylesheet that loads something from another host.",
     params(
         LocationQuery,
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request create nothing; see the API conventions"),
     ),
-    request_body(content = Vec<u8>, content_type = "*/*", description = "The asset's bytes, at most 100 MB, declared in its media type"),
+    request_body(content = Vec<u8>, content_type = "*/*", description = "The asset's bytes, declared in its media type: at most 100 MB, and of a stylesheet at most 2 MiB"),
     responses(
         (status = 201, description = "The asset created, or created by the first request with the idempotency key", body = Asset),
         (status = 409, description = "The path holds a content object or another asset: `path_in_use`"),
-        (status = 413, description = "The body is longer than 100 MB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`"),
+        (status = 413, description = "The body is longer than 100 MB, or than 2 MiB when it is a stylesheet: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`"),
         (status = 415, description = "The body is not declared in a media type: `unsupported_media_type`"),
-        (status = 422, description = "The root or the path is invalid: `invalid_request`"),
+        (status = 422, description = "The root or the path is invalid: `invalid_request`; or no content package may hold the file, or a stylesheet names more than 1,000 files: `invalid_content`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:write"])),
 )]
 pub(crate) async fn create(
     credential: Credential,
-    (State(storage), State(UploadRoom(room))): (State<Storage>, State<UploadRoom>),
+    State(storage): State<Storage>,
+    (State(UploadRoom(room)), State(DocumentTurns(documents))): (
+        State<UploadRoom>,
+        State<DocumentTurns>,
+    ),
     idempotency_key: IdempotencyKey,
     location: Result<Query<LocationQuery>, QueryRejection>,
     headers: HeaderMap,
@@ -119,7 +129,7 @@ pub(crate) async fn create(
 ) -> Result<(StatusCode, Json<Asset>), ApiError> {
     credential.require(Scope::ContentWrite)?;
     let location = location?.0.validate()?;
-    let media_type = headers
+    let declared = headers
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .and_then(declared_media_type)
@@ -129,6 +139,7 @@ pub(crate) async fn create(
                 "an asset is sent with its media type as Content-Type",
             )
         })?;
+    let media_type = uploaded_media_type(&location.path, declared)?;
     // A root the tenant lacks, or a path that holds something, is refused
     // before the body is stored. A repeat of an earlier request finds the
     // path holding the asset that request created, and is answered once its
@@ -140,17 +151,68 @@ pub(crate) async fn create(
     roots::require_free(&mut transaction, &location, repeated).await?;
     transaction.commit().await?;
     let arriving = room.room_for(held_length(&body, UPLOAD_PART_BYTES)).await?;
+    let mut loads = None;
+    // A stylesheet is held whole, since a rule of it may be broken anywhere, and
+    // a file named.
+    if is_stylesheet(&media_type) {
+        let stylesheet = read_limited(body, MAX_DOCUMENT_BYTES, MAX_BODY_READ_TIME).await?;
+        let turn = documents.take().await?;
+        let (path, bytes) = (location.path.clone(), stylesheet.clone());
+        let read = blocking::run(move || {
+            let _turn = turn;
+            loads_of(&path, &bytes)
+        });
+        loads = Some(read.await?);
+        body = Body::from(stylesheet);
+    }
     let staged = stage(&storage, credential.tenant, &mut body).await?;
     drop(arriving);
     let uploaded = Uploaded {
         location,
         media_type,
+        loads,
         staged,
     };
     let asset = uploaded
         .record(&credential, &storage, &idempotency_key)
         .await?;
     Ok((StatusCode::CREATED, Json(asset)))
+}
+
+/// Whether a browser applies a file of `media_type` as a stylesheet.
+fn is_stylesheet(media_type: &str) -> bool {
+    media_type.split([';', ' ', '\t']).next() == Some("text/css")
+}
+
+/// The files that `stylesheet`, uploaded to `path`, names.
+///
+/// # Errors
+///
+/// Refuses one that no package may hold, and one that names more than
+/// [`MAX_LOADS`].
+fn loads_of(path: &str, stylesheet: &Bytes) -> Result<BTreeSet<PackagePath>, ApiError> {
+    packages::refuse_unpackable(path, stylesheet.clone())?;
+    stylesheet_files(path, stylesheet, MAX_LOADS).ok_or_else(|| {
+        let detail = "the stylesheet names more than 1,000 files";
+        ApiError::new(Code::InvalidContent, detail)
+    })
+}
+
+/// Whether the asset at `path` names others by relative references: a
+/// stylesheet, a module, or a web page, by its extension.
+pub(crate) fn loads_others(path: &str) -> bool {
+    let media_type = media_type(path);
+    is_stylesheet(media_type) || matches!(media_type, "text/html" | "text/javascript")
+}
+
+/// The identifier of the asset at `path` of `root`, made of both, so that
+/// whoever names a file by its place in a root knows its identifier: a UUID of
+/// version 8 (RFC 9562, section 5.8) from their SHA-256 digest.
+pub(crate) fn id_at(root: RootId, path: &str) -> AssetId {
+    let digest = fingerprint("asset", &[root.uuid().as_bytes(), path.as_bytes()]);
+    // A digest has 32 bytes.
+    let first = digest.first_chunk().copied().unwrap_or_default();
+    AssetId::from(uuid::Builder::from_custom_bytes(first).into_uuid())
 }
 
 /// The references to assets that `tree`, a QTI document as a tree, holds,
@@ -168,39 +230,41 @@ pub(super) fn references(tree: &Element) -> Vec<(Position, String)> {
     references
 }
 
-/// Checks that each of `named`, the [`references`] of a document submitted
-/// at `location`, resolves to an asset of its root.
+/// The assets of its root that a document submitted at `location` names by
+/// `named`, its [`references`].
 ///
 /// # Errors
 ///
-/// Refuses a root the tenant does not have, and a document of which one
-/// resolves to none, as an absolute URL does, or whose file is yet to be
-/// uploaded (`invalid_content`).
+/// Refuses a root the tenant does not have, and a document of which a
+/// reference resolves to no asset, as an absolute URL does, or whose file is
+/// yet to be uploaded (`invalid_content`).
 pub(super) async fn require_assets(
     credential: &Credential,
     location: &Location,
     named: &[(Position, String)],
-) -> Result<(), ApiError> {
+) -> Result<Vec<AssetId>, ApiError> {
     if named.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
     roots::require_root(&mut transaction, location.root).await?;
+    let ids: Vec<Option<AssetId>> = named
+        .iter()
+        .map(|(_, reference)| {
+            let path = resolve_href(&location.path, reference)?;
+            Some(id_at(location.root, path.as_str()))
+        })
+        .collect();
+    let held: Vec<Uuid> =
+        sqlx::query_scalar("SELECT asset_id FROM assets WHERE asset_id = ANY($1)")
+            .bind(uuids(ids.iter().flatten()))
+            .fetch_all(&mut *transaction)
+            .await?;
+    transaction.commit().await?;
+    let held: BTreeSet<AssetId> = held.into_iter().map(AssetId::from).collect();
     let mut absent = CappedList::new(MAX_DIAGNOSTICS_REPORTED);
-    for named in named.chunks(NAMED_AT_ONCE) {
-        let paths: Vec<Option<String>> = named
-            .iter()
-            .map(|(_, reference)| Some(resolve_href(&location.path, reference)?.to_string()))
-            .collect();
-        let held: Vec<bool> = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT FROM assets a WHERE a.root_id = $1 AND a.path = named.path)
-             FROM unnest($2::text[]) WITH ORDINALITY AS named (path, place) ORDER BY named.place",
-        )
-        .bind(location.root.uuid())
-        .bind(&paths)
-        .fetch_all(&mut *transaction)
-        .await?;
-        for ((position, reference), _) in named.iter().zip(held).filter(|(_, held)| !held) {
+    for ((position, reference), id) in named.iter().zip(&ids) {
+        if !id.is_some_and(|id| held.contains(&id)) {
             let detail = format!(
                 "{} names no asset of the root: upload the file first, and name it by its path from the document",
                 excerpt(reference)
@@ -208,9 +272,8 @@ pub(super) async fn require_assets(
             absent.push(Diagnostic::new(*position, detail));
         }
     }
-    transaction.commit().await?;
     if absent.is_empty() {
-        return Ok(());
+        return Ok(held.into_iter().collect());
     }
     Err(documents::refused(
         "the document names files that its root does not hold; errors lists each",
@@ -218,11 +281,64 @@ pub(super) async fn require_assets(
     ))
 }
 
+/// Withholds each of `assets`, which a document of its root names, from the
+/// modules of the root ([`loaded_by`]).
+pub(super) async fn withhold(
+    transaction: &mut Transaction,
+    assets: impl IntoIterator<Item = &AssetId>,
+) -> Result<(), sqlx::Error> {
+    // Locked in one order, so that two documents that name the same files do
+    // not each wait for the other.
+    sqlx::query(
+        "WITH open AS (SELECT asset_id FROM assets WHERE asset_id = ANY($1) AND NOT withheld
+                       ORDER BY asset_id FOR NO KEY UPDATE)
+         UPDATE assets SET withheld = true WHERE asset_id IN (SELECT asset_id FROM open)",
+    )
+    .bind(uuids(assets))
+    .execute(&mut **transaction)
+    .await?;
+    Ok(())
+}
+
+/// The asset at `path` of the root of `shown`, one that [`loads_others`], when a
+/// browser may load it by a reference in `shown`, and whether it is a
+/// stylesheet that `shown`, another one, imports. A stylesheet loads the files
+/// it names. What a module or a web page names is not known: it loads any file
+/// that is not withheld, and so none by which a document shows another
+/// question.
+pub(crate) async fn loaded_by(
+    transaction: &mut Transaction,
+    shown: AssetId,
+    path: &str,
+) -> Result<Option<(AssetId, bool)>, sqlx::Error> {
+    let found: Option<(Uuid, bool, bool)> = sqlx::query_as(
+        "SELECT file.asset_id, COALESCE(file.path = ANY(shown.loads), NOT file.withheld),
+                shown.loads IS NOT NULL AND file.loads IS NOT NULL
+         FROM assets shown JOIN assets file ON file.root_id = shown.root_id AND file.path = $2
+         WHERE shown.asset_id = $1",
+    )
+    .bind(shown.uuid())
+    .bind(path)
+    .fetch_optional(&mut **transaction)
+    .await?;
+    Ok(found.and_then(|(file, is_loaded, is_import)| {
+        let file = AssetId::from(file);
+        if file == shown {
+            Some((shown, false))
+        } else {
+            is_loaded.then_some((file, is_import))
+        }
+    }))
+}
+
+/// `ids` as a statement takes them.
+fn uuids<'a>(ids: impl IntoIterator<Item = &'a AssetId>) -> Vec<Uuid> {
+    ids.into_iter().map(|id| id.uuid()).collect()
+}
+
 /// An asset to store, whose bytes are already in the object store.
 #[derive(Debug)]
 pub(super) struct NewAsset<'a> {
-    /// The identifier of the new asset.
-    pub(super) id: AssetId,
     /// Its path within the root.
     pub(super) path: &'a str,
     /// Where the object store holds its bytes.
@@ -233,13 +349,19 @@ pub(super) struct NewAsset<'a> {
     pub(super) size: i64,
     /// The image its bytes hold, if any.
     pub(super) image: Option<&'a ImageFile>,
+    /// The files that it names when it is a stylesheet.
+    pub(super) loads: Option<&'a BTreeSet<PackagePath>>,
+    /// Whether no module loads it by a reference of its own.
+    pub(super) withheld: bool,
 }
 
 /// An upload staged in the object store, to record as an asset at
-/// `location`, served in `media_type`.
+/// `location`, served in `media_type`, with the files it `loads` when it is a
+/// stylesheet.
 struct Uploaded {
     location: Location,
     media_type: String,
+    loads: Option<BTreeSet<PackagePath>>,
     staged: StagedUpload,
 }
 
@@ -251,8 +373,8 @@ impl Uploaded {
     ///
     /// # Errors
     ///
-    /// Refuses a path that holds something else and a reused idempotency
-    /// key.
+    /// Refuses a file that no package may hold, a path that holds something
+    /// else, and a reused idempotency key.
     async fn record(
         &self,
         credential: &Credential,
@@ -299,6 +421,10 @@ impl Uploaded {
         idempotency_key: &IdempotencyKey,
     ) -> Result<Kept, ApiError> {
         let location = &self.location;
+        // A stylesheet was checked whole.
+        if !is_stylesheet(&self.media_type) {
+            packages::refuse_unpackable(&location.path, self.staged.head.clone())?;
+        }
         let fingerprint = fingerprint(
             "create asset",
             &[
@@ -349,7 +475,7 @@ impl Uploaded {
         fingerprint: &[u8],
         written: Option<AssetObject>,
     ) -> Result<Asset, ApiError> {
-        let id = AssetId::generate();
+        let id = id_at(self.location.root, &self.location.path);
         let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
         let id = match idempotency_key
             .claim(&mut transaction, credential.tenant, fingerprint, id.uuid())
@@ -367,12 +493,13 @@ impl Uploaded {
                     .or(written)
                     .ok_or_else(bytes_deleted)?;
                 let new = NewAsset {
-                    id,
                     path: &self.location.path,
                     object: &object,
                     media_type: &self.media_type,
                     size: self.staged.size,
                     image: self.staged.image.as_ref(),
+                    loads: self.loads.as_ref(),
+                    withheld: false,
                 };
                 let tenant = credential.tenant;
                 insert(&mut transaction, tenant, self.location.root, &[new]).await?;
@@ -413,11 +540,12 @@ enum Kept {
     Repeat(AssetId),
 }
 
-/// An upload staged whole, with the SHA-256 digest of its bytes, their
-/// number, and the image they hold, if any.
+/// An upload staged whole, with the SHA-256 digest of its bytes, the first of
+/// them, their number, and the image they hold, if any.
 struct StagedUpload {
     staged: Staged,
     digest: Vec<u8>,
+    head: Bytes,
     size: i64,
     image: Option<ImageFile>,
 }
@@ -467,10 +595,12 @@ async fn stage(
     let mut passing = Passing::default();
     let bounds = (MAX_ASSET_BYTES, MAX_BODY_READ_TIME);
     let size = write(upload, body, bounds, |chunk| passing.pass(chunk)).await?;
+    let head = Bytes::copy_from_slice(&passing.header);
     let (digest, image) = passing.finish();
     Ok(StagedUpload {
         staged,
         digest,
+        head,
         size,
         image,
     })
@@ -542,45 +672,68 @@ pub(crate) fn response(media_type: String, asset: StoredAsset) -> Response {
 }
 
 /// The media type of a file at `path`, by its extension:
-/// `application/octet-stream` for an extension not listed.
+/// `application/octet-stream` for one that says nothing.
 #[must_use]
 pub(crate) fn media_type(path: &str) -> &'static str {
-    let extension = path
-        .rsplit_once('.')
-        .filter(|(name, _)| !name.ends_with('/') && !name.is_empty())
-        .map(|(_, extension)| extension.to_ascii_lowercase());
-    match extension.as_deref() {
-        Some("png") => "image/png",
-        Some("jpg" | "jpeg") => "image/jpeg",
-        Some("gif") => "image/gif",
-        Some("svg") => "image/svg+xml",
-        Some("webp") => "image/webp",
-        Some("avif") => "image/avif",
-        // Without it a stylesheet takes the encoding of the page around it.
-        Some("css") => "text/css; charset=utf-8",
-        Some("js" | "mjs") => "text/javascript",
-        Some("json") => "application/json",
-        Some("xml") => "application/xml",
-        Some("html" | "htm") => "text/html",
-        Some("txt") => "text/plain",
-        Some("vtt") => "text/vtt",
-        Some("pdf") => "application/pdf",
-        Some("mp3") => "audio/mpeg",
-        Some("m4a") => "audio/mp4",
-        Some("wav") => "audio/wav",
-        Some("oga" | "ogg") => "audio/ogg",
-        Some("mp4" | "m4v") => "video/mp4",
-        Some("webm") => "video/webm",
-        Some("ogv") => "video/ogg",
-        Some("woff") => "font/woff",
-        Some("woff2") => "font/woff2",
-        Some("ttf") => "font/ttf",
-        Some("otf") => "font/otf",
-        _ => "application/octet-stream",
+    type_of_extension(path).unwrap_or("application/octet-stream")
+}
+
+/// The media type of an asset uploaded to `path`: that of its extension, as an
+/// import gives it, or else the one its request `declared`.
+///
+/// # Errors
+///
+/// Refuses a stylesheet that its name does not call one, since a package knows
+/// it by its name.
+fn uploaded_media_type(path: &str, declared: String) -> Result<String, ApiError> {
+    match type_of_extension(path) {
+        Some(known) => Ok(known.to_owned()),
+        None if is_stylesheet(&declared) => {
+            let detail = "must end in .css, since the asset is declared as a stylesheet";
+            Err(ApiError::invalid_request(vec![Invalid::field(
+                "path", detail,
+            )]))
+        }
+        None => Ok(declared),
     }
 }
 
-/// Records each of `assets` in `root`, whose paths [`roots`] places.
+/// The media type that the extension of `path` stands for, if it is listed.
+fn type_of_extension(path: &str) -> Option<&'static str> {
+    let (_, extension) = path.rsplit_once('.')?;
+    Some(match extension.to_ascii_lowercase().as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "svg" => "image/svg+xml",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        // Without it a stylesheet takes the encoding of the page around it.
+        "css" => "text/css; charset=utf-8",
+        "js" | "mjs" => "text/javascript",
+        "json" => "application/json",
+        "xml" => "application/xml",
+        "html" | "htm" => "text/html",
+        "txt" => "text/plain",
+        "vtt" => "text/vtt",
+        "pdf" => "application/pdf",
+        "mp3" => "audio/mpeg",
+        "m4a" => "audio/mp4",
+        "wav" => "audio/wav",
+        "oga" | "ogg" => "audio/ogg",
+        "mp4" | "m4v" => "video/mp4",
+        "webm" => "video/webm",
+        "ogv" => "video/ogg",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        _ => return None,
+    })
+}
+
+/// Records each of `assets` in `root`, whose paths [`roots`] places. One whose
+/// path has an asset already is left out, for `roots` to refuse.
 pub(super) async fn insert(
     transaction: &mut Transaction,
     tenant: TenantId,
@@ -596,9 +749,11 @@ pub(super) async fn insert(
     let mut image_types = Vec::with_capacity(assets.len());
     let mut image_widths = Vec::with_capacity(assets.len());
     let mut image_heights = Vec::with_capacity(assets.len());
+    let mut loads = Vec::with_capacity(assets.len());
+    let mut withheld = Vec::with_capacity(assets.len());
     for new in assets {
         let image_size = new.image.and_then(|image| image.size);
-        ids.push(new.id.uuid());
+        ids.push(id_at(root, new.path).uuid());
         paths.push(new.path);
         digests.push(new.object.digest.as_slice());
         objects.push(new.object.object);
@@ -607,13 +762,21 @@ pub(super) async fn insert(
         image_types.push(new.image.map(|image| image.media_type));
         image_widths.push(image_size.map(|size| i64::from(size.width)));
         image_heights.push(image_size.map(|size| i64::from(size.height)));
+        let files = new.loads.map(|files| files.iter().map(PackagePath::as_str));
+        loads.push(files.map(|files| joined(&files.collect::<Vec<_>>())));
+        withheld.push(new.withheld);
     }
     sqlx::query(
         "INSERT INTO assets (tenant_id, root_id, asset_id, path, digest, object_id, media_type, size,
-                             image_type, image_width, image_height)
-         SELECT $1, $2, asset.*
+                             image_type, image_width, image_height, loads, withheld)
+         SELECT $1, $2, asset.asset_id, asset.path, asset.digest, asset.object_id, asset.media_type,
+                asset.size, asset.image_type, asset.image_width, asset.image_height,
+                string_to_array(asset.loads, E'\\x1f'), asset.withheld
          FROM unnest($3::uuid[], $4::text[], $5::bytea[], $6::uuid[], $7::text[], $8::bigint[],
-                     $9::text[], $10::bigint[], $11::bigint[]) AS asset",
+                     $9::text[], $10::bigint[], $11::bigint[], $12::text[], $13::boolean[])
+              AS asset (asset_id, path, digest, object_id, media_type, size,
+                        image_type, image_width, image_height, loads, withheld)
+         ON CONFLICT (tenant_id, asset_id) DO NOTHING",
     )
     .bind(tenant.uuid())
     .bind(root.uuid())
@@ -626,6 +789,8 @@ pub(super) async fn insert(
     .bind(&image_types)
     .bind(&image_widths)
     .bind(&image_heights)
+    .bind(&loads)
+    .bind(&withheld)
     .execute(&mut **transaction)
     .await?;
     Ok(())
@@ -862,7 +1027,7 @@ mod tests {
         assert_eq!(media_type("images/mars.png"), "image/png");
         assert_eq!(media_type("styles/SLICE.CSS"), "text/css; charset=utf-8");
         assert_eq!(media_type("data/table.bin"), "application/octet-stream");
-        assert_eq!(media_type("images/.png"), "application/octet-stream");
+        assert_eq!(media_type("images.v2/README"), "application/octet-stream");
         assert_eq!(media_type("README"), "application/octet-stream");
     }
 }

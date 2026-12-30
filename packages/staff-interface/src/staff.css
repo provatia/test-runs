@@ -184,13 +184,14 @@ body,
       var(--staff-bar) + 2 * var(--provatia-semantic-space-gap-medium)
     );
   }
+}
 
-  /* What takes the focus is scrolled to above the bar. */
-  :root:has(.staff-header nav) {
-    scroll-padding-block-end: calc(
-      var(--staff-bar) + 2 * var(--provatia-semantic-space-gap-medium)
-    );
-  }
+/* What takes the focus is scrolled to above what stays at the foot. */
+:root:has(.staff-header nav) {
+  scroll-padding-block-end: calc(
+    var(--staff-bar, 0%) + var(--staff-foot, 0%) + 2 *
+      var(--provatia-semantic-space-gap-medium)
+  );
 }
 
 @media (width < 40rem) {
@@ -538,6 +539,17 @@ body,
 .staff-key dd {
   margin: 0;
   font-family: var(--provatia-semantic-font-family-code);
+}
+
+/*
+ * What a division of candidates comes to, in view of who types the number of
+ * any of many rooms, where there is room, and above the areas of a phone.
+ */
+@media (height >= 24rem) {
+  .staff-division-foot {
+    position: sticky;
+    inset-block-end: var(--staff-bar, 0%);
+  }
 }
 
 /* It leaves two thirds of the screen to the list, however long it is. */

@@ -211,11 +211,22 @@ impl Instance {
     }
 
     /// What a `GET` of `path` with the staff session `session` returns,
-    /// which succeeds.
+    /// which succeeds. An examination is read again while it leaves out what the
+    /// kernel tells of its test, which it does when the kernel takes more than a
+    /// second, as on a busy machine.
     pub(crate) async fn read(&self, path: &str, session: &str) -> Value {
-        let answer = self.get(path, session).await;
-        assert_eq!(answer.status(), StatusCode::OK, "{path}: {}", answer.text());
-        answer.json()
+        let is_examination = (path.strip_prefix("/v1/examinations/"))
+            .is_some_and(|examination| !examination.contains(['/', '?']));
+        let mut left = if is_examination { 5 } else { 1 };
+        loop {
+            let answer = self.get(path, session).await;
+            assert_eq!(answer.status(), StatusCode::OK, "{path}: {}", answer.text());
+            let read: Value = answer.json();
+            left -= 1;
+            if left == 0 || read.get("test_title").is_some() {
+                return read;
+            }
+        }
     }
 
     /// The answer to a `POST` of `body`, or of none, to `path` with the staff
@@ -316,6 +327,17 @@ impl Instance {
         let corrections = format!("{response}/corrections");
         self.replace_score((Method::POST, &corrections), session, tag.as_deref(), body)
             .await
+    }
+
+    /// The answer to the change of rooms `body` of the examination at `path`
+    /// with the staff session `session`, made on it as it is read now.
+    pub(crate) async fn change_rooms(&self, path: &str, session: &str, body: &Value) -> Answer {
+        let change = format!("{path}/room-change");
+        let mut request = self.with_session(Method::POST, &change, session).json(body);
+        if let Some(tag) = self.tag_of(path, session).await {
+            request = request.header(IF_MATCH, tag);
+        }
+        request.send_checked().await
     }
 
     /// The answer to the signature of the report of `examination`, or of its

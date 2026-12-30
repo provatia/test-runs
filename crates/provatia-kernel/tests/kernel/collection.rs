@@ -5,7 +5,6 @@ use std::sync::atomic::AtomicBool;
 use std::time::{Duration, SystemTime};
 
 use provatia_kernel::collection::{COLLECTION_AGE, Collected};
-use provatia_kernel::configuration::DatabaseName;
 use provatia_kernel::id::{RootId, TenantId};
 use provatia_service_testing::{database_now, wait_for_locks};
 use reqwest::StatusCode;
@@ -234,7 +233,7 @@ async fn the_bytes_an_instance_staged_and_left_are_removed_once_old_enough() {
 #[tokio::test]
 async fn an_instance_that_serves_removes_what_is_old_enough_and_no_other() {
     let installation = Installation::on_backend(Backend::Filesystem).await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let tenant = installation.create_tenant();
     let uploads = format!("tenants/{tenant}/uploads");
     let [young, old] = [(); 2].map(|()| format!("{uploads}/{}", Uuid::now_v7()));
     for key in [&young, &old] {
@@ -253,13 +252,13 @@ async fn an_instance_that_serves_removes_what_is_old_enough_and_no_other() {
     assert_eq!(installation.stored_objects().await, [young]);
 }
 
-/// kernel/operations#Collection past a tenant whose database fails
+/// kernel/operations#Collection past a tenant that fails
 #[tokio::test]
 async fn the_objects_of_a_tenant_are_collected_while_another_tenant_fails() {
     let installation = Installation::new().await;
     let mut objects = Vec::new();
     for _ in 0..2 {
-        let tenant = installation.create_tenant(&DatabaseName::main());
+        let tenant = installation.create_tenant();
         let object = format!(
             "tenants/{tenant}/objects/{}/{}",
             "ab".repeat(32),
@@ -270,12 +269,21 @@ async fn the_objects_of_a_tenant_are_collected_while_another_tenant_fails() {
     }
     let (failing, kept) = &objects[0];
     let failing: TenantId = failing.parse().expect("a tenant identifier");
-    // The command places a tenant only on a database the configuration names.
-    sqlx::query("UPDATE tenant_directory SET database_name = 'eu3' WHERE tenant_id = $1")
-        .bind(failing.uuid())
-        .execute(&installation.pool(&DatabaseName::main()))
-        .await
-        .expect("the tenant is placed on a database not configured");
+    // Every statement on a tenant's rows calls the function. An identifier
+    // is no text that ends a string.
+    sqlx::raw_sql(AssertSqlSafe(format!(
+        "CREATE OR REPLACE FUNCTION provatia_current_tenant() RETURNS uuid LANGUAGE plpgsql STABLE AS $$
+         BEGIN
+             IF current_setting('provatia.tenant') = '{}' THEN
+                 RAISE EXCEPTION 'the tenant fails';
+             END IF;
+             RETURN current_setting('provatia.tenant');
+         END $$",
+        failing.uuid()
+    )))
+    .execute(&installation.pool())
+    .await
+    .expect("the function is replaced");
 
     let collected = installation
         .collect(after_every_write(&installation).await)

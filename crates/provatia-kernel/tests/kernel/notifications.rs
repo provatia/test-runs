@@ -4,15 +4,14 @@
 
 use std::sync::atomic::AtomicBool;
 
-use provatia_kernel::configuration::DatabaseName;
 use reqwest::{Method, StatusCode};
 use sqlx::PgPool;
 
 use provatia_service_testing::{LoggedStatement, StatementLog};
 
 use crate::support::{
-    Api, CANDIDATE, CandidateAttempt, Installation, SCOPES, TenantClient, WAIT_SECONDS,
-    attempt_uuid, eu2, hold_commits, reads_attempt_state, server_process, waiting_for, woken,
+    Api, CandidateAttempt, Installation, TenantClient, WAIT_SECONDS, attempt_uuid, hold_commits,
+    server_process, waiting_for, woken,
 };
 
 /// Whether `statement` starts listening on a channel.
@@ -43,53 +42,6 @@ async fn end_listening_connection(database: &PgPool) {
     assert_eq!(ended, [true], "one connection listens");
 }
 
-/// Each database's notifications wake the requests waiting on it: a change
-/// committed on the second database wakes its tenant's waiting request.
-#[tokio::test]
-async fn a_change_on_the_second_database_wakes_its_tenants_waiting_request() {
-    let eu2 = eu2();
-    let installation = Installation::with_databases(&[DatabaseName::main(), eu2.clone()]).await;
-    let database = installation.database(&eu2);
-    let log = StatementLog::start(database).await;
-    let server = installation.serve().await;
-    let tenant = installation.create_tenant(&eu2);
-    let client = TenantClient::new(
-        server.url(),
-        installation.issue_credential(&tenant, &SCOPES),
-    )
-    .await;
-    let (_, delivery) = client.deliver_planets().await;
-    let (attempt, token) = client.start_attempt(&delivery, CANDIDATE).await;
-    let state = format!("/v1/attempts/{attempt}/state");
-    let seen = version(&client.api.send(client.api.get(&state, &token)).await.json());
-
-    let waiting = format!("{state}?seen={seen}&wait={WAIT_SECONDS}");
-    let (followed, ()) = tokio::join!(
-        woken(client.api.send(client.api.get(&waiting, &token))),
-        async {
-            log.statements_once(database, |statements| {
-                statements
-                    .iter()
-                    .filter(|statement| reads_attempt_state(statement))
-                    .count()
-                    >= 2
-            })
-            .await;
-            let ended = client
-                .api
-                .send(
-                    client
-                        .api
-                        .request(Method::POST, &format!("/v1/attempts/{attempt}/end"))
-                        .bearer_auth(&token),
-                )
-                .await;
-            assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
-        }
-    );
-    assert_eq!(followed.json()["state"], "completed");
-}
-
 /// How soon the request returns is a budget, which `performance/` measures.
 #[tokio::test]
 async fn a_change_made_through_one_instance_wakes_the_request_waiting_on_another() {
@@ -112,16 +64,18 @@ async fn a_change_made_through_one_instance_wakes_the_request_waiting_on_another
 #[tokio::test]
 async fn an_instance_serves_no_request_before_it_listens_for_notifications() {
     let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
-    let main = installation.database(&DatabaseName::main());
-    let log = StatementLog::start(main).await;
+    let tenant = installation.create_tenant();
+    let database = installation.database();
+    let log = StatementLog::start(database).await;
     let server = installation.serve().await;
     let api = Api::new(server.url()).await;
     let forged = format!("pvk_{tenant}_{}", "0".repeat(64));
     let refused = api.send(api.get("/v1/content", &forged)).await;
     assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
     let statements = log
-        .statements_once(main, |statements| statements.iter().any(reads_credential))
+        .statements_once(database, |statements| {
+            statements.iter().any(reads_credential)
+        })
         .await;
     let first = statements
         .iter()

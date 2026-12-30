@@ -10,6 +10,8 @@ mod pictures;
 mod places;
 mod scope;
 
+use std::mem;
+
 use provatia_api::text::check_one_line;
 use provatia_api::{Members, RequestError, member};
 use provatia_qti::{Identifier, Language};
@@ -31,9 +33,11 @@ pub fn passage<E: From<RequestError>>(members: &mut Members<E>) -> Option<Passag
     let language = members.required("language", member::parsed::<Language>);
     let mut scope = Scope::default();
     let text = text(members, false, &mut scope);
-    let sounds = media::sounds_of_passage(members, text.as_ref().map(|_| &*scope.sounds));
+    let files = mem::take(&mut scope.sounds);
+    let files = text.as_ref().map(|_| &*files);
+    let sounds = media::sounds_of_passage(members, files, &mut scope);
     let videos = media::videos(members, text.as_ref().map(|_| &*scope.videos));
-    let help = help::read(members);
+    let help = help::read(members, &mut scope);
     let passage = Passage {
         title: title?,
         language: Some(language?),
@@ -54,7 +58,7 @@ pub fn question<E: From<RequestError>>(members: &mut Members<E>) -> Option<Quest
     let mut scope = Scope::default();
     let text = text(members, kind == Some(AnswerKind::Parts), &mut scope);
     let title = members.optional("title", title);
-    let instructions = members.optional("instructions", silent_text);
+    let instructions = members.optional("instructions", |value| silent_text(value, &mut scope));
     let questions = members.optional("questions", questions);
     let title = title.or_else(|| {
         let title = text.as_ref()?.title();
@@ -74,14 +78,15 @@ pub fn question<E: From<RequestError>>(members: &mut Members<E>) -> Option<Quest
         answers::read(members, kind, text.as_ref(), &mut scope)
     };
     // After the answers, since the document has it after their texts.
-    let explanation = members.optional("explanation", |value| scope.play(soundless_text(value)?));
+    let explanation = members.optional("explanation", |value| scope.text(soundless_text(value)?));
     let look = look::read(members, answers.as_ref());
     let is_explanation_read = explanation.is_some() || !states(members, "explanation");
     let texts = text.as_ref().zip(answers.as_ref());
     let texts = texts.filter(|_| is_explanation_read);
-    let sounds = media::sounds_of_question(members, texts.map(|_| &*scope.sounds));
+    let files = mem::take(&mut scope.sounds);
+    let sounds = media::sounds_of_question(members, texts.map(|_| &*files), &mut scope);
     let videos = media::videos(members, texts.map(|_| &*scope.videos));
-    let help = help::read(members);
+    let help = help::read(members, &mut scope);
     let answers = answers?;
     let question = Question {
         common: Common {
@@ -107,9 +112,8 @@ pub fn question<E: From<RequestError>>(members: &mut Members<E>) -> Option<Quest
     Some(question)
 }
 
-/// Refuses members that are right each by itself, such as two texts that use
-/// one `id`, where `read` cannot read them again from their document, which it
-/// is given a name for.
+/// Refuses members that are right each by itself where `read` cannot read them
+/// again from their document, which it is given a name for.
 fn keep<E: From<RequestError>, T>(
     members: &mut Members<E>,
     read: impl FnOnce(&Identifier) -> Result<T, Vec<Obstacle>>,
@@ -124,7 +128,7 @@ fn keep<E: From<RequestError>, T>(
 }
 
 /// The text that asks, or that of a passage, which a question may lack where
-/// `is_optional`. What it plays is added to `scope`.
+/// `is_optional`. What it names is added to `scope`.
 fn text<E: From<RequestError>>(
     members: &mut Members<E>,
     is_optional: bool,
@@ -133,7 +137,7 @@ fn text<E: From<RequestError>>(
     if is_optional && !states(members, "text") {
         return Some(Text::default());
     }
-    members.required("text", |value| scope.play(member::parsed::<Text>(value)?))
+    members.required("text", |value| scope.text(member::parsed::<Text>(value)?))
 }
 
 /// Whether `members` hold the member `name`, valid or not.
@@ -203,11 +207,12 @@ fn soundless_text(value: &Value) -> Result<Text, String> {
     Ok(text)
 }
 
-/// A text that holds neither a sound nor a video, for the same reason.
-fn silent_text(value: &Value) -> Result<Text, String> {
+/// A text that holds neither a sound nor a video, for the same reason. What it
+/// names is added to `scope`.
+fn silent_text(value: &Value, scope: &mut Scope) -> Result<Text, String> {
     let text = soundless_text(value)?;
     if text.played("video").next().is_some() {
         return Err("must hold no video".to_owned());
     }
-    Ok(text)
+    scope.text(text)
 }

@@ -75,7 +75,7 @@ Every change to an organisation's data writes its audit record and its events in
 | End of admission | | `entry.refused` for each entry that waits, or is admitted, with no open attempt |
 | Examination rescored | `examination.rescore`, when the kernel accepts it; `examination.annul_item`, of the examination and of the question, for one [annulled](results.md#annulling-a-question) | `examination.rescored`, when it has ended |
 | Cohort scores computed again on request | `examination.compute_cohort_scores` | |
-| Access codes disclosed, or one replaced | `examination.disclose_access_codes`, `entry.replace_access_code` | `entry.refused` when the entry of the replaced one waited, or was admitted, with no open attempt |
+| Access codes disclosed, or one replaced | `examination.disclose_access_codes`, `entry.replace_access_code` | `entry.refused` when the replacement changed the entry's state |
 | Start code released, the first time or after the loss of the key | `examination.release_start_code` | |
 | Quit password of Safe Exam Browser disclosed | `examination.disclose_quit_password` | |
 | Photo of an entry's candidate returned | `entry.view_photo` | |

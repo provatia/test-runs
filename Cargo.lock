@@ -2341,9 +2341,9 @@ dependencies = [
  "base16ct",
  "proptest",
  "provatia-api",
+ "provatia-conformance",
  "provatia-qti",
  "provatia-qti-runtime",
- "provatia-runtime-adapter",
  "provatia-service-testing",
  "serde",
  "serde_json",
@@ -2356,12 +2356,16 @@ dependencies = [
 name = "provatia-conformance"
 version = "0.0.0"
 dependencies = [
+ "bytes",
  "clap",
  "jsonschema",
  "provatia-qti",
+ "provatia-qti-package",
+ "provatia-qti-runtime",
  "serde",
  "serde_json",
  "tempfile",
+ "time",
 ]
 
 [[package]]
@@ -2572,7 +2576,6 @@ dependencies = [
  "provatia-conformance",
  "provatia-qti",
  "provatia-qti-runtime",
- "provatia-runtime-adapter",
  "quick-xml 0.42.0",
  "serde",
  "serde_json",
@@ -2625,19 +2628,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "provatia-runtime-adapter"
-version = "0.0.0"
-dependencies = [
- "bytes",
- "provatia-qti",
- "provatia-qti-package",
- "provatia-qti-runtime",
- "serde",
- "serde_json",
- "time",
-]
-
-[[package]]
 name = "provatia-service"
 version = "0.0.0"
 dependencies = [
@@ -2677,6 +2667,7 @@ dependencies = [
  "reqwest",
  "serde_json",
  "sqlx",
+ "tempfile",
  "time",
  "tokio",
  "uuid",

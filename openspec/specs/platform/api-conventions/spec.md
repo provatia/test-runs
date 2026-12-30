@@ -38,6 +38,13 @@ The assessment platform SHALL refuse with 422, naming the member or the paramete
 - **WHEN** a marker records a mark with a comment of two lines, the second starting with a tab
 - **THEN** the mark is recorded with the comment as given
 
+### Requirement: Characters that no document holds
+The assessment platform SHALL refuse U+FFFE and U+FFFF, which no XML document holds, as it does a control character ("Control characters in text") in each of the texts named there but an email address.
+
+#### Scenario: Title that no document holds
+- **WHEN** an author creates a question whose title holds U+FFFE
+- **THEN** the answer is 422 with `invalid_request`, naming `/title`
+
 ### Requirement: One spelling of names
 The assessment platform SHALL hold a candidate's name and reference, the name of a group, a room, and the display name and the email address of a staff member in Unicode Normalization Form C, count their characters in it, and read a text that limits a list by one of them so too, so that two texts that show the same letters name the same. It SHALL take white space and characters without a width off the ends of these and of every other name and title, and refuse one of nothing else.
 

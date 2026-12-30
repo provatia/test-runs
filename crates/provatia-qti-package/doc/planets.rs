@@ -1,11 +1,11 @@
 // The package of the documentation's examples, `doc/planets/`, as the bytes
 // of a ZIP archive: a test whose section refers to the item
 // `items/mars.xml` and to the section document `sections/moons.xml`, which
-// refers to an item and to the LTI resource link `links/deimos.lti`; an
-// item that presents the stimulus `stimuli/red-planet.xml`, is scored by
-// the template `rptemplates/half-credit.xml`, and is described by the
-// external metadata `metadata/mars.lom`; and the outcome declaration
-// `outcomes/score.xml`. An example includes it as an expression, with
+// refers to an item; an item that presents the stimulus
+// `stimuli/red-planet.xml`, is scored by the template
+// `rptemplates/half-credit.xml`, and is described by the external metadata
+// `metadata/mars.lom`; and the outcome declaration `outcomes/score.xml`. An
+// example includes it as an expression, with
 // `let archive: Vec<u8> = include!(...)`.
 {
     use std::io::Write;
@@ -19,7 +19,6 @@
         ("stimuli/red-planet.xml", include_str!("planets/stimuli/red-planet.xml")),
         ("rptemplates/half-credit.xml", include_str!("planets/rptemplates/half-credit.xml")),
         ("outcomes/score.xml", include_str!("planets/outcomes/score.xml")),
-        ("links/deimos.lti", include_str!("planets/links/deimos.lti")),
         ("metadata/mars.lom", include_str!("planets/metadata/mars.lom")),
     ];
     let mut archive = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));

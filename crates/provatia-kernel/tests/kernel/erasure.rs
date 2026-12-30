@@ -54,7 +54,7 @@ async fn complete(attempt: &CandidateAttempt<&TenantClient>) {
     assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
 }
 
-/// The tables of the tenant's database that hold a row of the attempts
+/// The tables that hold a row of the attempts
 /// `attempts`, and `bulk_jobs` while it holds a job.
 async fn tables_holding(tenant: &Tenant, attempts: &[Uuid]) -> Vec<String> {
     let database = tenant.database();

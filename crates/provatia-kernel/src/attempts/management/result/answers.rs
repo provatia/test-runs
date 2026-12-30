@@ -10,8 +10,7 @@ use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use provatia_api::QtiValue;
-use provatia_qti::{AssessmentItem, Identifier, OutcomeDeclaration, Single, VariableValue};
-use provatia_qti_runtime::{ItemContent, ItemSession};
+use provatia_qti::Identifier;
 use serde::Serialize;
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -20,17 +19,13 @@ use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::attempts::presentation::last_number;
 use crate::attempts::recorded;
 use crate::attempts::result::not_found;
+use crate::attempts::right_answers::{Score, is_right};
 use crate::attempts::session::AttemptSession;
-use crate::content::SCORE;
 use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
 use crate::id::{AttemptId, ItemId};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
-
-/// How far below its maximum a score may stay that sums decimal parts, such
-/// as 0.7, 0.2, and 0.1, and still be the greatest.
-const ROUNDING: f64 = 1e-9;
 
 /// The answers of a completed attempt.
 #[derive(Debug, Serialize, ToSchema)]
@@ -159,7 +154,6 @@ impl Answer {
         let shown = opened.then_some(&*session);
         let presented = shown.zip(delivered.item(&planned.key.reference));
         let score = Score::of(content.item(), &session);
-        let judged = !content.is_annulled();
         Ok(Self {
             key: planned.key.to_string(),
             number: numbers.map(|numbers| *numbers.start()),
@@ -168,10 +162,12 @@ impl Answer {
             item: planned.item,
             version: attempt.scored_version(planned),
             opened,
-            maximum_score: if judged { score.maximum } else { score.value },
-            correct: judged
-                .then(|| is_correct(content, &session, &score))
-                .flatten(),
+            maximum_score: if content.is_annulled() {
+                score.value
+            } else {
+                score.maximum
+            },
+            correct: is_right(content, &session),
             chosen_labels: presented.and_then(|(session, item)| session.chosen_labels(item)),
             correct_labels: presented
                 .and_then(|(session, item)| session.correct_labels(content, item)),
@@ -179,65 +175,4 @@ impl Answer {
                 .and_then(|session| recorded::correct_responses(content, session)),
         })
     }
-}
-
-/// The `SCORE` of an item, and the greatest value it is declared to take.
-struct Score {
-    value: Option<f64>,
-    maximum: Option<f64>,
-}
-
-impl Score {
-    /// That of `item` in `session`.
-    fn of(item: &AssessmentItem, session: &ItemSession) -> Self {
-        let declared = declared_score(item);
-        Self {
-            value: declared
-                .and_then(|score| session.variable(&score.identifier))
-                .and_then(|score| match score {
-                    VariableValue::Single(Single::Float(score)) => Some(score),
-                    #[expect(clippy::cast_precision_loss, reason = "a score is far below 2^53")]
-                    VariableValue::Single(Single::Integer(score)) => Some(score as f64),
-                    _ => None,
-                }),
-            maximum: maximum_score(item),
-        }
-    }
-}
-
-/// The greatest `SCORE` that `item` declares, where it declares one.
-pub(in crate::attempts) fn maximum_score(item: &AssessmentItem) -> Option<f64> {
-    let maximum = declared_score(item)?.normal_maximum.as_ref()?;
-    Some(*maximum.value())
-}
-
-/// The declaration of the `SCORE` of `item`, where it has one.
-fn declared_score(item: &AssessmentItem) -> Option<&OutcomeDeclaration> {
-    let mut outcomes = item.outcome_declarations.iter();
-    outcomes.find(|outcome| outcome.identifier.as_str() == SCORE)
-}
-
-/// Whether the answer `session` holds to `content` is right, where it has a
-/// correct response and its `score` is not awaited: that the score is the
-/// greatest says so also of another spelling the item takes, and a response is
-/// compared only where the item declares no greatest, or 0, which a wrong
-/// answer reaches too.
-fn is_correct(content: &ItemContent, session: &ItemSession, score: &Score) -> Option<bool> {
-    let mut awaited = session.unsettled_outcomes(content).into_iter();
-    if awaited.any(|outcome| outcome.as_str() == SCORE) {
-        return None;
-    }
-    let solution = session.solution(content)?;
-    let mut correct = solution
-        .iter()
-        .filter(|(_, correct)| !correct.is_null())
-        .peekable();
-    correct.peek()?;
-    Some(match (score.value, score.maximum) {
-        (Some(score), Some(maximum)) if maximum > 0.0 => score > maximum - ROUNDING,
-        _ => correct.all(|(response, correct)| {
-            let given = session.variable(response);
-            given.is_some_and(|given| given.matches(correct) == Some(true))
-        }),
-    })
 }

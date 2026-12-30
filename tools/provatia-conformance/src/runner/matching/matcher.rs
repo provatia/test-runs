@@ -1,4 +1,4 @@
-//! What a fixture states in place of a value that an implementation chooses
+//! What a fixture states in place of a value that the runtime chooses
 //! at random, by the Random choices section of `conformance/README.md`.
 
 use std::collections::BTreeSet;

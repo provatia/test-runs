@@ -22,19 +22,23 @@ use crate::content::assets::UploadRoom;
 use crate::content::cache::ContentCache;
 use crate::content::creation::DocumentTurns;
 use crate::content::packages::PackageTurns;
-use crate::database::DatabaseListenError;
+use crate::database::Database;
 use crate::deliveries::ends::DeliveryEnds;
 use crate::queue::{Work, Worker};
 use crate::storage::Storage;
-use crate::tenancy::Directory;
 use crate::{collection, endpoints, expiry, metrics};
+
+/// The connections an instance keeps for the work that one instance does for
+/// all, apart from those of the requests, which so never wait behind it, nor
+/// it behind them: one for each lease, and one for the work itself. Chosen,
+/// not measured.
+const LEASED_WORK_POOL_SIZE: u32 = 4;
 
 /// The parts of a kernel instance, of which a handler names in its arguments
 /// those it takes, and the tasks that go on beside the requests.
 #[derive(Debug, Clone)]
 pub struct Instance {
-    /// The tenant directory, with the configured databases.
-    directory: Arc<Directory>,
+    database: Database,
     /// The object store.
     storage: Storage,
     /// What asset URLs are signed with.
@@ -52,34 +56,33 @@ pub struct Instance {
     /// The room of the files and assets that arrive.
     uploads: UploadRoom,
     /// What goes on beside the requests until the instance's last copy is
-    /// dropped: listening on each database for the changes that requests wait
+    /// dropped: listening on the database for the changes that requests wait
     /// for, and, while the instance holds the lease on each, reading the
     /// counts of the gauges, collecting the object store, and deleting what
     /// has expired.
     _background: Arc<[Background]>,
     /// The workers that process the deadlines that have passed, the ends of
-    /// deliveries, the bulk jobs, and the calls to CAT engines, one of each
-    /// per database, which stop as [`Service::stop_working`] says, or with
-    /// the instance's last copy.
+    /// deliveries, the bulk jobs, and the calls to CAT engines, which stop as
+    /// [`Service::stop_working`] says, or with the instance's last copy.
     workers: Arc<[Worker]>,
     /// What the workers do.
     work: Arc<watch::Sender<Work>>,
 }
 
 impl Instance {
-    /// An instance serving the databases of `directory` with `storage`, as
+    /// An instance serving `database` with `storage`, as
     /// `configuration` says, its workers and tasks running. It logs a
     /// `warning` when `configuration` lets it call CAT engines at insecure and
     /// internal addresses. It returns once a connection listens for
-    /// notifications on every database, so that a change notified while it
+    /// notifications, so that a change notified while it
     /// serves wakes the requests waiting for it.
     ///
     /// # Errors
     ///
-    /// Returns why the client of CAT engines cannot be built, or which
-    /// database cannot be listened on, and why.
+    /// Returns why the client of CAT engines cannot be built, or the database
+    /// not be listened on.
     pub async fn new(
-        directory: Directory,
+        database: Database,
         storage: Storage,
         configuration: &Configuration,
     ) -> Result<Self, InstanceStartError> {
@@ -94,9 +97,7 @@ impl Instance {
                 )],
             );
         }
-        let directory = Arc::new(directory);
-        let mut background = directory
-            .databases()
+        let listening = database
             .listen()
             .await
             .map_err(InstanceStartError::Listen)?;
@@ -107,52 +108,43 @@ impl Instance {
             .clone()
             .map(CredentialKeys::new);
         let work = watch::Sender::new(Work::Claim);
-        let workers = directory
-            .databases()
-            .all()
-            .flat_map(|database| {
-                [
-                    Worker::start(
-                        database.clone(),
-                        Deadlines(Arc::clone(&content_cache)),
-                        work.subscribe(),
-                    ),
-                    Worker::start(database.clone(), DeliveryEnds, work.subscribe()),
-                    Worker::start(
-                        database.clone(),
-                        BulkJobs {
-                            storage: storage.clone(),
-                            content: Arc::clone(&content_cache),
-                        },
-                        work.subscribe(),
-                    ),
-                    Worker::start(
-                        database.clone(),
-                        CatEngineCalls {
-                            cache: Arc::clone(&content_cache),
-                            engines: Arc::clone(&cat_engines),
-                            keys: cat_credential_keys.clone(),
-                        },
-                        work.subscribe(),
-                    ),
-                ]
-            })
-            .collect();
-        background.extend([
-            Background::start(collection::keep_collecting(
-                Arc::clone(&directory),
-                storage.clone(),
-            )),
-            Background::start(expiry::keep_expiring(Arc::clone(&directory))),
-        ]);
+        let workers = [
+            Worker::start(
+                database.clone(),
+                Deadlines(Arc::clone(&content_cache)),
+                work.subscribe(),
+            ),
+            Worker::start(database.clone(), DeliveryEnds, work.subscribe()),
+            Worker::start(
+                database.clone(),
+                BulkJobs {
+                    storage: storage.clone(),
+                    content: Arc::clone(&content_cache),
+                },
+                work.subscribe(),
+            ),
+            Worker::start(
+                database.clone(),
+                CatEngineCalls {
+                    cache: Arc::clone(&content_cache),
+                    engines: Arc::clone(&cat_engines),
+                    keys: cat_credential_keys.clone(),
+                },
+                work.subscribe(),
+            ),
+        ];
+        let apart = database.with_own_pool(LEASED_WORK_POOL_SIZE);
+        let mut background = vec![
+            listening,
+            Background::start(collection::keep_collecting(apart.clone(), storage.clone())),
+            Background::start(expiry::keep_expiring(apart.clone())),
+        ];
         if configuration.otlp_endpoint.is_some() {
-            background.push(Background::start(metrics::keep_reading(Arc::clone(
-                &directory,
-            ))));
+            background.push(Background::start(metrics::keep_reading(apart)));
         }
         Ok(Self {
             _background: background.into(),
-            directory,
+            database,
             storage,
             asset_urls: AssetUrls::default(),
             content_cache,
@@ -161,7 +153,7 @@ impl Instance {
             packages: PackageTurns::default(),
             documents: DocumentTurns::default(),
             uploads: UploadRoom::default(),
-            workers,
+            workers: workers.into(),
             work: Arc::new(work),
         })
     }
@@ -179,7 +171,7 @@ macro_rules! parts {
 }
 
 parts! {
-    directory: Arc<Directory>,
+    database: Database,
     storage: Storage,
     asset_urls: AssetUrls,
     content_cache: Arc<ContentCache>,
@@ -195,12 +187,8 @@ impl Service for Instance {
         endpoints::router(self.clone())
     }
 
-    fn pools(&self) -> Vec<(String, PgPool)> {
-        self.directory
-            .databases()
-            .with_names()
-            .map(|(name, database)| (name.to_string(), database.pool().clone()))
-            .collect()
+    fn pool(&self) -> PgPool {
+        self.database.pool().clone()
     }
 
     /// Has the workers claim no more rows, and finish the ones they hold.
@@ -211,9 +199,7 @@ impl Service for Instance {
     /// Stops the wait of every waiting request, which returns the state it
     /// reads.
     fn stop_waiting(&self) {
-        for database in self.directory.databases().all() {
-            database.waiting().stop();
-        }
+        self.database.waiting().stop();
     }
 
     /// Stops the workers, which claim no more rows: each finishes the rows
@@ -236,7 +222,7 @@ pub enum InstanceStartError {
     /// The HTTP client of CAT engines cannot be built.
     #[error("the client of CAT engines is not built")]
     CatEngines(#[source] reqwest::Error),
-    /// A database cannot be listened on for notifications.
+    /// The database cannot be listened on for notifications.
     #[error("listening for notifications does not start")]
-    Listen(#[source] DatabaseListenError),
+    Listen(#[source] sqlx::Error),
 }

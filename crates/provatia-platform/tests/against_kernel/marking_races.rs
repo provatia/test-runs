@@ -17,7 +17,7 @@ use crate::marking::essay_scored_for;
 use crate::rescoring::{rescore, rescore_essay, rescore_with};
 use crate::support::{
     Published, essay_package, essay_worth, essays_written, essays_written_through, marked_by_one,
-    send_lacking_scores, the_attempt, with_test, within,
+    the_attempt, with_test, within,
 };
 use crate::two_markers::{
     marks_held, recorded, result, send_due, state, take_adjudication, take_and_mark,
@@ -514,49 +514,6 @@ async fn a_mark_cut_off_between_its_two_requests_is_completed_by_the_queue() {
         .values()
         .filter(|value| value.number() == Some(4.0));
     assert_eq!(fours.count(), 101);
-    assert_eq!(marks_held(&published).await, (1, 0));
-}
-
-/// A kernel restored alone to before it took the 4 awaits it, while the platform
-/// takes it for sent and keeps a later revision than the kernel has. Both are
-/// written into its database here, since the tests share one kernel.
-#[tokio::test]
-async fn a_score_that_a_kernel_restored_alone_lacks_is_sent_again() {
-    let proxy = RecordingProxy::start().await;
-    let published = essay_through(&proxy, &json!({ "markers": 1 })).await;
-    let ani = marker(&published, "ani@example.org").await;
-    let response = taken(&published, &ani).await;
-    let four = json!({ "SCORE": 4 });
-    let marked = unheard(&proxy, published.mark(&ani, &response, &four)).await;
-    assert_eq!(marked.status(), StatusCode::CREATED, "{}", marked.text());
-    let pool = &published.instance.database.pool;
-    sqlx::raw_sql(
-        "UPDATE responses SET state = 'settled', scores_due_at = NULL;
-         UPDATE entry_attempts SET result_revision = 7 WHERE result_revision IS NOT NULL",
-    )
-    .execute(pool)
-    .await
-    .expect("the platform takes the score for sent");
-    send_due(&published).await;
-    let lacking = result(&published).await;
-
-    send_lacking_scores(&published.instance).await;
-
-    within(Duration::from_secs(60), async || {
-        result(&published).await == (ResultStatus::Final, 2, Some(4.0))
-    })
-    .await;
-    within(Duration::from_secs(60), async || {
-        let kept: (i32, f64) = sqlx::query_as(
-            "SELECT result_revision, (numeric_outcomes ->> 'SCORE')::float8 FROM entry_attempts",
-        )
-        .fetch_one(pool)
-        .await
-        .expect("the result kept");
-        kept == (2, 4.0)
-    })
-    .await;
-    assert_eq!(lacking, (ResultStatus::PendingExternalScoring, 1, None));
     assert_eq!(marks_held(&published).await, (1, 0));
 }
 

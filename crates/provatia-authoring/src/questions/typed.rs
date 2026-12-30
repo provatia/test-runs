@@ -1,9 +1,11 @@
 //! The kind `typed`: an answer that a candidate types, a number or a text,
 //! as an item of one text entry interaction.
 
+use std::collections::HashSet;
 use std::str::FromStr;
 use std::{fmt, mem};
 
+use provatia_qti::{as_seen, case_folded};
 use serde::{Serialize, Serializer};
 use thiserror::Error;
 use utoipa::ToSchema;
@@ -24,6 +26,19 @@ const MAX_NUMBER_CHARACTERS: usize = 30;
 /// typed as a number of JavaScript, which holds each one of so many exactly.
 const MAX_WHOLE_DIGITS: usize = 15;
 
+/// The dashes, and the minus sign, for which a keyboard types a hyphen.
+const DASHES: &str = "‐‑‒–—―−";
+
+/// The characters that a word processor writes, or a page has, for each that a
+/// keyboard types. The backtick is none of them, since code is typed with it,
+/// and no fraction is, since `1½` is not `11/2`.
+const TYPED: [(&str, &str); 4] = [
+    ("‘’‛ʻʼʾʿ′", "'"),
+    ("“”„‟«»″", "\""),
+    (DASHES, "-"),
+    ("…", "..."),
+];
+
 /// The answers of a question that is answered by typing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Typed {
@@ -37,20 +52,22 @@ pub struct Typed {
 }
 
 /// What a candidate types, and the 1 to 20 answers accepted, the first of
-/// which a review shows as the right one.
+/// which a review shows as the right one, without each that one before it
+/// accepts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(tag = "answer", content = "accepted", rename_all = "snake_case")]
 pub enum Accepted {
     /// A number, which counts by its value: `3.5`, `3.50`, and `3,5` are the
     /// same. Where every accepted number is whole, a whole number is typed.
     Number(Vec<Number>),
-    /// A text, in any case.
+    /// A text, in any case, and with its apostrophes, quotation marks, dashes,
+    /// and dots as a keyboard types them or as a word processor writes them.
     Text(Vec<String>),
 }
 
 /// A number of at most 30 characters, a whole one of at most 15 digits,
 /// without zeros that say nothing.
-#[derive(Debug, Clone, PartialEq, Eq, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, ToSchema)]
 #[schema(as = AcceptedNumber, value_type = String, example = "3.5")]
 pub struct Number(String);
 
@@ -77,9 +94,12 @@ impl Number {
     /// stands twice, as in `3.000.000`, parts thousands, and one alone, as in
     /// `1.384`, is always that before decimals.
     fn pattern(&self) -> String {
+        if self.0 == "0" {
+            return format!("\\s*[-+{DASHES}]?(0+([.,]0*)?|[.,]0+)\\s*");
+        }
         let (sign, digits) = match self.0.strip_prefix('-') {
-            Some(digits) => ("[-−]", digits),
-            None => ("\\+?", self.0.as_str()),
+            Some(digits) => (format!("[-{DASHES}]"), digits),
+            None => ("\\+?".to_owned(), self.0.as_str()),
         };
         let digits = match digits.split_once('.') {
             Some(("0", decimals)) => format!("[.,]{decimals}0*"),
@@ -104,6 +124,10 @@ impl Number {
 
     /// The number whose pattern `pattern` is, if it is one's.
     fn of_pattern(pattern: &str) -> Option<Self> {
+        let zero = Self("0".to_owned());
+        if zero.pattern() == pattern {
+            return Some(zero);
+        }
         // Every way to part the thousands holds the same digits.
         let with_decimals = (pattern.split_once(",|"), pattern.split_once("\\.)"));
         let one_way = if let Some((whole, _)) = pattern.split_once(",0*|") {
@@ -119,7 +143,7 @@ impl Number {
             ("(", ""),
             ("\\s*", ""),
             ("\\+?", ""),
-            ("[-−]", "-"),
+            (&format!("[-{DASHES}]"), "-"),
             ("0*", ""),
             ("[.,]", "."),
         ]
@@ -176,6 +200,28 @@ impl Serialize for Number {
 }
 
 impl Accepted {
+    /// The answers that are one of `numbers`, each once.
+    pub(crate) fn numbers(mut numbers: Vec<Number>) -> Self {
+        let mut before = HashSet::new();
+        numbers.retain(|number| before.insert(number.clone()));
+        Self::Number(numbers)
+    }
+
+    /// The answers that are one of `texts`, each [`as_seen`], but for one that
+    /// shows nothing, or that another before it accepts.
+    pub(crate) fn texts(texts: impl IntoIterator<Item = impl AsRef<str>>) -> Self {
+        let mut before = HashSet::new();
+        let texts = texts.into_iter().map(|text| as_seen(text.as_ref()));
+        let texts = texts.filter(|text| {
+            let is_new = !text.is_empty() && !before.contains(&case_folded(text));
+            if is_new {
+                before.extend(ways(text).iter().map(|way| case_folded(way)));
+            }
+            is_new
+        });
+        Self::Text(texts.collect())
+    }
+
     /// The declaration of the response `identifier` to which these are the
     /// right ones, each for `points`, and its scoring, by which another
     /// takes `cost` away.
@@ -185,17 +231,25 @@ impl Accepted {
         points: Points,
         cost: Points,
     ) -> (Element, Scoring) {
-        let accepted: Vec<&str> = match self {
-            Self::Number(numbers) => numbers.iter().map(|number| number.0.as_str()).collect(),
-            Self::Text(texts) => texts.iter().map(String::as_str).collect(),
+        let accepted: Vec<String> = match self {
+            Self::Number(numbers) => numbers.iter().map(ToString::to_string).collect(),
+            // Those stated come first, as the author wrote them.
+            Self::Text(texts) => {
+                let ways = texts.iter().flat_map(|text| ways(text));
+                let mut before = HashSet::new();
+                let texts = texts.iter().cloned().chain(ways);
+                texts
+                    .filter(|text| before.insert(case_folded(text)))
+                    .collect()
+            }
         };
         let right = |test: Test| Scoring::Right { test, points, cost };
         let response = |base_type: &str| {
-            let first = accepted.first().copied();
+            let first = accepted.first().map(String::as_str);
             scoring::response(identifier, "single", base_type, first)
         };
         let mapped = |response: Element| {
-            let entries = accepted.iter().map(|accepted| (*accepted, points));
+            let entries = accepted.iter().map(|accepted| (accepted.as_str(), points));
             let scoring = Scoring::Mapped {
                 response: identifier.to_owned(),
                 greatest: Total::from(points),
@@ -243,7 +297,7 @@ impl Accepted {
         let is_whole = declaration.attribute("base-type") == Some("integer");
         let numbers = |numbers: Vec<Option<Number>>| {
             let numbers: Option<Vec<_>> = numbers.into_iter().collect();
-            numbers.map(Self::Number)
+            numbers.map(Self::numbers)
         };
         let points = reading.points_of(identifier);
         let (accepted, points, cost) = if let Some(mapped) = Mapped::of(declaration) {
@@ -253,7 +307,7 @@ impl Accepted {
             let accepted = if is_whole {
                 numbers(keys.map(|key| key.trim().parse().ok()).collect())
             } else {
-                Some(Self::Text(keys.map(ToOwned::to_owned).collect()))
+                Some(Self::texts(keys)).filter(|texts| *texts != Self::Text(Vec::new()))
             };
             (accepted, points, mapped.cost)
         } else if is_whole {
@@ -308,13 +362,35 @@ impl Typed {
     }
 }
 
-/// `text` with one plain space between its words, as the player gives what is
-/// typed. The ideographic space of Japanese and Chinese is a character of a
-/// word.
-pub(crate) fn evenly_spaced(text: &str) -> String {
-    let words = text.split(|character: char| character.is_whitespace() && character != '\u{3000}');
-    let words: Vec<_> = words.filter(|word| !word.is_empty()).collect();
-    words.join(" ")
+/// `text` as a keyboard types it.
+pub(super) fn as_typed(text: &str) -> String {
+    TYPED
+        .iter()
+        .fold(text.to_owned(), |text, (written, typed)| {
+            text.replace(|character| written.contains(character), typed)
+        })
+}
+
+/// The ways to write the accepted `text`: it, as a keyboard types it, and as a
+/// word processor or a phone sets what is typed, which takes an apostrophe at
+/// the start of a word for an opening quotation mark, and with that one mended.
+fn ways(text: &str) -> [String; 4] {
+    let typed = as_typed(text);
+    let mut opens = true;
+    let set = typed.chars().map(|character| {
+        let mark = match character {
+            '\'' => ['’', '‘'],
+            '"' => ['”', '“'],
+            _ => {
+                opens = character.is_whitespace() || "([{-".contains(character);
+                return character;
+            }
+        };
+        mark[usize::from(opens)]
+    });
+    let set = set.collect::<String>().replace("...", "…");
+    let mended = set.replace('‘', "’");
+    [text.to_owned(), typed, set, mended]
 }
 
 /// The digits `whole`, parted by `mark` in threes from the last.

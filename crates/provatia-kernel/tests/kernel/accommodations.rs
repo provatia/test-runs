@@ -46,11 +46,16 @@ async fn start(
     tenant.client.post_attempt_with(delivery, &body, key).await
 }
 
+/// The file of the braille card of [`catalog_package`], at its path: "Mars has
+/// two moons." in North American Braille ASCII.
+const BRAILLE: (&str, &str) = ("braille/moons.brf", ",m>s has two moons4");
+
 /// A package of a test of the item `I1`, on which comments are allowed,
 /// whose prompt refers to the catalog `moons`, which holds a card for each
-/// of `sign-language`, showing the image [`IMAGE`], `braille`, and
-/// `audio-description`.
+/// of `sign-language`, showing the image [`IMAGE`], `braille`, with the file
+/// [`BRAILLE`], and `audio-description`.
 fn catalog_package() -> Vec<(String, Vec<u8>)> {
+    let braille = BRAILLE.0;
     let item = item_of(
         "moons",
         r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>"#,
@@ -67,7 +72,7 @@ fn catalog_package() -> Vec<(String, Vec<u8>)> {
   <qti-catalog-info>
     <qti-catalog id="moons">
       <qti-card support="sign-language"><qti-file-href mime-type="image/png">../{IMAGE}</qti-file-href></qti-card>
-      <qti-card support="braille"><qti-html-content>Mars has two moons.</qti-html-content></qti-card>
+      <qti-card support="braille"><qti-file-href mime-type="text/plain">../{braille}</qti-file-href></qti-card>
       <qti-card support="audio-description"><qti-html-content>Two small moons.</qti-html-content></qti-card>
     </qti-catalog>
   </qti-catalog-info>"#
@@ -81,6 +86,7 @@ fn catalog_package() -> Vec<(String, Vec<u8>)> {
         (TEST_TYPE, "test.xml".to_owned(), test("moons", &members)),
         (ITEM_TYPE, "items/moons.xml".to_owned(), item),
         ("webcontent", IMAGE.to_owned(), String::new()),
+        ("webcontent", BRAILLE.0.to_owned(), BRAILLE.1.to_owned()),
     ]);
     for (path, bytes) in &mut files {
         if path == IMAGE {
@@ -216,6 +222,15 @@ fn item_cards(view: &Value) -> Vec<(String, String)> {
             (catalog, support)
         })
         .collect()
+}
+
+/// The asset URL of the file of the first catalog card of `view`.
+fn card_file(view: &Value) -> &str {
+    let card = view["catalog_cards"][0]["card"].as_str();
+    card.expect("the view has a card")
+        .split(['>', '<'])
+        .find(|text| text.starts_with("/v1/assets/"))
+        .expect("the card refers to its file by an asset URL")
 }
 
 /// Whether the QTI XML `markup` holds a `qti-catalog-info`.
@@ -488,12 +503,10 @@ async fn a_support_activated_at_initialization_is_listed_and_selects_its_cards()
         item_cards(&view),
         [("moons".to_owned(), "sign-language".to_owned())]
     );
-    let card = view["catalog_cards"][0]["card"]
-        .as_str()
-        .expect("a card is XML");
-    assert!(
-        card.contains("/v1/assets/") && card.contains("/images/mars.png</qti-file-href>"),
-        "the card refers to the image by its asset URL: {card}"
+    let image = attempt.tenant.client.api.load(card_file(&view)).await;
+    assert_eq!(
+        (image.status, image.content_type()),
+        (StatusCode::OK, "image/png")
     );
     let saved = attempt.comment("I1", "comment-1", 0, "Check units").await;
     assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
@@ -502,6 +515,24 @@ async fn a_support_activated_at_initialization_is_listed_and_selects_its_cards()
     assert_eq!(
         item_cards(&view),
         [("moons".to_owned(), "sign-language".to_owned())]
+    );
+}
+
+/// kernel/candidate-session#File of a card that a candidate saves
+#[tokio::test]
+async fn the_url_of_a_braille_file_ends_in_its_name() {
+    let document = pnp_document(
+        "  <activate-at-initialization-set><braille/></activate-at-initialization-set>",
+    );
+    let attempt =
+        CandidateAttempt::start_of_package_with_pnp_document(&catalog_package(), &document).await;
+    let view = attempt.view().await;
+    let url = card_file(&view);
+    assert!(url.ends_with("/moons.brf"), "{url}");
+    let braille = attempt.tenant.client.api.load(url).await;
+    assert_eq!(
+        (braille.status, braille.text()),
+        (StatusCode::OK, BRAILLE.1)
     );
 }
 

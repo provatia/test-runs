@@ -87,7 +87,7 @@ api "$PROVATIA_URL/v1/candidate-session" --header "Authorization: Bearer $accomm
 Each [item view](candidate.md#the-current-item) of an attempt started with a PNP document carries in `catalog_cards` the cards that the document selects in the catalogs of the documents the view carries: those of a support that `supports` lists as active or offered, the item's, then each stimulus's, rubric block's, and test feedback's, each in the order of its document. A card is given with its `document`, the item or the one at `index`, counted from 0, in `stimuli`, `rubric_blocks`, or `test_feedback`; the `id` of its catalog, by which that document's content refers to the catalog in `data-catalog-idref`; and the XML of its `qti-card`, whose asset references are replaced as the document's are:
 
 ```json
-{ "document": { "kind": "item" }, "catalog": "moons", "card": "<qti-card xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" support=\"sign-language\">\n  <qti-file-href mime-type=\"video/mp4\">/v1/assets/<grant>/rot_01m92pq3sxe6tb3ng8fkd2ymwa/signs/moons.mp4</qti-file-href>\n</qti-card>" }
+{ "document": { "kind": "item" }, "catalog": "moons", "card": "<qti-card xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" support=\"sign-language\">\n  <qti-file-href mime-type=\"video/mp4\">/v1/assets/<grant>/ast_5x4edt2fgdgm1s9kzwannf1mjt</qti-file-href>\n</qti-card>" }
 ```
 
 The [review](candidate.md#reviewing-the-completed-attempt) of such an attempt carries the cards the same way: each item reviewed in its own `catalog_cards`, those of the item and then of each of its `stimuli`, and the review in its `catalog_cards`, those of its `test_feedback`.

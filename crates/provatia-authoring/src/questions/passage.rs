@@ -10,6 +10,7 @@ use utoipa::ToSchema;
 use super::catalogs;
 use super::direction::is_right_to_left;
 use super::help::{self, Help};
+use super::limits;
 use super::sounds::{self, Sound};
 use super::texts::Text;
 use super::tree::{self, Element, Node, Obstacle};
@@ -111,13 +112,15 @@ impl Passage {
     /// # Errors
     ///
     /// Returns what stands in the way where writing the passage again would
-    /// give another stimulus, so that something of it would be lost.
+    /// give another stimulus, so that something of it would be lost, or where
+    /// the stimulus has more help than a passage states.
     pub fn read(document: &str) -> Result<Self, Vec<Obstacle>> {
         let stimulus = AssessmentStimulus::read(document).map_err(|error| vec![error.into()])?;
         let held = Element::parse(&stimulus.to_xml()).map_err(|error| vec![error.into()])?;
         let passage = Self::of(&held)?;
+        let exceeded = limits::exceeded(limits::of_help(&passage.help));
         let written = passage.document(&stimulus.identifier);
-        tree::unless_lost(passage, &held, &written)
+        tree::unless_lost(passage, exceeded, &held, &written)
     }
 
     /// The passage that `stimulus` holds, as far as one states it.

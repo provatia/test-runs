@@ -113,6 +113,22 @@ impl Served {
             .clone()
     }
 
+    /// The first log record of which `is_sought` holds, waited for: that of a
+    /// request may be written after its answer is read.
+    pub(crate) async fn logged(&self, is_sought: impl Fn(&Value) -> bool) -> Value {
+        let found = tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                let mut records = (self.log().into_iter())
+                    .filter_map(|line| serde_json::from_str::<Value>(&line).ok());
+                if let Some(record) = records.find(&is_sought) {
+                    return record;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        });
+        (found.await).unwrap_or_else(|_| panic!("the record is logged: {:?}", self.log()))
+    }
+
     /// The status readiness answers with, once `expected` or after 30 s;
     /// `None` when the process does not answer.
     pub(crate) async fn readiness_once(&self, expected: StatusCode) -> Option<StatusCode> {

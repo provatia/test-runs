@@ -14,12 +14,13 @@ import { useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { QuitPassword } from "../quit-password.tsx";
 import { type FieldsProps, SettingsGroup } from "./group.tsx";
+import { EACH_KEY, KEYS } from "./rules.ts";
 
 /**
  * Whether the examination is taken in Safe Exam Browser, unless that
- * `isFixed`, and the Browser Exam Keys of the versions its candidates run;
- * once published, its Config Key and its configuration, which staff open the
- * browser with on each computer (`specs/platform/safe-exam-browser`).
+ * `isFixed`; once that is saved, its configuration, and the Browser Exam Keys
+ * that the versions its candidates run compute from it; and once published,
+ * its Config Key (`specs/platform/safe-exam-browser`).
  */
 export function SafeExamBrowserField({
   settings,
@@ -42,7 +43,12 @@ export function SafeExamBrowserField({
   };
 }): ReactNode {
   const strings = useStrings();
-  const words = examinationsStrings.useStrings().examinations;
+  const { examinations: words, quitPassword } =
+    examinationsStrings.useStrings();
+  // One field holds all of the keys, and the API names each.
+  const refused = [KEYS, ...EACH_KEY]
+    .map((pointer) => errorAt(refusal, rules, pointer))
+    .find(({ errorMessage }) => errorMessage !== undefined);
   return (
     <SettingsGroup title={words.safeExamBrowser}>
       {isFixed ? null : (
@@ -56,7 +62,9 @@ export function SafeExamBrowserField({
           {...errorAt(refusal, rules, "/safe_exam_browser")}
         />
       )}
-      {settings.safeExamBrowser ? (
+      {settings.safeExamBrowser && saved === undefined ? (
+        <p>{words.browserExamKeysLater}</p>
+      ) : settings.safeExamBrowser ? (
         <TextField
           label={words.browserExamKeys}
           description={words.browserExamKeysDescription}
@@ -66,7 +74,7 @@ export function SafeExamBrowserField({
           onChange={(browserExamKeys) => {
             onChange({ ...settings, browserExamKeys });
           }}
-          {...errorAt(refusal, rules, "/browser_exam_keys")}
+          {...refused}
         />
       ) : null}
       {saved === undefined ? null : (
@@ -85,7 +93,10 @@ export function SafeExamBrowserField({
             label={words.saveConfiguration}
             path={`/v1/examinations/${saved.id}/safe-exam-browser-configuration`}
             name="examination.seb"
-            rules={{ configuration_not_served: words.configurationRule }}
+            rules={{
+              configuration_not_served: words.configurationRule,
+              no_quit_password: quitPassword.lost,
+            }}
           />
           {saved.showsQuitPassword ? <QuitPassword id={saved.id} /> : null}
         </>

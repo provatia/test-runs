@@ -879,8 +879,8 @@ fn metadata_a_resource_has_is_written_as_it_was() {
         .collect();
     let fixtures = packages.len();
     packages.extend(support::public_examples());
-    // Of the 21 examples, 8 refer to files that they lack, or are not valid
-    // QTI 3.0.1.
+    // Of the 21 examples, 8 refer to files that they lack, link to tools by
+    // LTI, or are not valid QTI 3.0.1.
     assert_eq!(packages.len(), fixtures + 13);
     let mut described = 0;
     for original in &packages {
@@ -1028,12 +1028,7 @@ fn the_content_of_each_package_fixture_is_written_and_read_back_equal() {
             let file = original
                 .file(other.as_str())
                 .expect("the package holds the file");
-            let resource_type = if original.lti_links().contains_key(other) {
-                ResourceType::BasicLti
-            } else {
-                ResourceType::WebContent
-            };
-            builder.typed_file(other.clone(), resource_type, file.bytes());
+            builder.typed_file(other.clone(), ResourceType::WebContent, file.bytes());
         }
         let package = written_and_read(&builder);
         let tests = |package: &Package| -> Vec<AssessmentTest> {

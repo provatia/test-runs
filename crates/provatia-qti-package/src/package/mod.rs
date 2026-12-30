@@ -2,6 +2,7 @@
 //! between them; building one from documents; and writing either.
 
 mod builder;
+mod file_rules;
 mod inclusion;
 mod memory;
 mod modules;
@@ -11,10 +12,12 @@ mod references;
 mod stylesheet;
 
 pub use builder::PackageBuilder;
+pub use file_rules::{check_file, check_styles};
 pub use inclusion::{included_files, resolve_inclusions};
 pub use memory::reading_bytes;
-pub use modules::{ModuleLocation, ModuleLocations, ModuleResolution};
+pub use modules::{ModuleLocation, ModuleLocations, ModuleResolution, module_file};
 pub use moving::{name_moved_documents, names_other_files};
+pub use stylesheet::{MAX_STYLESHEET_BYTES, stylesheet_files};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter;
@@ -54,7 +57,7 @@ pub struct Package {
     templates: BTreeMap<PackagePath, PackagedTemplate>,
     outcome_declarations: Vec<PackagedOutcomeDeclaration>,
     external_metadata: Vec<PackagedMetadata>,
-    lti_links: BTreeMap<PackagePath, PackagedLtiLink>,
+    stylesheets: BTreeMap<PackagePath, BTreeSet<PackagePath>>,
     /// The files that resources of type `imsqti_fragment_xmlv3p0` declare.
     fragments: BTreeSet<PackagePath>,
     /// The place in the manifest of the resource of each item and stimulus,
@@ -185,12 +188,12 @@ impl Package {
         &self.external_metadata
     }
 
-    /// The LTI resource links of the package, resources of type
-    /// `imsbasiclti_xmlv1p3`, by the package path of their file, which an
-    /// item reference may name in the place of an item.
+    /// The stylesheets of the package, its files named `.css` in any case, by
+    /// package path, each with the files of the package it names, which a
+    /// browser that applies it loads.
     #[must_use]
-    pub fn lti_links(&self) -> &BTreeMap<PackagePath, PackagedLtiLink> {
-        &self.lti_links
+    pub fn stylesheets(&self) -> &BTreeMap<PackagePath, BTreeSet<PackagePath>> {
+        &self.stylesheets
     }
 
     /// The bytes of a file of the package.
@@ -241,9 +244,6 @@ pub struct PackagedTest {
     /// The package path of the item each item reference of its inline
     /// sections names.
     pub item_paths: BTreeMap<Identifier, PackagePath>,
-    /// The package path of the LTI resource link each item reference of
-    /// its inline sections names in the place of an item.
-    pub linked_item_paths: BTreeMap<Identifier, PackagePath>,
     /// The package path of the section document each section reference of
     /// its test parts and inline sections names.
     pub section_paths: BTreeMap<Identifier, PackagePath>,
@@ -264,9 +264,6 @@ pub struct PackagedSection {
     /// The package path of the item each item reference of the section and
     /// its inline sections names.
     pub item_paths: BTreeMap<Identifier, PackagePath>,
-    /// The package path of the LTI resource link each item reference of
-    /// the section and its inline sections names in the place of an item.
-    pub linked_item_paths: BTreeMap<Identifier, PackagePath>,
     /// The package path of the section document each section reference of
     /// the section and its inline sections names.
     pub section_paths: BTreeMap<Identifier, PackagePath>,
@@ -362,18 +359,6 @@ pub struct PackagedMetadata {
     /// The resources that depend on it, which it describes, in the order
     /// the manifest declares them.
     pub describes: Vec<ResourceIdentifier>,
-}
-
-/// An LTI resource link of the package: a resource of type
-/// `imsbasiclti_xmlv1p3`, whose file describes the link as a
-/// `cartridge_basiclti_link` (QTI 3 Best Practices and Implementation
-/// Guide, section 6.2.9.2 "Identifying LTI resources in a manifest").
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PackagedLtiLink {
-    /// Where the link is.
-    pub source: DocumentSource,
-    /// The `cartridge_basiclti_link`, kept as written.
-    pub link: ExtensionElement,
 }
 
 /// A file a document refers to, such as an image or a stylesheet.

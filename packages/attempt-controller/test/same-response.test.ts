@@ -32,7 +32,15 @@ test.for<[string, QtiValue, QtiValue]>([
   expect(isSame(given, recorded)).toBe(true);
 });
 
-test.for<[string, QtiValue, QtiValue]>([
+/** The file `name`, which the kernel keeps under `id`. */
+const kept = (name: string, id: string): QtiValue => ({
+  base: { file: { name, mime: "application/pdf", id } },
+});
+
+test.for<[string, QtiValue | undefined, QtiValue | undefined]>([
+  ["no response and one", undefined, { base: { identifier: "A" } }],
+  ["no response and none", undefined, undefined],
+  ["two files of one name", kept("a.pdf", "f1"), kept("a.pdf", "f2")],
   [
     "records of other texts of one number",
     typed("3.7", 3.7),

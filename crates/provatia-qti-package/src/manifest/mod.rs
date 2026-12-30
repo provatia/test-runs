@@ -568,12 +568,17 @@ mod tests {
 
     #[test]
     fn a_document_of_another_namespace_is_not_a_manifest() {
-        assert_eq!(
-            diagnostics(r#"<manifest xmlns="urn:other" identifier="m"/>"#),
-            [format!(
-                "1:1: the root element is manifest; expected manifest in the namespace {MANIFEST_NAMESPACE}"
-            )]
-        );
+        for (namespace, found) in [
+            (r#" xmlns="urn:other""#, "in the namespace urn:other"),
+            ("", "in no namespace"),
+        ] {
+            assert_eq!(
+                diagnostics(&format!(r#"<manifest{namespace} identifier="m"/>"#)),
+                [format!(
+                    "1:1: the root element is manifest {found}; expected manifest in the namespace {MANIFEST_NAMESPACE}"
+                )]
+            );
+        }
     }
 
     /// qti/content-packages#Package of QTI 2.1
@@ -611,7 +616,7 @@ mod tests {
         assert_eq!(
             diagnostics(&of_something_else),
             [format!(
-                "1:1: the root element is manifest; expected manifest in the namespace {MANIFEST_NAMESPACE}"
+                "1:1: the root element is manifest in the namespace {cartridge}; expected manifest in the namespace {MANIFEST_NAMESPACE}"
             )]
         );
     }
@@ -625,7 +630,7 @@ mod tests {
             [
                 "3:5: resource lacks the required attribute identifier",
                 "4:7: file lacks the required attribute href",
-                "6:30: attribute type of resource is \"item\"; expected a resource type of the content package schema",
+                "6:30: attribute type of resource is \"item\"; expected one of imsqti_test_xmlv3p0, imsqti_section_xmlv3p0, imsqti_item_xmlv3p0, imsqti_resprocessing_xmlv3p0, imsqti_outcomes_xmlv3p0, imsqti_stimulus_xmlv3p0, imsqti_fragment_xmlv3p0, imsqti_rptemplate_xmlv3p0, associatedcontent/learning-application-resource, webcontent, controlfile, resourcemetadata/xml, resourceextmetadata/xml, qtiusagedata/xml, pls, css2, css3, or extension",
                 "7:13: href ../a.xml of file does not resolve to a path in the package",
                 "8:7: dependency lacks the required attribute identifierref",
                 "10:5: resource lacks the required element file",

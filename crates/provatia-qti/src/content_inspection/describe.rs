@@ -15,9 +15,9 @@ use crate::test::{
     AssessmentItemRef, AssessmentSection, AssessmentTest, ItemControl, Member, NavigationMode,
     SectionAssembly, SubmissionMode, TestPart, TestPartSection, TimeLimits,
 };
-use crate::variable_value::Single;
+use crate::variable_value::{Single, VariableValue};
 use crate::variables::{
-    BaseType, Cardinality, ContextDeclaration, ExternalScored, OutcomeDeclaration,
+    BaseType, Cardinality, ContextDeclaration, ExternalScored, LookupTable, OutcomeDeclaration,
 };
 
 /// The kind of a described document, with what only that kind holds.
@@ -83,14 +83,26 @@ pub struct PartStructure {
     pub submission_mode: SubmissionMode,
     /// Its own time limits.
     pub time_limits: TimeLimitsDescription,
-    /// The context variable that chooses it for a candidate: one of several
-    /// identifiers, of which its only pre-condition asks whether they hold
-    /// its own, and besides at most whether there are any.
-    pub chosen_by: Option<Identifier>,
+    /// What chooses it for a candidate, when a context variable does.
+    pub chosen_by: Option<PartChoice>,
     /// Its sections, inline or by the first reference to a section document
     /// that was given, in document order, each section a section holds
     /// after it.
     pub sections: Vec<SectionStructure>,
+}
+
+/// What chooses a test part for a candidate: that the part has one
+/// pre-condition, which asks whether a context variable holds its identifier,
+/// and besides at most whether that holds any.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartChoice {
+    /// The variable, of several identifiers.
+    pub variable: Identifier,
+    /// Whether an attempt that is given no value of the variable is presented
+    /// the part: where the variable's default holds the part's identifier, or
+    /// where it has none and the pre-condition does not ask for one, since a
+    /// pre-condition that is NULL keeps nobody out.
+    pub presented_unchosen: bool,
 }
 
 /// A section of a test part, whose place among the sections it is nested
@@ -234,6 +246,10 @@ pub struct Outcome {
     pub view: Option<Views>,
     /// What its value means, declared as `interpretation`.
     pub interpretation: Option<String>,
+    /// The source value, as written, of each entry of its lookup table that no
+    /// number reaches, since an entry before it matches every number that it
+    /// matches, and gives another value.
+    pub unreached_entries: Vec<String>,
 }
 
 impl From<&OutcomeDeclaration> for Outcome {
@@ -253,6 +269,10 @@ impl From<&OutcomeDeclaration> for Outcome {
             external_scored: declaration.external_scored,
             view: declaration.view.clone(),
             interpretation: declaration.interpretation.clone(),
+            unreached_entries: declaration
+                .lookup_table
+                .as_ref()
+                .map_or_default(LookupTable::unreached_entries),
         }
     }
 }
@@ -300,9 +320,8 @@ impl AssessmentItem {
     }
 }
 
-/// The variable of which the only pre-condition of `part` asks whether it holds
-/// the part's identifier, by itself or after whether it is NULL.
-fn chosen_by(part: &TestPart) -> Option<&Identifier> {
+/// What chooses `part` among the variables `declared`, those of its test.
+fn chosen_by(part: &TestPart, declared: &[ContextDeclaration]) -> Option<PartChoice> {
     let [condition] = part.controls.pre_conditions.as_slice() else {
         return None;
     };
@@ -327,9 +346,24 @@ fn chosen_by(part: &TestPart) -> Option<&Identifier> {
     let [Expression::BaseValue(value), Expression::Variable(chosen)] = &**asked else {
         return None;
     };
-    (matches!(value.value(), Single::Identifier(identifier) if *identifier == part.identifier)
-        && held.is_none_or(|held| held.identifier == chosen.identifier))
-    .then_some(&chosen.identifier)
+    let own = Single::Identifier(part.identifier.clone());
+    if *value.value() != own || held.is_some_and(|held| held.identifier != chosen.identifier) {
+        return None;
+    }
+    let variable = declared
+        .iter()
+        .find(|declared| declared.identifier == chosen.identifier)?;
+    let default = (variable.default_value.as_ref()).map_or(VariableValue::Null, |default| {
+        VariableValue::from_declared(variable.cardinality, &default.values)
+    });
+    Some(PartChoice {
+        variable: variable.identifier.clone(),
+        presented_unchosen: if default.is_null() {
+            held.is_none()
+        } else {
+            default.singles().any(|value| *value == own)
+        },
+    })
 }
 
 impl AssessmentStimulus {
@@ -459,13 +493,7 @@ impl AssessmentTest {
                 navigation_mode: part.navigation_mode,
                 submission_mode: part.submission_mode,
                 time_limits: TimeLimitsDescription::of(part.controls.time_limits.as_ref()),
-                chosen_by: chosen_by(part)
-                    .filter(|chosen| {
-                        self.context_declarations
-                            .iter()
-                            .any(|declared| declared.identifier == **chosen)
-                    })
-                    .cloned(),
+                chosen_by: chosen_by(part, &self.context_declarations),
                 sections: part
                     .sections
                     .iter()

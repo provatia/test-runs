@@ -73,9 +73,8 @@ enum Command {
         programmes: Vec<String>,
     },
     /// Run every script of each testing programme on its reference
-    /// simulation through the adapter of the conformance suite given after
-    /// `--`, and report each verdict that its runs do not bear out. Exits
-    /// with status 1 when there is one.
+    /// simulation, and report each verdict that its runs do not bear out.
+    /// Exits with status 1 when there is one.
     Run {
         /// The directory of the results of the runs in a browser: a file
         /// `<programme>.json` for each programme, which maps each run's name
@@ -86,9 +85,6 @@ enum Command {
         /// The testing programmes, by their directories, such as `skd-cpns`;
         /// every one when none is named.
         programmes: Vec<String>,
-        /// The adapter program and its arguments.
-        #[arg(last = true, required = true)]
-        adapter: Vec<String>,
     },
 }
 
@@ -103,8 +99,7 @@ fn main() -> ExitCode {
         Command::Run {
             browser,
             programmes,
-            adapter,
-        } => run(browser.as_deref(), &programmes, &adapter),
+        } => run(browser.as_deref(), &programmes),
     };
     result.unwrap_or_else(|error| {
         eprintln!("error: {error}");
@@ -230,11 +225,10 @@ fn write_simulations(directory: &Path, named: &[String]) -> Result<ExitCode> {
 }
 
 /// Runs every script of the programmes `named`, or of every one when none is
-/// named, those of each through an `adapter` of its own beside the others,
-/// prints the verdict on each, and reports each verdict of a testing programme
-/// that its runs, and those in a browser whose results the directory `browser`
-/// holds, do not bear out.
-fn run(browser: Option<&Path>, named: &[String], adapter: &[String]) -> Result<ExitCode> {
+/// named, those of each beside the others, prints the verdict on each, and
+/// reports each verdict of a testing programme that its runs, and those in a
+/// browser whose results the directory `browser` holds, do not bear out.
+fn run(browser: Option<&Path>, named: &[String]) -> Result<ExitCode> {
     let root = Path::new(PROGRAMMES);
     let programmes = Programme::named(root, named)?;
     let judged: Vec<Result<BTreeMap<String, Verdict>, String>> = thread::scope(|scope| {
@@ -242,8 +236,7 @@ fn run(browser: Option<&Path>, named: &[String], adapter: &[String]) -> Result<E
             .iter()
             .map(|programme| {
                 scope.spawn(move || {
-                    runs::script_results(root, programme, adapter)
-                        .map_err(|error| error.to_string())
+                    runs::script_results(root, programme).map_err(|error| error.to_string())
                 })
             })
             .collect();

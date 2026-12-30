@@ -1,22 +1,20 @@
-//! Connections to the configured databases, their schema, advisory locks,
-//! and the notifications of the changes committed on them.
+//! Connections to the kernel's database, its schema, advisory locks, and the
+//! notifications of the changes committed on it.
 
 pub(crate) mod locks;
 pub(crate) mod notifications;
-pub mod schema;
 
+use std::fmt;
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
-use std::{fmt, iter};
 
 use opentelemetry::trace::{SpanKind, Status, TraceContextExt, Tracer};
 use opentelemetry::{Context, KeyValue, global};
 use provatia_service::telemetry::SCOPE;
 use provatia_service::transactions::{self, LONGEST_SILENCE, uninterrupted};
-use provatia_service::{Background, open_pool, pool_options, within};
+use provatia_service::{Background, ServiceDatabase, pool_options, within};
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
-use thiserror::Error;
 use time::OffsetDateTime;
 use tokio::sync::futures::Notified;
 use tokio::sync::{Notify, Semaphore};
@@ -24,20 +22,18 @@ use tokio::sync::{Notify, Semaphore};
 use provatia_service::notifications::{Outbox, Waiting, listen};
 
 use self::notifications::Subject;
-use self::schema::{MigrationError, SchemaError};
-use crate::configuration::{ConfiguredDatabase, DatabaseConfiguration, DatabaseName};
+use crate::configuration::CAT_CREDENTIAL_KEYS;
 use crate::id::TenantId;
 
-/// The connections an instance keeps to `main` for transactions on the
-/// tenant directory, apart from the pool of tenant data, since a command
-/// that creates a tenant, or changes its state, holds one while it opens a
-/// transaction on the tenant's database. The others, such as the lookup of a
-/// tenant not cached, hold their connection for one statement. The number is
-/// chosen, not measured.
-const DIRECTORY_POOL_SIZE: u32 = 4;
+/// The kernel's database, as this release holds it.
+pub static DATABASE: ServiceDatabase = ServiceDatabase {
+    migrator: sqlx::migrate!("./migrations"),
+    migrate: "provatia-kernel migrate",
+    keys: CAT_CREDENTIAL_KEYS,
+};
 
-/// A configured database: a pool of connections to it, and what the instance
-/// keeps of it whichever pool reaches it. Copies share both.
+/// The database: a pool of connections to it, and what the instance keeps of
+/// it whichever pool reaches it. Copies share both.
 #[derive(Clone, Debug)]
 pub struct Database {
     pool: PgPool,
@@ -45,6 +41,36 @@ pub struct Database {
 }
 
 impl Database {
+    /// The database of `pool`, with an outbox of its own.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error when the outbox's connection cannot be
+    /// opened.
+    pub async fn new(pool: PgPool) -> Result<Self, sqlx::Error> {
+        let shared = Shared {
+            outbox: Outbox::open(&pool).await?,
+            waiting: Arc::default(),
+            queued: Notify::new(),
+            overdue_turns: Semaphore::new(1),
+        };
+        Ok(Self {
+            pool,
+            shared: Arc::new(shared),
+        })
+    }
+
+    /// Starts listening for the changes committed on the database, returning
+    /// once a connection listens.
+    ///
+    /// # Errors
+    ///
+    /// Returns why none listens.
+    pub(crate) async fn listen(&self) -> Result<Background, sqlx::Error> {
+        let waiting = Arc::clone(&self.shared.waiting);
+        listen(&self.pool, Subject::CHANNELS, waiting).await
+    }
+
     /// The pool of connections to the database.
     #[must_use]
     pub fn pool(&self) -> &PgPool {
@@ -52,7 +78,7 @@ impl Database {
     }
 
     /// The requests waiting for changes committed on the database, which
-    /// [`Databases::listen`] wakes.
+    /// [`Database::listen`] wakes.
     pub(crate) fn waiting(&self) -> &Waiting<Subject> {
         &self.shared.waiting
     }
@@ -81,155 +107,6 @@ impl Database {
                 .connect_lazy_with(PgConnectOptions::clone(&self.pool.connect_options())),
             shared: Arc::clone(&self.shared),
         }
-    }
-}
-
-/// The configured databases: `main`, which holds the tenant directory, and
-/// the further databases, in order of name.
-pub struct Databases {
-    main: (DatabaseName, Database),
-    /// `main`, through the pool of the tenant directory's transactions.
-    directory: Database,
-    further: Vec<(DatabaseName, Database)>,
-}
-
-impl Databases {
-    /// The database that holds the tenant directory.
-    #[must_use]
-    pub fn main(&self) -> &Database {
-        &self.main.1
-    }
-
-    /// The database `main` as the transactions on the tenant directory
-    /// reach it: through a pool of `DIRECTORY_POOL_SIZE` connections of
-    /// its own.
-    #[must_use]
-    pub fn directory(&self) -> &Database {
-        &self.directory
-    }
-
-    /// The configured names of the databases, `main` first.
-    pub fn names(&self) -> impl Iterator<Item = &DatabaseName> {
-        self.with_names().map(|(name, _)| name)
-    }
-
-    /// Every database, `main` first.
-    pub(crate) fn all(&self) -> impl Iterator<Item = &Database> {
-        self.with_names().map(|(_, database)| database)
-    }
-
-    #[must_use]
-    pub(crate) fn named(&self, name: &DatabaseName) -> Option<&Database> {
-        self.with_names()
-            .find(|(candidate, _)| candidate == name)
-            .map(|(_, database)| database)
-    }
-
-    /// Connects to every database `configuration` names, keeping at most
-    /// `pool_size` connections to each in its pool and one more for its
-    /// outbox, and `DIRECTORY_POOL_SIZE` more to `main` for the tenant
-    /// directory, and failing on the first that cannot be reached.
-    ///
-    /// # Errors
-    ///
-    /// Returns which database cannot be reached, and why.
-    pub async fn connect(
-        configuration: &DatabaseConfiguration,
-        pool_size: u32,
-    ) -> Result<Self, DatabaseConnectError> {
-        let main = (
-            configuration.main_database.name.clone(),
-            connect(&configuration.main_database, pool_size).await?,
-        );
-        let directory = Database {
-            pool: pool_with(&configuration.main_database, DIRECTORY_POOL_SIZE).await?,
-            shared: Arc::clone(&main.1.shared),
-        };
-        let mut further = Vec::with_capacity(configuration.further_databases.len());
-        for database in &configuration.further_databases {
-            further.push((database.name.clone(), connect(database, pool_size).await?));
-        }
-        Ok(Self {
-            main,
-            directory,
-            further,
-        })
-    }
-
-    /// Applies to every database the migrations it lacks, or changes none when
-    /// one is refused.
-    ///
-    /// # Errors
-    ///
-    /// Returns which database is refused, or failed a migration, and why.
-    pub async fn migrate(&self) -> Result<(), MigrationError> {
-        let at = |database: &DatabaseName| {
-            let database = database.clone();
-            move |error| MigrationError { database, error }
-        };
-        for (name, database) in self.with_names() {
-            schema::check_migratable(&database.pool)
-                .await
-                .map_err(at(name))?;
-        }
-        for (name, database) in self.with_names() {
-            schema::migrate(&database.pool).await.map_err(at(name))?;
-        }
-        Ok(())
-    }
-
-    /// Checks that this kernel may serve every database: that each holds
-    /// every migration of the kernel, and later ones only if they declare it
-    /// compatible.
-    ///
-    /// # Errors
-    ///
-    /// Returns the first database it may not serve, and why.
-    pub async fn check_schemas(&self) -> Result<(), SchemaError> {
-        for (name, database) in self.with_names() {
-            schema::check(&database.pool)
-                .await
-                .map_err(|failure| SchemaError {
-                    database: name.clone(),
-                    failure,
-                })?;
-        }
-        Ok(())
-    }
-
-    /// Starts listening on every database, returning once each connection
-    /// listens, and failing on the first that cannot.
-    ///
-    /// # Errors
-    ///
-    /// Returns which database cannot be listened on, and why.
-    pub(crate) async fn listen(&self) -> Result<Vec<Background>, DatabaseListenError> {
-        let mut listening = Vec::with_capacity(1 + self.further.len());
-        for (name, database) in self.with_names() {
-            let task = listen(
-                &database.pool,
-                Subject::CHANNELS,
-                Arc::clone(&database.shared.waiting),
-            )
-            .await
-            .map_err(|error| DatabaseListenError {
-                database: name.clone(),
-                error,
-            })?;
-            listening.push(task);
-        }
-        Ok(listening)
-    }
-
-    /// The databases with their names, `main` first.
-    pub(crate) fn with_names(&self) -> impl Iterator<Item = &(DatabaseName, Database)> {
-        iter::once(&self.main).chain(&self.further)
-    }
-}
-
-impl fmt::Debug for Databases {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_list().entries(self.names()).finish()
     }
 }
 
@@ -454,8 +331,9 @@ impl<'a> From<&'a Database> for Opening<'a> {
     }
 }
 
-/// Opens a transaction on the tenant directory, as the role
-/// `provatia_directory`, which can read no tenant data.
+/// Opens a transaction for the work of the installation, as the role
+/// `provatia_directory`, which reads the names and the states of its tenants
+/// and none of their data.
 ///
 /// # Errors
 ///
@@ -464,33 +342,7 @@ pub async fn directory_transaction(database: &Database) -> Result<Transaction, s
     Transaction::begin(database, "BEGIN", Role::Directory, None).await
 }
 
-/// A configured database that cannot be connected to, which stops the
-/// binary from starting.
-#[derive(Debug, Error)]
-#[error("database {database}: cannot connect")]
-pub struct DatabaseConnectError {
-    /// The configured name of the database that cannot be reached.
-    pub database: DatabaseName,
-    /// The connection's error, such as a refused connection or a rejected
-    /// password.
-    #[source]
-    pub error: sqlx::Error,
-}
-
-/// A configured database on which no connection listens for notifications,
-/// which stops the kernel from serving.
-#[derive(Debug, Error)]
-#[error("database {database}: cannot listen for notifications")]
-pub struct DatabaseListenError {
-    /// The configured name of the database no connection listens on.
-    pub database: DatabaseName,
-    /// The listening connection's error, such as a refused connection or a
-    /// timeout.
-    #[source]
-    pub error: sqlx::Error,
-}
-
-/// What an instance keeps of a database once.
+/// What an instance keeps of the database once.
 #[derive(Debug)]
 struct Shared {
     /// Sends the notifications of the changes committed on it.
@@ -505,51 +357,12 @@ struct Shared {
     overdue_turns: Semaphore,
 }
 
-/// Connects to `database`, keeping at most `pool_size` connections in its
-/// pool, and opens its outbox.
-async fn connect(
-    database: &ConfiguredDatabase,
-    pool_size: u32,
-) -> Result<Database, DatabaseConnectError> {
-    let pool = pool_with(database, pool_size).await?;
-    let outbox = Outbox::open(&pool)
-        .await
-        .map_err(|error| DatabaseConnectError {
-            database: database.name.clone(),
-            error,
-        })?;
-    let shared = Shared {
-        outbox,
-        waiting: Arc::default(),
-        queued: Notify::new(),
-        overdue_turns: Semaphore::new(1),
-    };
-    Ok(Database {
-        pool,
-        shared: Arc::new(shared),
-    })
-}
-
-/// A pool of at most `pool_size` connections to `database`, one of them
-/// opened.
-async fn pool_with(
-    database: &ConfiguredDatabase,
-    pool_size: u32,
-) -> Result<PgPool, DatabaseConnectError> {
-    open_pool(&database.url, pool_size)
-        .await
-        .map_err(|error| DatabaseConnectError {
-            database: database.name.clone(),
-            error,
-        })
-}
-
 /// The PostgreSQL role a transaction takes.
 #[derive(Debug, Clone, Copy)]
 enum Role {
     /// `provatia_tenant`, limited to one tenant's rows.
     Tenant,
-    /// `provatia_directory`, limited to the tenant directory.
+    /// `provatia_directory`, limited to what no tenant owns.
     Directory,
 }
 

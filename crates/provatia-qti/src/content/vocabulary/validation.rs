@@ -249,7 +249,7 @@ fn qti_content(reporter: &mut Reporter, parent: &Element, child: &Element) -> bo
 /// vocabulary, named `qti-`, or an element that may name a file.
 fn outside_inline_html(element: &Element) -> bool {
     let own = element.name.namespace.as_deref() == Some(xml::QTI)
-        && (element.name.local.starts_with("qti-") || carries_reference(&element.name));
+        && (element.name.local.starts_with("qti-") || carries_reference(&element.name.local));
     own || element.elements().any(outside_inline_html)
 }
 

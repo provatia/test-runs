@@ -19,7 +19,7 @@ pub use children::Children;
 use std::sync::Arc;
 
 use crate::capped_list::CappedList;
-use crate::diagnostics::{Diagnostic, DocumentError, MAX_DIAGNOSTICS_REPORTED, Position};
+use crate::diagnostics::{Diagnostic, DocumentError, MAX_DIAGNOSTICS_REPORTED, Position, excerpt};
 
 /// The namespace of QTI 3 assessment content.
 pub(crate) const QTI: &str = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
@@ -237,7 +237,8 @@ impl Element {
     }
 
     /// The diagnostic of a document whose root is this element, and not
-    /// `local` in `namespace`: that it is QTI 2, or the root it needs.
+    /// `local` in `namespace`: that it is QTI 2, or the root it needs, beside
+    /// its own namespace where that is another.
     #[must_use]
     pub fn unexpected_root(&self, local: &str, namespace: &str) -> Diagnostic {
         let own = self.name.namespace.as_deref().unwrap_or_default();
@@ -245,12 +246,17 @@ impl Element {
         let earlier = ["2.0", "2.1", "2.2"]
             .into_iter()
             .find(|version| own.ends_with(&format!("/imsqti_v{}", version.replace('.', "p"))));
+        let written_in = match own {
+            "" => " in no namespace".to_owned(),
+            _ if own == namespace => String::new(),
+            _ => format!(" in the namespace {}", excerpt(own)),
+        };
         let message = match earlier {
             Some(version) => format!(
                 "this is a QTI {version} document, and Provatia reads QTI 3: convert it to QTI 3 first"
             ),
             None => format!(
-                "the root element is {}; expected {local} in the namespace {namespace}",
+                "the root element is {}{written_in}; expected {local} in the namespace {namespace}",
                 self.qualified
             ),
         };
@@ -302,9 +308,9 @@ pub enum Node {
 /// # Errors
 ///
 /// Returns one diagnostic, at the place reading stopped, for a document
-/// that is not well-formed, uses an undeclared namespace prefix, nests
-/// elements deeper than [`MAX_DEPTH`], has a start tag of more than
-/// [`MAX_ATTRIBUTES`] attributes, has more than
+/// that is not well-formed, declares an encoding other than UTF-8, uses an
+/// undeclared namespace prefix, nests elements deeper than [`MAX_DEPTH`], has
+/// a start tag of more than [`MAX_ATTRIBUTES`] attributes, has more than
 /// [`MAX_NAMESPACE_BINDINGS`] namespace declarations in scope, holds a name
 /// of more than [`MAX_NAME_CHARACTERS`] characters, or has more than
 /// [`MAX_NODES`] elements and attributes.

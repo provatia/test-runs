@@ -1,9 +1,9 @@
-//! Identifiers of resources: a UUIDv7 written as `<prefix>_<base32>`. The
-//! prefix names the type, and an identifier of one type is never accepted
-//! for another.
+//! Identifiers of resources: a UUID written as `<prefix>_<base32>`, a UUIDv7
+//! where [`Id::generate`] made it. The prefix names the type, and an identifier
+//! of one type is never accepted for another.
 //!
 //! The base32 is Crockford's alphabet in lower case, 26 characters for 128
-//! bits, which keeps the UUID's order, so the identifiers one process makes
+//! bits, which keeps the UUID's order, so the identifiers one process generates
 //! sort in the order it made them. Across instances, whose clocks differ,
 //! they sort by each instance's clock.
 

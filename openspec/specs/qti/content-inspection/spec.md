@@ -47,12 +47,16 @@ The `candidate` view SHALL omit correct responses, mappings, response processing
 - **WHEN** the `candidate` view is produced of an item whose catalog card holds inline feedback
 - **THEN** it holds the card without the feedback
 
-### Requirement: Titles the candidate view omits
-The `candidate` view SHALL give the item an empty title, since the XSD requires one, and its stimulus references none: authors give titles for themselves, and one may tell the answer.
+### Requirement: Titles and labels the candidate view omits
+The `candidate` view SHALL give the item an empty title, since the XSD requires one, and its stimulus references none: authors give titles for themselves, and one may tell the answer. Neither SHALL it hold what authoring tools write for themselves: a `tool-name`, a `tool-version`, or a `label` other than that of a `track` or of a file of the companion materials, which names these to the candidate. A stimulus SHALL be given to a candidate in the same way.
 
 #### Scenario: Title that tells the answer
 - **WHEN** the `candidate` view is produced of an item titled "Answer: Phobos" that refers to a stimulus with the title "Text on Phobos"
 - **THEN** it holds neither title
+
+#### Scenario: Label that tells the answer
+- **WHEN** the `candidate` view is produced of an item one of whose choices has the label "Phobos", as have its body and the interaction, and whose video has a track with the label "English"
+- **THEN** it holds the label of the track and no other
 
 ### Requirement: Catalogs of omitted content
 A view SHALL hold, of an item's catalogs, wherever they stand, only those that content it holds, or a card of another catalog it holds, refers to: the cards of another would give content it omits in another form.
@@ -130,6 +134,17 @@ The library SHALL describe any valid document without executing it: its kind, QT
 - **WHEN** a test that declares the context variable `COHORT` as a single string, and refers to an item that declares `SUBJECTS` as multiple identifiers and to one, in a section document, that declares `COHORT` as a single integer, is described
 - **THEN** the description lists `COHORT` as a single string, `SUBJECTS` as multiple identifiers, and `COHORT` as a single integer, in that order
 
+### Requirement: Entries that no number reaches
+With an outcome variable that declares a lookup table, whose first entry that matches a number gives its value, the library SHALL describe the source value of each entry that no number reaches: one of which an entry before it matches every number. It SHALL leave out an entry whose own value that one gives.
+
+#### Scenario: Grades from the lowest bound up
+- **WHEN** a test is described whose interpolation table gives `E` from 0, `C` from 50, and `A` from 80, in this order
+- **THEN** the description gives 50 and 80 for its outcome, and neither where the table begins with 80 and ends with 0
+
+#### Scenario: Two entries for one integer
+- **WHEN** an item is described whose match table has two entries for 1, with different values
+- **THEN** the description gives 1 for its outcome
+
 ### Requirement: Sounds of a document
 The description of a document SHALL say whether its content plays a sound: an `audio`, a `video`, or an `object` whose media type is of either. That of a test or a section document SHALL count the items and section documents it refers to, and that of an item SHALL leave its shared stimuli to theirs. What a portable custom interaction plays SHALL NOT count, since its document does not say.
 
@@ -162,6 +177,13 @@ The description of a test part SHALL name the context variable that chooses the 
 #### Scenario: Parts a candidate chooses
 - **WHEN** a test is described whose part `PSI` has the pre-condition that `CHOSEN_PARTS` is not NULL and holds `PSI`, and whose part `P1` has none
 - **THEN** the description names `CHOSEN_PARTS` for `PSI`, and no variable for `P1`
+
+### Requirement: Chosen part of an attempt without a choice
+Of a test part that a context variable chooses, the description SHALL say whether an attempt that is given no value of the variable is presented it: where the variable's default holds the part's identifier, or where it has no default and the pre-condition does not ask whether the variable is NULL, since a pre-condition that is NULL keeps no part out (`specs/qti/test-processing`).
+
+#### Scenario: Part that nobody chose
+- **WHEN** two parts are described whose pre-conditions ask whether `CHOSEN_PARTS`, without a default, holds their identifier, the second once it is not NULL
+- **THEN** an attempt without a value of `CHOSEN_PARTS` is presented the first, and not the second
 
 ### Requirement: Companion materials of an item
 The library SHALL list the companion materials an item declares: its calculators, rules, protractors, digital materials, and physical materials, in this order, each with what its author calls it, which is the label of a digital material, where it has one, and the description of any other.
@@ -202,7 +224,7 @@ For any valid item, the library SHALL report each response variable whose key ho
 - **THEN** the library reports nothing
 
 ### Requirement: Keys of more answers than a candidate can give
-Where a standard response processing template compares the response of an item with a correct response that holds more values than an answer can, by the `max-choices` or `max-associations` of its interaction, by the `match-max` of an option or the one choice that a gap takes, or by a value that an answer holds once, the library SHALL report the response variable with how many of its values an answer holds at most, the options, and the location of the declaration.
+Where a correct response that an item declares holds more values than an answer can, by the `max-choices` or `max-associations` of its interaction, by the `match-max` of an option or the one choice that a gap takes, or by a value that an answer holds once, the library SHALL report the response variable with how many of its values an answer holds at most, the options, and the location of the declaration.
 
 #### Scenario: Three correct options of which two may be chosen
 - **WHEN** a choice interaction with a `max-choices` of 2 offers `A`, `B`, and `C`, the correct response is all three, and `match_correct` scores the item
@@ -213,11 +235,15 @@ Where a standard response processing template compares the response of an item w
 - **THEN** the library reports the variable with the number 1, and says that no response to the item scores
 
 #### Scenario: Three correct options, each worth a point
-- **WHEN** `map_response` scores the same item, with a mapping of each option to 1
-- **THEN** the library reports nothing
+- **WHEN** a choice interaction with a `max-choices` of 2 offers `A`, `B`, and `C`, the correct response is all three, and `map_response` scores the item, with a mapping of each option to 1
+- **THEN** the library reports the variable with the number 2, and does not say that no response scores
+
+#### Scenario: Gap match that states no maximum
+- **WHEN** the correct response of a gap match interaction without a `max-associations` fills two gaps, and rules of the item score it
+- **THEN** the library reports the variable with the number 1
 
 ### Requirement: Items that score nobody
-The library SHALL tell of an item that no response to it scores where a standard response processing template scores it and either compares its response with a correct response that the library reports, for a value or for their number, or maps it, and nothing that a candidate can give, nor the mapping's default or lower bound, is worth more than 0. Of any other item it SHALL NOT say so.
+Where a standard response processing template scores an item, the library SHALL say that no response to it scores if none can have more than 0: a wrong one leaves `SCORE` at no more than 0, and the right one is a correct response that the library reports, for a value or for their number, or a text that shows nothing, or is worth a `MAXSCORE` not above 0; or the mapping, within its bounds, gives no more than 0 for all that a candidate can give. Of any other item it SHALL NOT say so.
 
 #### Scenario: Only key beside the options
 - **WHEN** an item of the options `A` and `B` scores its response by `match_correct` with the correct response `C`
@@ -227,6 +253,22 @@ The library SHALL tell of an item that no response to it scores where a standard
 - **WHEN** an item of the options `A` and `B` scores its response by `map_response`, with a mapping of `A` to 1 and of `E`, which is no option, to 1
 - **THEN** the library reports `E`, and does not say that no response scores
 
+#### Scenario: Right answer worth nothing
+- **WHEN** an item names `CC2_match_basic`, and gives its `MAXSCORE` no value
+- **THEN** the library says that no response to it scores
+
+#### Scenario: Wrong answer that keeps a point
+- **WHEN** an item names `CC2_match_basic`, gives its `MAXSCORE` no value, and its `SCORE` the default value 1
+- **THEN** the library does not say that no response to it scores
+
+#### Scenario: Upper bound of 0
+- **WHEN** a mapping with an upper bound of 0 gives the option `A` 1 point, and `map_response` scores an item of which several options may be chosen by it
+- **THEN** the library says that no response to it scores
+
+#### Scenario: Right answer that shows nothing
+- **WHEN** the correct response of a text entry interaction, which `match_correct` scores, is a line break and a zero-width space
+- **THEN** the library says that no response to the item scores
+
 ### Requirement: Scores of one answer
 For any item, the library SHALL report what one answer gives its `SCORE`, such as an option chosen or a gap filled, as the range from the worst answer to the best. Where the responses of the item are scored otherwise, it SHALL report each range once, leaving out one that gives nothing. It SHALL read them of the standard response processing templates, of the mappings, of the rules, and, for a score from outside, of its normal minimum and maximum.
 
@@ -234,8 +276,12 @@ For any item, the library SHALL report what one answer gives its `SCORE`, such a
 - **WHEN** a person gives `SCORE`, which declares a normal maximum of 9 and no minimum below 0
 - **THEN** the library reports the range from 0 to 9
 
+#### Scenario: Right answer worth the greatest score
+- **WHEN** an item names `CC2_match_basic`, and its `MAXSCORE` has the default value 5
+- **THEN** the library reports the range from 0 to 5
+
 ### Requirement: Scores of an answer by a mapping
-A mapping SHALL give an answer what it gives the values that a candidate can choose or enter, and its default, unless one option is chosen of those that are all mapped.
+A mapping SHALL give an answer what it gives the values that a candidate can choose or enter, and its default, unless one option is chosen of those that are all mapped. Its bounds are those of what it gives a whole container, and SHALL count where a container holds one answer alone.
 
 #### Scenario: Points of each option
 - **WHEN** a mapping gives the options `A`, `B`, and `C` of a choice interaction, of which one is chosen, 1, 5, and 3 points
@@ -248,6 +294,14 @@ A mapping SHALL give an answer what it gives the values that a candidate can cho
 #### Scenario: Wrong options that cost points
 - **WHEN** a mapping gives the option `B` of `A`, `B`, and `C` 4 points, and any other value -1
 - **THEN** the library reports the range from -1 to 4
+
+#### Scenario: Lower bound beside one value
+- **WHEN** a mapping with a lower bound of 0 gives the options `A` and `B` 1 and -1 points, and the response variable is of single cardinality
+- **THEN** the library reports the range from -1 to 1
+
+#### Scenario: Lower bound of a container that holds one value
+- **WHEN** a mapping with a lower bound of 0 gives the options `A` and `B` 1 and -1 points, and the response variable is of multiple cardinality, with one option to be chosen
+- **THEN** the library reports the range from 0 to 1
 
 ### Requirement: Scores of an answer by rules
 Rules show what an answer gives where each sets the score, or adds to it, a number or what a mapping gives, for responses of its own, under one test of them at most, beside a branch for a response that is NULL. For an item with any other rules that score, the library SHALL report no range, since they do not show what every answer gives.

@@ -18,7 +18,8 @@ pub struct OneAnswer {
     /// The options, in the order candidates see them.
     #[schema(min_items = 2, max_items = 20)]
     pub options: Vec<ScoredOption>,
-    /// The `id` of the right option.
+    /// The `id` of the right option: where each option has points, one that
+    /// gives the most.
     #[schema(value_type = String)]
     pub right: Identifier,
     /// What a wrong option takes away; 0 when absent.

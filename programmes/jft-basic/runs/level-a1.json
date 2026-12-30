@@ -1,32 +1,89 @@
 {
-  "title": "27 right answers by the end of Listening give 145, the least score of A1, and 38 at the end of the test 200, the least of A2.2, a wrong one nothing, and the total is the scaled score, with a question of Script opened again and its answer changed",
-  "session": { "at": "2026-12-14T09:00:00+07:00", "seed": 1 },
+  "title": "27 right answers by the end of Listening Comprehension give 145, the least score of A1, and 38 by the end of Reading 200, the least of A2.2; a wrong one gives nothing, the last answer to a question of Script opened again counts, the total is the scaled score, and the survey changes none",
+  "session": { "at": "2027-04-10T09:00:00+07:00", "seed": 1 },
   "steps": [
     {
-      "at": "2026-12-14T09:02:55+07:00",
+      "at": "2027-04-10T09:02:55+07:00",
       "answers": { "SCRIPT": "BBCABCABCABC" }
     },
     {
-      "at": "2026-12-14T09:02:58+07:00",
+      "at": "2027-04-10T09:02:58+07:00",
       "answers": { "SCRIPT": "A..........." }
     },
-    { "at": "2026-12-14T09:03:00+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2027-04-10T09:03:00+07:00", "input": { "type": "endTestPart" } },
     {
-      "at": "2026-12-14T09:05:55+07:00",
+      "at": "2027-04-10T09:05:55+07:00",
       "answers": { "CONVERSATION": "ABCDABABCABC" }
     },
-    { "at": "2026-12-14T09:06:00+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2027-04-10T09:06:00+07:00", "input": { "type": "endTestPart" } },
     {
-      "at": "2026-12-14T09:07:55+07:00",
-      "answers": { "LISTENING": "ABA..C......" }
+      "at": "2027-04-10T09:07:00+07:00",
+      "input": { "type": "begin" },
+      "expect": { "test": { "position": { "item": "LISTENING-01-1" } } }
     },
     {
-      "at": "2026-12-14T09:08:00+07:00",
+      "at": "2027-04-10T09:07:05+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:07:09+07:00",
+      "input": { "type": "navigate", "target": "next" }
+    },
+    {
+      "at": "2027-04-10T09:07:10+07:00",
+      "input": { "type": "begin" },
+      "expect": { "test": { "position": { "item": "LISTENING-02-2" } } }
+    },
+    {
+      "at": "2027-04-10T09:07:15+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:07:19+07:00",
+      "input": { "type": "navigate", "target": "next" }
+    },
+    {
+      "at": "2027-04-10T09:07:20+07:00",
+      "input": { "type": "begin" },
+      "expect": { "test": { "position": { "item": "LISTENING-03-1" } } }
+    },
+    {
+      "at": "2027-04-10T09:07:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "C" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:07:29+07:00",
+      "input": { "type": "navigate", "target": "next" }
+    },
+    {
+      "at": "2027-04-10T09:07:30+07:00",
+      "input": { "type": "begin" },
+      "expect": { "test": { "position": { "item": "LISTENING-04-1" } } }
+    },
+    {
+      "at": "2027-04-10T09:07:35+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
+      }
+    },
+    {
+      "at": "2027-04-10T09:08:00+07:00",
       "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "position": { "testPart": "reading", "item": "READING-01" },
           "variables": {
+            "LISTENING": { "base": { "float": 3 } },
             "JFT": { "base": { "float": 27 } },
             "JFT_SCALED": { "base": { "float": 145 } },
             "SCORE": { "base": { "float": 145 } },
@@ -36,11 +93,28 @@
       }
     },
     {
-      "at": "2026-12-14T09:10:55+07:00",
+      "at": "2027-04-10T09:10:55+07:00",
       "answers": { "READING": "ABCABCABCABA" }
     },
     {
-      "at": "2026-12-14T09:11:00+07:00",
+      "at": "2027-04-10T09:11:00+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": {
+          "position": { "testPart": "survey", "item": "SURVEY-01" },
+          "variables": {
+            "READING": { "base": { "float": 11 } },
+            "JFT": { "base": { "float": 38 } },
+            "JFT_SCALED": { "base": { "float": 200 } },
+            "SCORE": { "base": { "float": 200 } },
+            "JFT_SCALED_LEVEL": { "base": { "string": "A2.2 (A2)" } }
+          }
+        }
+      }
+    },
+    { "at": "2027-04-10T09:11:55+07:00", "answers": { "SURVEY": "ABCDAB" } },
+    {
+      "at": "2027-04-10T09:12:00+07:00",
       "input": { "type": "endTestPart" },
       "expect": {
         "test": {

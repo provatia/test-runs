@@ -9,16 +9,15 @@ use provatia_qti::Identifier;
 use serde_json::Value;
 
 use super::answers::{new_id, number, points_for, points_for_several, right_ones};
-use super::places::{MAX_PLACES, bank, right_word, uses};
+use super::places::{bank, right_word, uses};
+use super::scope::Scope;
 use crate::questions::labels::{LabelledPlace, Labels};
+use crate::questions::limits::{MAX_CORNERS, MAX_PLACES};
 use crate::questions::pictures::{Picture, Place, Shape};
 use crate::questions::places::Places;
 
 /// The characters of the name of a place at most.
 const MAX_NAME_CHARACTERS: usize = 200;
-
-/// The corners of an outline at most.
-const MAX_CORNERS: usize = 100;
 
 provatia_api::named_values! {
     /// What shape a place has.
@@ -34,11 +33,14 @@ provatia_api::named_values! {
 }
 
 /// The picture, its places, and which are right.
-pub(super) fn places<E: From<RequestError>>(members: &mut Members<E>) -> Option<Places> {
+pub(super) fn places<E: From<RequestError>>(
+    members: &mut Members<E>,
+    scope: &mut Scope,
+) -> Option<Places> {
     let picture = members.required_object("picture", picture);
     let mut identifiers = HashSet::new();
     let places = members.required_each("places", 1..=MAX_PLACES, |entry| {
-        place(entry, picture.as_ref(), &mut identifiers)
+        place(entry, picture.as_ref(), &mut identifiers, scope)
     });
     let known = places.as_ref().map(|_| &identifiers);
     let right = right_ones(members, MAX_PLACES, known);
@@ -54,15 +56,18 @@ pub(super) fn places<E: From<RequestError>>(members: &mut Members<E>) -> Option<
 }
 
 /// The picture, the words, and which belongs on each place.
-pub(super) fn labels<E: From<RequestError>>(members: &mut Members<E>) -> Option<Labels> {
+pub(super) fn labels<E: From<RequestError>>(
+    members: &mut Members<E>,
+    scope: &mut Scope,
+) -> Option<Labels> {
     let picture = members.required_object("picture", picture);
     // A word and a place name each other in one response.
     let mut identifiers = HashSet::new();
-    let bank = bank(members, &mut identifiers);
+    let bank = bank(members, &mut identifiers, scope);
     let mut uses = uses(bank.as_ref());
     let places = members.required_each("places", 1..=MAX_PLACES, |entry| {
         let right = right_word(entry, bank.as_ref(), &mut uses);
-        let place = place(entry, picture.as_ref(), &mut identifiers);
+        let place = place(entry, picture.as_ref(), &mut identifiers, scope);
         Some(LabelledPlace {
             place: place?,
             right: right?,
@@ -105,8 +110,9 @@ fn place<E: From<RequestError>>(
     members: &mut Members<E>,
     picture: Option<&Picture>,
     identifiers: &mut HashSet<Identifier>,
+    scope: &mut Scope,
 ) -> Option<Place> {
-    let id = members.required("id", |value| new_id(value, identifiers));
+    let id = members.required("id", |value| new_id(value, identifiers, scope));
     let name = members.required("name", |value| member::line(value, MAX_NAME_CHARACTERS));
     let shape = members.required("shape", member::enumerated::<ShapeKind>);
     let (width, height) = picture.map_or((u32::MAX, u32::MAX), |picture| {

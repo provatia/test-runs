@@ -1,5 +1,5 @@
 {
-  "title": "18 right answers of Language Knowledge・Reading give 50 and 12 of Listening 30: 80 in all is the pass mark, with the least shares of right answers for B in Vocabulary and Grammar and for A in Reading",
+  "title": "18 right answers of Language Knowledge・Reading give 50 and 12 of Listening 30: 80 in all is the pass mark, whose percentile rank is 50.2, with the least shares of right answers for B in Vocabulary and Grammar and for A in Reading",
   "session": { "at": "2026-12-06T09:00:00+09:00", "seed": 1 },
   "steps": [
     {
@@ -28,6 +28,7 @@
             "LISTENING": { "base": { "float": 12 } },
             "LISTENING_SCALED": { "base": { "float": 30 } },
             "SCORE": { "base": { "float": 80 } },
+            "SCORE_RANK": { "base": { "float": 50.2 } },
             "PASS": { "base": { "boolean": true } },
             "VOCABULARY": { "base": { "float": 8 } },
             "GRAMMAR": { "base": { "float": 6 } },

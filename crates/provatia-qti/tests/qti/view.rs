@@ -1,10 +1,10 @@
 //! Views by role: what each view of an item shows.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::content::BodyPart;
-use provatia_qti::xml::{self, Element};
-use provatia_qti::{AssessmentItem, View};
+use provatia_qti::xml::{self, Attribute, Element, Name, Node};
+use provatia_qti::{AssessmentItem, AssessmentStimulus, View};
 
 use crate::support;
 use crate::support::corpus::{self, Kind, QTI};
@@ -441,6 +441,100 @@ fn a_candidate_view_holds_neither_the_items_title_nor_that_of_its_stimulus() {
     let scorer = item.view(View::Scorer).to_xml();
     assert_eq!(scorer.matches("Phobos").count(), 2, "{scorer}");
     support::validate(&[("the candidate view of the item", candidate)]);
+}
+
+/// qti/content-inspection#Label that tells the answer
+#[test]
+fn a_candidate_view_holds_nothing_that_a_tool_wrote_for_itself() {
+    let told = r#"label="Phobos" tool-name="Phobos" tool-version="Phobos""#;
+    let item = AssessmentItem::read(&format!(
+        r#"<qti-assessment-item {NAMESPACES} identifier="moon" title="Moon" {told} time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
+  <qti-item-body label="Phobos">
+    <video><source src="a.mp4" type="video/mp4"/><track src="a.vtt" srclang="en" label="English"/></video>
+    <qti-choice-interaction response-identifier="RESPONSE" label="Phobos"><qti-simple-choice identifier="A" label="Phobos">The larger</qti-simple-choice></qti-choice-interaction>
+  </qti-item-body>
+</qti-assessment-item>"#
+    ))
+    .expect("the item reads");
+    let stimulus = AssessmentStimulus::read(&format!(
+        r#"<qti-assessment-stimulus {NAMESPACES} identifier="moons" title="Phobos" {told}><qti-stimulus-body label="Phobos"><p label="Phobos">Mars has two.</p></qti-stimulus-body></qti-assessment-stimulus>"#
+    ))
+    .expect("the stimulus reads");
+    let of_item = item.view(View::Candidate).to_xml();
+    assert!(of_item.contains(r#"label="English""#), "{of_item}");
+    let of_stimulus = stimulus.candidate_view().to_xml();
+    assert!(
+        of_stimulus.contains("<p>Mars has two.</p>"),
+        "{of_stimulus}"
+    );
+    for shown in [of_item, of_stimulus] {
+        assert!(!shown.contains("Phobos"), "{shown}");
+    }
+    assert_eq!(item.view(View::Author), item);
+}
+
+/// The names of the elements of the tree of `element`, in document order,
+/// each with whether QTI defines it.
+fn names(element: &Element) -> Vec<(bool, String)> {
+    let of_qti = element.name.namespace.as_deref() == Some(QTI);
+    let mut found = vec![(of_qti, element.name.local.clone())];
+    found.extend(element.elements().flat_map(names));
+    found
+}
+
+/// The element of `tree` before which `index` others begin.
+fn element_at<'a>(tree: &'a mut Element, index: &mut usize) -> Option<&'a mut Element> {
+    if *index == 0 {
+        return Some(tree);
+    }
+    *index -= 1;
+    tree.content.iter_mut().find_map(|node| match node {
+        Node::Element(element) => element_at(element, index),
+        Node::Text { .. } => None,
+    })
+}
+
+/// A label on one element of each name in the corpus that may have one.
+#[test]
+fn a_candidate_view_holds_the_labels_of_tracks_and_materials_alone() {
+    let excluded = corpus::exclusions();
+    let (mut tried, mut read, mut held) = (BTreeSet::new(), 0, BTreeSet::new());
+    for (path, text, kind) in corpus::documents() {
+        if kind != Kind::Item || excluded.contains_key(&path) {
+            continue;
+        }
+        let document = xml::parse(&text).expect("the document is well-formed");
+        for (mut index, (of_qti, name)) in names(&document).into_iter().enumerate() {
+            if !of_qti || !tried.insert(name.clone()) {
+                continue;
+            }
+            let mut labelled = document.clone();
+            let element = element_at(&mut labelled, &mut index).expect("the tree holds it");
+            element
+                .attributes
+                .retain(|attribute| attribute.name.local != "label");
+            element.attributes.push(Attribute {
+                name: Name {
+                    namespace: None,
+                    local: "label".to_owned(),
+                },
+                qualified: "label".to_owned(),
+                value: "TOLD".to_owned(),
+                position: element.position,
+            });
+            let Ok(item) = AssessmentItem::read_tree(&labelled) else {
+                continue;
+            };
+            read += 1;
+            if item.view(View::Candidate).to_xml().contains("TOLD") {
+                held.insert(name);
+            }
+        }
+    }
+    assert!(read > 70, "only {read} elements may have a label");
+    let held: Vec<_> = held.iter().map(String::as_str).collect();
+    assert_eq!(held, ["qti-digital-material", "track"]);
 }
 
 /// qti/content-inspection#Feedback in a catalog card

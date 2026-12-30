@@ -109,7 +109,12 @@ fn listing(texts: &[&str]) -> [(Value, &'static str, &'static str); 6] {
 async fn a_line_that_reads_the_same_as_one_before_it_is_refused() {
     let picture = "<img src=\"a.png\"  alt=\"A map\"/>";
     for texts in [
-        ["is", "caf\u{e9}  noir", " cafe\u{301}\u{a0}noir "],
+        [
+            "is",
+            "caf\u{e9}  noir",
+            " cafe\u{301}\u{a0}n\u{ad}oir\u{200b} ",
+        ],
+        ["is", "夏目\u{3000}漱石", "夏目 漱石"],
         ["is", picture, picture],
     ] {
         for (body, list, says) in listing(&texts) {
@@ -118,6 +123,32 @@ async fn a_line_that_reads_the_same_as_one_before_it_is_refused() {
             assert_eq!(fields, [&format!("{list}/2/text")]);
             assert!(refused[0].detail.contains(says), "{refused:?}");
         }
+    }
+}
+
+/// platform/questions#Option that only decorates
+#[tokio::test]
+async fn a_line_that_says_nothing_is_refused() {
+    let silent = [
+        ["<img src=\"a.png\" alt=\"\"/>", "\u{200b}"],
+        ["<em><img src=\"a.png\" alt=\" \"/></em>", "<b> </b>"],
+        [
+            "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mrow/></math>",
+            "<i/>",
+        ],
+    ];
+    for [one, other] in silent {
+        for (body, list, _) in listing(&["is", one, other]) {
+            let refused = stated_question(&body).await.expect_err("a refusal");
+            let fields: Vec<_> = refused.iter().map(|error| &error.field).collect();
+            let expected = [1, 2].map(|index| format!("{list}/{index}/text"));
+            assert_eq!(fields, expected.each_ref(), "{body}");
+        }
+        let words = json!({
+            "text": format!("<p>Mars <span id=\"w1\">is</span> <span id=\"w2\">{one}</span></p>"),
+            "right": ["w1"],
+        });
+        assert_refused(&[(of_kind("words", &words), &["/text"])]).await;
     }
 }
 

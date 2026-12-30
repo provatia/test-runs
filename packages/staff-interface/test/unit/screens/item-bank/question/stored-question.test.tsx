@@ -47,6 +47,26 @@ test("a change sends the question whole with the version it was read in, and wha
     .toContain(COMMON.content.questionKinds.choice);
 });
 
+test("the preview of a change names the question and the version it changes", async () => {
+  let previewed: unknown;
+  contentPage(1, (path, body) => {
+    if (path === "/v1/previews") {
+      previewed = JSON.parse(body ?? "");
+      return refused(503, "kernel_unavailable");
+    }
+    return path.startsWith("/v1/questions/itm_2") ? stored(1) : undefined;
+  });
+  const { host, labelled } = await open("/item-bank/itm_2/revision");
+  await expect.poll(() => host.querySelector("[role=textbox]")).not.toBeNull();
+  await userEvent.click(labelled(ENGLISH.isRight(2)));
+  press(buttonOf(host, ENGLISH.preview));
+  await expect.poll(() => previewed).toBeDefined();
+  expect(previewed).toEqual({
+    item: "itm_2",
+    change: { ...stored(1).question, right: "B", version: 1 },
+  });
+});
+
 /** platform/staff-interface/questions#Variant with another right answer */
 test("another like a question starts as that one stands, outlives the browser, and is stored as a new one filed under its topic", async () => {
   const sent: (readonly [string, unknown])[] = [];

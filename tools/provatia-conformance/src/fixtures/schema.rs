@@ -26,18 +26,16 @@ impl Format {
     /// definitions of `definitions`, the schema
     /// `fixture-definitions.schema.json` beside it, by a reference relative to
     /// its own location.
-    fn new(schema: &str, definitions: &str) -> Result<Self> {
-        let schema: Value = serde_json::from_str(schema)?;
-        let definitions: Value = serde_json::from_str(definitions)?;
+    fn new(schema: &Value, definitions: &Value) -> Result<Self> {
         // A schema without an `$id` has the base URI `json-schema:///`, so a
         // relative reference to `fixture-definitions.schema.json` resolves to
         // this URI.
         let registry = jsonschema::Registry::new()
-            .add(DEFINITIONS_URI, &definitions)?
+            .add(DEFINITIONS_URI, definitions)?
             .prepare()?;
         let validator = jsonschema::options()
             .with_registry(&registry)
-            .build(&schema)
+            .build(schema)
             .map_err(|error| error.to_string())?;
         Ok(Self { validator })
     }
@@ -60,7 +58,7 @@ impl Format {
 /// first component of its identifier: a `runtime/...` fixture that of
 /// `<schemas>/runtime-fixture.schema.json`.
 pub(crate) fn problems(fixtures: &[Fixture], schemas: &Path) -> Result<Vec<String>> {
-    let definitions = crate::read(&schemas.join(DEFINITIONS_SCHEMA))?;
+    let definitions = crate::read_json(&schemas.join(DEFINITIONS_SCHEMA))?;
     let mut formats: HashMap<String, Format> = HashMap::new();
     let mut problems = Vec::new();
     for fixture in fixtures {
@@ -68,7 +66,8 @@ pub(crate) fn problems(fixtures: &[Fixture], schemas: &Path) -> Result<Vec<Strin
         let format = match formats.entry(kind.to_owned()) {
             Entry::Occupied(entry) => entry.into_mut(),
             Entry::Vacant(entry) => {
-                let schema = crate::read(&schemas.join(format!("{kind}-fixture.schema.json")))?;
+                let schema = schemas.join(format!("{kind}-fixture.schema.json"));
+                let schema = crate::read_json(&schema)?;
                 entry.insert(Format::new(&schema, &definitions)?)
             }
         };
@@ -94,7 +93,9 @@ mod tests {
         include_str!("../../../../conformance/schemas/fixture-definitions.schema.json");
 
     fn runtime_format() -> Format {
-        Format::new(RUNTIME_SCHEMA, DEFINITIONS).expect("the schema compiles")
+        let [schema, definitions] =
+            [RUNTIME_SCHEMA, DEFINITIONS].map(|text| serde_json::from_str(text).expect("JSON"));
+        Format::new(&schema, &definitions).expect("the schema compiles")
     }
 
     /// The location of each violation in the fixture.

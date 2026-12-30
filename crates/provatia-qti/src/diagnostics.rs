@@ -68,8 +68,8 @@ impl fmt::Display for Position {
     }
 }
 
-/// One violation of a document's schema, or of the well-formedness of XML:
-/// where it occurs and the constraint it violates.
+/// One violation in a document: where it occurs and the constraint it
+/// violates.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {
     position: Position,
@@ -138,6 +138,9 @@ impl Eq for Location {}
 
 /// Why a document was rejected: the first [`MAX_DIAGNOSTICS_REPORTED`]
 /// violations found in it, in document order, and the number of the others.
+/// Each is of XML, of the XSD of the document, or of a rule that the
+/// information model states beyond it, by which a document that the XSD finds
+/// valid is rejected, as one that names a variable it does not declare.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DocumentError {
     diagnostics: CappedList<Diagnostic>,

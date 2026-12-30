@@ -45,7 +45,8 @@ const ADDRESS_LIFETIME: Duration = Duration::minutes(10);
                    Keys on a reference computer of each version of the browser before the publication; one with \
                    `examinations:read` alone from 30 minutes before `opens_at` until `closes_at`, to open the \
                    browser with it on each computer of the room. A draft's is written as its publication writes \
-                   it, from the test version it offers.",
+                   it, from the test version it offers, and the Browser Exam Keys that are listed next count as \
+                   those computed from it.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The configuration file", content_type = "application/seb", body = Vec<u8>, headers(
@@ -115,9 +116,13 @@ pub(crate) async fn download(
     let described = described(&state, &client, organization, &read)
         .await
         .map_err(|error| kernel::failure(&error))?;
-    Ok(served_file(
-        super::configuration_of(&state, &read, &described, &password).file(),
-    ))
+    let configuration = super::configuration_of(&state, &read, &described, &password);
+    // The keys listed from now on are those computed from this one.
+    let mut transaction = organization_transaction(state.pool(), organization).await?;
+    let config_key = configuration.config_key();
+    examinations::update_downloaded_config_key(&mut transaction, examination, &config_key).await?;
+    transaction.commit().await?;
+    Ok(served_file(configuration.file()))
 }
 
 #[utoipa::path(

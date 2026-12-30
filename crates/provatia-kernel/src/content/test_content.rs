@@ -20,7 +20,7 @@ use provatia_service::log;
 use tokio::sync::OwnedSemaphorePermit;
 use uuid::Uuid;
 
-use super::cache::{CachedStimulus, ContentCache, DeliveredRoots, held_by};
+use super::cache::{CachedStimulus, ContentCache, held_by};
 use super::cached_test::{CachedItem, CachedTest};
 use super::modules::{self, StoredLocations};
 use super::pins::{self, PinnedItem};
@@ -199,22 +199,6 @@ pub(super) async fn read(
             let tested = Box::pin(read(source.reborrow(), of, test, &base)).await?;
             let carried = Box::pin(read(source, of, test, &versions)).await?;
             carrying(&tested, &carried, &replacements.reevaluated)
-        })
-        .await
-}
-
-/// The roots that hold version `test_version` of `test` and the item
-/// versions it pins, which `cache` keeps.
-pub(crate) async fn roots(
-    transaction: &mut Transaction,
-    cache: &ContentCache,
-    tenant: TenantId,
-    (test, test_version): (TestId, i32),
-) -> Result<Arc<DeliveredRoots>, ApiError> {
-    cache
-        .roots(tenant, (test, test_version), async {
-            let roots = pins::list_roots(transaction, test, test_version).await?;
-            Ok(DeliveredRoots(roots))
         })
         .await
 }

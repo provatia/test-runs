@@ -6,21 +6,19 @@ use provatia_api::{Members, RequestError, member};
 use provatia_qti::{Identifier, Language};
 use serde_json::Value;
 
+use super::scope::Scope;
 use super::{path, silent_text, states};
 use crate::questions::help::{Help, SignedVideo, Translation};
-
-/// The words of a question or a passage with help at most.
-const MAX_HELP: usize = 50;
-
-/// The translations of the same words at most.
-const MAX_TRANSLATIONS: usize = 20;
+use crate::questions::limits::{MAX_HELP, MAX_TRANSLATIONS};
 
 /// The help that `members` state.
-pub(super) fn read<E: From<RequestError>>(members: &mut Members<E>) -> Vec<Help> {
-    let mut identifiers = HashSet::new();
+pub(super) fn read<E: From<RequestError>>(
+    members: &mut Members<E>,
+    scope: &mut Scope,
+) -> Vec<Help> {
     let help = members.optional_each("help", ..=MAX_HELP, |entry| {
-        let id = entry.required("id", |value| id(value, &mut identifiers));
-        let explanation = entry.optional("explanation", silent_text);
+        let id = entry.required("id", |value| id(value, scope));
+        let explanation = entry.optional("explanation", |value| silent_text(value, scope));
         let mut languages = HashSet::new();
         let translations = entry
             .optional_each("translations", 1..=MAX_TRANSLATIONS, |entry| {
@@ -32,7 +30,7 @@ pub(super) fn read<E: From<RequestError>>(members: &mut Members<E>) -> Vec<Help>
                         Err("must not be that of another translation".to_owned())
                     }
                 });
-                let text = entry.required("text", silent_text);
+                let text = entry.required("text", |value| silent_text(value, scope));
                 Some(Translation {
                     language: language?,
                     text: text?,
@@ -88,9 +86,9 @@ pub(super) fn match_with<E: From<RequestError>>(
     }
 }
 
-/// The name of a help, none of `identifiers`, to which it is added, nor one
-/// that the catalogs of sounds and videos take.
-fn id(value: &Value, identifiers: &mut HashSet<Identifier>) -> Result<Identifier, String> {
+/// The name of a help, which is added to `scope`, none that the catalogs of
+/// sounds and videos take.
+fn id(value: &Value, scope: &mut Scope) -> Result<Identifier, String> {
     let id = member::parsed::<Identifier>(value)?;
     let is_of_media = ["sound-", "video-"]
         .iter()
@@ -98,8 +96,6 @@ fn id(value: &Value, identifiers: &mut HashSet<Identifier>) -> Result<Identifier
     if is_of_media {
         return Err("must not begin with sound- or video-".to_owned());
     }
-    if !identifiers.insert(id.clone()) {
-        return Err("must not be an id used before".to_owned());
-    }
+    scope.element(id.as_str())?;
     Ok(id)
 }

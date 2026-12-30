@@ -27,14 +27,14 @@ use super::parts::Resolved;
 use super::pins::{self, Pins, TestVersion};
 use super::versions::{self, NewDocument, NewVersion, version_number};
 use super::{
-    Location, LocationQuery, assets, modules, not_found, parts, references, roots, section_files,
-    test_content,
+    Location, LocationQuery, assets, modules, not_found, packages, parts, references, roots,
+    section_files, test_content,
 };
 use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code};
 use crate::database::{Transaction, tenant_transaction};
-use crate::id::{ContentId, TenantId, TestId};
+use crate::id::{AssetId, ContentId, TenantId, TestId};
 use crate::storage::Storage;
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
@@ -45,9 +45,9 @@ use crate::turns::Turns;
 /// its body is read.
 const MAX_HELD_DOCUMENT_BYTES: usize = 8 * MAX_DOCUMENT_BYTES;
 
-/// The turns of the documents sent alone that an instance reads and stores,
-/// of which it holds the models of one at a time, and at most
-/// [`MAX_HELD_DOCUMENT_BYTES`] of those that wait.
+/// The turns of the documents and stylesheets sent alone that an instance
+/// reads, of which it holds what it reads of one at a time, and at most
+/// [`MAX_HELD_DOCUMENT_BYTES`] of the documents that wait.
 #[derive(Debug, Clone)]
 pub(crate) struct DocumentTurns(pub(super) Turns);
 
@@ -190,6 +190,8 @@ struct Submitted {
     tree: Element,
     /// What the document takes.
     measure: Measure,
+    /// The assets of its root that the document names.
+    assets: Vec<AssetId>,
     /// The locations of each module its portable custom interactions name,
     /// among the assets of its root; none unless it is an item.
     modules: BTreeMap<Identifier, ModuleLocations>,
@@ -244,9 +246,10 @@ async fn submit(
 ///
 /// # Errors
 ///
-/// Refuses a root the tenant does not have, a document that does not read
-/// with its parts, one that names a file its root does not hold, and an item
-/// naming a module that does not resolve within its root.
+/// Refuses a path whose name makes a file one that no package may hold, a root
+/// the tenant does not have, a document that does not read with its parts, one
+/// that names a file its root does not hold or that a style loads from another
+/// host, and an item naming a module that does not resolve within its root.
 async fn read(
     (credential, storage): (&Credential, &Storage),
     existing: Option<Existing>,
@@ -265,7 +268,9 @@ async fn read(
         location.path.clone(),
     ]
     .map(String::into_bytes);
+    let path = location.path.clone();
     let (text, fingerprint) = blocking::run(move || {
+        packages::refuse_unpackable(&path, body.clone())?;
         let text = std::str::from_utf8(&body)
             .map_err(|_| ApiError::new(Code::InvalidContent, "the document is not UTF-8"))?;
         let fingerprint = fingerprint(
@@ -281,7 +286,8 @@ async fn read(
     };
     let (measure, named, resolved) =
         parts::read_submitted(credential, &location, &text, keep).await?;
-    assets::require_assets(credential, &location, &named).await?;
+    let assets = assets::require_assets(credential, &location, &named).await?;
+    packages::refuse_unpackable_styles(&location.path, &resolved.tree)?;
     let modules = match &resolved.document {
         Document::Item(item) => {
             refuse_image_problem(credential, &location, item).await?;
@@ -295,6 +301,7 @@ async fn read(
         document: resolved.document,
         tree: resolved.tree,
         measure,
+        assets,
         modules,
         fingerprint,
     })
@@ -439,6 +446,7 @@ async fn insert(
     };
     let version =
         versions::insert(transaction, credential.tenant, &submitted.location, new).await?;
+    assets::withhold(transaction, &submitted.assets).await?;
     let latest = version - 1;
     if existing
         .and_then(|existing| existing.follows)
@@ -529,5 +537,5 @@ async fn pin(
         .collect();
     pins::insert_documents(transaction, tenant, &documents).await?;
     pins::update_scorers(transaction, &[version], &items).await?;
-    section_files::refuse_unsendable_files(transaction, &adaptive).await
+    section_files::withhold(transaction, &adaptive).await
 }

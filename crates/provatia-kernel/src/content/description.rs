@@ -421,7 +421,7 @@ struct UnmatchedKeyDescription {
     #[schema(value_type = Vec<String>)]
     values: BTreeSet<String>,
     /// How many values of its correct response a candidate can give at most,
-    /// where only the whole of it scores, and it holds more; absent otherwise.
+    /// where it holds more; absent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     most: Option<u64>,
@@ -555,6 +555,12 @@ struct PartStructureDescription {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = String, required = false, nullable = false)]
     chosen_by: Option<Identifier>,
+    /// Whether an attempt that is given no value of that variable is presented
+    /// the part, by the variable's default or because its `qti-pre-condition`
+    /// does not ask whether it is NULL; stated with `chosen_by`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    presented_unchosen: Option<bool>,
     /// Its sections in document order, those its sections hold, inline or
     /// in a section document the version pins, each after the section
     /// that holds it.
@@ -563,13 +569,15 @@ struct PartStructureDescription {
 
 impl From<PartStructure> for PartStructureDescription {
     fn from(part: PartStructure) -> Self {
+        let choice = part.chosen_by;
         Self {
             identifier: part.identifier,
             title: part.title,
             navigation_mode: NavigationMode(part.navigation_mode),
             submission_mode: SubmissionMode(part.submission_mode),
             time_limits: part.time_limits.into(),
-            chosen_by: part.chosen_by,
+            presented_unchosen: choice.as_ref().map(|choice| choice.presented_unchosen),
+            chosen_by: choice.map(|choice| choice.variable),
             sections: part
                 .sections
                 .into_iter()
@@ -702,6 +710,12 @@ struct OutcomeDescription {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     interpretation: Option<String>,
+    /// The `source-value` of each entry of its lookup table that no number
+    /// reaches, in document order, since an entry before it matches every
+    /// number that it matches, and gives another value.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    unreached_entries: Vec<String>,
 }
 
 impl From<Outcome> for OutcomeDescription {
@@ -717,6 +731,7 @@ impl From<Outcome> for OutcomeDescription {
                 .view
                 .map(|views| views.0.iter().map(ToString::to_string).collect()),
             interpretation: outcome.interpretation,
+            unreached_entries: outcome.unreached_entries,
         }
     }
 }

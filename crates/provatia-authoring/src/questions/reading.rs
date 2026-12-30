@@ -187,7 +187,15 @@ impl<'a> Reading<'a> {
             .rposition(|node| !is_beside(node))
             .map_or(0, |last| last + 1);
         let (body, after) = content.split_at(end);
-        if Layout::of(body, RESPONSE) == Layout::None {
+        // A gap may have the name of the response to a typed answer, which is
+        // scored otherwise.
+        let processing = item.first("qti-response-processing");
+        let response = if processing.is_some_and(scoring::is_of_gaps) {
+            ""
+        } else {
+            RESPONSE
+        };
+        if Layout::of(body, response) == Layout::None {
             return Err(unlike_a_question(item));
         }
         let mut reading = Reading {
@@ -200,7 +208,7 @@ impl<'a> Reading<'a> {
         };
         let (body, sounds) = sounds::read(body.to_vec(), catalogs);
         let (instructions, body) = reading.instructions(&body);
-        let read = reading.part(body, RESPONSE);
+        let read = reading.part(body, response);
         let common = reading.common((sounds, videos, help), instructions);
         let mut obstacles = reading.obstacles;
         if let (Some(common), Some((asked, answers)), true) = (common, read, obstacles.is_empty()) {

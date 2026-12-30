@@ -32,8 +32,8 @@ import type {
   PortableCustomInteractionComponent,
 } from "../renderer.js";
 import {
-  assetLocation,
   frameDocument,
+  moduleLocation,
   type Writing,
 } from "./frame-document.js";
 import {
@@ -147,13 +147,14 @@ function interactionMarkup(
  * The frame of the interaction `interaction` from `source`: RequireJS loads
  * each module from its primary location, and from its fallback when that fails
  * or sends nothing for the seconds the item view gives it, and looks up any
- * other module below the root of the interaction's first module. The modules
- * loaded first are the one the interaction's `module` names, and otherwise
- * every module it declares. Each module URL the item view gives ends in `.js`,
- * which the kernel appends to a location of a package that names none, so a
- * path RequireJS is given leaves it out, as RequireJS appends it again. Throws
- * an `InteractionConstructionError` when the item view gives the interaction no
- * module, or a module's URL is not an asset URL of the delivery.
+ * other module by its path in the package of the interaction's first module,
+ * as a file which that module loads. The modules loaded first are the one the
+ * interaction's `module` names, and otherwise every module it declares. Each
+ * module URL the item view gives ends in `.js`, which the kernel appends to a
+ * location of a package that names none, so a path RequireJS is given leaves it
+ * out, as RequireJS appends it again. Throws an `InteractionConstructionError`
+ * when the item view gives the interaction no module, or its first at a URL
+ * that is not the kernel's of a module.
  */
 function frameOf(interaction: Element, source: FrameSource): Frame {
   const { portable, base, writing, ...given } = source;
@@ -176,17 +177,10 @@ function frameOf(interaction: Element, source: FrameSource): Frame {
       `the interaction bound to ${given.configuration.responseIdentifier} is given no module`,
     );
   }
-  const { prefix, root } = assetLocation(first);
-  for (const { url } of locations) {
-    if (assetLocation(url).prefix !== prefix) {
-      throw new InteractionConstructionError(
-        `${url.href} is not an asset of the delivery of ${first.href}`,
-      );
-    }
-  }
+  const { route, root } = moduleLocation(first);
   const main = interaction.getAttribute("module");
   return {
-    document: frameDocument(prefix, base, writing),
+    document: frameDocument(route, base, writing),
     construct: {
       ...given,
       type: "construct",
@@ -246,7 +240,7 @@ function watchTheme(element: Element, changed: () => void): () => void {
  * so that the content's code reaches neither the page around it, its
  * storage, its cookies, nor the candidate session token. The frame's
  * document carries a content security policy that limits what it loads to
- * the delivery's assets, and RequireJS, which loads the interaction's
+ * the kernel's asset route, and RequireJS, which loads the interaction's
  * modules from the asset URLs the item view gives. The component and the
  * frame exchange messages through a port of their own.
  *

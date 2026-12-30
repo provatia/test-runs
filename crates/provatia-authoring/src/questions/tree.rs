@@ -6,10 +6,11 @@ use std::collections::BTreeSet;
 use std::fmt::{self, Write as _};
 use std::iter;
 
-use provatia_qti::{DocumentError, StandardTemplate, parse_boolean, xml};
+use provatia_qti::{DocumentError, StandardTemplate, as_seen, case_folded, parse_boolean, xml};
 use thiserror::Error;
 
 use super::direction::is_right_to_left;
+use super::typed::as_typed;
 use super::{catalogs, spoken};
 
 /// The namespace of the documents.
@@ -280,7 +281,7 @@ fn escape(text: &str, attribute: bool, f: &mut fmt::Formatter<'_>) -> fmt::Resul
 
 /// What keeps an item from being read as a question: something of it that
 /// the question would lose, or something it lacks that every question
-/// states. Each names an element of its document.
+/// states. Each but [`Obstacle::TooMany`] names an element of its document.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum Obstacle {
     /// The document is no item that `provatia-qti` reads.
@@ -309,12 +310,30 @@ pub enum Obstacle {
     /// An element or attribute that the item lacks.
     #[error("{0} is missing, which a question of the assessment platform states")]
     Missing(String),
+    /// More of something than a question states.
+    #[error(
+        "the {things} are more than {most}, the most that a question of the assessment platform states"
+    )]
+    TooMany {
+        /// What the item has too many of, such as options.
+        things: &'static str,
+        /// How many of them a question states at most.
+        most: usize,
+    },
 }
 
 impl From<DocumentError> for Obstacle {
     fn from(error: DocumentError) -> Self {
-        Self::Unreadable(error.to_string())
+        Self::Unreadable(first_diagnostic(&error))
     }
+}
+
+/// What is wrong with a document, by the first diagnostic of `error`, without
+/// its position, which counts the characters of what is written around the
+/// words of an author.
+pub(super) fn first_diagnostic(error: &DocumentError) -> String {
+    let first = error.diagnostics().first();
+    first.map_or_default(|diagnostic| diagnostic.message().to_owned())
 }
 
 /// The attributes that mean the same absent as with the value the XSD gives
@@ -364,11 +383,16 @@ pub(super) fn written(
     read(&document).unwrap_or(document)
 }
 
-/// What was `read` from the document `held`, unless the document `written`
-/// of it lacks something of that one.
-pub(super) fn unless_lost<T>(read: T, held: &Element, written: &str) -> Result<T, Vec<Obstacle>> {
+/// What was `read` from the document `held`, unless something of it is
+/// `exceeded`, or the document `written` of it lacks something of that one.
+pub(super) fn unless_lost<T>(
+    read: T,
+    exceeded: Vec<Obstacle>,
+    held: &Element,
+    written: &str,
+) -> Result<T, Vec<Obstacle>> {
     let written = Element::parse(written).map_err(|error| vec![error.into()])?;
-    let found = obstacles(held, &written);
+    let found = [exceeded, obstacles(held, &written)].concat();
     if found.is_empty() {
         Ok(read)
     } else {
@@ -384,8 +408,8 @@ pub(super) fn unless_lost<T>(read: T, held: &Element, written: &str) -> Result<T
 fn obstacles(held: &Element, written: &Element) -> Vec<Obstacle> {
     let [mut held, mut written] = [held, written].map(Element::clone);
     for item in [&mut held, &mut written] {
-        sort_unordered(item);
         simplify(item);
+        sort_unordered(item);
         direct(item);
     }
     let mut found = Vec::new();
@@ -444,8 +468,9 @@ fn sort_unordered(item: &mut Element) {
 
 /// Leaves out of `element`, at any depth, what says nothing: a paragraph
 /// without attributes around all words of a prompt, an entry of a mapping
-/// that gives what a value without one does, and the bound of a statement or
-/// a column that nothing can reach.
+/// that gives what a value without one does, or another way to type the key
+/// of one before it, and the bound of a statement or a column that nothing
+/// can reach.
 fn simplify(element: &mut Element) {
     match element.name.as_str() {
         "qti-prompt" => {
@@ -459,12 +484,24 @@ fn simplify(element: &mut Element) {
             }
             return;
         }
+        "qti-response-declaration" if element.attribute("base-type") == Some("string") => {
+            let parts = element.content.iter_mut().filter_map(Node::element_mut);
+            let entries = parts.flat_map(|part| &mut part.content);
+            let attributes = entries
+                .filter_map(Node::element_mut)
+                .flat_map(|entry| &mut entry.attributes);
+            for (_, key) in attributes.filter(|(name, _)| name == "map-key") {
+                *key = case_folded(&as_typed(key));
+            }
+        }
         "qti-mapping" => {
             let default = element.attribute("default-value").unwrap_or("0").to_owned();
+            let mut entries = BTreeSet::new();
             element.content.retain(|node| {
                 let entry = node.element();
                 let points = entry.and_then(|entry| entry.attribute("mapped-value"));
                 !points.is_some_and(|points| same_value(points, &default))
+                    && entries.insert(node.to_string())
             });
         }
         "qti-match-interaction" => {
@@ -682,11 +719,6 @@ fn same_text(parent: &Element, held: &Node, written: &Node) -> bool {
         return false;
     };
     let is_number = matches!(parent.attribute("base-type"), Some("float" | "integer"));
-    let words = |text: &str| {
-        text.split_whitespace()
-            .map(ToOwned::to_owned)
-            .collect::<Vec<_>>()
-    };
     let apart = |text: &str| {
         (
             text.starts_with(char::is_whitespace),
@@ -694,7 +726,7 @@ fn same_text(parent: &Element, held: &Node, written: &Node) -> bool {
         )
     };
     let is_alone = parent.content.len() == 1;
-    (words(held) == words(written) && (is_alone || apart(held) == apart(written)))
+    (as_seen(held) == as_seen(written) && (is_alone || apart(held) == apart(written)))
         || (is_number && same_value(held.trim(), written.trim()))
 }
 
