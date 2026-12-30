@@ -102,6 +102,13 @@ export function ReportScreen({
       </Page>
     );
   }
+  if (report.refusal?.problem?.code === "room_not_finished") {
+    return (
+      <Page title={words.heading(room ?? "")} parent={parent}>
+        <p>{words.notFinished}</p>
+      </Page>
+    );
+  }
   if (report.value === undefined) {
     return (
       <UnreadPage

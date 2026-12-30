@@ -205,7 +205,8 @@ export const ENGLISH = {
     },
     materialNamed: (material: string, title: string) => `${material}, ${title}`,
     laterVersion: "This is an earlier version. The latest is",
-    putInNewTest: "Put it in a new test",
+    putInNewTest: (count: number): string =>
+      count === 1 ? "Put it in a new test" : "Put them in a new test",
     useInExamination: "Use it in an examination",
     export: "Export",
     testTimeLimit: "Time limit of the test",

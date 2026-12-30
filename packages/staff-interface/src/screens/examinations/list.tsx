@@ -15,11 +15,11 @@ import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 import { Page } from "../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../navigation/routing.tsx";
-import { shownWindow } from "../../time/shown.ts";
 import {
   FOLLOWED_AFTER_MILLISECONDS,
   needsNobody,
   shownOpening,
+  shownOpenTimes,
   type Stage,
   stageOf,
 } from "./stage.ts";
@@ -42,14 +42,13 @@ function Standing({
   const words = areaStrings.examinations;
   const language = useLanguage();
   const {
-    opens_at: opens,
     closes_at: closes,
     entries_waiting: waiting,
     responses_to_mark: toMark = 0,
     entries_unreleased: unreleased = 0,
     cohort_scores_refused: refused,
   } = examination;
-  const when = shownWindow(opens, closes, language);
+  const when = shownOpenTimes(examination, areaStrings, language);
   switch (stage) {
     case "draft":
       return `${words.isDraft} ${when}`;
