@@ -551,8 +551,8 @@ fn first_words(nodes: &[Node]) -> Option<String> {
     title.chars().any(char::is_alphanumeric).then_some(title)
 }
 
-/// Adds the words of `nodes` to `words`, those of two blocks apart, without
-/// the annotations over them.
+/// Adds the words of `nodes` to `words`, those of two blocks apart, with an
+/// ellipsis for a gap, without the annotations over them.
 fn collect_words(nodes: &[Node], words: &mut String) {
     for node in nodes {
         match node {
@@ -560,6 +560,9 @@ fn collect_words(nodes: &[Node], words: &mut String) {
             Node::Element(element) if matches!(element.name.as_str(), "rt" | "rp") => {}
             Node::Element(element) if element.name == "math" => {
                 words.push_str(&formula_on_one_line(element));
+            }
+            Node::Element(element) if element.name == "span" && element.content.is_empty() => {
+                words.push('\u{2026}');
             }
             Node::Element(element) if matches!(element.name.as_str(), "sup" | "sub") => {
                 let before = words.chars().last();
@@ -640,6 +643,15 @@ mod tests {
         assert_eq!(title(&format!("<p>{unbroken}</p>")), Some("火".repeat(100)));
         assert_eq!(title("<p> … ?</p>"), None);
         assert_eq!(title("<p><img src=\"mars.png\" alt=\"Mars\"/></p>"), None);
+    }
+
+    /// platform/questions#Gap in the title
+    #[test]
+    fn a_gap_stands_in_a_title_as_an_ellipsis() {
+        assert_eq!(
+            title("<p>Water boils at <span id=\"G1\"/> and freezes at <span id=\"G2\"/>.</p>"),
+            Some("Water boils at \u{2026} and freezes at \u{2026}.".to_owned())
+        );
     }
 
     /// platform/questions#Formula in the title
