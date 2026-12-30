@@ -106,7 +106,7 @@ What a button opens over the page SHALL be seen whole wherever the window is as 
 - **THEN** the list ends in the middle of the eighth
 
 ### Requirement: Localisation
-The staff interface SHALL take every interface string from a locale, SHALL provide English and Indonesian locales, and SHALL use the locale the staff member chose, which it keeps with the staff member, and otherwise the first language of the browser for which a locale exists, and otherwise English. Its own words inside a question, a passage, or an answer SHALL state its language, as WCAG 2.2 success criterion 3.1.2 Language of Parts requires.
+The staff interface SHALL take every interface string from a locale, SHALL provide English and Indonesian locales, and SHALL use the locale the staff member chose, which it keeps with the staff member, otherwise the first language of the browser for which a locale exists, otherwise English. It SHALL state a page's language before it draws the page. Its own words inside a question, a passage, or an answer SHALL state its language, as WCAG 2.2 success criterion 3.1.2 Language of Parts requires.
 
 #### Scenario: Staff member's choice
 - **WHEN** a staff member whose browser prefers English chooses Indonesian and signs in a week later on another computer
@@ -115,6 +115,10 @@ The staff interface SHALL take every interface string from a locale, SHALL provi
 #### Scenario: Browser language without a locale
 - **WHEN** a staff member who has made no choice signs in with a browser that prefers Japanese
 - **THEN** every interface string is shown in English
+
+#### Scenario: Page heard in Firefox
+- **WHEN** a staff member opens the staff interface in a Firefox that prefers Indonesian, whose screen reader is told the language that the document stated as each part was drawn
+- **THEN** the screen reader says the page in an Indonesian voice
 
 #### Scenario: Rubric in another language than the interface
 - **WHEN** a marker whose interface is English takes a response to a question in Indonesian with a rubric for scorers

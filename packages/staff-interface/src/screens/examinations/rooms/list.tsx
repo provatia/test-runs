@@ -39,6 +39,7 @@ import { shownWindow } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import type { Reach } from "../reach.ts";
 import { PrintedBefore } from "./printed-before.tsx";
+import { RoomTime } from "./room-time.tsx";
 import {
   assignedToWhole,
   given,
@@ -230,6 +231,12 @@ export function RoomsScreen({
                     , <Highlight>{words.unwatched}</Highlight>
                   </>
                 )}
+                <RoomTime
+                  examination={examination}
+                  name={room.name}
+                  closes={room.closes_at}
+                  isListed
+                />
               </Row>
             )}
           </Rows>
