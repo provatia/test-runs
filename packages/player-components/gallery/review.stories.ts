@@ -62,9 +62,11 @@ const NO_CONTROL =
  * `<provatia-review>` shows what the kernel returns for the review of a
  * completed attempt: the test feedback shown at its end, and each item the
  * review policy lets the candidate review, under its number and read-only, with
- * the candidate's responses and their inline feedback, and, where the kernel
- * returns solutions, the item again with its correct responses, its score, and
- * last its explanation, the feedback blocks the kernel shows.
+ * the candidate's responses and their inline feedback, its score, and last its
+ * explanation, the feedback blocks the kernel shows. Where the kernel returns
+ * solutions, words beneath each choice say which is correct, and an item of
+ * another kind comes again with its correct responses where the candidate's
+ * differ.
  */
 const META: Meta<Arguments> = {
   title: "Shell/Review",
@@ -90,13 +92,28 @@ export default META;
 export const Default: Story = {};
 
 /**
- * An item reviewed with its correct response, its score, and its
- * explanation, a question the candidate did not open, and one the review may
- * not show.
+ * An item answered wrongly, reviewed with its correct response, its score, and
+ * its explanation, a question the candidate did not open, and one the review
+ * may not show.
  */
 export const Review: Story = {
   args: {
-    review: reviewOf([REVIEWED], [2], [3]),
+    review: reviewOf(
+      [
+        {
+          ...REVIEWED,
+          responses: {
+            ["RESPONSE" as ResponseId]: { base: { identifier: "ChoiceA" } },
+          },
+          outcomes: {
+            SCORE: { base: { float: 0 } },
+            MAXSCORE: { base: { float: 1 } },
+          },
+        },
+      ],
+      [2],
+      [3],
+    ),
   },
 };
 
