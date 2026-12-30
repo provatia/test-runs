@@ -335,12 +335,12 @@ Each examination listed SHALL name the test it offers, with the title of its ver
 - **WHEN** an invigilator lists the published examinations, one of the test "Mathematics XI, form B", and one of a test that no list of the tests has shown
 - **THEN** each names its test, and the first alone the title "Mathematics XI, form B"
 
-### Requirement: Absent candidates
-With an examination read alone, the assessment platform SHALL return how many of its entries are `absent` (`specs/platform/admission` "Entry states"), of those that the reader's assignments cover (`specs/platform/assignments`).
+### Requirement: Candidates who did not take an examination
+With an examination read alone, the assessment platform SHALL return how many of its entries are `absent` or `refused` (`specs/platform/admission` "Entry states"), of those that the reader's assignments cover (`specs/platform/assignments`), so that whoever waited for admission until the close is counted.
 
-#### Scenario: Absent from two rooms
-- **WHEN** an examination is closed in which 2 candidates of "Lab 2" and 1 of "Lab 3" never entered their access code, and an administrator reads it, and then an invigilator assigned to "Lab 2"
-- **THEN** the administrator is told of 3 who are absent, and the invigilator of 2
+#### Scenario: Two rooms of a closed examination
+- **WHEN** an examination is closed in which a candidate of "Lab 2" waited until the close, and another of "Lab 2" and one of "Lab 3" never entered their access code, and an administrator reads it, and then an invigilator assigned to "Lab 2"
+- **THEN** the administrator is told of 3 who did not take it, and the invigilator of 2
 
 ### Requirement: Access codes in use
 With each examination it lists, and with one read alone, the assessment platform SHALL return whether an access code of it was accepted for an entry that is not withdrawn, before which its codes are still to be handed out.

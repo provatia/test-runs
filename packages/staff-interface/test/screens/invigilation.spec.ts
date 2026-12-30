@@ -110,9 +110,9 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
         needing.filter({ hasText: second?.reference ?? "" }),
       ).toContainText(words.served.refused);
       await answer(third, words.admit);
-      // Nobody needs anyone now, and the heading says so.
+      // Nobody needs anyone now, and the heading says who is not here yet.
       await expect(heading).toBeFocused();
-      await expect(heading).toHaveText(words.allIsWell);
+      await expect(heading).toHaveText(words.stillToCome(7));
       await expect(rowOf(first)).toContainText(words.standings.notStarted);
       await check();
       // Their candidates press Start.
@@ -129,7 +129,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       // What was done is taken back where it was said, while it is said.
       await press(strings.undo);
       await expectSaid(words.resumedCount(2));
-      await expect(heading).toHaveText(words.allIsWell);
+      await expect(heading).toHaveText(words.stillToCome(7));
 
       // The screen takes it back too, for as long as they are paused.
       await press(words.wholeRoom);
@@ -140,7 +140,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await check();
       await press(words.resumeWhole);
       await expectSaid(words.wholeResumed);
-      await expect(heading).toHaveText(words.allIsWell);
+      await expect(heading).toHaveText(words.stillToCome(7));
 
       await press(words.wholeRoom);
       await hands.type(words.otherMinutes, "5");
@@ -326,7 +326,7 @@ test("a candidate who enters their access code is at the top of the invigilator'
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto(`/examinations/${id}/invigilation`);
   const heading = page.getByRole("heading", { level: 1 });
-  await expect(heading).toHaveText(words.allIsWell);
+  await expect(heading).toHaveText(words.stillToCome(2));
 
   await enter(baseURL ?? "", code?.access_code ?? "");
 
@@ -358,7 +358,7 @@ test("a candidate who enters their access code is at the top of the invigilator'
     }
     await expect(row).toContainText(words.served.admitted, { timeout: 500 });
   }).toPass();
-  await expect(heading).toHaveText(words.allIsWell);
+  await expect(heading).toHaveText(words.stillToCome(1));
   const { data } = await asStaff<{ readonly data: readonly ObservedEntry[] }>(
     "GET",
     `/v1/examinations/${id}/observation`,
@@ -375,7 +375,7 @@ test("an examination that another closes while its room is open is over in the r
   const path = `/v1/examinations/${id}`;
   await page.goto(`/examinations/${id}/invigilation`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    words.allIsWell,
+    words.stillToCome(1),
   );
   // Closed just after the room has read the examination, which is the
   // longest it then goes without reading it.

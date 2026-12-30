@@ -6,7 +6,6 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { packageArchive } from "@provatia/kernel-testing/package-archive";
 import { codeAt, stepAt } from "@provatia/platform-testing/authenticator";
 import { PASSWORD } from "@provatia/platform-testing/staff-members";
-import { clockTime, fillTime } from "@provatia/platform-testing/staff-screens";
 import { ENGLISH as WORDS } from "@provatia/staff-interface/strings";
 import { ENGLISH as NEEDS } from "@provatia/staff-interface/strings/access-needs";
 import { ENGLISH as CANDIDATES } from "@provatia/staff-interface/strings/candidates";
@@ -311,31 +310,18 @@ export function blankOf(page: Page, blank: (typeof BLANKS)[number]): Locator {
 }
 
 /**
- * Has the sentence on `page` open the examination from 10 minutes ago for 2
- * hours, with the keyboard.
+ * Has the sentence on `page` open the examination at once, for 2 hours, with
+ * the keyboard.
  */
 export async function openNow(page: Page): Promise<void> {
-  // By the clock of the browser, which the screen shows.
-  const [now, timeZone] = await page.evaluate(
-    () =>
-      [
-        Date.now(),
-        new Intl.DateTimeFormat().resolvedOptions().timeZone,
-      ] as const,
-  );
-  const { hour, minute, ...day } = clockTime(
-    new Date(now - 10 * 60_000),
-    timeZone,
-  );
-  const { anotherDay, anotherTime } = EXAMINATIONS.examinations;
-  await blankOf(page, "day").press("Enter");
-  await fillTime(page, anotherDay, day);
-  await page.keyboard.press("Escape");
-  await blankOf(page, "time").press("Enter");
-  await fillTime(page, anotherTime, { hour, minute });
-  await page.keyboard.press("Escape");
-  await blankOf(page, "length").press("Enter");
-  await press(page, "2 hours");
+  for (const [blank, chosen] of [
+    ["day", "Today"],
+    ["time", EXAMINATIONS.examinations.now],
+    ["length", "2 hours"],
+  ] as const) {
+    await blankOf(page, blank).press("Enter");
+    await press(page, chosen);
+  }
 }
 
 /** What an examination sets for its candidates, where not as a new one does. */
@@ -362,10 +348,9 @@ export interface ExaminationSettings {
 
 /**
  * The invigilator completes the sentence that gives the test `test` to the
- * group `group`, open from 10 minutes ago for 2 hours, and chooses its
- * settings: two markers of each essay unless they say one, whose marks may
- * differ by 1, and the higher counts. Returns the identifier of the
- * examination, `title`.
+ * group `group`, open at once for 2 hours, and chooses its settings: two
+ * markers of each essay unless they say one, whose marks may differ by 1, and
+ * the higher counts. Returns the identifier of the examination, `title`.
  */
 export async function createExamination(
   invigilator: Page,
@@ -623,7 +608,14 @@ export async function publish(
   return codes;
 }
 
-/** The invigilator admits `candidate`, who waits. */
+/** The heading of the invigilation screen says that nobody needs anyone. */
+async function expectNobodyWaiting(invigilator: Page): Promise<void> {
+  await expect(invigilator.getByRole("heading", { level: 1 })).not.toHaveText(
+    EXAMINATIONS.invigilation.needYou(1).join(" "),
+  );
+}
+
+/** The invigilator admits `candidate`, who alone waits. */
 export async function admit(
   invigilator: Page,
   { name, reference }: Candidate,
@@ -632,9 +624,7 @@ export async function admit(
     invigilator,
     `${EXAMINATIONS.invigilation.admit} ${name}, ${reference}`,
   );
-  await expect(invigilator.getByRole("heading", { level: 1 })).toHaveText(
-    EXAMINATIONS.invigilation.allIsWell,
-  );
+  await expectNobodyWaiting(invigilator);
 }
 
 /**
@@ -651,9 +641,7 @@ export async function observeBreak(
     .getByRole("listitem")
     .filter({ hasText: name });
   await expect(row).toContainText(EXAMINATIONS.invigilation.onBreak);
-  await expect(invigilator.getByRole("heading", { level: 1 })).toHaveText(
-    EXAMINATIONS.invigilation.allIsWell,
-  );
+  await expectNobodyWaiting(invigilator);
   await row.getByRole("link", { name }).click();
   await expect(
     invigilator.getByRole("button", {

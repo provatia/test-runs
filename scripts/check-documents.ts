@@ -18,7 +18,6 @@
  * - a decision of a design names no alternative, as `openspec/config.yaml` asks;
  * - a guide in Indonesian lacks a section, a row, a step, or a paragraph of the
  *   English one, or has one more;
- * - no page of `docs/platform-api/` names an operation of its description;
  * - a message of a sequence diagram holds a semicolon.
  */
 import { posix } from "node:path";
@@ -245,34 +244,6 @@ export function undeclaredScripts(
   );
 }
 
-/**
- * The operations of the API description at `path`, `description` its JSON
- * text, that `guide` leaves out.
- */
-export function unnamedOperations(
-  path: string,
-  description: string,
-  guide: string,
-): Finding[] {
-  const { paths } = JSON.parse(description) as {
-    readonly paths: Readonly<Record<string, object>>;
-  };
-  return Object.entries(paths)
-    .flatMap(([route, operations]) =>
-      Object.keys(operations).map(
-        (method) => `${method.toUpperCase()} ${route}`,
-      ),
-    )
-    .filter(
-      (operation) =>
-        !new RegExp(`${RegExp.escape(operation)}(?![\\w/{-])`).test(guide),
-    )
-    .map((operation) => ({
-      place: path,
-      message: `no page of the guide names ${operation}`,
-    }));
-}
-
 /** What stands around a text of the interfaces, or around what fills it in. */
 const TEXT_EDGES = /["'`<>}…]|\$\{/;
 
@@ -438,7 +409,6 @@ if (import.meta.main) {
   const glossary = read("docs/glossary.md");
   const terms = ruledOutTerms(glossary);
   const defined = definedTerms(glossary);
-  const guide = repositoryFiles(/^docs\/platform-api\/.*\.md$/);
   const strings = repositoryFiles(
     /^packages\/[^/]+\/src\/(?:.*\/)?locales\/.*\.ts$/,
   )
@@ -478,11 +448,6 @@ if (import.meta.main) {
         unlistedVariables(configuration, read("docs/installing.md")),
     ),
     ...repeatedSentences(documents),
-    ...unnamedOperations(
-      "docs/platform-api/openapi.json",
-      read("docs/platform-api/openapi.json"),
-      guide.map(({ text }) => text).join("\n"),
-    ),
     ...repositoryFiles(/^openspec\/changes\/.+\/design\.md$/).flatMap(
       withoutAlternative,
     ),

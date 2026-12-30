@@ -114,13 +114,12 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
     pub(crate) enum ResultsReleased(
         "a value of when results are released",
-        "When an examination's results are released: by a release of staff, or by the assessment \
-         platform as each attempt is completed."
+        "When an examination's results are released."
     ) {
         /// By a release of staff, once the examination is closed.
         #[default]
         ByStaff = "by_staff",
-        /// As each attempt is completed.
+        /// By the assessment platform, as each attempt is completed.
         AtCompletion = "at_completion",
     }
 }
@@ -132,8 +131,7 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
     pub(crate) enum SolutionsShown(
         "a value of when solutions are shown",
-        "When the candidates of an examination who read the solutions read them: every candidate from the \
-         close, or each as their result is released."
+        "When the candidates of an examination who read the solutions read them."
     ) {
         /// Every candidate from the close.
         #[default]
@@ -161,8 +159,7 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
     pub(crate) enum DeviceCheck(
         "a device check",
-        "What the candidates of an examination check before Start: nothing, that they hear a sample \
-         sound, or that they hear it and hear a recording of their voice played back."
+        "What the candidates of an examination check before Start."
     ) {
         /// Nothing.
         #[default]

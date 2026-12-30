@@ -1,7 +1,8 @@
 /**
- * The candidates who were absent from a closed examination, entered in
- * another, as in a make-up examination, which gives them new access codes.
- * They stay absent from the first, whose entries are left as they are.
+ * The candidates who did not take a closed examination, whether they never
+ * came or were not admitted, entered in another, as in a make-up examination,
+ * which gives them new access codes. The entries of the first are left as
+ * they are.
  */
 import type {
   AddedEntries,
@@ -55,7 +56,9 @@ export function AbsentCandidates({
   const language = useLanguage();
   const path = `/v1/examinations/${id}`;
   const first = useLoaded<ExaminationInFull>(path);
-  const absent = useEvery<Entry>(`${path}/entries?state=absent`);
+  const neverCame = useEvery<Entry>(`${path}/entries?state=absent`);
+  const notAdmitted = useEvery<Entry>(`${path}/entries?state=refused`);
+  const absent = [...neverCame.entries, ...notAdmitted.entries];
   const { others, isRead, refusal } = useOthers(id, first.value?.test);
   const entering = useOperation({ isOfRows: true });
   const { told, mayGo } = useLeftOut(id, entering);
@@ -68,23 +71,25 @@ export function AbsentCandidates({
     to: `/examinations/${id}`,
     title: first.value?.title ?? strings.areas.examinations,
   };
+  const unread = neverCame.refusal ?? notAdmitted.refusal;
   if (
     first.value === undefined ||
-    !absent.isRead ||
-    absent.refusal !== undefined
+    !neverCame.isRead ||
+    !notAdmitted.isRead ||
+    unread !== undefined
   ) {
     return (
       <UnreadPage
         title={words.title}
         parent={parent}
-        refusal={first.refusal ?? absent.refusal}
+        refusal={first.refusal ?? unread}
       />
     );
   }
   if (entered !== undefined) {
     const { examination, room, added, alreadyThere } = entered;
     const [one] = added;
-    const named = absent.entries.find(
+    const named = absent.find(
       (entry) => entry.candidate_record === one?.candidate_record,
     );
     return (
@@ -98,14 +103,14 @@ export function AbsentCandidates({
         lead={
           <Appointment examination={examination} room={room}>
             {". "}
-            {words.stayAbsent(first.value.title)}
+            {words.stays(first.value.title)}
           </Appointment>
         }
       >
         <NewCodes
           examination={examination}
           added={added}
-          known={absent.entries}
+          known={absent}
           alreadyThere={alreadyThere}
           me={me}
         />
@@ -113,8 +118,7 @@ export function AbsentCandidates({
     );
   }
 
-  const chosen =
-    ticked ?? absent.entries.map((entry) => entry.candidate_record);
+  const chosen = ticked ?? absent.map((entry) => entry.candidate_record);
   /** Enters those chosen in the examination `to`, once its room is known. */
   const enter = async (to: string, inRoom?: string) => {
     const read = await entering.send<ExaminationInFull>(
@@ -217,10 +221,10 @@ export function AbsentCandidates({
       </Page>
     );
   }
-  if (first.value.state !== "closed" || absent.entries.length === 0) {
+  if (first.value.state !== "closed" || absent.length === 0) {
     return (
       <Page title={words.title} parent={parent}>
-        <p>{words.nobody}</p>
+        <p>{first.value.state === "closed" ? words.nobody : words.notClosed}</p>
       </Page>
     );
   }
@@ -229,11 +233,16 @@ export function AbsentCandidates({
     <Page title={words.title} parent={parent}>
       <ChosenCandidates
         label={words.who}
-        summary={words.chosenOf(chosen.length, absent.entries.length)}
-        options={absent.entries.map((entry) => ({
+        summary={words.chosenOf(chosen.length, absent.length)}
+        options={absent.map((entry) => ({
           value: entry.candidate_record,
           label: nameOf(entry),
-          description: entry.reference,
+          description: [
+            entry.reference ?? [],
+            entry.state === "refused" ? words.notAdmitted : [],
+          ]
+            .flat()
+            .join(". "),
         }))}
         chosen={chosen}
         onChoose={setTicked}

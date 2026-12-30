@@ -18,11 +18,11 @@ provatia_api::named_values! {
         CandidatesWrite = "candidates:write",
         /// Reading and listing examinations and their entries.
         ExaminationsRead = "examinations:read",
-        /// Creating, changing, publishing, and closing examinations, and what
-        /// else the access spec lists for it.
+        /// Creating, changing, publishing, and closing examinations, deleting
+        /// draft ones, and listing tests.
         ExaminationsWrite = "examinations:write",
-        /// Entering candidates in an examination, and what else the access
-        /// spec lists for it.
+        /// Creating, changing, moving, withdrawing, and deleting entries, and
+        /// disclosing and replacing access codes.
         EntriesWrite = "entries:write",
         /// Admitting and refusing waiting entries, and seeing their photos.
         AdmissionWrite = "admission:write",
@@ -41,7 +41,10 @@ provatia_api::named_values! {
         MarksWrite = "marks:write",
         /// Reading and exporting results.
         ResultsRead = "results:read",
-        /// Releasing results, and what else the access spec lists for it.
+        /// Releasing results, turning score boards on or off, setting
+        /// `candidates_may_cancel` or `score_reports` to true, or, beyond a
+        /// practice examination, `results_released` or `solutions_shown` to
+        /// `at_completion`.
         ResultsRelease = "results:release",
         /// Correcting a score, giving an outcome, rescoring, and computing
         /// cohort scores again.

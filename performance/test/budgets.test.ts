@@ -8,6 +8,7 @@ import {
   MAX_ADMISSION_SECONDS,
   MAX_END_SECONDS,
   MAX_START_SECONDS,
+  STARTS_SECONDS,
 } from "../k6/budgets.ts";
 
 /** The spec of the performance of `part`. */
@@ -36,6 +37,11 @@ test.each([
   ["the access codes a second", /codes at (\d+) a second/, ENTRY.rate],
   ["an access code", /codes at .* at most (\d+) ms/, ENTRY.latencyMilliseconds],
   ["the start pages", /start page within (\d+) seconds/, MAX_ADMISSION_SECONDS],
+  [
+    "the starts",
+    /starts that follow, spread over (\d+) seconds/,
+    STARTS_SECONDS,
+  ],
   ["a start", /each be answered within (\d+) seconds/, MAX_START_SECONDS],
   ["the end of a room", /completed, within (\d+) seconds/, MAX_END_SECONDS],
   ["the end pages", /is over, within (\d+) seconds/, MAX_END_SECONDS],

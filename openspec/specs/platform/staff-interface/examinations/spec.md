@@ -26,15 +26,22 @@ The examinations SHALL be listed by when they need someone: those that are open 
 - **THEN** the essay says that 4 await another marker, and no button offers one to mark
 
 ### Requirement: Open examinations that need nobody
-Under "Now", the list of examinations SHALL show those open whose candidates enter without an invigilator, and of whom none waits, after those that need someone. In the list and on its own screen, each SHALL lead to its access codes until one of them was accepted, for a staff member who may share them, and to its results otherwise.
+Under "Now", the list of examinations SHALL show those open whose candidates enter without an invigilator, and of whom none waits, after those that need someone. In the list and on its own screen, each SHALL lead to its results.
 
 #### Scenario: Practice test open for months in the list
 - **WHEN** a staff member opens the list while a practice test that admits automatically, and that candidates have entered, and an examination in a room are open, and nobody waits in either
 - **THEN** the examination in a room stands first and leads to its invigilation, and the practice test stands after it and leads to its results
 
+### Requirement: Codes that nobody has entered
+In the list of examinations and on its own screen, an open examination SHALL lead a staff member who may share its access codes to these before anything else, until one of them was accepted.
+
 #### Scenario: Practice test published while it is open
 - **WHEN** a coordinator publishes a practice test that is open already for 30 candidates, whom their codes let in, and one of them enters a week later
 - **THEN** its one filled button leads to its access codes, beside the words that 30 can enter and nobody has, and from then on to its results
+
+#### Scenario: Examination published for now
+- **WHEN** an administrator publishes an examination of 300 candidates that opens at once, whom an invigilator admits, and the first enters 5 minutes later
+- **THEN** its one filled button leads to its access codes, beside the words that 300 can enter and nobody has, and from then on to its invigilation
 
 ### Requirement: Only what an examination has
 The page of an examination SHALL lead to its marking while a response awaits a mark, and to its cohort scores where it states one, and SHALL name neither otherwise.
@@ -43,19 +50,23 @@ The page of an examination SHALL lead to its marking while a response awaits a m
 - **WHEN** an administrator opens a published examination whose questions are all scored by the platform and which states no cohort score, and later one with 4 responses to mark that states one
 - **THEN** the page of the first names neither, and that of the second leads to its marking, with the number 4, and to its cohort scores
 
-### Requirement: Absent after the close
-Once an examination is closed, its page SHALL call those of its candidates who never entered their access code absent, SHALL say how many they are, and SHALL name them, the first ten where they are more, to a staff member whose roles let them read candidates.
+### Requirement: Who did not take it after the close
+Once an examination is closed, its page SHALL say how many of its candidates did not take it, as its report does: who never entered their access code, who was not admitted, and who had not begun. It SHALL name them, the first ten where they are more, to a staff member whose roles let them read candidates.
 
-#### Scenario: Three who never came
-- **WHEN** a coordinator opens the page of a closed examination that Dimas Saputra, Eka Putra, and Mega Utami never entered, and later that of one that 22 candidates never entered
-- **THEN** the first says that 3 were absent and names them, and the second says 22, names 10, and says that there are 12 others
+#### Scenario: Three who did not take it
+- **WHEN** a coordinator opens the page of a closed examination that Eka Putra and Mega Utami never entered and for which Rina Wati waited until the close, and later that of one that 22 candidates never entered
+- **THEN** the first says that 3 did not take it and names them, and the second says 22, names 10, and says that there are 12 others
 
 ### Requirement: Make-up examination for the absent
-From the page of a closed examination, the staff interface SHALL let whoever may enter candidates enter the absent, all of them or those chosen, in another examination in one step, and SHALL leave them absent from the first. It SHALL offer to create that examination too, like the first but for its time, and SHALL then return to the absent.
+From the page of a closed examination, the staff interface SHALL let whoever may enter candidates enter those who did not take it, all of them or those chosen, in another examination in one step, and SHALL leave the first as it is. It SHALL say of each who entered the access code and was not admitted that they did. It SHALL offer to create that examination too, like the first but for its time, and SHALL then return to them.
 
 #### Scenario: Make-up examination for three
 - **WHEN** a coordinator leaves out Dimas of the three who were absent, and enters the others in the make-up examination, whose one room is "Lab 2"
 - **THEN** Eka and Mega each have an entry in "Lab 2" of the make-up examination, and all three stay absent from the first
+
+#### Scenario: One who waited when it closed
+- **WHEN** the network fails while Rina waits for admission, the examination closes, and a coordinator opens the make-up of its absent, Dimas, Eka, and Mega
+- **THEN** Rina is chosen with them, the page says that she entered the code and was not admitted, and one press enters all 4
 
 #### Scenario: Make-up examination created for the absent
 - **WHEN** a coordinator chooses to create a make-up examination while entering the absent, and creates it with the time of the next Wednesday
@@ -103,10 +114,14 @@ The screen that creates an examination SHALL ask in one sentence for the test, w
 - **THEN** both choices are offered while the code alone lets candidates in, and are then given back as usual, by staff and at the close, with who may change them
 
 ### Requirement: Hours of a new examination
-The screen that creates an examination SHALL say, before it is created, until when candidates can start, or, where that time has passed, that nobody could.
+The screen that creates an examination SHALL say, before it is created, until when candidates can start, or, where that time has passed, that nobody could. For today it SHALL offer the present time and the usual hours still to come, and SHALL take the present time as today is chosen and the time that was chosen has passed.
+
+#### Scenario: Examination at once
+- **WHEN** at 14:05 a coordinator chooses today for an examination that would open at 08:00 for 3 hours
+- **THEN** it opens at 14:05, the screen says that candidates can start until 17:05, and offers now, 15:00, and 16:00 as other times
 
 #### Scenario: Examination of this morning
-- **WHEN** at 14:00 a coordinator chooses today, 08:00, for 3 hours
+- **WHEN** at 14:05 a coordinator enters 08:00 for an examination of today that is open for 3 hours
 - **THEN** the screen says that the time has passed and that nobody could start, and says until when they can once tomorrow is chosen
 
 ### Requirement: Groups of a new examination
@@ -273,16 +288,24 @@ Beside the limit of breaks, the form of an examination SHALL say, while none is 
 - **WHEN** staff enter a limit of 10 minutes
 - **THEN** the text says instead that the test goes on by itself after 10 minutes of breaks in all
 
-### Requirement: Scores of a rank by their labels
-The settings of an examination SHALL name each score a rank compares, and the outcome its cut asks for, by the label the test gives it, or, where it has none, by the title of the test part or section whose identifier it has; with its identifier where two have the same name, and by its identifier alone where it has neither, but a boolean `PASS` as whether the candidate passed.
+### Requirement: Scores of a rank by their names
+The settings of an examination SHALL offer each score of its test that a rank can compare once, and SHALL call it, and the outcome its cut asks for, by the label the test gives it, or else by the title of the test part or section it is the score of; `SCORE` is then the total, and a boolean `PASS` whether the candidate passed. Where two have the same name, each SHALL say which sections it is the score of, or, where it is of none, its identifier.
 
 #### Scenario: Outcomes of a rank by their labels
 - **WHEN** a test declares `TOTAL` labelled "Total score", `MATH_1` and `MATH_2` both labelled "Mathematics", and `SCORE` and the boolean `PASS` without a label
-- **THEN** the settings offer "Total score", "Mathematics (MATH_1)", "Mathematics (MATH_2)", "SCORE", and "Passed"
+- **THEN** the settings offer "Total score", "Mathematics (MATH_1)", "Mathematics (MATH_2)", "Total", and "Passed"
 
 #### Scenario: Scores that candidates do not read
 - **WHEN** an author assembles a test of the sections "Reading" and "Listening" without scores for candidates, and it is offered
-- **THEN** the settings offer "Reading" and "Listening" to rank by, and no identifier such as `S1`
+- **THEN** the settings offer "Total", "Reading", and "Listening" to rank by, and no identifier such as `S1`
+
+#### Scenario: Sections of one title
+- **WHEN** a test has two test parts of two sections each, the first of which is titled "Grammar" in both
+- **THEN** the settings offer "Grammar (section 1)" and "Grammar (section 3)" to rank by
+
+#### Scenario: Scores that are one
+- **WHEN** a teacher makes the test "Ulangan Matematika 7" of 20 pasted questions, whose one test part and one section have that title too, and offers it
+- **THEN** the settings offer the total to rank by, and no other score
 
 ### Requirement: Rank that is full
 Where the rank of an examination compares as many scores as it may, or every score of the test, its settings SHALL say so beside the button that adds one, and a screen reader SHALL say it as the last is added. The button SHALL keep the focus and SHALL add nothing more.
@@ -618,11 +641,15 @@ The screen of an entry neither waiting nor withdrawn, of a published examination
 - **THEN** the move opens without the confirmation of an ending, and once confirmed the candidate has an entry in the make-up examination and their attempt is completed, not terminated
 
 ### Requirement: Move of a candidate who has begun or ended the test since
-The screen that moves a candidate SHALL say whether they have the test open, have ended it, or have not begun it, and what becomes of their attempt. Where they have begun or ended it since the screen was read, a press SHALL move nobody: the screen SHALL say so, and where they stand now, and SHALL move them at the next press.
+The screen that moves a candidate SHALL say whether they have the test open, have ended it, or have not begun it, and what becomes of their attempt. Of an open test it SHALL say that nobody can go on with it, and of the others how the move is taken back. Where they have begun or ended it since the screen was read, a press SHALL move nobody: the screen SHALL say so, and where they stand now, and SHALL move them at the next press.
 
 #### Scenario: One who ended the test before the press
 - **WHEN** an invigilator opens the move of a candidate who is writing, the candidate ends the test, and the invigilator presses the button
 - **THEN** the candidate is not moved, the screen says that they have ended the test and that its result leaves the examination with them, and keeps the reason, and the next press moves them
+
+#### Scenario: One whose test is open
+- **WHEN** an invigilator opens the move of a candidate who is writing, and the move of one who has not begun
+- **THEN** the first screen says that the candidate cannot go on with the test, here or in the other examination, and only the second how the move is taken back
 
 ### Requirement: Several candidates moved at once
 From the invigilation of a room, or of every room, a staff member whose roles give `entries:write` SHALL be able to move those whose attempt is open to another examination at once, as when the ministry held the TKA of 27 October 2026 again after a fault (circular 22/2026). The page SHALL tick those paused, say where each stands and what time is left, say that each attempt ends with its saved answers and is not taken up again, and name on its button how many go where, and when.

@@ -44,10 +44,7 @@ const UNCONFIRMED: &str = "outcome.supply_unconfirmed";
 provatia_api::named_values! {
     /// The type of the numbers an outcome takes.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum NumberType(
-        "a type of number",
-        "The type of the numbers an outcome takes: any number, or whole ones."
-    ) {
+    pub(crate) enum NumberType("a type of number", "The type of the numbers an outcome takes.") {
         /// Any number.
         Float = "float",
         /// A whole number.

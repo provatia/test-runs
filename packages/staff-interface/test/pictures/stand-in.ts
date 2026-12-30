@@ -263,7 +263,7 @@ export const OPEN: ExaminationInFull = {
   marking: { markers: 1 },
   replacements: [],
   entries: 5,
-  entries_absent: 0,
+  entries_not_taken: 0,
   codes_used: true,
   entries_waiting: 2,
   rooms: [
@@ -312,7 +312,7 @@ export const CLOSED: ExaminationInFull = {
   opens_at: "2027-01-08T02:00:00Z",
   closes_at: "2027-01-08T04:00:00Z",
   deletes_at: "2028-01-08T04:00:00Z",
-  entries_absent: 1,
+  entries_not_taken: 1,
   entries_waiting: 0,
   responses_to_mark: 0,
   entries_unreleased: 4,
@@ -571,11 +571,14 @@ const DESCRIPTION: ContentDescription = {
       navigation_mode: "nonlinear",
       submission_mode: "individual",
       time_limits: {},
+      questions: 2 * sections.length,
+      questions_given: 2 * sections.length,
       sections: sections.map((section) => ({
         identifier: section.identifier,
         title: section.title ?? "",
         depth: 0,
-        item_references: 2,
+        questions: 2,
+        questions_given: 2,
         time_limits: {},
       })),
     })),
@@ -775,19 +778,25 @@ const ENTRIES: readonly Entry[] = RECORDS.map(
   }),
 );
 
-/** The entries in the state the address asks for. */
-function entriesAt(address: URL): object {
-  const asked = address.searchParams.get("state");
-  return page<Entry>(ENTRIES.filter(({ state }) => (asked ?? state) === state));
+/** What lists those of `entries` in the state the address asks for. */
+export function listing(entries: readonly Entry[]): (address: URL) => object {
+  return (address) => {
+    const asked = address.searchParams.get("state");
+    return page<Entry>(
+      entries.filter(({ state }) => (asked ?? state) === state),
+    );
+  };
 }
 
-/** Three of them whose candidates never came. */
-export const ABSENT: readonly Entry[] = ENTRIES.slice(0, 3).map((entry) => ({
-  ...entry,
-  state: "absent",
-  attempt_count: 0,
-  attempt_open: false,
-}));
+/** Three of them who did not take it, the last of whom waited in vain. */
+export const ABSENT: readonly Entry[] = ENTRIES.slice(0, 3).map(
+  (entry, index) => ({
+    ...entry,
+    state: index === 2 ? "refused" : "absent",
+    attempt_count: 0,
+    attempt_open: false,
+  }),
+);
 
 /** The identifier of the entry `index` of those added to an examination. */
 const addedId = (index: number) => identifier("ent", index + 10);
@@ -890,6 +899,7 @@ const COUNTS: ObservationCounts = {
   not_started: 1,
   completed: 1,
   absent: 0,
+  still_to_come: 0,
   refused: 0,
   withdrawn: 0,
   examination_suspended: false,
@@ -1326,7 +1336,7 @@ export const CORRECTED: readonly CorrectedContent[] = [
 function ofExamination(id: string): Answers {
   const at = `GET /v1/examinations/${id}`;
   return {
-    [`${at}/entries`]: entriesAt,
+    [`${at}/entries`]: listing(ENTRIES),
     [`${at}/access-codes`]: page(CODES),
     [`${at}/observation`]: observed,
     [`${at}/observation/counts`]: COUNTS,

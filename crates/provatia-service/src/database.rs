@@ -80,23 +80,30 @@ const DEADLOCK_DETECTED: &str = "40P01";
 /// passes over, and closes the connection; one that takes no connections yet
 /// is asked again by the pool until its acquire timeout.
 const ADMIN_SHUTDOWN: &str = "57P01";
+/// The class of SQLSTATE for insufficient resources, such as `disk_full`,
+/// which a statement fails with that needs more room on the server's disk, or
+/// more memory, than is left, while the server answers others.
+const INSUFFICIENT_RESOURCES: &str = "53";
 
-/// Whether `error` says that the database was out of reach or too busy: no
-/// connection of the pool freed within its acquire timeout, a connection
-/// failed or the server ended it, a statement waited for a lock, or ran, past
-/// the timeout [`connect_options`] sets for it, its wait for a lock would not
-/// have ended, the lock's holder waiting for it in turn, or the operation did
-/// not complete [`within`] its limit. A request it failed may succeed when
-/// repeated, unlike one any other database error failed. A commit it failed
-/// may have taken effect.
+/// Whether `error` says that the database was out of reach, too busy, or out
+/// of room: no connection of the pool freed within its acquire timeout, a
+/// connection failed or the server ended it, a statement waited for a lock, or
+/// ran, past the timeout [`connect_options`] sets for it, its wait for a lock
+/// would not have ended, the lock's holder waiting for it in turn, the server
+/// lacked disk or memory for it, or the operation did not complete [`within`]
+/// its limit. A request it failed may succeed when repeated, unlike one any
+/// other database error failed. A commit it failed may have taken effect.
 #[must_use]
 pub fn is_database_unavailable(error: &sqlx::Error) -> bool {
     match error {
         sqlx::Error::PoolTimedOut | sqlx::Error::Io(_) => true,
-        sqlx::Error::Database(database) => matches!(
-            database.code().as_deref(),
-            Some(LOCK_NOT_AVAILABLE | QUERY_CANCELED | DEADLOCK_DETECTED | ADMIN_SHUTDOWN)
-        ),
+        sqlx::Error::Database(database) => database.code().is_some_and(|code| {
+            code.starts_with(INSUFFICIENT_RESOURCES)
+                || matches!(
+                    &*code,
+                    LOCK_NOT_AVAILABLE | QUERY_CANCELED | DEADLOCK_DETECTED | ADMIN_SHUTDOWN
+                )
+        }),
         _ => false,
     }
 }
@@ -302,6 +309,24 @@ mod tests {
             Some(ADMIN_SHUTDOWN.into())
         );
         assert!(is_database_unavailable(&error));
+    }
+
+    /// services/operations#Full disk of the database server
+    #[tokio::test]
+    async fn a_statement_the_server_lacks_disk_or_memory_for_says_the_database_was_unavailable() {
+        let pool = pool_options().connect_lazy_with(connect_options(&server_url()).expect("a URL"));
+
+        for lacking in [
+            "DO $$ BEGIN RAISE disk_full; END $$",
+            "DO $$ BEGIN RAISE out_of_memory; END $$",
+        ] {
+            let error = sqlx::raw_sql(lacking)
+                .execute(&pool)
+                .await
+                .expect_err("the block raises it");
+
+            assert!(is_database_unavailable(&error), "{lacking}: {error}");
+        }
     }
 
     #[tokio::test]

@@ -58,6 +58,9 @@ const HELD_BY_ONE: readonly (readonly [string, string | RegExp])[] = [
   ["/match-interaction.ts", "3lh"],
   // The form of a mark is at most as high, beside an essay that is higher.
   ["/examinations/examinations.css", "100vh"],
+  // A popover is at most as high and as wide, within what the bars of a phone's
+  // browser leave.
+  ["/staff-interface/src/components/popover.css", /\b100dv[hw]\b/g],
   // What stays in place as a page scrolls is as high as the rows that its words
   // need, which `in-place.ts` measures.
   [

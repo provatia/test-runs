@@ -33,6 +33,6 @@ test.each([
   const text = `image: a:1@sha256:${"0".repeat(64)}`;
   const settings =
     "ecosystem: docker\n    directories: [/, /c]\n" +
-    "ecosystem: docker-compose\n    directories: [/a, /b]";
+    "ecosystem: docker-compose\n    directories:\n      [\n        /a,\n        /b,\n      ]";
   expect(unreadFiles([{ path, text }], settings)).toHaveLength(count);
 });

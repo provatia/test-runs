@@ -65,6 +65,7 @@ pub mod __private {
     pub use sqlx;
     pub use utoipa;
 
+    pub use crate::named::with_meanings;
     #[cfg(feature = "sqlx")]
     pub use crate::stored::decode_text;
 }
