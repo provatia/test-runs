@@ -1,5 +1,5 @@
 import { findThroughShadowRoots } from "@provatia/browser-testing/shadow-roots";
-import type { ReviewedItem } from "@provatia/kernel-client";
+import type { QtiValue, ReviewedItem } from "@provatia/kernel-client";
 // The host loads the stylesheet of the tokens, which sizes the components.
 import "@provatia/tokens/tokens.css";
 import { expect, test } from "vitest";
@@ -59,27 +59,38 @@ async function placeReview(
   return element;
 }
 
-/** The identifier of the choice `item` shows checked, if any. */
-function checkedChoice(item: ProvatiaItem | undefined): string | undefined {
-  if (item === undefined) {
-    return undefined;
-  }
-  const checked = bodyRoot(item)
-    .querySelector("provatia-choice-interaction")
-    ?.shadowRoot?.querySelector<HTMLInputElement>("input:checked");
-  return checked?.dataset["choiceIdentifier"];
+/** The items that the review `element` shows, each as it was given. */
+function itemsOf(element: HTMLElement): ProvatiaItem[] {
+  return [...(element.shadowRoot?.querySelectorAll("provatia-item") ?? [])];
+}
+
+/** The headings within the questions of the review `element`. */
+function headingsOf(element: HTMLElement): string[] {
+  return [...(element.shadowRoot?.querySelectorAll("h3") ?? [])].map(
+    (heading) => heading.textContent.trim(),
+  );
+}
+
+/** What `item` shows, on one line. */
+function textOf(item: ProvatiaItem | undefined): string {
+  return item === undefined
+    ? ""
+    : bodyRoot(item).textContent.replace(/\s+/g, " ").trim();
+}
+
+/** The control of each choice that `item` shows. */
+function choicesOf(item: ProvatiaItem | undefined): HTMLInputElement[] {
+  const interaction =
+    item && bodyRoot(item).querySelector("provatia-choice-interaction");
+  return [...(interaction?.shadowRoot?.querySelectorAll("input") ?? [])];
 }
 
 /** player/shell#Explanation after the answer */
-test("the review shows each item read-only with the candidate's response and its inline feedback, the item with its correct response, the score, and last the explanation", async () => {
+test("the review shows an item read-only with the candidate's response and its inline feedback, the score, and last the explanation", async () => {
   const element = await placeReview(
     reviewOf([
       {
-        item: "I1" as ItemKey,
-        number: 1,
-        markup: RED_PLANET,
-        stimuli: [],
-        portable_custom_interactions: [],
+        ...reviewed("I1", 1),
         responses: { [RESPONSE]: { base: { identifier: "ChoiceA" } } },
         correct_responses: { [RESPONSE]: { base: { identifier: "ChoiceB" } } },
         outcomes: {
@@ -89,25 +100,18 @@ test("the review shows each item read-only with the candidate's response and its
       },
     ]),
   );
-  const [answered, correct, explanation] = [
-    ...(element.shadowRoot?.querySelectorAll("provatia-item") ?? []),
-  ];
+  const [answered, explanation, ...others] = itemsOf(element);
+  expect(others).toEqual([]);
   expect(answered?.readOnly).toBe(true);
-  expect(correct?.readOnly).toBe(true);
   expect(explanation?.readOnly).toBe(true);
-  expect(checkedChoice(answered)).toBe("ChoiceA");
-  expect(checkedChoice(correct)).toBe("ChoiceB");
-  const text = (item: ProvatiaItem | undefined) =>
-    item === undefined ? "" : bodyRoot(item).textContent.replace(/\s+/g, " ");
-  expect(text(answered)).toContain("Mars is the red planet, as you chose.");
-  expect(text(answered)).not.toContain(EXPLANATION);
-  expect(text(correct)).not.toContain(EXPLANATION);
-  expect(text(explanation).trim()).toBe(EXPLANATION);
-  expect(
-    [...(element.shadowRoot?.querySelectorAll("h3") ?? [])].map(
-      (heading) => heading.textContent,
-    ),
-  ).toEqual(["Your answer", "Correct answer", "Explanation"]);
+  expect(choicesOf(answered).map(({ checked }) => checked)).toEqual([
+    true,
+    false,
+  ]);
+  expect(textOf(answered)).toContain("Mars is the red planet, as you chose.");
+  expect(textOf(answered)).not.toContain(EXPLANATION);
+  expect(textOf(explanation)).toBe(EXPLANATION);
+  expect(headingsOf(element)).toEqual(["Explanation"]);
   expect(
     element.shadowRoot
       ?.querySelector('[part="score"]')
@@ -116,38 +120,128 @@ test("the review shows each item read-only with the candidate's response and its
   ).toBe("Score: 0 of 1");
 });
 
+/** player/shell#Choice reviewed */
+/** player/shell#Several choices reviewed */
+test.for<{
+  readonly cardinality: "single" | "multiple";
+  readonly chosen: readonly string[];
+  readonly correct: readonly string[];
+  readonly names: readonly string[];
+}>([
+  {
+    cardinality: "single",
+    chosen: ["Venus"],
+    correct: ["Mars"],
+    names: ["Venus Your answer", "Mars Correct answer", "Earth"],
+  },
+  {
+    cardinality: "multiple",
+    chosen: ["Mars", "Venus"],
+    correct: ["Earth", "Mars"],
+    names: [
+      "Venus Your answer",
+      "Mars Your answer, correct",
+      "Earth Correct answer",
+    ],
+  },
+])(
+  "a choice of $cardinality cardinality is reviewed once, each choice named with what it is",
+  async ({ cardinality, chosen, correct, names }) => {
+    const choices = ["Venus", "Mars", "Earth"].map(
+      (planet) =>
+        `<qti-simple-choice identifier="${planet}">${planet}</qti-simple-choice>`,
+    );
+    const valueOf = (planets: readonly string[]): QtiValue =>
+      cardinality === "single"
+        ? { base: { identifier: planets[0] ?? "" } }
+        : { list: { identifier: [...planets] } };
+    const element = await placeReview(
+      reviewOf([
+        {
+          ...reviewed("I1", 1),
+          markup: itemMarkup(
+            `<qti-choice-interaction response-identifier="RESPONSE" max-choices="${cardinality === "single" ? "1" : "0"}">${choices.join("")}</qti-choice-interaction>`,
+            `<qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="identifier"/>`,
+          ),
+          responses: { [RESPONSE]: valueOf(chosen) },
+          correct_responses: { [RESPONSE]: valueOf(correct) },
+        },
+      ]),
+    );
+    const [item, ...others] = itemsOf(element);
+    expect(others).toEqual([]);
+    expect(headingsOf(element)).toEqual([]);
+    for (const [index, choice] of choicesOf(item).entries()) {
+      await expect.element(choice).toHaveAccessibleName(names[index]);
+    }
+    expect(choicesOf(item)).toHaveLength(names.length);
+  },
+);
+
+/** player/shell#Pairs reviewed */
+test("an item of pairs is reviewed once where they are correct in whatever order, and else again with the correct ones", async () => {
+  const terms = (names: readonly string[]) =>
+    names
+      .map(
+        (name) =>
+          `<qti-simple-associable-choice identifier="${name}" match-max="1">${name}</qti-simple-associable-choice>`,
+      )
+      .join("");
+  const markup = itemMarkup(
+    `<qti-match-interaction response-identifier="RESPONSE" max-associations="2"><qti-simple-match-set>${terms(["Mars", "Venus"])}</qti-simple-match-set><qti-simple-match-set>${terms(["red", "white"])}</qti-simple-match-set></qti-match-interaction>`,
+    '<qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"/>',
+  );
+  const correct: [string, string][] = [
+    ["Mars", "red"],
+    ["Venus", "white"],
+  ];
+  const wrong: [string, string][] = [
+    ["Mars", "white"],
+    ["Venus", "red"],
+  ];
+  const element = await placeReview(
+    reviewOf(
+      [correct.toReversed(), wrong].map((pairs, index) => ({
+        ...reviewed(`I${String(index + 1)}`, index + 1),
+        markup,
+        responses: { [RESPONSE]: { list: { directedPair: pairs } } },
+        correct_responses: { [RESPONSE]: { list: { directedPair: correct } } },
+      })),
+    ),
+  );
+  expect(headingsOf(element)).toEqual([
+    "Your answer, correct",
+    "Your answer",
+    "Correct answer",
+  ]);
+  expect(itemsOf(element).map(({ status }) => status)).toEqual([
+    "review",
+    "review",
+    "solution",
+  ]);
+});
+
 /** player/shell#Question asked in a feedback block */
-test("a feedback block that holds an interaction stays in the question, as the candidate answered it and with the correct response, and out of the explanation", async () => {
+test("a feedback block that holds an interaction stays in the question, and out of the explanation", async () => {
   const element = await placeReview(
     reviewOf([
       {
-        item: "I1" as ItemKey,
-        number: 1,
+        ...reviewed("I1", 1),
         markup: RED_PLANET.replace(
           /<qti-choice-interaction.*<\/qti-choice-interaction>/u,
           '<qti-feedback-block outcome-identifier="STEP" identifier="two" show-hide="show"><qti-content-body><p>Which planet is red?</p>$&</qti-content-body></qti-feedback-block>',
         ),
-        stimuli: [],
-        portable_custom_interactions: [],
         responses: { [RESPONSE]: { base: { identifier: "ChoiceA" } } },
         correct_responses: { [RESPONSE]: { base: { identifier: "ChoiceB" } } },
       },
     ]),
   );
-  const items = [
-    ...(element.shadowRoot?.querySelectorAll("provatia-item") ?? []),
-  ];
-  expect(items.map(checkedChoice)).toEqual(["ChoiceA", "ChoiceB", undefined]);
-  expect(
-    items.map((item) => [
-      bodyRoot(item).textContent.includes("Which planet is red?"),
-      bodyRoot(item).textContent.includes(EXPLANATION),
-    ]),
-  ).toEqual([
-    [true, false],
-    [true, false],
-    [false, true],
-  ]);
+  const [question, explanation] = itemsOf(element);
+  expect(textOf(question)).toMatch(
+    /^Which planet is red\?.*Venus\s*Your answer.*Mars\s*Correct answer/u,
+  );
+  expect(textOf(question)).not.toContain(EXPLANATION);
+  expect(textOf(explanation)).toBe(EXPLANATION);
 });
 
 /** player/shell#Question without a correct response in review */
@@ -166,12 +260,8 @@ test("the review shows no correct answer of a question that has none, and shows 
       },
     ]),
   );
-  expect(
-    [...(element.shadowRoot?.querySelectorAll("h3") ?? [])].map(
-      (heading) => heading.textContent,
-    ),
-  ).toEqual(["Your answer", "Explanation"]);
-  expect(element.shadowRoot?.querySelectorAll("provatia-item")).toHaveLength(2);
+  expect(headingsOf(element)).toEqual(["Your answer", "Explanation"]);
+  expect(itemsOf(element)).toHaveLength(2);
   expect(
     element.shadowRoot?.querySelector('[part="score"]')?.textContent,
   ).toContain("Score: 4");
