@@ -98,8 +98,12 @@ An examination MAY state `break_minutes`, from 0 to 1,440, which SHALL be the `b
 - **WHEN** an administrator changes the `break_minutes` of a published examination
 - **THEN** the assessment platform refuses with 409, and the limit stays
 
-### Requirement: Breaks that do not fit before the end
-Before a publication, the assessment platform SHALL tell staff how many entries' candidates are granted breaks where the examination states an `ends_at`, and the maximum time of the test, or of its test parts together, with the candidate's additional time and `break_minutes`, counted from `closes_at`, ends after it, or no `break_minutes` is stated. It SHALL give the latest of those ends, and neither candidate nor need, and SHALL publish all the same once staff confirm.
+### Requirement: Time that does not fit before the end
+Where an examination states an `ends_at`, the assessment platform SHALL tell staff before a publication how many entries may lose additional time or breaks at it, and when the last of them would finish. An attempt SHALL count from the `closes_at` of its room, for the maximum time of the test or of the parts it takes (`specs/platform/admission` "Test parts that a candidate takes"), or, in a `part_schedule`, until the last of these closes for it, with its additional time and its `break_minutes`.
+
+#### Scenario: End too early for additional time
+- **WHEN** an examination closes admission at 09:00, ends at 11:00, and holds a test of 120 minutes, and one of its 30 candidates is given twice the time
+- **THEN** staff are told before the publication that 1 entry may not finish before 11:00, and that it would by 13:00
 
 #### Scenario: End too early for the breaks
 - **WHEN** an examination closes admission at 09:00, ends at 11:00, holds a test of 120 minutes, and states `break_minutes` 15, and one of its 30 candidates is granted breaks
@@ -107,14 +111,25 @@ Before a publication, the assessment platform SHALL tell staff how many entries'
 
 #### Scenario: End late enough
 - **WHEN** the same examination ends at 11:15
-- **THEN** staff are told nothing of breaks
+- **THEN** staff are told nothing
 
 #### Scenario: Time of the test parts
 - **WHEN** the same examination holds a test that states no time limit itself, and two test parts of 60 minutes each, and ends at 11:00
 - **THEN** staff are told that 1 entry would finish by 11:15
 
+#### Scenario: Additional time of the test parts taken
+- **WHEN** the same examination holds a test of parts of 60, 40, and 30 minutes, of which a candidate with twice the time takes the last two
+- **THEN** staff are told that 1 entry would finish by 11:20
+
+#### Scenario: Additional time in scheduled test parts
+- **WHEN** the same examination holds a test of one part, open from 09:00 to 11:00, and a candidate is given half as much time again
+- **THEN** staff are told that 1 entry would finish by 12:00
+
+### Requirement: Time that nothing limits before the end
+An entry whose breaks no `break_minutes` limits, or whose additional time is unlimited, SHALL count among those that may not finish before `ends_at`, and staff SHALL then be told no time by which all of them would. They SHALL be told neither candidate nor need, and the examination SHALL be published all the same once they confirm.
+
 #### Scenario: Breaks without a limit
-- **WHEN** the same examination states no `break_minutes`
+- **WHEN** an examination that states an `ends_at` and no `break_minutes` has one candidate who is granted breaks
 - **THEN** staff are told that 1 entry may not finish before the end, and no time by which it would
 
 ### Requirement: Context of the attempts

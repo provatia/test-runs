@@ -63,7 +63,7 @@ In an examination that "Operations within the assignments" bounds, a staff sessi
 - **THEN** both are refused with 403 and the code `not_assigned`
 
 ### Requirement: Operations on the whole of an examination
-In an examination that "Operations within the assignments" bounds, a staff session that it binds SHALL change, publish, close, or delete the examination, give everyone of a room another, and read or sign the report of the whole only with an assignment to it that names no room, and SHALL be refused otherwise with 403 and the code `not_assigned`, before the kernel is asked for anything.
+In an examination that "Operations within the assignments" bounds, a staff session that it binds SHALL change, publish, close, or delete the examination, give the entries of a room, or those without one, other rooms at once, and read or sign the report of the whole only with an assignment to it that names no room, and SHALL be refused otherwise with 403 and the code `not_assigned`, before the kernel is asked for anything.
 
 #### Scenario: Examination closed from one room
 - **WHEN** the invigilator assigned to "Lab 2" changes the title of an examination with entries in "Lab 2" and "Lab 3", publishes it as a draft, closes it, and deletes it as a draft, each in its own request
@@ -96,7 +96,7 @@ A staff session whose staff member is an invigilator or a coordinator, and no ad
 - **THEN** the entry is in "Lab 3"
 
 #### Scenario: First room of an examination
-- **WHEN** an invigilator enters a candidate in the room "Lab 9" of an examination that an administrator created, which has no room and to which nobody is assigned, imports a list that names it, moves an entry there, and gives an entry it, each in its own request
+- **WHEN** an invigilator enters a candidate in the room "Lab 9" of an examination that an administrator created, which has no room and to which nobody is assigned, imports a list that names it, moves an entry there, gives an entry it, and gives 5 entries it at once, each in its own request
 - **THEN** each is refused with 403 and the code `not_assigned`, and they still change the examination
 
 #### Scenario: First room given by who is assigned to the examination

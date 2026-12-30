@@ -33,7 +33,7 @@ Under the key recorded in the place of a lost one, a draft taken in Safe Exam Br
 
 #### Scenario: Quit passwords sealed under a lost key
 - **WHEN** an operator who has lost the key records another, and an invigilator reads the quit passwords of a draft and of a published examination, both taken in Safe Exam Browser
-- **THEN** the draft's is another than before, and that of the published examination is refused with 409 and the code `no_quit_password`
+- **THEN** the draft's is another than before, so that its publication is refused until the Browser Exam Keys of its new configuration are listed, and that of the published examination is refused with 409 and the code `no_quit_password`
 
 ### Requirement: Secrets the assessment platform compares
 The assessment platform SHALL store the secret of a platform credential and an entry token only as a digest, from which neither can be read.
