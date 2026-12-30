@@ -39,6 +39,11 @@ export interface HeldSave {
   /** The state a portable custom interaction reported with the response. */
   readonly state?: string | undefined;
   /**
+   * What the kernel had recorded in its place as it was given, or once the
+   * kernel took the one given before it, as far as the page knew.
+   */
+  readonly replaces: QtiValue | undefined;
+  /**
    * Its place in the order in which the candidate gave the responses, in
    * every page of the device.
    */
@@ -89,8 +94,8 @@ export interface HeldSaves {
  *     await report(save.attempt);
  *   },
  *   list: (attempt) => memory.list(attempt),
- *   async delete(attempt, isOver) {
- *     await memory.delete(attempt, isOver);
+ *   async update(attempt, change) {
+ *     await memory.update(attempt, change);
  *     await report(attempt);
  *   },
  *   async clear(attempt) {
@@ -110,12 +115,13 @@ export interface SaveStore {
   /** The saves held for `attempt`, whichever page wrote them. */
   list(attempt: AttemptId): Promise<HeldSaves>;
   /**
-   * Removes those of the saves that `list` gives for `attempt` of which
-   * `isOver` is true: all of them at once, or none.
+   * Has each save that `list` gives for `attempt` give way to what `change`
+   * makes of it, or to nothing where that is `undefined`: all of them at once,
+   * or none.
    */
-  delete(
+  update(
     attempt: AttemptId,
-    isOver: (save: HeldSave) => boolean,
+    change: (save: HeldSave) => HeldSave | undefined,
   ): Promise<void>;
   /**
    * Removes every record held for `attempt`, those it cannot read among
@@ -156,15 +162,20 @@ export function indexedDbStore(name = DEFAULT_DATABASE_NAME): SaveStore {
   const run = deviceRecords(name, "saves");
   const read = (saves: IDBObjectStore, attempt: AttemptId) =>
     saves.index("attempt").getAll(attempt) as IDBRequest<SaveRecord[]>;
-  const remove = async (
+  const update = async (
     attempt: AttemptId,
-    isOver: (record: SaveRecord) => boolean,
+    change: (record: SaveRecord) => HeldSave | undefined,
   ) => {
     await run("readwrite", (saves) => {
       const reading = read(saves, attempt);
       reading.onsuccess = () => {
-        for (const { id } of reading.result.filter(isOver)) {
-          saves.delete(id);
+        for (const record of reading.result) {
+          const changed = change(record);
+          if (changed === undefined) {
+            saves.delete(record.id);
+          } else if (changed !== record) {
+            saves.put({ ...changed, version: record.version });
+          }
         }
       };
       return reading;
@@ -183,12 +194,11 @@ export function indexedDbStore(name = DEFAULT_DATABASE_NAME): SaveStore {
       );
       return { saves, unreadable: records.length - saves.length };
     },
-    delete: (attempt, isOver) =>
-      remove(
-        attempt,
-        (record) => record.version === RECORD_VERSION && isOver(record),
+    update: (attempt, change) =>
+      update(attempt, (record) =>
+        record.version === RECORD_VERSION ? change(record) : record,
       ),
-    clear: (attempt) => remove(attempt, () => true),
+    clear: (attempt) => update(attempt, () => undefined),
   };
 }
 
@@ -220,15 +230,18 @@ export function memoryStore(): SaveStore {
         unreadable: 0,
       });
     },
-    delete(attempt, isOver) {
+    update(attempt, change) {
       for (const save of held.values()) {
-        if (save.attempt === attempt && isOver(save)) {
+        const changed = save.attempt === attempt ? change(save) : save;
+        if (changed === undefined) {
           held.delete(save.id);
+        } else {
+          held.set(save.id, changed);
         }
       }
       return Promise.resolve();
     },
-    clear: (attempt) => store.delete(attempt, () => true),
+    clear: (attempt) => store.update(attempt, () => undefined),
   };
   return store;
 }

@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
 
-use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid};
 use crate::asset_urls::{self, AssetUrls};
 use crate::attempts::presentation::{self, AssetGrant, Catalogs, PresentedStimulus};
 use crate::attempts::recorded;
@@ -27,21 +27,17 @@ use crate::id::AttemptId;
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
-/// A QTI view, which selects the rubric blocks an item shows.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
-enum RoleView {
-    #[serde(rename = "author")]
-    Author,
-    #[serde(rename = "candidate")]
-    Candidate,
-    #[serde(rename = "proctor")]
-    Proctor,
-    #[serde(rename = "scorer")]
-    Scorer,
-    #[serde(rename = "testConstructor")]
-    TestConstructor,
-    #[serde(rename = "tutor")]
-    Tutor,
+provatia_api::named_values! {
+    /// A QTI view, which selects the rubric blocks an item shows.
+    #[derive(Debug, Clone, Copy)]
+    enum RoleView("a QTI view", "A QTI view, which selects the rubric blocks an item shows.") {
+        Author = "author",
+        Candidate = "candidate",
+        Proctor = "proctor",
+        Scorer = "scorer",
+        TestConstructor = "testConstructor",
+        Tutor = "tutor",
+    }
 }
 
 impl RoleView {
@@ -56,8 +52,6 @@ impl RoleView {
         }
     }
 }
-
-impl member::Enumeration for RoleView {}
 
 /// An item of a result in the QTI view of a role.
 #[derive(Debug, Serialize, ToSchema)]
@@ -127,9 +121,7 @@ pub(crate) struct ViewQuery {
     ),
     responses(
         (status = 200, description = "The item in the view", body = ResultItemView),
-        (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, an identifier of another type, an attempt not completed, or no such item in its result: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The view is missing, or is not a QTI view: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such attempt, an identifier of another type, an attempt not completed, or no such item in its result: `not_found`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["results:read"])),

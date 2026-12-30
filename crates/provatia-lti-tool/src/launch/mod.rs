@@ -251,33 +251,40 @@ async fn take_login(
     by_cookie: bool,
 ) -> Result<(RegistrationId, PendingLogin), Response> {
     let login_state = &post.response.state;
-    let refuse = |issuer: Option<String>, reason: &str, text: Text| {
+    let refuse = |issuer: Option<String>, outcome, reason: &str, text: Text| {
         let fields = [("issuer", json!(issuer)), ("error", json!(reason))];
         log::info("a launch was rejected", fields);
+        metrics::record_launch(outcome);
         pages.refusal(Step::Launch, StatusCode::UNAUTHORIZED, text)
+    };
+    let refuse_without_login = || {
+        let reason = "no login waits for the state";
+        refuse(None, "no_login", reason, Text::NoLoginWaiting)
     };
     let read_from_storage =
         post.stored_state.as_ref() == Some(login_state) && is_from_tool(pages.urls, headers);
     if !by_cookie && !read_from_storage {
-        let waiting = waiting_login(state, pages, login_state).await?;
+        let (registration, storage_target) = waiting_login(state, pages, login_state)
+            .await?
+            .ok_or_else(refuse_without_login)?;
         if post.stored_state.is_none()
-            && let Some((registration, Some(target))) = &waiting
+            && let Some(target) = &storage_target
         {
             let storage = PlatformStorage {
                 target,
-                origin: &platform_origin(registration),
+                origin: &platform_origin(&registration),
                 state: login_state,
             };
             return Err(pages.reading_state(&storage, &post.response));
         }
-        let issuer = waiting.map(|(registration, _)| registration.platform.issuer);
+        let issuer = Some(registration.platform.issuer);
         let reason = "the browser does not hold the state of the login";
-        return Err(refuse(issuer, reason, Text::NotKeptHere));
+        return Err(refuse(issuer, "state_mismatch", reason, Text::NotKeptHere));
     }
     pending_logins::delete(&state.pool, login_state)
         .await
         .map_err(|error| pages.failure(Step::Launch, "a login cannot be taken out", &error))?
-        .ok_or_else(|| refuse(None, "no login waits for the state", Text::NoLoginWaiting))
+        .ok_or_else(refuse_without_login)
 }
 
 /// The registration of the login that waits for `login_state`, if one does,
@@ -336,9 +343,11 @@ async fn accept(
         }
         Err(error) => Err(error),
     };
-    metrics::record_launch(&validated);
-    let launch =
-        validated.map_err(|error| reject(pages, registration_id, &registration, &error))?;
+    let launch = validated.map_err(|error| {
+        metrics::record_launch(metrics::launch_failure(&error));
+        reject(pages, registration_id, &registration, &error)
+    })?;
+    metrics::record_launch("accepted");
     Ok((registration, launch))
 }
 
@@ -637,17 +646,21 @@ async fn start(
     let learner = (&binding.delivery, &candidate);
     let admit = || admission::admit(&kernel, &binding, &candidate, choice.is_some());
     let mut launching = starts::insert(&pool, registration_id, learner, &launched).await?;
-    let mut admitted = match admit().await {
-        // After any other failure the kernel may have started an attempt.
-        Err(error) if error.is_refusal() => {
-            let mut transaction = registration_transaction(&pool, registration_id).await?;
-            starts::end(&mut transaction, launching.start).await?;
-            transaction.commit().await?;
-            return Err(error.into());
-        }
-        admitted => admitted?,
-    };
+    let mut held = None;
     loop {
+        let admitted = match held.take() {
+            Some(admitted) => admitted,
+            None => match admit().await {
+                // After any other failure the kernel may have started an attempt.
+                Err(error) if error.is_refusal() => {
+                    let mut transaction = registration_transaction(&pool, registration_id).await?;
+                    starts::end(&mut transaction, launching.start).await?;
+                    transaction.commit().await?;
+                    return Err(error.into());
+                }
+                admitted => admitted?,
+            },
+        };
         let attempt = &admitted.attempt;
         let choice = choice
             .as_deref()
@@ -655,7 +668,7 @@ async fn start(
         let recording = recording::record(
             &pool,
             registration_id,
-            attempt,
+            (&binding.delivery, attempt),
             &launched,
             launching,
             choice,
@@ -668,18 +681,18 @@ async fn start(
                 recording::end_with_result(&pool, registration_id, launching, result).await?;
                 return Ok(admitted);
             }
-            Recording::ErasureRead(erasures) => launching.erasures = erasures,
+            Recording::DeletionRead(deletions) => launching.deletions = deletions,
             Recording::Settled => {
                 launching = starts::insert(&pool, registration_id, learner, &launched).await?;
             }
         }
-        if !is_held(&kernel, &attempt.id).await? {
-            admitted = admit().await?;
+        if is_held(&kernel, &attempt.id).await? {
+            held = Some(admitted);
         }
     }
 }
 
-/// Whether `kernel` holds `attempt`, which an erasure may have removed.
+/// Whether `kernel` holds `attempt`, which it may have erased or deleted.
 async fn is_held(kernel: &Client, attempt: &AttemptId) -> Result<bool, RequestError> {
     match kernel.get_attempt(attempt).await {
         Ok(_) => Ok(true),

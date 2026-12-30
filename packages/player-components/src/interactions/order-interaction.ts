@@ -1,6 +1,5 @@
 import { ICON } from "@provatia/tokens/parts/icon";
 import { css, html, nothing } from "lit";
-import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 
 import { copyAria, copySupportAttributes } from "../content/html-subset.js";
@@ -14,6 +13,7 @@ import {
   InteractionElement,
 } from "./interaction-element.js";
 import { LABEL_STYLES } from "./label-styles.js";
+import { onRender } from "./on-render.js";
 import { Room } from "./room.js";
 import { slottedContent } from "./slotted.js";
 
@@ -546,10 +546,8 @@ class ProvatiaOrderInteraction extends InteractionElement {
                 ?data-sized=${this.interaction.hasAttribute(
                   "data-choices-container-width",
                 )}
-                ${ref((list) => {
-                  if (list instanceof HTMLElement) {
-                    applyChoicesContainerWidth(this.interaction, list);
-                  }
+                ${onRender((list) => {
+                  applyChoicesContainerWidth(this.interaction, list);
                 })}
               >
                 <div

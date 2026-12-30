@@ -215,11 +215,13 @@ commands_of() {
 }
 
 # Runs the commands of a shell block of the guide, given by its heading and
-# its number, in the test's own directory, to which their files go. The
-# script is found there as in a checkout.
+# its number, in the test's own directory, to which their files go, with the
+# test's addresses of the kernel and of the learning platform for the guide's.
+# The script is found there as in a checkout.
 ln -s "$root/installation" "$work/installation"
 follow() (
-  commands=$(commands_of "$1" "$2") || exit 1
+  commands=$(commands_of "$1" "$2" |
+    sed "s#https://kernel\.example\.org#$kernel#; s#https://platform\.example#${issuer:-}#") || exit 1
   cd "$work"
   eval "$commands"
 )
@@ -441,10 +443,14 @@ launch_learner() {
   run_image --interactive lti-tool platform register --issuer "$issuer" --client-id provatia-tool \
     --deployment-id deployment-1 --key-set-url "$issuer/jwks" --authorization-url "$issuer/authorize" \
     --token-url "$issuer/token" <"$work/credential.txt"
+  cp "$work/planets.zip" "$work/test.zip"
+  bounded "$BLOCK_TIMEOUT_SECONDS" follow "### An organisation that has the assessment platform too" 2 </dev/null >/dev/null
   quiz=$(deliver_package content/planets "$kernel" "$(<"$work/courses.txt")" "$work" test.xml)
   run_image lti-tool link bind --issuer "$issuer" --deployment-id deployment-1 --resource-link-id link-1 \
     --delivery-id "$quiz" </dev/null
   wait_for 60 probe --fail "${tool}configuration"
+  api --output /dev/null "${tool}jwks"
+  wait_for 10 follow "### In a private network" 1 >/dev/null
 
   # As a browser makes it: the redirects to the learning platform's form, and
   # the form's post with the tool's cookie.
@@ -459,6 +465,27 @@ launch_learner() {
   for file in player/provatia-player.js player/tokens.css pages.css; do
     api --output /dev/null "$tool$file"
   done
+}
+
+# The guide's commands say what a learner scored, write down what is held of a
+# learning platform, and erase the learner.
+take_data_out() {
+  # shellcheck disable=SC2034 # The commands of the guide expand it.
+  local issuer tenant attempt subject=learner-1
+  issuer=$(sed -n 's/^issuer: //p' "$work/learning-platform")
+  tenant=$(run_image lti-tool platform list </dev/null | jq --raw-output .tenant)
+  bounded "$BLOCK_TIMEOUT_SECONDS" follow "## Taking data out" 1 </dev/null
+  attempt=$(jq --raw-output '.attempt // empty' "$work/lti.jsonl")
+  api --request POST --header "Authorization: Bearer $(<"$work/credential.txt")" \
+    "$kernel/v1/attempts/$attempt/termination" >/dev/null
+  bounded "$BLOCK_TIMEOUT_SECONDS" follow "### The learner of a refused score" 3 </dev/null |
+    jq --exit-status '.base.float == 0' >/dev/null || fail "the guide's commands do not say that a learner without an answer scored 0"
+
+  run_image kernel credential issue --tenant "$tenant" --scope results:read --scope content:read </dev/null >"$work/leaving.txt"
+  bounded "$BLOCK_TIMEOUT_SECONDS" follow "### A learning platform that leaves" 1 </dev/null
+  [ -s "$work/results/$attempt.json" ] || fail "the guide's commands leave out the result of a learner"
+  compgen -G "$work/tests/*.zip" >/dev/null || fail "the guide's commands leave out the tests"
+  bounded "$BLOCK_TIMEOUT_SECONDS" follow "### Erasing a learner" 1 </dev/null >/dev/null
 }
 
 # One command creates an organisation, for which the assessment platform asks
@@ -1007,6 +1034,7 @@ renew_certificate
 create_organisation
 share_network
 launch_learner
+take_data_out
 sign_administrator_in
 cut_backup_off
 restore_backup

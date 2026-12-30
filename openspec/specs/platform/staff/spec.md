@@ -146,11 +146,15 @@ An administrator SHALL be able to deactivate a staff member, which ends their st
 - **THEN** the marker's next request is refused with 401 and each of the 40 marks still names the marker
 
 ### Requirement: Last administrator
-The assessment platform SHALL refuse a request that would leave an organisation without an active staff member holding the administrator role.
+The assessment platform SHALL refuse a request that would leave an organisation without an active administrator who has enrolled in two-step verification: the link of one who has not may be lost or expire, and nobody there could then give them another.
 
 #### Scenario: Removing the last administrator's role
 - **WHEN** the only active administrator of an organisation removes the administrator role from themselves
 - **THEN** the assessment platform refuses with 409 and the code `last_administrator`
+
+#### Scenario: Administrator who has not enrolled
+- **WHEN** the only administrator who has enrolled removes the administrator role from themselves, and deactivates themselves, while another administrator has not used their invitation link
+- **THEN** the assessment platform refuses both with 409 and the code `last_administrator`, and deactivates them once the other has enrolled
 
 ### Requirement: Removing the name of a staff member who left
 An administrator SHALL be able to remove the display name and the email address of a deactivated staff member for good. Every audit record, mark, and intervention that named them SHALL still name them, by the same identifier, and nothing else that the assessment platform stores of them SHALL hold the name or the address, but for the name in a signature (`specs/platform/invigilation` "Signatures of the report"). Another staff member SHALL then be able to have the address.

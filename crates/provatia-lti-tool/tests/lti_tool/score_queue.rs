@@ -6,7 +6,7 @@ use provatia_kernel_client::{AttemptId, EventPosition};
 use provatia_lti::random_hex;
 use provatia_lti_tool::id::RegistrationId;
 use provatia_lti_tool::score_publication::Unrecorded;
-use provatia_lti_tool::score_publication::queue::{self, PendingScore, RETRIES, Retry};
+use provatia_lti_tool::score_publication::queue::{self, Gone, PendingScore, RETRIES, Retry};
 use provatia_lti_tool::score_publication::results::ResultRevision;
 use provatia_lti_tool_testing::{Installation, SECOND_CLIENT_ID};
 use sqlx::PgPool;
@@ -68,7 +68,7 @@ async fn add(
         read.as_ref(),
         &position(next),
         scores,
-        &[],
+        &Gone::default(),
         &Unrecorded::default(),
     )
     .await
@@ -102,7 +102,7 @@ async fn the_position_moves_once_from_the_position_read_and_adds_its_scores_once
             read.as_ref(),
             &next,
             &[score(attempt)],
-            &[],
+            &Gone::default(),
             &Unrecorded::default(),
         )
         .await
@@ -113,7 +113,7 @@ async fn the_position_moves_once_from_the_position_read_and_adds_its_scores_once
             read.as_ref(),
             &position(OTHER),
             &[score(attempt)],
-            &[],
+            &Gone::default(),
             &Unrecorded::default(),
         )
         .await
@@ -159,8 +159,9 @@ async fn an_attempt_without_a_line_item_through_another_platform_or_unlaunched_a
     tool.register_platform_again(UNUSED_CREDENTIAL).await;
     sqlx::query(
         "WITH launched AS (
-             INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-             SELECT 'att_b', registration_id, 'learner-2', now() FROM registrations WHERE client_id = $1
+             INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+             SELECT 'att_b', registration_id, 'dlv_1', 'learner-2', now()
+             FROM registrations WHERE client_id = $1
              RETURNING attempt_id, registration_id
          )
          INSERT INTO attempt_line_items (attempt_id, line_item, registration_id, deployment_id)

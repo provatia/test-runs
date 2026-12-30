@@ -2,6 +2,7 @@
 //! go to, and the end of the launch, in one transaction, so that whoever reads
 //! an event of the attempt finds one or the other.
 
+use provatia_kernel_client::DeliveryId;
 use sqlx::PgPool;
 
 use super::admission::AdmittedAttempt;
@@ -23,19 +24,19 @@ pub(super) enum Recording {
     /// the followers may have passed its result over: the event of a result
     /// read before gave the line item no score.
     LineItemAdded,
-    /// Nothing is stored, since this many erasures have been read, more than
+    /// Nothing is stored, since this many deletions have been read, more than
     /// the launch knew of, and one may be of this attempt.
-    ErasureRead(i32),
+    DeletionRead(i32),
     /// Nothing is stored, since the launch has been settled as one cut off.
     Settled,
 }
 
-/// Records that the learner of `launched` launched `attempt` through the
-/// learning platform of `registration_id`. The line item of `launched` joins
-/// those of the attempt's earlier launches, and its scores go through this
-/// launch's registration and deployment from now on. In the same transaction
-/// its launch, `launching`, ends, and `choice`, by which the learner took a
-/// further attempt, if they did, starts no other.
+/// Records that the learner of `launched` launched `attempt` of `delivery`
+/// through the learning platform of `registration_id`. The line item of
+/// `launched` joins those of the attempt's earlier launches, and its scores go
+/// through this launch's registration and deployment from now on. In the same
+/// transaction its launch, `launching`, ends, and `choice`, by which the learner
+/// took a further attempt, if they did, starts no other.
 ///
 /// # Errors
 ///
@@ -43,13 +44,13 @@ pub(super) enum Recording {
 pub(super) async fn record(
     pool: &PgPool,
     registration_id: RegistrationId,
-    attempt: &AdmittedAttempt,
+    (delivery, attempt): (&DeliveryId, &AdmittedAttempt),
     launched: &LaunchedAttempt,
     launching: Launching,
     choice: Option<&str>,
 ) -> Result<Recording, sqlx::Error> {
     let mut transaction = registration_transaction(pool, registration_id).await?;
-    let started = (&attempt.id, attempt.created_at);
+    let started = (&attempt.id, delivery, attempt.created_at);
     attempts::insert(
         &mut transaction,
         registration_id,
@@ -71,9 +72,9 @@ pub(super) async fn record(
         }
         None => false,
     };
-    match starts::load_erasures(&mut transaction, launching.start).await? {
+    match starts::load_deletions(&mut transaction, launching.start).await? {
         None => return Ok(Recording::Settled),
-        Some(read) if read != launching.erasures => return Ok(Recording::ErasureRead(read)),
+        Some(read) if read != launching.deletions => return Ok(Recording::DeletionRead(read)),
         Some(_) => {}
     }
     if let Some(choice) = choice {
@@ -115,7 +116,7 @@ pub(super) async fn end_with_result(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use provatia_kernel_client::{AttemptId, CandidateId, DeliveryId, EventPosition};
+    use provatia_kernel_client::{AttemptId, CandidateId, EventPosition};
     use provatia_lti_tool_testing::ToolDatabase;
     use provatia_service_testing::wait_for_locks;
     use reqwest::Url;
@@ -137,14 +138,13 @@ mod tests {
         choice: Option<&str>,
     ) -> (Recording, Launching) {
         let launched = launched(line_item);
-        let learner = (
-            &DeliveryId::from("dlv_1".to_owned()),
-            &CandidateId::from("candidate-1".to_owned()),
-        );
+        let delivery = DeliveryId::from("dlv_1".to_owned());
+        let learner = (&delivery, &CandidateId::from("candidate-1".to_owned()));
         let start = starts::insert(pool, registration, learner, &launched)
             .await
             .expect("the launch under way");
-        let recording = record(pool, registration, attempt, &launched, start, choice)
+        let started = (&delivery, attempt);
+        let recording = record(pool, registration, started, &launched, start, choice)
             .await
             .expect("the launched attempt");
         (recording, start)
@@ -305,8 +305,8 @@ mod tests {
             .expect("the end of the launch");
         let [read, next] = ["evt_a", "evt_b"].map(|at| EventPosition::from(at.to_owned()));
         let follow = async |after: Option<&EventPosition>, to, results: &[ResultRevision]| {
-            let unrecorded = Unrecorded::default();
-            queue::update_position(pool, registration, after, to, results, &[], &unrecorded)
+            let (gone, unrecorded) = (queue::Gone::default(), Unrecorded::default());
+            queue::update_position(pool, registration, after, to, results, &gone, &unrecorded)
                 .await
                 .expect("the position")
         };
