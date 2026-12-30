@@ -20,10 +20,11 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::awaited::{self, Awaited, Awaiting};
-use super::breaks::{self, UnfitBreaks};
+use super::breaks::UnfitBreaks;
 use super::changes;
 use super::context::ContextValues;
 use super::entries::{self, RoomEntries};
+use super::entry_times;
 use super::held;
 use super::needs::CandidateNeeds;
 use super::part_schedule::{self, ScheduledPart};
@@ -1030,8 +1031,10 @@ pub(crate) struct ExaminationInFull {
     /// did not take the examination once it is closed.
     #[schema(minimum = 0)]
     entries_not_taken: i64,
-    /// The longest an attempt runs without additional time, in seconds;
-    /// absent where nothing limits it, and when the kernel does not describe
+    /// The longest an attempt of one of its entries runs without additional
+    /// time, in seconds, by the test parts that its candidate takes, or before
+    /// it has any, those that its `context_values` name; absent where nothing
+    /// limits it, where that is no part, and when the kernel does not describe
     /// the test within 1 second.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, minimum = 0)]
@@ -1087,9 +1090,9 @@ pub(crate) struct ExaminationInFull {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, max_items = 20)]
     shared_items: Option<Vec<SharedItems>>,
-    /// Of a draft, the entries whose candidates are granted breaks that may
-    /// not fit before `ends_at`; absent when the kernel does not describe
-    /// its test version within 1 second.
+    /// Of a draft, the entries whose additional time or breaks may not fit
+    /// before `ends_at`; absent when the kernel does not describe its test
+    /// version within 1 second.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     unfit_breaks: Option<UnfitBreaks>,
@@ -1198,7 +1201,7 @@ impl Progress {
                    was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the \
                    progress of a rescoring while one runs, the last two as the kernel holds them, and the other \
                    examinations that can present items of its test version; of a draft, also how many of its \
-                   entries may not finish before its end with the breaks their candidates are granted, and what \
+                   entries may not finish before its end with their additional time or breaks, and what \
                    their papers are worth where that differs.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
@@ -1265,21 +1268,17 @@ pub(crate) async fn get(
     let described = test_description(&state, client, organization, &found).await;
     let last_rescoring = load_ended((&state, client), organization, &held, &found).await?;
     let reads_content = held.contains(&Scope::ContentRead);
-    let (shared_items, unfit_breaks, candidate_needs) = match &described {
+    let (shared_items, maximum_seconds, unfit_breaks, candidate_needs) = match &described {
         Some(described) => {
             let mut transaction = organization_transaction(state.pool(), organization).await?;
             let shared =
                 shared_items::list(&mut transaction, &found, described, reads_content).await?;
-            let unfit = if found.state == ExaminationState::Draft {
-                Some(breaks::count_unfit(&mut transaction, &found, described).await?)
-            } else {
-                None
-            };
+            let (longest, unfit) = entry_times::tell(&mut transaction, &found, described).await?;
             let needs = CandidateNeeds::in_examination(&mut transaction, &found, described).await?;
             transaction.commit().await?;
-            (Some(shared), unfit, Some(needs))
+            (Some(shared), longest, unfit, Some(needs))
         }
-        None => (None, None, None),
+        None => (None, None, None, None),
     };
     Ok(Tagged::new(
         tag,
@@ -1295,9 +1294,7 @@ pub(crate) async fn get(
             entries,
             covers_every_entry: covered == Coverage::Every,
             entries_not_taken,
-            maximum_seconds: (described.as_deref())
-                .and_then(|described| breaks::maximum_time(described, &BTreeMap::new(), None))
-                .map(|time| time.as_secs()),
+            maximum_seconds,
             first_released_at,
             deletes_at,
             score_reports_issued,

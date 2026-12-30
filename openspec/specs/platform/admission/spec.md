@@ -137,6 +137,24 @@ The entry SHALL also read, for its candidate, its room, until when it may start 
 - **WHEN** a candidate enters an access code while the kernel does not answer
 - **THEN** the entry waits, and reads until when it may start, and neither a time nor a number of questions
 
+### Requirement: Test parts that a candidate takes
+The time and the times of test parts that an entry reads SHALL be those of the parts its attempt is presented: of the parts that a context variable chooses (`specs/qti/content-inspection` "Parts a candidate chooses"), those that the value in force for the entry names (`specs/platform/entries` "Context of an entry"), or, where it names none, those that the kernel presents to an attempt without a choice.
+
+#### Scenario: Subjects that an entry or its examination names
+- **WHEN** a test has the parts `physics`, of 60 minutes, and `biology`, of 40, which candidates choose, and `core`, of 30, each at its hours; its examination names `biology`, and one entry `physics`
+- **THEN** the candidate of that entry reads 90 minutes and the hours of `physics` and `core`, and any other 70 minutes and the hours of `biology` and `core`
+
+#### Scenario: Candidate who chose nothing
+- **WHEN** neither names a part, and the pre-conditions of the two first ask whether the variable holds a value
+- **THEN** the candidate reads 30 minutes, and 130 where they do not ask
+
+### Requirement: Longest attempt that staff read
+The longest that an attempt runs, which an examination gives staff without additional time, SHALL be that of the entry whose test parts last longest, and before it has entries, that of an entry without values of its own.
+
+#### Scenario: Longest of three entries
+- **WHEN** of the entries of that examination one takes `physics` and `core`, one `biology` and `core`, and one `core` alone
+- **THEN** staff read 90 minutes
+
 ### Requirement: Refused access codes
 The assessment platform SHALL refuse an access code with the code `unknown_access_code` when no entry of an examination published or closed has it, `examination_not_open` with the entry's `opens_at` and room before it, and `attempt_limit_reached` when, until its `closes_at`, the entry has no open attempt, has made as many attempts as the limit allows, and has neither a result to read nor a result to keep or cancel (`specs/platform/results-release`). A refused access code SHALL change nothing.
 

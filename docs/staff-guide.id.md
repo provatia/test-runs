@@ -447,7 +447,7 @@ Di halaman seorang peserta, **Keluarkan dari ujian ini** mengeluarkannya dari uj
 |---|---|---|
 | Paling atas | **Berapa kali tiap peserta boleh mengikuti** | Dari 1 sampai 10 kali |
 | | **Dibuka**, **Tidak ada yang mulai setelah** | Yang sudah mulai mengerjakan sampai waktunya sendiri habis, sampai selesai bila tesnya tanpa batas waktu, atau sampai semua berhenti |
-| | **Semua berhenti** | Mengakhiri semua pengerjaan pada satu waktu, berapa pun sisanya. Tanpa ini, ujian dengan tes tanpa batas waktu tetap terbuka sampai peserta terakhir selesai |
+| | **Semua berhenti** | Mengakhiri semua pengerjaan pada satu waktu, berapa pun sisanya, termasuk waktu tambahan dan istirahat. Bila milik seseorang mungkin tidak cukup, halaman ujian menulisnya sebelum Anda menerbitkan, beserta akhir yang cukup. Tanpa ini, ujian dengan tes tanpa batas waktu tetap terbuka sampai peserta terakhir selesai |
 | | **Paling lama istirahat setiap peserta, dalam menit** | Untuk peserta yang [kebutuhan khususnya](#peserta) membolehkan istirahat. Tes berjalan lagi sendiri setelah menit itu habis. Kosongkan bila tidak dibatasi |
 | **Safe Exam Browser** | **Dikerjakan di Safe Exam Browser** | Setelah disimpan, **Simpan konfigurasi**, buka di komputer acuan dengan tiap versi browser yang dipakai peserta, lalu isi **Browser Exam Key** yang dihitungnya. Ulangi setelah tes atau uji perangkatnya diubah. [Kata sandi keluar](#kata-sandi-keluar) juga ada di sini |
 | **Penerimaan peserta** | **Siapa yang menerima peserta** | **Pengawas, yang memeriksa tiap peserta**, atau **Kodenya sendiri, saat dimasukkan** |

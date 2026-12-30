@@ -13,6 +13,7 @@ mod candidate_exports;
 mod candidate_lists;
 mod candidates;
 mod changed_questions;
+mod chosen_parts;
 mod closing;
 mod cohort_scores;
 mod content;
