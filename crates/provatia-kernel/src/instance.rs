@@ -18,6 +18,7 @@ use crate::attempts::background::deadlines::Deadlines;
 use crate::attempts::background::engine_calls::CatEngineCalls;
 use crate::cat_engines::{CatEngines, CredentialKeys};
 use crate::configuration::Configuration;
+use crate::content::assets::UploadRoom;
 use crate::content::cache::ContentCache;
 use crate::content::creation::DocumentTurns;
 use crate::content::packages::PackageTurns;
@@ -48,6 +49,8 @@ pub struct Instance {
     packages: PackageTurns,
     /// The turns of the documents sent alone.
     documents: DocumentTurns,
+    /// The room of the files and assets that arrive.
+    uploads: UploadRoom,
     /// What goes on beside the requests until the instance's last copy is
     /// dropped: listening on each database for the changes that requests wait
     /// for, and, while the instance holds the lease on each, reading the
@@ -157,6 +160,7 @@ impl Instance {
             cat_credential_keys,
             packages: PackageTurns::default(),
             documents: DocumentTurns::default(),
+            uploads: UploadRoom::default(),
             workers,
             work: Arc::new(work),
         })
@@ -183,6 +187,7 @@ parts! {
     cat_credential_keys: Option<CredentialKeys>,
     packages: PackageTurns,
     documents: DocumentTurns,
+    uploads: UploadRoom,
 }
 
 impl Service for Instance {

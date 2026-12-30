@@ -38,7 +38,7 @@ test("a preview that no option would mend is offered again, and asks for no opti
       ? { title: "Mars" }
       : refused(503, "kernel_unavailable"),
   );
-  const { host } = showScreen(<PreviewScreen id="tst_1" version={1} />);
+  const { host } = showScreen(<PreviewScreen id="itm_1" version={1} />);
   await expect
     .poll(() => host.querySelector("[role=alert]")?.textContent)
     .toBe(ENGLISH.problems.kernel_unavailable);
@@ -61,7 +61,7 @@ test.for([
         ? { title: "Mars", declares_context: declaresContext }
         : { id: "prv_1", kernel_url: window.location.origin },
     );
-    const { host } = showScreen(<PreviewScreen id="tst_1" version={1} />);
+    const { host } = showScreen(<PreviewScreen id="itm_1" version={1} />);
     await expect.poll(() => host.querySelector(".staff-player")).not.toBeNull();
     expect(
       [...host.querySelectorAll(".staff-actions button")].map(
@@ -73,6 +73,48 @@ test.for([
     ]);
   },
 );
+
+/** platform/staff-interface/questions#Test of two parts to choose from */
+test("a preview begins with every part that candidates choose, which its context names", async () => {
+  const variable = "CHOSEN_PARTS";
+  const begun: unknown[] = [];
+  answerRequests((path, body) => {
+    if (path === "/v1/previews") {
+      begun.push(JSON.parse(body ?? ""));
+      return { id: "prv_1", kernel_url: window.location.origin };
+    }
+    return path.endsWith("/description")
+      ? { title: "English", declares_context: true }
+      : {
+          candidate_needs: {
+            scores: [],
+            parts: [
+              { identifier: "LISTENING", variable },
+              { identifier: "READING", variable },
+            ],
+          },
+        };
+  });
+  const { host } = showScreen(<PreviewScreen id="tst_1" version={1} />);
+  await expect.poll(() => host.querySelector(".staff-player")).not.toBeNull();
+  expect(begun).toEqual([
+    {
+      test: "tst_1",
+      test_version: 1,
+      context_values: {
+        CHOSEN_PARTS: { list: { identifier: ["LISTENING", "READING"] } },
+      },
+    },
+  ]);
+  press(buttonOf(host, ITEM_BANK.itemBank.previewOptions));
+  await expect
+    .poll(() =>
+      ["variable-0", "value-0"].map(
+        (name) => host.querySelector<HTMLInputElement>(`[name=${name}]`)?.value,
+      ),
+    )
+    .toEqual([variable, "LISTENING READING"]);
+});
 
 test.for<[string, readonly string[], boolean]>([
   ["content_not_deliverable", [], false],
@@ -86,7 +128,7 @@ test.for<[string, readonly string[], boolean]>([
         ? { title: "Mars", declares_context: false }
         : refused(422, code, fields),
     );
-    const { host } = showScreen(<PreviewScreen id="tst_1" version={1} />);
+    const { host } = showScreen(<PreviewScreen id="itm_1" version={1} />);
     await expect
       .poll(() => host.querySelector("[role=alert]")?.textContent)
       .toBeTruthy();

@@ -205,9 +205,9 @@ impl From<TenantError> for ApiError {
 /// The answer to a request the kernel refused for what the client asked, with
 /// the kernel's code, detail, and invalid fields or places in the content,
 /// when the client's request named what the kernel's did by the same members:
-/// the content the kernel does not deliver, a CAT engine it does not call or
-/// that failed, a section's item pool, or an invalid field; and otherwise as
-/// [`failure`] answers.
+/// a context for which the test presents nothing, the content the kernel does
+/// not deliver, a CAT engine it does not call or that failed, a section's item
+/// pool, or an invalid field; and otherwise as [`failure`] answers.
 pub(crate) fn refusal(error: &RequestError) -> ApiError {
     let Some(problem) = error.problem() else {
         return failure(error);
@@ -216,6 +216,7 @@ pub(crate) fn refusal(error: &RequestError) -> ApiError {
         ProblemCode::InvalidRequest => {
             return provatia_api::RequestError::Invalid(invalid_fields(problem)).into();
         }
+        ProblemCode::NothingPresented => Code::NothingPresented,
         ProblemCode::ContentNotDeliverable => Code::ContentNotDeliverable,
         ProblemCode::CatEngineRefused => Code::CatEngineRefused,
         ProblemCode::ItemPoolMismatch => Code::ItemPoolMismatch,

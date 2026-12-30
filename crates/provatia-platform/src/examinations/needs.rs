@@ -26,6 +26,11 @@ pub(crate) struct CandidateNeeds {
     pub(crate) scores: Vec<NeededScore>,
     /// The test parts of which a candidate takes those they chose, in order.
     pub(crate) parts: Vec<ChosenPart>,
+    /// Whether the test has no part but these, so that a candidate who chose
+    /// none may have nothing to start; absent without such parts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    every_part_chosen: Option<bool>,
     /// How many entries of the examination take how many of the parts, the
     /// most parts first; absent of a test alone, and without such parts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -89,7 +94,19 @@ impl CandidateNeeds {
     /// What the test `described` needs, some of whose outcomes `scores`, the
     /// cohort scores of an examination or a template, target.
     pub(crate) fn of(described: &ContentDescription, scores: &[CohortScore]) -> Self {
-        let parts = described.structure.iter().flat_map(|test| &test.parts);
+        let parts: Vec<_> = (described.structure.iter())
+            .flat_map(|test| &test.parts)
+            .collect();
+        let chosen: Vec<ChosenPart> = parts
+            .iter()
+            .filter_map(|part| {
+                Some(ChosenPart {
+                    identifier: part.identifier.as_str().to_owned(),
+                    title: part.title.clone(),
+                    variable: part.chosen_by.as_ref()?.as_str().to_owned(),
+                })
+            })
+            .collect();
         Self {
             scores: described
                 .outcomes
@@ -106,15 +123,8 @@ impl CandidateNeeds {
                     })
                 })
                 .collect(),
-            parts: parts
-                .filter_map(|part| {
-                    Some(ChosenPart {
-                        identifier: part.identifier.as_str().to_owned(),
-                        title: part.title.clone(),
-                        variable: part.chosen_by.as_ref()?.as_str().to_owned(),
-                    })
-                })
-                .collect(),
+            every_part_chosen: (!chosen.is_empty()).then_some(chosen.len() == parts.len()),
+            parts: chosen,
             parts_taken: None,
         }
     }
@@ -238,7 +248,7 @@ mod tests {
             |identifier: &str, title: &str| json!({ "identifier": identifier, "title": title });
         let mut chosen = part("PSI", "Psikotes tambahan");
         chosen["chosen_by"] = json!("CHOSEN_PARTS");
-        let described = |adaptive_sections: serde_json::Value| -> ContentDescription {
+        let needs = |parts: &[&serde_json::Value], adaptive_sections: serde_json::Value| {
             let described = answer(
                 "ContentDescription",
                 json!({
@@ -252,30 +262,36 @@ mod tests {
                         { "identifier": "INTERVIEW", "cardinality": "single", "base_type": "float",
                           "external_scored": "human" },
                     ],
-                    "structure": { "parts": [part("SKB", "Bidang"), chosen] },
+                    "structure": { "parts": parts },
                     "adaptive_sections": adaptive_sections,
                 }),
             );
-            serde_json::from_value(described).expect("a description")
-        };
-
-        let needs = |adaptive_sections| {
-            serde_json::to_value(CandidateNeeds::of(&described(adaptive_sections), &[]))
+            let described: ContentDescription =
+                serde_json::from_value(described).expect("a description");
+            serde_json::to_value(CandidateNeeds::of(&described, &[]))
                 .expect("the needs are written")
         };
+        let everyones = part("SKB", "Bidang");
 
         assert_eq!(
-            needs(json!([])),
+            needs(&[&everyones, &chosen], json!([])),
             json!({
                 "scores": [{ "identifier": "SKD", "label": "Nilai SKD", "number_type": "float",
                              "minimum": 0.0, "maximum": 550.0 }],
                 "parts": [{ "identifier": "PSI", "title": "Psikotes tambahan",
                             "variable": "CHOSEN_PARTS" }],
+                "every_part_chosen": false,
             })
         );
         // The engine of an adaptive section can set the score.
         let adaptive = json!([{ "identifier": "S1" }]);
-        assert_eq!(needs(adaptive)["scores"], json!([]));
+        let chosen_alone = needs(&[&chosen], adaptive);
+        assert_eq!(chosen_alone["scores"], json!([]));
+        assert_eq!(chosen_alone["every_part_chosen"], true);
+        assert_eq!(
+            needs(&[&everyones], json!([])).get("every_part_chosen"),
+            None
+        );
     }
 
     /// platform/entries#Score below 0

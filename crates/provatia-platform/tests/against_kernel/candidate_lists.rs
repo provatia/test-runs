@@ -351,6 +351,7 @@ async fn an_examination_counts_who_lacks_a_score_and_who_takes_how_many_parts() 
     .await;
 
     assert_eq!(needs["scores"][0]["missing"], 1, "{needs}");
+    assert_eq!(needs["every_part_chosen"], true, "{needs}");
     assert_eq!(
         needs["parts_taken"],
         json!([
