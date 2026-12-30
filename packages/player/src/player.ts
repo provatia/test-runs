@@ -33,7 +33,6 @@ import {
   SaveCommentEvent,
   shippedLanguage,
   SubmitItemEvent,
-  UnreadableResponseError,
 } from "@provatia/player-components";
 import { ignorePresses } from "@provatia/tokens/presses";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
@@ -96,16 +95,6 @@ const UNSEEN_SUPPORTS: ReadonlySet<string> = new Set([
   "language-of-interface",
   "additional-testing-time",
 ]);
-
-/** The whole seconds until the first time limit of `snapshot` ends. */
-function secondsLeft(snapshot: Snapshot): number {
-  return Math.ceil(
-    Math.min(
-      ...snapshot.timers.map(({ seconds }) => seconds),
-      snapshot.untilDeliveryEnd ?? Infinity,
-    ),
-  );
-}
 
 /**
  * The complete player: runs the attempt a candidate session token is for,
@@ -255,9 +244,12 @@ export class ProvatiaPlayer extends LitElement {
    * is then neither held by the controller nor saved.
    */
   readonly #delaying = new Set<EventTarget | undefined>();
-  /** How often an interaction gave an answer that cannot be read. */
-  #unread = 0;
-  /** The item the candidate was kept at once, to read that. */
+  /** The last of the `LAST_SECONDS` in which it had the responses reported. */
+  #readAt: number | undefined;
+  /**
+   * The item that kept the candidate, to read that the answer it shows is not
+   * saved, until they change that answer.
+   */
   #keptAt: ItemKey | undefined;
   /**
    * Whether the attempt has a schedule of test parts to tell of, from the
@@ -281,6 +273,7 @@ export class ProvatiaPlayer extends LitElement {
     this.registry = defaultRegistry;
     this.addEventListener(ResponseDelayedEvent.type, (event) => {
       this.#delaying.add(event.composedPath()[0]);
+      this.#keptAt = undefined;
       this.#delayNoted();
     });
     this.addEventListener(ResponseKeptEvent.type, this.#noteReported);
@@ -407,16 +400,15 @@ export class ProvatiaPlayer extends LitElement {
       });
     });
     this.addEventListener(RenderingFailedEvent.type, (event) => {
-      if (event.error instanceof UnreadableResponseError) {
-        this.#unread += 1;
-      }
+      // An answer that cannot be read is not saved, which the page says.
+      this.#delayNoted();
       this.#fail(event.error);
     });
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    applyTokens();
+    applyTokens(this);
     window.addEventListener("online", this.#reconnect);
     document.addEventListener("visibilitychange", this.#catchUp);
     this.#narrow.addEventListener("change", this.#rearrange);
@@ -437,6 +429,17 @@ export class ProvatiaPlayer extends LitElement {
 
   /** Whether an interaction of the item on screen records the candidate. */
   readonly #isRecording = () => this.#itemRenderer()?.isRecording === true;
+
+  /**
+   * Whether an interaction of the item on screen, not of the one it is taking
+   * the place of, shows an answer that it did not give.
+   */
+  readonly #hasUnsaved = () =>
+    this.#shownItem === this.#snapshot?.item?.item &&
+    this.#itemRenderer()?.hasUnsaved === true;
+
+  /** The seconds left now until the first time limit ends. */
+  readonly #secondsLeft = () => this.#controller?.secondsLeft ?? Infinity;
 
   /**
    * Asks the browser to confirm leaving the page: a `beforeunload` event
@@ -588,7 +591,7 @@ export class ProvatiaPlayer extends LitElement {
       if (!signal.aborted) {
         this.#opening = undefined;
         this.requestUpdate();
-        this.#fail(error);
+        this.#fail(error, true);
       }
       return;
     }
@@ -799,6 +802,7 @@ export class ProvatiaPlayer extends LitElement {
       }
     }
     if (snapshot.state === "completed" && previous.state !== "completed") {
+      this.#hasLost ||= this.#itemRenderer()?.hasUnsaved === true;
       this.#hasEnded = true;
       this.#isEnding = true;
       this.#kept?.end();
@@ -817,8 +821,9 @@ export class ProvatiaPlayer extends LitElement {
     ) {
       this.#fail(snapshot.failure);
     }
-    const seconds = secondsLeft(snapshot);
-    if (seconds <= LAST_SECONDS && seconds !== secondsLeft(previous)) {
+    const seconds = Math.ceil(this.#secondsLeft());
+    if (seconds <= LAST_SECONDS && seconds !== this.#readAt) {
+      this.#readAt = seconds;
       // A report reaches the controller by its event, and so does a comment.
       void this.#itemRenderer()?.readResponses();
       this.#commentField()?.save();
@@ -985,7 +990,10 @@ export class ProvatiaPlayer extends LitElement {
     this.#tellEnd();
   }
 
-  /** Shows whether an interaction delays the report of a change. */
+  /**
+   * Shows whether an interaction delays the report of a change, or shows an
+   * answer that it did not give.
+   */
   #delayNoted(): void {
     this.#watchLeaving();
     this.requestUpdate();
@@ -998,6 +1006,7 @@ export class ProvatiaPlayer extends LitElement {
   #watchLeaving(): void {
     if (
       this.#delaying.size > 0 ||
+      this.#hasUnsaved() ||
       this.#unsavedComments > 0 ||
       this.#snapshot?.isHolding === true
     ) {
@@ -1044,8 +1053,8 @@ export class ProvatiaPlayer extends LitElement {
   }
 
   /** Tells the host of `error` with a `PlayerFailedEvent`. */
-  #fail(error: unknown): void {
-    this.dispatchEvent(new PlayerFailedEvent(asError(error)));
+  #fail(error: unknown, isOpening = false): void {
+    this.dispatchEvent(new PlayerFailedEvent(asError(error), isOpening));
   }
 
   /**
@@ -1223,16 +1232,15 @@ export class ProvatiaPlayer extends LitElement {
    * the candidate has just typed, or a response or state that a portable
    * custom interaction changed without telling. A comment goes before the move
    * too, since a press need not take the focus out of its field, and the item
-   * may take none once it has been left. Resolves to whether the
-   * candidate may leave the item: beside an interaction whose answer cannot be
-   * read stands that it is not saved, which they would leave unread, so they
-   * are kept there once, and asked again, they go on.
+   * may take none once it has been left. Resolves to whether the candidate may
+   * leave the item: one that shows an answer that is not saved keeps them the
+   * first time they ask, since their very press may have brought the words that
+   * say so.
    */
   async #readAnswers(): Promise<boolean> {
-    const unread = this.#unread;
     this.#commentField()?.save();
     await this.#itemRenderer()?.readResponses();
-    if (this.#unread === unread || this.#keptAt === this.#shownItem) {
+    if (!this.#hasUnsaved() || this.#keptAt === this.#shownItem) {
       return true;
     }
     this.#keptAt = this.#shownItem;
@@ -1537,7 +1545,14 @@ export class ProvatiaPlayer extends LitElement {
         <div part="saves">
           <slot name="saves">
             <provatia-save-indicator
-              .state=${snapshot === undefined ? undefined : saveState(snapshot, this.#delaying.size > 0)}
+              .state=${
+                snapshot === undefined
+                  ? undefined
+                  : saveState(snapshot, {
+                      isDelayed: this.#delaying.size > 0,
+                      hasUnsaved: this.#hasUnsaved(),
+                    })
+              }
               .locale=${locale}
             ></provatia-save-indicator>
           </slot>
@@ -1626,6 +1641,7 @@ export class ProvatiaPlayer extends LitElement {
                   .catalogCards=${item?.catalog_cards ?? []}
                   .portableCustomInteractions=${item?.portable_custom_interactions ?? []}
                   .status=${item?.item_state ?? "interacting"}
+                  .secondsLeft=${this.#secondsLeft}
                   .finalOnceChosen=${item?.answer_final_once_chosen ?? false}
                   .answered=${item !== undefined && answered.includes(item.item)}
                   .registry=${this.registry}

@@ -348,7 +348,7 @@ test("a preview started again with its options and refused gives the focus to th
         ? refused(422, "content_not_deliverable")
         : { id: "prv_1", kernel_url: window.location.origin },
   );
-  const host = showMain(<PreviewScreen id="tst_1" version={1} />);
+  const host = showMain(<PreviewScreen id="itm_1" version={1} />);
   const player = () => host.querySelector(".staff-player");
   await expect.poll(player).not.toBeNull();
   press(buttonOf(host, words.previewOptions));

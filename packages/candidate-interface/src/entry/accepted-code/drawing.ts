@@ -15,7 +15,7 @@ import {
 } from "lit";
 
 import type { Language, Locale, Strings } from "../../locales/locale.ts";
-import { retry, type Way } from "../flow.ts";
+import { retry, show, type Way } from "../flow.ts";
 import { messagePage } from "../pages.ts";
 import type { EnteredView } from "../views.ts";
 import { BEFORE_START_STYLES, startPage, waitingPage } from "./before-start.ts";
@@ -24,6 +24,7 @@ import * as steps from "./flow.ts";
 import {
   attemptPage,
   PLAYER_STYLES,
+  type PlayerActions,
   type PlayerLocale,
   type PlayerModule,
   playerOf,
@@ -218,8 +219,13 @@ export class EnteredPages {
       case "attempt":
         return attemptPage(
           strings.attempt,
-          this.#playerOf(locale, view.access, () => {
-            void steps.retake(way);
+          this.#playerOf(locale, view.access, {
+            onRefused: () => {
+              void steps.retake(way);
+            },
+            onUnopened: () => {
+              show(way, { page: "unanswered" });
+            },
           }),
         );
       case "serviceSuspended": {
@@ -254,8 +260,13 @@ export class EnteredPages {
       case "review":
         return reviewPage(
           strings.review,
-          this.#playerOf(locale, view.access, () => {
-            void steps.review(way, view.access.attempt);
+          this.#playerOf(locale, view.access, {
+            onRefused: () => {
+              void steps.review(way, view.access.attempt);
+            },
+            onUnopened: () => {
+              void steps.showResults(way, view.access.attempt);
+            },
           }),
           () => {
             void steps.showResults(way);
@@ -359,14 +370,11 @@ export class EnteredPages {
     return this.#playerLocale;
   }
 
-  /**
-   * The player of the attempt `access` gives, or of its review; `onRefused`
-   * is called when the kernel refuses its candidate session token.
-   */
+  /** The player of the attempt `access` gives, or of its review. */
   #playerOf(
     locale: Locale,
     access: AttemptAccess,
-    onRefused: () => void,
+    whereNotShown: Pick<PlayerActions, "onRefused" | "onUnopened">,
   ): TemplateResult | typeof nothing {
     const player = this.#player;
     const strings = this.#stringsOf(locale);
@@ -376,7 +384,7 @@ export class EnteredPages {
           onCompleted: (change, allSaved) => {
             void steps.complete(this.#holder.way, change, allSaved);
           },
-          onRefused,
+          ...whereNotShown,
         });
   }
 }

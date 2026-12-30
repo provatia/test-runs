@@ -10,13 +10,14 @@ import {
   FIRST_ITEM,
   RESPONSE,
   ScriptedKernel,
+  stateRequests,
   warmUp,
 } from "./scripted-kernel.ts";
 
 takeWholePauses();
 
 /** player/attempt-controller#Countdown corrected by the kernel */
-test("each timer counts down by the device's clock between responses, and takes the remaining time of each response", async () => {
+test("each timer counts down by the device's clock between responses, and takes the lesser time that a response reports", async () => {
   vi.useFakeTimers();
   const kernel = new ScriptedKernel();
   kernel.remainingTimes = warmUp(120);
@@ -26,17 +27,45 @@ test("each timer counts down by the device's clock between responses, and takes 
     await pass(1000);
     expect(controller.snapshot.timers).toEqual(warmUp(119));
     await pass(29_000);
-    kernel.remainingTimes = warmUp(95);
+    kernel.remainingTimes = warmUp(85);
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    expect(controller.snapshot.timers).toEqual(warmUp(90));
+    await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.saves[RESPONSE] === "saved",
+    );
+    expect(controller.snapshot.timers).toEqual(warmUp(85));
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Answer that took long to arrive */
+test("an acknowledgement that arrives late leaves the time as it was counted, and time granted since sets it up", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  kernel.remainingTimes = warmUp(50);
+  const controller = await kernel.open(storeForEnvironment("late-answer"));
+  try {
     kernel.hold();
     controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
     await kernel.receiving(1);
-    expect(controller.snapshot.timers).toEqual(warmUp(90));
+    await pass(8000);
     kernel.release();
     await firstSnapshot(
       controller,
       (snapshot) => snapshot.saves[RESPONSE] === "saved",
     );
-    expect(controller.snapshot.timers).toEqual(warmUp(95));
+    expect(controller.snapshot.timers).toEqual(warmUp(42));
+    kernel.grant(warmUp(642));
+    expect(
+      (
+        await firstSnapshot(
+          controller,
+          ({ timers }) => (timers[0]?.seconds ?? 0) > 42,
+        )
+      ).timers,
+    ).toEqual(warmUp(642));
   } finally {
     controller.close();
   }
@@ -50,9 +79,6 @@ test("a device whose clock stood still is given the time left at the host's word
   const controller = await kernel.open(storeForEnvironment("slept"));
   try {
     kernel.remainingTimes = warmUp(20);
-    const asked = () =>
-      kernel.routes.filter((route) => /\/state(\?|$)/.test(route)).length;
-    const before = asked();
     controller.reconnect();
     controller.reconnect();
     await firstSnapshot(
@@ -60,7 +86,8 @@ test("a device whose clock stood still is given the time left at the host's word
       ({ timers }) => (timers[0]?.seconds ?? Infinity) <= 20,
     );
     expect(controller.snapshot.timers).toEqual(warmUp(20));
-    expect(asked()).toBe(before + 1);
+    await pass(0);
+    expect(stateRequests(kernel)).toEqual({ atOnce: 1, waiting: 2 });
   } finally {
     controller.close();
   }

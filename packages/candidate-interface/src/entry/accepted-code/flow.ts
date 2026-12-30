@@ -568,6 +568,7 @@ export async function showEntry(
 const START_REFUSALS = new Map<string | undefined, StartRefusal>([
   ["examination_suspended", "suspended"],
   ["examination_settings_refused", "notStarted"],
+  ["nothing_presented", "nothingPresented"],
   ["start_code_wrong", "startCodeWrong"],
   ["start_code_not_released", "startCodeNotReleased"],
   ["organization_suspended", "serviceSuspended"],

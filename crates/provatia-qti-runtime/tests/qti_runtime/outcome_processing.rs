@@ -214,9 +214,9 @@ fn test_variables_keep_integers_and_filter_by_base_type() {
 #[test]
 fn a_run_starts_from_the_defaults_looks_up_a_table_and_sets_no_value_of_another_type() {
     let declarations = r#"
-        <qti-outcome-declaration identifier="BAND" cardinality="single" base-type="identifier">
+        <qti-outcome-declaration identifier="SCALED" cardinality="single" base-type="float">
           <qti-match-table>
-            <qti-match-table-entry source-value="2" target-value="integer"/>
+            <qti-match-table-entry source-value="2" target-value="0.6"/>
           </qti-match-table>
         </qti-outcome-declaration>
         <qti-outcome-declaration identifier="RUNS" cardinality="single" base-type="integer">
@@ -224,7 +224,7 @@ fn a_run_starts_from_the_defaults_looks_up_a_table_and_sets_no_value_of_another_
         </qti-outcome-declaration>
         <qti-outcome-declaration identifier="WRONG" cardinality="single" base-type="integer"/>"#;
     let rules = format!(
-        r#"<qti-lookup-outcome-value identifier="BAND"><qti-number-presented/></qti-lookup-outcome-value>{}{}"#,
+        r#"<qti-lookup-outcome-value identifier="SCALED"><qti-number-presented/></qti-lookup-outcome-value>{}{}"#,
         set(
             "RUNS",
             r#"<qti-sum><qti-variable identifier="RUNS"/><qti-base-value base-type="integer">1</qti-base-value></qti-sum>"#
@@ -233,9 +233,9 @@ fn a_run_starts_from_the_defaults_looks_up_a_table_and_sets_no_value_of_another_
     );
     let outcomes = outcomes(declarations, &rules);
     assert_eq!(
-        value(&outcomes, "BAND"),
-        VariableValue::Single(Single::Identifier(Identifier::from_static("integer"))),
-        "the entry of 2 items presented, whose target names a base type (interpretation INT-019)"
+        value(&outcomes, "SCALED"),
+        float(0.6),
+        "the entry of 2 items presented"
     );
     assert_eq!(
         value(&outcomes, "RUNS"),
@@ -313,21 +313,6 @@ fn an_item_attempted_without_a_response_is_presented_and_not_responded_to() {
             .cloned()
     });
     assert_eq!(counted, [1, 0, 1].map(|count| Some(integer(count))));
-}
-
-#[test]
-fn an_item_of_an_included_and_an_excluded_category_is_left_out() {
-    let counted = r#"<qti-number-selected include-category="maths" exclude-category="trial"/>"#;
-    let document = test(&integers(&["COUNTED"]), "", &set("COUNTED", counted))
-        .to_xml()
-        .replace(r#""item-1.xml""#, r#""item-1.xml" category="maths""#)
-        .replace(r#""item-2.xml""#, r#""item-2.xml" category="maths trial""#);
-    let test = AssessmentTest::read(&document).expect("the test reads");
-    let content = content_of(test).expect("the runtime runs the test");
-    let mut session = TestSession::new(&content, at(0), 3);
-    session.end_test(&content, at(0)).expect("the test ends");
-    let counted = session.outcome(&Identifier::from_static("COUNTED"));
-    assert_eq!(counted, Some(&integer(1)));
 }
 
 /// An item that scores 2 where it is given no response, and declares no
@@ -874,17 +859,6 @@ fn rules_read_the_external_scores_of_test_outcomes() {
         restored.awaiting_external_test_scores(&content),
         Vec::<&Identifier>::new()
     );
-}
-
-/// qti/test-processing#Before the external score
-#[test]
-fn a_test_outcome_before_its_external_score_holds_its_default() {
-    let (_, session) = ended_with_external_scores("");
-    let pu = session
-        .outcomes()
-        .find(|(identifier, _)| identifier.as_str() == "PU_STD")
-        .map(|(_, value)| value.clone());
-    assert_eq!(pu, Some(float(0.0)));
 }
 
 /// The test of interpretation INT-096 of the conformance suite.

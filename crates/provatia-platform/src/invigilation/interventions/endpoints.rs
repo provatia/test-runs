@@ -159,10 +159,16 @@ impl Requested {
 /// answers with none changed and none refused.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct Intervened {
-    /// The attempts the request changed.
+    /// The attempts the request changed. One that stood so already, or has
+    /// ended meanwhile, is neither among them nor in `not_changed`.
     changed: usize,
     /// Each entry whose attempt the request could not change, with its
-    /// reason.
+    /// reason: `kernel_unavailable` for each not yet asked for once the
+    /// kernel does not answer. A suspension or a resumption with another
+    /// idempotency key, or none, then acts on the attempts left. Time is
+    /// granted to each of these entries whose attempt an observation shows
+    /// without it, since a grant to the examination adds it again to the
+    /// others.
     not_changed: Vec<EntryRefusal>,
 }
 
@@ -492,7 +498,8 @@ async fn act_on_each(
     tag = "invigilation",
     summary = "Suspend an attempt",
     description = "Suspends the entry's open attempt in the kernel: its time stops, and its candidate's \
-                   requests are refused until it is resumed.",
+                   requests are refused until it is resumed. It ends a break of the candidate, who then cannot \
+                   return by themselves, and the time from then on counts as no break.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -501,7 +508,7 @@ async fn act_on_each(
     responses(
         (status = 200, description = "The entry, whose attempt is suspended", body = EntryView),
         (status = 403, description = ENTRY_NOT_ASSIGNED),
-        (status = 409, description = "The entry has no open attempt: `no_open_attempt`; or it is suspended already: `attempt_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
+        (status = 409, description = "The entry has no open attempt: `no_open_attempt`; or it is suspended already, but for a break: `attempt_suspended`; or the examination is a draft: `examination_not_published`; or closed: `examination_closed`"),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:write"]), ("platform_credential" = ["invigilation:write"])),
@@ -610,7 +617,10 @@ pub(crate) async fn grant_time(
     tag = "invigilation",
     summary = "Terminate an attempt",
     description = "Completes the entry's open attempt with the responses saved so far. The entry is \
-                   `completed` once the assessment platform has followed the kernel's event of it.",
+                   `completed` once the assessment platform has followed the kernel's event of it. This is the \
+                   measure for misconduct: the attempt has no score report, and the entry no rank and no further \
+                   attempt. An entry whose candidate cannot go on for another cause, as one taken ill, is moved \
+                   to another examination instead.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),

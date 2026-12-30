@@ -25,7 +25,7 @@ use rescorings::Replaced;
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::pagination::{self, ListOrder};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code};
 use crate::database::{Transaction, tenant_transaction};
 use crate::events::{self, EventType, NewEvent, Resource};
 use crate::id::{DeliveryId, ItemId, TestId};
@@ -90,40 +90,39 @@ macro_rules! select_deliveries {
 
 use select_deliveries;
 
-/// What a candidate may see of a completed attempt, besides the test
-/// feedback shown at its end (`specs/kernel/review` "Review after
-/// completion").
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type,
-)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-pub(crate) enum ReviewPolicy {
-    /// Nothing more.
-    #[default]
-    None,
-    /// The items and the candidate's responses.
-    Responses,
-    /// The items, the candidate's responses, the correct responses, the
-    /// outcomes, and the item feedback.
-    ResponsesAndSolutions,
+provatia_api::named_values! {
+    /// What a candidate may see of a completed attempt, besides the test
+    /// feedback shown at its end (`specs/kernel/review` "Review after
+    /// completion").
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+    pub(crate) enum ReviewPolicy(
+        "a review policy",
+        "What a candidate may see of a completed attempt, besides the test feedback shown at its end."
+    ) {
+        /// Nothing more.
+        #[default]
+        None = "none",
+        /// The items and the candidate's responses.
+        Responses = "responses",
+        /// The items, the candidate's responses, the correct responses, the
+        /// outcomes, and the item feedback.
+        ResponsesAndSolutions = "responses_and_solutions",
+    }
 }
 
-impl member::Enumeration for ReviewPolicy {}
-
-/// Whether a delivery starts new attempts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-pub(crate) enum DeliveryState {
-    /// It starts new attempts.
-    Open,
-    /// It was closed: it starts no new attempt, and those open when it was
-    /// closed run to completion.
-    Closed,
+provatia_api::named_values! {
+    /// Whether a delivery starts new attempts.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum DeliveryState(
+        "a state of a delivery",
+        "Whether a delivery starts new attempts."
+    ) {
+        Open = "open",
+        /// A client closed it, or its end came: it starts no new attempt, and
+        /// those open when a client closed it run to completion, or to its end.
+        Closed = "closed",
+    }
 }
-
-impl member::Enumeration for DeliveryState {}
 
 /// A delivery.
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
@@ -311,19 +310,25 @@ impl ItemVersion {
     }
 }
 
-/// What a rescoring puts in place: a version of an item the delivery's test
-/// version pins, the scoring of a version of the test, or the points of an item
-/// for every answer to it.
+/// What a rescoring puts in place.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(untagged)]
 pub(crate) enum Rescoring {
+    /// A version of an item in the place of the one that scores it, as when
+    /// an answer key was wrong.
     Item(ItemVersion),
+    /// The scoring of a version of the test, with the later versions of the
+    /// items that it pins, as when a conversion table, a pass mark, or a
+    /// weight was wrong, or an item is worth other points.
     Test(ScoringVersion),
+    /// The highest score of an item, whatever was answered, as when a
+    /// question has no right answer. It goes to each candidate given the item,
+    /// opened or not, and not to one whom a pre-condition or a branch rule led
+    /// past it. The item is presented as before.
     Annulment(AnnulledItem),
 }
 
-/// An item that a rescoring annuls: every candidate given it has its points,
-/// whatever they answered.
+/// An item that a rescoring annuls.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct AnnulledItem {
     item: ItemId,
@@ -371,8 +376,6 @@ impl Rescoring {
         (status = 200, description = "The delivery", body = Delivery, headers(
             ("ETag" = String, description = "The entity tag of what a change of the delivery changes"),
         )),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:read"])),
@@ -410,7 +413,7 @@ pub(crate) struct DeliveryFilter {
     #[param(value_type = Option<TestId>, nullable = false)]
     test: Option<String>,
     /// Only deliveries whose title contains this text, compared without
-    /// regard to case.
+    /// regard to case or to how an accent is encoded.
     #[param(nullable = false)]
     title: Option<String>,
     /// Which delivery leads; the one created first when omitted.
@@ -482,8 +485,6 @@ macro_rules! select_page {
     params(PageQuery, DeliveryFilter),
     responses(
         (status = 200, description = "A page of the tenant's deliveries", body = Page<Delivery>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The limit, cursor, state, test, or order is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:read"])),
@@ -525,17 +526,14 @@ pub(crate) async fn list(
     operation_id = "close_delivery",
     tag = "deliveries",
     summary = "Close a delivery",
-    description = "Closes the delivery: it starts no new attempt, while the attempts open in it run to completion. \
-                   Closing a closed delivery changes nothing.",
+    description = "Closes the delivery: it starts no new attempt, while the attempts open in it run to completion, or \
+                   to its end. Closing a closed delivery changes nothing.",
     params(
         ("delivery" = DeliveryId, Path, description = "The delivery"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions"),
     ),
     responses(
         (status = 200, description = "The delivery, closed", body = Delivery),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The idempotency key is invalid or was used for a different request: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:write"])),

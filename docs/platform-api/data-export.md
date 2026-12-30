@@ -23,7 +23,6 @@ unzip -p /tmp/provatia-candidate.zip candidate.json \
 [
   { "title": "Mars", "awaiting_release": false, "attempts": 1 },
   { "title": "Mars, resit", "awaiting_release": false, "attempts": 0 },
-  { "title": "Mars, examination hall", "awaiting_release": true, "attempts": 0 },
   { "title": "Mars, second sitting", "awaiting_release": false, "attempts": 1 }
 ]
 ```
@@ -34,7 +33,7 @@ unzip -p /tmp/provatia-candidate.zip candidate.json \
 | `audit_records` | Who changed their record, and when |
 | `examinations` | Each examination they were entered in: |
 | `entry` | their room, their time, the parts they chose, and their scores from elsewhere |
-| `record` | [what happened](invigilation.md#record-of-an-entry): admissions, incidents, interventions, withdrawals with their reasons, and when each answer was saved |
+| `record` | what happened: admissions, incidents, interventions, withdrawals with their reasons, and when each answer was saved |
 | `rank`, `rank_before_rescoring`, `score_reports`, `attempts` | the rank, the one before the last [rescoring](results.md#rescoring-an-examination) where that changed it, the reports, and [the result](results.md#the-result-of-an-attempt) of each completed attempt, with each answer, comment, score, mark, and correction, and without the right answers |
 
 Beside it stands each file they uploaded, as `<attempt>-<file>` with the extension of the name they gave it, such as `.docx`. Read the archive before you hand it over: the comments of markers, the incidents, and the reasons were written for staff.
@@ -143,8 +142,8 @@ Mars, draft
 | `content/<test>-<version>.zip`, `content/<item>-<version>.zip` | Each test and item as a [QTI package](item-bank.md#exporting-content), which another system imports: its latest version, each that an examination offers, and each that scored an answer |
 | `content/<section>-<version>.xml`, `content/<stimulus>-<version>.xml` | The QTI document of each question set and passage |
 | `examinations.jsonl`, `<examination>/entries.jsonl`, `<examination>/incidents.jsonl` | Each examination with its settings, its candidates, and its incidents |
-| `<examination>/results.jsonl`, `<attempt>.json`, `<attempt>-<file>`, `<entry>.json` | Each entry's scores, rank, and score reports; [the result](results.md#the-result-of-an-attempt) of each completed attempt, and the files uploaded in it; and [what happened](invigilation.md#record-of-an-entry) to each entry. A draft has no results |
-| `<examination>/report.json` | The [report](invigilation.md#report-of-an-examination) of each closed examination: who was there, what happened, and the signatures of its staff, those under the reports of its rooms included |
+| `<examination>/results.jsonl`, `<attempt>.json`, `<attempt>-<file>`, `<entry>.json` | Each entry's scores, rank, and score reports; [the result](results.md#the-result-of-an-attempt) of each completed attempt, and the files uploaded in it; and what happened to each entry. A draft has no results |
+| `<examination>/report.json` | The report of each closed examination: who was there, what happened, and the signatures of its staff, those under the reports of its rooms included |
 | `audit-records.jsonl` | The audit trail |
 
 Every version of an item that scored an answer is there:

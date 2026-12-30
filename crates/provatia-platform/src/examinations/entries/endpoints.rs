@@ -705,7 +705,6 @@ impl EntryFilter {
     responses(
         (status = 200, description = "A page of entries", body = Page<EntryView>),
         (status = 403, description = "the staff session or the platform credential lacks `examinations:read`, or, to limit the entries to a reference, `candidates:read`: `missing_scope`"),
-        (status = 422, description = "The state, the room, the outcome, the reference, the limit, or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:read"]), ("platform_credential" = ["examinations:read"])),
 )]
