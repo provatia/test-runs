@@ -17,7 +17,7 @@ const WORDS = EXAMINATIONS.examinations;
 const END = "2027-01-11T11:00:00Z";
 const LATER = "2027-01-11T11:15:00Z";
 
-/** The draft that ends at 11:00, before the breaks of 1 entry may be over. */
+/** The draft that ends at 11:00, before 1 entry may have finished. */
 const ENDING: ExaminationInFull = {
   ...DRAFT,
   ends_at: END,
@@ -48,7 +48,7 @@ function shown(read: (isChanged: boolean) => ExaminationInFull) {
 }
 
 /** platform/staff-interface/examinations#Later end taken */
-test("staff told of a break that may not fit take the later end offered, and are told no more", async () => {
+test("staff told of time that may not fit take the later end offered, and are told no more", async () => {
   const { host, changes } = shown((isChanged) =>
     isChanged
       ? { ...ENDING, ends_at: LATER, unfit_breaks: { entries: 0 } }

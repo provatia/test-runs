@@ -12,6 +12,7 @@ pub mod deletion;
 pub(crate) mod endpoints;
 pub mod entries;
 mod entry_numbers;
+pub(crate) mod entry_times;
 pub(crate) mod held;
 pub mod kernel_requests;
 pub(crate) mod moves;
@@ -29,6 +30,7 @@ mod shared_items;
 mod storage;
 pub(crate) mod supports;
 pub(crate) mod taken_along;
+pub(crate) mod test_times;
 pub mod window;
 pub(crate) mod withdrawals;
 

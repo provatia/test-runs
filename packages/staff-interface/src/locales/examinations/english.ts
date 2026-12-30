@@ -163,13 +163,13 @@ export const ENGLISH = {
         : `The test goes on by itself after ${minutes} minutes of breaks in all, whether or not the candidate is back.`,
     breaksUnfit: (count: number, end: string) =>
       count === 1
-        ? `1 candidate who may take breaks may not finish before everyone stops ${end}.`
-        : `${shown(count)} candidates who may take breaks may not finish before everyone stops ${end}.`,
+        ? `1 candidate with more time or breaks may not finish before everyone stops ${end}.`
+        : `${shown(count)} candidates with more time or breaks may not finish before everyone stops ${end}.`,
     breaksFitBy: (end: string) => `They would if everyone stopped ${end}.`,
     breaksWithoutEnd:
-      "Their breaks have no limit, so no end is sure to be late enough.",
+      "Their time or their breaks have no limit, so no end is sure to be late enough.",
     breaksUnchecked:
-      "Whether every break fits before the end could not be checked. Open this page again before publishing.",
+      "Whether more time and breaks fit before the end could not be checked. Open this page again before publishing.",
     endLater: (end: string) => `Let everyone stop ${end}`,
     isScoredOutOf100: "The test has a new version, scored out of 100.",
     admissionGroup: "Admission",

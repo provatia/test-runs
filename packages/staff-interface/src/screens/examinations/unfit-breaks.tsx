@@ -1,8 +1,8 @@
 /**
- * What the page of a draft says of the candidates whose breaks may not fit
- * before the end for everyone, with the end that would be late enough
- * (`specs/platform/staff-interface/examinations` "Limit of breaks on the
- * examination's form"). It says how many, and never who.
+ * What the page of a draft says of the candidates whose additional time or
+ * breaks may not fit before the end for everyone, with the end that would be
+ * late enough (`specs/platform/staff-interface/examinations` "Limit of breaks
+ * on the examination's form"). It says how many, and never who.
  */
 import type { Examination, ExaminationInFull } from "@provatia/platform-client";
 import type { ReactNode } from "react";
@@ -23,10 +23,10 @@ function wholeMinute(instant: string): string {
 }
 
 /**
- * The notice of the draft `examination`, read as `read`: nothing when every
- * break fits, and that it could not be checked when the platform did not
- * answer with it. One who `changes` the examination is offered the later
- * end, or, without a limit of breaks, the way to state one.
+ * The notice of the draft `examination`, read as `read`: nothing when they
+ * fit, and that it could not be checked when the platform did not answer with
+ * it. One who `changes` the examination is offered the later end, or, where
+ * none is sure to do, the way to its settings.
  */
 export function UnfitBreaksNotice({
   examination,

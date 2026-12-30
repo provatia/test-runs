@@ -5788,7 +5788,7 @@
           "examinations"
         ],
         "summary": "Retrieve an examination",
-        "description": "The examination, with the number of its entries, when its first result was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the progress of a rescoring while one runs, the last two as the kernel holds them, and the other examinations that can present items of its test version; of a draft, also how many of its entries may not finish before its end with the breaks their candidates are granted, and what their papers are worth where that differs.",
+        "description": "The examination, with the number of its entries, when its first result was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the progress of a rescoring while one runs, the last two as the kernel holds them, and the other examinations that can present items of its test version; of a draft, also how many of its entries may not finish before its end with their additional time or breaks, and what their papers are worth where that differs.",
         "operationId": "get_examination",
         "parameters": [
           {
@@ -27400,7 +27400,7 @@
           "maximum_seconds": {
             "type": "integer",
             "format": "int64",
-            "description": "The seconds an attempt may take, without breaks and with the\ncandidate's additional time; absent where nothing limits it, or the\nkernel does not describe the test within 1 second.",
+            "description": "The seconds an attempt may take in the test parts it is presented,\nwithout breaks and with the candidate's additional time; absent where\nnothing limits it, or the kernel does not describe the test within 1\nsecond.",
             "minimum": 0
           },
           "name": {
@@ -27416,7 +27416,7 @@
             "items": {
               "$ref": "#/components/schemas/CandidatePart"
             },
-            "description": "The test parts that open and close by the clock, in order; none where\nthe time of the test begins with its attempt."
+            "description": "The test parts that open and close by the clock, in order, of those\nthat an attempt of the entry is presented, and all of the test where\nthe kernel does not describe it within 1 second; none where the time of\nthe test begins with its attempt."
           },
           "questions": {
             "type": "integer",
@@ -29830,7 +29830,7 @@
               "maximum_seconds": {
                 "type": "integer",
                 "format": "int64",
-                "description": "The longest an attempt runs without additional time, in seconds;\nabsent where nothing limits it, and when the kernel does not describe\nthe test within 1 second.",
+                "description": "The longest an attempt of one of its entries runs without additional\ntime, in seconds, by the test parts that its candidate takes, or before\nit has any, those that its `context_values` name; absent where nothing\nlimits it, where that is no part, and when the kernel does not describe\nthe test within 1 second.",
                 "minimum": 0
               },
               "paper_points": {
@@ -29853,7 +29853,7 @@
               },
               "unfit_breaks": {
                 "$ref": "#/components/schemas/UnfitBreaks",
-                "description": "Of a draft, the entries whose candidates are granted breaks that may\nnot fit before `ends_at`; absent when the kernel does not describe\nits test version within 1 second."
+                "description": "Of a draft, the entries whose additional time or breaks may not fit\nbefore `ends_at`; absent when the kernel does not describe its test\nversion within 1 second."
               }
             }
           }
@@ -37073,7 +37073,7 @@
           "maximum_seconds": {
             "type": "integer",
             "format": "int64",
-            "description": "The longest an attempt at it runs without additional time, in seconds;\nabsent where nothing limits it.",
+            "description": "The longest an attempt at it runs without additional time, in seconds,\nthat of a candidate who takes every part where they choose among them;\nabsent where nothing limits it.",
             "minimum": 0
           },
           "outcomes": {
@@ -37334,21 +37334,21 @@
       },
       "UnfitBreaks": {
         "type": "object",
-        "description": "The entries whose candidates are granted breaks that may not fit before\nthe end of the examination.",
+        "description": "The entries whose candidates may not finish before the end of the\nexamination with the additional time or the breaks they are given.",
         "required": [
           "entries"
         ],
         "properties": {
           "entries": {
             "type": "integer",
-            "format": "int32",
+            "format": "int64",
             "description": "How many entries.",
             "minimum": 0
           },
           "finishes_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the last of them would finish, having started at `closes_at`\nand taken every break; absent when there is none, or when the\nexamination states no `break_minutes`."
+            "description": "When the last of them would finish, having started at `closes_at`,\nused the time of each test part they take, and taken every break;\nabsent when there is none, or when nothing limits the time or the\nbreaks of one."
           }
         }
       },

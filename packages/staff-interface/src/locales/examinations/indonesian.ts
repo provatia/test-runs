@@ -145,12 +145,12 @@ export const INDONESIAN: typeof ENGLISH = {
         ? "Tidak ada yang boleh beristirahat."
         : `Tes berjalan lagi sendiri setelah ${minutes} menit istirahat seluruhnya, sudah kembali atau belum pesertanya.`,
     breaksUnfit: (count, end) =>
-      `${shown(count)} peserta yang boleh beristirahat mungkin belum selesai saat semua berhenti ${end}.`,
+      `${shown(count)} peserta dengan waktu tambahan atau istirahat mungkin belum selesai saat semua berhenti ${end}.`,
     breaksFitBy: (end) => `Bila semua berhenti ${end}, waktunya cukup.`,
     breaksWithoutEnd:
-      "Istirahatnya tidak dibatasi, jadi tidak ada akhir yang pasti cukup.",
+      "Waktu atau istirahatnya tidak dibatasi, jadi tidak ada akhir yang pasti cukup.",
     breaksUnchecked:
-      "Belum bisa diperiksa apakah semua istirahat cukup sebelum ujian berakhir. Buka lagi halaman ini sebelum menerbitkan.",
+      "Belum bisa diperiksa apakah waktu tambahan dan istirahat cukup sebelum ujian berakhir. Buka lagi halaman ini sebelum menerbitkan.",
     endLater: (end) => `Ubah akhir menjadi ${end}`,
     isScoredOutOf100: "Tes ini punya versi baru, dengan skor dari 100.",
     admissionGroup: "Penerimaan peserta",

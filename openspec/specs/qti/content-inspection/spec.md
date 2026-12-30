@@ -163,6 +163,13 @@ The description of a test part SHALL name the context variable that chooses the 
 - **WHEN** a test is described whose part `PSI` has the pre-condition that `CHOSEN_PARTS` is not NULL and holds `PSI`, and whose part `P1` has none
 - **THEN** the description names `CHOSEN_PARTS` for `PSI`, and no variable for `P1`
 
+### Requirement: Chosen part of an attempt without a choice
+Of a test part that a context variable chooses, the description SHALL say whether an attempt that is given no value of the variable is presented it: where the variable's default holds the part's identifier, or where it has no default and the pre-condition does not ask whether the variable is NULL, since a pre-condition that is NULL keeps no part out (`specs/qti/test-processing`).
+
+#### Scenario: Part that nobody chose
+- **WHEN** two parts are described whose pre-conditions ask whether `CHOSEN_PARTS`, without a default, holds their identifier, the second once it is not NULL
+- **THEN** an attempt without a value of `CHOSEN_PARTS` is presented the first, and not the second
+
 ### Requirement: Companion materials of an item
 The library SHALL list the companion materials an item declares: its calculators, rules, protractors, digital materials, and physical materials, in this order, each with what its author calls it, which is the label of a digital material, where it has one, and the description of any other.
 
