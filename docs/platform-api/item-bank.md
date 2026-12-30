@@ -358,7 +358,7 @@ A text is markup of the HTML that QTI takes: `<p>`, `<strong>`, `<em>`, `<sup>`,
 | `<img>` | Its `src`, a [file](#files), and in `alt` what it shows, or `alt=""` where it only decorates; the refusal of one without `alt` gives its number |
 | `<audio>` | Its `src`. It stands between the blocks, only in the text of a question or a passage, and one entry of `sounds` names it as `file`. Where words are marked, or gaps are filled from a bank, it stands before the first of them, as a `<video>` does |
 
-The entries of `sounds` stand in any order. Each states a `transcript`, a text for candidates whose access needs ask for it, or `tests_listening` as `true`, which tells whoever assigns access needs that there is none. For a question it may state `plays`, how often a candidate plays the sound, 1 to 10 times, `starts_by_itself`, and `repeats_by_itself`.
+The entries of `sounds` stand in any order. Each states a `transcript`, a text for candidates whose access needs ask for it, or `tests_listening` as `true`, where no candidate is shown what is heard: tell whoever assigns access needs. For a question it may state `plays`, how often a candidate plays the sound, 1 to 10 times, `starts_by_itself`, and `repeats_by_itself`.
 
 ### Passages
 

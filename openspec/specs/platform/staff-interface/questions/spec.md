@@ -188,6 +188,13 @@ The interface SHALL draw by chance the order in which candidates find the choice
 - **WHEN** an author moves "are" before "is" in the list of a gap, and adds "were"
 - **THEN** "are" stands before "is" in the question saved
 
+### Requirement: Match of one pair
+What an author types as the match of one entry SHALL change the match of that entry alone, also where another entry has the same. The match of the others SHALL keep its name, by which the answers already given name it, so that a rescoring counts them as before.
+
+#### Scenario: Match of one pair of two that share it
+- **WHEN** an author opens a question that pairs Indonesia and Japan with "Asia", and types "East Asia" as the match of Japan
+- **THEN** Indonesia is matched with "Asia" as before, and an answer that matched Indonesia with it is right in the question saved
+
 ### Requirement: Nothing sent tells what is right
 A candidate who reads the source of the page SHALL learn nothing of what is right from how the interface states a question. It SHALL draw by chance the name of each choice of a gap, match, entry, word of a bank, place in a text, and place on a picture, SHALL state the places of a picture row by row from its top, each from the left, and SHALL let every word or match be used as often as the one that is right most often, where the author gives all the same number.
 

@@ -447,7 +447,7 @@ On the page of a candidate, **Take out of this examination** takes them off a dr
 |---|---|---|
 | At the top | **How often each may take it** | From 1 to 10 attempts |
 | | **Opens at**, **Nobody starts after** | Who has started goes on until their own time is over, until they finish a test without a time limit, or until everyone stops |
-| | **Everyone stops at** | Ends every attempt at one time, whatever is left. Without it, an examination of a test without a time limit stays open until the last candidate has finished |
+| | **Everyone stops at** | Ends every attempt at one time, whatever is left, extra time and breaks included. Without it, an examination of a test without a time limit stays open until the last candidate has finished |
 | | **Most minutes of breaks, for each candidate** | For those whose [access needs](#candidates) let them take breaks. The test goes on by itself once these minutes are used up. Empty for no limit |
 | **Safe Exam Browser** | **Taken in Safe Exam Browser** | Once saved, **Save the configuration**, open it on a reference computer in each version of the browser that candidates use, and enter the **Browser Exam Keys** it computes. After a change of the test or of the device check, do so again. The [quit password](#quit-password) is here too |
 | **Admission** | **Who lets candidates in** | **An invigilator, who checks each**, or **Their code alone, as they enter it** |
@@ -490,7 +490,7 @@ If the test cannot be shown to candidates, the screen lists why. Where it lets a
 
 ### Make another like it
 
-On an examination's page, **More** › **Make another like this** opens a new one with the same settings, as for a make-up examination, the next of a series, or one published with a wrong setting. Its candidates, codes, and times are not copied. [Standardised scores](#settings) of the two do not compare: to rank those of a make-up with the rest, give its candidates a [room with later hours](#hold-it-in-several-rooms) in the first examination instead, before it closes.
+On an examination's page, **More** › **Make another like this** opens a new one with the same settings, as for a make-up examination, the next of a series, or one published with a wrong setting. Its candidates, rooms, codes, and times are not copied. [Standardised scores](#settings) of the two do not compare: to rank those of a make-up with the rest, give its candidates a [room with later hours](#hold-it-in-several-rooms) in the first examination instead, before it closes.
 
 ### Sell one place after another
 
@@ -507,7 +507,7 @@ One examination holds every room, place, and session, with one rank, one score b
 
 1. Enter the **Name of the room**, such as "Lab 1", or "Bandung, session 1" where it needs both, and press **Add a room**. Go on with the next. The rooms that your list of candidates names are there already.
 2. Press **Divide … candidates**. Each room has a number, filled in evenly, and takes that many in the order of the list. Where a room has fewer seats, type how many: the others share the rest. Below them stands who stays without a room, or how many are too many. **Divide … candidates** there places everyone at once.
-3. Open a room that has times of its own, and enter when it **Opens** and **Nobody starts after**, within the examination's. A room without times has the examination's.
+3. Open a room that has times of its own, and enter when it **Opens** and **Nobody starts after**, within the examination's. A room without times has the examination's. Where somebody in a room may take longer by their access needs, the list says until when: let the next session begin there after that. Where everyone stops before, choose an earlier **Nobody starts after** for the room, or a later **Everyone stops at** in **Settings**.
 4. Tick its **Invigilators**. They act in every room they are ticked in, and in no other. A room with candidates and no invigilator of its own stands out in the list.
 5. Print the slips under [Access codes](#access-codes). Each says when its candidate comes, and until when they may start.
 

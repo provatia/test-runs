@@ -289,7 +289,7 @@ export const ENGLISH = {
       "For candidates who cannot hear it. Others do not see it.",
     testsListening: "The question tests listening",
     testsListeningDescription:
-      "Then nothing stands for the sound, and staff who assign access needs are told so.",
+      "Then nothing stands for the sound, also for candidates who cannot hear it. Tell whoever assigns access needs.",
     playing: "Candidates may play it",
     plays: "How often",
     asOften: "As often as they like",

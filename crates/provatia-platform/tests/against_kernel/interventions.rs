@@ -6,13 +6,13 @@ use std::time::Duration;
 use provatia_kernel_client::AttemptState;
 use provatia_kernel_testing::recording::{Held, RecordingProxy};
 use provatia_platform::access::Role;
-use provatia_platform::id::StaffMemberId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::{Answer, SendChecked};
 use crate::support::{
-    Published, numbered_package, open_window, run_queue, sectioned, taken_attempt, timed_package,
+    Published, invigilator_of, numbered_package, open_window, run_queue, sectioned, taken_attempt,
+    timed_package,
 };
 
 /// The examination `published` with each of its entries admitted.
@@ -318,25 +318,8 @@ async fn an_examination_stays_suspended_until_it_is_resumed_as_a_whole() {
 #[tokio::test]
 async fn the_invigilator_of_a_room_suspends_the_attempts_of_hers_alone() {
     let published = in_two_rooms().await;
-    let sari = published
-        .staff_session("sari@example.org", &[Role::Invigilator])
-        .await;
-    let member: uuid::Uuid = sqlx::query_scalar(
-        "SELECT staff_member_id FROM staff_members WHERE email_address = 'sari@example.org'",
-    )
-    .fetch_one(&published.instance.database.pool)
-    .await
-    .expect("the staff member");
-    let assignments = json!([{ "examination": published.examination, "room": "Lab 2" }]);
-    let assigned = published
-        .instance
-        .patch(
-            &format!("/v1/staff-members/{}", StaffMemberId::from(member)),
-            &published.session,
-            &json!({ "assignments": assignments }),
-        )
-        .await;
-    assert_eq!(assigned.status(), StatusCode::OK, "{}", assigned.text());
+    let of_lab_2 = (published.examination.as_str(), "Lab 2");
+    let sari = invigilator_of(&published.instance, &published.session, of_lab_2).await;
 
     let other = act_with(&published, &sari, "suspension", &json!({ "room": "Lab 3" })).await;
     let unnamed = act_with(&published, &sari, "suspension", &json!({})).await;

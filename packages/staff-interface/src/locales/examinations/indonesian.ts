@@ -502,7 +502,7 @@ export const INDONESIAN: typeof ENGLISH = {
     changeSettings: "Ubah pengaturan",
     makeLike: "Buat ujian lain seperti ini",
     likeness: (title) =>
-      `Dengan pengaturan ${title}. Peserta, kode, dan jadwalnya tidak ikut disalin.`,
+      `Dengan pengaturan ${title}. Peserta, ruang, kode, dan jadwalnya tidak ikut disalin.`,
     publish: (count) =>
       count === 0
         ? "Terbitkan tanpa peserta"
@@ -607,6 +607,9 @@ export const INDONESIAN: typeof ENGLISH = {
       `Pilih waktu di dalam waktu ujiannya, ${window}, yang kedua setelah yang pertama.`,
     finishes: (length, end) =>
       `Tesnya ${length}, jadi yang terakhir selesai ${end}.`,
+    takes: (length) => `Tesnya ${length}.`,
+    takesLonger: (end) => `Ada yang boleh lebih lama, sampai ${end}.`,
+    takesAnyTime: "Ada yang waktunya tidak dibatasi.",
     asExamination: "Kosongkan keduanya bila jamnya sama dengan ujiannya.",
     staff: "Pengawas",
     watchEverywhere: (names) => `${names}: ditugaskan ke seluruh ujian.`,
@@ -878,8 +881,7 @@ export const INDONESIAN: typeof ENGLISH = {
     },
     signatures: "Tanda tangan",
     unsigned: "Belum ada yang menandatangani.",
-    notClosed:
-      "Berita acara dibuat setelah ujian ditutup. Tutup ujian di halamannya.",
+    notClosed: "Berita acara dibuat setelah ujian ditutup.",
     notFinished:
       "Masih ada peserta di ruang ini yang bisa mulai atau belum selesai. Berita acaranya ada setelah semuanya selesai.",
     ofRoomAlone: "Untuk ruang ini saja. Ruang lain ditandatangani pengawasnya.",

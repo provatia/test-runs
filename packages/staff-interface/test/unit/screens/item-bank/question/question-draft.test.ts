@@ -20,6 +20,7 @@ import {
 import {
   withEntries,
   withMatch,
+  withMatchText,
   withoutMatch,
   withPair,
 } from "../../../../../src/screens/item-bank/question/answers/pairs.ts";
@@ -1370,6 +1371,43 @@ test("a match goes with the only entry it belongs to, and one of no entry goes b
   const [first, second] = withMatch(pairs, [], pairs.entries[1]).entries;
   expect(first?.rights).toEqual(["A"]);
   expect(second?.rights).toHaveLength(2);
+});
+
+/** platform/staff-interface/questions#Match of one pair of two that share it */
+test("a match typed for one pair stays as it was for another that has it, under the name that answers give it", () => {
+  const shared = pairsOf(["A"], ["B"], ["A"]);
+  const [first, , third] = shared.entries;
+  const matchesOf = (pairs: Draft["pairs"]) => {
+    const { columns, statements } = questionOf({
+      ...EMPTY,
+      text: "<p>Text</p>",
+      kind: "pairs",
+      pairs,
+    }) as WholeOf<"statements">;
+    return statements.map(({ right }) =>
+      columns.filter(({ id }) => right.includes(id)),
+    );
+  };
+
+  const typed = withMatchText(shared, "A", "Moons", [], third);
+  const [ofFirst, ofSecond, ofThird] = matchesOf(typed);
+  expect(ofFirst).toEqual([
+    expect.objectContaining({ id: "A", text: "Rings" }),
+  ]);
+  expect(ofSecond).toEqual([
+    expect.objectContaining({ id: "B", text: "Rust" }),
+  ]);
+  expect(ofThird).toEqual([expect.objectContaining({ text: "Moons" })]);
+  expect(typed.shown).toHaveLength(4);
+
+  // Typed for the first, the others keep the name; typed back, all have it.
+  const own = withMatchText(shared, "A", "Ring", [], first);
+  const [id = ""] = own.entries[0]?.rights ?? [];
+  expect(matchesOf(own)[2]).toEqual([
+    expect.objectContaining({ id: "A", text: "Rings" }),
+  ]);
+  const back = withMatchText(own, id, "Rings", [], own.entries[0]);
+  expect(matchesOf(back)).toEqual(matchesOf(shared));
 });
 
 test("pairs are an entry or more and two matches, and an entry takes one match unless one has several", () => {

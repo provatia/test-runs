@@ -200,7 +200,7 @@ The screen that creates an examination SHALL propose the device check that fits 
 - **THEN** the examination is created without a check
 
 ### Requirement: Another like an examination
-The page of an examination SHALL offer to make another like it, which opens the creation with its settings, cohort scores included, and asks for its time and who takes it anew. It SHALL copy no entry, no access code, no Browser Exam Key, and no time, and SHALL leave as usual what the staff member's roles do not let them state. Given another test, it SHALL state no cohort scores and no `context_values`, since those it had name the outcomes and the variables of the first.
+The page of an examination SHALL offer to make another like it, which opens the creation with its settings, cohort scores included, and asks for its time and who takes it anew. It SHALL copy no entry, no room, no access code, no Browser Exam Key, and no time, and SHALL leave as usual what the staff member's roles do not let them state. Given another test, it SHALL state no cohort scores and no `context_values`, since those it had name the outcomes and the variables of the first.
 
 #### Scenario: Make-up examination after a wrong setting
 - **WHEN** a coordinator closes an examination published with a wrong attempt limit, presses Make another like this, corrects the limit, chooses the group, and creates it
@@ -671,6 +671,21 @@ The page of a room SHALL change its name and its hours, saying when the last of 
 #### Scenario: Room renamed as another
 - **WHEN** an administrator changes the name of the room "Bandung 2" to "Bandung 1", which the examination has
 - **THEN** the page refuses it beside the name, and both rooms keep their candidates
+
+### Requirement: Longer time in a room on the screens
+Where a candidate of a room may take longer than the test gives everyone (`specs/platform/attempt-settings` "Longer time in a room"), the list of the rooms and the page of the room SHALL say until when one who starts last may, or that nothing limits them, and SHALL name neither candidate nor need. Where everyone stops before, both SHALL say so, and it SHALL stand out. Neither SHALL count a time where the test parts have a schedule, which ends them.
+
+#### Scenario: Session of a candidate with twice the time
+- **WHEN** staff open the rooms of an examination of a test of one hour, and the page of "Siang", from 13:00 to 15:00, one of whose candidates has twice the time
+- **THEN** both say that somebody may take longer, until 17:00, and the list says it of no other room
+
+#### Scenario: End for everyone before the longer time is over
+- **WHEN** everyone stops at 16:30 in that examination, and staff then enter 14:30 as the time after which nobody starts in "Siang"
+- **THEN** the page first says, standing out, that everyone stops at 16:30, finished or not, and then says only that somebody may take longer, until 16:30
+
+#### Scenario: Room of parts on the clock
+- **WHEN** staff open the page of a room of an examination whose test parts have a schedule
+- **THEN** it says of no candidate when they finish
 
 ### Requirement: Rooms that move with their examination
 Where the settings of an examination move its opening and its closing by the same time, the hours of its rooms SHALL move by as much. Where they leave out a time of a room otherwise, the field SHALL name that room, and nothing SHALL be saved.
