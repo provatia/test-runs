@@ -492,6 +492,7 @@ export const ENGLISH = {
       wouldChangeScores: (count: number, label: string) =>
         `${shown(count)} ${label} to change`,
       wouldChangeNothing: "Nothing to change",
+      changes: "What changes",
       registers: (count: number) =>
         `${shown(count)} of them ${count === 1 ? "is" : "are"} registered too.`,
       same: (count: number) =>
