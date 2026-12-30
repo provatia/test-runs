@@ -144,11 +144,19 @@ The assessment platform SHALL rename a group on request, its members staying, an
 - **THEN** the candidate records and the entries stay, and the audit trail holds `group.delete`
 
 ### Requirement: Listing candidate records
-The assessment platform SHALL list candidate records to a request with `candidates:read`, filterable by group and by the start of the name or of the reference, compared without regard to case, each with its name, its reference, and whether it holds a PNP document.
+The assessment platform SHALL list candidate records to a request with `candidates:read`, each with its name, its reference, and whether it holds a PNP document and a photo, filterable by group, by the start of the name or of the reference without regard to case, by the whole reference with its case, and, with `examinations:read` too, by lacking a photo while the record has an entry, not withdrawn, in an examination that is not closed, nor a draft whose `closes_at` has passed.
 
 #### Scenario: Search by reference
 - **WHEN** an invigilator lists candidate records whose reference starts with `2027-00`
 - **THEN** the candidate records `2027-0041` and `2027-0042` are returned and `2026-0007` is not
+
+#### Scenario: One reference among those that begin with it
+- **WHEN** 200 candidate records have references that begin with `1`, one of them `1` itself, and an invigilator lists those whose reference is `1`
+- **THEN** that one alone is returned
+
+#### Scenario: Photos that are still missing
+- **WHEN** of three candidate records without a photo one has an entry in a draft, one in an open examination it was withdrawn from, and one in a closed examination alone, and an invigilator lists those that lack a photo
+- **THEN** the first alone is returned
 
 ### Requirement: Import of candidate records
 The assessment platform SHALL import candidate records from UTF-8 comma-separated values with the columns `reference`, `name`, and `groups`, the last holding group names separated by `;`. A row whose reference no candidate record has SHALL create one, any other row SHALL give the candidate record of its reference the row's groups, and a group named and not held SHALL be created.
@@ -232,11 +240,11 @@ The assessment platform SHALL erase a candidate record at a request with `record
 - **THEN** the photo is no longer returned, also to an invigilator of that examination
 
 ### Requirement: Copy of what is held about a candidate
-At a request with the scopes that read each part of it, the assessment platform SHALL return, as one file, what the organisation holds about a candidate: the candidate record, its groups, and its audit records; each entry, with what happened to it, its rank and the one before the last rescoring, its score reports, and the result of each completed attempt with its responses, comments, scores, and marks; and each file the candidate uploaded. It SHALL say of the photo alone whether one is held.
+At a request with the scopes that read each part of it, the assessment platform SHALL return, as one file, what the organisation holds about a candidate: the candidate record with its photo, its groups, and its audit records; each entry, with what happened to it, its rank and the one before the last rescoring, its score reports, and the result of each completed attempt with its responses, comments, scores, and marks; and each file the candidate uploaded.
 
 #### Scenario: Candidate who asks for their data
-- **WHEN** an administrator exports a candidate record of the group "Year 12" that has an attempt with an essay and the drawing `orbits.png` in a closed examination, and an entry in a draft
-- **THEN** the archive holds the drawing, under a name that ends in `.png`, and a document, which holds the name, the group, both entries, and of the first the attempt with the essay and its comment
+- **WHEN** an administrator exports a candidate record of the group "Year 12" that holds a photo, and has an attempt with an essay and the drawing `orbits.png` in a closed examination, and an entry in a draft
+- **THEN** the archive holds the photo, the drawing, under a name that ends in `.png`, and a document, which holds the name, the group, both entries, and of the first the attempt with the essay and its comment
 
 #### Scenario: Candidate whose rank a rescoring changed
 - **WHEN** a rescoring took a candidate from rank 1 to rank 2, and an administrator exports their candidate record once the results are released
@@ -333,7 +341,7 @@ The assessment platform SHALL store of a photo only a JPEG copy whose longer sid
 - **THEN** the image returned is 400 by 300 pixels and holds no metadata
 
 ### Requirement: When a photo is shown
-The assessment platform SHALL return the photo of an entry's candidate record only to a request with `admission:write` from 24 hours before the `opens_at` of the entry's examination until its close, and SHALL refuse a request outside that time with 409 and the code `photo_not_shown`. A list, an export, a result, an event, an audit record, a score report, or a log SHALL hold no photo.
+The assessment platform SHALL return a photo only to a request with `admission:write`: for an entry of its candidate record, from 24 hours before the `opens_at` of the entry's examination until its close, refusing a request outside that time with 409 and the code `photo_not_shown`, and in the copy of what is held about its candidate. A list, an export of results, an event, an audit record, a score report, or a log SHALL hold no photo.
 
 #### Scenario: Photo beside the waiting candidate
 - **WHEN** a candidate waits at 08:03 in an examination open from 08:00, and the invigilator assigned to the examination asks for the photo of the entry

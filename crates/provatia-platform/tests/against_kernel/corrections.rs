@@ -235,9 +235,7 @@ async fn a_correction_made_on_marks_that_a_colleague_corrected_since_is_refused(
     let correct = async |session: &str, tag: Option<&str>, value: u8, reason: &str| {
         let correction = json!({ "outcome": "SCORE", "value": value, "reason": reason });
         let request = (Method::POST, corrections.as_str());
-        instance
-            .replace_score(request, session, tag, &correction)
-            .await
+        instance.replace(request, session, tag, &correction).await
     };
 
     let first = correct(&colleague, read.as_deref(), 4, UPHELD).await;
@@ -453,7 +451,7 @@ async fn a_mark_and_a_correction_below_0_are_refused_where_no_minimum_is_declare
     let correction = marked.correct(&json!(-1), UPHELD).await;
 
     assert_eq!(taken["outcomes"][0]["minimum"], 0.0, "{taken}");
-    assert_eq!(settled.json::<Value>()["state"], "settled");
+    assert_eq!(settled.status(), StatusCode::CREATED, "{}", settled.text());
     for (refused, field) in [(mark, "/values/SCORE"), (correction, "/value")] {
         assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(

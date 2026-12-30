@@ -9,7 +9,10 @@ import {
   checkScreen,
   DATA,
   handsOn,
+  importMarkedPackage,
   LANGUAGES,
+  PHOTO,
+  publishedExamination,
   administratorTest as test,
   uniqueMark,
 } from "./support.ts";
@@ -305,6 +308,56 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(page.locator(".staff-toast")).toContainText(
         words.imported.created(2),
       );
+    });
+
+    /**
+     * platform/staff-interface/candidates#Photos of a class
+     * platform/staff-interface/candidates#Two left
+     */
+    test("the photos of a class are compared with the names and stored together, and who still has none is named, each screen passing the screen check", async ({
+      page,
+    }) => {
+      const words = strings.candidates.photos;
+      const { heading, main, press, follow, check } = handsOn(page, strings);
+      const { candidates } = await publishedExamination(
+        await importMarkedPackage(),
+        4,
+      );
+      const given = candidates.slice(0, 3);
+      const left = candidates.at(-1)?.name ?? "";
+      const lacking = main.getByRole("list", { name: words.lacking });
+
+      await page.goto("/candidates");
+      await follow(words.link);
+      await expect(lacking).toContainText(left);
+      await check();
+      await page.locator("input[type=file]").setInputFiles([
+        ...given.map(({ reference }) => ({
+          ...PHOTO,
+          name: `${reference}.png`,
+        })),
+        { ...PHOTO, name: "IMG_2214.png" },
+      ]);
+      await expect(heading).toHaveText(words.toStore(3));
+      await expect(heading).toBeFocused();
+      const faces = main.getByRole("list", { name: words.compare });
+      await expect(faces.getByRole("img")).toHaveCount(3);
+      for (const { name } of given) {
+        await expect(faces).toContainText(name);
+      }
+      await expect(
+        main.getByRole("list", { name: words.leftOut(1) }),
+      ).toContainText("IMG_2214.png");
+      await check();
+
+      await press(words.store(3));
+      await expect(main).toContainText(words.stored(3));
+      await expect(heading).toBeFocused();
+      await expect(lacking).toContainText(left);
+      for (const { name } of given) {
+        await expect(lacking).not.toContainText(name);
+      }
+      await check();
     });
   });
 }

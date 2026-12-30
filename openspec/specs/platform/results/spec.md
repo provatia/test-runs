@@ -79,6 +79,13 @@ The results of an examination and of a candidate record and the result of an att
 - **WHEN** an administrator reads the result of an attempt whose essay has as `SCORE` the sum of `CONTENT` and `LANGUAGE`, its document, and the essay alone, before and after a marker gives 2 and 1
 - **THEN** each gives the essay no `SCORE` before, and 3 after
 
+### Requirement: Result whose marks no longer agree
+While a response that was settled awaits a mark again (`specs/platform/marking` "Mark changed by its marker"), its result SHALL be `awaiting_marking` to staff, in an export, and in a QTI document, SHALL have no rank, and SHALL have every outcome of the test and of that item rest on a score still awaited, although the kernel holds the score of before.
+
+#### Scenario: Marks that no longer agree
+- **WHEN** two marks of 4 have settled an essay of a ranked examination with a tolerance of 1, and one of the two markers changes theirs to 1
+- **THEN** the list of results, the result of the attempt, the export, and the QTI document give the result as awaiting a mark, without a score, and the entry has no rank; and once a third marker gives the 4 of before, each gives 4 as final
+
 ### Requirement: What a revision changed
 Each revision of a result after the first SHALL name each test outcome that was given from outside the test, and each other outcome candidates read whose value it changed, with the value before and after, without a value that rests on a score still awaited. One of an outcome staff gave SHALL also name who gave it and why, as they wrote it. The first revision with an annulled item SHALL name who annulled it, when, and why (`specs/platform/rescoring` "Annulling a question").
 

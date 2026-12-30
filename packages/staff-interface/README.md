@@ -30,10 +30,10 @@ Its build is the bundle of `index.html`. What the package exports are its Englis
 | `src/screens/examinations/marking/` | The examinations to mark, the questions of one, and a taken response with its mark, `mark.ts` the marks that buttons and keys give |
 | `src/screens/examinations/results/` | The results of an examination, their release, the result of an attempt, the correction of a score, and the rescoring with a corrected item or test |
 | `src/screens/item-bank/` | The item bank, the import of a package, a version, and its preview in the player; `assembly/` assembling a test, `draft.ts` the assembly as it is edited and the request it is sent as; `question/text/` the editor of a question's texts, `markup.ts` what one may hold; `question/formula/` the editor of a formula in one |
-| `src/screens/candidates/` | The candidate records, their import, the record of one with its photo, and the groups |
+| `src/screens/candidates/` | The candidate records, their import, the record of one with its photo, the photos of many, and the groups |
 | `src/screens/settings/` | The staff members, their import, and their assignments, the platform credentials, the audit trail, how long closed examinations are kept, and the photos of candidates |
 | `src/components/` | The [components](#the-components) the screens are built of, and their styles, `components.css` |
-| `src/api/` | What a screen reads from the API, once or again and again, `loading.ts`; a list of it, a page at a time or whole, `lists.ts`; what the screen shown still waits for, `reads.tsx`; a request a staff member starts, under an idempotency key, `operation.ts`; its refusal, in the words of the locale, at the field the API names, `refusal.tsx`; and whose staff session the tabs of a browser share, `staff-session.ts` |
+| `src/api/` | What a screen reads from the API, once or again and again, `loading.ts`; a list of it, a page at a time or whole, `lists.ts`; what the screen shown still waits for, `reads.tsx`; a request a staff member starts, under an idempotency key, `operation.ts`, or many of one operation, `several.ts`; its refusal, in the words of the locale, at the field the API names, `refusal.tsx`; and whose staff session the tabs of a browser share, `staff-session.ts` |
 | `src/forms/` | The form of a request, `form.tsx`; what was entered and not sent, which waits for the staff member who left its screen, `drafts.tsx`, and where it is kept, `draft-store.tsx`; the button of what is asked about first, `confirmed-button.tsx`; the buttons that add to a list, which say when it is full, `add-buttons.tsx`; the screens of a list that is entered from a file, `list-entry.tsx`; and the fields that several screens have, such as those of the access needs, `access-needs/` |
 | `src/spreadsheets/` | The files of spreadsheets: a workbook, `workbook.ts`, in its archive, `zip.ts`; separated values; and a list that somebody filled in, with its faults, `lists.ts` |
 | `src/lists/` | The rows of a list, `listing.tsx`; those chosen, `choices.tsx`; the searches; an examination to choose, `examination-choice.ts`; and a list whose rows are acted on at once, which leaves out a press meant for what stood there a moment before, `steady.tsx` |
@@ -112,7 +112,7 @@ pnpm --filter @provatia/staff-interface serve-gallery
 | `TextEditor` | A text of a question, with its markup, of `src/screens/item-bank/question/text/` |
 | `Checkbox`, `CheckboxGroup`, `RadioGroup`, `Select` | Each choice of a group has a description of what it means, and a radio group starts with none chosen |
 | `DateTimeField` | A day, a month, a year, an hour, and a minute, entered in the browser's time zone or the one it is given, and given back as an instant in UTC; or, with `alone`, a date or a time of the day. What names none is given back as it was entered |
-| `FileField` | A button that opens the browser's file chooser, with the name of the file chosen |
+| `FileField` | A button that opens the browser's file chooser, for one file, whose name it then shows, or for several |
 | `CopyField` | A value to hand on, shown whole, with a button that copies it and says whether it did |
 | `Choice` | A check box or a radio button apart from its group, as beside each option of a question |
 | `Modal`, `Dialog` | A modal `dialog`, and the one that asks for the confirmation of the action it names |

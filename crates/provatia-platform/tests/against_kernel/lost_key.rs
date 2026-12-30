@@ -108,7 +108,10 @@ async fn an_installation_whose_key_is_lost_admits_a_candidate_under_another() {
     let database = instance.into_database();
 
     let recorded = run(&database, &["replace-lost-key"], "");
-    assert_eq!(recorded, "recorded\naccess codes drawn anew: 2");
+    assert_eq!(
+        recorded,
+        "recorded\naccess codes drawn anew: 2\nphotos deleted: 0"
+    );
     run(
         &database,
         &[

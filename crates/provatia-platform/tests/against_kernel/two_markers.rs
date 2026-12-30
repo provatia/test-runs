@@ -170,7 +170,6 @@ async fn two_equal_marks_settle_the_response_and_the_first_alone_supplies_nothin
     let one = take_and_mark(&published, &first, &json!(4)).await;
 
     assert_eq!(one.status(), StatusCode::CREATED);
-    assert_eq!(one.json::<Value>()["state"], "awaiting_second");
     assert_eq!(state(&published).await, "awaiting_second");
     assert_eq!(
         result(&published).await,
@@ -195,14 +194,14 @@ async fn two_equal_marks_settle_the_response_and_the_first_alone_supplies_nothin
             "outcomes",
             "reservation_ends_at",
             "responses",
+            "stands_at_once",
             "stimuli",
             "title"
         ],
         "the response holds no sign of the first mark"
     );
-    let other = take_and_mark(&published, &second, &json!(4)).await;
+    take_and_mark(&published, &second, &json!(4)).await;
 
-    assert_eq!(other.json::<Value>()["state"], "settled");
     assert_eq!(state(&published).await, "settled");
     assert_eq!(
         result(&published).await,
@@ -247,9 +246,8 @@ async fn two_marks_beyond_the_tolerance_await_adjudication_and_supply_nothing() 
     let (published, [first, second]) = essay_of_two_markers(SCORE, 1.0, "higher").await;
     take_and_mark(&published, &first, &json!(2)).await;
 
-    let other = take_and_mark(&published, &second, &json!(5)).await;
+    take_and_mark(&published, &second, &json!(5)).await;
 
-    assert_eq!(other.json::<Value>()["state"], "awaiting_adjudication");
     assert_eq!(state(&published).await, "awaiting_adjudication");
     assert_eq!(
         result(&published).await,
@@ -257,6 +255,36 @@ async fn two_marks_beyond_the_tolerance_await_adjudication_and_supply_nothing() 
     );
     let (_, settled, adjudications) = recorded(&published).await;
     assert_eq!((settled, adjudications), (0, 1));
+}
+
+/// platform/marking#Second mark that differs
+#[tokio::test]
+async fn the_second_marker_is_told_the_same_whether_or_not_the_two_agree() {
+    let mut told = Vec::new();
+    for mark in [2, 5] {
+        let (published, [first, second]) = essay_of_two_markers(SCORE, 1.0, "higher").await;
+        take_and_mark(&published, &first, &json!(2)).await;
+
+        let answer: Value = take_and_mark(&published, &second, &json!(mark))
+            .await
+            .json();
+
+        let members = answer.as_object().expect("members").keys();
+        let members: Vec<String> = members.cloned().collect();
+        let path = format!(
+            "/v1/examinations/{}/marking-progress",
+            published.examination
+        );
+        let progress = published.instance.read(&path, &second).await;
+        told.push((members, progress["items"][0]["responses"].clone()));
+    }
+
+    let counts = json!({
+        "awaiting_first_mark": 0, "awaiting_second_mark": 0, "awaiting_adjudication": 0,
+        "awaiting_others": 0, "marked": 1,
+    });
+    let alike = (vec!["id".to_owned(), "response".to_owned()], counts);
+    assert_eq!(told, [alike.clone(), alike]);
 }
 
 /// platform/marking#Mean of an integer outcome
@@ -286,7 +314,6 @@ async fn two_marks_whose_score_lies_outside_the_lowered_range_await_adjudication
     let other = take_and_mark(&published, &second, &json!(4)).await;
 
     assert_eq!(other.status(), StatusCode::CREATED, "{}", other.text());
-    assert_eq!(other.json::<Value>()["state"], "awaiting_adjudication");
     assert_eq!(state(&published).await, "awaiting_adjudication");
     let taken: Value = take_adjudication(&published, &third).await.json();
     assert_eq!(taken["outcomes"][0]["maximum"], 4.0);
@@ -294,7 +321,7 @@ async fn two_marks_whose_score_lies_outside_the_lowered_range_await_adjudication
     let decided = published
         .mark(&third, response, &json!({ "SCORE": 3 }))
         .await;
-    assert_eq!(decided.json::<Value>()["state"], "settled");
+    assert_eq!(decided.status(), StatusCode::CREATED, "{}", decided.text());
     let (status, _, score) = result(&published).await;
     assert_eq!((status, score), (ResultStatus::Final, Some(3.0)));
 }
@@ -361,11 +388,10 @@ async fn a_marker_who_gave_neither_mark_adjudicates_shown_both_without_their_mar
         .get(&format!("/v1/responses/{response}"), &third)
         .await;
     assert_eq!(again.json::<Value>()["marks"], taken["marks"]);
-    let decided = published
+    published
         .mark(&third, &response, &json!({ "SCORE": 4 }))
         .await;
 
-    assert_eq!(decided.json::<Value>()["state"], "settled");
     assert_eq!(state(&published).await, "settled");
     assert_eq!(
         result(&published).await,

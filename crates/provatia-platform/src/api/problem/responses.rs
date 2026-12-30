@@ -38,6 +38,9 @@ pub(crate) const EXAMINATION_NOT_ASSIGNED: &str = "no assignment of the staff me
 pub(crate) const ROOMS_NOT_ASSIGNED: &str = "no assignment of the staff member covers every room, in an examination with rooms: `not_assigned`";
 /// No assignment covers an entry of the candidate record the path names.
 pub(crate) const RECORD_NOT_ASSIGNED: &str = "every entry of the record is in an examination with rooms, and no assignment of the staff member covers one: `not_assigned`";
+/// The marker is not one of those chosen for the examination.
+pub(crate) const NOT_CHOSEN: &str =
+    "an administrator chose others to mark the examination: `not_assigned`";
 /// The request is none of an administrator.
 pub(crate) const NO_ADMINISTRATOR: &str = "the request is no staff session of a staff member who holds the administrator role: `administrator_required`";
 /// The request is none of an administrator who confirmed who they are.

@@ -1141,7 +1141,7 @@ The recording interaction SHALL show each countdown, SHALL say as each starts an
 - **THEN** the interaction says that the answer is recorded, and neither counts down nor records again
 
 ### Requirement: Recording begun by the candidate
-Where the `data-begin-early` of a recording interaction is true, it SHALL offer a control during the preparation that starts the recording at once. Where a control goes that has the focus, the focus SHALL move to what the interaction says.
+Where the `data-begin-early` of a recording interaction is true, it SHALL offer a control during the preparation that starts the recording at once. Where a control goes that has the focus, the focus SHALL move to what the interaction says. For half a second after the preparation has ended by itself, a press SHALL not end the recording, as it was meant to start it.
 
 #### Scenario: Recording begun early
 - **WHEN** a candidate 10 seconds into a preparation of 420 seconds, whose interaction has a `data-begin-early` of `true`, presses "Start recording now" by the keyboard
@@ -1150,6 +1150,10 @@ Where the `data-begin-early` of a recording interaction is true, it SHALL offer 
 #### Scenario: Preparation that ends by itself
 - **WHEN** the preparation ends while the focus is on that control
 - **THEN** the control goes, and the focus is on what the interaction says
+
+#### Scenario: Press as the preparation ends
+- **WHEN** a candidate presses "Start recording now" just after the preparation has ended, where "Stop recording" now stands
+- **THEN** the recording goes on
 
 ### Requirement: Recording heard by the candidate
 Where the `data-playback` of a recording interaction is true, it SHALL offer a control that ends the recording, and, once the answer is recorded, one that plays the recording and stops it, with its volume, as often as the candidate likes. Where the recording cannot be played, it SHALL say so, and that the answer is recorded all the same. An interaction that states neither attribute SHALL offer none of these controls.
