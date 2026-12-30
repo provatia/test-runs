@@ -33,7 +33,7 @@ api "$PROVATIA_URL/v1/assets?root=$root&path=images/practice.png" \
 { "id": "ast_01m92q2gjbe1hs7n0zcrf5wy3k", "root": "rot_01m92q11dze3f9qng39zqa6e48", "path": "images/practice.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:02:52.104377Z" }
 ```
 
-An asset is at most 100 MB, the limit of one file of a content package, and a longer one is refused with `body_too_large`, as "Assets" in `specs/kernel/content-repository` requires. A body without a media type is refused with `unsupported_media_type`.
+An asset is at most 100 MB, the limit of one file of a content package, and a longer one is refused with `body_too_large`, as "Assets" in `specs/kernel/content-repository` requires; one that is not whole within 10 minutes is refused with `body_too_slow`. A body without a media type is refused with `unsupported_media_type`.
 
 ## Documents
 
@@ -338,6 +338,7 @@ The manifest is kept as the package holds it, so that an [export](#exports) decl
 | Package | Refused with |
 |---|---|
 | Longer than 128 MiB | `body_too_large` |
+| Not whole within 10 minutes | `body_too_slow` |
 | Expanding past 500 MB, or holding a file past 100 MB | `invalid_content` |
 | Whose tests lead to more than 100,000 items, section documents, and stimuli together, each counted for every test, reference, and path that leads to it | `invalid_content`: send fewer tests at once |
 | Whose documents, read, take more than 256 MiB of memory less the package's length | `invalid_content`, naming the document that passed the limit: split the package. It takes [5,000 items and more](../kernel.md#limits) |

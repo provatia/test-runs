@@ -27,9 +27,9 @@ flowchart LR
 | Needs | Because |
 |---|---|
 | Linux with Docker and Compose, curl, OpenSSL, and a checkout of the release | The images are built from it |
-| 2,022 MiB of memory for the kernel, twice that during an [upgrade](operating.md#an-installation-by-compose), and 1 GiB for the assessment platform, beside PostgreSQL and the LTI tool | Each may have 10,000 candidates waiting ([Capacity](kernel.md#capacity), [Memory](platform.md#memory)) |
+| 2,278 MiB of memory for the kernel, twice that during an [upgrade](operating.md#an-installation-by-compose), and 1 GiB for the assessment platform, beside PostgreSQL and the LTI tool | Each may have 10,000 candidates waiting ([Capacity](kernel.md#capacity), [Memory](platform.md#memory)) |
 | 5 GB of memory and 6 GB of disk beside these while the images are built, half an hour on 4 processors | The installation compiles the services on the machine, and so does each upgrade, beside those that serve |
-| Disk for the databases, for the object store, for 3 GB of PostgreSQL's log, and for the last 2 GB of each service's | A full disk stops PostgreSQL, and with it every save |
+| Disk for the databases, for the object store, for 3 GB of PostgreSQL's log, for the last 2 GB of each service's, and for the files that candidates are handing in, up to 20 MB each | A full disk stops PostgreSQL, and with it every save |
 | The names `kernel` and `exams` of a domain, with the LTI tool also `lti`, that lead to the machine over IPv4, and have no `AAAA` record | Browsers reach it by them, over HTTPS and IPv4 alone. A network that has IPv6 alone translates the address of a name [without such a record](https://www.rfc-editor.org/rfc/rfc6147#section-5.1.1), and meets a closed port at one that has it |
 | Ports 80 and 443 open to the Internet, or a [certificate of your own](#the-certificate) | Let's Encrypt issues a certificate for a name that it can ask |
 
@@ -126,7 +126,8 @@ A service holds up to 66 kB for each waiting request ([Capacity](kernel.md#capac
 | Files: `/candidate/`, `/staff/`, `/player/`, and `/v1/assets/` | A page loads about ten at a time, and the proxy, which buffers them, holds them for a slow browser in place of the service |
 | Requests of the LTI tool and the assessment platform to the kernel | Each holds a waiting read of the kernel's event log for each learning platform or organisation |
 
-- The proxy also takes an answer in as fast as a service writes it, nginx in files of up to 1 GB, and holds it for a client that reads slowly. One that does not would let a few slow clients keep every turn of the [exports of results](platform-api/results.md#readings-at-once), each of which lasts until its last byte is taken.
+- The proxy takes a body in whole before it passes it on, nginx in files on its volume, so that a candidate's file that arrives for half an hour holds nothing of the kernel meanwhile. Behind a proxy that passes it on as it comes, [51 candidates](kernel.md#limits) who send large files slowly keep the others' waiting.
+- It also takes an answer in as fast as a service writes it, nginx in files of up to 1 GB, and holds it for a client that reads slowly. One that does not would let a few slow clients keep every turn of the [exports of results](platform-api/results.md#readings-at-once), each of which lasts until its last byte is taken.
 - A bound on connections would not do: over HTTP/2 one connection carries many requests. The player sends a save again after a 429 ([The life of an answer](player.md#the-life-of-an-answer)).
 - Over plain HTTP the proxy passes on the proof for a [certificate](#the-certificate), sends on to HTTPS only the pages of the assessment platform, whose address people type, and answers 403 to every API: a client given an `http` address by mistake would otherwise send its secret in the clear with each request, and nobody would learn of it.
 - The services speak plain HTTP to the proxy, so between machines their network encrypts ([Between the services](data-protection.md#between-the-services)).
