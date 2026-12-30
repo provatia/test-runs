@@ -47,11 +47,14 @@ provatia_api::named_values! {
     /// progress").
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum ResponseState("a state of a response to mark", "Where a response to mark stands.") {
-        /// No marker has marked it.
+        /// No mark of it counts: nobody has marked it, or a rescoring let go
+        /// the score that its marks gave.
         AwaitingFirst = "awaiting_first",
         /// One of two markers has marked it.
         AwaitingSecond = "awaiting_second",
-        /// Its two marks differ beyond what resolves them.
+        /// Its two marks give an outcome no score: they differ by more than
+        /// the tolerance, their mean is no whole number where its type is
+        /// `integer`, or what they give lies outside its range.
         AwaitingAdjudication = "awaiting_adjudication",
         /// Its marks, or a correction, give its scores, which the kernel does
         /// not hold yet.

@@ -616,7 +616,7 @@ fn part(
     named: &mut Named,
     explanations_shown: ExplanationsShown,
 ) -> Option<AssemblyPart> {
-    let title = entry.required("title", title);
+    let title = entry.optional("title", title);
     let qti_identifier = entry.optional("qti_identifier", |value| {
         outcome_identifier(value, &mut named.identifiers)
     });
@@ -627,7 +627,7 @@ fn part(
         section(entry, named, explanations_shown)
     });
     Some(AssemblyPart {
-        title: title?,
+        title,
         qti_identifier,
         rules,
         sections: sections?,

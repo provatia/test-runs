@@ -122,8 +122,8 @@ fn router_and_description() -> (Router<ApiState>, Description) {
         (name = "candidates", description = "Candidate records, with their groups, access needs, and photos"),
         (name = "examinations", description = "Examinations, their entries, and their publication, which creates each examination's delivery in the kernel"),
         (name = "invigilation", description = "Following the attempts of an examination, intervening in them, and recording incidents"),
-        (name = "results", description = "The results of an examination, as the kernel holds them, and their release"),
-        (name = "marking", description = "Marking the responses no machine scores, blind to the candidate"),
+        (name = "results", description = "The results of an examination, as the kernel holds them, and their release. An instance answers 2 lists or exports of an organisation's results at once, so a client reads those of many examinations one after another"),
+        (name = "marking", description = "Marking the responses no machine scores, blind to the candidate, once their attempt is completed"),
         (name = "candidate", description = "A candidate's entry: entering with an access code, and following the entry with its entry token"),
         (name = "description", description = "This description of the API")
     )

@@ -14,6 +14,7 @@ use utoipa::ToSchema;
 
 use super::{EndedEntryToken, Followed, FollowedEntry};
 use crate::api::kernel;
+use crate::content::outlines::title_of;
 use crate::examinations::Examination;
 use crate::examinations::entries::Entry;
 use crate::examinations::offered_test::soon;
@@ -53,8 +54,9 @@ impl TestOfEntry {
 pub(crate) struct CandidatePart {
     /// The QTI identifier of the test part.
     test_part: String,
-    /// The title of the test part, where it has one; absent too when the
-    /// kernel does not describe the test within 1 second.
+    /// The title of the test part, or those of its sections where it declares
+    /// none; absent when the kernel does not describe the test within 1
+    /// second.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     title: Option<String>,
@@ -102,7 +104,7 @@ impl Followed {
         for part in parts {
             for scheduled in &mut self.part_schedule {
                 if scheduled.test_part == part.identifier.as_str() {
-                    scheduled.title.clone_from(&part.title);
+                    scheduled.title = Some(title_of(part));
                 }
             }
         }
