@@ -111,8 +111,20 @@
   overflow-wrap: break-word;
 }
 
-/* What is pasted, or an example of it, line under line. */
-.staff-question-written {
+/* The edge of the highlighter behind it takes the space between the two. */
+.staff-question-dot {
+  margin-inline-end: var(--provatia-component-highlight-inset);
+}
+
+/* The form of pasted questions, whose parts stand apart as those of a screen. */
+.staff-question-pasted {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-section);
+}
+
+/* An example of what is pasted, line under line. */
+.staff-question-written > p {
   margin: 0;
   white-space: pre-line;
 }
