@@ -979,3 +979,34 @@ test("the page of an essay shows what it asks, and says of no answer that there 
     .element(page.getByText(PLAYER.strings.answer.none))
     .not.toBeInTheDocument();
 });
+
+/** platform/staff-interface/questions#Question that tests listening opened */
+test.each([
+  [{ tests_listening: true }, true],
+  [{ transcript: "A pendulum swings." }, false],
+])(
+  "the page of a question whose sound states %o says that nothing stands for it: %s",
+  async (stands, isTold) => {
+    contentPage(1, (path) =>
+      path === "/v1/questions/itm_2?version=1"
+        ? {
+            ...stored(1),
+            question: {
+              ...stored(1).question,
+              text: '<audio src="a.mp3"></audio><p>What do you hear?</p>',
+              sounds: [{ file: "a.mp3", ...stands }],
+            },
+          }
+        : path === "/v1/content/itm_2/versions/1"
+          ? new Response(
+              '<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="red" title="Red planet" adaptive="false" time-dependent="false"><qti-item-body><p>What do you hear?</p></qti-item-body></qti-assessment-item>',
+            )
+          : undefined,
+    );
+    const { host } = await open("/item-bank/itm_2");
+    await expect.element(page.getByText("What do you hear?")).toBeVisible();
+    expect(
+      host.textContent.includes(ITEM_BANK.contentPage.testsListening),
+    ).toBe(isTold);
+  },
+);

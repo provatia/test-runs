@@ -27,6 +27,9 @@ import {
 const INCIDENT = "A telephone rings,\ntwice";
 const INCIDENT_OF_ALL = "Fire alarm";
 
+/** Why an invigilator ends an attempt. */
+const MISCONDUCT = "A second telephone";
+
 /** The time left, as the screens show it, in seconds. */
 function secondsOf(shown: string): number {
   return shown
@@ -70,6 +73,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       const hands = handsOn(page, strings, [
         INCIDENT,
         INCIDENT_OF_ALL,
+        MISCONDUCT,
         ...[0, 1, 2, 3, 4].flatMap((count) => [
           ...words.needYou(count),
           words.needYou(count).join(" "),
@@ -205,8 +209,12 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await check();
 
       await press(words.end);
+      await hands.type(strings.moves.reason, MISCONDUCT);
       await confirm(words.end);
       await expect(standing).toContainText(words.standings.completed);
+      await expect(
+        main.getByRole("list", { name: incidents.entryRecord }),
+      ).toContainText(MISCONDUCT);
       await expect(page.getByRole("button", { name: words.end })).toHaveCount(
         0,
       );

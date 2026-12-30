@@ -65,6 +65,7 @@ async function shown(
       ? {
           releasable: 0,
           releasable_entries: [],
+          releasable_with_incidents: [],
           not_final: 30,
           released: 0,
           results: 30,

@@ -296,10 +296,7 @@ test("a test of a title, a time, and questions has one section and a score out o
     scores_shown: { total_label: "Total" },
     score_scale: "out_of_100",
     parts: [
-      {
-        title: "Moons",
-        sections: [{ title: "Moons", items: ids.map((item) => ({ item })) }],
-      },
+      { sections: [{ title: "Moons", items: ids.map((item) => ({ item })) }] },
     ],
   });
 });
