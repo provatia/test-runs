@@ -171,7 +171,8 @@ test("a page that holds only what a preview made leads back to the one before", 
   await expect.poll(() => host.textContent).toContain("Planets");
 });
 
-test("the questions stand first, under the heading of the page, and then the passages, the question sets, and the tests", async () => {
+/** platform/staff-interface/questions#Question paper of a class test */
+test("the questions stand first, under a heading that offers to paste others, and then the passages, the question sets, and the tests", async () => {
   answerRequests((path) => {
     const kind = new URL(path, "http://staff").searchParams.get("kind");
     if (kind === null) {
@@ -207,6 +208,16 @@ test("the questions stand first, under the heading of the page, and then the pas
       "Tests",
       "Mars, test",
     ]);
+  // Those that a menu holds are not among them.
+  expect(
+    [...host.querySelectorAll(".staff-actions > a")].map((link) =>
+      link.getAttribute("href"),
+    ),
+  ).toEqual([
+    "/item-bank/new-test",
+    "/item-bank/questions/paste",
+    "/item-bank/questions/new",
+  ]);
 });
 
 test("an item bank without content offers writing a question first, and pasting, a passage, a package, and a template beside it", async () => {
