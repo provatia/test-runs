@@ -3,61 +3,31 @@
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1,
-    "expect": {
-      "test": {
-        "remaining": {
-          "SKD": 6000
-        }
-      }
-    }
+    "expect": { "test": { "remaining": { "SKD": 6000 } } }
   },
   "steps": [
     {
       "at": "2027-01-11T08:00:10+07:00",
-      "answers": {
-        "TWK": "A............................."
-      }
+      "answers": { "TWK": "A............................." }
     },
     {
       "at": "2027-01-11T09:39:59+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "TWK-02"
-        }
-      },
+      "input": { "type": "navigate", "target": { "item": "TWK-02" } },
       "expect": {
-        "test": {
-          "state": "interacting",
-          "remaining": {
-            "SKD": 1
-          }
-        }
+        "test": { "state": "interacting", "remaining": { "SKD": 1 } }
       }
     },
     {
       "at": "2027-01-11T09:40:01+07:00",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "B"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
       },
       "expect": {
         "rejected": true,
         "test": {
           "state": "closed",
-          "variables": {
-            "SCORE": {
-              "base": {
-                "float": 5
-              }
-            }
-          }
+          "variables": { "SCORE": { "base": { "float": 5 } } }
         }
       }
     }

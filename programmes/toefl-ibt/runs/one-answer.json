@@ -1,0 +1,90 @@
+{
+  "title": "One answer in each of the four sections gives each a score, that of Listening to a question that does not count: 1 point of Reading and none of Listening are band 1, 1 of Writing and 5 of Speaking 1.5, and the overall band 1.5, A1, and 17 of 120",
+  "scenarios": ["programmes/coverage#Answer to a question that does not count"],
+  "session": { "at": "2027-04-10T09:00:00+07:00", "seed": 1 },
+  "steps": [
+    {
+      "at": "2027-04-10T09:00:01+07:00",
+      "answers": { "READING1": "..........C........." }
+    },
+    { "at": "2027-04-10T09:00:02+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2027-04-10T09:00:03+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2027-04-10T09:00:04+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:05+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      }
+    },
+    { "at": "2027-04-10T09:00:06+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2027-04-10T09:00:07+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2027-04-10T09:00:08+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:09+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["W1", "G1"],
+                ["W2", "G2"],
+                ["W3", "G3"],
+                ["W4", "G4"],
+                ["W5", "G5"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    { "at": "2027-04-10T09:00:10+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2027-04-10T09:00:11+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2027-04-10T09:00:12+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "UklGRg==",
+                "mime": "audio/wav",
+                "name": "answer.wav"
+              }
+            }
+          }
+        }
+      }
+    },
+    { "at": "2027-04-10T09:00:13+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2027-04-10T10:00:00+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "REPEAT-01",
+        "outcome": "SCORE",
+        "value": { "base": { "float": 5 } }
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "READING": { "base": { "float": 1 } },
+            "READING_SCALED": { "base": { "float": 1 } },
+            "LISTENING": { "base": { "float": 0 } },
+            "LISTENING_SCALED": { "base": { "float": 1 } },
+            "WRITING": { "base": { "float": 1 } },
+            "WRITING_SCALED": { "base": { "float": 1.5 } },
+            "SPEAKING": { "base": { "float": 5 } },
+            "SPEAKING_SCALED": { "base": { "float": 1.5 } },
+            "SCORE": { "base": { "float": 1.5 } },
+            "SCORE_COMPARABLE": { "base": { "float": 17 } },
+            "SCORE_LEVEL": { "base": { "string": "A1" } }
+          }
+        }
+      }
+    }
+  ]
+}

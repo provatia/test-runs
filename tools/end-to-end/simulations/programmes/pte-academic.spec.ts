@@ -24,6 +24,7 @@ import {
 import {
   deviceCheckRun,
   playsOnceRun,
+  silenceRun,
   timeLeftRun,
   volumeRun,
   wordCountRun,
@@ -44,7 +45,7 @@ const LEFT = "REPEAT_SENTENCE-02";
 const WITHOUT_CONTENT = "REPEAT_SENTENCE-03";
 
 /** The words missing from the text that three kinds of question ask for. */
-const MISSING_WORDS = ["borrow", "lively", "built", "while", "belongs"];
+const MISSING_WORDS = ["borrow", "lively", "built", "while"];
 
 /**
  * Answers the spoken question shown, whose recording plays first: the
@@ -60,17 +61,6 @@ async function speak(page: Page): Promise<void> {
   });
   await expect(phase("recorded")).toBeVisible({ timeout: 30_000 });
   await expectSaved(page);
-}
-
-/** The seconds before the recording of the question shown first sounds. */
-async function silentSeconds(page: Page): Promise<number> {
-  const source = await page
-    .locator("provatia-item audio")
-    .evaluate((audio: HTMLAudioElement) => audio.currentSrc);
-  const file = await (await page.request.get(source)).body();
-  // The writer's recordings: a header of 44 bytes, then 8,000 samples a
-  // second of one byte each, 128 where nothing sounds.
-  return file.subarray(44).findIndex((sample) => sample !== 128) / 8_000;
 }
 
 /** A response as whoever marks it takes it. */
@@ -156,7 +146,7 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
     test: "PTE Academic",
     candidates: [ANI],
     mark: MARK,
-    checksMicrophone: true,
+    deviceCheck: "sound_and_microphone",
     scoreReports: true,
     markers: 1,
   });
@@ -181,12 +171,12 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
   await writingBoxRun(runs, ani);
   await endPart(ani);
 
-  // Reading, 13 points: the five words of a text, both right statements,
-  // two paragraphs in their order, four words moved, and one right option.
+  // Reading, 12 marks: the four words of a text, both right statements, two
+  // paragraphs in their order, four words moved, and one right option.
   await timeLeftRun(runs, ani);
   await runs.run("kinds of question read", async () => {
     const lists = ani.getByRole("combobox");
-    await expect(lists).toHaveCount(5);
+    await expect(lists).toHaveCount(4);
     for (const [index, word] of MISSING_WORDS.entries()) {
       await lists.nth(index).selectOption(word);
       await expectSaved(ani);
@@ -207,11 +197,11 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
     await through(ani, question(ani, 45));
     const bank = ani.locator("provatia-gap-match-interaction");
     const words = bank.getByRole("group", { name: "Choices" });
-    await expect(words.getByRole("button")).toHaveCount(8);
+    await expect(words.getByRole("button")).toHaveCount(7);
     // A gap is a control in the text, not a button element as the words are.
     const gaps = bank.locator('[role="button"]');
-    await expect(gaps).toHaveCount(5);
-    for (const [index, word] of MISSING_WORDS.slice(0, 4).entries()) {
+    await expect(gaps).toHaveCount(4);
+    for (const [index, word] of MISSING_WORDS.entries()) {
       await words.getByRole("button", { name: word }).click();
       await gaps.nth(index).click();
       await expect(gaps.nth(index)).toHaveText(word);
@@ -223,25 +213,23 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
   });
   await endPart(ani);
 
-  // Listening, 11 points: one right statement, the five words of a text, one
-  // wrong word marked, and four of the eight words of a sentence.
+  // Listening, 9.125 marks: one right statement, the four words of a text, one
+  // wrong word marked, and five of the eight words of a sentence of 5 marks.
   await volumeRun(runs, ani);
   await through(ani, question(ani, 52));
-  await runs.run("silence to read in", async () => {
-    await expect(
-      ani.getByRole("checkbox", { name: "Pernyataan E" }),
-    ).toBeVisible();
-    expect(await silentSeconds(ani)).toBe(7);
-  });
+  await expect(
+    ani.getByRole("checkbox", { name: "Pernyataan E" }),
+  ).toBeVisible();
+  await silenceRun(runs, ani, 7);
   await playsOnceRun(runs, ani);
   await runs.run("kinds of question heard", async () => {
     await ani.getByRole("checkbox", { name: "Pernyataan A" }).click();
     await expectSaved(ani);
     await through(ani, question(ani, 54));
-    await expect(ani.getByRole("textbox")).toHaveCount(5);
+    await expect(ani.getByRole("textbox")).toHaveCount(4);
     for (const [index, word] of MISSING_WORDS.entries()) {
       await ani
-        .getByRole("textbox", { name: `Answer ${String(index + 1)} of 5` })
+        .getByRole("textbox", { name: `Answer ${String(index + 1)} of 4` })
         .fill(word);
       await expectSaved(ani);
     }
@@ -249,7 +237,7 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
     await ani.getByRole("checkbox", { name: "night" }).click();
     await expectSaved(ani);
     await through(ani, question(ani, 63));
-    await ani.getByRole("textbox").fill("Volunteers mend the damaged");
+    await ani.getByRole("textbox").fill("Volunteers mend the damaged books");
     await expectSaved(ani);
   });
   await endTest(ani);
@@ -295,9 +283,9 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
     ).toBeVisible();
     await expect(marker.getByText(marking.keysOn)).toBeVisible();
     for (const [trait, mark] of [
-      ["CONTENT", 2],
-      ["PRONUNCIATION", 1],
-      ["ORAL_FLUENCY", 1],
+      ["CONTENT", 3],
+      ["PRONUNCIATION", 4],
+      ["ORAL_FLUENCY", 4],
     ] as const) {
       await expect(marker.getByRole("group", { name: trait })).toBeVisible();
       await marker.keyboard.press(String(mark));
@@ -305,7 +293,7 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
     }
     await marker.keyboard.press("Enter");
     await expect(marker.locator(".staff-toast")).toContainText(
-      marking.recorded("2 + 1 + 1"),
+      marking.recorded("3 + 4 + 4"),
     );
   });
 
@@ -313,28 +301,27 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
   await resultLaterRun(runs, ani, codeOf(ANI));
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
-    await expectResult(ani, codeOf(ANI), "70 of 90");
+    await expectResult(ani, codeOf(ANI), "60 of 90");
   });
-  // Each score has the fewest points that give it, so that one point lost
-  // anywhere lowers one of them. Speaking's 374: 90 of the texts read aloud,
-  // 108 of the sentences, 4 of them the marker's and none of the one without
-  // content, 80 of the images, 32 of the lectures, 32 of the discussions, and
-  // 32 of the situations. Writing's 25: 9 of the summary of a text, 12 of
-  // that of a recording, and 4 of the sentence typed. Listening's 200: the
-  // 108, both 32s of what is heard, 5 of the short questions, the 12, and its
-  // own 11. Reading's 23: the 9, its own 13, and the wrong word. Overall, 424:
-  // the 10 for the sounds of the sentence without content would make it 71 of
-  // 90.
+  // One point lost anywhere lowers one of the scores. Speaking's 125.69 marks:
+  // 12 of the texts read aloud, 17.69 of the sentences, the marker's 11 of 13
+  // points 1.69 of them and the one without content none, 40 of the images, 16
+  // of the lectures, 24 of the discussions, and 16 of the situations.
+  // Writing's 24.125: 9 of the summary of a text, 12 of that of a recording,
+  // and 3.125 of the sentence typed. Listening's 83.82: the 17.69, the 16, the
+  // 24, 5 of the short questions, the 12, and its own 9.125. Reading's 22: the
+  // 9, its own 12, and the wrong word. Overall, 172.82: the 1.54 for the sounds
+  // of the sentence without content would make it 61 of 90.
   await scoresReadRun(
     runs,
     "all scores read",
     { page: ani, code: codeOf(ANI) },
     [
-      [estimate("Overall"), "70 of 90"],
-      [estimate("Listening"), "71 of 90"],
-      [estimate("Reading"), "31 of 90"],
-      [estimate("Speaking"), "86 of 90"],
-      [estimate("Writing"), "35 of 90"],
+      [estimate("Overall"), "60 of 90"],
+      [estimate("Listening"), "66 of 90"],
+      [estimate("Reading"), "32 of 90"],
+      [estimate("Speaking"), "89 of 90"],
+      [estimate("Writing"), "40 of 90"],
     ],
   );
   await reportRuns(
