@@ -14,11 +14,11 @@ The assessment platform SHALL need, at run time, one PostgreSQL database of its 
 - **THEN** an examination is held from publication to release
 
 ### Requirement: Loss of the key
-The assessment platform SHALL record, at the operator's command, the key of `PROVATIA_PLATFORM_SECRET_KEY` in the place of one that is lost, and SHALL then start with it. Under the new key, an organisation SHALL be served again once its API credential is replaced, a staff member SHALL sign in again once their sign-in is reset, an access code, a photo, and a report key SHALL serve again once replaced, and a start code once its secret is drawn again at its first release.
+The assessment platform SHALL record, at the operator's command, the key of `PROVATIA_PLATFORM_SECRET_KEY` in the place of one that is lost, SHALL draw each access code anew, and SHALL then start with it. Under the new key, an organisation SHALL be served again once its API credential is replaced, a staff member SHALL sign in again once their sign-in is reset, a photo and a report key SHALL serve again once replaced, and a start code once its secret is drawn again at its first release.
 
 #### Scenario: Installation that goes on under another key
 - **WHEN** an operator who has lost the key records another, replaces the API credential of an organisation with a published examination, and resets an administrator's sign-in
-- **THEN** the administrator signs in and replaces the access code of an entry, and the candidate who enters the new code is admitted
+- **THEN** the administrator signs in and reads the new access code of each entry, and a candidate who enters theirs is admitted
 
 #### Scenario: Start code after the loss of the key
 - **WHEN** an operator who has lost the key records another, and a coordinator then releases the start code of a published examination
@@ -33,7 +33,7 @@ Under the key recorded in the place of a lost one, a draft taken in Safe Exam Br
 
 #### Scenario: Quit passwords sealed under a lost key
 - **WHEN** an operator who has lost the key records another, and an invigilator reads the quit passwords of a draft and of a published examination, both taken in Safe Exam Browser
-- **THEN** the draft's is another than before, and that of the published examination is refused with 409 and the code `no_quit_password`
+- **THEN** the draft's is another than before, so that its publication is refused until the Browser Exam Keys of its new configuration are listed, and that of the published examination is refused with 409 and the code `no_quit_password`
 
 ### Requirement: Secrets the assessment platform compares
 The assessment platform SHALL store the secret of a platform credential and an entry token only as a digest, from which neither can be read.
@@ -213,7 +213,7 @@ The proxy that an installation runs in front of its services SHALL answer 429 to
 ### Requirement: Page while a service is away
 Where a service does not answer, the proxy that an installation runs in front of it SHALL answer with a page in English and Indonesian that says to reload it in a minute, and that answers wait on the device. It SHALL pass on a service's own answer as it is.
 
-#### Scenario: Assessment platform stopped for its migration
+#### Scenario: Assessment platform that is away
 - **WHEN** a candidate opens their examination while the assessment platform is stopped
 - **THEN** they read, in both languages, to reload the page in a minute and that answers already given wait on their device
 

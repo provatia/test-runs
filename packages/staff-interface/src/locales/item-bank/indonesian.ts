@@ -199,7 +199,7 @@ export const INDONESIAN: typeof ENGLISH = {
     },
     materialNamed: (material, title) => `${material}, ${title}`,
     laterVersion: "Ini versi lama. Yang terbaru",
-    putInNewTest: "Masukkan ke tes baru",
+    putInNewTest: () => "Masukkan ke tes baru",
     useInExamination: "Pakai untuk ujian",
     export: "Ekspor",
     testTimeLimit: "Batas waktu tes",

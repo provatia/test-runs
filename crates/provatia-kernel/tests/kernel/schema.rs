@@ -1,23 +1,28 @@
-//! The schema of the kernel's databases: which schema versions a kernel
+//! The schema of the kernel's database: which schema versions a kernel
 //! serves, what every table of a tenant's data and every foreign key has, and
-//! the check that a migration leaves the previous release working.
+//! the check that a migration of any service leaves the previous release
+//! working.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
-use provatia_kernel::configuration::{DATABASE_URL, DATABASE_URL_PREFIX, DatabaseName};
-use provatia_service_testing::{TestDatabase, foreign_keys_without_an_index, output};
+use provatia_service_testing::{foreign_keys_without_an_index, output};
 use sqlx::PgPool;
 
+use crate::support::Installation;
 use crate::support::migrations::{
     REMOVAL, declares_compatibility, released_changes, statements_not_known_safe,
 };
-use crate::support::{Installation, eu2, kernel_binary_command};
 
-/// The kernel's migrations, by file name, with their text.
-fn migrations() -> BTreeMap<String, String> {
-    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
+/// The crates that bring migrations.
+const SERVICES: [&str; 3] = ["provatia-kernel", "provatia-lti-tool", "provatia-platform"];
+
+/// The migrations of the crate `service`, by file name, with their text.
+fn migrations(service: &str) -> BTreeMap<String, String> {
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .with_file_name(service)
+        .join("migrations");
     let migrations: BTreeMap<String, String> = std::fs::read_dir(&directory)
         .expect("the migrations are listed")
         .map(|entry| entry.expect("a migration is listed").path())
@@ -82,39 +87,12 @@ async fn apply_later_migration(pool: &PgPool, version: i64, oldest_compatible: O
     }
 }
 
-/// kernel/operations#Migration lacking in one of two databases
-#[tokio::test]
-async fn a_database_that_lacks_one_of_the_kernels_migrations_stops_every_command() {
-    let eu2 = eu2();
-    let installation = Installation::with_databases(&[DatabaseName::main(), eu2.clone()]).await;
-    let pool = installation.pool(&eu2);
-    sqlx::query("DELETE FROM _sqlx_migrations WHERE version = 7")
-        .execute(&pool)
-        .await
-        .expect("a migration before the last is forgotten");
-
-    let refusal = installation.run_refused(&["tenant", "list"]);
-
-    assert!(
-        refusal.contains(
-            "database eu2: the database lacks migration 7 of this release; apply the migrations with provatia-kernel migrate"
-        ),
-        "{refusal}"
-    );
-    let applied: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT FROM _sqlx_migrations WHERE version = 7)")
-            .fetch_one(&pool)
-            .await
-            .expect("the migrations applied are read");
-    assert!(!applied, "the command applied the migration");
-}
-
-/// kernel/operations#Later migration not declared compatible
+/// services/operations#Later migration not declared compatible
 /// services/operations#Migrating with an earlier release
 #[tokio::test]
 async fn a_later_migration_not_declared_compatible_stops_every_command() {
     let installation = Installation::new().await;
-    let pool = installation.pool(&DatabaseName::main());
+    let pool = installation.pool();
     let kernel = schema_version(&pool).await;
     let undeclared = kernel + 2;
     apply_later_migration(&pool, kernel + 1, Some(kernel)).await;
@@ -128,7 +106,7 @@ async fn a_later_migration_not_declared_compatible_stops_every_command() {
         let refusal = installation.run_refused(command);
         assert!(
             refusal.contains(&format!(
-                "database main: the database holds migration {undeclared} of a later release"
+                "the database holds migration {undeclared} of a later release"
             )),
             "{command:?}: {refusal}"
         );
@@ -136,47 +114,18 @@ async fn a_later_migration_not_declared_compatible_stops_every_command() {
     let refusal = installation.run_refused(&["migrate"]);
     assert!(
         refusal.contains(&format!(
-            "database main: the database holds migration {}, which this release lacks",
+            "the database holds migration {}, which this release lacks",
             kernel + 1
         )),
         "{refusal}"
     );
 }
 
-/// services/operations#Database of another encoding
-#[tokio::test]
-async fn no_database_is_migrated_beside_one_of_another_encoding() {
-    let main = TestDatabase::create().await;
-    let eu2 = TestDatabase::create_with_encoding("SQL_ASCII").await;
-
-    let refused = output(
-        kernel_binary_command(&["migrate"])
-            .env(DATABASE_URL, main.url())
-            .env(format!("{DATABASE_URL_PREFIX}EU2"), eu2.url()),
-    )
-    .expect("the kernel runs");
-
-    let message = String::from_utf8_lossy(&refused.stderr);
-    assert_eq!(refused.status.code(), Some(2), "{message}");
-    assert!(
-        message.contains("database eu2: the database has the encoding SQL_ASCII"),
-        "{message}"
-    );
-    let tables: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'",
-    )
-    .fetch_one(&mut main.connect().await)
-    .await
-    .expect("the tables are counted");
-    assert_eq!(tables, 0);
-}
-
-/// A database whose later migrations each declare the kernel's schema
-/// version compatible is served.
+/// services/operations#Earlier release on the schema of the next
 #[tokio::test]
 async fn a_later_schema_declared_compatible_is_served() {
     let installation = Installation::new().await;
-    let pool = installation.pool(&DatabaseName::main());
+    let pool = installation.pool();
     let kernel = schema_version(&pool).await;
     apply_later_migration(&pool, kernel + 1, Some(kernel)).await;
     apply_later_migration(&pool, kernel + 2, Some(kernel - 1)).await;
@@ -188,16 +137,13 @@ async fn a_later_schema_declared_compatible_is_served() {
 /// A table added without its policy would show every tenant's rows to each,
 /// whatever the endpoints check. A policy that calls the function outside a
 /// subquery lets the planner look the tenant up in the statistics, which
-/// know nothing of one that is new. The tenant directory names each tenant,
-/// as the record of those deleted does, and holds none of its data, and the
-/// role of a tenant's transactions may read neither.
+/// know nothing of one that is new.
 #[tokio::test]
-async fn every_table_of_a_tenants_data_compares_its_rows_tenant_with_a_subquery() {
+async fn every_table_that_names_a_tenant_compares_its_rows_tenant_with_a_subquery() {
     let installation = Installation::new().await;
 
-    let open: Vec<(String, bool)> = sqlx::query_as(
-        "SELECT tables.relname::text,
-                has_any_column_privilege('provatia_tenant', tables.oid, 'SELECT')
+    let open: Vec<String> = sqlx::query_scalar(
+        "SELECT tables.relname::text
          FROM pg_class AS tables
          JOIN pg_attribute AS columns
               ON columns.attrelid = tables.oid AND columns.attname = 'tenant_id'
@@ -211,17 +157,11 @@ async fn every_table_of_a_tenants_data_compares_its_rows_tenant_with_a_subquery(
                                   AND qual = '(tenant_id = ( SELECT provatia_current_tenant() AS provatia_current_tenant))'))
          ORDER BY tables.relname",
     )
-    .fetch_all(&installation.pool(&DatabaseName::main()))
+    .fetch_all(&installation.pool())
     .await
     .expect("the tables that name a tenant");
 
-    assert_eq!(
-        open,
-        [
-            ("deleted_tenants".to_owned(), false),
-            ("tenant_directory".to_owned(), false)
-        ]
-    );
+    assert!(open.is_empty(), "{open:?}");
 }
 
 /// A row is deleted with what refers to it, or refused while something does,
@@ -231,7 +171,7 @@ async fn every_table_of_a_tenants_data_compares_its_rows_tenant_with_a_subquery(
 #[tokio::test]
 async fn every_foreign_key_to_rows_the_kernel_deletes_has_an_index() {
     let installation = Installation::new().await;
-    let pool = installation.pool(&DatabaseName::main());
+    let pool = installation.pool();
     assert_eq!(
         foreign_keys_without_an_index(&pool).await,
         ["events (tenant_id, credential_id) -> api_credentials"]
@@ -239,17 +179,19 @@ async fn every_foreign_key_to_rows_the_kernel_deletes_has_an_index() {
 }
 
 /// A migration that declares an earlier schema version compatible only
-/// adds; one that declares none is served by no earlier kernel, and so
+/// adds; one that declares none is served by no earlier release, and so
 /// changes nothing a running one reads.
 #[test]
 fn every_migration_declaring_compatibility_only_adds() {
-    for (name, sql) in migrations() {
-        if declares_compatibility(&name, &sql) {
-            assert_eq!(
-                statements_not_known_safe(&sql),
-                Vec::<String>::new(),
-                "{name}"
-            );
+    for service in SERVICES {
+        for (name, sql) in migrations(service) {
+            if declares_compatibility(&name, &sql) {
+                assert_eq!(
+                    statements_not_known_safe(&sql),
+                    Vec::<String>::new(),
+                    "{service}: {name}"
+                );
+            }
         }
     }
 }
@@ -286,32 +228,27 @@ fn released_migrations_stay_and_later_ones_declare_compatibility() {
         tag,
         "the release {version} is tagged {tag}, which the clone lacks"
     );
-    let listed = git(
-        workspace,
-        &[
-            "ls-tree",
-            "--name-only",
-            tag,
-            "crates/provatia-kernel/migrations/",
-        ],
-    );
-    let released: BTreeMap<String, String> = listed
-        .lines()
-        .filter(|path| {
-            Path::new(path)
-                .extension()
-                .is_some_and(|extension| extension == "sql")
-        })
-        .map(|path| {
-            let name = path.rsplit('/').next().unwrap_or(path).to_owned();
-            (name, git(workspace, &["show", &format!("{tag}:{path}")]))
-        })
-        .collect();
-    assert_eq!(
-        released_changes(&released, &migrations()),
-        Vec::<String>::new(),
-        "since {tag}"
-    );
+    for service in SERVICES {
+        let directory = format!("{tag}:crates/{service}/migrations");
+        let released: BTreeMap<String, String> =
+            git(workspace, &["ls-tree", "--name-only", &directory])
+                .lines()
+                .filter(|name| {
+                    Path::new(name)
+                        .extension()
+                        .is_some_and(|extension| extension == "sql")
+                })
+                .map(|name| {
+                    let text = git(workspace, &["show", &format!("{directory}/{name}")]);
+                    (name.to_owned(), text)
+                })
+                .collect();
+        assert_eq!(
+            released_changes(&released, &migrations(service)),
+            Vec::<String>::new(),
+            "{service} since {tag}"
+        );
+    }
 }
 
 #[test]

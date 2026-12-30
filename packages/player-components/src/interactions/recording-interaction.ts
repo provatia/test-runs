@@ -410,8 +410,9 @@ class ProvatiaRecordingInteraction
       if (!isAsking()) {
         return;
       }
+      // An exception of the frame, which is none of this page's classes.
       this.#show(
-        error instanceof DOMException && error.name === "NotFoundError"
+        (error as DOMException).name === "NotFoundError"
           ? "missing"
           : "refused",
       );

@@ -676,11 +676,11 @@ The player SHALL show the choices of an order interaction side by side where its
 - **THEN** the first stands at the right, and "Left" moves it to the second place
 
 ### Requirement: Answer that is only read shown as text
-The player SHALL show a response to an extended text interaction that is read-only from the first, as in a review or to a marker, as text of the page: whole, with its line breaks, selectable, named by the interaction's prompt for assistive technology, and with no look of a field. Where there is no response it SHALL say so. A field SHALL stay a field of its height while the attempt is suspended.
+The player SHALL show a response to an extended text interaction that is read-only from the first, as in a review or to a marker, as text of the page: whole, with its line breaks, selectable, named by the interaction's prompt for assistive technology, with a line along its start that tells it from the question, and with no look of a field. Where there is no response it SHALL say so. A field SHALL stay a field of its height while the attempt is suspended.
 
 #### Scenario: Answer that is only read
 - **WHEN** a response of 60 paragraphs to an extended text interaction of 3 expected lines is shown read-only
-- **THEN** the whole text stands on the page, with neither a border, a corner to resize it, nor a scroll bar of its own
+- **THEN** the whole text stands on the page beside its line, with neither a frame, a corner to resize it, nor a scroll bar of its own
 
 ### Requirement: What is typed is given once for a pause
 The player SHALL give the attempt controller the text a candidate types once no key has followed for 1 second, and at least every 5 seconds while they type, so that what is typed is held on the device at most 5 seconds later. It SHALL give a drawing as a dragged line ends, and points added to a line in the same way as text, and at once as their line ends.

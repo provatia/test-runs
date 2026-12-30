@@ -132,6 +132,7 @@ test("each refusal of an access code has its reason", async () => {
       }),
       { reason: "safeExamBrowser", opening: "seb://127.0.0.1:8082/v1/c/1" },
     ],
+    [refused(403, "safe_exam_browser_required"), { reason: "otherVersion" }],
   ] as const;
   for (const [answer, refusal] of reasons) {
     const { flow, views, endpoints, token } = tab();

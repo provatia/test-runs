@@ -7,7 +7,7 @@ use std::io;
 use std::str::FromStr;
 use std::time::Duration;
 
-use opentelemetry::{KeyValue, global};
+use opentelemetry::global;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{ConnectOptions, Connection, PgConnection, PgPool};
 
@@ -161,41 +161,20 @@ pub(crate) async fn connect_beside(pool: &PgPool) -> Result<(), sqlx::Error> {
     .await
 }
 
-/// Registers the gauge of the share of each of `pools` in use, the
-/// instance's own, by the name that each comes with.
-pub(crate) fn report_pool_use(pools: Vec<(String, PgPool)>) {
+/// Registers the gauge of the share of `pool` in use, the instance's own.
+pub(crate) fn report_pool_use(pool: PgPool) {
     global::meter(SCOPE)
         .f64_observable_gauge("provatia.db.client.connection.utilization")
         .with_unit("1")
-        .with_description("Share of the instance's pool of connections to a database in use")
+        .with_description("Share of the instance's pool of connections to its database in use")
         .with_callback(move |observer| {
-            for (name, pool) in &pools {
-                // A pool holds no more idle connections than its size, a u32.
-                let idle = u32::try_from(pool.num_idle()).unwrap_or(u32::MAX);
-                let utilization = f64::from(pool.size().saturating_sub(idle))
-                    / f64::from(pool.options().get_max_connections());
-                observer.observe(utilization, &pool_attributes(name, pool));
-            }
+            // A pool holds no more idle connections than its size, a u32.
+            let idle = u32::try_from(pool.num_idle()).unwrap_or(u32::MAX);
+            let utilization = f64::from(pool.size().saturating_sub(idle))
+                / f64::from(pool.options().get_max_connections());
+            observer.observe(utilization, &[]);
         })
         .build();
-}
-
-/// The attributes that name `pool` in a metric: `name`
-/// (`db.client.connection.pool.name`), and the database's name on its server
-/// (`db.namespace`), which the databases of two pools on two servers may
-/// share.
-#[must_use]
-pub fn pool_attributes(name: &str, pool: &PgPool) -> [KeyValue; 2] {
-    [
-        KeyValue::new("db.client.connection.pool.name", name.to_owned()),
-        KeyValue::new(
-            "db.namespace",
-            pool.connect_options()
-                .get_database()
-                .unwrap_or_default()
-                .to_owned(),
-        ),
-    ]
 }
 
 /// The result of `operation`, or a timeout as an I/O error unless it

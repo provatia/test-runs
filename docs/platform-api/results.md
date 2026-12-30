@@ -538,7 +538,7 @@ Each result says who annulled the question, when, and why, in the [revision](#wh
 
 ### A score a rescoring left
 
-An item keeps its score where the version cannot score what its candidate did. The item of the attempt's result says so until a later rescoring scores it:
+An item keeps its score, or keeps awaiting it, where the version cannot score what its candidate did. The item of the attempt's result says so until a later rescoring scores it:
 
 ```json
 { "key": "I1", "version": 1, "not_rescored": { "version": 2, "reason": "tried_more_than_once" } }
@@ -548,6 +548,7 @@ An item keeps its score where the version cannot score what its candidate did. T
 |---|---|---|
 | `tried_more_than_once` | The item is adaptive, and the candidate tried it more than once: the score builds on every try, and the kernel keeps the responses of the last alone | A version of the item that is not adaptive, by their last response |
 | `shown_otherwise` | Template processing gives the item its numbers or text, and the version would have shown the candidate others | A version that shows what the item showed, and corrects how it is scored |
+| `answer_unreadable` | The kernel could not read the answer when the attempt ended, so the item awaits its score | None: [annulling](#annulling-a-question) the item gives everyone its points |
 
 An attempt whose stored state the kernel cannot use keeps its result whole. A [metric](../operating.md#what-to-watch) tells the operator, and a further rescoring scores it once that is mended.
 

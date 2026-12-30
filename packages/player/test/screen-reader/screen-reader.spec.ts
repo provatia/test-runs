@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { voiceOverTest as test } from "@guidepup/playwright";
 import { expect, type Page } from "@playwright/test";
+import { expectSpoken } from "@provatia/browser-testing/voice-over";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { SAMPLE } from "@provatia/kernel-testing/test-packages";
 import { openHostPage } from "@provatia/player-testing/host-page";
@@ -21,6 +22,9 @@ const FIXTURES = new URL(
  * which Tab reaches after its last control.
  */
 const BACK = new RegExp(`^${ENGLISH.strings.navigation.previous} button`);
+
+/** What it says first of the control that Tab reaches after an answer. */
+const CLEAR = new RegExp(`^${ENGLISH.strings.answer.clear} button`);
 
 /** The item references of the sample test, in its order. */
 const SAMPLE_ITEMS = sampleItemReferences(
@@ -97,10 +101,11 @@ const PRESSES: Readonly<Record<string, readonly Press[]>> = {
     },
   ],
   MATCH: [
-    { key: "Tab", spoken: /^Mars toggle button Mariner 4 group/ },
-    { key: "Space" },
-    { key: "Tab", spoken: /^The Moon dimmed toggle button/ },
-    { key: "Shift+Tab", spoken: /^Mars selected toggle button/ },
+    // A radio button, as a mission takes one body.
+    { key: "Tab", spoken: /^Mars radio button, 1 of 3 Mariner 4 radio group/ },
+    { key: "Space", spoken: /^selected Mars radio button, 1 of 3/ },
+    { key: "Tab", spoken: /^Mars dimmed toggle button Luna 2 group/ },
+    { key: "Shift+Tab", spoken: /^Mars selected radio button, 1 of 3/ },
   ],
   GAP_MATCH: [
     { key: "Tab", spoken: /^Deimos toggle button Choices group/ },
@@ -159,7 +164,7 @@ const PRESSES: Readonly<Record<string, readonly Press[]>> = {
         /^orbit of the radio button, 1 of 3 Select the word for the path Mars takes around the Sun\. radio group/,
     },
     { key: "Space" },
-    { key: "Tab", spoken: BACK },
+    { key: "Tab", spoken: CLEAR },
     {
       key: "Shift+Tab",
       spoken: /^orbit of the selected radio button, 1 of 3/,
@@ -171,7 +176,7 @@ const PRESSES: Readonly<Record<string, readonly Press[]>> = {
       spoken: /^Mercury radio button, 1 of 3 Select Mars\. radio group/,
     },
     { key: "ArrowDown" },
-    { key: "Tab", spoken: BACK },
+    { key: "Tab", spoken: CLEAR },
     { key: "Shift+Tab", spoken: /^Earth selected radio button, 2 of 3/ },
   ],
   SELECT_POINT: [
@@ -239,7 +244,7 @@ const PRESSES: Readonly<Record<string, readonly Press[]>> = {
       ),
     },
     { key: "ArrowRight" },
-    { key: "Tab", spoken: BACK },
+    { key: "Tab", spoken: CLEAR },
     {
       key: "Shift+Tab",
       spoken:
@@ -330,6 +335,9 @@ test("VoiceOver says the name, state, and role of each control of every interact
       await shown(page, key);
     }
     await page.locator('[part="item"]').focus();
+    await expectSpoken(
+      `${String(index + 1)} of ${String(SAMPLE_ITEMS.length)}`,
+    );
     const spoken: string[] = [];
     for (const { key: pressed, spoken: phrase, untilSilent } of presses) {
       await voiceOver.press(pressed, {
@@ -337,13 +345,15 @@ test("VoiceOver says the name, state, and role of each control of every interact
       });
       spoken.push(await voiceOver.lastSpokenPhrase());
     }
-    expect(spoken, key).toEqual(
-      presses.map(({ spoken: phrase }) =>
-        phrase === undefined
-          ? expect.any(String)
-          : expect.stringMatching(phrase),
-      ),
-    );
+    expect
+      .soft(spoken, key)
+      .toEqual(
+        presses.map(({ spoken: phrase }) =>
+          phrase === undefined
+            ? expect.any(String)
+            : expect.stringMatching(phrase),
+        ),
+      );
   }
 });
 
@@ -378,13 +388,13 @@ test("VoiceOver names an item's image by its alternative text and a choice by it
   );
   await page.locator("provatia-choice-interaction input").first().waitFor();
   await voiceOver.navigateToWebContent();
-  const spoken: string[] = [];
+  const spoken = [await voiceOver.itemText()];
   for (let step = 0; step < 6; step += 1) {
     await voiceOver.next({ capture: true });
     spoken.push(await voiceOver.lastSpokenPhrase());
   }
-  // VoiceOver says an image's name, then, where it describes the image
-  // itself, its hints, then "image".
+  // Between an image's name and "image" the browser puts a hint of its own
+  // where it finds the name too short.
   expect(spoken).toEqual(
     expect.arrayContaining([
       expect.stringMatching(/^Mars\. .*image$/),

@@ -74,12 +74,9 @@
     }
   },
   "edition": {
-    "edition": "TKA 2026 for SMA/MA and SMK/MAK, from Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026 and the schedule of Pusmendik; held from 26 October to 8 November 2026",
+    "edition": "TKA 2026 for SMA/MA and SMK/MAK, from Keputusan Menteri Pendidikan Dasar dan Menengah Nomor 56 Tahun 2026 and the schedule of Pusmendik",
     "cites": [
-      {
-        "document": "K56",
-        "at": "title page"
-      },
+      { "document": "K56", "at": "title page" },
       {
         "document": "PROD",
         "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
@@ -88,9 +85,18 @@
     ],
     "note": "K56, of 6 March 2026, and PROD disagree on the times of the SMA level: K56 gives 60 minutes to Bahasa Indonesia, 50 to Bahasa Inggris, 70 to Matematika, 50 to each chosen subject, 10 to the practice, and 20 to each survey. PROD gives 75, 75, 75, 60, 5, and 25. The sheet follows PROD: it is the ministry's schedule of the round itself, and SP639 of 28 July 2026, later than K56, says that the time was raised to 75 minutes. SMK/MAK takes the same test, with a twentieth subject to choose, its programme's own; the levels of SD/MI and SMP/MTs have a sheet of their own, in tka-sd-smp."
   },
+  "differs": [
+    "the four days are one test, with one practice at its start",
+    "the scores rest on how hard the simulation takes each question to be, while the ministry's rest on answers it has measured",
+    "a question of several answers gives its point only when all are right, since the ministry does not publish its scoring",
+    "the 25 questions of each chosen subject are what news tells, and the two subjects come in the order of the ministry's list"
+  ],
   "total": {
     "rule": "sum",
-    "placeholder": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the subjects a candidate takes into SCORE, which staff read. It has no maximum, since each choice of subjects has another."
+    "placeholder": {
+      "reason": "The ministry reports a score for each subject and none for the whole test; the reference simulation sums the points of the subjects a candidate takes into SCORE, which staff read. It has no maximum, since each choice of subjects has another.",
+      "sought": ["K56", "JT26", "SP1072"]
+    }
   },
   "reported": [
     {
@@ -376,7 +382,10 @@
     "placement": {
       "mean": 500,
       "standardDeviation": 100,
-      "placeholder": "The ministry publishes neither the parameters of its items nor how an ability is placed on the scale. The reference simulation gives each item the discrimination 1 and a difficulty from -2 to 2, and places an ability at a mean of 500 and a standard deviation of 100, which put 200 and 800 three deviations away."
+      "placeholder": {
+        "reason": "The ministry publishes neither the parameters of its items nor how an ability is placed on the scale, and of the candidates of 2026 the mean in three subjects: 547.71 in Bahasa Inggris, 500.28 in Bahasa Indonesia, and 491.47 in Matematika (SP1072, p. 1). The reference simulation gives each item the discrimination 1 and a difficulty from -2 to 2, and places an ability at a mean of 500 and a standard deviation of 100, which put 200 and 800 three deviations away.",
+        "sought": ["K56", "PSKP", "SP1072", "TAK25"]
+      }
     },
     "scale": {
       "minimum": 200,
@@ -409,7 +418,14 @@
           }
         ],
         "demands": ["time-limit-of-a-part"],
-        "note": "PROD gives each day's session a practice of 5 minutes; the reference simulation holds the four days in one test, with one practice at its start."
+        "note": "The reference simulation holds the four days in one test, with one practice at its start."
+      },
+      "navigation": {
+        "mode": "nonlinear",
+        "placeholder": {
+          "reason": "No document of the ministry says whether a candidate may go back to a question; the reference simulation opens any question of a subject until its time is over.",
+          "sought": ["K56", "JT26", "PROD", "SIM"]
+        }
       },
       "sections": [
         {
@@ -417,8 +433,41 @@
           "title": "Latihan",
           "questions": {
             "count": 3,
-            "placeholder": "No document of the ministry says what the practice holds; the reference simulation asks one question of each kind."
+            "placeholder": {
+              "reason": "No document of the ministry says what the practice holds; the reference simulation asks one question of each kind.",
+              "sought": ["K56", "JT26", "PROD", "SIM"]
+            }
           },
+          "told": [
+            {
+              "id": "Tes aslinya berlangsung empat hari: Bahasa Indonesia, Bahasa Inggris, Matematika, lalu dua mata pelajaran pilihan. Setiap hari dimulai dengan latihan 5 menit.",
+              "en": "The real test takes four days: Bahasa Indonesia, Bahasa Inggris, Matematika, then the two subjects chosen. Each day begins with 5 minutes of practice.",
+              "cites": [
+                {
+                  "document": "K56",
+                  "at": "Bab VIII A angka 1",
+                  "quote": "TKA dan AN dilaksanakan selama 4 (empat) hari untuk SMA/MA/sederajat dan SMK/MAK"
+                },
+                { "$ref": "#/parts/0/timeLimit/cites/0" }
+              ]
+            },
+            {
+              "id": "Di tes aslinya, kalkulator, catatan, dan telepon tidak boleh dibawa; pengawas membagikan kertas buram kepada yang membutuhkan.",
+              "en": "At the real test no calculator, notes, or telephone may be brought; the invigilator hands scratch paper to whoever needs it.",
+              "cites": [
+                {
+                  "document": "K56",
+                  "at": "Bab XII A angka 7 huruf e",
+                  "quote": "dilarang membawa dan menggunakan catatan dan/atau perangkat komunikasi elektronik, alat atau piranti komunikasi dan optik, kamera, kalkulator"
+                },
+                {
+                  "document": "K56",
+                  "at": "Bab VII A angka 3 huruf f angka 14",
+                  "quote": "membagikan kertas buram kepada peserta TKA dan AN yang membutuhkan"
+                }
+              ]
+            }
+          ],
           "questionKinds": [
             {
               "interaction": "choice",
@@ -455,13 +504,10 @@
             {
               "interaction": "match",
               "choices": 2,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 9",
-                  "quote": "Pada soal pilihan ganda kompleks kategori, terdapat beberapa pernyataan yang semuanya perlu direspon, misalnya dengan pilihan “benar” atau “salah”"
-                }
-              ],
+              "placeholder": {
+                "reason": "A question of this form has several statements, each answered with one of two words (KA45, p. 9). No document says how many questions of a subject have each of the three forms; the reference simulation asks them in turn.",
+                "sought": ["KA45", "KA1", "K56", "JT26", "TAK25"]
+              },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -498,6 +544,7 @@
         ],
         "demands": ["time-limit-of-a-part"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "BIN",
@@ -517,26 +564,27 @@
             {
               "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
               "shares": "passage",
-              "length": 200,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 90",
-                  "quote": "Teks untuk soal nomor 1 s.d. 3!"
-                }
-              ],
-              "note": "The samples give a text three questions; that every text has three is the reference simulation's own."
+              "length": 275,
+              "placeholder": {
+                "reason": "KA45 says how long a text is: in Bahasa Indonesia 250 to 300 words (p. 9), and 300 to 350 in the advanced subject (p. 21); in Bahasa Inggris 250 to 350 at level B1 and 200 to 300 at A2 (p. 19), and in its advanced subject 300 to 400 at B2 and 250 to 350 at B1 (p. 29). It asks three questions on each text of its samples (pp. 90 to 124), and says that some questions stand alone (p. 8), but not how many texts a test has, nor how many of each level; the reference simulation asks three questions on each, the 25th on a text of its own, and gives a text the middle of its length, in English that of the higher level.",
+                "sought": ["KA45", "K56", "JT26"]
+              }
             }
           ],
           "scoring": {
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates."
+            "placeholder": {
+              "reason": "The ministry does not publish how a response is scored, nor whether a question of several answers earns part of its points; the reference simulation gives a right answer 1 point and any other answer 0, from which the subject's score is computed over the candidates.",
+              "sought": ["K56", "KA45", "JT26", "PSKP", "TAK25"]
+            }
           },
           "maximum": {
             "points": 30,
-            "placeholder": "The subject's 30 questions at the placeholder scoring.",
+            "placeholder": {
+              "$ref": "#/parts/1/sections/0/scoring/placeholder"
+            },
             "demands": ["part-score"]
           }
         }
@@ -557,19 +605,25 @@
         "demands": ["time-limit-of-a-part"],
         "note": "A survey of the Asesmen Nasional, which follows the subject in the same session and is no part of its score."
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "SURVEI-KARAKTER",
           "title": "Survei Karakter",
           "questions": {
             "count": 5,
-            "placeholder": "The ministry does not publish the number of questions of its surveys; the reference simulation asks five."
+            "placeholder": {
+              "reason": "The ministry publishes neither the questions of its surveys nor how many there are; the reference simulation asks five, each of four options.",
+              "sought": ["K56", "JT26", "PROD"]
+            }
           },
           "questionKinds": [
             {
               "interaction": "choice",
               "choices": 4,
-              "placeholder": "The ministry does not publish the questions of its surveys; the reference simulation asks for one of four options."
+              "placeholder": {
+                "$ref": "#/parts/2/sections/0/questions/placeholder"
+              }
             }
           ],
           "scoring": {
@@ -605,6 +659,7 @@
         ],
         "demands": ["time-limit-of-a-part"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "BING",
@@ -615,16 +670,11 @@
             {
               "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
               "shares": "passage",
-              "length": 200,
+              "length": 300,
               "text": "en",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 103",
-                  "quote": "Teks untuk soal nomor 1 s.d. 3!"
-                }
-              ],
-              "note": { "$ref": "#/parts/1/sections/0/sharing/0/note" }
+              "placeholder": {
+                "$ref": "#/parts/1/sections/0/sharing/0/placeholder"
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
@@ -646,6 +696,7 @@
         ],
         "demands": ["time-limit-of-a-part"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "SULINGJAR",
@@ -685,6 +736,7 @@
         ],
         "demands": ["time-limit-of-a-part"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "MAT",
@@ -704,7 +756,9 @@
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
           "maximum": {
             "points": 25,
-            "placeholder": "The subject's 25 questions at the placeholder scoring.",
+            "placeholder": {
+              "$ref": "#/parts/1/sections/0/scoring/placeholder"
+            },
             "demands": ["part-score"]
           }
         }
@@ -740,24 +794,31 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "MATL",
           "title": "Matematika lanjutan",
           "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "note": "K56, the frameworks, and JT26 state no number of questions. The 30 of each chosen subject rests on this plan of February 2026 and on the round of 2025, whose Biologi had 30 (TAK25, p. 4)."
+            "count": 25,
+            "placeholder": {
+              "reason": "Unconfirmed: 25 for each subject a candidate chooses, as the education office of Jawa Barat quotes the ministry's Instagram account on 1 September 2026 (https://piradio.jabarprov.go.id/detail_artikel/jadwal-dan-durasi-tka-sma-2026-dari-60-menit-menjadi-75-menit), and Medcom and detik report since May. The ministry's own pages give no number of 2026; its plan of February had 30 for every subject (KEPRI), which it has since lowered to 25 in Matematika (JABAR), and Biologi had 30 in 2025 (TAK25, p. 4).",
+              "sought": [
+                "K56",
+                "JT26",
+                "KA45",
+                "KA1",
+                "PROD",
+                "SP639",
+                "JABAR",
+                "KEPRI",
+                "TAK25"
+              ]
+            }
           },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -786,38 +847,25 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "BINL",
           "title": "Bahasa Indonesia lanjutan",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ]
-          },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "sharing": [
             {
-              "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+              "questions": [3, 3, 3, 3, 3, 3, 3, 3, 1],
               "shares": "passage",
-              "length": 200,
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 108",
-                  "quote": "Teks untuk soal nomor 1 s.d. 3!"
-                }
-              ],
-              "note": { "$ref": "#/parts/1/sections/0/sharing/0/note" }
+              "length": 325,
+              "placeholder": {
+                "$ref": "#/parts/1/sections/0/sharing/0/placeholder"
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -836,30 +884,26 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "BINGL",
           "title": "Bahasa Inggris lanjutan",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "sharing": [
             {
-              "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+              "questions": [3, 3, 3, 3, 3, 3, 3, 3, 1],
               "shares": "passage",
-              "length": 200,
+              "length": 350,
               "text": "en",
-              "cites": [
-                {
-                  "document": "KA45",
-                  "at": "p. 118",
-                  "quote": "Teks untuk soal nomor 1 s.d. 3!"
-                }
-              ],
-              "note": { "$ref": "#/parts/1/sections/0/sharing/0/note" }
+              "placeholder": {
+                "$ref": "#/parts/1/sections/0/sharing/0/placeholder"
+              }
             }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -878,14 +922,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "FIS",
           "title": "Fisika",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -895,23 +940,20 @@
       "timeLimit": { "$ref": "#/parts/7/timeLimit" },
       "chosen": {
         "cites": [
-          {
-            "document": "K56",
-            "at": "Bab IV A angka 3",
-            "quote": "(5) Kimia"
-          },
+          { "document": "K56", "at": "Bab IV A angka 3", "quote": "(5) Kimia" },
           { "$ref": "#/parts/6/chosen/cites/1" }
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "KIM",
           "title": "Kimia",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -930,28 +972,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "BIO",
           "title": "Biologi",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              },
-              {
-                "document": "TAK25",
-                "at": "p. 4",
-                "quote": "total soal biologi sejumlah 30 butir"
-              }
-            ]
-          },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -970,14 +999,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "EKO",
           "title": "Ekonomi",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -996,14 +1026,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "SOS",
           "title": "Sosiologi",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -1022,14 +1053,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "GEO",
           "title": "Geografi",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -1048,14 +1080,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "SEJ",
           "title": "Sejarah",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -1074,14 +1107,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "ANT",
           "title": "Antropologi",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -1100,14 +1134,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "PPKN",
           "title": "PPKn/Pendidikan Pancasila",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -1126,11 +1161,12 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "ARB",
           "title": "Bahasa Arab",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": [
             { "$ref": "#/parts/0/sections/0/questionKinds/0" },
             {
@@ -1149,7 +1185,7 @@
             { "$ref": "#/parts/0/sections/0/questionKinds/2" }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -1168,14 +1204,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "JER",
           "title": "Bahasa Jerman",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -1194,14 +1231,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "PRA",
           "title": "Bahasa Prancis",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -1220,14 +1258,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "JEP",
           "title": "Bahasa Jepang",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -1246,14 +1285,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "KOR",
           "title": "Bahasa Korea",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -1272,14 +1312,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "MAN",
           "title": "Bahasa Mandarin",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/18/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -1298,14 +1339,15 @@
         ],
         "demands": ["chosen-subjects-per-candidate"]
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "PKK",
           "title": "Produk/Projek Kreatif dan Kewirausahaan",
-          "questions": { "$ref": "#/parts/7/sections/0/questions" },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -1329,21 +1371,12 @@
         "demands": ["chosen-subjects-per-candidate"],
         "note": "Only a candidate of SMK/MAK chooses it. Its questions are those of the candidate's programme of study, of which KA1 frames fifty; the reference simulation has one."
       },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "TKK",
           "title": "Teori Kompetensi Kejuruan",
-          "questions": {
-            "count": 30,
-            "cites": [
-              {
-                "document": "KEPRI",
-                "at": "paragraph on SMA (kelas XII)",
-                "quote": "untuk jenjang SMA (kelas XII), seluruh instrumen TKA disusun secara terpusat, dengan 100 persen soal pusat sebanyak 30 soal untuk masing-masing mata pelajaran"
-              }
-            ],
-            "note": "KEPRI speaks of SMA, and no document gives the number for the subject of a programme of SMK/MAK."
-          },
+          "questions": { "$ref": "#/parts/6/sections/0/questions" },
           "questionKinds": [
             {
               "interaction": "choice",
@@ -1372,7 +1405,7 @@
             { "$ref": "#/parts/0/sections/0/questionKinds/2" }
           ],
           "scoring": { "$ref": "#/parts/1/sections/0/scoring" },
-          "maximum": { "$ref": "#/parts/1/sections/0/maximum" }
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     }

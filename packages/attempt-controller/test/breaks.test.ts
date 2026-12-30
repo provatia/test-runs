@@ -31,6 +31,14 @@ async function openWithBreaks(declared?: readonly ResponseId[]) {
   return { kernel, controller };
 }
 
+/** Takes a break in another page of the attempt at `kernel`. */
+async function takeBreakElsewhere(kernel: ScriptedKernel) {
+  await kernel.fetch(`https://kernel.example/v1/attempts/${ATTEMPT}/break`, {
+    method: "POST",
+    body: JSON.stringify({ save: "another-page" }),
+  });
+}
+
 /** The changes and breaks that reached `kernel`, in order. */
 function sent(kernel: ScriptedKernel): (string | undefined)[] {
   return kernel.routes
@@ -88,7 +96,11 @@ test("a break starts after the answer given before it is saved, and the answer a
 test("an answer reported once a break of another page has started is held, and is on the item and in the kernel on return", async () => {
   const { kernel, controller } = await openWithBreaks();
   try {
-    await controller.takeBreak();
+    await takeBreakElsewhere(kernel);
+    await firstSnapshot(
+      controller,
+      ({ breaks }) => breaks?.state === "running",
+    );
     controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
     expect(controller.snapshot).toMatchObject({
       state: "suspended",
@@ -266,10 +278,7 @@ test("an item on its way when the page learns of a break of another page is not 
     // Half the time its asset URLs remain valid.
     await pass(1_800_000);
     expect(itemRetrievals(kernel)).toBe(2);
-    await kernel.fetch(`https://kernel.example/v1/attempts/${ATTEMPT}/break`, {
-      method: "POST",
-      body: JSON.stringify({ save: "another-page" }),
-    });
+    await takeBreakElsewhere(kernel);
     await firstSnapshot(
       controller,
       ({ breaks }) => breaks?.state === "running",
@@ -300,10 +309,7 @@ test("an answer whose acknowledgement tells of a break of another page leaves th
     controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
     await kernel.receiving(1);
     kernel.dropsAcknowledgments = false;
-    await kernel.fetch(`https://kernel.example/v1/attempts/${ATTEMPT}/break`, {
-      method: "POST",
-      body: JSON.stringify({ save: "another-page" }),
-    });
+    await takeBreakElsewhere(kernel);
     await pass(1000);
     expect(controller.snapshot).toMatchObject({
       breaks: { state: "running" },

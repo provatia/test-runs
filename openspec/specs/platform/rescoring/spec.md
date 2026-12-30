@@ -204,7 +204,7 @@ Each version that "What was corrected since an examination" lists, and that a re
 - **THEN** the test is listed with 2 such responses, and the staff interface says so beside the button that rescores with it
 
 ### Requirement: Scores a rescoring left
-Where a rescoring leaves an item out of a result (`specs/kernel/results` "Items a rescoring leaves out"), the result of the attempt SHALL name with the item the version it was not scored with and the reason, `tried_more_than_once` or `shown_otherwise`, until a later rescoring scores the item.
+Where a rescoring leaves an item out of a result (`specs/kernel/results` "Items a rescoring leaves out"), the result of the attempt SHALL name with the item the version it was not scored with and the reason, `tried_more_than_once`, `shown_otherwise`, or `answer_unreadable`, until a later rescoring scores the item.
 
 #### Scenario: Item tried more than once
 - **WHEN** an administrator rescores an examination with a new version of an adaptive item, which one of two candidates tried twice and the other once, and the rescoring ends

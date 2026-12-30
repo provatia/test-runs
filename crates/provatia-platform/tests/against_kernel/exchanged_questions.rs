@@ -538,7 +538,7 @@ async fn a_test_of_a_template_takes_another_question_in_one_place_and_stays_of_i
         exchanged.text()
     );
     assert_eq!(exchanged.json::<Value>()["template"], template);
-    let mut expected = vec!["Question 0"; 30];
+    let mut expected = vec!["Question 0"; 25];
     expected[2] = "Question 3";
     let (version, titles) = titles(&instance, &session, id).await;
     assert_eq!(version, 2);

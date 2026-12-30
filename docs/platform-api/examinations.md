@@ -24,17 +24,17 @@ stateDiagram-v2
 | `test`, `test_version` | One version of a test of the item bank | Refused | |
 | `opens_at` | From when an access code is accepted | Refused | |
 | `closes_at` | After when no attempt starts | Refused | No later than `opens_at` |
-| `ends_at` | When the kernel completes every attempt still open | An attempt open at `closes_at` runs until its own time ends | Earlier than `closes_at` |
+| `ends_at` | When the kernel completes every attempt still open | An attempt open at `closes_at` runs until its own time ends or, in a test without a time limit, until its candidate ends it | Earlier than `closes_at` |
 | `attempt_limit` | The attempts of each entry, 1 to 10 | Refused | |
 | `admitted_by` | `invigilator`, who admits each waiting entry, or `automatic`, as its access code is accepted | `invigilator` | |
 | `start_code_minutes` | 5 to 120, after which the start code that candidates start with changes | No start code | |
 | `device_check` | What candidates check before Start: `none`; `sound`, that they hear a sample sound; or `sound_and_microphone`, that they also hear up to 5 seconds of their voice played back, a recording that never leaves their browser. The one that fits a test stands [beside its title](item-bank.md#the-tests) | `none` | |
-| `end_waits_for_answers` | Whether a candidate's [end of the test](../kernel-api/candidate.md#ending-the-attempt) waits until every question they can still answer is answered | `false` | |
+| `end_waits_for_answers` | Whether a candidate's [end of the test](../kernel-api/candidate.md#ending-the-attempt) waits until every question they can still answer is answered. In a test without a time limit, nothing but `ends_at` ends the attempt of whoever leaves one open | `false` | |
 | `answers_final_when_chosen` | Whether the first option chosen in a question of one choice, once confirmed, is the [final answer](../kernel-api/candidate.md#saving-responses) | `false` | |
 | `time_warning_minutes` | 1 to 60, the minutes before the end of a time limit at which the player warns the candidate | 5 | |
 | `break_minutes` | 0 to 1,440, how long the breaks of one attempt may take together, for the candidates whose PNP document grants them. At the limit the time of the test runs again by itself | No limit | |
 | `part_schedule` | The `test_part`, `opens_at`, and `closes_at` of each test part, as the subtests of SIMAK UI are taken; returned in UTC | No schedule | A part missing, repeated, unknown to the test, or out of its order; one that closes no later than it opens, or opens before the one before it closes |
-| `room_hours` | The `room`, `opens_at`, and `closes_at` of each [room](#rooms) with hours of its own, at most 1,000; returned in UTC, and absent from a list of examinations | Every room has the window's | A room named twice, a `closes_at` no later than its `opens_at`, or a time outside the window |
+| `rooms` | The `name` of each [room](#rooms), at most 1,000, those with hours of their own with `opens_at` and `closes_at`; returned in UTC, and absent from a list of examinations | No room but those its entries state | A room named twice, one time without the other, a `closes_at` no later than its `opens_at`, or a time outside the window |
 | `offered_supports` | A PNP document of at most 8,192 bytes that offers supports, such as contrast and larger text, as options to every candidate | None | One that activates or prohibits a support, declares additional testing time, or gives a support its `activate-as-option-set` does not name |
 | `offered_needs` | The same supports as the `access_needs` of a candidate record, written into `offered_supports`, whose other supports stay, and are named in `other_offered` | None | A support stated twice, or without the setting it takes |
 | `marking` | [How the responses are marked](marking.md#the-marking-settings) | By 1 marker | |
@@ -44,7 +44,7 @@ stateDiagram-v2
 | `candidates_may_cancel` | Whether a candidate may [cancel](results.md#cancelling-a-result) a result they read at its end | `false` | Where candidates read `nothing` |
 | `marker_comments_shown` | Whether they read the [comments of their markers](marking.md#who-reads-a-comment) with a released result | `false` | Where candidates read `nothing` |
 
-Its other members have sections of their own: [`context_values`](#context-of-the-attempts), [`safe_exam_browser` and `browser_exam_keys`](#safe-exam-browser), [`rank`](results.md#rank), [`cohort_scores`](results.md#cohort-scores), [`score_board`](results.md#score-board), and [`score_reports`](results.md#score-reports).
+Its other members have sections of their own: [`context_values`](#context-of-the-attempts), [`safe_exam_browser`](#safe-exam-browser), [`rank`](results.md#rank), [`cohort_scores`](results.md#cohort-scores), [`score_board`](results.md#score-board), and [`score_reports`](results.md#score-reports).
 
 A fault within a member is named by its place, such as `/part_schedule/1/opens_at`. Each attempt starts with the candidate record's PNP document and the offered supports, a support the record's document names kept as it states it; a change of them, of a draft or a published examination, reaches the attempts started after it.
 
@@ -73,6 +73,8 @@ resit=$(jq --raw-output '.id' <<<"$resit")
   "device_check": "none",
   "end_waits_for_answers": false,
   "answers_final_when_chosen": false,
+  "rooms": [],
+  "without_room": { "entries": 0, "without_attempt": 0 },
   "time_warning_minutes": 5,
   "offered_needs": [],
   "other_offered": [],
@@ -93,9 +95,11 @@ resit=$(jq --raw-output '.id' <<<"$resit")
 | `entries` | How many of its entries are not withdrawn, in the rooms of the reader's assignments |
 | `entries_not_taken` | How many of those are `absent` or `refused`: once the examination is closed, their candidates did not take it, whether they never entered their access code, waited for admission in vain, or made no attempt |
 | `test_title` | The title of the version of its test; absent when the kernel does not give it within 1 second |
+| `longer_times` | To a request with `candidates:read`, each of its rooms in which somebody may take longer than the test gives everyone, by additional time or breaks, with the `maximum_seconds` of the longest attempt there, its breaks included, or without them where nothing limits it. It names neither candidate nor need |
+| `closed_at` | When it was closed, once it is: before its `closes_at` where a request closed it early |
 | `first_released_at` | When its first result was released: from then on what its candidates read, its cohort scores, and its rank do not change |
 
-`GET /v1/examinations`, with `examinations:read`, lists them a page at a time, `oldest` first or in the `order` `newest`, and limits the list to a `state`, and to those that offer a `test` in any version, where a request gives them. Of each it gives `id`, `title`, `test`, `state`, `opens_at`, `closes_at`, `admitted_by`, and `candidates_read`, and its `test_title` once `GET /v1/tests` has shown that version:
+`GET /v1/examinations`, with `examinations:read`, lists them a page at a time, `oldest` first or in the `order` `newest`, and limits the list to a `state`, and to those that offer a `test` in any version, where a request gives them. Of each it gives `id`, `title`, `test`, `state`, `opens_at`, `closes_at`, `admitted_by`, and `candidates_read`, its `closed_at` once it is closed, and its `test_title` once `GET /v1/tests` has shown that version:
 
 ```sh
 staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" | jq '{title, test_title, state, entries}'
@@ -129,7 +133,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations?state=closed&awaiting=true" \
 
 ## Entries
 
-`POST /v1/examinations/{examination}/entries`, with `entries:write`, enters the candidate records `candidate_records` names, 1 to 1,000 at a time, and answers with the entries it added: a candidate record entered already keeps its one entry, and one the organisation does not hold is refused, naming its position. A published examination has at most 999,999 entries, one for each [number](#publication): what would give it more, its publication included, is refused with `too_many_entries`:
+`POST /v1/examinations/{examination}/entries`, with `entries:write`, enters the candidate records `candidate_records` names, 1 to 1,000 at a time, and answers with the entries it added: a candidate record entered already keeps its one entry, also a withdrawn one, which `withdrawn` counts and a [reinstatement](#withdrawal) brings back, and one the organisation does not hold is refused, naming its position. A published examination has at most 999,999 entries, one for each [number](#publication): what would give it more, its publication included, is refused with `too_many_entries`:
 
 ```sh
 budi=$(staff "$PROVATIA_PLATFORM_URL/v1/candidate-records" \
@@ -221,39 +225,61 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries/import" --json '{
 }
 ```
 
-A list with a fault is refused whole with 422, each fault named by its place, such as `/candidates/0/name`: a reference that stands twice, a name other than the candidate record holds, and whatever a change of the entry would be refused for. A closed examination takes scores alone. Where the list replaces scores of released results, which `released` counts, it states one `reason` for all of them, which the audit trail holds with each.
+A list with a fault is refused whole with 422, each fault named by its place, such as `/candidates/0/name`: a reference that stands twice, a name other than the candidate record holds, and whatever a change of the entry would be refused for. A closed examination takes scores alone. Where the list replaces scores of released results, which `released` counts, it states one `reason` for all of them, which the [revision](results.md#what-a-revision-changed) of each result holds.
 
 ## Rooms
 
-An entry may hold the `room` its candidate sits in, of 1 to 100 characters: a creation of entries gives it to each entry it adds, and `PATCH /v1/examinations/{examination}/entries/{entry}`, with `entries:write` and a merge patch, gives it or, with `null`, removes it, until the close. Its attempt's items read it as the field `environmentIdentifier` of `QTI_CONTEXT`. The slips print it, `GET /v1/examinations/{examination}/entries` and `GET /v1/examinations/{examination}/observation` take a `room` to list that room's entries alone, and the examination is read with the `rooms` of its entries:
+An entry may hold the `room` its candidate sits in, of 1 to 100 characters: a creation of entries gives it to each entry it adds, and `PATCH /v1/examinations/{examination}/entries/{entry}`, with `entries:write` and a merge patch, gives it or, with `null`, removes it, until the close. Its attempt's items read it as the field `environmentIdentifier` of `QTI_CONTEXT`. The slips print it, and `GET /v1/examinations/{examination}/entries` and `GET /v1/examinations/{examination}/observation` take a `room` to list that room's entries alone:
 
 ```sh
 seated=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries" | jq --raw-output '.data[0].id')
-change "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries/$seated" --data '{"room": "Lab 2"}' | jq '{room}'
-staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" | jq '.rooms'
+change "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/entries/$seated" --data '{"room": "Lap 2"}' | jq '{room}'
 ```
 
 ```json
-{ "room": "Lab 2" }
-[{ "name": "Lab 2", "entries": 1 }]
+{ "room": "Lap 2" }
 ```
 
-A room may have hours of its own within the window, as where one examination is held in several places and sessions: `room_hours` states from when the access codes of its entries are accepted, and after when none of them starts. Every other entry has the window's. A code entered before is refused with 409 and `examination_not_open`, with the `opens_at` and the `room` of its entry, and within 60 seconds after a room's `closes_at` its entries that have not started leave the admission, as those of the examination do at its own. The attempts go on until their time is over. A change gives every room anew, until the close:
+An examination names its `rooms` before anybody is in one. It is read with them in the order given, and after them each other room that an entry states, as one of a list does: `entries` counts those in a room that are not withdrawn, `without_attempt` those of them that have made no attempt, and `without_room` holds both numbers for the entries in none. A change gives every room anew, until the close; one that it leaves out stays a room of the examination while an entry is in it.
+
+A room may have hours of its own within the window, as where one examination is held in several places and sessions: `opens_at` states from when the access codes of its entries are accepted, and `closes_at` after when none of them starts. Every other entry has the window's. A code entered before is refused with 409 and `examination_not_open`, with the `opens_at` and the `room` of its entry, and within 60 seconds after a room's `closes_at` its entries that have not started leave the admission, as those of the examination do at its own. The attempts go on until their time is over.
+
+A room typed wrongly is given its right `name` beside `renamed_from`, the name it had. Its entries, those with an attempt included, and the assignments to it take the name, and a signature of its report stays under the former one. The name of another room of the examination is refused, naming `/rooms/1/name`, and a `renamed_from` that is none of its rooms, naming `/rooms/1/renamed_from`:
 
 ```sh
-hours=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" | jq '{room_hours: [{room: "Lab 2", opens_at, closes_at}]}')
-change "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" --data "$hours" | jq '.room_hours | map(.room)'
+rooms=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" \
+  | jq '{rooms: [{name: "Lab 1", opens_at, closes_at}, {name: "Lab 2", renamed_from: "Lap 2"}]}')
+change "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" --data "$rooms" | jq '{rooms, without_room}'
 ```
 
 ```json
-["Lab 2"]
+{
+  "rooms": [
+    {
+      "name": "Lab 1", "opens_at": "2027-01-11T08:00:00Z", "closes_at": "2027-01-11T10:00:00Z",
+      "entries": 0, "without_attempt": 0
+    },
+    { "name": "Lab 2", "entries": 1, "without_attempt": 1 }
+  ],
+  "without_room": { "entries": 1, "without_attempt": 1 }
+}
 ```
 
-`POST /v1/examinations/{examination}/room-change`, with `entries:write` and `{"from": "Lab 2", "to": "Lab 3"}`, gives everyone of one room another, as where a session is cancelled. An entry with an attempt stays, since the report of its room tells of it: the answer counts how many `changed` and how many are `left`. The access codes stay good.
+`POST /v1/examinations/{examination}/room-change`, with `entries:write`, gives the entries of the room `from`, or with `null` those in none, the rooms of `to`, each named once: to each as many `entries` as it says, in the order of the list of entries, so that 60 candidates are divided among three rooms, or those of a cancelled session among the others. An entry with an attempt, or one that is starting, stays, since the report of its room tells of it. The answer counts how many `changed` and how many are `left`. Where fewer entries can be given a room than the request names, as after a colleague's change, it is refused with 409 and `too_few_entries`, and gives none. It is made on the examination as it was read, as a [change](conventions.md#changes) is, so that nobody is given a room that a colleague has renamed since. The access codes stay good:
 
-An examination one of whose entries has a room binds an invigilator or a coordinator who is not an administrator to their assignments: they act on an entry, its attempt, and its candidate record, and read it and its access code, photo, and PNP document, only where an assignment of theirs to the examination, or to the entry's room, covers it, and are refused otherwise with 403 and `not_assigned`. Their lists of its entries, of its access codes, and of candidate records leave out what no assignment covers, and an operation on every entry at once acts on those covered. They give an entry without a room, such as a new one, only a room they are assigned to, the first of an examination included, and move an entry they cover to any room. In no examination, with rooms or without, do they enter a candidate record that their list of candidate records leaves out: a group that holds one is refused whole, and `errors` names `/group` and no candidate.
+```sh
+staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/room-change" \
+  --header "If-Match: $(tag_of "$PROVATIA_PLATFORM_URL/v1/examinations/$resit")" \
+  --json '{"from": null, "to": [{"room": "Lab 1", "entries": 1}]}' | jq .
+```
 
-What reaches every room asks for an assignment to the whole examination, one whose `room` is `null`: changing the examination, publishing it, closing it, deleting it, giving everyone of a room another, reading or signing the report of the whole, and taking its last room away, by a change or a deletion of the only entry that has one. Such a request of anyone assigned to rooms alone is refused with 403 and `not_assigned`. The start code, which the staff of each room use, asks for an assignment that covers one entry, and the report of a room for one that covers the room.
+```json
+{ "changed": 1, "left": 0 }
+```
+
+From its first entry with a room on, an examination binds an invigilator or a coordinator who is not an administrator to their assignments, which naming rooms alone does not: they act on an entry, its attempt, and its candidate record, and read it and its access code, photo, and PNP document, only where an assignment of theirs to the examination, or to the entry's room, covers it, and are refused otherwise with 403 and `not_assigned`. Their lists of its entries, of its access codes, and of candidate records leave out what no assignment covers, and an operation on every entry at once acts on those covered. They give an entry without a room, such as a new one, only a room they are assigned to, the first of an examination included, and move an entry they cover to any room. In no examination, with rooms or without, do they enter a candidate record that their list of candidate records leaves out: a group that holds one is refused whole, and `errors` names `/group` and no candidate.
+
+What reaches every room asks for an assignment to the whole examination, one whose `room` is `null`: changing the examination, publishing it, closing it, deleting it, giving rooms to many at once, reading or signing the report of the whole, and taking its last room away, by a change or a deletion of the only entry that has one. Such a request of anyone assigned to rooms alone is refused with 403 and `not_assigned`. The start code, which the staff of each room use, asks for an assignment that covers one entry, and the report of a room for one that covers the room.
 
 An administrator, a platform credential, and anyone in an examination without rooms are bound by none.
 
@@ -287,7 +313,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$draft" | jq '.shared_items[] | se
 }
 ```
 
-Reading a draft alone also gives `unfit_breaks`, since the [breaks](../kernel-api/candidate.md#taking-a-break) of a candidate move no end: how many `entries` have a candidate who is granted breaks and may not finish before `ends_at`, and when the last of them would, as `finishes_at`. An attempt is taken to start at `closes_at` and to last the maximum time of the test, or of its test parts together, with the entry's `additional_seconds` or the candidate's additional testing time, and `break_minutes`. Without `break_minutes` every candidate who is granted breaks counts, and there is no `finishes_at`. The member is absent when the kernel does not describe the test version within 1 second. It keeps no draft from being published:
+Reading a draft alone also gives `unfit_breaks`, since neither the additional time nor the [breaks](../kernel-api/candidate.md#taking-a-break) of a candidate move its end: how many `entries` may lose some of theirs at `ends_at`, and when the last of these would finish, as `finishes_at`. An attempt is taken to start at the `closes_at` of its room, and to last the maximum time of the test, or of the test parts it is presented together, with the entry's `additional_seconds` or the candidate's additional testing time, and `break_minutes` for a candidate who is granted breaks. Where the examination states a `part_schedule`, it lasts until the last of these parts closes for the candidate. An entry whose additional time is unlimited counts, as does one with breaks where no `break_minutes` is stated, and there is then no `finishes_at`. The member is absent when the kernel does not describe the test version within 1 second. It keeps no draft from being published:
 
 ```json
 { "entries": 1, "finishes_at": "2047-01-11T11:15:00Z" }
@@ -324,10 +350,10 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes" | jq '.data[]
 
 ```json
 { "entry_number": 482915, "room": "Lab 2", "name": "Ani Wulandari", "reference": "2027-0041", "access_code": "Q4W7N2KD9XHM", "entry_url": "http://127.0.0.1:8082/candidate/#...", "has_photo": false }
-{ "entry_number": 73104, "room": null, "name": "Budi Santoso", "reference": "2027-0042", "access_code": "B8T3RZ6PV0CJ", "entry_url": "http://127.0.0.1:8082/candidate/#...", "has_photo": false }
+{ "entry_number": 73104, "room": "Lab 1", "name": "Budi Santoso", "reference": "2027-0042", "access_code": "B8T3RZ6PV0CJ", "entry_url": "http://127.0.0.1:8082/candidate/#...", "has_photo": false }
 ```
 
-`POST /v1/examinations/{examination}/entries/{entry}/access-code`, with `entries:write`, gives an entry of a published or closed examination a new access code, as when another candidate has seen the one it had, which is refused from then on as `unknown_access_code`. Whoever entered with that one is out too, unless an attempt of the entry is open: every entry token of the entry ends, and an entry that waited or was admitted is `absent`, or `completed` after an attempt. The answer discloses the new code with its `entry_url`, once for an idempotency key, and the audit trail holds `entry.replace_access_code`, with the event `entry.refused` where the entry waited or was admitted:
+`POST /v1/examinations/{examination}/entries/{entry}/access-code`, with `entries:write`, gives an entry of a published or closed examination a new access code, as when another candidate has seen the one it had, which is refused from then on as `unknown_access_code`. Whoever entered with that one is out too, and the candidate whose browser has the open attempt goes on: every other entry token of the entry ends. An entry that waited is `admitted` with an open attempt; otherwise it is `absent`, or `completed` after an attempt, as is one admitted with none open. The answer discloses the new code with its `entry_url`, once for an idempotency key, and the audit trail holds `entry.replace_access_code`, with the event `entry.refused` where that changed the entry's state:
 
 ```sh
 seen=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/access-codes" | jq --raw-output '.data[0].entry')
@@ -406,8 +432,8 @@ In one step it withdraws the entry, as a [withdrawal](#withdrawal) does, and add
 
 | State | What changes |
 |---|---|
-| `draft` | Every member a request that creates an examination gives |
-| `published` | `title`, `opens_at`, `closes_at`, `ends_at`, `room_hours`, the [context](#context-of-the-attempts) of its attempts, `offered_supports` or `offered_needs`, `part_schedule` until an attempt starts, `browser_exam_keys`, `score_board` to `false`, [`score_reports`](results.md#score-reports), `marker_comments_shown`, and, until the first release, `candidates_read`, [`rank`](results.md#rank), and `cohort_scores` |
+| `draft` | Every member a request that creates an examination gives, and [`browser_exam_keys`](#safe-exam-browser) |
+| `published` | `title`, `opens_at`, `closes_at`, `ends_at`, `rooms`, the [context](#context-of-the-attempts) of its attempts, `offered_supports` or `offered_needs`, `part_schedule` until an attempt starts, `browser_exam_keys`, `score_board` to `false`, [`score_reports`](results.md#score-reports), `marker_comments_shown`, and, until the first release, `candidates_read`, [`rank`](results.md#rank), and `cohort_scores` |
 | `closed` | `title`, `score_board` to `false`, `score_reports`, `marker_comments_shown`, and `candidates_read`, `rank`, and `cohort_scores` until the first release |
 
 The resit's admission and its end are moved an hour later. `ends_at` is changed in the kernel's delivery first, so that each candidate's remaining time follows it, and `null` removes it; the kernel refuses an end that is not in the future, with 422 and `invalid_request` naming `/ends_at`. `part_schedule` is changed in the delivery first too, and with the window, as an examination moved to the next day, until an attempt of the examination starts: after, it is refused with 409 and `attempt_started`, and its removal with `examination_published`:
@@ -436,7 +462,9 @@ A draft changed while its publication waits for the kernel is not published: the
 
 ## Safe Exam Browser
 
-An examination whose attempts are taken in [Safe Exam Browser](https://safeexambrowser.org/developer/overview.html) states `safe_exam_browser` as `true`, which only a draft changes, with admission by an invigilator, who resumes what the browser's check suspends, and lists as `browser_exam_keys`, by its publication, from 1 to 20 Browser Exam Keys of 64 hexadecimal digits, one for each version of the browser its candidates run, since anyone who reads the configuration computes its Config Key. The browser computes a key from its own code and the configuration, so staff download the draft's configuration, open it in each version on a reference computer, and list the key it computes. `admitted_by` as `automatic` is refused with 422 naming `/safe_exam_browser`, a key of another length naming it, as `/browser_exam_keys/0`, and a publication without a key, or a change that leaves a published examination none, naming `/browser_exam_keys`. The keys change until the close, in the kernel's delivery first, so that both services accept a key added from then.
+An examination whose attempts are taken in [Safe Exam Browser](https://safeexambrowser.org/developer/overview.html) states `safe_exam_browser` as `true`, which only a draft changes, with admission by an invigilator, who resumes what the browser's check suspends, and lists as `browser_exam_keys`, by its publication, from 1 to 20 Browser Exam Keys of 64 hexadecimal digits, one for each version of the browser its candidates run, since anyone who reads the configuration computes its Config Key. `admitted_by` as `automatic` is refused with 422 naming `/safe_exam_browser`, a key of another length naming it, as `/browser_exam_keys/0`, and a publication without a key, or a change that leaves a published examination none, naming `/browser_exam_keys`. The keys change until the close, in the kernel's delivery first, so that both services accept a key added from then.
+
+The browser computes a key from its own code and the configuration, so staff download the draft's configuration, open it in each version on a reference computer, and list the keys computed by a change of the draft: a request that creates an examination takes none. The keys count as those of the configuration downloaded last before they were listed. Another `device_check` or `test` can change the configuration, and so does the quit password that is drawn anew [once the key is lost](../operating.md#losing-a-key). The publication is then refused with 422 naming `/browser_exam_keys`, until the configuration is downloaded again and the keys computed from it are listed. A key listed before that download is refused beside the new ones, naming it.
 
 Its publication writes its configuration: a property list of plain data, gzip compressed after the prefix `plnd` and compressed again ([File Format](https://safeexambrowser.org/developer/seb-file-format.html)), whose start page is the entry page of the candidate interface, whose quit page is `/candidate/quit.html`, which sends the keys in its requests' headers, which allows the candidate interface and the kernel alone, whose `examKeySalt` is the examination's own, so that its Browser Exam Keys open no other examination, which leaves candidates the clipboard, which allows the microphone where the test holds a recording interaction or `device_check` is `sound_and_microphone`, and never the camera, and which lets candidates choose a file of the computer where the test holds an upload interaction. On Windows, the browser stays on the usual desktop, whose shell it ends and where it hides the windows of other programs, since a screen reader says nothing on a desktop of the browser's own. Safe Exam Browser for macOS gives what the configuration allows to every page, and the browser for Windows gives both to every page whatever it says, so the candidate pages' permissions policy, `microphone=(self), camera=()`, bounds them: the player gives the microphone to the recording interaction's frame alone. The examination then gives the configuration's `config_key`, which the delivery holds with the Browser Exam Keys ([Safe Exam Browser](../kernel-api/candidate.md#safe-exam-browser)).
 

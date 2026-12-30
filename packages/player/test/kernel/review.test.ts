@@ -122,21 +122,26 @@ test("under the review policy responses, the player shows each item read-only wi
 });
 
 /** player/shell#Review with solutions */
-test("under the review policy responses_and_solutions, the player shows each item read-only with the response, the correct response, the score, and the feedback as its explanation", async () => {
+test("under the review policy responses_and_solutions, the player shows a choice read-only with the response and the correct one marked, the score, and the feedback as its explanation", async () => {
   const review = await reviewOf(
     { review_policy: "responses_and_solutions" },
     "ChoiceA",
   );
-  const [answered, correct, explanation] = reviewedItems(review).slice(-3);
+  const [answered, explanation] = reviewedItems(review).slice(-2);
   await answered?.updateComplete;
-  await correct?.updateComplete;
   await explanation?.updateComplete;
   expect(answered?.readOnly).toBe(true);
-  expect(correct?.readOnly).toBe(true);
-  expect(checkedChoice(answered)).toBe("ChoiceA");
-  expect(checkedChoice(correct)).toBe("ChoiceB");
   expect(answered?.status).toBe("review");
-  expect(correct?.status).toBe("solution");
+  expect(checkedChoice(answered)).toBe("ChoiceA");
+  const marked = [
+    ...(bodyOf(answered)?.querySelectorAll(
+      "provatia-choice-interaction small",
+    ) ?? []),
+  ].map((words) => words.textContent);
+  expect(marked).toEqual([
+    ENGLISH_LATER.review.response,
+    ENGLISH_LATER.review.correct,
+  ]);
   expect(bodyOf(answered)?.textContent).not.toContain(WRONG);
   expect(bodyOf(explanation)?.textContent).toContain(WRONG);
   const scores = [

@@ -20,6 +20,7 @@ import {
 import {
   withEntries,
   withMatch,
+  withMatchText,
   withoutMatch,
   withPair,
 } from "../../../../../src/screens/item-bank/question/answers/pairs.ts";
@@ -1372,6 +1373,43 @@ test("a match goes with the only entry it belongs to, and one of no entry goes b
   expect(second?.rights).toHaveLength(2);
 });
 
+/** platform/staff-interface/questions#Match of one pair of two that share it */
+test("a match typed for one pair stays as it was for another that has it, under the name that answers give it", () => {
+  const shared = pairsOf(["A"], ["B"], ["A"]);
+  const [first, , third] = shared.entries;
+  const matchesOf = (pairs: Draft["pairs"]) => {
+    const { columns, statements } = questionOf({
+      ...EMPTY,
+      text: "<p>Text</p>",
+      kind: "pairs",
+      pairs,
+    }) as WholeOf<"statements">;
+    return statements.map(({ right }) =>
+      columns.filter(({ id }) => right.includes(id)),
+    );
+  };
+
+  const typed = withMatchText(shared, "A", "Moons", [], third);
+  const [ofFirst, ofSecond, ofThird] = matchesOf(typed);
+  expect(ofFirst).toEqual([
+    expect.objectContaining({ id: "A", text: "Rings" }),
+  ]);
+  expect(ofSecond).toEqual([
+    expect.objectContaining({ id: "B", text: "Rust" }),
+  ]);
+  expect(ofThird).toEqual([expect.objectContaining({ text: "Moons" })]);
+  expect(typed.shown).toHaveLength(4);
+
+  // Typed for the first, the others keep the name; typed back, all have it.
+  const own = withMatchText(shared, "A", "Ring", [], first);
+  const [id = ""] = own.entries[0]?.rights ?? [];
+  expect(matchesOf(own)[2]).toEqual([
+    expect.objectContaining({ id: "A", text: "Rings" }),
+  ]);
+  const back = withMatchText(own, id, "Rings", [], own.entries[0]);
+  expect(matchesOf(back)).toEqual(matchesOf(shared));
+});
+
 test("pairs are an entry or more and two matches, and an entry takes one match unless one has several", () => {
   const asked = (pairs: Draft["pairs"], greatest = "") =>
     lacks({ kind: "pairs", pairs, choose: { ...EMPTY.choose, greatest } });
@@ -1854,6 +1892,23 @@ test("parts whose points are for all together state none of their own, and have 
   expect(together).not.toHaveProperty("parts.1.options.0.points");
   // Nobody finds a question that has no title, and it has no text of its own.
   expect(each?.title).toBe("How many?");
+});
+
+/** platform/questions#Right option that gives fewer points */
+test("the option marked right is to give the most points, where each gives its own", () => {
+  const marked = (right: string) =>
+    faultsOf({
+      ...EMPTY,
+      text: "<p>A colleague is late. What do you do?</p>",
+      options: OPTIONS.map((option, index) => ({
+        ...option,
+        points: String(index + 1),
+      })),
+      right,
+      hasOptionPoints: true,
+    }).map(({ kind, at }) => [kind, at]);
+  expect(marked("A")).toEqual([["best", "question-option-A"]]);
+  expect(marked(OPTIONS.at(-1)?.id ?? "")).toEqual([]);
 });
 
 test("a part says what it lacks, by its number and in its own fields", () => {

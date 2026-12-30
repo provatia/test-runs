@@ -289,7 +289,7 @@ export const ENGLISH = {
       "For candidates who cannot hear it. Others do not see it.",
     testsListening: "The question tests listening",
     testsListeningDescription:
-      "Then nothing stands for the sound, and staff who assign access needs are told so.",
+      "Then nothing stands for the sound, also for candidates who cannot hear it. Tell whoever assigns access needs.",
     playing: "Candidates may play it",
     plays: "How often",
     asOften: "As often as they like",
@@ -371,6 +371,7 @@ export const ENGLISH = {
     marked: "what the option marked right says",
     rights: "which options are right",
     optionPoints: "the points of an option",
+    best: "the right option among those that give the most points",
     twin: "a difference between two lines that read the same",
     twinWord: "one word in place of two that read the same",
     columns: "at least two choices for the statements",
@@ -423,6 +424,7 @@ export const ENGLISH = {
     marked: "Write this option, or mark another one.",
     rights: "Mark every right option.",
     optionPoints: "Enter 0 to 1000, with 2 decimals at most.",
+    best: "Another option gives more points. Mark one that gives the most.",
     twin: "Write another text, or nothing.",
     twinWord: "One word can be right in several places. Leave this one empty.",
     columns: "Write at least two choices.",
@@ -482,15 +484,27 @@ export const ENGLISH = {
     about: (passage: string) =>
       `All of these questions are about the passage ${passage}.`,
     purpose:
-      "Copy them from a document or a spreadsheet. Each has options with letters, and a line with its answer. A picture is pasted in its place.",
+      "Copy them from a document or a spreadsheet. Each has options with letters or a table of statements, and a line with its answer. A picture is pasted in its place.",
     field: "Your questions",
     exampleTitle: "For example",
-    example:
-      "1. Which planet is red?\nA. Venus\nB. Mars\nC. Jupiter\nAnswer: B\nExplanation: Its dust is iron oxide.",
+    /** Read as what it shows, which the cells of its table hold behind tabs. */
+    /** Two questions, the second with a table, as a document has them. */
+    example: {
+      before:
+        "1. Which planet is red?\nA. Venus\nB. Mars\nC. Jupiter\nAnswer: B\nExplanation: Its dust holds iron oxide.\n2. Judge each statement.",
+      heads: ["Statement", "True", "False"],
+      rows: [
+        ["Mars has two moons.", "[ ]", "[ ]"],
+        ["Venus has a moon.", "[ ]", "[ ]"],
+      ],
+      behind: "Answer: True, False",
+    },
     fromSpreadsheet:
       "From a spreadsheet, each row holds a question, its options, the letter of the right one, and an explanation if you have one.",
     exampleOfSeveral:
       'Where several options are right, name them all, such as "Answer: A, C".',
+    exampleOfStatements:
+      "In place of its answer line, a table may have a tick in the right cell of each statement.",
     exampleOfExplanation:
       "An explanation may be left out, stand before the answer, and take several lines. It ends at the next number, or at an empty line where questions have no numbers.",
     exampleOfKeys:
@@ -502,7 +516,7 @@ export const ENGLISH = {
     exampleOfPoints:
       'Where each option gives points of its own, end with a line such as "Answer: A5 B4 C3".',
     exampleOfEssay:
-      'A question without options is an essay. Write its model answer in place of the letter, such as "Answer: Its dust is iron oxide." Only markers read it.',
+      'A question without options is an essay. Write its model answer in place of the letter, such as "Answer: Its dust holds iron oxide." Only markers read it.',
     points: "Points for each question",
     /**
      * What stands in the text for what was left out of it, and, with a number,
@@ -514,6 +528,10 @@ export const ENGLISH = {
     numbered: (number: number) => `Question ${String(number)}`,
     areRight: (letters: string, count: number) =>
       `${letters} ${count === 1 ? "is" : "are"} right`,
+    rightOfStatements: (count: number, columns: string) =>
+      `${counted(count, "statement")}: ${columns}`,
+    unansweredStatements: (numbers: string, count: number) =>
+      `No clear answer for ${count === 1 ? "statement" : "statements"} ${numbers}`,
     withGuide: ", with a guide for markers",
     withExplanation: ", with an explanation",
     isUndescribed: "A picture has no description",
@@ -523,13 +541,13 @@ export const ENGLISH = {
     optionPoints: (given: string) => `Points: ${given}`,
     lacksPoints: (letter: string) => `No points for ${letter}`,
     pointsFor: (letter: string) => `Points for ${letter}`,
-    readsAs: (letter: string, other: string) =>
-      `${letter} reads the same as ${other}`,
-    twinRule: (number: number, letter: string, other: string) =>
-      `Options ${letter} and ${other} of question ${String(number)} read the same. Change one of them.`,
+    readsAs: (name: string, other: string) =>
+      `${name} reads the same as ${other}`,
+    twinRule: (number: number, name: string, other: string) =>
+      `In question ${String(number)}, ${name} and ${other} read the same. Change one of them.`,
     leftOut: {
       picture: "A picture was left out",
-      formula: "A formula was left out",
+      formula: "A formula stands as plain text",
       table: "A table was left out",
     },
     losses: "Saved without a part",
@@ -541,8 +559,9 @@ export const ENGLISH = {
     right: "The right option",
     chooseRule: "Choose the right option.",
     unread: "Not read as questions",
+    unreadOf: (count: number) => `${counted(count, "part")} not read`,
     unreadPurpose:
-      "These are not saved. A question has a text, and 2 to 20 options that begin with A, B, and so on, none empty; an essay has a model answer or an explanation instead. An answer at the end has the number of one question above it.",
+      "These are not saved. A question has a text, and 2 to 20 options that begin with A, B, and so on, none empty or with a tick beside it, or a table of 1 to 20 statements; an essay has a model answer or an explanation instead. An answer at the end has the number of one question above it.",
     tooMany: (count: number) =>
       `Only the first ${String(count)} are read at once. Paste the rest once these are saved.`,
     kept: "Nothing is saved yet.",
@@ -553,7 +572,6 @@ export const ENGLISH = {
     isSaved: "Saved",
     done: (count: number) =>
       `${counted(count, "question")} ${count === 1 ? "is" : "are"} saved`,
-    toList: "Go to the questions",
     toPassage: "Go to the passage",
   },
 };
