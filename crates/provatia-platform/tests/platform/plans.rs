@@ -14,7 +14,6 @@ use provatia_platform::records::{self, Actor, AuditRecord};
 use provatia_service_testing::{LocalServer, StandIn};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
-use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::instance::{Instance, PlatformDatabase};
@@ -324,9 +323,8 @@ async fn a_reading_of_a_question_is_looked_for_through_the_index_of_its_version(
     execute_each(&database, &["ANALYZE audit_records"]).await;
     let actor = Actor::StaffMember(numbered(7).into());
     let record = AuditRecord::new("content.read", &"itm_7/versions/1");
-    let since = OffsetDateTime::now_utc() - Duration::HOUR;
 
-    let (stands, plans) = database
+    let (is_recorded, plans) = database
         .plans_of(
             organization,
             "audit_records",
@@ -334,15 +332,15 @@ async fn a_reading_of_a_question_is_looked_for_through_the_index_of_its_version(
                 let mut transaction = organization_transaction(&database.pool, organization)
                     .await
                     .expect("a transaction of the organisation");
-                let stands =
-                    records::is_recorded_since(&mut transaction, actor, &record, since).await;
+                let is_recorded =
+                    records::is_recorded_already(&mut transaction, actor, &record).await;
                 transaction.commit().await.expect("nothing was changed");
-                stands.expect("the audit trail")
+                is_recorded.expect("the audit trail")
             }),
         )
         .await;
 
-    assert!(!stands);
+    assert!(!is_recorded);
     let [plan] = &plans[..] else {
         panic!("one statement asks: {plans:?}");
     };

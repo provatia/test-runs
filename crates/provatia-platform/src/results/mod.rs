@@ -40,12 +40,7 @@ use crate::turns::{SharedTurn, SharedTurns, TURN_WAIT};
 provatia_api::named_values! {
     /// Where an attempt's result stands.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum Standing(
-        "a status of a result",
-        "Where an attempt's result stands: the attempt in progress, the result awaiting a mark, \
-         awaiting only the cohort scores of its examination, awaiting another score from outside \
-         the test, final, or cancelled by its candidate."
-    ) {
+    pub enum Standing("a status of a result", "Where an attempt's result stands.") {
         /// The attempt is not completed.
         InProgress = "in_progress",
         /// The result awaits a mark.

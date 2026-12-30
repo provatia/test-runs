@@ -42,7 +42,7 @@ pub(crate) struct CandidateResults {
     /// Whether that review shows the solutions and the explanations now.
     solutions_readable: bool,
     /// How many attempts more the entry may start with its access code, none
-    /// once the examination admits no new one.
+    /// once the examination admits no new one or staff terminated the last.
     #[schema(minimum = 0)]
     attempts_left: i64,
     /// A result for each completed attempt whose result is not cancelled.
@@ -167,11 +167,8 @@ pub(crate) async fn results(
         .and(read_rank)
         .and_then(|read| read.cut.as_ref())
         .map(|cut| cut.label.clone());
-    let attempts_left = if admission::admission_closed(&examination, &entry) {
-        0
-    } else {
-        i64::from(examination.settings.attempt_limit) - entry.attempts
-    };
+    let last = admission::last_completed(&admitted);
+    let attempts_left = admission::attempts_left(&examination, &entry, last);
     let mut results = candidate_results(
         &examination,
         (&versions, results),
@@ -188,7 +185,7 @@ pub(crate) async fn results(
                 Some(SolutionsShown::AtClose) => closed,
                 Some(SolutionsShown::AtCompletion) => true,
             },
-        attempts_left: attempts_left.max(0),
+        attempts_left,
         rank_to_come: is_ranked && rank.is_none(),
         rank,
         ranked_attempt: read_rank

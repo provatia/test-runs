@@ -109,9 +109,9 @@ provatia_api::named_values! {
     /// The locale the staff interface shows a staff member.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum Locale("a locale", "A locale of the staff interface.") {
-        /// English, `en`.
+        /// English.
         English = "en",
-        /// Indonesian, `id`.
+        /// Indonesian.
         Indonesian = "id",
     }
 }

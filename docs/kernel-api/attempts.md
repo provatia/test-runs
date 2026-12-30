@@ -49,7 +49,7 @@ proctored_token=$(jq --raw-output '.candidate_session_token.token' <<<"$started"
 jq --exit-status '.attempt | .state == "in_progress" and .position == "I1"' <<<"$started" >/dev/null
 ```
 
-When the candidate already has an open attempt in the delivery, whether the delivery is open or closed, the answer is `200 OK` with that attempt in its current state and a new candidate session token; no second attempt is started, and the request's environment identifier, context values, PNP document, additional seconds, and `preview` are ignored, so the attempt stays as it was started. A [closed delivery](deliveries.md#closing-a-delivery) starts no new attempt. A candidate whose attempts are all completed gets a new attempt: the kernel does not decide who may attempt a delivery or how often.
+When the candidate already has an open attempt in the delivery, whether the delivery is open or closed, the answer is `200 OK` with that attempt in its current state and a new candidate session token; no second attempt is started, and the attempt stays as it was started: the request's environment identifier, context values, PNP document, additional seconds, and `preview` are checked as for a new attempt, and give it nothing. A [closed delivery](deliveries.md#closing-a-delivery) starts no new attempt, and neither does one whose last [scheduled test part](deliveries.md#the-schedule-of-test-parts) has closed. A candidate whose attempts are all completed gets a new attempt: the kernel does not decide who may attempt a delivery or how often.
 
 ## Observing attempts
 

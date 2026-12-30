@@ -7,7 +7,7 @@
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
     },
-    "version": "0.0.0"
+    "version": "1"
   },
   "paths": {
     "/v1/assets": {
@@ -2433,7 +2433,7 @@
           "candidate"
         ],
         "summary": "Move to another item",
-        "description": "Moves the candidate to the next or previous item, or to an item it names, or out of the current test part, as the test's navigation allows. In a linear test part with individual submission, a move to the next item first submits the item left. The move states the item the candidate was at, and is refused when that is no longer the current position. It carries an identifier: a move sent again with the identifier is answered with the item the candidate is at by then, without moving them again. The answer is the item moved to, presented, or the attempt: completed by a move out of the last test part, or awaiting the opening of the next or a stage of an adaptive section.",
+        "description": "Moves the candidate to the next or previous item, or to an item it names, or out of the current test part, as the test's navigation allows. In a linear test part with individual submission, a move to the next item first submits the item left. The move states the item the candidate was at, and is refused when that is no longer the current position. It carries an identifier: a move sent again with the identifier is answered with the item the candidate is at by then, without moving them again, and refused as any other where they are at none, as after the move that ended the test: the attempt's state then says what became of it. The answer is the item moved to, presented, or the attempt: completed by a move out of the last test part, or awaiting the opening of the next or a stage of an adaptive section.",
         "operationId": "move_candidate",
         "parameters": [
           {
@@ -8011,7 +8011,7 @@
           "attempts"
         ],
         "summary": "Start an attempt",
-        "description": "Starts an attempt of the open delivery for a candidate, and issues a candidate session token for it. The environment identifier and the context values, with the test's QTI identifier and the candidate's identifier, are the context every item session of the attempt reads, and the PNP document applies to the attempt alone. When the candidate already has an open attempt in the delivery, whether the delivery is open or closed, that attempt is returned instead, with a new token, and the request's environment identifier, context values, PNP document, additional seconds, and `preview` are ignored: the attempt stays as it was started.",
+        "description": "Starts an attempt of the open delivery for a candidate, and issues a candidate session token for it. The environment identifier and the context values, with the test's QTI identifier and the candidate's identifier, are the context every item session of the attempt reads, and the PNP document applies to the attempt alone. When the candidate already has an open attempt in the delivery, whether the delivery is open or closed, that attempt is returned instead, with a new token, and stays as it was started: the request's environment identifier, context values, PNP document, additional seconds, and `preview` are checked as for a new attempt, and give it nothing.",
         "operationId": "start_attempt",
         "parameters": [
           {
@@ -8129,7 +8129,7 @@
             }
           },
           "409": {
-            "description": "The delivery is closed and the candidate has no open attempt in it: `delivery_closed`",
+            "description": "The delivery is closed, or the last of its scheduled test parts has, and the candidate has no open attempt in it: `delivery_closed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8159,7 +8159,7 @@
             }
           },
           "422": {
-            "description": "The body or the idempotency key is invalid, a context value is not one of a variable the test declares, additional seconds name a unit the test does not hold, or the PNP document violates its profile or declares a time multiplier below 1, one not finite, or negative fixed minutes: `invalid_request`, `idempotency_key_reused`",
+            "description": "The body or the idempotency key is invalid, a context value is not one of a variable that the test or an item of it declares, additional seconds name a unit the test does not hold, or the PNP document violates its profile or declares a time multiplier below 1, one not finite, or negative fixed minutes: `invalid_request`, `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9211,7 +9211,7 @@
           "content"
         ],
         "summary": "Export content as a package",
-        "description": "Writes a test version, with the sections, items, and stimuli it pins, or a set of item versions, with the stimuli they refer to in the version a test created now would pin, as a QTI 3 content package: each document byte for byte as stored at its path, with the parts and assets of its root, and those of an item or a section placed in the test's root under the directory it is placed in, or the first when the test holds what its root stored in several. A reference of a test or a section names the document where the package holds it. A file of a root an import created is declared by the resource that declared it in the package, with its metadata, unless it is a document's version the import did not store; when every document is a version one import stored, the package's identifier and metadata name the export. The QTI metadata of an item's resource gains what the item's document states and the package it was imported with did not. The topic of an item is a classification of the purpose `discipline` in the LOM metadata of its resource.",
+        "description": "Writes a test version, with the sections, items, and stimuli it pins, or a set of item versions, with the stimuli they refer to in the version a test created now would pin, as a QTI 3 content package: each document byte for byte as stored at its path, with the parts and assets of its root, and those of an item or a section placed in the test's root under the directory it is placed in: of several, the shortest, and the first of those as short. A reference of a test or a section names the document where the package holds it. A file of a root an import created is declared by the resource that declared it in the package, with its metadata, unless it is a document's version the import did not store; when every document is a version one import stored, the package's identifier and metadata name the export. The QTI metadata of an item's resource gains what the item's document states and the package it was imported with did not. The topic of an item is a classification of the purpose `discipline` in the LOM metadata of its resource.",
         "operationId": "export_content",
         "requestBody": {
           "content": {
@@ -12257,7 +12257,7 @@
       },
       "EventType": {
         "type": "string",
-        "description": "What an event records.",
+        "description": "What an event records. The guide to events says of each type when it is recorded, by which actor, and with which state.",
         "enum": [
           "delivery.created",
           "delivery.updated",
@@ -14567,7 +14567,7 @@
       },
       "Scope": {
         "type": "string",
-        "description": "A scope of an API credential.",
+        "description": "A scope of an API credential.\n\n- `content:read`: Retrieving, listing, describing, and exporting content.\n- `content:write`: Creating, updating, importing, and deleting content.\n- `deliveries:read`: Retrieving and listing deliveries.\n- `deliveries:write`: Creating, updating, closing, rescoring, and deleting deliveries, and\n  setting an attempt's own review policy.\n- `attempts:read`: Observing attempts, with their PNP documents, and reading activity\n  trails.\n- `attempts:write`: Starting attempts, issuing and revoking candidate session tokens,\n  suspending, resuming, granting time, terminating, and erasing\n  candidates.\n- `results:read`: Reading results, with their PNP documents, revisions, and role\n  views, and candidate files.\n- `results:score`: Supplying external scores.\n- `events:read`: Reading the event log.",
         "enum": [
           "content:read",
           "content:write",
