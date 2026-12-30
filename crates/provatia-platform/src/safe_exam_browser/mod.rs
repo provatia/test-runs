@@ -45,6 +45,14 @@ impl Hashes {
         })
     }
 
+    /// Whether the request comes from Safe Exam Browser open with the
+    /// configuration of `examination`, published, whatever its version.
+    pub(crate) fn is_configured(&self, examination: &Examination) -> bool {
+        examination.config_key.as_ref().is_some_and(|config_key| {
+            provatia_api::safe_exam_browser::is_configured(&self.headers, &self.uri, config_key)
+        })
+    }
+
     /// What the request of `parts` carries.
     pub(crate) fn of(parts: &Parts) -> Self {
         // The router of `/v1` sees the path without its prefix.
@@ -94,21 +102,6 @@ pub(crate) fn configuration_of(
             files: interactions.iter().any(|interaction| interaction == upload),
         },
     )
-}
-
-/// Whether a request to create an examination asks for Safe Exam Browser,
-/// `false` when it does not say, and the Browser Exam Keys it lists, which
-/// [`browser_exam_keys`] then checks.
-pub(crate) fn read<E: From<provatia_api::RequestError>>(
-    members: &mut provatia_api::Members<E>,
-) -> (bool, Vec<String>) {
-    let required = members
-        .optional("safe_exam_browser", provatia_api::member::boolean)
-        .unwrap_or(false);
-    let keys = members
-        .optional("browser_exam_keys", listed_keys)
-        .unwrap_or_default();
-    (required, keys)
 }
 
 /// Reads a member that must be an array of at most 20 strings, the Browser

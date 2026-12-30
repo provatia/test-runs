@@ -8,6 +8,7 @@ use reqwest::header::{COOKIE, ORIGIN};
 use reqwest::{Method, StatusCode, Url};
 use serde_json::{Value, json};
 
+use crate::context::invalid_fields;
 use crate::instance::{
     Instance, PASSWORD, PUBLIC_URL, PlatformDatabase, SendChecked, Served, code_now, disclosed,
     session_of,
@@ -167,6 +168,10 @@ async fn an_installation_whose_key_is_lost_admits_a_candidate_under_another() {
     let drawn = ask(Method::GET, &of_draft).await;
     assert_eq!(drawn.status(), StatusCode::OK, "{}", drawn.text());
     assert_ne!(drawn.text(), before);
+    // The configuration holds the password, and the keys are of the one before.
+    let publication = of_draft.replace("safe-exam-browser-quit-password", "publication");
+    let refused = ask(Method::POST, &publication).await;
+    assert_eq!(invalid_fields(&refused), ["/browser_exam_keys"]);
     let refused = ask(Method::GET, &of_published).await;
     assert_eq!(refused.status(), StatusCode::CONFLICT, "{}", refused.text());
     assert_eq!(refused.json::<Value>()["code"], "no_quit_password");
