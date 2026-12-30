@@ -136,7 +136,7 @@ When the entry is admitted with no open attempt, the candidate interface SHALL s
 - **THEN** the page says that the examination is suspended and shows no item, and Start starts the attempt once it is resumed
 
 ### Requirement: What an attempt allows is said before it
-The start page, and the waiting page of a new attempt, SHALL say what `specs/platform/admission` "What an attempt allows" gives of it: the room, the time, the questions, the times of the test parts, until when it may start, when everyone stops, and, where there are several attempts, which one this is and which one a rank counts. They SHALL say that the time begins at the press of Start, and not where test parts follow the clock, and SHALL say within a minute what of it changes.
+The start page, and the waiting page of a new attempt, SHALL say what `specs/platform/admission` "What an attempt allows" gives of it: the room, the time, the questions, the times of the test parts, until when it may start, when everyone stops, and, where there are several attempts, which one this is and which one a rank counts. They SHALL say that a time they give begins at the press of Start, and not where test parts follow the clock, and SHALL say within a minute what of it changes.
 
 #### Scenario: Time, questions, and the last start
 - **WHEN** a candidate with 12.5 minutes of additional time is admitted at 08:00 to a test of 100 minutes and 110 questions, which may be started until 08:30
@@ -145,6 +145,10 @@ The start page, and the waiting page of a new attempt, SHALL say what `specs/pla
 #### Scenario: Everyone stops at one time
 - **WHEN** the start page is shown in an examination whose `ends_at` is 12:30
 - **THEN** it says that everyone stops at 12:30, whenever they started
+
+#### Scenario: Test without a time limit
+- **WHEN** the start page of a test without a time limit is shown
+- **THEN** it says that the test begins at the press of Start, and speaks of no time of the candidate's own
 
 #### Scenario: Parts that follow the clock
 - **WHEN** the start page is shown in an examination whose first part, "Reading", is open from 08:00 to 09:00
@@ -493,7 +497,7 @@ Once an access code is accepted, the waiting page, the start page, the end page,
 - **THEN** the waiting page, the start page, and the result page name "Observatorium Bosscha", as do their titles, and the entry page did not
 
 ### Requirement: Language of the candidate pages
-The candidate interface SHALL take every interface string from a locale, SHALL provide English and Indonesian locales, and SHALL use the language the candidate chose ("Language chosen by the candidate"), otherwise the first interface language of the candidate record's PNP document for which a locale exists, otherwise the first language of the browser for which one exists, otherwise English. It SHALL give the player the locale it uses.
+The candidate interface SHALL take every interface string from a locale, SHALL provide English and Indonesian locales, and SHALL use the language the candidate chose ("Language chosen by the candidate"), otherwise the first interface language of the candidate record's PNP document for which a locale exists, otherwise the first language of the browser for which one exists, otherwise English. It SHALL give the player the locale it uses, and SHALL state a page's language before it draws the page.
 
 #### Scenario: PNP document over the browser
 - **WHEN** a candidate whose PNP document declares Indonesian as the interface language enters an access code in a browser that prefers English
@@ -502,6 +506,10 @@ The candidate interface SHALL take every interface string from a locale, SHALL p
 #### Scenario: Before the access code
 - **WHEN** a candidate opens the entry page in a browser that prefers Indonesian
 - **THEN** the entry page is shown in Indonesian
+
+#### Scenario: Entry page heard in Firefox
+- **WHEN** a candidate opens the entry page in a Firefox that prefers Indonesian, whose screen reader is told the language that the document stated as each part was drawn
+- **THEN** the screen reader says the page in an Indonesian voice
 
 ### Requirement: Language chosen by the candidate
 Every candidate page, the score board, and the lookup page of score reports SHALL offer a choice among the languages with a locale, each named in its own language, which a keyboard and a screen reader use as any field, and which leaves the focus where it is. The pages that show the player SHALL offer none: the page before them does, and the room is the question's. The language chosen SHALL be that of the pages, of their `lang`, and of the player for as long as the tab is open.

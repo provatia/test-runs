@@ -133,12 +133,14 @@ async fn a_tests_structure_gives_its_time_limits_titles_and_how_many_items_are_p
     let timed = test("planets", &references)
         .replace(
             "  <qti-test-part",
-            r#"  <qti-time-limits min-time="60" max-time="5400"/>
+            r#"  <qti-context-declaration identifier="SUBJECTS" cardinality="multiple" base-type="identifier"/>
+  <qti-time-limits min-time="60" max-time="5400"/>
   <qti-test-part"#,
         )
         .replace(
             "    <qti-assessment-section",
-            r#"    <qti-item-session-control show-solution="true"/>
+            r#"    <qti-pre-condition><qti-member><qti-base-value base-type="identifier">P1</qti-base-value><qti-variable identifier="SUBJECTS"/></qti-member></qti-pre-condition>
+    <qti-item-session-control show-solution="true"/>
     <qti-assessment-section"#,
         )
         .replace(
@@ -160,6 +162,7 @@ async fn a_tests_structure_gives_its_time_limits_titles_and_how_many_items_are_p
             &description["structure"]["time_limits"],
             &description["structure"]["shows_solutions"],
             &part["title"],
+            (&part["chosen_by"], &part["presented_unchosen"]),
             &section["time_limits"],
             &section["presented"]
         ),
@@ -167,6 +170,7 @@ async fn a_tests_structure_gives_its_time_limits_titles_and_how_many_items_are_p
             &json!({ "minimum_seconds": 60.0, "maximum_seconds": 5400.0 }),
             &json!(true),
             &json!("Astronomy"),
+            (&json!("SUBJECTS"), &json!(true)),
             &json!({ "minimum_seconds": 20.0, "maximum_seconds": 600.0 }),
             &json!(1)
         ),

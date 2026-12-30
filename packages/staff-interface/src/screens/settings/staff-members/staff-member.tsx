@@ -32,7 +32,7 @@ import { settingsStrings } from "../../../locales/part-strings.ts";
 import { ChangesLink } from "../../../navigation/changes-link.tsx";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
-import { shownMoment } from "../../../time/shown.ts";
+import { shownEnd } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { ShownOnce } from "../shown-once.tsx";
 import { AssignmentsSection } from "./assignments.tsx";
@@ -174,7 +174,7 @@ function SignInSection({ member, onChanged }: SectionProps): ReactNode {
         <>
           <Notice>
             {areaStrings.staffMembers.resetInstructions(
-              shownMoment(expiry, language),
+              shownEnd(expiry, language),
             )}
           </Notice>
           <ShownOnce

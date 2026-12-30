@@ -203,7 +203,7 @@ async function exchange<T>(
       method,
       headers: {
         Authorization: `Bearer ${candidateSessionToken}`,
-        ...safeExamBrowserHeaders(),
+        ...(await safeExamBrowserHeaders()),
         ...(content === undefined ? {} : { "Content-Type": content.type }),
       },
       body: content?.body ?? null,

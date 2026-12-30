@@ -28,6 +28,7 @@ import {
   showScreen,
 } from "../../../../../support.tsx";
 import { CIVIL_SERVICE } from "../../../../../test-templates.ts";
+import { held, RED } from "./told.ts";
 
 await questionStrings.load("en");
 await questionStrings.load("id");
@@ -224,7 +225,10 @@ const THREE = [
   "B. Earth",
 ].join("\n");
 
-/** platform/staff-interface/questions#Three questions, one without an answer */
+/**
+ * platform/staff-interface/questions#Three questions, one without an answer
+ * platform/staff-interface/questions#Question paper of a class test
+ */
 test("three questions are shown as they were read, and saved once the right option of the one without an answer is chosen", async () => {
   const { stored, count } = bank();
   const { host, field } = open();
@@ -261,6 +265,10 @@ test("three questions are shown as they were read, and saved once the right opti
       link.getAttribute("href"),
     ),
   ).toEqual(["/item-bank/itm_1", "/item-bank/itm_2", "/item-bank/itm_3"]);
+  expect(
+    host.querySelector('a[href="/item-bank/assembly?item=itm_1,itm_2,itm_3"]')
+      ?.textContent,
+  ).toBe(ITEM_BANK.itemBank.putInNewTest(3));
   // The page forgets the draft once it has shown what was saved.
   await expect.poll(keptDrafts).toEqual([]);
 });
@@ -527,26 +535,28 @@ test("a question that was changed after it was saved is saved again as its next 
   expect(changes).toMatchObject([["itm_2", { right: "A", version: 1 }]]);
 });
 
+/** The HTML of a picture of one pixel, of which the document says `alt`. */
+const pictured = (alt = "") => `<p>${held(RED, alt)}</p>`;
+
+/** The HTML of `text`, a paragraph to a line, with what `behind` has behind some. */
+const written = (text: string, behind: Readonly<Record<string, string>>) =>
+  text
+    .split("\n")
+    .map((line) => `<p>${line}</p>${behind[line] ?? ""}`)
+    .join("\n");
+
 test("what a paste leaves out stands in the text, and beside its question", async () => {
   const { host, field } = open();
   paste(
     field,
     THREE,
-    `<p>1. Which planet is red?</p><p>A. Venus</p><p>B. Mars</p><p>Answer: B</p><p>2. Which is this?</p><p><img src="file:///a.png"></p><p>A. Earth</p>`,
+    written(THREE, { "2. Which is this?": `<p><img src="file:///a.png"></p>` }),
   );
   await expect.poll(() => field.value).toContain("Which is this?\n[picture]\n");
   await expect
     .poll(() => rowsOf(host)[1]?.[1])
     .toContain(words.leftOut.picture);
 });
-
-/** A picture of one pixel, in base 64. */
-const PIXEL =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mM4oSECAALAAQU6AZO3AAAAAElFTkSuQmCC";
-
-/** The HTML of that picture, of which the document says `alt`. */
-const pictured = (alt = "") =>
-  `<p><img src="data:image/png;base64,${PIXEL}" alt="${alt}"></p>`;
 
 /**
  * platform/staff-interface/questions#Picture between a question and its options
@@ -555,10 +565,14 @@ const pictured = (alt = "") =>
 test("a picture that comes with a question is stored, shown in its place, and saved with it once it is described", async () => {
   const { stored, pictures } = bank();
   const { host, field } = open();
+  const text = `${THREE}\nAnswer: A`;
   paste(
     field,
-    `${THREE}\nAnswer: A`,
-    `<p>1. Which planet is red?</p>${pictured("A red dot")}<p>A. Venus</p><p>B. Mars</p><p>Answer: B</p><p>2. Which is this?</p>${pictured()}<p>A. Earth</p>`,
+    text,
+    written(text, {
+      "1. Which planet is red?": pictured("A red dot"),
+      "2. Which is this?": pictured(),
+    }),
   );
   await expect
     .poll(() => field.value)
@@ -624,7 +638,7 @@ test("a question of pictures that only decorate is not saved, since nothing name
     `<p>1. </p>${pictured()}<p>A. ${pictured()}</p><p>B. ${pictured()}</p><p>Answer: B</p>`,
   );
   await expect.poll(() => rowsOf(host)).toHaveLength(1);
-  const [row] = [...host.querySelectorAll("details")].slice(-1);
+  const row = host.querySelector("section details");
   const decorating = () => [
     ...(row?.querySelectorAll<HTMLInputElement>("input[type=checkbox]") ?? []),
   ];
@@ -650,8 +664,8 @@ test("a document pasted over what was written stands there as it says, and one u
   field.select();
   paste(
     field,
-    "1. Is 2 < 3 &amp; 4 > 3?\nA. Yes,  it is",
-    `<p>1. Is 2 &lt; 3 &amp;amp; 4 &gt; 3?</p>${pictured()}<p>A. Yes, it is</p>`,
+    "1. Is 2 < 3 &amp; 4 > 3?\nA. Yes, it is",
+    `<p>1. Is 2 &lt; 3 &amp;amp; 4 &gt; 3?</p>${pictured()}<p>A. Yes,&nbsp; it is</p>`,
   );
   expect(field.value).toBe(
     "1. Is 2 < 3 &amp; 4 > 3?\n[picture 1]\nA. Yes,  it is",
@@ -664,7 +678,7 @@ test("a document pasted over what was written stands there as it says, and one u
 test("a picture pasted on its own stands where the cursor is, and one beside the words of a spreadsheet is none", async () => {
   bank();
   const { host, field } = open();
-  const picture = new File([PIXEL], "image.png", { type: "image/png" });
+  const picture = new File([RED], "image.png", { type: "image/png" });
   paste(field, "1. Which is this?\nA. Venus\nB. Mars\nAnswer: B", "", picture);
   await expect.poll(() => rowsOf(host)).toHaveLength(1);
   expect(field.value).not.toContain("[picture");
@@ -717,11 +731,9 @@ test("a paste sends each picture and each question once, however many there are"
 test("a picture that the platform refuses is said to be left out, and its question keeps the others", async () => {
   const { stored } = bank(undefined, (picture) => picture === 2);
   const { host, field } = open();
-  paste(
-    field,
-    "1. Which is this?\nA. Venus\nB. Mars\nAnswer: B",
-    `<p>1. Which is this?</p>${pictured("A dot")}${pictured("Another")}<p>A. Venus</p>`,
-  );
+  const text = "1. Which is this?\nA. Venus\nB. Mars\nAnswer: B";
+  const pictures = pictured("A dot") + pictured("Another");
+  paste(field, text, written(text, { "1. Which is this?": pictures }));
   await expect
     .poll(() => rowsOf(host)[0]?.[1])
     .toContain(words.leftOut.picture);
@@ -738,7 +750,7 @@ test("a picture that the platform refuses is said to be left out, and its questi
 /** {@link THREE} as a word processor copies it with a picture and a formula. */
 const WITH_LOSSES = `<p>1. Which planet is red?</p><p>A. Venus</p><p>B. Mars</p><p>Answer: B</p>
 <p>2. Which is this?</p><p><img src="file:///a.png"></p><p>A. Earth</p><p>B. Saturn</p><p>Answer: B</p>
-<p>3. Which is nearest the Sun?</p><p>A. Mercury <math><mi></mi></math></p><p>B. Earth</p>`;
+<p>3. Which is nearest the Sun?</p><p>A. Mercury <math><mi></mi></math></p><p>B. Earth</p><p>Answer: A</p>`;
 
 test("no mark of what was left out reaches a saved question, whatever the language of the interface was at the paste and is at the save", async () => {
   for (const [pastedIn, savedIn] of [
@@ -911,6 +923,7 @@ test("questions pasted under a topic are each filed there, and one whose topic w
   onTestFinished(() => fetching.mockRestore());
   const { host, field } = open();
   paste(field, THREE.split("\n").slice(0, 8).join("\n"));
+  await expect.poll(() => host.textContent).toContain(words.found(2));
   const topic = host.querySelector<HTMLInputElement>("[name=topic]");
   await userEvent.fill(topic ?? host, "Planets");
   press(buttonOf(host, words.save(2)));
@@ -939,6 +952,7 @@ test("the points and the topic entered once are those of every question", async 
       `${String(index + 1)}. Is this year ${String(index)}?\nA. Yes\nB. No\nAnswer: A`,
   );
   paste(field, text.join("\n"));
+  await expect.poll(() => host.textContent).toContain(words.found(30));
   await userEvent.fill(fieldOf(host, words.points), "5");
   await userEvent.fill(fieldOf(host, COMMON.content.topic), "Sejarah");
   press(await shownButton(host, words.save(30)));
@@ -1017,9 +1031,10 @@ test("the page opened with points and a cost of a wrong answer shows both, and k
   onTestFinished(() => {
     window.history.replaceState(null, "", window.location.pathname);
   });
-  const { field } = open();
+  const { host: left, field } = open();
   expect(field.value).toBe("");
   paste(field, THREE.split("\n").slice(0, 4).join("\n"));
+  await expect.poll(() => left.textContent).toContain(words.found(1));
   const { host } = open();
   await expect.poll(() => host.textContent).toContain(words.found(1));
   expect(fieldOf(host, words.points).value).toBe("4");
@@ -1046,7 +1061,7 @@ test("an essay is shown with what its markers read, and saved without a right op
   paste(
     field,
     [
-      ...["1. Why is Mars red?", "Answer: Its dust is iron oxide."],
+      ...["1. Why is Mars red?", "Answer: Its dust holds iron oxide."],
       ...["Explanation: Iron rusts.", "2. Which is red?"],
       ...["A. Venus", "B. Mars", "Answer: B"],
     ].join("\n"),
@@ -1065,7 +1080,7 @@ test("an essay is shown with what its markers read, and saved without a right op
   for (const shown of [
     first.getByText("Why is Mars red?"),
     first.getByRole("heading", { name: ENGLISH.guide }),
-    first.getByText("Its dust is iron oxide."),
+    first.getByText("Its dust holds iron oxide."),
     first.getByRole("heading", { name: ENGLISH.explanation }),
     first.getByText("Iron rusts."),
   ]) {
@@ -1079,7 +1094,7 @@ test("an essay is shown with what its markers read, and saved without a right op
         kind: "essay",
         language: "en",
         text: "<p>Why is Mars red?</p>",
-        guide: "<p>Its dust is iron oxide.</p>",
+        guide: "<p>Its dust holds iron oxide.</p>",
         explanation: "<p>Iron rusts.</p>",
         points: 4,
       },
@@ -1110,11 +1125,8 @@ test("questions pasted from the page of a passage are each saved as one about it
       "\n",
     ),
   );
-  paste(
-    field,
-    `${seven.join("\nAnswer: A\n")}\nAnswer: A`,
-    `<p>1. River 0?</p>${pictured("A river")}<p>A. Yes</p>`,
-  );
+  const text = `${seven.join("\nAnswer: A\n")}\nAnswer: A`;
+  paste(field, text, written(text, { "1. River 0?": pictured("A river") }));
   await expect.poll(() => host.textContent).toContain(words.found(7));
   // A question about a passage lies where that does, and so do its pictures.
   await expect.poll(() => pictures).toEqual(["/v1/question-files?root=root_7"]);
@@ -1246,3 +1258,119 @@ test("two options that read the same keep the questions from being saved until t
   press(buttonOf(host, words.save(2)));
   await expect.poll(() => host.textContent).toContain(words.done(2));
 });
+
+/** A question of three statements. */
+const JUDGED = [
+  "7. Judge each statement.",
+  "No\tStatement\tTrue\tFalse",
+  "1.\tMars has two moons.\t\t",
+  "2.\tVenus has a moon.\t\t",
+  "3.\tVenus is hot.\t\t",
+];
+
+/**
+ * platform/staff-interface/questions#Table of a word processor
+ * platform/staff-interface/questions#One answer missing
+ */
+test("a table of statements is shown as candidates will judge it, and saved once the statement without an answer has one", async () => {
+  const { stored } = bank();
+  const { host, field } = open();
+  paste(field, [...JUDGED, "Answer: True, False"].join("\n"));
+  await expect
+    .poll(() => rowsOf(host))
+    .toEqual([[words.numbered(7), words.unansweredStatements("3", 1)]]);
+  const columnOf = (statement: string, column: string) =>
+    page
+      .getByRole("radiogroup", { name: statement, exact: true })
+      .getByRole("radio", { name: column });
+  await expect.element(columnOf("Mars has two moons.", "True")).toBeChecked();
+  await expect.element(columnOf("Venus has a moon.", "False")).toBeChecked();
+  expect(page.getByRole("radiogroup").elements()).toHaveLength(3);
+
+  press(buttonOf(host, words.save(1)));
+  await drawn();
+  const missing = columnOf("3. Venus is hot.", "True");
+  await expect.element(missing).toHaveFocus();
+  expect(host.textContent).toContain(ENGLISH.rules.statement);
+  expect(stored.size).toBe(0);
+  await userEvent.click(missing);
+  await expect
+    .poll(() => rowsOf(host)[0]?.[1])
+    .toBe(words.rightOfStatements(3, "True, False, True"));
+  press(buttonOf(host, words.save(1)));
+  await expect.poll(() => host.textContent).toContain(words.done(1));
+  expect([...stored.values()]).toMatchObject([
+    {
+      kind: "statements",
+      text: "<p>Judge each statement.</p>",
+      columns: [{ text: "True" }, { text: "False" }],
+      statements: [
+        { text: "Mars has two moons.", right: ["A"] },
+        { text: "Venus has a moon.", right: ["B"] },
+        { text: "Venus is hot.", right: ["A"] },
+      ],
+    },
+  ]);
+});
+
+/** platform/staff-interface/questions#Letter that two headings begin with */
+test("an answer that no statement is clear of is said as it stands, and two statements that read the same by their numbers", async () => {
+  bank();
+  const { host, field } = open();
+  paste(field, [...JUDGED, "Answer: all of them"].join("\n"));
+  await expect
+    .poll(() => rowsOf(host)[0]?.[1])
+    .toBe(words.unclearAnswer("all of them"));
+  field.select();
+  paste(field, JUDGED.join("\n").replace("is hot", "has a moon"));
+  await expect
+    .poll(() => rowsOf(host)[0]?.[1])
+    .toBe(
+      `${words.noAnswer} \u00b7 ${words.readsAs("Statement 3", "Statement 2")}`,
+    );
+  press(buttonOf(host, words.save(1)));
+  await drawn();
+  expect(host.textContent).toContain(
+    words.twinRule(7, "Statement 2", "Statement 3"),
+  );
+});
+
+/** platform/staff-interface/questions#What was not read, told as it was found */
+test("a screen reader is told how many questions were found, and how many parts were not read", async () => {
+  bank();
+  const { host, field } = open();
+  paste(field, `Science, year 7\n${THREE}\n4. Which is hot?\nA. Mars`);
+  await expect
+    .poll(() => host.querySelector("[role=status]")?.textContent)
+    .toBe(`${words.found(3)}. ${words.unreadOf(2)}.`);
+});
+
+test.for(["en", "id"] as const)(
+  "the example of the page is read as the questions that it shows, in %s",
+  async (language) => {
+    const { paste: said } = language === "en" ? ENGLISH : INDONESIAN;
+    const { host, field } = open(language);
+    const { before, heads, rows, behind } = said.example;
+    const table = [heads, ...rows].map((row) => row.join("\t"));
+    const example = host.querySelector(".staff-question-written");
+    expect(
+      [...(example?.querySelectorAll("tr") ?? [])].map((row) =>
+        [...row.children].map((cell) => cell.textContent).join("\t"),
+      ),
+    ).toEqual(table);
+    // On a phone, a cell without words is left out, and its heading with it.
+    expect(
+      [...(example?.querySelectorAll("td, th") ?? [])].filter(
+        (cell) => cell.textContent === "",
+      ),
+    ).toEqual([]);
+    paste(field, [before, ...table, behind].join("\n"));
+    const rights = language === "en" ? "True, False" : "Benar, Salah";
+    await expect
+      .poll(() => rowsOf(host))
+      .toEqual([
+        [said.numbered(1), said.areRight("B", 1) + said.withExplanation],
+        [said.numbered(2), said.rightOfStatements(2, rights)],
+      ]);
+  },
+);

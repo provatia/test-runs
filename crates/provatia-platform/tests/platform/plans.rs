@@ -292,12 +292,23 @@ async fn each_filter_of_a_list_reads_through_its_index() {
             &[Role::Administrator, Role::Invigilator],
         )
         .await;
+    let bound = instance
+        .staff_session(organization, "sari@example.org", &[Role::Invigilator])
+        .await;
     fill(&instance.database).await;
+    // What waits is looked for by whoever is assigned to rooms, who are bound
+    // by their assignments.
+    let of_rooms: FilteredList = (
+        "/v1/examinations?awaiting=true".to_owned(),
+        "AS waiting",
+        &["entries_waiting", "staff_assignments"],
+    );
     let lists = [lists_of_an_organization(), lists_of_an_examination()].concat();
-    for (path, table, indexes) in lists {
+    let lists = (lists.into_iter().map(|list| (&session, list))).chain([(&bound, of_rooms)]);
+    for (session, (path, table, indexes)) in lists {
         let (answer, plans) = instance
             .database
-            .plans_of(organization, table, instance.get(&path, &session))
+            .plans_of(organization, table, instance.get(&path, session))
             .await;
         assert_eq!(answer.status(), StatusCode::OK, "{path}: {}", answer.text());
         assert!(!plans.is_empty(), "{path} reads {table}");

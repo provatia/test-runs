@@ -5,7 +5,12 @@
  */
 import { Fragment, type ReactNode, useState } from "react";
 
-import { Highlight, Select, TextField } from "../../../../components/index.ts";
+import {
+  Highlight,
+  RadioGroup,
+  Select,
+  TextField,
+} from "../../../../components/index.ts";
 import { Details } from "../../../../forms/form.tsx";
 import { useLanguage, useStrings } from "../../../../locales/localization.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
@@ -22,9 +27,12 @@ import {
   paragraphsOf,
   type PastedPictures,
   type PlainQuestion,
+  type PlainStatements,
+  rightIn,
   titleOf,
 } from "./plain-question.ts";
-import { type Block, type LeftOut, OR } from "./reading.ts";
+import { type Block, OR } from "./reading/blocks.ts";
+import type { LeftOut } from "./reading/marks.ts";
 
 /** A question that was saved, which may have changed here since. */
 interface SavedQuestion {
@@ -46,7 +54,10 @@ export interface Entered {
   readonly ownPoints: Readonly<Record<string, string>>;
   /** What a wrong answer costs, where it may cost anything. */
   readonly wrongCosts?: string | undefined;
-  /** The right options chosen here. */
+  /**
+   * The right option of a question, or the column of a statement by its
+   * question and its own `id`, that was chosen here.
+   */
   readonly rights: Readonly<Record<string, string | undefined>>;
   readonly saved: Readonly<Record<string, SavedQuestion>>;
 }
@@ -83,14 +94,33 @@ export interface Found {
   readonly item: string | undefined;
 }
 
-/** Where the points of the option `id` of a question are entered. */
+/** Where something of the option or the statement `id` of a question is entered. */
 function placeOf(words: string, id: string): string {
   return `${words} ${id}`;
 }
 
+/** `judged` with the column that `rightOf` gives for each statement. */
+function judgedWith(
+  judged: PlainStatements | undefined,
+  rightOf: (
+    statement: PlainStatements["statements"][number],
+    index: number,
+  ) => string | undefined,
+): PlainStatements | undefined {
+  return (
+    judged && {
+      ...judged,
+      statements: judged.statements.map((statement, index) => ({
+        ...statement,
+        right: rightOf(statement, index),
+      })),
+    }
+  );
+}
+
 /**
  * What `copies` say together. An answer counts where they state no other, and
- * so do the points of an option.
+ * so do the column of a statement and the points of an option.
  */
 function joined(copies: Copies): Asking {
   const [first] = copies;
@@ -99,6 +129,10 @@ function joined(copies: Copies): Asking {
   ];
   const lines = (of: (question: PlainQuestion) => string | undefined) =>
     said(({ question }) => of(question)).join("\n") || undefined;
+  const alone = (of: (question: PlainQuestion) => string | undefined) => {
+    const all = said(({ question }) => of(question));
+    return all.length > 1 ? undefined : all[0];
+  };
   const answers = said(
     ({ question, unclear }) => question.right.join(", ") || unclear,
   );
@@ -108,10 +142,13 @@ function joined(copies: Copies): Asking {
     ...first,
     question: {
       ...first.question,
-      options: first.question.options.map((option, index) => {
-        const points = said(({ question }) => question.options[index]?.points);
-        return { ...option, points: points.length > 1 ? undefined : points[0] };
-      }),
+      options: first.question.options.map((option, index) => ({
+        ...option,
+        points: alone(({ options }) => options[index]?.points),
+      })),
+      judged: judgedWith(first.question.judged, (_statement, index) =>
+        alone(({ judged }) => judged?.statements[index]?.right),
+      ),
       right,
       guide: lines(({ guide }) => guide),
       explanation: lines(({ explanation }) => explanation),
@@ -130,8 +167,12 @@ export function foundOf(
   const asked = new Map<string, Copies>();
   for (const block of blocks) {
     if (block.kind === "question") {
-      const { text, options } = block.question;
-      const words = JSON.stringify([text, options.map((each) => each.text)]);
+      const { text, options, judged } = block.question;
+      const words = JSON.stringify(
+        [[{ text }], options, judged?.columns, judged?.statements].map(
+          (lines = []) => lines.map((line) => line.text),
+        ),
+      );
       const before = asked.get(words);
       asked.set(words, before === undefined ? [block] : [...before, block]);
     }
@@ -150,6 +191,10 @@ export function foundOf(
           ...read,
           right:
             read.right.length > 0 ? read.right : [rights[words] ?? []].flat(),
+          judged: judgedWith(
+            read.judged,
+            ({ id, right = rights[placeOf(words, id)] }) => right,
+          ),
         };
     const points = isByOption
       ? undefined
@@ -185,6 +230,11 @@ export function foundOf(
   }));
 }
 
+/** The dot that parts a highlight from the words before it. */
+function Dot(): ReactNode {
+  return <span className="staff-question-dot">{" \u00b7 "}</span>;
+}
+
 /** Says each kind of thing in `leftOut`. */
 export function LeftOutNote({
   leftOut,
@@ -194,25 +244,38 @@ export function LeftOutNote({
   const { paste: words } = questionStrings.useStrings();
   return leftOut.map((kind, index) => (
     <span key={kind}>
-      {index === 0 ? null : " \u00b7 "}
+      {index === 0 ? null : <Dot />}
       <Highlight>{words.leftOut[kind]}</Highlight>
     </span>
   ));
 }
 
-/** Each option that reads the same as one before it, and that one. */
-export function twinsOf({
-  options,
-}: PlainQuestion): readonly { readonly id: string; readonly twin: string }[] {
-  return options.flatMap(({ id }, index) => {
-    const twin = options[(twinOf(options, index) ?? 0) - 1];
-    return twin === undefined ? [] : [{ id, twin: twin.id }];
+/**
+ * Each option or statement that reads the same as one before it, and that one,
+ * a statement by what `nameOf` gives for its number.
+ */
+export function twinsOf(
+  { options, judged }: PlainQuestion,
+  nameOf: (number: number) => string,
+): readonly { readonly name: string; readonly twin: string }[] {
+  const lines =
+    judged?.statements.map(({ text }, index) => ({
+      text,
+      name: nameOf(index + 1),
+    })) ?? options.map(({ text, id }) => ({ text, name: id }));
+  return lines.flatMap(({ name }, index) => {
+    const twin = lines[(twinOf(lines, index) ?? 0) - 1];
+    return twin === undefined ? [] : [{ name, twin: twin.name }];
   });
 }
 
 /** Whether the author has something to finish before `found` is saved. */
 export function isUnfinished({ question, isUndescribed }: Found): boolean {
-  return isUndescribed || !isAnswered(question) || twinsOf(question).length > 0;
+  return (
+    isUndescribed ||
+    !isAnswered(question) ||
+    twinsOf(question, String).length > 0
+  );
 }
 
 /**
@@ -260,6 +323,41 @@ function withoutPoints({ options }: PlainQuestion): PlainQuestion["options"] {
   return options.filter(({ points = "" }) => !isPoints(points));
 }
 
+/** What is right of a question, or what its text leaves open of that. */
+function RightNote({
+  block: { unclear },
+  question: { right, judged = { columns: [], statements: [] } },
+}: Pick<Found, "block" | "question">): ReactNode {
+  const { paste: words } = questionStrings.useStrings();
+  const list = new Intl.ListFormat(useLanguage());
+  const rights = judged.statements.map((statement) =>
+    judged.columns.find(({ id }) => id === statement.right),
+  );
+  const open = rights.flatMap((column, index) =>
+    column === undefined ? [String(index + 1)] : [],
+  );
+  if (right.length === 0 && open.length === rights.length) {
+    return (
+      <Highlight>
+        {unclear === undefined ? words.noAnswer : words.unclearAnswer(unclear)}
+      </Highlight>
+    );
+  }
+  if (open.length > 0) {
+    return (
+      <Highlight>
+        {words.unansweredStatements(list.format(open), open.length)}
+      </Highlight>
+    );
+  }
+  return rights.length === 0
+    ? words.areRight(list.format(right), right.length)
+    : words.rightOfStatements(
+        rights.length,
+        rights.map((column) => column?.text).join(", "),
+      );
+}
+
 /**
  * What is to be known of a question, with what its answers must give where
  * they give something else than its section asks for.
@@ -274,14 +372,15 @@ export function FoundNote({
   mustGive,
 }: Found & { readonly mustGive?: string | undefined }): ReactNode {
   const { questionKinds } = useStrings().content;
-  const { paste: words } = questionStrings.useStrings();
-  const { options, right, guide, explanation } = question;
-  const list = new Intl.ListFormat(useLanguage());
+  const { paste: words, statement } = questionStrings.useStrings();
+  const { options, guide, explanation } = question;
   const lacking = points === undefined ? withoutPoints(question) : [];
   const given = options.filter((option) => !lacking.includes(option));
   const wanting = [
     ...lacking.map(({ id }) => words.lacksPoints(id)),
-    ...twinsOf(question).map(({ id, twin }) => words.readsAs(id, twin)),
+    ...twinsOf(question, statement).map(({ name, twin }) =>
+      words.readsAs(name, twin),
+    ),
     ...(isUndescribed ? [words.isUndescribed] : []),
     ...(isRepeated ? [words.isRepeated] : []),
     ...(mustGive === undefined ? [] : [words.scoresOtherwise(mustGive)]),
@@ -294,24 +393,18 @@ export function FoundNote({
         )
       ) : isEssay(question) ? (
         questionKinds.essay
-      ) : right.length === 0 ? (
-        <Highlight>
-          {block.unclear === undefined
-            ? words.noAnswer
-            : words.unclearAnswer(block.unclear)}
-        </Highlight>
       ) : (
-        words.areRight(list.format(right), right.length)
+        <RightNote block={block} question={question} />
       )}
       {guide === undefined ? null : words.withGuide}
       {explanation === undefined ? null : words.withExplanation}
       {wanting.map((each) => (
         <Fragment key={each}>
-          {" \u00b7 "}
+          <Dot />
           <Highlight>{each}</Highlight>
         </Fragment>
       ))}
-      {block.leftOut.length === 0 ? null : " \u00b7 "}
+      {block.leftOut.length === 0 ? null : <Dot />}
       <LeftOutNote leftOut={block.leftOut} />
       {item === undefined ? null : ` \u00b7 ${words.isSaved}`}
     </>
@@ -332,25 +425,21 @@ function PointsField({
 }): ReactNode {
   const { rules } = questionStrings.useStrings();
   return (
-    <div className="staff-question-worth">
-      <TextField
-        label={label}
-        inputMode="decimal"
-        autoComplete="off"
-        value={value}
-        onChange={onChange}
-        {...(isChecked && !isPoints(value)
-          ? { errorMessage: rules.points }
-          : {})}
-      />
-    </div>
+    <TextField
+      label={label}
+      inputMode="decimal"
+      autoComplete="off"
+      value={value}
+      onChange={onChange}
+      {...(isChecked && !isPoints(value) ? { errorMessage: rules.points } : {})}
+    />
   );
 }
 
 /**
  * The fields of `found`: what its pictures show, its points, or those of the
- * options for which the text states none, and its right option where the text
- * names none.
+ * options for which the text states none, and its right option, or the column
+ * of each statement, where the text names none.
  */
 function FoundFields({
   found: { words: known, block, question, points },
@@ -366,8 +455,15 @@ function FoundFields({
   readonly isChecked: boolean;
   readonly onChange: (changed: Partial<Entered>) => void;
 }): ReactNode {
-  const { paste: words, points: pointsLabel } = questionStrings.useStrings();
-  const { options, right } = question;
+  const {
+    paste: words,
+    points: pointsLabel,
+    rules,
+  } = questionStrings.useStrings();
+  const { options, right, judged = { columns: [], statements: [] } } = question;
+  const chooseAt = (place: string) => (chosen: string) => {
+    onChange({ rights: { ...rights, [place]: chosen || undefined } });
+  };
   const enterAt = (place: string) => (typed: string) => {
     onChange({ ownPoints: { ...ownPoints, [place]: typed } });
   };
@@ -404,7 +500,27 @@ function FoundFields({
   return (
     <>
       {descriptions}
-      {isAnswered(block.question) ? null : (
+      {judged.statements.map((statement, index) =>
+        block.question.judged?.statements[index]?.right !== undefined ? null : (
+          <RadioGroup
+            key={statement.id}
+            label={`${String(index + 1)}. ${statement.text}`}
+            language={language}
+            isRow
+            options={judged.columns.map(({ id, text }) => ({
+              value: id,
+              label: text,
+              language,
+            }))}
+            value={statement.right}
+            onChange={chooseAt(placeOf(known, statement.id))}
+            {...(isChecked && statement.right === undefined
+              ? { errorMessage: rules.statement }
+              : {})}
+          />
+        ),
+      )}
+      {options.length === 0 || isAnswered(block.question) ? null : (
         <Select
           label={words.right}
           options={[
@@ -416,14 +532,7 @@ function FoundFields({
             })),
           ]}
           value={right[0] ?? ""}
-          onChange={(chosen) => {
-            onChange({
-              rights: {
-                ...rights,
-                [known]: chosen === "" ? undefined : chosen,
-              },
-            });
-          }}
+          onChange={chooseAt(known)}
           {...(isChecked && right.length === 0
             ? { errorMessage: words.chooseRule }
             : {})}
@@ -463,7 +572,7 @@ export function FoundRow({
   readonly onChange: (changed: Partial<Entered>) => void;
 }): ReactNode {
   const { paste: words, guide, explanation } = questionStrings.useStrings();
-  const { number, question, item } = found;
+  const { number, block, question, item } = found;
   const { root = "", pictures } = entered;
   const isOpen = isFirst || isUnfinished(found);
   // The renderer of an item costs more than its row, and most stay closed.
@@ -485,10 +594,10 @@ export function FoundRow({
       {isShown ? (
         <div className="staff-shown">
           <TextShown
-            markup={askedOf(question, pictures)}
+            markup={askedOf(block.question, pictures)}
             language={language}
             place={place}
-            right={question.right}
+            right={rightIn({ ...block.question, right: question.right })}
           />
           {[
             { name: guide, text: question.guide },
