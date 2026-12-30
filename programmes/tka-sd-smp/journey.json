@@ -1,4 +1,5 @@
 {
+  "day": { "$ref": "../tka/journey.json#/day" },
   "screens": [
     { "$ref": "../tka/journey.json#/screens/0" },
     { "$ref": "../tka/journey.json#/screens/1" },
@@ -93,10 +94,7 @@
         {
           "statement": "No score is shown at the test; the results are announced weeks later, each subject's score from 0 to 100 to two decimals.",
           "cites": [
-            {
-              "document": "SP428",
-              "at": "first paragraph"
-            },
+            { "document": "SP428", "at": "first paragraph" },
             {
               "document": "K56",
               "at": "Bab X B",
@@ -114,10 +112,7 @@
         {
           "statement": "Each score is reported with a category: Baik, Memadai, or Kurang, and Istimewa from 95.00.",
           "cites": [
-            {
-              "document": "K56",
-              "at": "Bab X C angka 3"
-            },
+            { "document": "K56", "at": "Bab X C angka 3" },
             {
               "document": "K56",
               "at": "Bab X C angka 4",

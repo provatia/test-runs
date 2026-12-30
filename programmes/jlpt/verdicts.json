@@ -1,7 +1,15 @@
 {
+  "admission-closes": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: no start after admission closes"]
+  },
   "furigana-shown": {
     "verdict": "met",
     "runs": ["browser: reading over kanji"]
+  },
+  "identity-check-before-start": {
+    "verdict": "met",
+    "runs": ["skd-cpns/browser: refused at the check"]
   },
   "kinds-of-question": {
     "verdict": "met",
@@ -23,6 +31,10 @@
   "part-scores-shown-to-candidate": {
     "verdict": "met",
     "runs": ["browser: all scores read"]
+  },
+  "recording-continues-across-questions": {
+    "verdict": "met",
+    "runs": ["browser: recording plays on", "browser: recording plays once"]
   },
   "results-released-later": {
     "verdict": "met",

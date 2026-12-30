@@ -35,10 +35,7 @@
     "verdict": "met",
     "runs": ["browser: explanation of each question"]
   },
-  "extra-time-per-part": {
-    "verdict": "met",
-    "runs": ["additional-time.json"]
-  },
+  "extra-time-per-part": { "verdict": "met", "runs": ["additional-time.json"] },
   "free-movement-within-a-part": {
     "verdict": "met",
     "runs": ["scores.json", "browser: any question in any order"]
@@ -55,22 +52,13 @@
     "verdict": "met",
     "runs": ["scores.json", "browser: five options and a figure"]
   },
-  "live-score-board": {
-    "verdict": "met",
-    "runs": ["browser: score board"]
-  },
+  "live-score-board": { "verdict": "met", "runs": ["browser: score board"] },
   "neighbours-see-different-items": {
     "verdict": "met",
     "runs": ["order-seed-1.json", "order-seed-2.json"]
   },
-  "overall-from-part-scores": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
-  "part-score": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "overall-from-part-scores": { "verdict": "met", "runs": ["scores.json"] },
+  "part-score": { "verdict": "met", "runs": ["scores.json"] },
   "part-scores-shown-to-candidate": {
     "verdict": "met",
     "runs": ["browser: section scores read"]
@@ -99,10 +87,7 @@
     "verdict": "met",
     "runs": ["browser: rank read by candidate"]
   },
-  "remaining-time-shown": {
-    "verdict": "met",
-    "runs": ["browser: time left"]
-  },
+  "remaining-time-shown": { "verdict": "met", "runs": ["browser: time left"] },
   "report-downloaded-by-candidate": {
     "verdict": "met",
     "runs": ["browser: report downloaded"]
@@ -115,18 +100,9 @@
     "verdict": "met",
     "runs": ["browser: score at end is the result"]
   },
-  "score-by-option-weight": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
-  "score-shown-at-end": {
-    "verdict": "met",
-    "runs": ["browser: score at end"]
-  },
-  "start-code": {
-    "verdict": "met",
-    "runs": ["browser: start code"]
-  },
+  "score-by-option-weight": { "verdict": "met", "runs": ["scores.json"] },
+  "score-shown-at-end": { "verdict": "met", "runs": ["browser: score at end"] },
+  "start-code": { "verdict": "met", "runs": ["browser: start code"] },
   "start-without-invigilator": {
     "verdict": "met",
     "runs": ["browser: start without invigilator"]
@@ -140,8 +116,5 @@
       "threshold-missed-tkp.json"
     ]
   },
-  "time-limit-of-a-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  }
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] }
 }

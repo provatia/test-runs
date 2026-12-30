@@ -1175,7 +1175,8 @@ async fn a_test_from_a_template_sends_the_same_statements_however_many_questions
     let counted = Counted::with_entries(1).await;
     let published = &counted.published;
     let (instance, session) = (&published.instance, &published.session);
-    let package = scored_package(&[&[(15, "A"); 2][..], &[(5, "A"); 6]].concat());
+    let points = [20, 5, 5, 4, 4, 4, 4, 4].map(|points| (points, "A"));
+    let package = scored_package(&points);
     let items = imported_items(instance, session, &package).await;
     let mut sent = Vec::new();
     for (alone, in_sets) in [(&items[..1], &items[1..2]), (&items[2..5], &items[5..])] {

@@ -1,0 +1,79 @@
+{
+  "title": "A candidate of Paket 3 meets Menulis after Membaca, and Berbicara after it; the marks of the four traits of each task make 30 and 22 of 40 points, 650 and 530, and the score is the mean of all five sections, 356",
+  "scenarios": ["programmes/coverage#Form without a chosen part"],
+  "session": {
+    "at": "2026-12-14T08:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": { "list": { "identifier": ["menulis", "berbicara"] } }
+      }
+    }
+  },
+  "steps": [
+    { "at": "2026-12-14T08:06:05+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2026-12-14T08:06:10+07:00", "input": { "type": "endTestPart" } },
+    { "at": "2026-12-14T08:06:15+07:00", "input": { "type": "endTestPart" } },
+    {
+      "at": "2026-12-14T08:06:20+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": {
+          "position": { "testPart": "menulis", "item": "MENULIS_1-01" }
+        }
+      }
+    },
+    { "at": "2026-12-14T08:06:25+07:00", "input": { "type": "begin" } },
+    {
+      "at": "2026-12-14T08:06:30+07:00",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "string": "Teks pertama." } } }
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:35+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": {
+        "test": {
+          "position": { "testPart": "berbicara", "item": "BERBICARA_1-01" }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:06:40+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "state": "closed" } }
+    },
+    {
+      "at": "2026-12-14T08:07:55+07:00",
+      "marks": {
+        "MENULIS_1-01": { "ISI": 4, "ALUR": 4, "KOSAKATA": 3, "KAIDAH": 4 },
+        "MENULIS_2-01": { "ISI": 5, "ALUR": 3, "KOSAKATA": 4, "KAIDAH": 3 },
+        "BERBICARA_1-01": { "ISI": 3, "ALUR": 3, "KOSAKATA": 2, "KAIDAH": 3 },
+        "BERBICARA_2-01": { "ISI": 2, "ALUR": 3, "KOSAKATA": 3 }
+      }
+    },
+    {
+      "at": "2026-12-14T08:08:00+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "BERBICARA_2-01",
+        "outcome": "KAIDAH",
+        "value": { "base": { "float": 3 } }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "MENULIS": { "base": { "float": 30 } },
+            "BERBICARA": { "base": { "float": 22 } },
+            "MENULIS_SCALED": { "base": { "float": 650 } },
+            "BERBICARA_SCALED": { "base": { "float": 530 } },
+            "SCORE": { "base": { "float": 356 } },
+            "SCORE_LEVEL": { "base": { "string": "VI Marginal" } }
+          }
+        }
+      }
+    }
+  ]
+}

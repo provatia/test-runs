@@ -3,20 +3,19 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="upper-secondary-advanced-mathematics" title="Upper secondary school: advanced mathematics">
   <qti-outcome-declaration identifier="MATL_COHORT" view="candidate" interpretation="Matematika lanjutan, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" external-scored="externalMachine"/>
-  <qti-outcome-declaration identifier="MATL_COHORT_LEVEL" view="candidate" interpretation="Kategori Matematika lanjutan, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
-    <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="725" target-value="Baik, predikat Istimewa"/>
-      <qti-interpolation-table-entry source-value="600.01" target-value="Baik"/>
-      <qti-interpolation-table-entry source-value="400.01" target-value="Memadai"/>
-      <qti-interpolation-table-entry source-value="200" target-value="Kurang"/>
-    </qti-interpolation-table>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="30"/>
-  <qti-outcome-declaration identifier="MATL" cardinality="single" base-type="float" normal-maximum="30"/>
+  <qti-outcome-declaration identifier="MATL" view="candidate" interpretation="Matematika lanjutan, poin (points)" cardinality="single" base-type="float" normal-maximum="25"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="25"/>
   <qti-test-part identifier="matematika-lanjutan" title="Matematika lanjutan" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="3600"/>
-    <qti-assessment-section identifier="MATL" title="Matematika lanjutan" visible="true"/>
+    <qti-assessment-section identifier="MATL" title="Matematika lanjutan" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Penyelenggara tes aslinya tidak mengumumkan dengan pasti boleh tidaknya kembali ke soal sebelumnya. Di sini dipakai perkiraan.</p>
+          <p xml:lang="en">The owner of the real test does not state precisely whether you can go back to a question. This test uses estimates.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="MATL">
@@ -29,8 +28,5 @@
         <qti-test-variables variable-identifier="SCORE" section-identifier="MATL"/>
       </qti-sum>
     </qti-set-outcome-value>
-    <qti-lookup-outcome-value identifier="MATL_COHORT_LEVEL">
-      <qti-variable identifier="MATL_COHORT"/>
-    </qti-lookup-outcome-value>
   </qti-outcome-processing>
 </qti-assessment-test>
