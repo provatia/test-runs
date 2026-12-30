@@ -320,6 +320,7 @@ export const ENGLISH = {
     chooseOutcome: "Choose one",
     rank: "Rank",
     notRanked: "No entry is ranked.",
+    needsTest: "Choose the test first.",
     noRank:
       "No entry is ranked. Add a score to rank the entries by it, highest first.",
     rankInOrder:
@@ -655,9 +656,13 @@ export const ENGLISH = {
     staff: "Invigilators",
     watchEverywhere: (names: string) =>
       `${names}: assigned to the whole examination.`,
-    /** `said` is the former name of the room, its former hours, or both. */
+    /**
+     * `said` is the former name of the room, its former hours, or both, or
+     * `formerTimes` of an examination.
+     */
     printedBefore: (said: string) =>
       `The slips printed before still say ${said}.`,
+    formerTimes: "the former times",
     printedNoRoom: "The slips printed before name no room.",
     printAgain: (count: number) =>
       `Print ${count === 1 ? "the slip" : `${shown(count)} slips`} again`,
@@ -1147,6 +1152,8 @@ export const ENGLISH = {
     endTitle: (name: string) => `End the examination of ${name}?`,
     endConsequences:
       "Ending is the measure for misconduct: their answers so far are kept, they get no score report and no rank, and their code gives no other attempt.",
+    endReason:
+      "Write what they did. Staff read it in the report, and the candidate only if they ask for their data.",
     moreTime: "More time",
     moreTimeFor: (name: string) => `More time for ${name}`,
     giveMinutes: (minutes: string) => `Give ${minutes}`,
@@ -1243,6 +1250,7 @@ export const ENGLISH = {
     scoreOf: (score: string, maximum: string) => `${score} of ${maximum}`,
     isReleased: "released",
     isCutShort: "cut short by a failure",
+    hasIncident: "something was written down",
     isTerminated: "ended for misconduct",
     isNotRescored: "keeps an old score",
     cutShort: (sections: string) =>
@@ -1254,16 +1262,23 @@ export const ENGLISH = {
     release: (count: number) => `Release ${counted(count, "result")}`,
     releaseTitle: (count: number, title: string) =>
       `Release ${counted(count, "result")} of ${title}?`,
-    releaseConsequences: (others: number) =>
-      others === 0
-        ? "The candidates see them at once. They cannot be taken back."
-        : `The candidates see them at once. They cannot be taken back. ${shown(others)} will not be released.`,
+    releaseConsequences: (others: number, withIncidents: number) =>
+      [
+        "The candidates see them at once. They cannot be taken back.",
+        ...(others === 0 ? [] : [`${shown(others)} will not be released.`]),
+        ...(withIncidents === 0
+          ? []
+          : [
+              `Something was written down about ${counted(withIncidents, "candidate")}. Read it first.`,
+            ]),
+      ].join(" "),
     notFinal:
       "One of those chosen is not final any more, so none was released. Look at the list again.",
     releasedNow: (count: number) => `${counted(count, "result")} released.`,
     releaseSome: "Release only some",
     releaseAll: "Release all of them",
-    chooseWhom: "Choose whose results to release.",
+    chooseWhom: "Untick whose results you hold back.",
+    chooseNobody: "Untick everyone",
     choose: (name: string) => `Choose ${name}`,
     export: "Download the results",
     /** The headings of the file, beside those of a list of candidates. */

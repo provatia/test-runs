@@ -301,6 +301,7 @@ export const INDONESIAN: typeof ENGLISH = {
     chooseOutcome: "Pilih satu",
     rank: "Peringkat",
     notRanked: "Tidak ada peringkat.",
+    needsTest: "Pilih tesnya dahulu.",
     noRank:
       "Tidak ada peringkat. Tambahkan skor untuk memeringkat peserta menurutnya, yang tertinggi dahulu.",
     rankInOrder:
@@ -615,6 +616,7 @@ export const INDONESIAN: typeof ENGLISH = {
     staff: "Pengawas",
     watchEverywhere: (names) => `${names}: ditugaskan ke seluruh ujian.`,
     printedBefore: (said) => `Kartu yang sudah dicetak masih menulis ${said}.`,
+    formerTimes: "waktu yang lama",
     printedNoRoom: "Kartu yang sudah dicetak belum menulis ruangnya.",
     printAgain: (count) => `Cetak lagi ${shown(count)} kartu`,
     isGone: "Ujian ini tidak punya ruang dengan nama ini.",
@@ -1064,6 +1066,8 @@ export const INDONESIAN: typeof ENGLISH = {
     endTitle: (name) => `Akhiri ujian ${name}?`,
     endConsequences:
       "Penghentian adalah sanksi pelanggaran: jawabannya sejauh ini tersimpan, tanpa laporan skor dan tanpa peringkat, dan kodenya tidak memberi kesempatan lagi.",
+    endReason:
+      "Tulis apa yang dilakukannya. Staf membacanya di berita acara, dan peserta hanya bila meminta datanya.",
     moreTime: "Tambah waktu",
     moreTimeFor: (name) => `Tambahan waktu untuk ${name}`,
     giveMinutes: (minutes) => `Beri ${minutes}`,
@@ -1159,6 +1163,7 @@ export const INDONESIAN: typeof ENGLISH = {
     scoreOf: (score, maximum) => `${score} dari ${maximum}`,
     isReleased: "sudah dirilis",
     isCutShort: "terpotong gangguan",
+    hasIncident: "ada yang dicatat",
     isTerminated: "dihentikan karena pelanggaran",
     isNotRescored: "masih dengan skor lama",
     cutShort: (sections) =>
@@ -1169,16 +1174,23 @@ export const INDONESIAN: typeof ENGLISH = {
       `Laporan skor ${number}, terbit ${issued}, ditarik ${withdrawn}`,
     release: (count) => `Rilis ${shown(count)} hasil`,
     releaseTitle: (count, title) => `Rilis ${shown(count)} hasil ${title}?`,
-    releaseConsequences: (others) =>
-      others === 0
-        ? "Peserta langsung melihatnya. Ini tidak bisa ditarik kembali."
-        : `Peserta langsung melihatnya. Ini tidak bisa ditarik kembali. ${shown(others)} tidak ikut dirilis.`,
+    releaseConsequences: (others, withIncidents) =>
+      [
+        "Peserta langsung melihatnya. Ini tidak bisa ditarik kembali.",
+        ...(others === 0 ? [] : [`${shown(others)} tidak ikut dirilis.`]),
+        ...(withIncidents === 0
+          ? []
+          : [
+              `Ada yang dicatat tentang ${shown(withIncidents)} peserta. Baca dulu.`,
+            ]),
+      ].join(" "),
     notFinal:
       "Salah satu yang dipilih belum final lagi, jadi tidak ada yang dirilis. Lihat lagi daftarnya.",
     releasedNow: (count) => `${shown(count)} hasil dirilis.`,
     releaseSome: "Rilis sebagian saja",
     releaseAll: "Rilis semuanya",
-    chooseWhom: "Pilih hasil siapa yang dirilis.",
+    chooseWhom: "Hapus centang pada hasil yang Anda tahan.",
+    chooseNobody: "Hapus semua centang",
     choose: (name) => `Pilih ${name}`,
     export: "Unduh hasil",
     exportHeadings: {

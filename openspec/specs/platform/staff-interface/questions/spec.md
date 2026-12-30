@@ -579,7 +579,11 @@ The page of a question that can be changed SHALL offer to make another like it, 
 - **THEN** the new question is stored in the same root and shows the picture
 
 ### Requirement: What a version asks and scores
-The page of a version of a content object SHALL name its kinds of question in plain words, and never by a name of a QTI element alone, and its outcomes with their ranges and who scores them. It SHALL say, without being asked, which entries of the table of an outcome no score reaches, and why.
+The page of a version of a content object SHALL name its kinds of question in plain words, and never by a name of a QTI element alone, and its outcomes with their ranges and who scores them. It SHALL say, without being asked, which entries of the table of an outcome no score reaches, and why, and of a question or a passage whose sound tests listening, that nothing stands for the sound.
+
+#### Scenario: Question that tests listening opened
+- **WHEN** a staff member opens a question whose author stated that its sound tests listening
+- **THEN** the page says that a candidate who cannot hear the sound gets nothing in its place
 
 #### Scenario: Kinds of question of a test
 - **WHEN** an author opens a test that holds choice questions and an essay

@@ -214,7 +214,7 @@ The page of a test SHALL say what holds of the whole of it: the time limit, how 
 - **THEN** the page says 21 questions, 60 minutes, and that candidates move freely, and lists the questions under the heading "Questions", without a table of sections
 
 ### Requirement: Sections on the page of a test
-The page of a test of several sections SHALL list each once, with the questions a candidate is given of those it holds and its time limit in minutes and seconds, so that a staff member compares an imported test with the format of a testing programme before an examination offers it. It SHALL list a test part above its sections where its title is not that of the first or it limits the time of several, and SHALL leave out sections that bear the title of the one that holds them and state no time.
+The page of a test of several sections SHALL list each once, with the questions a candidate is given of those it holds and its time limit in minutes and seconds, so that a staff member compares an imported test with the format of a testing programme before an examination offers it. It SHALL list a test part above its sections where its title says more than theirs or it limits the time of several, and SHALL leave out sections that bear the title of the one that holds them and state no time.
 
 #### Scenario: Three sections of one test part
 - **WHEN** an author opens a test whose only test part gives 100 minutes for the sections TWK of 30 questions, TIU of 35, and TKP of 45
