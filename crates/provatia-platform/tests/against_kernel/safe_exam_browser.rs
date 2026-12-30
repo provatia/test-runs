@@ -16,12 +16,14 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::support::{
-    Published, Unserved, access_codes, examination_package, examination_with_entries, from_now,
-    open_window, pass, publish, run_queue, signed_in, timed_package,
+    Published, Unserved, access_codes, download_configuration, examination_package,
+    examination_with_entries, from_now, list_keys, open_window, pass, publish, run_queue,
+    signed_in, timed_package,
 };
 use provatia_platform::access::Role;
 
 use crate::blind_marking::spoken_package;
+use crate::context::invalid_fields;
 use crate::instance::{Answer, Instance, SendChecked};
 
 /// A Browser Exam Key of the tests: the SHA-256 of `browser`.
@@ -334,24 +336,28 @@ async fn quit_password(instance: &Instance, session: &str, examination: &str) ->
 /// platform/safe-exam-browser#Request from Safe Exam Browser
 /// platform/safe-exam-browser#Browser of another version
 /// platform/safe-exam-browser#Code entered in an ordinary browser
+/// platform/safe-exam-browser#Browser open for another examination
 /// platform/safe-exam-browser#Neighbour's code typed in an ordinary browser
 #[tokio::test]
 async fn an_access_code_is_accepted_from_the_browser_and_refused_from_any_other() {
     let (published, config_key) = published(2, &json!({})).await;
     let entry = published.entry();
-    for keys in [None, Some((config_key.as_str(), NEW_KEY))] {
+    // The Config Key of another examination, and the key of another version.
+    for (keys, is_given) in [
+        (None, true),
+        (Some((NEW_KEY, BROWSER_EXAM_KEY)), true),
+        (Some((config_key.as_str(), NEW_KEY)), false),
+    ] {
         let refused = answered(
             &published.enter_from(entry, keys).await,
             StatusCode::FORBIDDEN,
         );
         assert_eq!(refused["code"], "safe_exam_browser_required");
-        assert!(
-            refused["configuration"]
-                .as_str()
-                .is_some_and(|address| address
-                    .starts_with("https://platform.example/v1/safe-exam-browser-configurations/")),
-            "{refused}"
-        );
+        let address = refused["configuration"].as_str();
+        assert_eq!(address.is_some(), is_given, "{refused}");
+        assert!(address.is_none_or(|address| {
+            address.starts_with("https://platform.example/v1/safe-exam-browser-configurations/")
+        }));
     }
     assert_eq!(observed(&published, entry).await["state"], "absent");
     let (_, session_token, attempt) = taking(&published, entry, &config_key).await;
@@ -420,9 +426,7 @@ async fn a_draft_listing_no_key_is_downloaded_keyed_and_published_with_the_confi
         &members,
     )
     .await;
-    let path = format!("/v1/examinations/{examination}/safe-exam-browser-configuration");
-    let downloaded = instance.get(&path, &session).await;
-    assert_eq!(downloaded.status(), StatusCode::OK, "{}", downloaded.text());
+    let downloaded = download_configuration(&instance, &session, &examination).await;
     // Drawn for the download, which nobody read it before.
     let password = quit_password(&instance, &session, &examination).await;
     let xml = settings(&downloaded);
@@ -438,22 +442,13 @@ async fn a_draft_listing_no_key_is_downloaded_keyed_and_published_with_the_confi
     }
     assert!(!xml.contains(&password), "{xml}");
     let refused = publish(&instance, &session, &examination).await;
-    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(
-        refused.json::<Value>()["errors"][0]["field"],
-        "/browser_exam_keys"
-    );
-    let keyed = instance
-        .patch(
-            &format!("/v1/examinations/{examination}"),
-            &session,
-            &json!({ "browser_exam_keys": [BROWSER_EXAM_KEY] }),
-        )
-        .await;
+    assert_eq!(invalid_fields(&refused), ["/browser_exam_keys"]);
+    let keys = json!([BROWSER_EXAM_KEY]);
+    let keyed = list_keys(&instance, &session, &examination, &keys).await;
     assert_eq!(keyed.status(), StatusCode::OK, "{}", keyed.text());
     let published = publish(&instance, &session, &examination).await;
     assert_eq!(published.status(), StatusCode::OK, "{}", published.text());
-    let served = instance.get(&path, &session).await;
+    let served = download_configuration(&instance, &session, &examination).await;
     assert_eq!(
         served.body(),
         downloaded.body(),
@@ -484,6 +479,70 @@ async fn a_draft_listing_no_key_is_downloaded_keyed_and_published_with_the_confi
         answered(&entered, StatusCode::CREATED)["candidate_entry"]["state"],
         "waiting"
     );
+}
+
+/// A draft that lists two Browser Exam Keys computed from its configuration.
+async fn draft_with_keys(instance: &Instance, session: &str) -> String {
+    let mut members = open_window();
+    members["safe_exam_browser"] = json!(true);
+    members["browser_exam_keys"] = json!([BROWSER_EXAM_KEY, OTHER_KEY]);
+    let content = (&timed_package(1..=2, 3_000)[..], 1);
+    examination_with_entries(instance, session, content, &members).await
+}
+
+/// Gives `examination` the device check `check`.
+async fn check_devices(instance: &Instance, session: &str, examination: &str, check: &str) {
+    instance
+        .patch(
+            &format!("/v1/examinations/{examination}"),
+            session,
+            &json!({ "device_check": check }),
+        )
+        .await
+        .json_with(StatusCode::OK);
+}
+
+/// platform/safe-exam-browser#Device check turned on after the key
+/// platform/safe-exam-browser#Device check turned on before the key was listed
+#[tokio::test]
+async fn an_examination_is_published_with_the_configuration_its_keys_were_computed_from_alone() {
+    let (instance, session, _) = signed_in(&[Role::Author, Role::Invigilator]).await;
+    let examination = draft_with_keys(&instance, &session).await;
+
+    check_devices(&instance, &session, &examination, "sound_and_microphone").await;
+    let refused = publish(&instance, &session, &examination).await;
+    assert_eq!(invalid_fields(&refused), ["/browser_exam_keys"]);
+    list_keys(&instance, &session, &examination, &json!([NEW_KEY]))
+        .await
+        .json_with(StatusCode::OK);
+    let refused = publish(&instance, &session, &examination).await;
+    assert_eq!(invalid_fields(&refused), ["/browser_exam_keys"]);
+
+    check_devices(&instance, &session, &examination, "none").await;
+    let published = publish(&instance, &session, &examination).await;
+    assert_eq!(published.status(), StatusCode::OK, "{}", published.text());
+}
+
+/// platform/safe-exam-browser#Old key beside a new one
+#[tokio::test]
+async fn a_key_of_an_earlier_configuration_is_not_listed_again_once_another_is_downloaded() {
+    let (instance, session, _) = signed_in(&[Role::Author, Role::Invigilator]).await;
+    let examination = draft_with_keys(&instance, &session).await;
+    check_devices(&instance, &session, &examination, "sound_and_microphone").await;
+    download_configuration(&instance, &session, &examination).await;
+    let path = format!("/v1/examinations/{examination}");
+    let before = instance.read(&path, &session).await;
+
+    let both = json!([NEW_KEY, OTHER_KEY]);
+    let refused = list_keys(&instance, &session, &examination, &both).await;
+
+    assert_eq!(invalid_fields(&refused), ["/browser_exam_keys/1"]);
+    assert_eq!(instance.read(&path, &session).await, before);
+    list_keys(&instance, &session, &examination, &json!([NEW_KEY]))
+        .await
+        .json_with(StatusCode::OK);
+    let published = publish(&instance, &session, &examination).await;
+    assert_eq!(published.status(), StatusCode::OK, "{}", published.text());
 }
 
 /// platform/safe-exam-browser#Configuration asked for the day before
@@ -591,6 +650,16 @@ async fn a_key_added_during_the_window_is_accepted_by_both_services_and_the_last
 async fn keys_the_delivery_took_whose_commit_was_lost_are_listed_with_who_gave_them() {
     let (published, _) = published(1, &json!({})).await;
     let database = &published.instance.database;
+    let recorded = async || -> i64 {
+        sqlx::query_scalar(
+            "SELECT count(*) FROM audit_records
+             WHERE action = 'examination.update' AND actor = 'staff_member'",
+        )
+        .fetch_one(&database.pool)
+        .await
+        .expect("the audit records")
+    };
+    let before = recorded().await;
     database.fail_commits_writing("examinations").await;
     let failed = published
         .change(&json!({ "browser_exam_keys": [NEW_KEY] }))
@@ -609,14 +678,7 @@ async fn keys_the_delivery_took_whose_commit_was_lost_are_listed_with_who_gave_t
         published.read().await["browser_exam_keys"],
         json!([NEW_KEY])
     );
-    let recorded: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM audit_records
-         WHERE action = 'examination.update' AND actor = 'staff_member'",
-    )
-    .fetch_one(&database.pool)
-    .await
-    .expect("the audit records");
-    assert_eq!(recorded, 1);
+    assert_eq!(recorded().await, before + 1);
 }
 
 /// platform/safe-exam-browser#Attempt continued in an ordinary browser
