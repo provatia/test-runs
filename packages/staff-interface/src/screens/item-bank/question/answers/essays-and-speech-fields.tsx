@@ -1,7 +1,7 @@
 /** What an essay and a spoken answer ask, and how markers mark them. */
 import type { ReactNode } from "react";
 
-import { TextField } from "../../../../components/index.ts";
+import { Checkbox, TextField } from "../../../../components/index.ts";
 import { questionStrings } from "../../../../locales/part-strings.ts";
 import { TextEditor } from "../text/text-editor.tsx";
 import type { AnswersProps } from "./props.ts";
@@ -53,7 +53,7 @@ export function Essay(props: AnswersProps): ReactNode {
   );
 }
 
-/** The seconds of a spoken answer, and its guide. */
+/** The seconds of a spoken answer, what it lets a candidate do, and its guide. */
 export function Spoken(props: AnswersProps): ReactNode {
   const { draft, place, faults, onChange } = props;
   const words = questionStrings.useStrings();
@@ -81,6 +81,16 @@ export function Spoken(props: AnswersProps): ReactNode {
           />
         </div>
       </div>
+      <Checkbox
+        label={words.beginEarly}
+        isSelected={draft.beginEarly}
+        onChange={(beginEarly) => onChange({ beginEarly })}
+      />
+      <Checkbox
+        label={words.playback}
+        isSelected={draft.playback}
+        onChange={(playback) => onChange({ playback })}
+      />
       <Guide {...props} />
     </>
   );

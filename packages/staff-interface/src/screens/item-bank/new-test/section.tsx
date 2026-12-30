@@ -30,7 +30,6 @@ import {
   withMoved,
 } from "../../../components/index.ts";
 import { useDraft } from "../../../forms/drafts.tsx";
-import { measuredAs } from "../../../in-place.ts";
 import { useKindNames } from "../../../lists/kind-names.ts";
 import {
   itemBankStrings,
@@ -40,6 +39,7 @@ import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
 import { useStableCallback } from "../../../stable-callback.ts";
+import { Sum } from "../../../sum.tsx";
 import { useToast } from "../../../toast.tsx";
 import { areAlike, useMustGive } from "../answer-points.ts";
 import { ItemPicker, type Taking } from "../picking/item-picker.tsx";
@@ -63,8 +63,6 @@ import {
   sectionsOf,
 } from "./filled.ts";
 import { useRenewal } from "./renewal.ts";
-
-const sumRef = measuredAs("--staff-sum");
 
 /** Why nothing is shown of a section that the template does not have. */
 const NO_SECTION: Refusal = {
@@ -343,7 +341,7 @@ function SectionOfTemplate({
   const last = chosen.at(-1);
   return (
     <>
-      <div ref={sumRef} className="staff-sum">
+      <Sum>
         <div ref={sum} role="status" tabIndex={-1}>
           <span>
             {ofTemplate.points(pointsIn(section, chosen), section.points)}
@@ -360,7 +358,7 @@ function SectionOfTemplate({
         >
           {words.done}
         </ActionLink>
-      </div>
+      </Sum>
       {last === undefined ? (
         <p>{words.none}</p>
       ) : (
