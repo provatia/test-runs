@@ -104,6 +104,7 @@ function ToEnter({
   };
   /** Enters `entered`, and shows the links it gave after those shown. */
   const enter = async (entered: readonly ListRow[], query = "") => {
+    const focusAfter = headingAfter();
     const named = entered.map(({ number, cells }) => ({
       number,
       cells: { ...cells, roles: rolesOf(cells["roles"] ?? "").join(";") },
@@ -121,13 +122,9 @@ function ToEnter({
         await save([...linked, ...given]);
       }
       setInvited([...linked, ...answered]);
+      focusAfter();
     }
     return answer;
-  };
-  const giveNewLinks = async () => {
-    const focusAfter = headingAfter();
-    await enter(waiting, "?new_links=true");
-    focusAfter();
   };
   return (
     <Page
@@ -179,7 +176,7 @@ function ToEnter({
             {waiting.length === 0 ? null : (
               <>
                 <p>{words.waiting(peopleIn(waiting))}</p>
-                <Button onPress={giveNewLinks}>
+                <Button onPress={() => enter(waiting, "?new_links=true")}>
                   {words.newLinks(peopleIn(waiting))}
                 </Button>
               </>

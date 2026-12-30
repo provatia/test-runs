@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 
 import type { Operation } from "../../../api/operation.ts";
 import { ConfirmedButton } from "../../../forms/confirmed-button.tsx";
+import { headingAfter } from "../../../heading.ts";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { useToast } from "../../../toast.tsx";
 import { partsOf } from "../named.ts";
@@ -19,6 +20,7 @@ export function Release({
   title,
   entries,
   others,
+  withIncidents,
   releasing,
   onAnswered,
 }: {
@@ -28,6 +30,8 @@ export function Release({
   readonly entries: readonly string[];
   /** How many others have results that are not released. */
   readonly others: number;
+  /** Of how many of `entries` an incident is recorded. */
+  readonly withIncidents: number;
   readonly releasing: Operation;
   /** Is told whether any was released. */
   readonly onAnswered: (isReleased: boolean) => void;
@@ -36,6 +40,7 @@ export function Release({
   const say = useToast();
   const count = entries.length;
   const release = async () => {
+    const focusAfter = headingAfter();
     let released = 0;
     for (const part of partsOf(entries)) {
       const answer = await releasing.send<Released>(
@@ -50,6 +55,9 @@ export function Release({
       say(words.releasedNow(released));
     }
     onAnswered(released > 0);
+    if (released > 0) {
+      focusAfter();
+    }
   };
   return count === 0 ? null : (
     <ConfirmedButton
@@ -57,7 +65,7 @@ export function Release({
       variant="primary"
       confirmation={{
         title: words.releaseTitle(count, title),
-        consequences: words.releaseConsequences(others),
+        consequences: words.releaseConsequences(others, withIncidents),
       }}
       onConfirm={release}
     />

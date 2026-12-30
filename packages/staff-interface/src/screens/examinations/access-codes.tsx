@@ -210,7 +210,7 @@ export function AccessCodeScreen({
         code.entry_url,
       ]),
     );
-    saveFile(workbook, `${words.accessCodesFile}.xlsx`);
+    saveFile(workbook, `${words.accessCodesFile} ${parent.title}.xlsx`);
   };
   return (
     <>

@@ -203,7 +203,13 @@ function RankFields({
   return (
     <fieldset ref={group} className="staff-group">
       <legend>{words.rank}</legend>
-      <p>{chosen.length === 0 ? words.noRank : words.rankInOrder}</p>
+      <p>
+        {chosen.length > 0
+          ? words.rankInOrder
+          : settings.test === ""
+            ? words.needsTest
+            : words.noRank}
+      </p>
       {list.errorMessage === undefined ? null : (
         <p
           className="provatia-field-error"

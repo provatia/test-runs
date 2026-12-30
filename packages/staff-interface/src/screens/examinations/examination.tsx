@@ -25,6 +25,7 @@ import { type Closing, StillTaking, useClose } from "./closing.tsx";
 import { nameOf } from "./invigilation/observation.ts";
 import { Publication } from "./publication.tsx";
 import { changesWhole, isUnassigned, type Reach } from "./reach.ts";
+import { PrintedBefore } from "./rooms/printed-before.tsx";
 import { filled, hoursOf, isDivisible, reportOf } from "./rooms/rooms.ts";
 import { WithoutRoom } from "./rooms/without-room.tsx";
 import { SharedNotice } from "./shared-items.tsx";
@@ -423,6 +424,7 @@ export function ExaminationScreen({
     >
       <RefusalNotice refusal={refusal} />
       <RefusalNotice refusal={changing.refusal} />
+      <PrintedBefore to={`${path}/access-codes`} count={entries} />
       {state === "draft" ? (
         <>
           <SharedNotice examination={value} />
