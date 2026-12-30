@@ -13,7 +13,7 @@ flowchart LR
   closed --> released["Released<br/>candidates see<br/>their results"]
 ```
 
-A name in bold is a button, a field, or a heading as the screen shows it. "…" stands for what the screen fills in, such as a number or a name. Every time is in your browser's time zone, which the foot of each screen names: "Times are those of …".
+A name in bold is a button, a field, or a heading as the screen shows it. "…" stands for what the screen fills in, such as a number or a name. Every time is in your browser's time zone, which the foot of each screen names: "Times are in …".
 
 ## Roles
 
@@ -461,7 +461,7 @@ What you entered stays while the page is open, and comes back if you return. Unt
 5. Press a candidate for their own page in the examination, and **Save** there what you change:
    - their **Room**;
    - the **Parts they chose**, where the test lets each candidate choose. They can be changed until the candidate starts;
-   - a score from elsewhere that the test weighs, such as "Nilai SKD". Administrators enter it, before the test or after it, and the results are computed again. The list shows it at the end of the row, or **None yet**. Once the results are released, the page asks **Why it changes**;
+   - a score from elsewhere that the test weighs, such as "Nilai SKD". Administrators enter it, before the test or after it, and the results are computed again. For a candidate who has none, such as one without an interview, tick **No …**, with the name of the score, under **Has no such score**: their result then waits for none. The list shows it at the end of the row, or **None yet**. Once the results are released, the page asks **Why it changes**;
    - **Time of their own**, in minutes added to the test, or to a part or section that has a time limit of its own. They stand in place of what the candidate's access needs add. Once the attempt has started, press **More time** instead, under [Help one candidate](#help-one-candidate).
 
 While someone has no score that the test needs, the list says how many, and **Show only them** shows them. **Download the list** gives a workbook of the candidates shown. Enter or correct the scores there, then **Enter the list** again: the page shows what changes, from what to what, before the button below it changes them. An empty cell changes nothing.
@@ -658,7 +658,7 @@ Once it is closed, **Report** on its page shows who did not take it, the **Atten
 
 1. Read the report. **Print** prints it.
 2. Press **Sign the report**. Your name and the time are added. If the report changed after you opened it, the page shows it as it is now and signs nothing: read it again, and press once more.
-3. A signature reads "Holds what was signed." until something changes the report, and then "The report has changed since." Sign again then.
+3. A signature reads "Unchanged since." until something changes the report, and then "The report has changed since." Sign again then.
 
 ### Enter candidates in another examination
 

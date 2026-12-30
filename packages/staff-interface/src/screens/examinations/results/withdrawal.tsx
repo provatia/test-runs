@@ -57,7 +57,7 @@ export function WithdrawnNotice({
       ) : (
         <>
           <p>
-            {words.since(shownMoment(made.occurred_at, language, false))}{" "}
+            {words.since(shownMoment(made.occurred_at, language))}{" "}
             <ActorName actor={made.actor} names={names} />
           </p>
           {made.reason === undefined ? null : (

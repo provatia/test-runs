@@ -873,18 +873,19 @@ test.for([
     expect(choice()).toBeNull();
     press(button);
     await drawn();
-    expect(host.querySelectorAll(".staff-entry")).toHaveLength(taken);
+    const ranked = () =>
+      [...host.querySelectorAll("ol .provatia-ordered-list-content p")].map(
+        ({ textContent }) => textContent,
+      );
+    expect(ranked()).toHaveLength(taken);
 
     press(buttonOf(host, WORDS.removeRankOutcome("S1")));
-    const removals = () =>
-      [...host.querySelectorAll(".staff-entry button")]
-        .map(({ textContent }) => textContent)
-        .filter((text) => text.startsWith(WORDS.removeRankOutcome("")));
     await expect
-      .poll(removals)
+      .poll(ranked)
       .toEqual(
-        Array.from({ length: taken - 1 }, (_, index) =>
-          WORDS.removeRankOutcome(`S${String(index + 2)}`),
+        Array.from(
+          { length: taken - 1 },
+          (_, index) => `S${String(index + 2)}`,
         ),
       );
   },

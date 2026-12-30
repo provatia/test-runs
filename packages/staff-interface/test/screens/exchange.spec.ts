@@ -109,7 +109,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       });
       await page.goto(`/item-bank/${id}`);
       await expect(main).toContainText(used.reached);
-      await follow(used.changeTest);
+      await follow(used.of(used.changeTest, title));
       await expect(heading).toHaveText(words.offer);
       await press(words.exchangeTitle(same));
       await expect(dialog).toContainText(words.hasLater(2, 1));

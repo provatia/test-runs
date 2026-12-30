@@ -23,7 +23,7 @@ When what a screen shows has not come after a second, the staff interface SHALL 
 
 #### Scenario: Connection lost while a screen follows
 - **WHEN** the connection is lost while the invigilation screen, or the list of examinations, is shown
-- **THEN** the screen says it once, however many lists it reads, and keeps what it read last
+- **THEN** the screen says it once, however many lists it reads, and keeps what it read last, and the invigilation screen is headed as not up to date where it said that all is well
 
 ### Requirement: Form that is answered late
 While what a form sent has not been answered after a second, the staff interface SHALL say beneath the form that it is still working, and to a screen reader as well.

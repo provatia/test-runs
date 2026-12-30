@@ -8,10 +8,24 @@ import type { PaperPoints } from "@provatia/platform-client";
 
 import { enteredNumber } from "../../../language/entered-number.ts";
 import type { Contents } from "../listed.ts";
-import type { DraftSection } from "./draft.ts";
+import type { DraftItem, DraftSection } from "./draft.ts";
 
 function sumOf(points: readonly number[]): number {
   return points.reduce((sum, each) => sum + each, 0);
+}
+
+/**
+ * The points of an item in the version that the draft takes, where the item
+ * bank says them: it does of the latest version alone.
+ */
+export function pointsOf(
+  { item, version }: DraftItem,
+  contents: Contents,
+): number | undefined {
+  const content = contents.get(item);
+  return version === undefined || version === content?.version
+    ? content?.points
+    : undefined;
 }
 
 /**
@@ -30,11 +44,10 @@ export function paperPointsOf(
   let most = 0;
   for (const [index, section] of sections.entries()) {
     const { items, questionSet, select } = section;
-    const held =
+    const points =
       questionSet === undefined
-        ? items.map(({ item }) => item)
-        : [questionSet.id];
-    const points = held.map((id) => contents.get(id)?.points);
+        ? items.map((item) => pointsOf(item, contents))
+        : [contents.get(questionSet.id)?.points];
     if (!points.every((each) => each !== undefined)) {
       return undefined;
     }

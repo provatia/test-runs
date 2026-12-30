@@ -702,6 +702,26 @@ test("an author is told that a draw of unequal questions gives unequal papers, u
   await expect.poll(sent).toMatchObject({ score_scale: "out_of_100" });
 });
 
+/** platform/staff-interface/tests#Earlier version of a question among others */
+test("nothing is said of the worth of papers while a question is taken in a version whose points are not known", async () => {
+  const drawn = draftOf(2, { title: "Essays", select: "1" });
+  const taking = (version: number) => ({
+    ...drawn,
+    sections: drawn.sections.map((section) => ({
+      ...section,
+      items: section.items.map((item, place) =>
+        place === 0 ? { ...item, version } : item,
+      ),
+    })),
+  });
+  const { worth } = ENGLISH.unequalPapers;
+  const latest = showEditor(taking(2), [], 2, [5, 1]);
+  await expect.poll(() => latest.host.textContent).toContain(worth(1, 5));
+  const earlier = showEditor(taking(1), [], 2, [5, 1]);
+  await shownButton(earlier.host, ITEM_BANK.assembly.submitNew);
+  expect(earlier.host.textContent).not.toContain(worth(1, 5));
+});
+
 test("the pass mark is of 100 or of the points as the author chooses", async () => {
   const { assembly: words } = ITEM_BANK;
   const { scoreScales } = words;

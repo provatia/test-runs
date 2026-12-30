@@ -1147,6 +1147,24 @@ async fn examinations_that_await_the_staff_are_listed_with_what_the_scopes_read_
     .execute(pool)
     .await
     .expect("the responses");
+    // The entries completed first made two attempts: one result is final, and
+    // the other awaits a mark, unless its candidate cancelled it.
+    let attempts = async |chosen: Option<&str>| {
+        sqlx::query(
+            "INSERT INTO entry_attempts
+                 (organization_id, attempt_id, entry_id, started_at, completed_at, finalized_at,
+                  chosen)
+             SELECT organization_id, 'att_' || attempt || entry_id, entry_id, now(), now(),
+                    CASE WHEN attempt = 1 THEN now() END, CASE WHEN attempt = 2 THEN $1 END
+             FROM entries, generate_series(1, 2) AS attempt WHERE state = 'completed'
+             ON CONFLICT (organization_id, attempt_id) DO UPDATE SET chosen = excluded.chosen",
+        )
+        .bind(chosen)
+        .execute(pool)
+        .await
+        .expect("the attempts");
+    };
+    attempts(None).await;
     let listed = async |session: &str, query: &str| -> Value {
         let path = format!("/v1/examinations?{query}");
         instance.get(&path, session).await.json()
@@ -1162,6 +1180,8 @@ async fn examinations_that_await_the_staff_are_listed_with_what_the_scopes_read_
         )
         .await
         .json();
+    attempts(Some("cancelled")).await;
+    let cancelled = listed(&administrator, "awaiting=true").await;
 
     assert_eq!(ids(&awaiting), examinations[..3]);
     let counts: Vec<_> = awaiting["data"]
@@ -1169,16 +1189,24 @@ async fn examinations_that_await_the_staff_are_listed_with_what_the_scopes_read_
         .expect("a page")
         .iter()
         .map(|listed| {
-            ["entries_waiting", "responses_to_mark", "entries_unreleased"]
-                .map(|count| listed[count].as_i64().expect("a count"))
+            [
+                "entries_waiting",
+                "responses_to_mark",
+                "entries_unreleased",
+                "entries_not_final",
+            ]
+            .map(|count| listed[count].as_i64().expect("a count"))
         })
         .collect();
-    assert_eq!(counts, [[1, 0, 0], [0, 2, 0], [0, 0, 1]]);
+    assert_eq!(counts, [[1, 0, 0, 0], [0, 2, 0, 0], [0, 0, 1, 1]]);
+    assert_eq!(cancelled["data"][2]["entries_unreleased"], 1);
+    assert_eq!(cancelled["data"][2]["entries_not_final"], 0);
     assert_eq!(ids(&others), examinations[3..]);
     assert_eq!(ids(&told), examinations[..1]);
     assert_eq!(told["data"][0]["entries_waiting"], 1);
     assert_eq!(told["data"][0].get("responses_to_mark"), None);
     assert_eq!(told["data"][0].get("entries_unreleased"), None);
+    assert_eq!(told["data"][0].get("entries_not_final"), None);
     assert_eq!(alone["entries"], 1);
     assert_eq!(alone["entries_unreleased"], 1);
 }

@@ -259,7 +259,7 @@ function Room({
     inView !== undefined &&
     Date.parse(hours.closes_at) <= Date.now() &&
     needing + pausable + paused + notStarted === 0;
-  /** Who needs the invigilator, or else who has not begun. */
+  /** Who needs the invigilator, or else how the room stands, if it is known. */
   const heading = (): ReactNode => {
     if (!isOpen || isAwaited) {
       return words.title;
@@ -280,6 +280,9 @@ function Room({
           <Highlight>{highlighted}</Highlight> {rest}
         </>
       );
+    }
+    if (unread !== undefined) {
+      return words.notUpToDate;
     }
     if (isCodeAwaited) {
       return words.startCode.notReleased;

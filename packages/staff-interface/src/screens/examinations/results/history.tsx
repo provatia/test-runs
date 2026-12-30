@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 
 import { ActorName } from "../../../api/actor-names.tsx";
 import { Row, Rows } from "../../../components/index.ts";
+import { sentenceCase } from "../../../language/sentence-case.ts";
 import type { Language } from "../../../locales/locale.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
 import {
@@ -196,7 +197,10 @@ export function History({
         rowKey={({ id }) => id}
       >
         {({ at, title, actor, did, reason, changes = [] }) => (
-          <Row title={title} value={shownMoment(at, language)}>
+          <Row
+            title={title}
+            value={sentenceCase(shownMoment(at, language), language)}
+          >
             {actor === undefined && changes.length === 0 ? undefined : (
               <>
                 {did === undefined ? null : `${did} `}

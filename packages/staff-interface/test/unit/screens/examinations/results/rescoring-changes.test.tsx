@@ -111,7 +111,7 @@ test("each score and rank that changed is listed before and after, under what th
     "1 score and 2 ranks changed",
   );
   expect(host.querySelector(".staff-lead")?.textContent).toContain(
-    `The question Public policy cycle was rescored with version 3 by Citra Dewi, ${shownMoment(LAST.rescored_with[0]?.asked_at ?? "", "en", false)}.`,
+    `The question Public policy cycle was rescored with version 3 by Citra Dewi, ${shownMoment(LAST.rescored_with[0]?.asked_at ?? "", "en")}.`,
   );
   await expect
     .poll(() => rowsOf(host))
@@ -143,7 +143,7 @@ test("a question whose points everyone was given is named with the reason", asyn
     last_rescoring: { ...LAST, rescored_with: [annulled] },
   });
   expect(host.querySelector(".staff-lead")?.textContent).toContain(
-    `Everyone who got the question Public policy cycle was given its points by Rina Halim, ${shownMoment(annulled.asked_at, "en", false)}: “B and C are both right”.`,
+    `Everyone who got the question Public policy cycle was given its points by Rina Halim, ${shownMoment(annulled.asked_at, "en")}: “B and C are both right”.`,
   );
 });
 
