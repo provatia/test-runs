@@ -4,10 +4,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::Identifier;
-use provatia_qti_runtime::{ItemKey, ItemState, Plan, TestContent, TestSession};
+use provatia_qti_runtime::{ItemKey, ItemState, Plan, StageRequest, TestContent, TestSession};
 use serde_json::{Value, json};
 
-use super::{AttemptSession, Following, ItemRow, index_in};
+use super::{AttemptSession, Following, ItemRow, Stages, index_in};
 use crate::api::problem::ApiError;
 use crate::attempts::interaction_states::InteractionStates;
 use crate::attempts::plan::{self, ItemArrays, PlannedItem, stored_index};
@@ -15,57 +15,40 @@ use crate::attempts::status::AwaitedTestPart;
 use crate::attempts::timers::Timers;
 use crate::attempts::trail::{self, Action};
 use crate::attempts::{AttemptState, deadlines, stages};
-use crate::cat_engines::calls;
 use crate::content::pins::PinnedItem;
 use crate::database::Transaction;
 use crate::database::notifications::Subject;
 
 impl AttemptSession {
     /// Follows the session's adaptive sections: a session that comes to
-    /// await a stage queues the call for it, one that no longer awaits it
-    /// drops the call still unsent, and one that left an adaptive section
-    /// ends the attempt's engine session in it.
+    /// await a stage queues the call for it; one that comes to owe an engine
+    /// a last report has it sent; and one that is done with a section drops
+    /// the call still unsent, and ends the attempt's engine session in it.
     pub(super) async fn follow_sections(
         &mut self,
         transaction: &mut Transaction,
     ) -> Result<(), ApiError> {
-        let awaited = self.session.stage_request(&self.record.content);
-        if let Some(request) = awaited
-            .as_ref()
-            .filter(|request| Some(*request) != self.stages.awaited.as_ref())
+        let content = &self.record.content;
+        let ids = (self.record.tenant, self.record.id, self.record.delivery);
+        let stages = Stages::of(&self.session, content);
+        let item_results = |request: &StageRequest| self.session.item_results(content, request);
+        if let Some(request) = &stages.awaited
+            && self.stages.awaited.as_ref() != Some(request)
         {
-            stages::request(
-                transaction,
-                (self.record.tenant, self.record.id, self.record.delivery),
-                request,
-                || self.session.item_results(&self.record.content, request),
-            )
-            .await?;
-        } else if awaited.is_none() && self.stages.awaited.is_some() {
-            // The attempt no longer awaits the stage, which it took or, once
-            // completed, never will: the call for it, if still unsent, is
-            // not sent.
-            calls::delete_stage_calls(transaction, &[self.record.id]).await?;
+            stages::request(transaction, ids, request, || item_results(request)).await?;
         }
-        self.stages.awaited = awaited;
-        let running = self.session.running_adaptive_sections();
-        let left: Vec<Identifier> = self
-            .stages
-            .running
-            .iter()
-            .filter(|section| !running.contains(section))
-            .cloned()
-            .collect();
-        if !left.is_empty() {
-            stages::end_sessions(
-                transaction,
-                self.record.tenant,
-                &[self.record.id],
-                Some(&left),
-            )
-            .await?;
+        for report in self.session.last_reports(content) {
+            if !self.stages.owed.contains(&report.section) {
+                stages::report(transaction, ids, &report, || item_results(&report)).await?;
+            }
         }
-        self.stages.running = running;
+        let mut finished = stages.finished.clone();
+        finished.retain(|section| !self.stages.finished.contains(section));
+        if !finished.is_empty() {
+            let (tenant, attempt, _) = ids;
+            stages::end_sessions(transaction, tenant, &[attempt], Some(&finished)).await?;
+        }
+        self.stages = stages;
         Ok(())
     }
 

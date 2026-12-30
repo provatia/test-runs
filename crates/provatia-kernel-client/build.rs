@@ -59,9 +59,8 @@ fn string(member: &str) -> &'static str {
         "client_secret" | "token" => "Secret",
         "kind" => "ContentKind",
         "awaiting_scores" | "chosen_by" | "identifier" | "item_references" | "outcome"
-        | "sections_cut_short" | "test_part" | "unit" | "unsettled_outcomes" | "variable" => {
-            "QtiIdentifier"
-        }
+        | "outdated_outcomes" | "sections_cut_short" | "test_part" | "unit"
+        | "unsettled_outcomes" | "variable" => "QtiIdentifier",
         _ => "String",
     }
 }

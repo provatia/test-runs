@@ -7,10 +7,10 @@ use serde_json::json;
 use time::OffsetDateTime;
 
 use super::session::{AttemptSession, Before, ItemWrite};
+use super::status::PositionChange;
 use super::trail::{Action, TrailKind};
-use super::{AttemptState, reevaluation, result, stages};
+use super::{AttemptState, reevaluation, result};
 use crate::api::problem::ApiError;
-use crate::cat_engines::calls;
 use crate::database::Transaction;
 use crate::deliveries::ends;
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
@@ -76,6 +76,7 @@ pub(super) async fn complete(
             delivery: attempt.record.delivery,
             state: AttemptState::Completed,
             completed_at: attempt.record.now,
+            reason: attempt.record.position_change,
         }),
         preview: attempt.record.preview,
     };
@@ -87,11 +88,6 @@ pub(super) async fn complete(
     )
     .await?;
     if attempt.record.content.has_adaptive_sections() {
-        // A session restored as ended does not tell which stage it awaited,
-        // nor which engine sessions it had.
-        let completed = [attempt.record.id];
-        calls::delete_stage_calls(transaction, &completed).await?;
-        stages::end_sessions(transaction, attempt.record.tenant, &completed, None).await?;
         ends::end_sections_if_finished(transaction, attempt.record.tenant, attempt.record.delivery)
             .await?;
     }
@@ -105,4 +101,5 @@ struct CompletedAttempt {
     state: AttemptState,
     #[serde(with = "time::serde::rfc3339")]
     completed_at: OffsetDateTime,
+    reason: PositionChange,
 }

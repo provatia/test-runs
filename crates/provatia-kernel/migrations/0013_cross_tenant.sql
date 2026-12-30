@@ -102,14 +102,15 @@ CREATE FUNCTION provatia_claim_bulk_jobs(claimed_at timestamptz, lease interval,
         RETURNING claimed.tenant_id, claimed.job_id, claimed.claimed_until, due.failed::text
     $$;
 
--- Claims calls to CAT engines, whose key is their engine, those that failed
--- after the others. A worker sends 64 at once, 8 of them to one engine, both
--- chosen values: a call holds a connection to its engine, and one to the
--- database only while it is loaded and recorded, and an engine that never
--- answers holds its 8 for their 40 seconds, while the other 56 go to other
--- engines. Each engine is found after the one before it in the index of
--- calls by engine, so that a claim reads at most 16 calls of each, however
--- many wait ("Loose indexscan" in the wiki of PostgreSQL).
+-- Claims calls to CAT engines, whose key is their engine, those that no
+-- candidate waits for, and those whose processing failed, after the others. A
+-- worker sends 64 at once, 8 of them to one engine, both chosen values: a call
+-- holds a connection to its engine, and one to the database only while it is
+-- loaded and recorded, and an engine that never answers holds its 8 for their
+-- 40 seconds, while the other 56 go to other engines. Each engine is found
+-- after the one before it in the index of calls by engine, so that a claim
+-- reads at most 16 calls of each, however many wait ("Loose indexscan" in the
+-- wiki of PostgreSQL).
 CREATE FUNCTION provatia_claim_cat_engine_calls(claimed_at timestamptz, lease interval, running text[])
     RETURNS TABLE (tenant_id uuid, call_id uuid, claimed_until timestamptz, key text)
     LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp
@@ -124,21 +125,22 @@ CREATE FUNCTION provatia_claim_cat_engine_calls(claimed_at timestamptz, lease in
             SELECT longest.tenant_id, longest.call_id
             FROM engines
             CROSS JOIN LATERAL (
-                SELECT queued.tenant_id, queued.call_id, failed, queued.claimable_at
-                FROM unnest(ARRAY[false, true]) AS failed
+                SELECT queued.tenant_id, queued.call_id, later, queued.claimable_at
+                FROM unnest(ARRAY[false, true]) AS later
                 CROSS JOIN LATERAL (
                     SELECT call.tenant_id, call.call_id,
                            greatest(call.due_at, call.claimed_until) AS claimable_at
                     FROM public.cat_engine_calls AS call
-                    WHERE call.engine = engines.engine AND (call.processing_failures > 0) = failed
+                    WHERE call.engine = engines.engine
+                      AND (NOT call.awaited OR call.processing_failures > 0) = later
                       AND greatest(call.due_at, call.claimed_until) <= claimed_at
                     ORDER BY greatest(call.due_at, call.claimed_until) LIMIT 8
                     FOR UPDATE SKIP LOCKED
                 ) AS queued
-                ORDER BY failed, queued.claimable_at
+                ORDER BY later, queued.claimable_at
                 LIMIT 8 - cardinality(array_positions(running, engines.engine))
             ) AS longest
-            ORDER BY longest.failed, longest.claimable_at LIMIT 64 - cardinality(running)
+            ORDER BY longest.later, longest.claimable_at LIMIT 64 - cardinality(running)
         )
         UPDATE public.cat_engine_calls AS claimed SET claimed_until = claimed_at + lease
         FROM due

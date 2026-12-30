@@ -39,7 +39,8 @@ CREATE TABLE adaptive_sections (
     -- The identifier the engine gave the section.
     engine_section text    NOT NULL,
     -- Whether End Section was queued for it, which is done once: when the
-    -- delivery is closed and has no open attempt left, or is deleted.
+    -- delivery is closed, has no open attempt left, and owes no engine a last
+    -- report, or is deleted.
     ended          boolean NOT NULL DEFAULT false,
     PRIMARY KEY (tenant_id, delivery_id, section),
     FOREIGN KEY (tenant_id, delivery_id, engine)
@@ -63,15 +64,16 @@ CREATE TABLE attempt_engine_sessions (
 );
 
 -- The queue of calls to CAT engines: the call each attempt awaits a stage
--- from, Create Session or Submit Results, and the calls that end what no
--- longer receives results, End Session and End Section, each holding what
--- it needs of its engine, so that it outlives the attempt or the delivery
--- it ends. A worker of any instance claims a call once it is due, for the
--- time of its lease, sends it, and records the answer in a transaction of
--- the call's tenant. A call is sent at least once: a worker that stops
--- between sending it and recording its answer leaves it to be sent again,
--- with what it sent the first time; one that fails is sent again after a
--- wait.
+-- from, Create Session or Submit Results; the last report, Submit Results
+-- too, of a section that an attempt left in the middle of a stage; and the
+-- calls that end what no longer receives results, End Session and End
+-- Section, each holding what it needs of its engine, so that it outlives the
+-- attempt or the delivery it ends. A worker of any instance claims a call
+-- once it is due, for the time of its lease, sends it, and records the
+-- answer in a transaction of the call's tenant. A call is sent at least once:
+-- a worker that stops between sending it and recording its answer leaves it to
+-- be sent again, with what it sent the first time; one that fails is sent
+-- again after a wait.
 CREATE TABLE cat_engine_calls (
     tenant_id       uuid        NOT NULL,
     call_id         uuid        NOT NULL,
@@ -86,15 +88,17 @@ CREATE TABLE cat_engine_calls (
     engine          text        NOT NULL,
     credentials     bytea       NOT NULL,
     engine_section  text        NOT NULL,
-    -- The attempt that awaits a stage of the adaptive section with the
-    -- QTI identifier `section`, for Create Session and Submit Results.
+    -- The attempt that Create Session or Submit Results is of, and the QTI
+    -- identifier of its adaptive section.
     attempt_id      uuid,
     section         text,
+    -- Whether the attempt awaits a stage from the call.
+    awaited         boolean     NOT NULL DEFAULT false,
     -- The engine session Submit Results and End Session name.
     engine_session  text,
     -- What Submit Results sends, fixed when the call is queued: the session
     -- state the engine last returned, and the item results, an array of the
-    -- binding's `ItemResult`.
+    -- binding's `ItemResult`, which a rescoring replaces in a last report.
     session_state   text,
     item_results    jsonb,
     -- When the call is next to be sent, by the kernel's clock.
@@ -104,7 +108,8 @@ CREATE TABLE cat_engine_calls (
     claimed_until   timestamptz,
     -- How many times in a row it has failed, and when it first failed,
     -- which `due_at` follows 1 second after the first failure and then
-    -- twice the previous wait, up to 30 seconds.
+    -- twice the previous wait, up to 30 seconds, or 15 minutes for a last
+    -- report.
     failures        integer     NOT NULL DEFAULT 0 CHECK (failures >= 0),
     first_failed_at timestamptz,
     -- How many times in a row its processing has failed short of an answer
@@ -114,18 +119,21 @@ CREATE TABLE cat_engine_calls (
     PRIMARY KEY (tenant_id, call_id),
     CHECK ((operation IN ('create_session', 'submit_results'))
            = (attempt_id IS NOT NULL AND section IS NOT NULL)),
+    CHECK (operation = 'submit_results' OR awaited = (operation = 'create_session')),
     CHECK ((operation IN ('submit_results', 'end_session')) = (engine_session IS NOT NULL)),
     CHECK ((operation = 'submit_results') = (item_results IS NOT NULL))
 );
 
--- An attempt awaits a stage from at most one call.
-CREATE UNIQUE INDEX cat_engine_calls_attempt ON cat_engine_calls (tenant_id, attempt_id)
+-- An attempt has at most one call in each adaptive section.
+CREATE UNIQUE INDEX cat_engine_calls_attempt ON cat_engine_calls (tenant_id, attempt_id, section)
     WHERE attempt_id IS NOT NULL;
 -- A claim finds the engines with calls, and of each the call it may claim
--- longest, of those that failed or of those that did not.
+-- longest, of those that a candidate waits for or of the others.
 CREATE INDEX cat_engine_calls_claims
-    ON cat_engine_calls (engine, (processing_failures > 0), greatest(due_at, claimed_until));
--- Credentials given anew find the calls of their delivery.
+    ON cat_engine_calls (engine, (NOT awaited OR processing_failures > 0),
+                         greatest(due_at, claimed_until));
+-- Credentials given anew find the calls of their delivery, and so does its
+-- end, which waits for its last reports.
 CREATE INDEX cat_engine_calls_delivery ON cat_engine_calls (tenant_id, delivery_id);
 
 ALTER TABLE delivery_cat_engines ENABLE ROW LEVEL SECURITY;

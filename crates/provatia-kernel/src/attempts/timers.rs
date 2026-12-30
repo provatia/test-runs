@@ -42,6 +42,10 @@ pub(crate) struct RemainingTime {
     /// elapses.
     #[schema(minimum = 0)]
     seconds: f64,
+    /// Whether the time runs. It stands still while the attempt is suspended
+    /// or awaits the opening of a test part; while it awaits a stage, but for
+    /// that of a scheduled test part; and in an item that is not open.
+    running: bool,
 }
 
 provatia_api::named_values! {
@@ -223,15 +227,16 @@ struct UnitTimer {
 impl UnitTimer {
     /// The time left in the unit at `now`, to the millisecond.
     fn remaining_at(&self, now: Timestamp) -> RemainingTime {
-        let left = match self.timer {
-            Timer::Running { elapses_at } => elapses_at.since(now),
-            Timer::Stopped { remaining } => remaining,
+        let (left, running) = match self.timer {
+            Timer::Running { elapses_at } => (elapses_at.since(now), true),
+            Timer::Stopped { remaining } => (remaining, false),
         };
         RemainingTime {
             unit: self.kind,
             identifier: self.unit.clone(),
             title: self.title.clone(),
             seconds: Duration::from_millis(milliseconds(left)).as_secs_f64(),
+            running,
         }
     }
 }
@@ -345,13 +350,14 @@ mod tests {
         unit: TimedUnitKind,
         identifier: &'static str,
         title: &str,
-        seconds: f64,
+        (seconds, running): (f64, bool),
     ) -> RemainingTime {
         RemainingTime {
             unit,
             identifier: Identifier::from_static(identifier),
             title: Some(title.to_owned()),
             seconds,
+            running,
         }
     }
 
@@ -418,9 +424,9 @@ mod tests {
         assert_eq!(
             timers.remaining_at(later),
             [
-                remaining(TimedUnitKind::Test, "planets", "The planets", 900.0),
-                remaining(TimedUnitKind::Section, "hidden", "Hidden", 300.0),
-                remaining(TimedUnitKind::Item, "I1", "Red planet", 90.5),
+                remaining(TimedUnitKind::Test, "planets", "The planets", (900.0, true)),
+                remaining(TimedUnitKind::Section, "hidden", "Hidden", (300.0, true)),
+                remaining(TimedUnitKind::Item, "I1", "Red planet", (90.5, false)),
             ]
         );
         assert_eq!(
@@ -435,12 +441,17 @@ mod tests {
         let at = OffsetDateTime::from_unix_timestamp(1_767_603_600).expect("a time");
         let item = RemainingTime {
             title: None,
-            ..remaining(TimedUnitKind::Item, "I1", "Red planet", 90.5)
+            ..remaining(TimedUnitKind::Item, "I1", "Red planet", (90.5, false))
         };
         assert_eq!(
             planets(at).shown_at(at),
             [
-                remaining(TimedUnitKind::Test, "planets", "The planets", 1_200.0),
+                remaining(
+                    TimedUnitKind::Test,
+                    "planets",
+                    "The planets",
+                    (1_200.0, true)
+                ),
                 item,
             ]
         );
