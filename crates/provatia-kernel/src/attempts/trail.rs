@@ -18,9 +18,8 @@ provatia_api::named_values! {
         /// A save of responses to an item, a play of its media, a file, or a
         /// comment was applied. One repeated is not recorded again.
         ResponseSaved = "response_saved",
-        /// An item was submitted: by the candidate, by their move to the next
-        /// item, or by an answer that is final once chosen, whose `revision` is
-        /// that of its save.
+        /// An item was submitted, by the candidate or by their move to the
+        /// next item.
         ItemSubmitted = "item_submitted",
         /// The candidate moved to `item`, or the end of the time of the one
         /// they were at moved them on, the actor then being the kernel.

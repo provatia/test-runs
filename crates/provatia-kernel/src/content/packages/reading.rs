@@ -1,15 +1,15 @@
-//! Reading a content package that an import receives: its documents, its
-//! parts, and its assets, and the refusal of what the kernel does not
-//! import.
+//! Reading a content package that an import receives: its documents and its
+//! assets, and the refusal of what the kernel does not import.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use axum::body::Bytes;
 use provatia_api::fingerprint;
-use provatia_qti::{AssessmentItem, Identifier, excerpt, xml};
+use provatia_qti::{AssessmentItem, Identifier, ResponseProcessing, excerpt, xml};
 use provatia_qti_package::{
     Limits, MANIFEST, Package, PackageError, PackageFailure, PackagePath, PackagedFile,
-    ResourceType, check_file, check_styles, resolve_href,
+    ResourceType, check_file, check_styles, resolve_href, write_template_rules,
 };
 use provatia_qti_runtime::{IMAGE_HEADER_BYTES, ImageFile, ItemImages, image_files};
 use provatia_service::log;
@@ -18,28 +18,23 @@ use serde_json::json;
 use super::{CHUNK_BYTES, MAX_HELD_PACKAGE_BYTES};
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::content::assets::Passing;
-use crate::content::documents::{Measure, score_by};
+use crate::content::documents::{self, Measure, Unreadable};
 use crate::content::item_summary::ItemSummary;
-use crate::content::{parts, pins, references, test_content, topics, versions};
+use crate::content::{pins, references, test_content, topics, versions};
 use crate::id::ContentKind;
 
-/// The resource types whose files are for no candidate, such as usage data,
-/// which may tell an answer.
-const WITHHELD_TYPES: [ResourceType; 5] = [
+/// The resource types whose files are for no candidate, such as the rules
+/// of a template or usage data, which may tell an answer.
+const WITHHELD_TYPES: [ResourceType; 9] = [
+    ResourceType::ResponseProcessingTemplate,
+    ResourceType::ResponseProcessing,
+    ResourceType::OutcomeDeclaration,
+    ResourceType::Fragment,
     ResourceType::ControlFile,
     ResourceType::ResourceMetadata,
     ResourceType::ResourceExtensionMetadata,
     ResourceType::UsageData,
     ResourceType::Extension,
-];
-
-/// The resource types whose files are parts of the documents that include
-/// them or name them as templates.
-const PART_TYPES: [ResourceType; 4] = [
-    ResourceType::ResponseProcessingTemplate,
-    ResourceType::ResponseProcessing,
-    ResourceType::Fragment,
-    ResourceType::OutcomeDeclaration,
 ];
 
 /// The limits of reading a package of `length` bytes, its archive or its
@@ -102,17 +97,14 @@ fn unpackable(error: PackageError) -> ApiError {
     file_problems(detail, error)
 }
 
-/// A package that the kernel imports: its documents, its parts, and its
-/// assets, as the kernel stores them, and the fingerprint of the request that
-/// sent it. The bytes of each file are read from the package as the file is
+/// A package that the kernel imports: its documents and its assets, as the
+/// kernel stores them, and the fingerprint of the request that sent it. The bytes of each file are read from the package as the file is
 /// stored, so that an import holds those of the files it stores at once alone.
 pub(super) struct ReadPackage {
     /// The package, which holds the archive.
     pub(super) package: Package,
     /// The QTI documents, in the order they are stored.
     pub(super) documents: Vec<PackagedDocument>,
-    /// The parts, each its path and its file.
-    pub(super) parts: Vec<(PackagePath, PackagedFile)>,
     /// The assets.
     pub(super) assets: Vec<PackagedAsset>,
     /// The fingerprint of the request, for its idempotency key.
@@ -125,6 +117,8 @@ pub(super) struct PackagedDocument {
     pub(super) kind: ContentKind,
     /// Its path in the package.
     pub(super) path: PackagePath,
+    /// Its text.
+    pub(super) text: StoredText,
     /// The QTI identifier it declares.
     pub(super) qti_identifier: Identifier,
     /// The title it declares.
@@ -139,11 +133,49 @@ pub(super) struct PackagedDocument {
     pub(super) topic: Option<String>,
 }
 
+/// The text of a document of a package as the kernel stores it: that of its
+/// file, in which the rules of the template of the package that an item names
+/// stand in the place of its reference to it.
+#[derive(Clone)]
+pub(super) struct StoredText {
+    file: PackagedFile,
+    rules: Option<Arc<ResponseProcessing>>,
+}
+
+impl StoredText {
+    /// The text of the document of `package` at `path`, scored by `rules`
+    /// when it is an item that names their template.
+    pub(super) fn of(
+        package: &Package,
+        path: &str,
+        rules: Option<Arc<ResponseProcessing>>,
+    ) -> Result<Self, ApiError> {
+        let file = package.file(path).cloned();
+        let file = file.ok_or_else(|| not_read_again(path))?;
+        Ok(Self { file, rules })
+    }
+
+    /// The text, expanded from the package.
+    pub(super) fn read(&self) -> Result<String, ApiError> {
+        let text = String::from_utf8(self.file.bytes().into())
+            .map_err(|_| ApiError::internal("a file a package read as text is not text", []))?;
+        let Some(rules) = &self.rules else {
+            return Ok(text);
+        };
+        write_template_rules(&text, rules).map_err(|error| {
+            ApiError::internal(
+                "an item of a package is not read again",
+                [("error", json!(log::chain(&error)))],
+            )
+        })
+    }
+}
+
 /// Reads the package `body`, refusing one that does not parse, holds two
 /// documents of one kind with one QTI identifier, an item that is invalid
-/// scored by the template of the package it names, a document whose parts hold
-/// more than [`parts::MAX_PART_BYTES`], or a test that takes more memory than
-/// one may, and hashes its assets.
+/// scored by the template of the package it names, items that hold too much
+/// once the rules of their templates are written into them, or a test that
+/// takes more memory than one may, and hashes its assets.
 pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
     let package = Package::read(body, limits(body.len())).map_err(|error| {
         file_problems(
@@ -154,34 +186,94 @@ pub(super) fn read_package(body: &Bytes) -> Result<ReadPackage, ApiError> {
     let documents = package_documents(&package)?;
     refuse_repeated_identifiers(&documents)?;
     refuse_large_tests(&package, &documents)?;
-    let PackageFiles { parts, assets } = package_files(&package, &documents)?;
+    let assets = package_assets(&package, &documents)?;
     Ok(ReadPackage {
         fingerprint: fingerprint("import package", &[body]),
         documents,
-        parts,
         assets,
         package,
     })
 }
 
-/// The QTI documents of `package`, each as the package holds it, in the
-/// order they are stored, by which lists give them: stimuli, items, sections,
-/// and tests, each kind by path, a test in the order the manifest declares
-/// it.
+/// The rules of each response processing template of `package`, by its path.
 ///
 /// # Errors
 ///
-/// Refuses an item that is invalid once a template of the package gives its
-/// response processing.
+/// Refuses a package whose items would hold more of them, each those of the
+/// template that it names, than the files of a package hold.
+fn template_rules(
+    package: &Package,
+) -> Result<BTreeMap<&PackagePath, Arc<ResponseProcessing>>, ApiError> {
+    let templates = package.templates();
+    let lengths: BTreeMap<&PackagePath, usize> = templates
+        .iter()
+        .map(|(path, template)| (path, template.processing.to_element().len()))
+        .collect();
+    let named = package.items().values();
+    let named = named.filter_map(|item| lengths.get(item.template.as_ref()?));
+    let written: usize = named.sum();
+    let limit = Limits::default().package_bytes;
+    if u64::try_from(written).is_ok_and(|written| written <= limit) {
+        let rules = templates.iter();
+        return Ok(rules
+            .map(|(path, template)| (path, Arc::new(template.processing.clone())))
+            .collect());
+    }
+    Err(ApiError::new(
+        Code::InvalidContent,
+        format!(
+            "the items of the package would hold {written} bytes of rules, each those of the template it names, more than the {limit} bytes of a package"
+        ),
+    ))
+}
+
+/// The item whose text is `text`, at `path` of a package, whose rules are
+/// those of the template of the package that it names.
+///
+/// # Errors
+///
+/// Refuses one that is invalid with these rules.
+fn scored_item(path: &PackagePath, text: &StoredText) -> Result<AssessmentItem, ApiError> {
+    let text = text.read()?;
+    let read = documents::read_tree(path.as_str(), &text)
+        .and_then(|tree| Ok(AssessmentItem::read_tree(&tree)?));
+    read.map_err(|unreadable| {
+        let diagnostics = match unreadable {
+            Unreadable::Invalid(diagnostics) => diagnostics,
+            unreadable @ Unreadable::References(_) => return unreadable.into(),
+        };
+        let omitted = diagnostics.omitted();
+        ApiError::new(
+            Code::InvalidContent,
+            "an item is invalid scored by the template of the package it names",
+        )
+        .with_errors(
+            diagnostics
+                .into_iter()
+                .map(|diagnostic| Invalid::file_diagnostic(path.as_str(), &diagnostic)),
+        )
+        .with_omitted(omitted)
+    })
+}
+
+/// The QTI documents of `package`, in the order they are stored, by which
+/// lists give them: stimuli, items, sections, and tests, each kind by path, a
+/// test in the order the manifest declares it.
+///
+/// # Errors
+///
+/// Refuses what [`template_rules`] and [`scored_item`] refuse, and items that
+/// would not be delivered for their images.
 fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiError> {
     let mut documents = Vec::new();
     for (path, packaged) in package.stimuli() {
         let stimulus = package
             .stimulus(path.as_str())
-            .ok_or_else(|| not_read_again(path))?;
+            .ok_or_else(|| not_read_again(path.as_str()))?;
         documents.push(PackagedDocument {
             kind: ContentKind::Stimulus,
             path: path.clone(),
+            text: StoredText::of(package, path.as_str(), None)?,
             qti_identifier: packaged.identifier.clone(),
             title: packaged.title.clone(),
             measure: Measure::of(&stimulus.to_xml()),
@@ -193,29 +285,19 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
     let mut image_problems = Vec::new();
     let mut identified = BTreeMap::new();
     let topics = stated_topics(package);
+    let rules_of = template_rules(package)?;
     for (path, packaged) in package.items() {
-        let mut scored = package
-            .item(path.as_str())
-            .ok_or_else(|| not_read_again(path))?;
-        if let Some(template) = &packaged.template {
-            let template = package.templates().get(template).ok_or_else(|| {
-                ApiError::internal(
-                    "an item of a package names a template the package does not hold",
-                    [("item", json!(path.as_str()))],
-                )
-            })?;
-            score_by(&mut scored, &template.processing).map_err(|diagnostics| {
-                ApiError::new(
-                    Code::InvalidContent,
-                    "an item is invalid scored by the template of the package it names",
-                )
-                .with_errors(
-                    diagnostics
-                        .into_iter()
-                        .map(|diagnostic| Invalid::file_diagnostic(path.as_str(), &diagnostic)),
-                )
-            })?;
-        }
+        let rules = packaged.template.as_ref();
+        let rules = rules.and_then(|template| rules_of.get(template)).cloned();
+        let is_scored_by_template = rules.is_some();
+        let text = StoredText::of(package, path.as_str(), rules)?;
+        let scored = if is_scored_by_template {
+            scored_item(path, &text)?
+        } else {
+            package
+                .item(path.as_str())
+                .ok_or_else(|| not_read_again(path.as_str()))?
+        };
         let images = images(package, path, &scored, &mut identified);
         let item = ItemSummary::of(&scored);
         let scorers = versions::scorers(&scored.outcome_declarations);
@@ -223,6 +305,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
         documents.push(PackagedDocument {
             kind: ContentKind::Item,
             path: path.clone(),
+            text,
             qti_identifier: packaged.identifier.clone(),
             title: packaged.title.clone(),
             measure: Measure::of(&scored.to_xml()),
@@ -236,6 +319,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
         documents.push(PackagedDocument {
             kind: ContentKind::Section,
             path: path.clone(),
+            text: StoredText::of(package, path.as_str(), None)?,
             qti_identifier: section.identifier.clone(),
             title: section.title.clone(),
             measure: Measure::of(&section.to_xml()),
@@ -249,6 +333,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
         documents.push(PackagedDocument {
             kind: ContentKind::Test,
             path: packaged.source.path.clone(),
+            text: StoredText::of(package, packaged.source.path.as_str(), None)?,
             qti_identifier: test.identifier.clone(),
             title: test.title.clone(),
             measure: Measure::of(&test.to_xml()),
@@ -291,10 +376,10 @@ fn images(
 
 /// The failure of a document of a package, at `path`, that reading the
 /// package read, and that is not read again.
-fn not_read_again(path: &PackagePath) -> ApiError {
+fn not_read_again(path: &str) -> ApiError {
     ApiError::internal(
         "a document of a package is not read again",
-        [("path", json!(path.as_str()))],
+        [("path", json!(path))],
     )
 }
 
@@ -462,12 +547,6 @@ pub(super) struct PackagedAsset {
     pub(super) withheld: bool,
 }
 
-/// The files of a package beside its documents.
-struct PackageFiles {
-    parts: Vec<(PackagePath, PackagedFile)>,
-    assets: Vec<PackagedAsset>,
-}
-
 /// The assets of `package` that its documents name, refusing a package of
 /// which one names as an asset a file that `is_asset` says is none, giving each
 /// such name once.
@@ -498,7 +577,7 @@ fn named_assets(
     }
     let errors = misnamed.into_iter().map(|(document, name)| {
         let detail = format!(
-            "{} names a document, a part, or the manifest of the package, which is no asset",
+            "{} names a document or the manifest of the package, which is no asset",
             excerpt(name)
         );
         Invalid::file(document.as_str(), None, detail)
@@ -510,74 +589,47 @@ fn named_assets(
     .with_errors(errors))
 }
 
-/// The files of `package` beside its `documents`, each once, by path: its
-/// parts, the files of its resources of [`PART_TYPES`] and the other files
-/// its documents include, and its assets, every other file its manifest
-/// declares, refusing a document whose parts hold more than
-/// [`parts::MAX_PART_BYTES`], and one that names as an asset what is none.
-fn package_files(
+/// The asset that `file`, at `path` of a package, is.
+fn packaged_asset(
+    path: &PackagePath,
+    file: PackagedFile,
+    withheld: bool,
+) -> Result<PackagedAsset, ApiError> {
+    let mut passing = Passing::default();
+    file.read_chunks(CHUNK_BYTES, |chunk| {
+        passing.pass(&chunk);
+        Ok(())
+    })
+    .map_err(|error| {
+        ApiError::internal(
+            "a file of a package is not expanded again",
+            [("error", json!(log::chain(&error)))],
+        )
+    })?;
+    let (digest, image) = passing.finish();
+    Ok(PackagedAsset {
+        path: path.as_str().to_owned(),
+        digest,
+        image,
+        file,
+        withheld,
+    })
+}
+
+/// The assets of `package`, by path: every file that its manifest declares
+/// beside its `documents`.
+///
+/// # Errors
+///
+/// Refuses a document that names as an asset what is none.
+fn package_assets(
     package: &Package,
     documents: &[PackagedDocument],
-) -> Result<PackageFiles, ApiError> {
+) -> Result<Vec<PackagedAsset>, ApiError> {
     let resources = &package.manifest().resources;
     let documents_at: BTreeSet<&PackagePath> =
         documents.iter().map(|document| &document.path).collect();
-    let mut parts: BTreeSet<PackagePath> = resources
-        .iter()
-        .filter(|resource| PART_TYPES.contains(&resource.resource_type))
-        .flat_map(|resource| resource.files.iter().map(|file| file.path.clone()))
-        .collect();
-    let file = |path: &PackagePath| package.file(path.as_str()).map(PackagedFile::bytes);
-    let tree = |path: &PackagePath| {
-        let bytes = file(path)?;
-        xml::parse(std::str::from_utf8(&bytes).ok()?).ok()
-    };
-    // The parts of each template, read once for the items that name it.
-    let mut of_templates: BTreeMap<&PackagePath, BTreeSet<PackagePath>> = BTreeMap::new();
-    let mut oversized = Vec::new();
-    for document in documents {
-        // Every document parsed when the package was read.
-        let Some(document_tree) = tree(&document.path) else {
-            continue;
-        };
-        let mut read_with = parts::included(&document_tree, &document.path, file).found;
-        parts.extend(read_with.iter().cloned());
-        let template = package
-            .items()
-            .get(&document.path)
-            .and_then(|item| item.template.as_ref());
-        if let Some(template) = template {
-            let of_template = of_templates.entry(template).or_insert_with(|| {
-                let mut named = tree(template).map_or_else(BTreeSet::new, |template_tree| {
-                    parts::included(&template_tree, template, file).found
-                });
-                named.insert(template.clone());
-                named
-            });
-            read_with.extend(of_template.iter().cloned());
-        }
-        let bytes: u64 = read_with
-            .iter()
-            .filter(|path| !documents_at.contains(path))
-            .filter_map(|path| package.file(path.as_str()))
-            .map(PackagedFile::size)
-            .sum();
-        if bytes > parts::MAX_PART_BYTES {
-            let detail = parts::too_many_part_bytes();
-            oversized.push(Invalid::file(document.path.as_str(), None, detail));
-        }
-    }
-    if !oversized.is_empty() {
-        return Err(ApiError::new(
-            Code::InvalidContent,
-            "documents of the package include or name parts too large to read; errors lists each",
-        )
-        .with_errors(oversized));
-    }
-    parts.retain(|path| !documents_at.contains(path));
-    let is_asset = |path: &PackagePath| {
-        !documents_at.contains(path) && !parts.contains(path) && path.as_str() != MANIFEST
-    };
+    let is_asset = |path: &PackagePath| !documents_at.contains(path) && path.as_str() != MANIFEST;
     let mut withheld = named_assets(package, is_asset)?;
     let for_no_candidate = resources
         .iter()
@@ -589,38 +641,10 @@ fn package_files(
         .collect();
     // Reading the package rejected a manifest naming a file it lacks, so
     // every file is found.
-    let assets = declared
+    declared
         .into_iter()
         .filter(|path| is_asset(path))
         .filter_map(|path| Some((path, package.file(path.as_str())?.clone())))
-        .map(|(path, file)| {
-            let mut passing = Passing::default();
-            file.read_chunks(CHUNK_BYTES, |chunk| {
-                passing.pass(&chunk);
-                Ok(())
-            })
-            .map_err(|error| {
-                ApiError::internal(
-                    "a file of a package is not expanded again",
-                    [("error", json!(log::chain(&error)))],
-                )
-            })?;
-            let (digest, image) = passing.finish();
-            Ok(PackagedAsset {
-                path: path.as_str().to_owned(),
-                digest,
-                image,
-                file,
-                withheld: withheld.contains(path),
-            })
-        })
-        .collect::<Result<_, ApiError>>()?;
-    let parts = parts
-        .into_iter()
-        .filter_map(|path| {
-            let file = package.file(path.as_str())?.clone();
-            Some((path, file))
-        })
-        .collect();
-    Ok(PackageFiles { parts, assets })
+        .map(|(path, file)| packaged_asset(path, file, withheld.contains(path)))
+        .collect()
 }

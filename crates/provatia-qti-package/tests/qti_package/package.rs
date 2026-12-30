@@ -1,7 +1,7 @@
 use std::fmt::Write;
 
 use bytes::Bytes;
-use provatia_qti::{Identifier, xml};
+use provatia_qti::{AssessmentItem, Identifier, xml};
 use provatia_qti_package::{Limits, MAX_REJECTIONS_REPORTED, Package};
 
 use crate::support::{self, METADATA, QTI, adaptive_package, half_credit, hrefs_and_paths};
@@ -133,41 +133,38 @@ fn a_resource_whose_href_names_a_file_no_resource_declares_is_rejected() {
     );
 }
 
-/// qti/content-packages#Broken file that many items include
+/// qti/content-packages#Image that an item shows twice
 #[test]
-fn a_problem_that_many_documents_lead_to_is_reported_once() {
-    let mut resources = String::from(
-        r#"<resource identifier="passage" type="imsqti_fragment_xmlv3p0"><file href="passage.xml"/></resource>
-<resource identifier="moon" type="imsqti_item_xmlv3p0" href="moon.xml"><file href="moon.xml"/></resource>"#,
-    );
+fn a_problem_met_twice_is_reported_once() {
     let moon = r#"<p><img src="moon.png" alt="Phobos"/><img src="moon.png" alt="Phobos"/></p>"#;
-    let mut files = vec![
-        (
-            "passage.xml".to_owned(),
-            "<div>Mars has two moons".to_owned(),
-        ),
-        ("moon.xml".to_owned(), support::item("moon", "", moon, "")),
-    ];
-    for number in 1..=120 {
-        write!(
-            resources,
-            r#"<resource identifier="i{number}" type="imsqti_item_xmlv3p0" href="i{number}.xml"><file href="i{number}.xml"/></resource>"#
-        )
-        .expect("a string takes any text");
-        let body = r#"<div><xi:include href="passage.xml"/></div>"#;
-        let item = support::item(&format!("i{number}"), "", body, "");
-        files.push((format!("i{number}.xml"), item));
-    }
-    files.push(("imsmanifest.xml".to_owned(), support::manifest(&resources)));
-    let rejected = support::rejections(&support::owned_text_archive(&files), Limits::default());
-    let [image, passage] = &rejected[..] else {
-        panic!("two problems are reported: {rejected:?}");
-    };
+    let resource = r#"<resource identifier="moon" type="imsqti_item_xmlv3p0" href="moon.xml"><file href="moon.xml"/></resource>"#;
+    let archive = support::text_archive(&[
+        ("imsmanifest.xml", &support::manifest(resource)),
+        ("moon.xml", &support::item("moon", "", moon, "")),
+    ]);
     assert_eq!(
-        image,
-        "moon.xml: moon.png does not resolve to a file of the package"
+        support::rejections(&archive, Limits::default()),
+        ["moon.xml: moon.png does not resolve to a file of the package"]
     );
-    assert!(passage.starts_with("passage.xml: 1:"), "{passage}");
+}
+
+/// qti/content-packages#Item that includes a file
+#[test]
+fn a_document_that_includes_a_file_of_the_package_is_rejected_where_it_does() {
+    let resources = r#"<resource identifier="passage" type="imsqti_fragment_xmlv3p0"><file href="passage.xml"/></resource>
+<resource identifier="moon" type="imsqti_item_xmlv3p0" href="moon.xml"><file href="moon.xml"/></resource>"#;
+    let body = r#"<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="passage.xml"/>"#;
+    let archive = support::text_archive(&[
+        ("imsmanifest.xml", &support::manifest(resources)),
+        ("moon.xml", &support::item("moon", "", body, "")),
+        ("passage.xml", "<p>Mars has two moons.</p>"),
+    ]);
+    assert_eq!(
+        support::rejections(&archive, Limits::default()),
+        [
+            "moon.xml: 6:1: xi:include includes a file, and a document holds all of its content itself: write what the file holds in the place of xi:include"
+        ]
+    );
 }
 
 /// qti/content-packages#More than a hundred problems
@@ -306,25 +303,17 @@ fn a_section_document_counts_again_in_each_test_that_includes_it() {
     let selecting = format!(
         r#"<qti-assessment-section identifier="T" title="Planets" visible="true"><qti-selection select="1"/>{reference}</qti-assessment-section>"#
     );
-    let section = format!(
-        r#"<qti-assessment-section {QTI} xmlns:xi="http://www.w3.org/2001/XInclude" identifier="S" title="Moons" visible="true"><xi:include href="rubric.xml"/></qti-assessment-section>"#
-    );
-    let rubric = format!(
-        r#"<qti-rubric-block {QTI} view="candidate"><qti-content-body><p>Two moons.</p></qti-content-body></qti-rubric-block>"#
-    );
-    // The fragment counts again where the section document includes it, and
-    // both where each test includes the section document.
-    let again = rubric.len() + 2 * (section.len() + rubric.len());
+    let section =
+        format!(r#"<qti-assessment-section {QTI} identifier="S" title="Moons" visible="true"/>"#);
+    let again = 2 * section.len();
     let resources = [
         resource("section", "moons"),
-        resource("fragment", "rubric"),
         resource("test", "first"),
         resource("test", "second"),
     ];
     let files = [
         ("imsmanifest.xml", support::manifest(&resources.concat())),
         ("moons.xml", section),
-        ("rubric.xml", rubric),
         ("first.xml", test("first", reference)),
         ("second.xml", test("second", &selecting)),
     ]
@@ -358,7 +347,7 @@ fn a_bank_of_5000_items_is_read_within_256_mib() {
         })
         .concat();
     let body = format!(
-        "{}<qti-choice-interaction response-identifier=\"RESPONSE\" max-choices=\"1\"><qti-prompt>Which planet is red?</qti-prompt>{choices}</qti-choice-interaction>",
+        "{}<qti-choice-interaction response-identifier=\"RESPONSE\" max-choices=\"1\" shuffle=\"true\"><qti-prompt>Which planet is red?</qti-prompt>{choices}</qti-choice-interaction>",
         r#"<p class="passage">Mars has <strong>two</strong> moons.</p>"#.repeat(23)
     );
     let item = support::item("rtest01", "", &body, "");
@@ -1103,4 +1092,75 @@ fn a_file_a_section_rubric_block_or_test_feedback_loads_that_the_package_lacks_i
             "test.xml: images/trophy.png does not resolve to a file of the package",
         ]
     );
+}
+
+/// The resource of the item `item.xml` with the file `name.css`.
+const ITEM_AND_STYLESHEET: &str = r#"<resource identifier="item" type="imsqti_item_xmlv3p0" href="item.xml"><file href="item.xml"/><file href="name.css"/></resource>"#;
+
+/// qti/content-packages#Files that begin with a byte order mark
+#[test]
+fn a_byte_order_mark_is_no_part_of_a_document() {
+    let marked = |text: &str| format!("\u{feff}{text}");
+    let item = support::item("ada", "", "    <p>Ada Lovelace</p>", "");
+    let package = support::read(&[
+        (
+            "imsmanifest.xml",
+            &marked(&support::manifest(ITEM_AND_STYLESHEET)),
+        ),
+        ("item.xml", &marked(&item)),
+        ("name.css", &marked("p { color: red }")),
+    ]);
+    assert_eq!(package.item("item.xml"), AssessmentItem::read(&item).ok());
+}
+
+/// qti/content-packages#Document that declares another encoding
+#[test]
+fn a_document_that_declares_another_encoding_is_rejected() {
+    let item = support::item("ada", "", "    <p>Café</p>", "");
+    let archive = support::text_archive(&[
+        ("imsmanifest.xml", &support::manifest(ITEM_AND_STYLESHEET)),
+        (
+            "item.xml",
+            &format!(r#"<?xml version="1.0" encoding="ISO-8859-1"?>{item}"#),
+        ),
+        ("name.css", ""),
+    ]);
+    assert_eq!(
+        support::rejections(&archive, Limits::default()),
+        [
+            "item.xml: 1:1: the document declares the encoding ISO-8859-1; save it as UTF-8, and declare that or none"
+        ]
+    );
+}
+
+/// qti/content-packages#Document in another encoding
+#[test]
+fn a_document_that_is_not_utf_8_is_rejected() {
+    let documents = [
+        ("imsmanifest.xml", support::manifest(ITEM_AND_STYLESHEET)),
+        (
+            "item.xml",
+            support::item("ada", "", "    <p>Ada Lovelace</p>", ""),
+        ),
+    ];
+    for (encoded, _) in &documents {
+        let files = documents.iter().map(|(path, text)| {
+            let bytes = if path == encoded {
+                "\u{feff}"
+                    .encode_utf16()
+                    .chain(text.encode_utf16())
+                    .flat_map(u16::to_le_bytes)
+                    .collect()
+            } else {
+                text.clone().into_bytes()
+            };
+            ((*path).to_owned(), bytes)
+        });
+        let stylesheet = ("name.css".to_owned(), Vec::new());
+        let files: Vec<(String, Vec<u8>)> = files.chain([stylesheet]).collect();
+        assert_eq!(
+            support::rejections(&support::archive(&files), Limits::default()),
+            [format!("{encoded}: the file is not UTF-8")]
+        );
+    }
 }

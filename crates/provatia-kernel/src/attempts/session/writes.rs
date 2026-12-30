@@ -367,6 +367,9 @@ impl<P: Following> AttemptSession<P> {
             .map(|write| self.planned(write.index))
             .collect::<Result<Vec<_>, _>>()?;
         let planned = ItemArrays::of(planned.into_iter());
+        // The sessions and the states, which hold every response, are given
+        // away, so that they are freed once encoded, before the statement is
+        // written to the connection.
         sqlx::query(
             "INSERT INTO item_sessions
                  (tenant_id, attempt_id, plan_index, item_key, item_id, item_version, instance,
@@ -385,9 +388,9 @@ impl<P: Following> AttemptSession<P> {
         .bind(&planned.items)
         .bind(&planned.versions)
         .bind(&planned.instances)
-        .bind(&sessions)
+        .bind(sessions)
         .bind(&revisions)
-        .bind(&states)
+        .bind(states)
         .execute(&mut **transaction)
         .await?;
         Ok(())

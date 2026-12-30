@@ -91,8 +91,8 @@ const FILLED: &str = "
         SELECT organization_id, response_id, response_id, 'staff_member', response_id, 'SCORE', '{}', 'Misread', now()
         FROM responses;
     INSERT INTO interventions
-            (organization_id, intervention_id, entry_id, attempt_id, kind, actor, actor_id, kernel_key, asked_at)
-        SELECT organization_id, entry_id, entry_id, 'att_1', 'termination', 'staff_member', entry_id, 'key', now()
+            (organization_id, intervention_id, entry_id, attempt_id, kind, actor, actor_id, stated_reason, kernel_key, asked_at)
+        SELECT organization_id, entry_id, entry_id, 'att_1', 'termination', 'staff_member', entry_id, 'Telephone', 'key', now()
         FROM entries;
     INSERT INTO incidents
             (organization_id, incident_id, examination_id, entry_id, text, recorder, recorder_id, occurred_at, recorded_at)

@@ -5,9 +5,8 @@
  * zone").
  */
 
-import { sentenceCase } from "../language/sentence-case.ts";
 import type { Language } from "../locales/locale.ts";
-import { localTimeZone } from "./time-zone.ts";
+import { localTimeZone, timeZoneName } from "./time-zone.ts";
 import {
   DAY_MILLISECONDS,
   HOUR_SECONDS,
@@ -67,20 +66,16 @@ function daysUntil(instant: string): number {
 }
 
 /**
- * The day of `instant`: `today`, `tomorrow`, or `Wed 16 Dec`, with a capital
- * where it begins what is said.
+ * The day of `instant`: `today`, `tomorrow`, or `Wed 16 Dec`. What begins with
+ * a day, a moment, or a window is written with `sentenceCase`.
  */
-export function shownDay(
-  instant: string,
-  language: Language,
-  isFirst = true,
-): string {
+export function shownDay(instant: string, language: Language): string {
   const days = daysUntil(instant);
   if (Math.abs(days) <= 1) {
-    const said = new Intl.RelativeTimeFormat(language, {
-      numeric: "auto",
-    }).format(days, "day");
-    return isFirst ? sentenceCase(said, language) : said;
+    return new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(
+      days,
+      "day",
+    );
   }
   const isThisYear =
     new Date(instant).getFullYear() === new Date().getFullYear();
@@ -92,20 +87,16 @@ export function shownDay(
   });
 }
 
-/** `instant` as its day and its time, such as `Tomorrow, 08:00`. */
-export function shownMoment(
-  instant: string,
-  language: Language,
-  isFirst = true,
-): string {
-  return `${shownDay(instant, language, isFirst)}, ${shownClock(instant, language)}`;
+/** `instant` as its day and its time, such as `tomorrow, 08:00`. */
+export function shownMoment(instant: string, language: Language): string {
+  return `${shownDay(instant, language)}, ${shownClock(instant, language)}`;
 }
 
-/** `instant` within a sentence: its time, and its day unless it is today. */
+/** `instant` as its time, with its day unless it is today. */
 export function shownEnd(instant: string, language: Language): string {
   return daysUntil(instant) === 0
     ? shownClock(instant, language)
-    : shownMoment(instant, language, false);
+    : shownMoment(instant, language);
 }
 
 /** The same after a verb, such as `at 16:10`, or `tomorrow at 01:18`. */
@@ -113,7 +104,7 @@ export function shownAt(instant: string, language: Language): string {
   const time = `${AT[language]} ${shownClock(instant, language)}`;
   return daysUntil(instant) === 0
     ? time
-    : `${shownDay(instant, language, false)} ${time}`;
+    : `${shownDay(instant, language)} ${time}`;
 }
 
 /** The time from `from` to `to`, its day once when it is the same. */
@@ -125,7 +116,7 @@ export function shownWindow(
   const end =
     shownDay(from, language) === shownDay(to, language)
       ? shownClock(to, language)
-      : shownMoment(to, language, false);
+      : shownMoment(to, language);
   return `${shownMoment(from, language)} – ${end}`;
 }
 
@@ -159,8 +150,9 @@ export function printedWindow(
     isOneDay
       ? shownClock(instant, language)
       : `${printedDay(instant, language)}, ${shownClock(instant, language)}`;
+  const zone = timeZoneName(language);
   return {
-    day: isOneDay ? `${day}, ${localTimeZone()}` : localTimeZone(),
+    day: isOneDay ? `${day}, ${zone}` : zone,
     from: printed(from),
     to: printed(to),
   };
@@ -171,7 +163,7 @@ export function printedWindow(
  * its weekday, its date, and the time zone.
  */
 export function printedMoment(instant: string, language: Language): string {
-  return `${printedDay(instant, language)}, ${shownClock(instant, language)}, ${localTimeZone()}`;
+  return `${printedDay(instant, language)}, ${shownClock(instant, language)} ${timeZoneName(language)}`;
 }
 
 /**

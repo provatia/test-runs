@@ -189,7 +189,6 @@ test("a change of every setting leaves out what the publication, the close, and 
     admittedBy: "invigilator",
     deviceCheck: "sound",
     endWaits: true,
-    finalWhenChosen: true,
     warningMinutes: "10",
     startCodeMinutes: "5",
     breakMinutes: "15",
@@ -234,7 +233,6 @@ test("a change of every setting leaves out what the publication, the close, and 
       ...untilRelease,
       ...untilClose,
       "admitted_by",
-      "answers_final_when_chosen",
       "attempt_limit",
       "break_minutes",
       "candidates_may_cancel",
@@ -322,7 +320,6 @@ test("a creation states each setting, and leaves out what is missing for the API
     admitted_by: "invigilator",
     device_check: "none",
     end_waits_for_answers: false,
-    answers_final_when_chosen: false,
     time_warning_minutes: 5,
     offered_needs: [],
     results_released: "by_staff",
@@ -407,21 +404,6 @@ test("the supports offered to every candidate are sent as access needs once they
     offered_supports: document,
     offered_needs: [size, { support: "line-reader" }],
   });
-});
-
-/** platform/attempt-settings#Answers final when chosen */
-test("answers final when chosen are read, created, and changed as the examination states them", () => {
-  const final = { ...EXAMINATION, answers_final_when_chosen: true };
-  expect(settingsOf(final).finalWhenChosen).toBe(true);
-  expect(
-    creationOf({ ...NEW_SETTINGS, title: "EPS-TOPIK", finalWhenChosen: true }),
-  ).toMatchObject({ answers_final_when_chosen: true });
-  expect(
-    changeOf(
-      { ...settingsOf(EXAMINATION), finalWhenChosen: true },
-      EXAMINATION,
-    ),
-  ).toEqual({ answers_final_when_chosen: true });
 });
 
 /** platform/staff-interface/examinations#Limit stated */

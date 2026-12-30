@@ -197,6 +197,7 @@ async fn a_release_is_counted_before_it_is_made() {
         json!({
             "releasable": releasable.as_array().map_or(0, Vec::len),
             "releasable_entries": releasable,
+            "releasable_with_incidents": [],
             "not_final": not_final,
             "released": released,
             "results": 3,

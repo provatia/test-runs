@@ -14,6 +14,7 @@ import { type Refusal, RefusalNotice } from "../api/refusal.tsx";
 import { Button, Notice, TextField } from "../components/index.ts";
 import { CodeField } from "../forms/code-field.tsx";
 import { onceSent } from "../forms/once-sent.ts";
+import { moveOn } from "../heading.ts";
 import { usePageTitle, useStrings } from "../locales/localization.tsx";
 
 /** The step: the email address with the password, or the code. */
@@ -51,6 +52,9 @@ export function SignIn({
       .find(({ value }) => value === "")
       ?.focus();
   }, [step, refusal, presses]);
+
+  // The focus goes with its field, to the screen that takes its place.
+  useLayoutEffect(() => moveOn, []);
 
   const signIn = async (entered: string) => {
     if (pending.current) {

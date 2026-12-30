@@ -235,7 +235,6 @@ fn add(
             }
             return Ok(());
         }
-        OutcomeRule::Include(_) => return Err(TestSupportError::OutcomeRule("xi:include")),
     });
     Ok(())
 }

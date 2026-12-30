@@ -255,7 +255,11 @@ Where an examination states when everyone stops, the invigilation screen and tha
 - **THEN** the page says that everyone stops at 12:30, paused or given more time or not, and to a coordinator assigned to the whole examination it offers to change that
 
 ### Requirement: Termination confirmed as the measure for misconduct
-The confirmation of a termination (`specs/platform/invigilation` "Terminating an attempt") SHALL say that termination is the measure for misconduct and leaves the attempt without a score report and without a rank, and SHALL offer in its place, for a candidate who cannot go on for another cause, such as illness, to move the entry to a make-up examination.
+The confirmation of a termination (`specs/platform/invigilation` "Terminating an attempt") SHALL say that termination is the measure for misconduct and leaves the attempt without a score report and without a rank, and SHALL offer in its place, for a candidate who cannot go on for another cause, such as illness, to move the entry to a make-up examination. It SHALL ask for the reason, and SHALL terminate nothing without one.
+
+#### Scenario: Termination without a reason
+- **WHEN** an invigilator confirms a termination and has entered no reason
+- **THEN** the field asks for one in its place, the attempt goes on, and it is terminated once the invigilator has entered "A second telephone on the desk" and confirms again
 
 #### Scenario: Candidate taken ill
 - **WHEN** an invigilator chooses to terminate the attempt of a candidate taken ill, in an examination whose `score_reports` is true

@@ -1,9 +1,9 @@
 /**
  * Entering a list from a file: an empty list to fill in, the button that
- * chooses the filled one, then either each fault of it, by its place in the
- * spreadsheet, what stands there, and what may, or what it would do, for the
- * staff member to have it done (`specs/platform/staff-interface/actions`
- * "Lists entered from a file").
+ * chooses a filled one, then either each fault of it, by its place in the
+ * spreadsheet, what stands there, and what may, or what was read of it and
+ * what it would do, for the staff member to have it done
+ * (`specs/platform/staff-interface/actions` "Lists entered from a file").
  */
 import type { Answer, RequestOptions } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
@@ -25,34 +25,39 @@ import { useLanguage } from "../locales/localization.tsx";
 import { listEntryStrings } from "../locales/part-strings.ts";
 import { Page, type Parent } from "../navigation/page.tsx";
 import {
+  compared,
   faultAt,
   LIST_TYPES,
   type ListColumn,
   type ListFault,
   type ListRow,
   readList,
+  type ReadList,
+  type UnreadPart,
   writeList,
 } from "../spreadsheets/lists.ts";
 import { writeSeparatedValues } from "../spreadsheets/separated-values.ts";
+import { OTHER_HEADINGS } from "./column-names.ts";
 import { saveFile } from "./file-button.tsx";
 
-/** The faults a refused list shows, from its first. */
-const FAULTS_SHOWN = 100;
+/** The rows that show how a list was read, from its first. */
+const ROWS_SHOWN = 3;
+
+/** The most that is shown of its faults, and of what was not read. */
+const MOST_SHOWN = 100;
 
 /** A list that was read, and what the platform would do with it. */
-export interface PreviewedList<Preview> {
+export interface PreviewedList<Preview> extends Omit<ReadList, "faults"> {
   /** The name of the file. */
   readonly file: string;
-  readonly rows: readonly ListRow[];
   readonly preview: Preview;
 }
 
 /** A list that is refused. */
-interface RefusedList {
+interface RefusedList extends Pick<ReadList, "faults" | "unread"> {
   readonly file: string;
   /** How many rows it has below its headings. */
   readonly count: number;
-  readonly faults: readonly ListFault[];
 }
 
 /** `rows` as the file of comma-separated values that the API reads. */
@@ -68,14 +73,14 @@ export function asSeparatedValues(
 }
 
 /**
- * The fault of each of `rows` that `answer` refuses, by its number or by its
- * place in the request, in the column of `columns` it names, or whose member
- * it is within.
+ * The fault of each row of `list` that `answer` refuses, by its number or by
+ * its place in the request, in the column it names, or whose member it is
+ * within: one of the list, or another of `columns`, which it lacks.
  */
 function faultsOf(
   answer: Answer<unknown> | undefined,
   columns: readonly ListColumn[],
-  rows: readonly ListRow[],
+  list: Pick<ReadList, "columns" | "rows">,
 ): readonly ListFault[] {
   const errors = answer?.ok === false ? answer.problem?.errors : undefined;
   return (errors ?? []).flatMap((entry) => {
@@ -85,8 +90,8 @@ function faultsOf(
         : "row" in entry
           ? [undefined, String(entry.row - 1), entry.column_name]
           : [];
-    const row = at === undefined ? undefined : rows[Number(at)];
-    const column = columns.find(
+    const row = at === undefined ? undefined : list.rows[Number(at)];
+    const column = [...list.columns, ...columns].find(
       ({ id }) => id === member || member?.startsWith(`${id}/`) === true,
     );
     return row === undefined || column === undefined
@@ -107,7 +112,10 @@ function together(
   );
 }
 
-/** The columns `columns`, each found by its heading in every language. */
+/**
+ * The columns `columns`, each found by its heading in every language, and by
+ * what else lists call it.
+ */
 async function inEveryLanguage(
   columns: readonly ListColumn[],
 ): Promise<readonly ListColumn[]> {
@@ -122,12 +130,71 @@ async function inEveryLanguage(
         isNamed(headings, column.id) ? [headings[column.id]] : [],
       ),
     ],
+    ...(isNamed(OTHER_HEADINGS, column.id)
+      ? { otherHeadings: OTHER_HEADINGS[column.id] }
+      : {}),
   }));
+}
+
+/** What of a file was not read, or nothing where all of it was. */
+function Unread({
+  parts,
+}: {
+  readonly parts: readonly UnreadPart[];
+}): ReactNode {
+  const words = listEntryStrings.useStrings();
+  const list = new Intl.ListFormat(useLanguage());
+  const shown = parts
+    .slice(0, MOST_SHOWN)
+    .map(({ kind, name }) => words.unread[kind](name));
+  return parts.length === 0 ? null : (
+    <p>
+      {words.notRead(list.format(shown))}
+      {parts.length > shown.length
+        ? ` ${words.others(parts.length - shown.length)}`
+        : null}
+    </p>
+  );
+}
+
+/**
+ * How `list` was read: its first rows, under the name of each column and what
+ * the file calls it, and what was not read.
+ */
+export function AsRead({
+  list: { columns, rows, unread },
+}: {
+  readonly list: Pick<ReadList, "columns" | "rows" | "unread">;
+}): ReactNode {
+  const words = listEntryStrings.useStrings();
+  const shown = rows.slice(0, ROWS_SHOWN);
+  return (
+    <>
+      <Table<ListRow>
+        label={words.firstLines}
+        columns={columns.map(({ id, heading, headings: [name] }, place) => ({
+          id,
+          name:
+            compared(heading) === compared(name)
+              ? name
+              : words.named(name, heading),
+          isRowHeader: place === 0,
+          cell: ({ cells }) => cells[id],
+        }))}
+        rows={shown}
+        rowKey={({ number }) => String(number)}
+      />
+      {rows.length > shown.length ? (
+        <p>{words.others(rows.length - shown.length)}</p>
+      ) : null}
+      <Unread parts={unread} />
+    </>
+  );
 }
 
 /** The screen of a list that is refused. */
 function Refused({
-  refused: { file, count, faults },
+  refused: { file, count, faults, unread },
   parent,
   choose,
 }: {
@@ -136,7 +203,7 @@ function Refused({
   readonly choose: ReactNode;
 }): ReactNode {
   const words = listEntryStrings.useStrings();
-  const shown = faults.slice(0, FAULTS_SHOWN);
+  const shown = faults.slice(0, MOST_SHOWN);
   return (
     <Page
       title={words.toCorrect(new Set(faults.map(({ row }) => row)).size)}
@@ -179,6 +246,7 @@ function Refused({
         {faults.length > shown.length ? (
           <p>{words.others(faults.length - shown.length)}</p>
         ) : null}
+        <Unread parts={unread} />
         {choose}
       </div>
     </Page>
@@ -202,10 +270,10 @@ export function ListEntry<Preview>({
   readonly columns: readonly ListColumn[];
   /** The column in which no two rows hold the same, if one is. */
   readonly rowKey?: string;
-  /** What the platform answers that `rows` would do. */
+  /** What the platform answers that `list` would do. */
   readonly check: (
     operation: Operation,
-    rows: readonly ListRow[],
+    list: ReadList,
   ) => Promise<Answer<Preview> | undefined>;
   /**
    * The screen of what a list would do, which calls `leave` to enter none,
@@ -227,7 +295,6 @@ export function ListEntry<Preview>({
   ) => ReactNode;
 }): ReactNode {
   const words = listEntryStrings.useStrings();
-  const language = useLanguage();
   const checking = useOperation();
   const [isReading, setIsReading] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -238,30 +305,31 @@ export function ListEntry<Preview>({
   };
 
   const read = async (file: File): Promise<typeof found> => {
-    const either = new Intl.ListFormat(language, { type: "disjunction" });
-    const { rows, faults: own } = await readList(
+    const list = await readList(
       file,
       await inEveryLanguage(columns),
       rowKey,
-      {
-        oneOf: (headings) => either.format(headings),
-        missing: words.missing,
-        alsoAt: words.alsoAt,
-        quote: words.quote,
-      },
+      words,
     );
+    const { rows, faults: own, unread } = list;
     if (rows.length === 0 && own.length === 0) {
       setProblem(words.noRows);
       return undefined;
     }
-    const answer = rows.length === 0 ? undefined : await check(checking, rows);
-    const faults = together(own, faultsOf(answer, columns, rows));
+    const answer = rows.length === 0 ? undefined : await check(checking, list);
+    const faults = together(own, faultsOf(answer, columns, list));
     if (faults.length > 0) {
       checking.refuse();
-      return { file: file.name, count: rows.length, faults };
+      return { file: file.name, count: rows.length, faults, unread };
     }
     return answer?.ok === true
-      ? { file: file.name, rows, preview: answer.value }
+      ? {
+          file: file.name,
+          columns: list.columns,
+          rows,
+          unread,
+          preview: answer.value,
+        }
       : undefined;
   };
   const take = async (file: File) => {
@@ -312,10 +380,10 @@ export function ListEntry<Preview>({
     />
   ) : (
     confirm(found, leave, (answer) => {
-      const { file, rows } = found;
-      const faults = faultsOf(answer, columns, rows);
+      const { file, rows, unread } = found;
+      const faults = faultsOf(answer, columns, found);
       if (faults.length > 0) {
-        show({ file, count: rows.length, faults });
+        show({ file, count: rows.length, faults, unread });
       }
     })
   );

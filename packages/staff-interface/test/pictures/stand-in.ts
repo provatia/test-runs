@@ -253,7 +253,6 @@ export const OPEN: ExaminationInFull = {
   admitted_by: "invigilator",
   device_check: "none",
   end_waits_for_answers: false,
-  answers_final_when_chosen: false,
   time_warning_minutes: 5,
   results_released: "by_staff",
   candidates_may_cancel: false,
@@ -320,6 +319,7 @@ export const CLOSED: ExaminationInFull = {
   entries_waiting: 0,
   responses_to_mark: 0,
   entries_unreleased: 4,
+  entries_not_final: 1,
 };
 
 /** One whose candidates enter alone, open for months. */
@@ -570,7 +570,7 @@ const DESCRIPTION: ContentDescription = {
   outcomes: [{ identifier: "SCORE", minimum: 0, maximum: 100 }],
   structure: {
     time_limits: { maximum_seconds: 5400 },
-    parts: TEST.parts.map(({ identifier: part, title = "", sections }) => ({
+    parts: TEST.parts.map(({ identifier: part, title, sections }) => ({
       identifier: part,
       title,
       navigation_mode: "nonlinear",
@@ -580,7 +580,7 @@ const DESCRIPTION: ContentDescription = {
       questions_given: 2 * sections.length,
       sections: sections.map((section) => ({
         identifier: section.identifier,
-        title: section.title ?? "",
+        title: section.title,
         depth: 0,
         questions: 2,
         questions_given: 2,
@@ -650,33 +650,31 @@ export const UNLIKE = itemOf("Two pendulums compared", 4, {
 /** The questions of the test in their places, where it was imported. */
 const HELD: QuestionsOfTest = {
   version: 3,
-  parts: TEST.parts.map(
-    ({ identifier: part, title = "", sections }, index) => ({
-      identifier: part,
-      title,
-      sections: sections.map((section) => ({
-        identifier: section.identifier,
-        title: section.title ?? "",
-        questions: (index === 0
-          ? CONTENT.slice(1, 3)
-          : [
-              ...CONTENT.slice(3),
-              itemOf("Colours of a sunset", 20, { question_kinds: ["essay"] }),
-            ]
-        ).map(({ id, title: asked, question_kinds: kinds = [] }, place) => ({
-          place: `${section.identifier}-${String(place)}`,
-          item: id,
-          version: 1,
-          title: asked,
-          question_kinds: kinds,
-          ...(index === 0
-            ? { points: 1, answer_points: [{ least: 0, most: 1 }] }
-            : {}),
-          exchangeable: true,
-        })),
+  parts: TEST.parts.map(({ identifier: part, title, sections }, index) => ({
+    identifier: part,
+    title,
+    sections: sections.map((section) => ({
+      identifier: section.identifier,
+      title: section.title,
+      questions: (index === 0
+        ? CONTENT.slice(1, 3)
+        : [
+            ...CONTENT.slice(3),
+            itemOf("Colours of a sunset", 20, { question_kinds: ["essay"] }),
+          ]
+      ).map(({ id, title: asked, question_kinds: kinds = [] }, place) => ({
+        place: `${section.identifier}-${String(place)}`,
+        item: id,
+        version: 1,
+        title: asked,
+        question_kinds: kinds,
+        ...(index === 0
+          ? { points: 1, answer_points: [{ least: 0, most: 1 }] }
+          : {}),
+        exchangeable: true,
       })),
-    }),
-  ),
+    })),
+  })),
 };
 
 /** The list of `content`, by the identifiers, the kind, and the topic asked. */
@@ -1058,6 +1056,7 @@ export const RELEASE: ReleaseCounts = {
   not_final: 1,
   releasable: 3,
   releasable_entries: ENTRIES.slice(0, 3).map(({ id }) => id),
+  releasable_with_incidents: [],
   released: 0,
   results: 5,
   not_rescored: 0,

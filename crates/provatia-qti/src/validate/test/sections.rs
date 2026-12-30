@@ -51,9 +51,7 @@ pub(super) fn adaptive(report: &mut Report<'_>, section: &AssessmentSection, top
 /// with-replacement is true" (QTI 3.0.1 information model, Table 5.129.1),
 /// and at least the number of its required members, "It is an error if a
 /// section contains a selection rule that selects fewer child elements than
-/// the number of required elements it contains" (Table 4.2.2). The members
-/// of a section that holds an `xi:include` are not known, and are not
-/// counted. `included` gives the section a section reference includes, which
+/// the number of required elements it contains" (Table 4.2.2). `included` gives the section a section reference includes, which
 /// is required as one in the place of the reference would be, where it can
 /// be read.
 pub(super) fn selection<'m>(
@@ -78,13 +76,6 @@ pub(super) fn selection<'m>(
         );
         return;
     }
-    if section
-        .members
-        .iter()
-        .any(|member| matches!(member, SectionMember::Include(_)))
-    {
-        return;
-    }
     let members = section.members.len();
     let required = section
         .members
@@ -96,7 +87,6 @@ pub(super) fn selection<'m>(
                 SectionMember::SectionRef(section_ref) => {
                     included(section_ref).and_then(|document| document.required.as_ref())
                 }
-                SectionMember::Include(_) => None,
             }
             .is_some_and(|required| *required.value())
         })

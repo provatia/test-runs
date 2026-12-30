@@ -4,6 +4,7 @@ import type {
   Group,
   ListedContent,
   Me,
+  Organization,
   StaffMember,
 } from "@provatia/platform-client";
 import type { ReactNode } from "react";
@@ -18,9 +19,11 @@ import {
 import { ENGLISH as NEEDS } from "../../../src/locales/access-needs/english.ts";
 import { ENGLISH as CANDIDATES } from "../../../src/locales/candidates/english.ts";
 import { ENGLISH } from "../../../src/locales/english.ts";
+import { ENGLISH as SETTINGS } from "../../../src/locales/settings/english.ts";
 import { AccessNeedsSection } from "../../../src/screens/candidates/access-needs.tsx";
 import { GroupScreen } from "../../../src/screens/candidates/group.tsx";
 import { TopicForm } from "../../../src/screens/item-bank/topic.tsx";
+import { ClosedExaminationSettings } from "../../../src/screens/settings/closed-examinations.tsx";
 import { StaffMemberScreen } from "../../../src/screens/settings/staff-members/staff-member.tsx";
 import {
   answerRequests,
@@ -133,6 +136,26 @@ test("a topic changed over a colleague's stays in its field, which says what the
   await expect.poll(() => kept.resource.topic).toBe("Waves");
   await expect.poll(() => field.getAttribute("aria-invalid")).toBeNull();
   expect(host.querySelector("[role='alert']")).toBeNull();
+});
+
+/** platform/staff-interface/actions#Topic changed by two people */
+test("a retention says what a colleague changed it to", async () => {
+  const { kept, change } = platformOf<Organization>("/v1/organization", {
+    photo_retention_days: null,
+    examination_retention_days: 365,
+    next_examination_deletion: null,
+  });
+  const { host } = showScreen(<ClosedExaminationSettings />);
+  const field = await fieldOf(host, SETTINGS.closedExaminations.retention);
+  await userEvent.fill(field, "90");
+  change({ examination_retention_days: 730 });
+  press(buttonOf(host, ENGLISH.save));
+
+  await expect
+    .poll(() => saidBy(field))
+    .toContain(ENGLISH.changedMeanwhile("730"));
+  expect(field.value).toBe("90");
+  expect(kept.resource.examination_retention_days).toBe(730);
 });
 
 /** platform/staff-interface/actions#Topic changed by two people */

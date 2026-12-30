@@ -13,6 +13,10 @@ The examinations SHALL be listed by when they need someone: those that are open 
 - **WHEN** an invigilator opens the staff interface while one examination is open, with a candidate who waits, and another is a draft
 - **THEN** the first stands under "Now", says that 1 waits, and leads to its invigilation screen, and the draft stands under "Next"
 
+#### Scenario: Results that wait for others
+- **WHEN** a staff member holding only the results role opens the list and the page of a closed examination in which 27 results are final and 3 wait for a mark, and again once the 27 are released
+- **THEN** both say that 27 are to be released, that 3 wait for a mark or a score, and lead to the release, and later that 3 wait, and lead to none
+
 #### Scenario: One filled button of the list
 - **WHEN** candidates wait in two of the examinations under "Now", and later in none
 - **THEN** the one filled button of the list is that of the first of the two, and later the one that creates an examination
@@ -247,6 +251,13 @@ Where a staff member chooses one of several examinations, as for a move or an as
 - **WHEN** a coordinator enters the absent of a mathematics examination on 12 January, while a physics examination opens on 18 January, make-up examinations of the same test open on 20 and 28 January, and one of 4 January was never closed
 - **THEN** the choice offers the two of the same test in order of their days, then the physics examination, each with its test, and not the one of 4 January
 
+### Requirement: Files of an examination by its title
+Each list, workbook, and archive that the staff interface saves of an examination SHALL have the examination's title in its name, and that of one room its room too.
+
+#### Scenario: Results of two subjects
+- **WHEN** a teacher downloads the results of "Mathematics XI, mid-term" and of "Physics XI, mid-term"
+- **THEN** the files are called "results Mathematics XI, mid-term.xlsx" and "results Physics XI, mid-term.xlsx"
+
 ### Requirement: Settings of an examination by when they act
 The staff interface SHALL show the settings of an examination in groups, in the order in which they act on a candidate: where it is taken; admission; the question screen; marking; results; cohort scores; and the score board. Those that the publication or the close fixed (`specs/platform/examinations` "Changes to a published examination") SHALL stand together after them, each with its value, and any other that the staff member may not change in its place, with the reason.
 
@@ -351,6 +362,13 @@ The settings of an examination SHALL offer each score of its test that a rank ca
 #### Scenario: Scores that are one
 - **WHEN** a teacher makes the test "Ulangan Matematika 7" of 20 pasted questions, whose one test part and one section have that title too, and offers it
 - **THEN** the settings offer the total to rank by, and no other score
+
+### Requirement: Settings that need the test
+Until a test is chosen, the settings of a new examination SHALL say beside the rank, and at the times of the test parts, that the test is to be chosen first.
+
+#### Scenario: Settings opened before a test is chosen
+- **WHEN** a coordinator opens the other settings of a new examination and has chosen no test
+- **THEN** the rank and the times of the parts say "Choose the test first.", and nothing asks for a score to rank by
 
 ### Requirement: Rank that is full
 Where the rank of an examination compares as many scores as it may, or every score of the test, its settings SHALL say so beside the button that adds one, and a screen reader SHALL say it as the last is added. The button SHALL keep the focus and SHALL add nothing more.
@@ -514,6 +532,10 @@ The candidates of an examination SHALL be saved as a file with the number, name,
 - **WHEN** an administrator saves the list of 3 candidates, writes 387 in the place of 377 for Budi, and 366 for Citra, who has no "Nilai SKD", and enters the file
 - **THEN** the screen shows "377 becomes 387" for Budi and "Nothing becomes 366" for Citra, says that 1 line says what is there already, and enters the list once "Change 2 scores" is pressed
 
+#### Scenario: First list of an examination
+- **WHEN** a coordinator enters a list of 2 candidates in an examination without any
+- **THEN** the page shows both, offers the list of them as a file, and no longer the empty one to fill in
+
 #### Scenario: Scores and parts of one name in a list
 - **WHEN** the test calls two scores from elsewhere "Nilai SKD" and two of its parts "Fisika", and an administrator saves the list of a candidate who chose the second part, and enters it as it is
 - **THEN** both scores and the second part are entered as they were
@@ -568,11 +590,15 @@ The list of the candidates of an examination, and the screen of one of them, SHA
 - **THEN** the row of Ani says "absent", where it said "not here yet" before the close
 
 ### Requirement: What changes after the start of one candidate
-The screen of a candidate SHALL say that the parts can be changed until they start, and SHALL show the parts and the time of their own as text from then on. A score from elsewhere SHALL be entered by a staff member whose roles give `results:write`, before the start and after it, and be shown to another as text. The screen SHALL ask for the reason of a score it changes once the results of the candidate are released (`specs/platform/entries` "Score changed after the release").
+The screen of a candidate SHALL say that the parts can be changed until they start, and SHALL show the parts and their own time as text from then on. A score from elsewhere, or that they have none, SHALL be entered by a staff member whose roles give `results:write`, before the start and after it, and be shown to another as text. The screen SHALL ask for the reason of a score it changes once the results of the candidate are released (`specs/platform/entries` "Score changed after the release").
 
 #### Scenario: Score read by an invigilator
 - **WHEN** an invigilator opens the screen of a candidate whose attempt has started, who chose "Psikotes tambahan" and has no "Nilai SKD"
 - **THEN** it reads "Nilai SKD: None yet" and "Parts they chose: Psikotes tambahan", and has no field for either
+
+#### Scenario: Candidate without a score from elsewhere
+- **WHEN** an administrator says of a candidate that they have no "Nilai SKD", and presses Save, and later enters 412 for them
+- **THEN** the entry goes without the score, the screen says so when it is opened again, and holds 412 later
 
 #### Scenario: Score put right after the release
 - **WHEN** an administrator enters 450 in place of 350 for a candidate whose results are released, and presses Save
@@ -697,6 +723,13 @@ Where the settings of an examination move its opening and its closing by the sam
 #### Scenario: Room left out by an earlier end
 - **WHEN** the coordinator lets that examination end at 12:00 on 16 January instead
 - **THEN** the field of that time says that the room "Bandung 2" has times outside it, and the examination ends at 17:00
+
+### Requirement: Slips of an examination that moved
+Once the settings of a published examination with candidates have changed when it opens or closes, its page SHALL say that the slips printed before still say the former times, and lead to printing them again.
+
+#### Scenario: Published examination put off by a day
+- **WHEN** a coordinator moves a published examination of 4 candidates from 29 to 30 December, and saves it
+- **THEN** its page says that the slips printed before still say the former times, and leads to printing 4 again
 
 ### Requirement: Room that is not used
 The page of a room with candidates who have not begun SHALL lead to dividing them among the other rooms, where one is not over. The list of the rooms SHALL remove a room that nobody is in at once, and SHALL offer to take that back.

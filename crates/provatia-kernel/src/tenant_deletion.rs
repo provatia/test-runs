@@ -157,7 +157,7 @@ const QUEUES: [Table; 4] = [
 
 /// The tables left once the attempts and the deliveries are deleted, each
 /// before those its rows reference.
-const TABLES: [Table; 16] = [
+const TABLES: [Table; 15] = [
     Table {
         name: "idempotency_keys",
         key: "key",
@@ -174,7 +174,6 @@ const TABLES: [Table; 16] = [
     by_uuid("test_version_items", "test_id"),
     by_uuid("test_version_documents", "test_id"),
     by_uuid("content_references", "content_id"),
-    by_uuid("parts", "root_id"),
     by_uuid("root_paths", "root_id"),
     by_uuid("assets", "asset_id"),
     by_uuid("content_versions", "content_id"),

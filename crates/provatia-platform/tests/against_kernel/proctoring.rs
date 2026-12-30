@@ -10,7 +10,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::{Answer, SendChecked};
-use crate::support::{Published, taken_attempt, timed_package};
+use crate::support::{MISCONDUCT, Published, taken_attempt, timed_package};
 
 /// The scopes the service needs.
 const SCOPES: [&str; 4] = [
@@ -165,7 +165,9 @@ async fn a_proctoring_service_conducts_an_examination_with_its_platform_credenti
     assert_eq!(flagged["attempt"], attempt);
 
     // Section 5.1.4: terminate.
-    let terminated = service.act(entry, "termination", None).await;
+    let terminated = service
+        .act(entry, "termination", Some(json!({ "reason": MISCONDUCT })))
+        .await;
     assert_eq!(terminated["id"], entry.to_string());
     assert_eq!(terminated["attempt"], attempt);
     published.completed(1).await;

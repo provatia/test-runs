@@ -14,11 +14,15 @@ The item bank of an organisation SHALL hold exactly the content objects of its t
 - **THEN** `q9` is listed
 
 ### Requirement: Package import
-The assessment platform SHALL import a QTI content package of at most 128 MiB into the item bank, and SHALL answer with the items, tests, sections, and stimuli the import created or gave a new version, each with its identifier and version. While the instance has no room for the package beside those of other imports, the import SHALL wait, and SHALL be refused within 1 minute, saying when it may be repeated.
+The assessment platform SHALL import a QTI content package of at most 128 MiB into the item bank, and SHALL answer with its items, tests, sections, and stimuli, each with its identifier and version, whether it is unchanged, and which earlier version it brought back. While the instance has no room for the package beside those of other imports, the import SHALL wait, and SHALL be refused within 1 minute, saying when it may be repeated.
 
 #### Scenario: Package of three items and a test
 - **WHEN** an author imports a package holding the items `q1`, `q2`, and `q3` and a test that references them
 - **THEN** the response lists four content objects, each with its kind, QTI identifier, title, and version 1
+
+#### Scenario: Package with one changed question
+- **WHEN** an author imports a package, then that package with one question changed, and then the first again
+- **THEN** the second answer marks each other question unchanged, the third says that the question has the document of version 1 again, and an event stands for each version stored alone
 
 #### Scenario: Package of 129 MiB
 - **WHEN** an author imports a package of 129 MiB
@@ -261,11 +265,11 @@ A preview SHALL keep nothing from being deleted. A deletion that only previews h
 - **THEN** the refusal names "Planets" alone, and the preview goes on
 
 ### Requirement: Structure of a test
-The assessment platform SHALL return with a test version the structure that `specs/qti/content-inspection` "Structure of a test" describes, with how many questions each test part and section holds in the place of its item references, an item counting as the questions it states. It SHALL say how many of them a candidate is given whom no rule leads past one, unless a CAT engine chooses the items or a selection draws among unequal ones, so that some may be given more than others.
+The assessment platform SHALL return with a test version the structure that `specs/qti/content-inspection` "Structure of a test" describes, a part without a title being called by those of its sections, with how many questions each test part and section holds in the place of its item references, an item counting as the questions it states. It SHALL say how many of them a candidate is given whom no rule leads past one, unless a CAT engine chooses the items or a selection draws among unequal ones.
 
 #### Scenario: Structure returned
-- **WHEN** an author reads an imported test version of one `nonlinear` test part of the sections `TWK` of 30 items, `TIU` of 35, and `TKP` of 45
-- **THEN** the test version is returned with that test part, which holds and gives 110 questions, and its three sections in that order, with 30, 35, and 45
+- **WHEN** an author reads an imported test version of one `nonlinear` test part without a title, of the sections `TWK` of 30 items, `TIU` of 35, and `TKP` of 45
+- **THEN** the test version is returned with that test part, titled "TWK, TIU, TKP", which holds and gives 110 questions, and its three sections in that order, with 30, 35, and 45
 
 #### Scenario: Text of ten gaps and a page of instructions
 - **WHEN** an author reads a test whose section holds a page of instructions, a question, and a text that states 10 questions

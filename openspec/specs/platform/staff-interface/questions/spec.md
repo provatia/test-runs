@@ -519,6 +519,17 @@ Where an import stored a question on which nobody can score, whose key holds an 
 - **WHEN** an author imports a package of questions with nothing to check
 - **THEN** the page lists all under one heading
 
+### Requirement: What was here before an import
+Where an import put content back to an earlier version, the interface SHALL list it before all else, say which version it is again, and lead to the version it replaced. It SHALL list last what the package holds as it was here already, and SHALL say how many versions were stored, or that nothing was new.
+
+#### Scenario: Older package imported
+- **WHEN** an author imports a package of three questions, of which one was here in the same version, one is changed, and one has the document of version 1, which version 2 had replaced
+- **THEN** the page lists the third first, as version 1 again, with a link to version 2, then the second, and then the first as unchanged
+
+#### Scenario: Package of what is here
+- **WHEN** an author imports a package whose content is all here in the same versions
+- **THEN** the page says that nothing is new
+
 ### Requirement: What will not work in a question
 The page of a question SHALL say, without being asked, that nobody can score on it, and where and how its key is wrong: the options it names that the question does not have, the pairs nobody can make, or the number of answers a candidate may give. It SHALL name each companion material, and say that Provatia does not show it to candidates, and that it is to be handed out in the room or put into the question. One notice SHALL say this and how the question is corrected, here or where it came from.
 
@@ -568,7 +579,11 @@ The page of a question that can be changed SHALL offer to make another like it, 
 - **THEN** the new question is stored in the same root and shows the picture
 
 ### Requirement: What a version asks and scores
-The page of a version of a content object SHALL name its kinds of question in plain words, and never by a name of a QTI element alone, and its outcomes with their ranges and who scores them. It SHALL say, without being asked, which entries of the table of an outcome no score reaches, and why.
+The page of a version of a content object SHALL name its kinds of question in plain words, and never by a name of a QTI element alone, and its outcomes with their ranges and who scores them. It SHALL say, without being asked, which entries of the table of an outcome no score reaches, and why, and of a question or a passage whose sound tests listening, that nothing stands for the sound.
+
+#### Scenario: Question that tests listening opened
+- **WHEN** a staff member opens a question whose author stated that its sound tests listening
+- **THEN** the page says that a candidate who cannot hear the sound gets nothing in its place
 
 #### Scenario: Kinds of question of a test
 - **WHEN** an author opens a test that holds choice questions and an essay
@@ -670,7 +685,7 @@ A line between or behind the options of a pasted question that holds a number al
 - **THEN** the page names the question as not read, and shows no option "Venus ☒" or "Mars ✓"
 
 ### Requirement: Letters within the words of pasted options
-A letter with a full stop within the words of an option, as in "E. coli", SHALL be of these words where the options begin their lines or stand behind a gap. A pasted question whose letters leave open which of them begin an option SHALL be named as not read, with all its options.
+A letter with a full stop within the words of an option, as in "E. coli", SHALL be of these words where the options begin their lines or stand behind a gap. A pasted question whose letters leave open which of them begin an option SHALL be named as not read, with all its options, and the question behind it SHALL be read as one of its own.
 
 #### Scenario: Initial within an option
 - **WHEN** the options of a pasted question stand on lines of their own as "A. bacteria E. coli", "B. a virus", "C. yeast", and "D. a worm"
@@ -679,6 +694,18 @@ A letter with a full stop within the words of an option, as in "E. coli", SHALL 
 #### Scenario: Letter that may be of an option
 - **WHEN** a pasted line reads "A. Block B. Floor 2 B. Station Road C. Mill Lane", or "C. bacteria E. coli" stands before "D. a virus"
 - **THEN** the page names the question as not read, and shows no options of it
+
+#### Scenario: Letter that ends an option beside another
+- **WHEN** beneath a pasted question stand "A. Vitamin A." and "C. Vitamin C." on one line, with a tab between them, and "B. Vitamin B." and "D. Vitamin E." on the next
+- **THEN** it has these four options
+
+#### Scenario: Columns that a name may stand in
+- **WHEN** beneath a pasted question stand the lines "A. bacteria E. coli D. yeast", "B. a virus E. a worm", and "C. a mould", with a single space before each letter
+- **THEN** the page names the question as not read, and shows no options of it
+
+#### Scenario: Question behind one whose options are not read
+- **WHEN** question 3 counts (1) to (3) and its last option reads "C. bacteria E. coli", question 4 with two options stands behind it, and then "Kunci: 3. A 4. B"
+- **THEN** the page names question 3 and "Kunci: 3. A" as not read, and shows question 4 with its own two options, of which B is right
 
 ### Requirement: Raised and lowered characters of a pasted text
 What a document raises or lowers SHALL stand in the pasted text in the characters that Unicode has for it, and otherwise behind "^" or "_", so that a power is not read as a number.
@@ -799,7 +826,7 @@ Letters with a comma, a semicolon, "&", "+", "and", or "dan" between them SHALL 
 - **THEN** the page says beside the last that "Kunci: B, A, C" is not clear, and beside the others that they have no answer
 
 ### Requirement: Keys at the end of pasted questions
-Where answers stand together after pasted questions, each behind the number of its question, such as `1. A 2. C` or a row of a table for each, the interface SHALL read each as the answer line of the question with that number, among those that follow the keys before. It SHALL name as not read a key whose number none of these questions has, or more than one, and those of statements that a question counts, and SHALL match none by its place.
+Where answers stand together after pasted questions, each behind the number of its question, such as `1. A 2. C` or a row of a table for each, the interface SHALL read each as the answer line of the question with that number, among those that follow the keys before. It SHALL name as not read a key whose number none of these questions has, or more than one, counting those whose options are not read, and those of statements that a question counts, and SHALL match none by its place.
 
 #### Scenario: Keys at the end of a document
 - **WHEN** an author pastes questions 1 to 3 without a line for their answers, and after them "Kunci: 1. B 2. A 3. A"
@@ -812,6 +839,10 @@ Where answers stand together after pasted questions, each behind the number of i
 #### Scenario: Key of a question that is not there
 - **WHEN** an author pastes questions 1 to 3 and "Kunci: 1. B 2. A 4. A"
 - **THEN** the page says that question 3 has no answer, and names "Kunci: 4. A" as not read
+
+#### Scenario: Key that may be of a question not read
+- **WHEN** part I of a pasted text holds question 1, whose options are not read, and question 2, part II holds another question 1, and "Kunci: 1. B 2. A" stands behind them
+- **THEN** A is right in question 2, and the page says that question 1 of part II has no answer, and names "Kunci: 1. B" as not read
 
 #### Scenario: Two parts, each with its keys
 - **WHEN** a pasted text holds two parts whose questions each count from 1, each part followed by its keys
@@ -969,7 +1000,7 @@ Opened from a section of a template, the page of pasted questions SHALL say besi
 - **THEN** the page says beside it what a right and a wrong answer must give in the section, and saves it when asked
 
 ### Requirement: Points of each option pasted
-The page of pasted questions SHALL read points for each option from the line, or the last cell of a spreadsheet's row, that otherwise states the right letter, as each option's letter followed by its points, with or without a space or an equals sign between them. A question that leaves out an option there SHALL be shown as unfinished, naming the letter, and SHALL not be saved until its points are entered.
+The page of pasted questions SHALL read points for each option from the line, or the last cell of a spreadsheet's row, that otherwise states the right letter, as each option's letter and its points, with or without a space or an equals sign between them. A question that leaves out an option there SHALL be shown as unfinished, naming the letter, and SHALL not be saved until its points are entered. Points that contradict others SHALL count as none and, as those of no option, be shown beside it.
 
 #### Scenario: Five options from five points to one
 - **WHEN** an author pastes a question of the options A to E with the line "Jawaban: A5 B4 C3 D2 E1", and saves it
@@ -978,6 +1009,14 @@ The page of pasted questions SHALL read points for each option from the line, or
 #### Scenario: Letter left out
 - **WHEN** the line of a pasted question of the options A to E reads "Jawaban: A5 B4 C3 E1"
 - **THEN** the page names D as the option without points, and saves the question once they are entered
+
+#### Scenario: Two different points for an option
+- **WHEN** the line of a pasted question of the options A and B reads "Jawaban: A5 B4 A3"
+- **THEN** the page says beside it that "A5 B4 A3" is not clear, and names A as the option without points
+
+#### Scenario: Points of a letter without an option
+- **WHEN** the line of a pasted question of the options A to E reads "Jawaban: A5 B4 C3 D2 E1 F0"
+- **THEN** the page shows the points of the five options, and says that "A5 B4 C3 D2 E1 F0" is not clear
 
 ### Requirement: Test of pasted questions
 The page of the questions SHALL offer to paste questions beside writing one. The page of pasted questions SHALL offer, once they are saved, a new test that holds them in their order, unless it was opened from a section or a passage, to which it leads back.

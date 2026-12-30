@@ -16,7 +16,8 @@ export interface Choices<Value> {
   readonly has: (key: string) => boolean;
   readonly add: (key: string, value: Value) => void;
   readonly remove: (key: string) => void;
-  readonly clear: () => void;
+  /** Chooses `entries`, each with the key of its row, and no other. */
+  readonly reset: (entries?: Iterable<readonly [string, Value]>) => void;
 }
 
 /** A choice of nothing. */
@@ -47,8 +48,11 @@ function createChoices<Value>(): Choices<Value> {
       held.delete(key);
       changed();
     },
-    clear: () => {
+    reset: (entries = []) => {
       held.clear();
+      for (const [key, value] of entries) {
+        held.set(key, value);
+      }
       changed();
     },
   };

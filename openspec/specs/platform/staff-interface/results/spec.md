@@ -123,6 +123,13 @@ The results of an examination SHALL say how many are to release, how many are no
 - **WHEN** an administrator opens the results of an open examination that releases each result as its candidate ends, 3 of which are released
 - **THEN** the screen says that 3 are released, and nothing of a release once the examination is closed
 
+### Requirement: Holding results back
+While results are to release, the staff interface SHALL say beside each whether an incident is recorded of its candidate, and SHALL say of how many before it releases them. It SHALL let a staff member release only some, SHALL begin that choice with every result to release, and SHALL let them take all out of it at once.
+
+#### Scenario: Candidate under investigation held back
+- **WHEN** an administrator releases the results of three candidates, of one of whom an invigilator recorded an incident
+- **THEN** the row of that candidate says that something was written down, and so does the question whether to release three; who then releases only some unticks that one, and the other two are released
+
 ### Requirement: Keys are checked before a release
 While an examination has results to release, the staff interface SHALL show above its results the questions least often answered right (`specs/platform/results-release` "Questions least often answered right"), and say that their keys be checked before the release. Each SHALL hold its number and its title, its share right in whole per cent, and how many chose the right option and how many the wrong one chosen most, and SHALL lead to the question. While they are counted, it SHALL say so.
 
@@ -167,6 +174,10 @@ The result of an attempt SHALL list each question under the number the candidate
 #### Scenario: Points that add up
 - **WHEN** an administrator opens the result of a candidate who answered the first of three questions, worth 5 points each, right, chose B in the second, where C is right, and never opened the third
 - **THEN** "1 of 3 right. 1 was never opened, worth 5 points." stands above "5 of 5", "Answered B. C is right." with "0 of 5", and "Never opened." with "0 of 5"
+
+#### Scenario: Pairs that a candidate left out
+- **WHEN** an administrator opens the result of a candidate who opened a question of pairs worth 5 points, and answered nothing
+- **THEN** its row says "Not answered." with "0 of 5", and not that it is not right
 
 #### Scenario: Annulled question in a result
 - **WHEN** an administrator opens the result of a candidate who answered an annulled question worth 5 points wrong
@@ -381,7 +392,7 @@ The table that the results of an examination offer for download SHALL be an Exce
 
 #### Scenario: Results opened in a spreadsheet
 - **WHEN** an administrator downloads in Indonesian the results of an examination in which the candidate `0042`, in the room "Lab 1", has 32.0909 in the outcome labelled "Nilai akhir", on a computer in the time zone `Asia/Jayapura`
-- **THEN** the workbook has the columns "Nomor", "Ruang", "Mulai (Asia/Jayapura)", and "Nilai akhir" among others, and in the candidate's row the text 0042, "Lab 1", the state "Final", and the number 32.0909
+- **THEN** the workbook has the columns "Nomor", "Ruang", "Mulai (WIT)", and "Nilai akhir" among others, and in the candidate's row the text 0042, "Lab 1", the state "Final", and the number 32.0909
 
 ### Requirement: Standardised scores compare within one examination
 The page that sets the cohort scores of an examination, and, where one of them is `standardised`, its settings and the control that downloads its results, SHALL say that a standardised score compares the candidates of that examination alone, and that sessions to be compared belong in one examination, each in a room with hours of its own.

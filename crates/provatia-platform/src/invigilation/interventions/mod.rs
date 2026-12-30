@@ -200,6 +200,8 @@ pub struct Intervention {
     /// Who asked for it, or moved the entry it follows.
     #[sqlx(flatten)]
     pub(crate) actor: Actor,
+    /// Why they asked for it, of a termination alone.
+    pub(crate) stated_reason: Option<String>,
     /// The idempotency key of its requests to the kernel.
     kernel_key: String,
     /// When it was last asked for.
@@ -213,15 +215,15 @@ pub struct Intervention {
 macro_rules! columns {
     () => {
         "intervention_id, entry_id, attempt_id, kind, unit, seconds, cause, actor, actor_id,
-         kernel_key, asked_at, recorded_at"
+         stated_reason, kernel_key, asked_at, recorded_at"
     };
 }
 
-/// Stores that `actor` asks the kernel, now and under `kernel_key`, for
-/// `act` on the attempt `attempt` of `entry`, in the organisation
-/// `organization`, which `transaction` acts for. A repeat under the same
-/// key, as after an answer that was lost, is the same intervention, and one
-/// that is recorded keeps its time.
+/// Stores that `actor` asks the kernel, now and under `kernel_key`, for `act`
+/// on the attempt `attempt` of `entry`, and of a termination why, in the
+/// organisation `organization`, which `transaction` acts for. A repeat under
+/// the same key, as after an answer that was lost, is the same intervention,
+/// and one that is recorded keeps its time.
 ///
 /// # Errors
 ///
@@ -230,7 +232,7 @@ pub async fn insert(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     of: (EntryId, &AttemptId),
-    act: &Act,
+    (act, stated_reason): (&Act, Option<&str>),
     actor: Actor,
     kernel_key: &str,
 ) -> Result<Intervention, sqlx::Error> {
@@ -238,7 +240,7 @@ pub async fn insert(
         transaction,
         organization,
         of,
-        (act, None),
+        (act, None, stated_reason),
         actor,
         kernel_key,
     )
@@ -260,7 +262,7 @@ pub(crate) async fn insert_for(
         // The candidate may be resumed and refused again.
         key = format!("{key}-{}", Uuid::now_v7());
     }
-    let (of, made) = ((entry, attempt), (&cause.act(), Some(cause)));
+    let (of, made) = ((entry, attempt), (&cause.act(), Some(cause), None));
     insert_as(transaction, organization, of, made, actor, &key).await
 }
 
@@ -268,7 +270,7 @@ async fn insert_as(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     (entry, attempt): (EntryId, &AttemptId),
-    (act, cause): (&Act, Option<Cause>),
+    (act, cause, stated_reason): (&Act, Option<Cause>, Option<&str>),
     actor: Actor,
     kernel_key: &str,
 ) -> Result<Intervention, sqlx::Error> {
@@ -276,8 +278,8 @@ async fn insert_as(
     let stored: Intervention = sqlx::query_as(concat!(
         "INSERT INTO interventions
              (organization_id, intervention_id, entry_id, attempt_id, kind, unit, seconds, cause,
-              actor, actor_id, kernel_key, asked_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, clock_timestamp())
+              actor, actor_id, stated_reason, kernel_key, asked_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, clock_timestamp())
          ON CONFLICT (organization_id, kernel_key) DO UPDATE
          SET asked_at = CASE WHEN interventions.recorded_at IS NULL THEN EXCLUDED.asked_at
                              ELSE interventions.asked_at END
@@ -294,6 +296,7 @@ async fn insert_as(
     .bind(cause)
     .bind(actor.kind())
     .bind(actor.id())
+    .bind(stated_reason)
     .bind(kernel_key)
     .fetch_one(&mut *transaction)
     .await?;
@@ -783,6 +786,7 @@ mod tests {
             act: Act::Suspend,
             cause: None,
             actor: Actor::StaffMember(StaffMemberId::generate()),
+            stated_reason: None,
             kernel_key: asked.to_string(),
             asked_at: at(asked),
             recorded_at: recorded.then(|| at(asked)),

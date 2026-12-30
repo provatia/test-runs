@@ -42,8 +42,11 @@ interface Mark {
   readonly isSmall: boolean;
   /** Whether it begins its line, or stands behind a gap in it. */
   readonly isApart: boolean;
-  /** Whether an initial follows it at once, as in `E. S. Suryadi`. */
-  readonly isInitial: boolean;
+  /**
+   * The place of the letter that follows it at once and is written alike, as
+   * in `E. S. Suryadi`, or `NaN`.
+   */
+  readonly initial: number;
   /** Whether a full stop stands before it, as behind `Dr.`. */
   readonly isBehindStop: boolean;
   /** How it is written: `(A)`, or `a.`. */
@@ -69,6 +72,10 @@ export const ASKED = /(?:[\u2026?!]|\.\.)\s*$/;
 
 /** What the words end with that options may follow, or a list. */
 const NAMED = /(?:[\u2026?!:]|\.\.)\s*$/;
+
+/** The letter of a first option, which begins a line or stands behind those. */
+export const FIRST_OPTION =
+  /(?:^|[\u2026?!:]|\.\.)\s*\(?A[.)](?![A-Za-z][.)])/i;
 
 /** The boxes and circles to tick, those of the fonts of signs among them. */
 export const BOXES = String.raw`\u2610\u25a1\u25cb\u2b1c\uf06f\uf0a3\uf0a8`;
@@ -117,10 +124,11 @@ function isBroken(words: string, next: string, width: number): boolean {
 }
 
 /**
- * The letters in `words`, the line `row`, with which an option may begin. One
- * that stands at once behind another is an initial, and one behind which
- * nothing stands the end of a name, such as `Vitamin A.`, unless the words of
- * `next`, the line behind it, begin with no letter of their own.
+ * The letters in `words`, the line `row`, with which an option may begin. An
+ * initial is none: a letter at once behind one that is set apart, or behind one
+ * written alike that is not. Nor is one behind which nothing stands, the end
+ * of a name such as `Vitamin A.`, unless the words of `next`, the line behind
+ * it, begin with no letter of their own.
  */
 function marksIn(words: string, row: number, next = ""): readonly Mark[] {
   const goesOn = next !== "" && marksIn(next, 0)[0]?.at !== 0;
@@ -137,17 +145,20 @@ function marksIn(words: string, row: number, next = ""): readonly Mark[] {
       place: letter.toUpperCase().charCodeAt(0) - 65,
       isSmall,
       isApart: /^$|\t$|\s\s$/.test(before),
-      isInitial: /^[A-Za-z][.)](?![A-Za-z][.)])/.test(
-        words.slice(at + whole.length),
-      ),
       isBehindStop: /\.\s?$/.test(before),
       form: `${open}${isSmall ? "a" : "A"}${close}`,
     };
-  }).filter(
-    ({ at, behind, isApart }, index, marks) =>
-      at !== marks[index - 1]?.behind &&
-      (isApart || goesOn || behind < words.length),
-  );
+  })
+    .map((mark, index, { [index + 1]: other }) => {
+      const isWritten = mark.behind === other?.at && mark.form === other.form;
+      return { ...mark, initial: isWritten ? other.place : NaN };
+    })
+    .filter(({ at, behind, isApart, form }, index, { [index - 1]: before }) => {
+      const isInitial =
+        at === before?.behind &&
+        (before.isApart || (!isApart && form === before.form));
+      return !isInitial && (isApart || goesOn || behind < words.length);
+    });
 }
 
 /**
@@ -189,7 +200,8 @@ function complete(marks: readonly Mark[]): readonly Mark[] {
 /**
  * The options of `marks` in columns that are read downwards, whose first is
  * `apart` and whose others stand behind a space alone. A few letters that
- * would be of such columns are more often initials.
+ * would be of such columns, or of a third that is not whole, are more often
+ * initials.
  */
 function inColumns(
   apart: readonly Mark[],
@@ -202,7 +214,8 @@ function inColumns(
       .map((mark, column) => ({ mark, place: index + column * count })),
   );
   const others = placed.length - count;
-  return (others >= count || (others > 1 && others === count - 1)) &&
+  return (placed.length % count === 0 ||
+    (others > 1 && others === count - 1)) &&
     placed.every(
       ({ mark, place }) => mark.place === place && place < placed.length,
     )
@@ -228,7 +241,9 @@ function inOrder(marks: readonly Mark[]): readonly Mark[] {
  * apart has it. Any does where the last of `placed` does not stand apart, and
  * may be another such letter. The initials of a name behind its title do not.
  * A full stop before some of the letters of `placed` alone may be that of a
- * title: `D. Prof. E. S. Suryadi`.
+ * title: `D. Prof. E. S. Suryadi`. Letters that would be a second column beside
+ * `placed` leave it open too, and so does one that stands there twice at once,
+ * as behind `Vitamin C.`.
  */
 function areOpen(marks: readonly Mark[], placed: readonly Mark[]): boolean {
   const last = placed.at(-1);
@@ -242,20 +257,38 @@ function areOpen(marks: readonly Mark[], placed: readonly Mark[]): boolean {
       option = mark.place;
       return false;
     }
-    const { row, at, place, isApart, isInitial, isBehindStop } = mark;
+    const { row, at, place, isApart, initial, isBehindStop } = mark;
     const further = place - option;
     return (
       last !== undefined &&
       row <= last.row &&
       ((isApart && at > 0) ||
-        (!(isBehindStop && (isInitial || further === 0)) &&
+        (!(isBehindStop && (initial >= 0 || further === 0)) &&
           (!last.isApart ||
             (further >= 0 && further <= 2 && !taken.has(place)))))
     );
   });
   const within = placed.slice(1).filter(({ isApart }) => !isApart);
   const stopped = within.filter(({ isBehindStop }) => isBehindStop).length;
-  return isLeftOpen || (stopped > 0 && stopped < within.length);
+  const isTwice = within.some(({ place, initial }) => place === initial);
+  const areOfColumn = placed
+    .slice(0, -1)
+    .every(
+      ({ row }, index) =>
+        placed[index + 1]?.row !== row &&
+        marks.some(
+          (mark) =>
+            mark.row === row &&
+            !options.has(mark) &&
+            [mark.place, mark.initial].includes(placed.length + index),
+        ),
+    );
+  return (
+    isLeftOpen ||
+    isTwice ||
+    areOfColumn ||
+    (stopped > 0 && stopped < within.length)
+  );
 }
 
 /**
@@ -316,6 +349,7 @@ function firstOf(words: string, marks: readonly Mark[]): Mark | undefined {
   return (
     firsts.findLast(({ isApart }) => isApart) ??
     firsts.find(({ at }) => ASKED.test(words.slice(0, at))) ??
+    firsts.find(({ at }) => NAMED.test(words.slice(0, at))) ??
     firsts.at(-1)
   );
 }
@@ -392,10 +426,12 @@ function placedAt(rows: readonly Row[], from: number): readonly Mark[] {
     ].find((way) => way.length > 1) ?? [];
   const last = placed.at(-1) ?? first;
   const asking = words.slice(0, first.at);
+  // What begins with a letter is an option, and those behind it its words.
   const isOfSentence =
     !first.isApart &&
     !ASKED.test(asking) &&
     (areFollowed ||
+      LETTERED.test(asking) ||
       (placed.length === 2 && !last.isApart && !NAMED.test(asking)));
   return isOfSentence || areOpen(letters, placed) ? [] : placed;
 }

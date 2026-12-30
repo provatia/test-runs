@@ -55,6 +55,7 @@ function held(version: number, mars = 1): QuestionsOfTest {
     parts: [
       {
         identifier: "P",
+        title: "Planets, Moons",
         sections: [
           {
             identifier: "S",
@@ -212,6 +213,31 @@ test("the dialog of a question whose later version is not read says why, and off
   isBusy = false;
   buttonOf(page, ENGLISH.retry).click();
   await shownButton(page, words.useVersion(2));
+});
+
+test("the questions of a test part stand under its title where that says more than those of its sections", async () => {
+  const { version, parts } = held(1);
+  const [part] = parts;
+  const [planets, moons] = part?.sections ?? [];
+  if (part === undefined || planets === undefined || moons === undefined) {
+    throw new Error("the test holds two sections");
+  }
+  const page = showExchange(
+    () => undefined,
+    () => ({
+      version,
+      parts: [
+        { identifier: "P1", title: "Planets", sections: [planets] },
+        { identifier: "P2", title: "Afternoon", sections: [moons] },
+      ],
+    }),
+  );
+  await shownButton(page, words.exchangeTitle("Mars"));
+  expect(
+    [...page.querySelectorAll("section:has(ol) :is(h2, h3)")].map(
+      ({ localName, textContent }) => `${localName} ${textContent}`,
+    ),
+  ).toEqual(["h2 Planets", "h2 Afternoon", "h3 Moons"]);
 });
 
 test("a place named as what every object has is exchanged once its question is", async () => {

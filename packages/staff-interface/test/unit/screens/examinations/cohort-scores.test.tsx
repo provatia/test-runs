@@ -196,4 +196,7 @@ test("the cohort scores of a closed examination say beside their computation tha
   await expect
     .poll(() => host.textContent)
     .toContain(`${WORDS.withoutWithdrawn}${WORDS.computeAgain}`);
+  expect(host.querySelector('[role="status"]')?.nextSibling?.textContent).toBe(
+    WORDS.withoutWithdrawn,
+  );
 });

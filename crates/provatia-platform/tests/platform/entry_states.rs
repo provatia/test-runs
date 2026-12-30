@@ -843,9 +843,10 @@ async fn a_withdrawn_and_a_terminated_entry_have_no_rank_and_one_a_move_complete
         sqlx::query(
             "INSERT INTO interventions
                  (organization_id, intervention_id, entry_id, attempt_id, kind, cause, actor,
-                  actor_id, kernel_key, asked_at, recorded_at)
+                  actor_id, stated_reason, kernel_key, asked_at, recorded_at)
              SELECT organization_id, gen_random_uuid(), entry_id, attempt_id, 'termination', $2,
-                    'staff_member', gen_random_uuid(), entry_id::text, now(), now()
+                    'staff_member', gen_random_uuid(),
+                    CASE WHEN $2 IS NULL THEN 'A second telephone' END, entry_id::text, now(), now()
              FROM entries WHERE entry_id = $1",
         )
         .bind(entry.uuid())

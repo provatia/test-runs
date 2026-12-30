@@ -26,7 +26,7 @@ How Provatia is versioned, what a release may change in each surface clients dep
 
 Nothing is released. Every crate and npm package is marked private, so a registry refuses it.
 
-Open before the first release: the questions to a lawyer under [Licences](#licences), and, under [Making a release](#making-a-release), every budget measured on the state to release and the saved sessions that every later release restores. [`baseline.md`](../performance/baseline.md) holds the times of 18 December 2026, measured on one computer; a national examination, and the servers that would hold it, nobody has tried.
+Open before the first release: the questions to a lawyer under [Licences](#licences), and, under [Making a release](#making-a-release), every budget measured on the state to release and the saved sessions that every later release restores. [`baseline.md`](../performance/baseline.md) holds the times of 30 December 2026, measured on one computer; a national examination, and the servers that would hold it, nobody has tried.
 
 ## Licences
 
@@ -66,7 +66,7 @@ Before the first release there is no installed base to upgrade, so every surface
 | HTTP API under `/v1` | Frozen. A release may add endpoints, optional request members, response members, event types, and error codes. A change that would make a working client fail is made under a new path prefix. Clients ignore response members and event types they do not know |
 | Database schema and stored attempt state | Two consecutive releases of a service serve one database, so that instances are replaced one at a time, no attempt is interrupted (`specs/kernel/operations` "Upgrades without interrupting attempts"), and the earlier release serves again when an upgrade fails. A migration therefore only adds, as [Migrations](../crates/provatia-kernel/migrations/README.md) says, and a later one removes what no supported release uses. A stored form that the release before cannot read is read by one release, and written from the next on |
 | JSON the assessment platform stores in the form its API returns, such as the assembly of a test | It may gain an optional member. It never loses or renames one, since what customers have stored holds it |
-| [Test templates](platform-api/item-bank.md#test-templates) | It may add one, and change the parts, times, points, and scoring of one. It never drops or renames one, nor changes which outcomes its cohort scores name: an examination of a test made from it by an earlier release takes these scores, whose outcomes that test must have. Another form is another template |
+| [Test templates](staff-guide.md#make-a-test-from-a-template) | It may add one, and change the parts, times, points, and scoring of one. It never drops or renames one, nor changes which outcomes its cohort scores name: an examination of a test made from it by an earlier release takes these scores, whose outcomes that test must have. Another form is another template |
 | Crates and npm packages | Semantic Versioning, applied to their documented public items |
 | The PostgreSQL that [an installation on one machine](installing.md#on-one-machine) runs | Its minor version, until `upgrade` can move the data. A server of the next major version opens neither that nor a [backup](operating.md#backup) of it (PostgreSQL 17 documentation, "Upgrading a PostgreSQL Cluster"). Dependabot proposes none |
 

@@ -380,21 +380,24 @@ test("a section that closes the one before begins a test part of its own, and is
     assembly: {
       time_limit_seconds: number;
       parts: {
-        title: string;
-        sections: { time_limit_seconds?: number; items: unknown[] }[];
+        sections: {
+          title: string;
+          time_limit_seconds?: number;
+          items: unknown[];
+        }[];
       }[];
     };
   }>("GET", `/v1/tests/${id}/assembly`);
   expect(assembly.time_limit_seconds).toBe(6000);
   expect(
-    assembly.parts.map((part) => [
-      part.title,
-      part.sections.map((each) => [each.time_limit_seconds, each.items.length]),
-    ]),
-  ).toEqual([
-    [first, [[undefined, 3]]],
-    [second, [[2550, 1]]],
-  ]);
+    assembly.parts.map(({ sections }) =>
+      sections.map((each) => [
+        each.title,
+        each.time_limit_seconds,
+        each.items.length,
+      ]),
+    ),
+  ).toEqual([[[first, undefined, 3]], [[second, 2550, 1]]]);
 });
 
 /** platform/staff-interface/tests#Identifiers of a revised test */
@@ -718,7 +721,7 @@ test("a test revised in its title alone keeps everything the API lets an assembl
     },
     parts: [
       {
-        title: "Moons",
+        title: "Natural satellites",
         rules,
         sections: [
           {

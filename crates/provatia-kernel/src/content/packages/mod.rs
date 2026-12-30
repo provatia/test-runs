@@ -1,16 +1,16 @@
 //! Importing a content package: one root holding the package's tests,
-//! sections, items, and stimuli, each as the package holds it, its parts,
-//! and its assets at their paths in the package, with its manifest, stored
-//! in one transaction. Each document becomes a new version of the content
-//! object of its kind with its QTI identifier when the tenant has one, and
-//! a new content object otherwise. The package's response processing
-//! templates, fragments, outcome declarations, and the other files its
-//! documents include are parts of its root, to which the documents'
-//! inclusions and template locations resolve. Each item version keeps the
-//! module locations that reading the package resolved.
+//! sections, items, and stimuli, each as the package holds it, and its assets
+//! at their paths in the package, with its manifest, stored in one
+//! transaction. An item that a response processing template of the package
+//! scores holds the template's rules in the place of its reference to it. Each
+//! document becomes a new version of the content object of its kind with its
+//! QTI identifier when the tenant has one, unless it is as the latest version
+//! is, and a new content object otherwise. Each item version keeps the module
+//! locations that reading the package resolved.
 
 mod reading;
 mod storing;
+mod unchanged;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -37,12 +37,12 @@ pub(super) use self::reading::{
 use self::storing::Storing;
 use super::assets::{self, Asset, MAX_ASSET_BYTES};
 use super::objects::{self, ContentObject};
-use super::roots;
+use super::{roots, versions};
 use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::database::{Transaction, tenant_transaction};
-use crate::id::{ContentKind, RootId, TenantId};
+use crate::id::{ContentId, ContentKind, RootId, TenantId};
 use crate::storage::{AssetObject, Naming, Storage, UPLOAD_PART_BYTES};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
@@ -79,7 +79,7 @@ const MAX_MANIFESTS_BYTES: u64 = 8 * 1024 * 1024;
 pub(super) const CHUNK_BYTES: usize = 1 << 20;
 
 /// What an import placed in its root, each content object as of the version
-/// the import stored.
+/// the import stored, or found unchanged.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct Import {
     /// The root that holds the package's content.
@@ -94,6 +94,22 @@ pub(crate) struct Import {
     stimuli: Vec<ContentObject>,
     /// The assets, by path.
     assets: Vec<Asset>,
+    /// The content objects that the package holds as their latest version is,
+    /// of which the import stored none.
+    unchanged: Vec<ContentId>,
+    /// The content objects of which the import stored a version with the
+    /// document of an earlier one, which a later version had replaced.
+    restored: Vec<Restored>,
+}
+
+/// A content object that an import gave the document of an earlier version.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct Restored {
+    /// The content object.
+    content: ContentId,
+    /// The number of the latest earlier version with the document.
+    #[schema(minimum = 1)]
+    version: i32,
 }
 
 #[utoipa::path(
@@ -103,10 +119,14 @@ pub(crate) struct Import {
     tag = "content",
     summary = "Import a content package",
     description = "Creates a root holding the package's tests, sections, items, and stimuli, each as the package \
-                   holds it, its parts, and its assets at their paths in the package. A document becomes a new version \
-                   of the content object of its kind with its QTI identifier, or a new content object when the tenant \
-                   has none. An item without a topic is given the first entry of the first classification of the purpose \
-                   `discipline` in the LOM metadata of its resource. Everything is stored, or nothing is.",
+                   holds it, and its assets, each in the media type its extension gives, at their paths in the \
+                   package. An item that a response processing template of the package scores holds the template's \
+                   rules in the place of its reference to it. A document becomes a new version of the content object of \
+                   its kind with its QTI identifier, or a new content object when the tenant has none. One that is as \
+                   the latest version is, with the files and the documents it refers to, becomes none, and the root \
+                   holds that version at its path. An item without a topic is given the first entry of the first \
+                   classification of the purpose `discipline` in the LOM metadata of its resource. Everything is \
+                   stored, or nothing is.",
     params(
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request create nothing; see the API conventions"),
     ),
@@ -338,6 +358,12 @@ async fn name(
         items: Vec::new(),
         stimuli: Vec::new(),
         assets: assets::list_by_root(&mut transaction, root).await?,
+        unchanged: roots::list_unchanged(&mut transaction, root).await?,
+        restored: versions::list_restored(&mut transaction, root)
+            .await?
+            .into_iter()
+            .map(|(content, version)| Restored { content, version })
+            .collect(),
     };
     for object in objects::list_imported(&mut transaction, root).await? {
         let of_kind = match object.id.kind {

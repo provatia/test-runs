@@ -133,12 +133,12 @@ export function RescoringChanges({ id }: { readonly id: string }): ReactNode {
     if (every.ok) {
       saveFile(
         await workbookOf(every.value, words, list, language),
-        `${words.changed.file}.xlsx`,
+        `${words.changed.file} ${value.title}.xlsx`,
       );
     }
   };
   const cause = ({ kind, title, version, reason, ...asked }: RescoredWith) => {
-    const time = shownMoment(asked.asked_at, language, false);
+    const time = shownMoment(asked.asked_at, language);
     return version === undefined
       ? words.changed.annulled(title, reason ?? "", time, asked.asked_by)
       : words.changed.by[kind](title, version, time, asked.asked_by);

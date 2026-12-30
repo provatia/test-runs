@@ -204,20 +204,24 @@ export function answerRequests(
   return () => paths;
 }
 
-/** The files that the page saves from here on, none of which leaves it. */
-export function savedFiles(): readonly Blob[] {
-  const saved: Blob[] = [];
+/**
+ * The files that the page saves from here on, each under its name, none of
+ * which leaves it.
+ */
+export function savedFiles(): readonly File[] {
+  const saved: File[] = [];
+  let content = new Blob();
   const address = vi
     .spyOn(URL, "createObjectURL")
-    .mockImplementation((content) => {
-      if (content instanceof Blob) {
-        saved.push(content);
-      }
+    .mockImplementation((given) => {
+      content = given instanceof Blob ? given : content;
       return "blob:saved";
     });
   const click = vi
     .spyOn(HTMLAnchorElement.prototype, "click")
-    .mockImplementation(() => undefined);
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(new File([content], this.download));
+    });
   onTestFinished(() => {
     address.mockRestore();
     click.mockRestore();
@@ -229,7 +233,7 @@ export function savedFiles(): readonly Blob[] {
 export async function cellsOf(
   workbook: Blob | undefined,
 ): Promise<readonly (readonly string[])[]> {
-  const rows = await readWorkbook(workbook ?? new Blob());
+  const { rows } = await readWorkbook(workbook ?? new Blob());
   return rows.map(({ cells }) => cells);
 }
 
@@ -311,12 +315,17 @@ export function buttonOf(host: HTMLElement, name: string): HTMLElement {
   return button;
 }
 
-/** The button of `host` that `name` names, once it is shown and takes a press. */
+/**
+ * The button of `host` that `name` names, once it is shown and takes a press.
+ * A loaded machine takes seconds to read the files of a class before that.
+ */
 export async function shownButton(
   host: HTMLElement,
   name: string,
 ): Promise<HTMLElement> {
-  await expect.poll(() => buttonOf(host, name).matches(":enabled")).toBe(true);
+  await expect
+    .poll(() => buttonOf(host, name).matches(":enabled"), { timeout: 10_000 })
+    .toBe(true);
   return buttonOf(host, name);
 }
 

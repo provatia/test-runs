@@ -16,6 +16,7 @@ use tokio::sync::Semaphore;
 
 use crate::configuration::Configuration;
 use crate::database::Database;
+use crate::examinations::offered_test::MAX_READS_GOING_ON;
 use crate::following::{Following, follow_every_organization};
 use crate::id::OrganizationId;
 use crate::kernel::descriptions::Descriptions;
@@ -55,6 +56,8 @@ pub struct Shared {
     pub(crate) kernel: Kernel,
     pub(crate) descriptions: Arc<Descriptions>,
     pub(crate) numberings: Arc<Numberings>,
+    /// The reads of tests that go on without the requests that began them.
+    pub(crate) reads_going_on: Arc<Semaphore>,
     pub(crate) readings: Readings,
     /// The pages of score boards the instance keeps.
     pub(crate) boards: crate::score_board::Boards,
@@ -136,6 +139,7 @@ impl ApiState {
             kernel,
             descriptions,
             numberings,
+            reads_going_on: Arc::new(Semaphore::new(MAX_READS_GOING_ON)),
             readings: Readings::default(),
             boards: crate::score_board::Boards::default(),
             held_package_bytes: Semaphore::new(MAX_PACKAGE_BYTES),

@@ -12,9 +12,6 @@ use serde_json::Value;
 use super::matching::{Location, Unordered};
 use crate::{QTI, Result};
 
-/// The namespace of XML Inclusions.
-const XINCLUDE: &str = "http://www.w3.org/2001/XInclude";
-
 /// The elements that declare a variable.
 const DECLARATIONS: [&str; 4] = [
     "qti-context-declaration",
@@ -33,8 +30,8 @@ pub(crate) struct Declarations {
 
 impl Declarations {
     /// Reads the declarations of the item or test at `document`; for a
-    /// test, also those of its items, through the sections it references
-    /// or includes, each document read once.
+    /// test, also those of its items, through the sections it references,
+    /// each document read once.
     pub(crate) fn read(document: &Path) -> Result<Self> {
         let root = parse(document)?;
         let mut declarations = Declarations {
@@ -97,10 +94,7 @@ impl Declarations {
                         .clone();
                     self.items.insert(identifier, multiple(&parse(&item)?));
                 }
-                Some(section)
-                    if child.name.is(Some(QTI), "qti-assessment-section-ref")
-                        || child.name.is(Some(XINCLUDE), "include") =>
-                {
+                Some(section) if child.name.is(Some(QTI), "qti-assessment-section-ref") => {
                     if read.insert(section.clone()) {
                         let root = parse(&section)?;
                         self.read_references(&root, &section, read)?;

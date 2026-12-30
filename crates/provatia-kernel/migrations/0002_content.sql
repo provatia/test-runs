@@ -1,9 +1,8 @@
 -- Content: roots, content objects and their immutable versions, the topics of
--- items, assets, the parts of documents, the paths that place documents, assets, and parts in a
--- root, the module locations of each item version, the item, section, and
--- stimulus versions each test version pins, the paths each item and section
--- refers to, and the manifest of the package each import created its root
--- from.
+-- items, assets, the paths that place documents and assets in a root, the
+-- module locations of each item version, the item, section, and stimulus
+-- versions each test version pins, the paths each item and section refers to,
+-- and the manifest of the package each import created its root from.
 
 -- A root holds documents and assets at paths, as a package does.
 CREATE TABLE content_roots (
@@ -73,8 +72,9 @@ CREATE INDEX content_objects_kind ON content_objects (tenant_id, kind, content_i
 CREATE INDEX content_objects_topic ON content_objects (tenant_id, topic_id, content_id)
     WHERE topic_id IS NOT NULL;
 
--- A version of a content object: the document as submitted, byte for byte,
--- which never changes, at a path in a root.
+-- A version of a content object: the document as submitted, byte for byte, but
+-- for the rules an import writes in the place of a template of its package;
+-- it never changes, at a path in a root.
 CREATE TABLE content_versions (
     tenant_id  uuid    NOT NULL,
     content_id uuid    NOT NULL,
@@ -83,11 +83,11 @@ CREATE TABLE content_versions (
     path       text    NOT NULL,
     title      text    NOT NULL,
     document   text    NOT NULL,
-    -- The memory that the document takes once read with its parts, in bytes:
-    -- a test takes that of each version it pins with its own.
+    -- The memory that the document takes once read, in bytes: a test takes
+    -- that of each version it pins with its own.
     memory     bigint  NOT NULL CHECK (memory > 0),
-    -- The bytes of the document with its parts in place, which a candidate is
-    -- sent at each reference to it.
+    -- The bytes of the document, which a candidate is sent at each reference
+    -- to it.
     text_bytes bigint  NOT NULL CHECK (text_bytes > 0),
     -- Who, other than processing, scores an outcome that the document itself
     -- declares, as external-scored names them.
@@ -150,11 +150,12 @@ CREATE INDEX assets_path ON assets (tenant_id, root_id, path);
 -- store collection the asset that names an object.
 CREATE INDEX assets_object ON assets (tenant_id, digest, object_id);
 
--- What each path of a root holds: one content object, one asset, or one
--- part, so a reference by relative path within the root resolves to one
--- thing. A path holds the versions of a content object stored at it, or the
--- one version of an item or a section placed at it, which another root
--- stores.
+-- What each path of a root holds: one content object or one asset, so a
+-- reference by relative path within the root resolves to one thing. A path
+-- holds the versions of a content object stored at it, or the one version of
+-- an item or a section placed at it, which another root stores, or the version
+-- that an import found its document to be already, which another root stores
+-- too, until one is stored at the path.
 CREATE TABLE root_paths (
     tenant_id      uuid    NOT NULL,
     root_id        uuid    NOT NULL,
@@ -162,15 +163,17 @@ CREATE TABLE root_paths (
     content_id     uuid,
     -- The number of the version placed at the path.
     placed_version integer,
+    -- The number of the version that the document of a package at the path was
+    -- when the package was imported, of which the import stored none.
+    unchanged_version integer,
     asset_id       uuid,
-    -- Whether the path holds a part, which parts keeps under the path.
-    part           boolean NOT NULL,
     CONSTRAINT root_paths_path PRIMARY KEY (tenant_id, root_id, path),
-    CHECK (num_nonnulls(content_id, asset_id) + part::integer = 1),
-    CHECK (placed_version IS NULL OR content_id IS NOT NULL),
+    CHECK (num_nonnulls(content_id, asset_id) = 1),
+    CHECK (num_nonnulls(placed_version, unchanged_version) <= num_nonnulls(content_id)),
     FOREIGN KEY (tenant_id, root_id) REFERENCES content_roots (tenant_id, root_id),
     FOREIGN KEY (tenant_id, content_id) REFERENCES content_objects (tenant_id, content_id),
     FOREIGN KEY (tenant_id, content_id, placed_version) REFERENCES content_versions (tenant_id, content_id, version),
+    FOREIGN KEY (tenant_id, content_id, unchanged_version) REFERENCES content_versions (tenant_id, content_id, version),
     FOREIGN KEY (tenant_id, asset_id) REFERENCES assets (tenant_id, asset_id)
 );
 
@@ -184,20 +187,6 @@ CREATE INDEX root_paths_asset ON root_paths (tenant_id, asset_id) WHERE asset_id
 -- root.
 CREATE UNIQUE INDEX root_paths_placed ON root_paths (tenant_id, root_id, content_id, placed_version)
     WHERE placed_version IS NOT NULL;
-
--- A part of the documents of a root: a response processing template, a
--- fragment, an outcome declaration, or another file a document includes, as
--- the package the root was imported from holds it. A part never changes and
--- is no content object; a document's inclusions and template location
--- resolve to the parts of its root.
-CREATE TABLE parts (
-    tenant_id uuid  NOT NULL,
-    root_id   uuid  NOT NULL,
-    path      text  NOT NULL,
-    bytes     bytea NOT NULL,
-    PRIMARY KEY (tenant_id, root_id, path),
-    FOREIGN KEY (tenant_id, root_id, path) REFERENCES root_paths (tenant_id, root_id, path)
-);
 
 -- A module that the portable custom interactions of an item version name,
 -- with the paths of the assets of the version's root it is loaded from first
@@ -278,9 +267,8 @@ CREATE TABLE content_references (
 CREATE INDEX content_references_path ON content_references (tenant_id, root_id, path);
 
 -- The manifest of the content package an import created its root from, as
--- the package holds it, so that an export declares the root's documents,
--- parts, and assets with the resources and the metadata they were imported
--- with.
+-- the package holds it, so that an export declares the root's documents and
+-- assets with the resources and the metadata they were imported with.
 CREATE TABLE package_imports (
     tenant_id uuid NOT NULL,
     root_id   uuid NOT NULL,
@@ -316,12 +304,6 @@ CREATE POLICY tenant_isolation ON assets
 ALTER TABLE root_paths ENABLE ROW LEVEL SECURITY;
 ALTER TABLE root_paths FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON root_paths
-    USING (tenant_id = (SELECT provatia_current_tenant()))
-    WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
-
-ALTER TABLE parts ENABLE ROW LEVEL SECURITY;
-ALTER TABLE parts FORCE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON parts
     USING (tenant_id = (SELECT provatia_current_tenant()))
     WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
 
@@ -364,16 +346,16 @@ CREATE POLICY tenant_isolation ON package_imports
 -- Content is never updated but for what an object takes from a new version,
 -- its title, its kinds of interaction, its maximum score, who scores it, and
 -- its references, for the topic of an item, and for whether an asset is
--- withheld from modules: a change is a new version, and a part, an asset, or an
+-- withheld from modules: a change is a new version, and an asset or an
 -- import's manifest is replaced by none. A content object is deleted, with its
 -- versions, their module locations, its references, the paths that hold it, and
 -- what its test versions pin, once no delivery or test version references it.
-GRANT SELECT, INSERT ON content_roots, content_objects, content_versions, assets, root_paths, parts,
+GRANT SELECT, INSERT ON content_roots, content_objects, content_versions, assets, root_paths,
     item_modules, test_version_items, test_version_documents, content_references, topics, package_imports
     TO provatia_tenant;
 GRANT UPDATE (title, interactions, maximum_score, answer_scores, external_scored, topic_id)
     ON content_objects TO provatia_tenant;
 GRANT UPDATE (withheld) ON assets TO provatia_tenant;
-GRANT DELETE ON content_roots, content_objects, content_versions, assets, root_paths, parts,
+GRANT DELETE ON content_roots, content_objects, content_versions, assets, root_paths,
     item_modules, test_version_items, test_version_documents, content_references, topics, package_imports
     TO provatia_tenant;

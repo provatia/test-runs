@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use crate::pins::refused_for_its_pins;
 use crate::support::documents::{
-    FRAGMENT_TYPE, ITEM_TYPE, STIMULUS_TYPE, TEMPLATE_TYPE, half_credit, item, item_of, item_ref,
-    moons, package, section, section_ref, stimulus, test, with_parts,
+    ITEM_TYPE, STIMULUS_TYPE, TEMPLATE_TYPE, half_credit, item, item_of, item_ref, package,
+    scored_by_template, section, section_ref, stimulus, test,
 };
 use crate::support::{
     CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, TenantClient, assert_constant,
@@ -34,13 +34,11 @@ fn image(fill: &str) -> String {
 }
 
 /// A package of the item `identifier` at [`ITEM`], which shows an image
-/// filled with `fill` at [`IMAGE`], refers to a stimulus, includes a
-/// fragment, and is scored by a template, each at a path every such package
-/// gives it.
+/// filled with `fill` at [`IMAGE`], refers to a stimulus, and is scored by a
+/// template, each at a path every such package gives it.
 fn planet_package(identifier: &str, fill: &str) -> Vec<(String, Vec<u8>)> {
-    let question = with_parts(
+    let question = scored_by_template(
         &item(identifier, identifier, Some("../stimuli/passage.xml")),
-        "../fragments/moons.xml",
         "../rptemplates/half-credit.xml",
     )
     .replace(
@@ -51,7 +49,6 @@ fn planet_package(identifier: &str, fill: &str) -> Vec<(String, Vec<u8>)> {
     package(&[
         (ITEM_TYPE, ITEM.to_owned(), question),
         (STIMULUS_TYPE, "stimuli/passage.xml".to_owned(), passage),
-        (FRAGMENT_TYPE, "fragments/moons.xml".to_owned(), moons()),
         (
             TEMPLATE_TYPE,
             "rptemplates/half-credit.xml".to_owned(),

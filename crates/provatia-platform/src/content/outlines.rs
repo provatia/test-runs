@@ -14,15 +14,15 @@ use std::collections::BTreeMap;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_authoring::QuestionKind;
 use provatia_kernel_client::{
-    BaseType, Cardinality, Client, ContentDescription, ContentId, RequestError, TestId,
-    TimeLimitsSeconds,
+    BaseType, Cardinality, Client, ContentDescription, ContentId, PartStructureDescription,
+    RequestError, TestId, TimeLimitsSeconds,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use sqlx::types::Json;
 use utoipa::ToSchema;
 
-use crate::content::outcome_labels::label_of;
+use crate::content::outcome_labels::{label_of, shortened};
 use crate::examinations::DeviceCheck;
 use crate::examinations::needs::CandidateNeeds;
 use crate::examinations::test_times::TestTimes;
@@ -90,10 +90,8 @@ pub(crate) struct DeclaredOutcome {
 pub(crate) struct OutlinedPart {
     /// Its QTI identifier.
     pub(crate) identifier: String,
-    /// Its title, when it declares one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schema(required = false, nullable = false)]
-    pub(crate) title: Option<String>,
+    /// Its title, or those of its sections where it declares none.
+    pub(crate) title: String,
     /// Its sections, those held by another section included, in document
     /// order.
     pub(crate) sections: Vec<OutlinedSection>,
@@ -105,9 +103,7 @@ pub(crate) struct OutlinedSection {
     /// Its QTI identifier.
     pub(crate) identifier: String,
     /// Its title.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schema(required = false, nullable = false)]
-    pub(crate) title: Option<String>,
+    pub(crate) title: String,
 }
 
 /// A unit of a test that has a time limit: the test, a part, or a section.
@@ -115,10 +111,9 @@ pub(crate) struct OutlinedSection {
 pub(crate) struct TimedUnit {
     /// Its QTI identifier.
     pub(crate) identifier: String,
-    /// Its title, when it declares one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schema(required = false, nullable = false)]
-    title: Option<String>,
+    /// Its title; that of a test part that declares none holds those of its
+    /// sections.
+    title: String,
     /// The seconds it allows.
     maximum_seconds: f64,
 }
@@ -144,13 +139,13 @@ impl Outline {
             .flat_map(|test| &test.parts)
             .map(|part| OutlinedPart {
                 identifier: part.identifier.as_str().to_owned(),
-                title: part.title.clone(),
+                title: title_of(part),
                 sections: part
                     .sections
                     .iter()
                     .map(|section| OutlinedSection {
                         identifier: section.identifier.as_str().to_owned(),
-                        title: Some(section.title.clone()),
+                        title: section.title.clone(),
                     })
                     .collect(),
             })
@@ -168,6 +163,20 @@ impl Outline {
     }
 }
 
+/// The title of `part`, or those of its sections where it declares none.
+pub(crate) fn title_of(part: &PartStructureDescription) -> String {
+    part.title.clone().unwrap_or_else(|| {
+        let sections = part.sections.iter().filter(|section| section.depth == 0);
+        titled_by(sections.map(|section| section.title.as_str()))
+    })
+}
+
+/// What a test part without a title of its own is called, which has sections
+/// of these `titles`.
+pub(crate) fn titled_by<'a>(titles: impl Iterator<Item = &'a str>) -> String {
+    shortened(&titles.collect::<Vec<_>>().join(", "))
+}
+
 /// The device check that fits the test `described` describes.
 fn fitting_device_check(described: &ContentDescription) -> DeviceCheck {
     if QuestionKind::of_content(&described.interactions).contains(&QuestionKind::Spoken) {
@@ -182,27 +191,27 @@ fn fitting_device_check(described: &ContentDescription) -> DeviceCheck {
 /// The units of the test `described` describes that have a time limit: the
 /// test, and then each part followed by its sections.
 pub(crate) fn timed_units(described: &ContentDescription) -> Vec<TimedUnit> {
-    let unit = |identifier: &str, title: Option<&String>, limits: &TimeLimitsSeconds| {
+    let unit = |identifier: &str, title: &str, limits: &TimeLimitsSeconds| {
         Some(TimedUnit {
             identifier: identifier.to_owned(),
-            title: title.cloned(),
+            title: title.to_owned(),
             maximum_seconds: limits.maximum_seconds?,
         })
     };
     let mut units = Vec::new();
     if let Some(test) = &described.structure {
-        let title = Some(&described.title);
+        let title = &described.title;
         units.push(unit(&described.qti_identifier, title, &test.time_limits));
         for part in &test.parts {
             units.push(unit(
                 part.identifier.as_str(),
-                part.title.as_ref(),
+                &title_of(part),
                 &part.time_limits,
             ));
             units.extend(part.sections.iter().map(|section| {
                 unit(
                     section.identifier.as_str(),
-                    Some(&section.title),
+                    &section.title,
                     &section.time_limits,
                 )
             }));
@@ -410,7 +419,9 @@ mod tests {
         );
         assert_eq!(
             written["parts"],
-            json!([{ "identifier": "P1", "sections": [
+            json!([{ "identifier": "P1",
+                "title": "Tes Wawasan Kebangsaan, Tes Intelegensia Umum, Tes Karakteristik Pribadi",
+                "sections": [
                 { "identifier": "TWK", "title": "Tes Wawasan Kebangsaan" },
                 { "identifier": "TIU", "title": "Tes Intelegensia Umum" },
                 { "identifier": "TKP", "title": "Tes Karakteristik Pribadi" },

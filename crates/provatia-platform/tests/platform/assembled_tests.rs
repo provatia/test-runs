@@ -351,6 +351,42 @@ fn each_test_part_and_section_declares_its_score_with_the_sum_of_its_maxima() {
     );
 }
 
+/// platform/test-assembly#Test part titled by its sections
+#[test]
+fn a_test_part_without_a_title_is_titled_by_those_of_its_sections() {
+    let long = "a".repeat(120);
+    let untitled = |titles: &[&str]| {
+        let sections = titles.iter().map(|title| {
+            let mut section = one_item();
+            section["title"] = json!(title);
+            section
+        });
+        json!({ "sections": sections.collect::<Vec<_>>() })
+    };
+    let parts = json!([
+        untitled(&["Matematika", "Bahasa Indonesia"]),
+        untitled(&["Kimia"]),
+        part(&json!([one_item(), one_item()])),
+        untitled(&[&long, &long]),
+    ]);
+
+    let document = document_of(&assembly(1, &json!({ "parts": parts })), &[]);
+
+    let test = AssessmentTest::read(&document).expect("a test");
+    let titles = test.test_parts.iter().map(|part| part.title.as_deref());
+    let shortened = format!("{long}, {}…", "a".repeat(77));
+    assert_eq!(
+        titles.collect::<Vec<_>>(),
+        [
+            "Matematika, Bahasa Indonesia",
+            "Kimia",
+            "Algebra",
+            &shortened
+        ]
+        .map(Some)
+    );
+}
+
 /// The seconds that `limits` allow at most, if any.
 fn seconds_of(limits: Option<&TimeLimits>) -> Option<f64> {
     limits?.max_time.as_ref().map(|seconds| *seconds.value())

@@ -2660,6 +2660,7 @@ name = "provatia-service-testing"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "clap",
  "jsonschema",
  "opentelemetry-proto",
  "prost",

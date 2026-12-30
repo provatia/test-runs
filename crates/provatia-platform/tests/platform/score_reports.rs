@@ -132,9 +132,9 @@ async fn examined() -> (Instance, String, ExaminationId, String) {
                 without,
                 "INSERT INTO interventions
                             (organization_id, intervention_id, entry_id, attempt_id, kind, actor,
-                             actor_id, kernel_key, asked_at)
+                             actor_id, stated_reason, kernel_key, asked_at)
                         SELECT organization_id, entry_id, entry_id, attempt_id, 'termination',
-                               'staff_member', entry_id, 'key', now()
+                               'staff_member', entry_id, 'A second telephone', 'key', now()
                         FROM entry_attempts WHERE entry_id = $1",
             ],
         ),

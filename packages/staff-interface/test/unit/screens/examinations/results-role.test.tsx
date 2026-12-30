@@ -51,13 +51,21 @@ const REFUSED = {
   ],
 };
 
-/** What `screen` shows once it says `said`, its filled buttons and links. */
-async function shown(screen: ReactNode, said: string) {
+/**
+ * What `screen` shows of `examination` once it says `said`, its filled buttons
+ * and links.
+ */
+async function shown(
+  screen: ReactNode,
+  said: string,
+  examination: object = REFUSED,
+) {
   answerRequests((path) =>
     path.endsWith("/release")
       ? {
           releasable: 0,
           releasable_entries: [],
+          releasable_with_incidents: [],
           not_final: 30,
           released: 0,
           results: 30,
@@ -65,8 +73,8 @@ async function shown(screen: ReactNode, said: string) {
           least_right: [],
         }
       : path.endsWith("/results") || path.startsWith("/v1/examinations?")
-        ? { data: path.includes("awaiting=true") ? [REFUSED] : [] }
-        : REFUSED,
+        ? { data: path.includes("awaiting=true") ? [examination] : [] }
+        : examination,
   );
   const { host } = showScreen(screen);
   await expect.poll(() => host.textContent).toContain(said);
@@ -101,6 +109,33 @@ test("cohort scores refused are explained to the results role, which is offered 
     EXAMINATIONS.results.cohort.refusals.score_out_of_range,
   );
   expect(scores.text).not.toContain(EXAMINATIONS.results.cohort.computeAgain);
+});
+
+/** platform/staff-interface/examinations#Results that wait for others */
+test("the results role is told how many results wait for a mark or a score, and is led to a release only while one is final", async () => {
+  const { toRelease, awaitScore, release, lookAndRelease } =
+    EXAMINATIONS.examinations;
+  const closed = {
+    ...DRAFT,
+    state: "closed",
+    entries: 30,
+    entries_unreleased: 30,
+    entries_not_final: 3,
+  };
+  const waits = { ...closed, entries_unreleased: 3 };
+  const list = <Examinations scopes={RESULTS.scopes} />;
+  const page = <ExaminationScreen id="exm_1" me={RESULTS} />;
+  for (const [screen, button] of [
+    [list, release],
+    [page, lookAndRelease],
+  ] as const) {
+    const some = await shown(screen, awaitScore(3), closed);
+    expect(some.text).toContain(toRelease(27));
+    expect(some.text).toContain(button);
+    const none = await shown(screen, awaitScore(3), waits);
+    expect(none.text).not.toContain(toRelease(3));
+    expect(none.text).not.toContain(button);
+  }
 });
 
 /** platform/staff-interface/navigation#Every address as every role */

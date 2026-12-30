@@ -19,6 +19,7 @@ import { useOperation } from "../../api/operation.ts";
 import { OfRows, RefusalNotice } from "../../api/refusal.tsx";
 import { Button, Row, Rows } from "../../components/index.ts";
 import { focusHeading } from "../../heading.ts";
+import { sentenceCase } from "../../language/sentence-case.ts";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { examinationsStrings } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
@@ -202,7 +203,7 @@ export function AbsentCandidates({
               )}
             >
               {haveHours(withRooms)
-                ? shownHours(room, withRooms, language)
+                ? sentenceCase(shownHours(room, withRooms, language), language)
                 : null}
             </Row>
           )}
@@ -267,7 +268,7 @@ export function AbsentCandidates({
                 )}
               >
                 {describedBy(
-                  shownMoment(each.opens_at, language),
+                  sentenceCase(shownMoment(each.opens_at, language), language),
                   each,
                   areaStrings,
                 )}

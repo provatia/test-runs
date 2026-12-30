@@ -100,8 +100,8 @@ struct ItemOfResult {
     /// The time the candidate spent on it, in seconds.
     #[schema(minimum = 0)]
     duration: f64,
-    /// Its title, for a request that reads the answers, as each member after
-    /// this one.
+    /// Its title. Like the labels, the responses, the correct responses, and
+    /// the comment, it is given to a request that reads the answers alone.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     title: Option<String>,

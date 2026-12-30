@@ -323,6 +323,7 @@ async fn a_result_not_chosen_by_the_close_is_kept_and_released_by_staff_with_tho
         json!({
             "releasable": 2,
             "releasable_entries": named,
+            "releasable_with_incidents": [],
             "not_final": 0,
             "released": 0,
             "results": 2,

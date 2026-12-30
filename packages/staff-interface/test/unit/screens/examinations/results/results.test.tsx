@@ -2,7 +2,7 @@ import "../../../../../src/screens/examinations/examinations.css";
 
 import type { ResultsOfEntry, Scope } from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
@@ -19,6 +19,7 @@ import {
   heldAnswer,
   press,
   refused,
+  savedFiles,
   settle,
   shownButton,
   showScreen,
@@ -91,6 +92,7 @@ const CLOSED = {
 const RELEASED = {
   releasable: 0,
   releasable_entries: [],
+  releasable_with_incidents: [],
   not_final: 0,
   released: 1,
   results: 1,
@@ -122,12 +124,12 @@ test("an entry's results list each of its score reports with its number, its sta
   expect(reports()).toEqual([
     WORDS.reportWithdrawn(
       "7K3M 9QX2 T4HW 8RNC",
-      shownMoment("2027-02-03T08:00:30Z", "en", false),
-      shownMoment("2027-02-03T10:00:00Z", "en", false),
+      shownMoment("2027-02-03T08:00:30Z", "en"),
+      shownMoment("2027-02-03T10:00:00Z", "en"),
     ),
     WORDS.reportIssued(
       "4PQR 8MZ3 K7WD 2HXT",
-      shownMoment("2027-02-03T10:00:20Z", "en", false),
+      shownMoment("2027-02-03T10:00:20Z", "en"),
     ),
   ]);
 });
@@ -351,6 +353,67 @@ test("a release of a result that is not final any more says that none was releas
   await expect
     .poll(() => host.querySelector("[role=alert]")?.textContent)
     .toBe(WORDS.notFinal);
+});
+
+/** platform/staff-interface/results#Candidate under investigation held back */
+test("a release of some begins with everyone, and says of whom something was written down", async () => {
+  const [attempt] = CORRECTED.attempts;
+  const entries = ["Ani", "Budi", "Citra"].map((name) => ({
+    ...CORRECTED,
+    entry: `ent_${name}`,
+    name,
+    attempts: [{ ...attempt, attempt: `att_${name}` }],
+  }));
+  const released: unknown[] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      released.push(body);
+      return { released: ["ent_Ani", "ent_Citra"] };
+    }
+    return path.endsWith("/results")
+      ? { data: entries }
+      : path.endsWith("/release")
+        ? {
+            ...RELEASED,
+            releasable: 3,
+            releasable_entries: entries.map(({ entry }) => entry),
+            releasable_with_incidents: ["ent_Budi"],
+            released: 0,
+            results: 3,
+          }
+        : CLOSED;
+  });
+  const { host } = showScreen(
+    <ExaminationResults
+      id="exm_1"
+      scopes={["results:read", "results:release"]}
+    />,
+  );
+  await expect.poll(() => host.textContent).toContain(WORDS.hasIncident);
+  const noted = [...host.querySelectorAll("li")].filter((row) =>
+    row.textContent.includes(WORDS.hasIncident),
+  );
+  expect(noted.map((row) => row.querySelector("a")?.textContent)).toEqual([
+    "Budi",
+  ]);
+  const asked = () => document.querySelector("[role=alertdialog]")?.textContent;
+  press(await shownButton(host, WORDS.release(3)));
+  await expect.poll(asked).toContain(WORDS.releaseConsequences(0, 1));
+  await userEvent.keyboard("{Escape}");
+
+  press(buttonOf(host, ENGLISH.more));
+  await page.getByRole("button", { name: WORDS.releaseSome }).click();
+  await page.getByRole("checkbox", { name: WORDS.choose("Budi") }).click();
+  press(await shownButton(host, WORDS.release(2)));
+  await expect.poll(asked).toContain(WORDS.releaseConsequences(1, 0));
+  settle();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: WORDS.release(2) })
+    .click();
+  await expect
+    .poll(() => released)
+    .toEqual([JSON.stringify({ entries: ["ent_Ani", "ent_Citra"] })]);
 });
 
 /** platform/staff-interface/results#Section cut short */
@@ -663,6 +726,7 @@ const answersSaid = (host: HTMLElement) =>
 
 /**
  * platform/staff-interface/results#Points that add up
+ * platform/staff-interface/results#Pairs that a candidate left out
  * platform/staff-interface/results#Results role before the close
  */
 test("a result says of each question the answer, the right one, and the points, of one never opened too", async () => {
@@ -698,6 +762,12 @@ test("a result says of each question the answer, the right one, and the points, 
       chosen_labels: undefined,
       correct_labels: undefined,
     }),
+    question(7, {
+      chosen_labels: undefined,
+      correct_labels: undefined,
+      responses: { RESPONSE: { list: null } },
+      correct_responses: { RESPONSE: { list: { pair: [["A", "B"]] } } },
+    }),
   ];
   const host = resultShown({ items }, ["results:read", "results:release"]);
 
@@ -710,9 +780,10 @@ test("a result says of each question the answer, the right one, and the points, 
       "Question 4 Answered Venus. Mars is right. 0 of 5",
       "Question 5 Right. 5 of 5",
       "Question 6 Never opened. 0 of 5",
+      "Question 7 Not answered. 0 of 5",
     ]);
   expect(host.textContent).toContain(
-    "2 of 6 right. 1 was never opened, worth 5 points.",
+    "2 of 7 right. 1 was never opened, worth 5 points.",
   );
   expect(host.textContent).not.toContain(WORDS.answersAfterClose);
 
@@ -980,6 +1051,8 @@ test("a score nobody gave, one that counts it, and a question not scored yet wai
     .poll(() => othersOf(cancelled))
     .toBe(`${WORDS.otherScores}LEVELNoneNILAI_AKHIRNoneNilai SKDNone`);
   expect(cancelled.textContent).not.toContain(WORDS.engine.heading);
+  expect(cancelled.textContent).toContain(WORDS.neverReleased);
+  expect(cancelled.textContent).not.toContain(WORDS.candidateReads);
 });
 
 /** platform/staff-interface/results#Score of an earlier stage */
@@ -1267,8 +1340,37 @@ test("the download says that standardised scores compare within one examination,
   expect(await more("irt_2pl")).not.toContain(said);
 });
 
+/** platform/staff-interface/examinations#Results of two subjects */
+test("the results of each examination are saved under its title", async () => {
+  const saved = savedFiles();
+  const subjects = ["Mathematics XI, mid-term", "Physics XI, mid-term"];
+  for (const [index, title] of subjects.entries()) {
+    answerRequests((path) =>
+      path.includes("/results/export")
+        ? new Response("reference,name\n0041,Ani\n")
+        : path.endsWith("/results")
+          ? { data: [CORRECTED] }
+          : path.endsWith("/release")
+            ? RELEASED
+            : { ...CLOSED, title },
+    );
+    const { host } = showScreen(
+      <ExaminationResults
+        id={`exm_${String(index)}`}
+        scopes={["results:read"]}
+      />,
+    );
+    (await shownButton(host, ENGLISH.more)).click();
+    (await shownButton(host, WORDS.export)).click();
+    await expect.poll(() => saved).toHaveLength(index + 1);
+  }
+  expect(saved.map(({ name }) => name)).toEqual(
+    subjects.map((title) => `results ${title}.xlsx`),
+  );
+});
+
 /** platform/staff-interface/results#Reports of one room */
-test("the score reports of the room chosen are saved as one file", async () => {
+test("the score reports of the room chosen are saved as one file, named after the examination and the room", async () => {
   const words = EXAMINATIONS_IN_INDONESIAN.results;
   const asked: unknown[] = [];
   let examination: object = {
@@ -1287,12 +1389,7 @@ test("the score reports of the room chosen are saved as one file", async () => {
         ? RELEASED
         : examination;
   });
-  const saved: string[] = [];
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
-    this: HTMLAnchorElement,
-  ) {
-    saved.push(this.download);
-  });
+  const saved = savedFiles();
   const more = async () => {
     const { host } = showScreen(
       <LocaleContext value={{ language: "id", strings: INDONESIAN }}>
@@ -1308,7 +1405,9 @@ test("the score reports of the room chosen are saved as one file", async () => {
   await page.getByLabelText(words.reportsOf).selectOptions("Lab 2");
   (await shownButton(host, words.downloadReports)).click();
 
-  await expect.poll(() => saved).toEqual(["laporan skor Lab 2.pdf"]);
+  await expect
+    .poll(() => saved.map(({ name }) => name))
+    .toEqual([`laporan skor ${CLOSED.title} Lab 2.pdf`]);
   expect(asked).toEqual([
     { language: "id", time_zone: localTimeZone(), room: "Lab 2" },
   ]);

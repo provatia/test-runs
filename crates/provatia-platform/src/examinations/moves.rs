@@ -230,7 +230,8 @@ pub(crate) struct MovedEntry {
                    was read, and is refused where the candidate has begun or ended one since. An attempt open at the \
                    move is completed with the responses saved so far, once the kernel answers, which \
                    is no termination: the record of the entry and the report of the examination hold the move. \
-                   A moved entry is not reinstated.",
+                   A moved entry is neither reinstated nor moved again before the entry added is withdrawn or \
+                   deleted.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),

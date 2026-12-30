@@ -152,6 +152,32 @@ async fn an_import_changes_the_records_it_finds_and_creates_the_others_with_thei
     assert_eq!(events, ["candidate.created", "candidate.created"]);
 }
 
+/// platform/candidates#File without groups
+#[tokio::test]
+async fn a_file_without_groups_leaves_every_record_in_its_groups() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    import(
+        &instance,
+        &session,
+        format!("{COLUMNS}2027-0042,Budi Santoso,Year 11\r\n"),
+    )
+    .await;
+
+    let answer = import(
+        &instance,
+        &session,
+        "reference,name\r\n2027-0042,Budi Santoso\r\n2027-0043,Citra Dewi\r\n",
+    )
+    .await;
+
+    assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+    assert_eq!(
+        answer.json::<Value>(),
+        json!({ "created": 1, "changed": 0, "unchanged": 1, "renamed": [], "score_reports": 0 })
+    );
+    assert_eq!(members(&instance, &session, "Year 11").await, ["2027-0042"]);
+}
+
 /// platform/api-conventions#Blank beside a reference in a list
 #[tokio::test]
 async fn a_blank_beside_a_reference_a_name_or_a_group_makes_no_other_of_it() {

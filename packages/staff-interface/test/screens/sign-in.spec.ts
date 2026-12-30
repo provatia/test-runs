@@ -18,7 +18,10 @@ import {
   uniqueEmailAddress,
 } from "./support.ts";
 
-test("a staff member signs in with the keyboard alone", async ({ page }) => {
+/** platform/staff-interface/accessibility#Signed in with the keyboard */
+test("a staff member signs in with the keyboard alone, and is at the heading of the first screen", async ({
+  page,
+}) => {
   const enrolled = await enrolledAdministrator(
     uniqueEmailAddress(),
     DISPLAY_NAME,
@@ -34,9 +37,9 @@ test("a staff member signs in with the keyboard alone", async ({ page }) => {
   const { code } = await codeAfter(enrolled.key, enrolled.step);
   // The code is sent by itself once it is whole.
   await page.keyboard.type(code);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    ENGLISH.areas.examinations,
-  );
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText(ENGLISH.areas.examinations);
+  await expect(heading).toBeFocused();
   await expect(page).toHaveTitle(
     `${ENGLISH.areas.examinations} – ${ENGLISH.product}`,
   );

@@ -33,7 +33,7 @@ const MAX_REFERENCE_CHARACTERS: usize = 100;
 /// The random bytes of a candidate identifier: 128 bits.
 const CANDIDATE_BYTES: usize = 16;
 /// The bytes of UTF-8 a PNP document holds at most, the kernel's bound
-/// (`docs/kernel-api/accommodations.md`).
+/// (`specs/kernel/accommodations` "PNP document for an attempt").
 pub(crate) const MAX_PNP_DOCUMENT_BYTES: usize = 65_536;
 
 /// A candidate's name: 1 to 200 characters, none a control character,

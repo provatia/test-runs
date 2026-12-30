@@ -3,6 +3,7 @@ import type { ResultsInExamination } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
 import { usePages } from "../../api/lists.ts";
+import { sentenceCase } from "../../language/sentence-case.ts";
 import { Listing } from "../../lists/listing.tsx";
 import { useLanguage } from "../../locales/localization.tsx";
 import { candidatesStrings } from "../../locales/part-strings.ts";
@@ -28,7 +29,10 @@ export function CandidateResults({ id }: { readonly id: string }): ReactNode {
         {(row) => (
           <AttemptRow
             name={row.entry.examination_title}
-            note={shownDay(row.attempt.started_at, language)}
+            note={sentenceCase(
+              shownDay(row.attempt.started_at, language),
+              language,
+            )}
             examination={row.entry.examination}
             row={row}
           />

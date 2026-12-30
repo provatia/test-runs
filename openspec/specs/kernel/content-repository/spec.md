@@ -7,7 +7,7 @@ Defines storage of a tenant's items, tests, sections, stimuli, and assets as imm
 ## Requirements
 
 ### Requirement: Content is stored as QTI
-The kernel SHALL accept items, tests, sections, and stimuli as QTI 3.0.1 XML, store only content that passes validation, read with the parts "Resources that are parts of items" resolves, and store and return each document byte for byte as submitted.
+The kernel SHALL accept items, tests, sections, and stimuli as QTI 3.0.1 XML, store only content that passes validation, and store and return each document byte for byte as submitted, but for the rules that "Response processing templates of a package" writes into an item.
 
 #### Scenario: Valid item
 - **WHEN** a client submits a valid item
@@ -115,7 +115,7 @@ The kernel SHALL refuse to store a test whose adaptive section, inline or in a s
 - **THEN** the kernel refuses it, naming the document's file and the settings, and stores nothing
 
 ### Requirement: Content description
-The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, for a test its structure, the vendor-defined extensions it contains, the keys that no candidate can give and whether no response scores, and the companion materials it declares. For a test version it SHALL also return the QTI identifier and the title of each item it pins.
+The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, for a test its structure, the vendor-defined extensions it contains, the keys that no candidate can give and whether no response scores, and the companion materials it declares. For a test version it SHALL also return the QTI identifier and the title of each item it pins, and the item's outcomes that are scored externally.
 
 #### Scenario: Client reads a test's score range
 - **WHEN** a client requests the description of a test version that declares a `SCORE` outcome with a maximum of 40
@@ -136,6 +136,10 @@ The kernel SHALL return, for any content version, the root and path that hold it
 #### Scenario: Client reads the items a test version pins
 - **WHEN** a client requests the description of a test version whose reference `I1` pins the item `q1`, and which pins a section document whose reference `I2` pins the item `q2`
 - **THEN** the description lists the items `q1` and `q2`, each with its title
+
+#### Scenario: Client reads which items of a test need a score from outside
+- **WHEN** a client requests the description of a test version that pins `q1`, which response processing scores, and `q2`, whose `SCORE` is `human`
+- **THEN** the description gives `SCORE` with its type and range for `q2`, and no outcome for `q1`
 
 #### Scenario: Client reads a key that names no option
 - **WHEN** a client requests the description of an item of the options `A` and `B` whose correct response is `C`
@@ -361,7 +365,7 @@ Since it serves the files that a stylesheet names (`specs/kernel/candidate-sessi
 - **THEN** the kernel refuses it with 422 and the code `invalid_content`
 
 ### Requirement: Content paths
-Every content document and asset SHALL have a path within a root, and the kernel SHALL refuse a request to create one that names no root or no path. A reference from a document to another document or an asset SHALL resolve by relative path within that root, to the latest version stored at that path, or to the version of a placed item. A package import SHALL create one root holding the package's documents, parts, and assets at their paths in the package.
+Every content document and asset SHALL have a path within a root, and the kernel SHALL refuse a request to create one that names no root or no path. A reference from a document to another document or an asset SHALL resolve by relative path within that root, to the latest version stored at that path, or to the version that is placed or unchanged there. A package import SHALL create one root holding the package's documents and assets at their paths in the package.
 
 #### Scenario: Assets of an imported package
 - **WHEN** a package containing `items/q1.xml` and `images/a.png` is imported and the item refers to `../images/a.png`
@@ -384,7 +388,7 @@ Every content document and asset SHALL have a path within a root, and the kernel
 - **THEN** the kernel refuses the request, naming the path, and stores nothing
 
 ### Requirement: One object at a path
-A path of a root SHALL hold the versions of at most one content object, one asset, or one part of "Resources that are parts of items", and the kernel SHALL refuse with 409 and the code `path_in_use` a document or asset created at a path that holds another.
+A path of a root SHALL hold the versions of at most one content object, or one asset, and the kernel SHALL refuse with 409 and the code `path_in_use` a document or asset created at a path that holds another.
 
 #### Scenario: Path held by another item
 - **WHEN** a client creates the item `q2` at `items/q1.xml` in a root where the item `q1` is stored at that path
@@ -406,37 +410,101 @@ The kernel SHALL refuse a document or an asset created at `imsmanifest.xml`, whe
 - **THEN** the kernel refuses the request, naming the path, and stores nothing
 
 ### Requirement: Package import is atomic
-Importing a content package SHALL store either every item, test, section, stimulus, and asset in the package, as new versions where "Content identity" finds the object already in the tenant, or nothing, and SHALL answer with what it stored: the root, each content object as of the version it stored, and each asset.
+Importing a content package SHALL store either every item, test, section, stimulus, and asset in the package, as new versions where "Content identity" finds the object already in the tenant and "Unchanged documents of a package" does not say otherwise, or nothing, and SHALL answer with the root, each content object as of the version it stored or found unchanged, and each asset.
 
 #### Scenario: Package with one invalid item
 - **WHEN** a package containing nine valid items and one invalid item is imported
 - **THEN** nothing is stored and the diagnostics identify the invalid item
 
 #### Scenario: Two imports of the same items at once
-- **WHEN** two instances import at once two packages that hold the same three items, the paths of one in the contrary order of the other's
+- **WHEN** two instances import at once two packages that revise the same three items, the paths of one in the contrary order of the other's
 - **THEN** both packages are stored, each with a version of its own of each item
 
 #### Scenario: Package of many documents imported again
-- **WHEN** a client imports a package of 10,000 items a second time
+- **WHEN** a client imports a package of 10,000 items a second time, each item revised
 - **THEN** the kernel stores a second version of each, and holds locks of the database server that do not grow with the items
-
-#### Scenario: Re-importing a revised package
-- **WHEN** a package is imported whose items share QTI identifiers with existing items
-- **THEN** each existing item gains a new version
 
 #### Scenario: Import repeated after a later version
 - **WHEN** a client imports a package with an idempotency key, imports a second package that adds a version of one of its items, and repeats the first import with the same key and body
 - **THEN** the answer lists that item as of the version the first import stored, in the first import's root
 
-### Requirement: Resources that are parts of items
-Importing a content package SHALL accept the resources `specs/qti/content-packages` reads as parts of items, those of "Response processing templates in the package", "Included fragments", and "Outcome declaration resources", storing each of their files, and each other file a document of the package includes, as a part of the import's root at its path: a file that never changes and is no content object.
+### Requirement: Unchanged documents of a package
+An import SHALL store no version of a document that is byte for byte its object's latest version, at that version's path or below one more directory, and whose references find the same: files of the same bytes and media type, documents that are themselves unchanged, and, of a test, the versions its latest version pins. The path SHALL then hold the latest version, and the answer SHALL name the object in `unchanged`.
 
-#### Scenario: Package with a template and a fragment
-- **WHEN** a package is imported whose item includes a fragment of the package and names in its `template-location` a response processing template of the package
-- **THEN** the kernel stores the item as the package holds it, which, resolved within its root, holds the fragment's content and is scored by the template's rules, and creates no content object for the template or the fragment
+#### Scenario: Package imported twice
+- **WHEN** a client imports a package a second time
+- **THEN** the second import stores no version, and lists each content object as of the first import's version, in the second import's root, and in `unchanged`
+
+#### Scenario: Re-importing a revised package
+- **WHEN** a client imports a package again in which one item is revised
+- **THEN** that item and each test and section that leads to it gain a version, and every other document is unchanged
+
+#### Scenario: Picture that changed beneath the same document
+- **WHEN** a client imports a package again in which the picture that an item shows is another, and the item's document is the same
+- **THEN** the item gains a version, which shows the new picture
+
+#### Scenario: Passage that changed beneath the same question
+- **WHEN** a client imports a package again in which only the stimulus that an item refers to is revised
+- **THEN** the stimulus and the item each gain a version
+
+#### Scenario: Test that pins an earlier version
+- **WHEN** an item of an imported test is revised through the API, and the package is imported again with that revision
+- **THEN** the item is unchanged, and the test gains a version that pins the revision
+
+#### Scenario: Unchanged question revised after the import
+- **WHEN** a client stores a version of an item at the path at which an import found it unchanged
+- **THEN** the path holds the new version, and a test created then in that root pins it
+
+#### Scenario: Section of an import placed in a root
+- **WHEN** a client creates a root holding a section that an import revised, by itself or beside the item it refers to, which the import found unchanged
+- **THEN** the export of a test there that refers to the section holds the item once, with its pictures
+
+#### Scenario: Changed question of an unchanged passage
+- **WHEN** a candidate takes a test of an import that stored a version of a question and found the stimulus that the question refers to unchanged
+- **THEN** the candidate sees the stimulus with the question
+
+### Requirement: Files that a module may load
+An import SHALL take an item with a portable custom interaction, or a document that names a module or a web page, for unchanged only at the path of its latest version and where the package holds the same assets, each at the same path, as the root of that version, since such a file loads others by names that no document states.
+
+#### Scenario: File that a module may load changed
+- **WHEN** a client imports a package again in which a file that no document names is another, and one of whose items has a portable custom interaction
+- **THEN** that item gains a version, and an item without such an interaction does not
+
+### Requirement: Earlier documents that a package brings back
+The answer to an import SHALL name in `restored` each content object of which the import stored a version with the document of an earlier version that a later one had replaced, with the number of the latest such version.
+
+#### Scenario: Package that brings an earlier document back
+- **WHEN** a client imports a package of an item, then one that revises the item, and then the first again
+- **THEN** the item gains a third version, and `restored` names it with version 1
+
+### Requirement: Response processing templates of a package
+An import SHALL store an item that takes its rules from a template of the package (`specs/qti/content-packages` "Response processing templates in the package") with these rules in the place of its reference to the template, and otherwise byte for byte. It SHALL refuse a package with an item that these rules make invalid, naming the item's file, and one whose items would hold more than 500 MB of such rules together.
+
+#### Scenario: Package with a template
+- **WHEN** a package is imported whose item names in its `template-location` a response processing template of the package, which sets `SCORE` to 0.5
+- **THEN** the kernel stores the item with the template's rules in the place of the `qti-response-processing` that named it, and a wrong answer scores 0.5
+
+#### Scenario: Package with a template imported again
+- **WHEN** a client imports such a package twice, and then with another score in the template alone
+- **THEN** the second import makes no version of the item, and the third makes its version 2
+
+#### Scenario: Item that its template makes invalid
+- **WHEN** the template sets `BONUS`, which the item does not declare
+- **THEN** the kernel responds with 422 and the code `invalid_content`, naming the item's file, and stores nothing
+
+#### Scenario: Package whose items would hold too many rules
+- **WHEN** 101 items of a package name one template whose rules hold 5 MB
+- **THEN** the kernel responds with 422 and the code `invalid_content`, and stores nothing
+
+### Requirement: Template of an item sent alone
+The kernel SHALL refuse with 422 and the code `invalid_content` an item that a client creates and that takes its rules from a template that is not standard, giving the line and column of the reference to it: the rules belong in the item.
+
+#### Scenario: Item that names a template the kernel does not hold
+- **WHEN** a client creates an item whose `template` is `https://example.org/rptemplates/half-credit.xml`, in the root of an imported package that holds the file its `template-location` names
+- **THEN** the kernel refuses it, naming the template, and stores nothing
 
 ### Requirement: Resources of other types
-Importing a content package SHALL store each file of a resource of any other type of the content package schema, such as external metadata, usage data, or a pronunciation lexicon, as an asset, which an export declares with that type again. It SHALL refuse a package with an LTI resource link, naming the resource: another tool shows what a test names there in the place of an item, which the kernel can neither deliver nor score.
+Importing a content package SHALL store each file of a resource of any other type of the content package schema, such as a response processing template, external metadata, usage data, or a pronunciation lexicon, as an asset, which an export declares with that type again. It SHALL refuse a package with an LTI resource link, naming the resource: another tool shows what a test names there in the place of an item, which the kernel can neither deliver nor score.
 
 #### Scenario: Files that are neither content nor shown
 - **WHEN** a client imports a package of an item and a resource of each such type, and exports the item
@@ -446,23 +514,8 @@ Importing a content package SHALL store each file of a resource of any other typ
 - **WHEN** a client imports a package with a resource of type `imsbasiclti_xmlv1p3`
 - **THEN** the kernel refuses it with 422 and the code `invalid_content`, naming the resource, and stores nothing
 
-### Requirement: Parts resolved within the root
-Each `xi:include` of a document, and the `template-location` of an item scored by a template that is not standard, SHALL resolve by relative path within the document's root to a part, as within a package, whenever the kernel creates the document or reads it to deliver, score, or describe it. The kernel SHALL refuse a document with an inclusion that has no fallback or such a template that resolves to nothing, or that is invalid once resolved.
-
-#### Scenario: Item created through the API in an imported root
-- **WHEN** a client creates an item, at a path of its own in the root of an imported package, whose body includes a fragment of the package
-- **THEN** the item's view holds the fragment's content
-
-#### Scenario: Item with rules of its own that locates a template
-- **WHEN** a candidate answers an item whose rules set `SCORE` to 2, and whose `template-location` names a template of its root that sets `SCORE` to 0.5
-- **THEN** `SCORE` is 2 (QTI 3.0.1 information model, section 4.1.20)
-
-#### Scenario: Inclusion that resolves to nothing
-- **WHEN** a client creates an item whose `xi:include`, which has no fallback, names a path of its root that holds no part
-- **THEN** the kernel responds with 422 and the code `invalid_content`, naming the inclusion, and stores nothing
-
 ### Requirement: Assets named as files
-The kernel SHALL refuse with 422 and the code `invalid_content` a document a client creates of which a reference to an asset (`specs/qti/content-packages` "Assets are files of the package"), an absolute URL among them, resolves to no asset of its root, giving once each such reference as it is written, with the line and the column of the first. A link the candidate follows, `href` of `a`, is no asset. An import SHALL refuse a document that names another, a part, or the manifest as an asset.
+The kernel SHALL refuse with 422 and the code `invalid_content` a document a client creates of which a reference to an asset (`specs/qti/content-packages` "Assets are files of the package"), an absolute URL among them, resolves to no asset of its root, giving once each such reference as it is written, with the line and the column of the first. A link the candidate follows, `href` of `a`, is no asset. An import SHALL refuse a document that names another or the manifest as an asset.
 
 #### Scenario: Item created with an image of another host
 - **WHEN** a client creates an item whose body holds `<img src="https://other.example/mars.png" alt="Mars"/>` and a link to `https://other.example/`
@@ -523,17 +576,6 @@ The kernel SHALL send each asset of a package to the object store as it expands 
 - **WHEN** a client imports a package of three assets of 90 MB
 - **THEN** the kernel stores each, and takes at most 72 MiB for the import
 
-### Requirement: Documents too large to read
-The kernel SHALL refuse with 422 and the code `invalid_content` a document whose parts hold more than 16 MiB together, sent alone or in a package, naming it.
-
-#### Scenario: Document whose parts are too long
-- **WHEN** a client creates an item that includes a fragment of 17 MB, which an import stored
-- **THEN** the kernel responds with 422 and the code `invalid_content`
-
-#### Scenario: Package whose item's parts are too long
-- **WHEN** a client imports a package whose item names a response processing template of 17 MB
-- **THEN** the kernel responds with 422 and the code `invalid_content`, naming the item's file, and stores nothing
-
 ### Requirement: Memory of a test
 A test version, read with the section documents, items, and shared stimuli that it pins, SHALL take at most 128 MiB of memory, since an instance that delivers the test keeps them all; so SHALL a section document, read with those that its references lead to, and an item, read with the shared stimuli that it presents. Each version SHALL count once, as "Memory for the documents" in `specs/qti/content-packages` counts it.
 
@@ -587,7 +629,7 @@ The kernel SHALL refuse with 422 and the code `invalid_content` a test, a sectio
 - **THEN** the kernel responds with 422 and the code `invalid_content`, naming the item, what it takes, and the limit
 
 ### Requirement: Text of an item
-An item SHALL hold at most 8 MiB of text, its own with the parts it includes and that of each shared stimulus at every reference to it, since a candidate who opens the item is sent all of it. The kernel SHALL refuse one that holds more with 422 and the code `invalid_content`, when it is sent, alone or in a package, and when a test that would pin it is, naming the item, what it holds, and the limit, and store nothing.
+An item SHALL hold at most 8 MiB of text, its own and that of each shared stimulus at every reference to it, since a candidate who opens the item is sent all of it. The kernel SHALL refuse one that holds more with 422 and the code `invalid_content`, when it is sent, alone or in a package, and when a test that would pin it is, naming the item, what it holds, and the limit, and store nothing.
 
 #### Scenario: Item that refers to a long stimulus many times
 - **WHEN** a client sends an item that refers nine times to a stimulus of a million letters, in a package or beside it
@@ -598,7 +640,7 @@ An item SHALL hold at most 8 MiB of text, its own with the parts it includes and
 - **THEN** the kernel refuses the test, naming the item, what it holds, and the limit
 
 ### Requirement: Package export
-The kernel SHALL export a test version, or a set of 1 to 1,000 item versions, as a QTI 3 content package containing every referenced document byte for byte as stored, the parts and assets of its root, and the manifest metadata each was imported with. Roots that hold the same bytes at one path SHALL give the package that file once; roots that hold different bytes at one path SHALL make the kernel refuse the export, since a package holds one file at a path.
+The kernel SHALL export a test version, or a set of 1 to 1,000 item versions, as a QTI 3 content package containing every referenced document byte for byte as stored, the assets of its root, and the manifest metadata each was imported with. Roots that hold the same bytes at one path SHALL give the package that file once; roots that hold different bytes at one path SHALL make the kernel refuse the export, since a package holds one file at a path.
 
 #### Scenario: Export of a test version
 - **WHEN** a client exports a test version
@@ -611,6 +653,21 @@ The kernel SHALL export a test version, or a set of 1 to 1,000 item versions, as
 #### Scenario: Export of 1,000 item versions
 - **WHEN** a client exports a set of 1,000 item versions, and one of 1,001
 - **THEN** the package of the first holds each of them, and the kernel refuses the second with 422, naming `/items`
+
+### Requirement: Export of unchanged documents
+An export SHALL take a version that an import found unchanged from that import's root, where the root that stored the version stored no other document of the export, and SHALL hold each document once, so that content of several imports of one package is exported as one package.
+
+#### Scenario: Export of the tenant imported again
+- **WHEN** a client exports a test assembled of items of two roots, and imports the export into the same tenant
+- **THEN** the import stores no version, though the package holds each item below one more directory
+
+#### Scenario: Export of a test whose picture changed
+- **WHEN** a client imports a package of three items again in which the picture that one of them shows is another, and exports the test, or the three items alone
+- **THEN** the package holds the new picture and the three items
+
+#### Scenario: Export of questions that share a passage
+- **WHEN** a client exports two items that refer to one stimulus, of which a later import stored one and found the other and the stimulus unchanged
+- **THEN** the package holds the stimulus once, and yields both items and the stimulus in an empty tenant
 
 ### Requirement: Export that no package can hold
 The kernel SHALL refuse an export whose files break a rule of `specs/qti/content-packages` with 422 and the code `invalid_content`, naming each file and what is wrong with it.
@@ -631,7 +688,7 @@ The kernel SHALL export with an item version the stimulus it refers to, in the l
 - **THEN** the kernel refuses with 422, naming `/items`, the path of the item, and the reference
 
 ### Requirement: Package export size
-The kernel SHALL refuse an export whose files, with the parts and assets of their roots, hold more than the 128 MiB of "Package size", before it reads any of them, or whose package would be larger than those 128 MiB, so that every package it exports can be imported and an export holds no more in memory than an import. It SHALL refuse one whose documents, read, would take more memory than the kernel allows an import of as many bytes.
+The kernel SHALL refuse an export whose files, with the assets of their roots, hold more than the 128 MiB of "Package size", before it reads any of them, or whose package would be larger than those 128 MiB, so that every package it exports can be imported and an export holds no more in memory than an import. It SHALL refuse one whose documents, read, would take more memory than the kernel allows an import of as many bytes.
 
 #### Scenario: Export longer than an import takes
 - **WHEN** a client exports content whose package would be larger than 128 MiB
@@ -642,7 +699,7 @@ The kernel SHALL refuse an export whose files, with the parts and assets of thei
 - **THEN** the kernel refuses the export with `invalid_request`, naming the limit
 
 #### Scenario: Export whose files exceed the package size
-- **WHEN** a client exports content whose files, with the parts and assets of their roots, hold more than 128 MiB
+- **WHEN** a client exports content whose files, with the assets of their roots, hold more than 128 MiB
 - **THEN** the kernel refuses the export with `invalid_request` before it reads any asset
 
 ### Requirement: Manifests of an export
@@ -709,7 +766,7 @@ The kernel SHALL refuse with 409 and the code `content_in_use` to delete a conte
 - **THEN** the item and all its versions are removed
 
 ### Requirement: Roots without content
-The first "Object store collection" to begin 30 days or more after a root, and the last asset in it, were created SHALL delete the root with its assets, parts, and paths when it holds no version of a content object, as once its content was deleted or when none was ever created in it, and SHALL remove the bytes that no asset left names. It SHALL keep every root that holds a version, whether the latest or not, since a version stays readable, deliverable, and exportable.
+The first "Object store collection" to begin 30 days or more after a root, and the last asset in it, were created SHALL delete the root with its assets and paths when it holds no version of a content object, as once its content was deleted or when none was ever created in it, and SHALL remove the bytes that no asset left names. It SHALL keep every root that holds a version, whether the latest or not, since a version stays readable, deliverable, and exportable.
 
 #### Scenario: Root whose content was deleted
 - **WHEN** the content of an imported package is deleted, and 30 days after the import the object store is collected
@@ -784,7 +841,7 @@ A client SHALL be able to create a root that holds sections of the tenant beside
 - **THEN** the test version pins the section and its three items, and an export of it imported into an empty tenant yields an equivalent test
 
 ### Requirement: Export of placed items
-The package of a test version SHALL hold each item placed in the test's root at the path it is placed at, and the stimuli the item refers to, the parts, and the assets of the root that stored it under the same directory, so that every reference resolves in the package. The kernel SHALL refuse an export in which a file would be at a path of more than 1,024 bytes there, naming the item and the path.
+The package of a test version SHALL hold each item placed in the test's root at the path it is placed at, and the stimuli the item refers to and the assets of the root that stored it under the same directory, so that every reference resolves in the package. The kernel SHALL refuse an export in which a file would be at a path of more than 1,024 bytes there, naming the item and the path.
 
 #### Scenario: Export of a test of placed items
 - **WHEN** a client exports a version of a test that refers to two items placed in its root, which two imports stored, each referring to an image of its own at `images/a.png`
@@ -835,7 +892,7 @@ A request that imports or exports a package, or creates or describes a document,
 - **THEN** the kernel answers 503 with `Retry-After: 10`, having kept nothing of the body
 
 ### Requirement: Files of a root
-The kernel SHALL return to a client holding `content:read` the file at a path of a root, byte for byte: the latest version of the document stored there, the version of an item placed there, a part, or an asset in its media type. It SHALL answer 404 for a path that holds nothing, and SHALL send a file so that a browser neither sniffs its media type nor runs it with the privileges of the kernel's origin.
+The kernel SHALL return to a client holding `content:read` the file at a path of a root, byte for byte: the latest version of the document stored there, the version of an item placed there, or an asset in its media type. It SHALL answer 404 for a path that holds nothing, and SHALL send a file so that a browser neither sniffs its media type nor runs it with the privileges of the kernel's origin.
 
 #### Scenario: Asset read by its path
 - **WHEN** a client reads the path `images/mars.png` of the root of an imported package

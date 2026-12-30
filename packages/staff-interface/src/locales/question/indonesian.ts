@@ -322,7 +322,7 @@ export const INDONESIAN: typeof ENGLISH = {
   language: "Bahasa",
   languageDescription:
     "Bahasa yang dipakai di soal ini, yang juga menentukan arah bacanya.",
-  kept: "Tersimpan di browser ini sampai Anda menyimpan soalnya.",
+  kept: "Tersimpan di browser ini sampai Anda menyimpannya.",
   keptOfChange: "Hanya ada selama halaman ini terbuka.",
   saveChange: "Simpan perubahan",
   save: "Simpan soal",
@@ -459,7 +459,8 @@ export const INDONESIAN: typeof ENGLISH = {
   preview: "Pratinjau",
   previewPurpose: "Inilah yang akan dilihat peserta.",
   back: "Kembali ke soal",
-  notWhole: "Soalnya belum lengkap. Kembalilah dan lengkapi dulu.",
+  notWhole:
+    "Di sini tidak ada soal lengkap untuk dipratinjau. Kembalilah ke soalnya.",
   paste: {
     title: "Tempel soal",
     about: (passage) => `Semua soal ini tentang bacaan ${passage}.`,

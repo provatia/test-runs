@@ -1,6 +1,7 @@
 //! Helpers for the tests of more than one crate, which `README.md` lists.
 
 mod collector;
+mod commands;
 pub mod content;
 mod cutting_proxy;
 mod description;
@@ -23,6 +24,7 @@ mod test_run;
 mod time;
 
 pub use collector::metric_data;
+pub use commands::assert_commands_told;
 pub use cutting_proxy::{Cut, CuttingProxy};
 pub use description::Description;
 pub use exchange::Exchange;

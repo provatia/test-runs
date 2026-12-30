@@ -25,7 +25,7 @@ provatia_api::named_values! {
         "a refusal of cohort scores",
         "Why a computation of an examination's cohort scores wrote no score."
     ) {
-        /// A score covers no completed attempt.
+        /// A score of the whole test covers no completed attempt.
         NoCompletedAttempts = "no_completed_attempts",
         /// An item of an ability lacks a value for a parameter, which the
         /// refusal names.
