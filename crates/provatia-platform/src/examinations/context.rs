@@ -179,6 +179,14 @@ impl ContextValues {
             .collect()
     }
 
+    /// The identifiers that the value of `variable` lists, as of the test parts
+    /// a candidate chose; none where it has no such value.
+    pub(crate) fn identifiers(&self, variable: &str) -> impl Iterator<Item = &str> {
+        let value = self.0.get(variable);
+        let listed = value.and_then(|value| value.0["list"]["identifier"].as_array());
+        listed.into_iter().flatten().filter_map(Value::as_str)
+    }
+
     /// The values as the members of a JSON object.
     pub(crate) fn to_members(&self) -> Map<String, Value> {
         self.0
