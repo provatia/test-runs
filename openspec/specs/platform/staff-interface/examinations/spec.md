@@ -316,7 +316,7 @@ The settings of an examination SHALL offer supports to every candidate by the fi
 - **THEN** each support the form of a candidate offers stands there in the same words, and no field for time, breaks, or the language of the interface does
 
 ### Requirement: Limit of breaks on the examination's form
-The form of an examination SHALL offer the limit of breaks beside its times, saying whom it concerns, and the page of a draft, which publishes it, SHALL show what "Breaks that do not fit before the end" of `specs/platform/attempt-settings` tells, with the earliest end that would be enough.
+The form of an examination SHALL offer the limit of breaks beside its times, saying whom it concerns, and the page of a draft, which publishes it, SHALL show what "Time that does not fit before the end" of `specs/platform/attempt-settings` tells, with the earliest end that would be enough.
 
 #### Scenario: Later end taken
 - **WHEN** staff are told that 1 entry may not finish before 11:00 and would by 11:15, and take the end offered

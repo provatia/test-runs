@@ -447,7 +447,7 @@ On the page of a candidate, **Take out of this examination** takes them off a dr
 |---|---|---|
 | At the top | **How often each may take it** | From 1 to 10 attempts |
 | | **Opens at**, **Nobody starts after** | Who has started goes on until their own time is over, until they finish a test without a time limit, or until everyone stops |
-| | **Everyone stops at** | Ends every attempt at one time, whatever is left. Without it, an examination of a test without a time limit stays open until the last candidate has finished |
+| | **Everyone stops at** | Ends every attempt at one time, whatever is left, more time and breaks included. Where somebody's may not fit, the examination's page says so before you publish it, with the end that would be late enough. Without it, an examination of a test without a time limit stays open until the last candidate has finished |
 | | **Most minutes of breaks, for each candidate** | For those whose [access needs](#candidates) let them take breaks. The test goes on by itself once these minutes are used up. Empty for no limit |
 | **Safe Exam Browser** | **Taken in Safe Exam Browser** | Once saved, **Save the configuration**, open it on a reference computer in each version of the browser that candidates use, and enter the **Browser Exam Keys** it computes. After a change of the test or of the device check, do so again. The [quit password](#quit-password) is here too |
 | **Admission** | **Who lets candidates in** | **An invigilator, who checks each**, or **Their code alone, as they enter it** |
