@@ -264,6 +264,9 @@ export const INDONESIAN: Locale = {
       noAttempt: "Tidak ada tes untuk ditampilkan di sini.",
       awaitingStage:
         "Soal berikutnya sedang dipilih, dan akan muncul sendiri di sini.",
+      timeRests: "Waktu tes Anda tidak berkurang.",
+      lateStage:
+        "Ini lebih lama dari biasanya. Jangan tutup halaman ini, dan beri tahu pemberi tes.",
       handedIn: "Soal ini sudah dikumpulkan dan tidak ditampilkan lagi.",
       opening:
         "Tes Anda sedang dibuka. Jika lama, periksa jaringan Anda: tes terbuka sendiri begitu jaringan kembali.",
@@ -272,6 +275,7 @@ export const INDONESIAN: Locale = {
         time_limit_elapsed: "Waktu Anda habis.",
         terminated: "Pengerjaan Anda dihentikan.",
         delivery_ended: "Waktu untuk semua peserta habis.",
+        section_cut_short: "Tes Anda berakhir lebih awal karena gangguan.",
       },
       allSaved: "Semua jawaban Anda tersimpan.",
       sending: "Jawaban terakhir Anda masih dikirim. Jangan tutup halaman ini.",
