@@ -431,8 +431,10 @@ mod tests {
                 BodyPart::SimpleChoice(_)
                 | BodyPart::Prompt(_)
                 | BodyPart::MatchInteraction(_)
-                | BodyPart::SimpleAssociableChoice(_) => return,
-                part if part.is_html() => return,
+                | BodyPart::SimpleAssociableChoice(_)
+                | BodyPart::Object(_)
+                | BodyPart::Source(_)
+                | BodyPart::Html(_) => return,
                 _ => panic!("the bodies of these tests hold no other part"),
             });
         });

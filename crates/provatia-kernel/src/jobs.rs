@@ -3,6 +3,7 @@
 //! one, which a worker of any instance finishes in the background, a slice
 //! of the attempts at a time.
 
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::database::{Database, Transaction, tenant_transaction};
@@ -12,6 +13,7 @@ use crate::queue::{Lease, QueueTable};
 pub(crate) const QUEUE: QueueTable = QueueTable {
     name: "bulk_jobs",
     id: "job_id",
+    logged: |row| ("row", json!(row)),
 };
 
 /// What a bulk job does.

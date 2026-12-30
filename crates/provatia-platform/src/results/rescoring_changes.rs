@@ -626,7 +626,6 @@ fn in_binding(value: f64, base_type: Option<BaseType>) -> Value {
     responses(
         (status = 200, description = "A page of the changes", body = Page<RescoringChange>),
         (status = 409, description = "The examination is a draft: `examination_not_published`"),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),

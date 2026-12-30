@@ -9,7 +9,7 @@ use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{AttemptId, Client, EventPosition, ProblemCode, RequestError};
 use sqlx::PgPool;
 
-use super::queue;
+use super::queue::{self, Gone};
 use super::results::ResultRevision;
 use super::{FollowError, REQUESTS_AT_ONCE, Unrecorded, unrecorded};
 use crate::attempts;
@@ -42,7 +42,7 @@ pub(super) async fn read_again(
 ) -> Result<bool, FollowError> {
     let (_, found) = unrecorded::of_starts(pool, kernel, registration_id, Starts::All).await?;
     let unrecorded = Unrecorded {
-        is_erasure_missed: true,
+        is_deletion_missed: true,
         ..found
     };
     let mut launched = attempts::list(pool, registration_id).await?;
@@ -65,12 +65,12 @@ pub(super) async fn read_again(
         .try_collect()
         .await?;
     let mut results = Vec::new();
-    let mut gone = Vec::new();
+    let mut gone = Gone::default();
     for (attempt, held) in held {
         match held {
             Held::Result(result) => results.push(result),
             Held::Open => {}
-            Held::Nothing => gone.push(attempt),
+            Held::Nothing => gone.attempts.push(attempt),
         }
     }
     let moved = queue::update_position(

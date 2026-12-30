@@ -39,7 +39,6 @@ import {
 import type {
   InteractionComponent,
   ItemStatus,
-  PortableCustomInteractionComponent,
 } from "../interactions/renderer.js";
 import { heldFor, isSame } from "../content/response-values.js";
 import {
@@ -49,9 +48,9 @@ import {
   framedComponents,
   type ItemPart,
   type ItemRendering,
+  loadedPortable,
   NOTHING_SHOWN,
   partsOf,
-  portableComponents,
   renderItem,
   type SharedPart,
 } from "./item-rendering.js";
@@ -128,6 +127,7 @@ export class ProvatiaItem extends LocalizedElement {
     states: { attribute: false },
     portableCustomInteractions: { attribute: false },
     status: { attribute: false },
+    secondsLeft: { attribute: false },
     finalOnceChosen: { attribute: false },
     answered: { attribute: false },
     readOnly: { attribute: false },
@@ -324,6 +324,13 @@ export class ProvatiaItem extends LocalizedElement {
   declare status: ItemStatus;
 
   /**
+   * Returns the seconds left until the first time limit that holds the item
+   * ends, `Infinity` unless the host gives another: a recording ends as long
+   * before as it takes to give it.
+   */
+  declare secondsLeft: () => number;
+
+  /**
    * Whether the first option the candidate chooses is the item's final
    * answer, as the item view's `answer_final_once_chosen` says: a choice is
    * given once the candidate confirms it, by the code of `final-answer.js`,
@@ -433,6 +440,7 @@ export class ProvatiaItem extends LocalizedElement {
     this.states = {};
     this.portableCustomInteractions = [];
     this.status = "interacting";
+    this.secondsLeft = () => Infinity;
     this.finalOnceChosen = false;
     this.answered = false;
     this.readOnly = false;
@@ -468,7 +476,7 @@ export class ProvatiaItem extends LocalizedElement {
    */
   async reportValidity(): Promise<boolean> {
     const validities = await Promise.all(
-      portableComponents(this.#rendering).map((component) =>
+      loadedPortable(this.#rendering).map((component) =>
         component.reportValidity(),
       ),
     );
@@ -490,9 +498,16 @@ export class ProvatiaItem extends LocalizedElement {
     );
   }
 
+  /** Whether an interaction of the item shows an answer that it did not give. */
+  get hasUnsaved(): boolean {
+    return this.#rendering.interactions.some(
+      ({ isUnsaved }) => isUnsaved === true,
+    );
+  }
+
   /** Whether an interaction of the item records the candidate now. */
   get isRecording(): boolean {
-    return portableComponents(this.#rendering).some(
+    return this.#rendering.portable.some(
       ({ isRecording }) => isRecording === true,
     );
   }
@@ -504,7 +519,7 @@ export class ProvatiaItem extends LocalizedElement {
    */
   async endRecording(): Promise<void> {
     await Promise.all(
-      portableComponents(this.#rendering)
+      this.#rendering.portable
         // Only one that records says whether it does.
         .filter(({ isRecording }) => isRecording !== undefined)
         .map((component) =>
@@ -588,7 +603,7 @@ export class ProvatiaItem extends LocalizedElement {
     super.disconnectedCallback();
     this.#connection.abort();
     this.#reportDelayed();
-    for (const component of portableComponents(this.#rendering)) {
+    for (const component of loadedPortable(this.#rendering)) {
       // What it has told of is reported before the call returns.
       void component.readResponse();
     }
@@ -624,11 +639,9 @@ export class ProvatiaItem extends LocalizedElement {
     if (this.#leaving === this.#rendering) {
       return;
     }
-    const portable = portableComponents(this.#rendering);
-    const framed: readonly InteractionComponent[] = framedComponents(
-      this.#rendering,
-    );
-    for (const component of this.#rendering.interactions) {
+    const { interactions, choices, portable } = this.#rendering;
+    const framed = framedComponents(this.#rendering);
+    for (const component of interactions) {
       const response =
         this.#finalAnswer?.waiting(component.responseIdentifier) ??
         heldFor(this.responses, component.responseIdentifier);
@@ -641,19 +654,19 @@ export class ProvatiaItem extends LocalizedElement {
         heldFor(this.brokenConstraints, component.responseIdentifier) ??
         NONE_BROKEN;
       component.readOnly = !this.#isOpen;
-      if (component.interaction.localName === "qti-choice-interaction") {
-        // A final answer locks the choice alone, so that a recording beside
-        // it still plays; nor does it take one that nothing would confirm.
-        component.readOnly ||=
-          this.finalOnceChosen &&
-          (this.answered || this.#finalAnswer === undefined);
-        component.finalOnceChosen = this.finalOnceChosen;
-      }
       // A portable custom interaction in a frame is given the supports once
       // their presentation applies, which its frame takes from the page.
       if (!framed.includes(component)) {
         component.supports = this.supports;
       }
+    }
+    for (const component of choices) {
+      // A final answer locks the choice alone, so that a recording beside it
+      // still plays; nor does it take one that nothing would confirm.
+      component.readOnly ||=
+        this.finalOnceChosen &&
+        (this.answered || this.#finalAnswer === undefined);
+      component.finalOnceChosen = this.finalOnceChosen;
     }
     for (const component of portable) {
       component.portable = this.portableCustomInteractions.find(
@@ -665,6 +678,7 @@ export class ProvatiaItem extends LocalizedElement {
       component.status =
         this.readOnly && this.status === "interacting" ? "closed" : this.status;
       component.state = heldFor(this.states, component.responseIdentifier);
+      component.secondsLeft = this.secondsLeft;
     }
   }
 
@@ -871,7 +885,7 @@ export class ProvatiaItem extends LocalizedElement {
       });
       this.requestUpdate();
     }
-    for (const component of portableComponents(rendering)) {
+    for (const component of rendering.portable) {
       component.supports = supports;
     }
     // The line it marked may be gone with the rendering before.
@@ -898,7 +912,7 @@ export class ProvatiaItem extends LocalizedElement {
     try {
       // A portable custom interaction is constructed after its component
       // is rendered, and may take as long as it likes.
-      await (portableComponents(rendering).length === 0
+      await (rendering.portable.length === 0
         ? loaded
         : Promise.race([loaded, componentsRendered(rendering)]));
       return true;
@@ -1007,9 +1021,9 @@ export class ProvatiaItem extends LocalizedElement {
    * reports as it completes.
    */
   #reportDelayed(): void {
-    const portable = portableComponents(this.#rendering);
+    const portable: readonly InteractionComponent[] = this.#rendering.portable;
     for (const component of this.#rendering.interactions) {
-      if (!portable.includes(component as PortableCustomInteractionComponent)) {
+      if (!portable.includes(component)) {
         // The report is made before the call returns, so nothing awaits it.
         void component.readResponse?.();
       }
@@ -1026,7 +1040,7 @@ export class ProvatiaItem extends LocalizedElement {
    */
   #replace(): void {
     this.#reportDelayed();
-    const leaving = portableComponents(this.#rendering);
+    const leaving = loadedPortable(this.#rendering);
     if (leaving.length === 0) {
       this.#show();
       return;

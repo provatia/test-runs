@@ -22,6 +22,17 @@ export function inRealTime<T>(work: Promise<T>): Promise<T> {
   return work;
 }
 
+// The client makes a `Response` of its own of each answer, and reads that.
+globalThis.Response = class extends Response {
+  override text(): Promise<string> {
+    return inRealTime(super.text());
+  }
+
+  override blob(): Promise<Blob> {
+    return inRealTime(super.blob());
+  }
+};
+
 /** Resolves once all that answers in real time has, with what that set off. */
 async function answered(): Promise<void> {
   do {

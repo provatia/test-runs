@@ -21,8 +21,8 @@ pub struct Unrecorded {
     pub(super) attempts: Vec<(StartedAttempt, StartId)>,
     /// The launches cut off, which are settled once the attempts are recorded.
     pub(super) settled: Vec<Start>,
-    /// Whether erasures may have gone unread, which no event names any more.
-    pub(super) is_erasure_missed: bool,
+    /// Whether deletions may have gone unread, which no event names any more.
+    pub(super) is_deletion_missed: bool,
 }
 
 /// What `kernel` holds of the launches under way through the learning

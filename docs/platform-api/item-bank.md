@@ -48,7 +48,7 @@ jq '.errors' <<<"$refused"
 ]
 ```
 
-A package longer than 128 MiB is refused with 413 and `body_too_large`, and one for which other imports leave an instance no room with 503 and `temporarily_unavailable`: it may be repeated after the seconds that the header `Retry-After` names.
+A package longer than 128 MiB is refused with 413 and `body_too_large`, one that is not whole within 10 minutes with 413 and `body_too_slow`, and one for which other imports leave an instance no room with 503 and `temporarily_unavailable`: it may be repeated after the seconds that the header `Retry-After` names.
 
 ## Listing content
 
@@ -150,11 +150,12 @@ A test that holds it through a question set names the set in `through`, with the
 `GET /v1/content/{content}/examinations`, with `content:read`, lists the published and closed examinations whose test holds a question, whatever version of the test each offers, the latest published first. Each has the `versions` of the question that score it, when it opens, how many of its entries have `started`, how many have a `released` result, and whether the question is [`annulled`](results.md#annulling-a-question) there. One with an earlier version takes the latest by a [rescoring](results.md#rescoring-an-examination), which also gives it to whoever starts afterwards:
 
 ```sh
-staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/examinations" | jq '.data[0] | {title, state, versions, started, released}'
+staff "$PROVATIA_PLATFORM_URL/v1/content/$essay/examinations" \
+  | jq '.data[] | select(.title == "Mars") | {title, state, versions, started, released}'
 ```
 
 ```json
-{ "title": "Mars, examination hall", "state": "published", "versions": [1], "started": 1, "released": 0 }
+{ "title": "Mars", "state": "closed", "versions": [1], "started": 1, "released": 1 }
 ```
 
 ## Reading a content version
@@ -757,7 +758,7 @@ A question scores as a section of a template, or as the question whose place it 
 
 ## Previewing content
 
-`POST /v1/previews`, with `content:read`, takes a test version, named as `{ "test": ..., "test_version": ... }`, or an item version presented in a test of that one item, named as `{ "item": ..., "version": ... }`, or in such a test a question that is not saved, named as `{ "question": ... }` with what `POST /v1/questions` takes, or, with the `item` it changes, what a change of it takes, for which the request needs `content:write` too, as a candidate would, in a [preview attempt](../kernel-api/attempts.md#preview-attempts) of the kernel that belongs to no examination. The request may give the attempt's context as the kernel takes it, `environment_identifier` and `context_values`, and for a test with adaptive sections the `cat_engine_credentials` of its engines, as a [delivery](../kernel-api/deliveries.md#adaptive-sections) takes them, which are passed to the kernel and kept nowhere else. It answers with 201, the preview's `id`, and what the player takes the attempt with: the `kernel_url`, the `attempt`, and its `candidate_session_token`, with `expires_at`, the time the preview is removed unless ended before:
+`POST /v1/previews`, with `content:read`, takes a test version, named as `{ "test": ..., "test_version": ... }`, or an item version presented in a test of that one item, named as `{ "item": ..., "version": ... }`, or in such a test a question that is not saved, named as `{ "question": ... }` with what `POST /v1/questions` takes, or, with the `item` it changes, what a change of it takes, for which the request needs `content:write` too, as a candidate would, in a preview attempt of the kernel that belongs to no examination. The request may give the attempt's context as the kernel takes it, `environment_identifier` and `context_values`, and for a test with adaptive sections the `cat_engine_credentials` of its engines, as a [delivery](../kernel-api/adaptive-tests.md) takes them, which are passed to the kernel and kept nowhere else. It answers with 201, the preview's `id`, and what the player takes the attempt with: the `kernel_url`, the `attempt`, and its `candidate_session_token`, with `expires_at`, the time the preview is removed unless ended before:
 
 ```sh
 test=$(staff "$PROVATIA_PLATFORM_URL/v1/content?kind=test&title=mars" | jq --raw-output '.data[0].id')
@@ -769,7 +770,7 @@ jq '{attempt, expires_at}' <<<"$preview"
 { "attempt": "att_01mabnstp5e0hspf0v52h57rpt", "expires_at": "2026-12-22T05:49:38.73055Z" }
 ```
 
-Any version of an item is previewed, in a test of its own that refers to that version as an [assembled test](#assembling-a-test) does, and a version the item bank lacks is refused with 422 and `invalid_request`, naming `/version`. A refusal of the kernel for the delivery or the attempt is answered with its code: `invalid_request` naming the member, as for a context value no variable declares or a CAT engine without credentials, `content_not_deliverable`, `cat_engine_refused`, `item_pool_mismatch`, or `cat_engine_failed`.
+Any version of an item is previewed, in a test of its own that refers to that version as an [assembled test](#assembling-a-test) does, and a version the item bank lacks is refused with 422 and `invalid_request`, naming `/version`. A refusal of the kernel for the delivery or the attempt is answered with its code: `invalid_request` naming the member, as for a context value no variable declares or a CAT engine without credentials, `nothing_presented`, as for a test whose every part is one that a candidate chooses, without a value that names one, `content_not_deliverable`, `cat_engine_refused`, `item_pool_mismatch`, or `cat_engine_failed`.
 
 `POST /v1/previews/{preview}/end` ends a preview and answers with 204. Its attempt is terminated if open and its delivery deleted at once, and the test of one item, with the item of a question that is not saved, once the kernel has removed the delivery's data; until then no list holds either. A preview left open is removed 23 hours after it began, within the 24 hours `specs/platform/item-bank` "Previews are removed" allows:
 

@@ -247,6 +247,20 @@ impl Published {
         .await;
     }
 
+    /// Waits until the assessment platform has read `revision` of the result
+    /// of the one attempt.
+    pub(crate) async fn result_read(&self, revision: i32) {
+        within(Duration::from_secs(30), || async {
+            let read: Option<i32> =
+                sqlx::query_scalar("SELECT result_revision FROM entry_attempts")
+                    .fetch_one(&self.instance.database.pool)
+                    .await
+                    .expect("the attempt");
+            read == Some(revision)
+        })
+        .await;
+    }
+
     /// Computes the ranks a change made due, as the queue's worker does
     /// within 30 seconds of it, which no test may wait for.
     pub(crate) async fn compute_ranks(&self) {

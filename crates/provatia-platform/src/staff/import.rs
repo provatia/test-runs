@@ -161,6 +161,7 @@ pub(crate) struct ImportQuery {
     request_body(content = String, content_type = "text/csv", description = "Comma-separated values in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `name,email_address,roles,examination,room`; `roles` holds one or more roles separated by `;`; `examination` holds the title of an examination that is not closed, or its identifier where several have the title, and `room` a room of it, each of which may be empty"),
     responses(
         (status = 200, description = "The rows whose staff member has not enrolled, with two columns more: `invitation_link`, usable once, or nothing for one who received none, since they were given theirs before; and `expires_at`, when the link of theirs expires, or nothing for one who has none that works", body = String, content_type = "text/csv"),
+        (status = 400, description = "The query cannot be decoded, or the file cannot be received whole or is not UTF-8: `malformed_request`"),
         (status = 403, description = NO_CONFIRMED_ADMINISTRATOR),
         (status = 413, description = "The file is longer than 2 MiB: `body_too_large`"),
         (status = 415, description = "The body is not `text/csv`: `unsupported_media_type`"),

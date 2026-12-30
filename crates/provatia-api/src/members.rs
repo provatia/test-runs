@@ -346,9 +346,8 @@ impl<E: From<RequestError>> Members<E> {
         format!("{}{}", self.pointer, json_pointer(path))
     }
 
-    /// The members of the body of `request`, received within
-    /// [`MAX_DOCUMENT_READ_TIME`](crate::MAX_DOCUMENT_READ_TIME) and parsed
-    /// off the asynchronous workers.
+    /// The members of the body of `request`, which [`read_document`] reads,
+    /// parsed off the asynchronous workers.
     pub(crate) async fn read(request: Request) -> Result<Self, RequestError> {
         let body = read_document(request.into_body()).await?;
         let object = tokio::task::spawn_blocking(move || object(&body))

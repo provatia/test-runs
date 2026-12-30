@@ -57,10 +57,9 @@ macro_rules! is_part {
 /// [`HtmlPart`] and [`HtmlPartMut`] for the elements of the HTML subset that
 /// load no resource; [`Part`] for the type of each part that
 /// [`walk_fields!`](super::walk_fields) walks; [`BodyPart::visit_content`], which walks the content of such a
-/// part; [`BodyPart::interaction`]; [`BodyPart::attributes`]; and
-/// [`BodyPart::is_html`]. A part of `qti`, `resources`, or `html` carries
-/// the common attributes in its field `attributes`, and one of `leaves`
-/// holds no part.
+/// part; [`BodyPart::interaction`]; and [`BodyPart::attributes`]. A part of
+/// `qti`, `resources`, or `html` carries the common attributes in its field
+/// `attributes`, and one of `leaves` holds no part.
 macro_rules! body_parts {
     (
         qti { $($(#[$qti_meta:meta])* $qti:ident,)+ }
@@ -70,7 +69,7 @@ macro_rules! body_parts {
         html_plain { $($(#[$html_plain_meta:meta])* $html_plain:ident,)+ }
         leaves { $($(#[$leaf_meta:meta])* $leaf:ident($leaf_type:ty),)+ }
         interactions {
-            $($kind:ident($interaction:ident) = $element:literal $feature:literal [$($class:ident)*],)+
+            $($kind:ident($interaction:ident) = $element:literal [$($class:ident)*],)+
         }
     ) => {
         /// A part of an item body, or of other content, that
@@ -220,11 +219,6 @@ macro_rules! body_parts {
                     | BodyPart::Include(_)
                     | $(BodyPart::$leaf(_))|+ => None,
                 }
-            }
-
-            /// Whether the part is an element of the HTML subset.
-            pub(crate) fn is_html(self) -> bool {
-                matches!(self, BodyPart::Html(_) $(| BodyPart::$resource(_))+)
             }
         }
     };

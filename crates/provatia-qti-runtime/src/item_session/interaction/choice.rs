@@ -132,6 +132,12 @@ mod tests {
             Err(InvalidResponse::TooManyChoices(1))
         );
         assert_eq!(
+            checked(hottext, &identifiers(&["J", "J"])),
+            Err(InvalidResponse::RepeatedChoice(Identifier::from_static(
+                "J"
+            )))
+        );
+        assert_eq!(
             checked(hottext, &identifiers(&["M"])),
             Err(InvalidResponse::NotAChoice(Identifier::from_static("M")))
         );

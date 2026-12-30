@@ -70,6 +70,9 @@ pub(crate) struct QueueTable {
     pub(crate) name: &'static str,
     /// The column that identifies a row.
     pub(crate) id: &'static str,
+    /// What a log record names a row by: the member, and the row's identifier
+    /// as the API writes it, where the API knows what the row identifies.
+    pub(crate) logged: fn(Uuid) -> (&'static str, Value),
 }
 
 impl QueueTable {
@@ -201,7 +204,7 @@ impl Lease {
         let fields = [
             ("queue", json!(self.table.name)),
             ("tenant", json!(self.tenant)),
-            ("row", json!(self.row)),
+            (self.table.logged)(self.row),
         ];
         log::warning(message, fields.into_iter().chain(more));
     }
