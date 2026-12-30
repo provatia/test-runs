@@ -210,7 +210,7 @@ async fn a_close_and_a_change_of_the_retention_queue_the_first_deletion() {
     let mut transaction = organization_transaction(pool, organization)
         .await
         .expect("a transaction");
-    closing::record(&mut transaction, examination)
+    closing::record(&mut transaction, organization, examination)
         .await
         .expect("the examination is closed");
     transaction.commit().await.expect("the close committed");
@@ -248,7 +248,7 @@ async fn an_examination_closed_while_the_retention_is_given_is_queued() {
 
     let ((), ()) = tokio::join!(
         async {
-            closing::record(&mut closing, examination)
+            closing::record(&mut closing, organization, examination)
                 .await
                 .expect("the examination is closed");
         },

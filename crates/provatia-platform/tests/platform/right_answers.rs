@@ -336,7 +336,7 @@ impl Sat {
             organization_transaction(&self.instance.database.pool, self.organization)
                 .await
                 .expect("a transaction");
-        closing::record(&mut transaction, self.examination)
+        closing::record(&mut transaction, self.organization, self.examination)
             .await
             .expect("the close is recorded")
             .expect("it was published");

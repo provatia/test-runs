@@ -366,7 +366,10 @@ export function InvigilatedEntry({
       {scopes.includes("invigilation:write") &&
       state !== undefined &&
       state !== "draft" ? (
-        <IncidentForm path={path} onRecorded={record.reload} />
+        <section className="staff-section">
+          <h2>{areaStrings.incidents.recordHeading}</h2>
+          <IncidentForm path={path} onRecorded={record.reload} />
+        </section>
       ) : null}
       <EntryRecordSection loaded={record} unitName={unitName} />
     </Page>

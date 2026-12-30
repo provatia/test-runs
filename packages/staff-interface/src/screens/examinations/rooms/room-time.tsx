@@ -15,8 +15,8 @@ import { shownAt, shownEnd, shownMinutes } from "../../../time/shown.ts";
  * When whoever starts last in the room `name`, where nobody starts after
  * `closes`, has finished, and whether everyone stops before: sentences, each
  * with a space after it. In a list they stand below what is said of a room in
- * which somebody may take longer than the test gives everyone, and are none
- * for another.
+ * which additional time or breaks let somebody take longer, and are none for
+ * another.
  */
 export function RoomTime({
   examination,

@@ -144,12 +144,12 @@ export const INDONESIAN: typeof ENGLISH = {
       minutes === "0"
         ? "Tidak ada yang boleh beristirahat."
         : `Tes berjalan lagi sendiri setelah ${minutes} menit istirahat seluruhnya, sudah kembali atau belum pesertanya.`,
-    breaksUnfit: (count, end) =>
+    mayBeCutShort: (count, end) =>
       `${shown(count)} peserta dengan waktu tambahan atau istirahat mungkin belum selesai saat semua berhenti ${end}.`,
-    breaksFitBy: (end) => `Bila semua berhenti ${end}, waktunya cukup.`,
-    breaksWithoutEnd:
+    wouldFinishBy: (end) => `Bila semua berhenti ${end}, waktunya cukup.`,
+    noEndSurelyDoes:
       "Waktu atau istirahatnya tidak dibatasi, jadi tidak ada akhir yang pasti cukup.",
-    breaksUnchecked:
+    cutShortUnchecked:
       "Belum bisa diperiksa apakah waktu tambahan dan istirahat cukup sebelum ujian berakhir. Buka lagi halaman ini sebelum menerbitkan.",
     endLater: (end) => `Ubah akhir menjadi ${end}`,
     isScoredOutOf100: "Tes ini punya versi baru, dengan skor dari 100.",
@@ -859,21 +859,30 @@ export const INDONESIAN: typeof ENGLISH = {
     movedTo: (title) => `Dipindahkan ke ${title}`,
     happenings: "Kejadian",
     nothingHappened: "Tidak ada yang dicatat.",
-    happened: (kind, who, what) =>
-      ({
-        "start_code.released": "Token dirilis.",
-        "entry.refused": `${who} ditolak.`,
-        "entry.unstarted": `${who} belum mulai sampai batas waktu mulai.`,
-        "attempt.suspended": `${who} dijeda.`,
-        "attempt.resumed": `${who} melanjutkan.`,
-        "attempt.time_granted": `${who} diberi ${what}.`,
-        "attempt.terminated": `Ujian ${who} dihentikan karena pelanggaran.`,
-        "incident.recorded": `${who}: ${what}`,
-        "entry.moved": `${who} dipindahkan ke ${what}`,
-        "entry.withdrawn": `${who} dikeluarkan${what === "" ? "." : `: ${what}`}`,
-        "entry.reinstated": `${who} dimasukkan kembali${what === "" ? "." : `: ${what}`}`,
-        "break.taken": `${who} beristirahat.`,
-      })[kind] ?? kind,
+    happened: (kind, whom, what) => {
+      const who =
+        whom.length > 1 ? `${shown(whom.length)} orang` : (whom[0] ?? "");
+      return (
+        {
+          "start_code.released": "Token dirilis.",
+          "examination.closed":
+            who === ""
+              ? "Ujian ditutup."
+              : `Ujian ditutup saat ${who} masih mengerjakan.`,
+          "entry.refused": `${who} ditolak.`,
+          "entry.unstarted": `${who} belum mulai sampai batas waktu mulai.`,
+          "attempt.suspended": `${who} dijeda.`,
+          "attempt.resumed": `${who} melanjutkan.`,
+          "attempt.time_granted": `${who} diberi ${what}.`,
+          "attempt.terminated": `Ujian ${who} dihentikan karena pelanggaran.`,
+          "incident.recorded": `${who}: ${what}`,
+          "entry.moved": `${who} dipindahkan ke ${what}`,
+          "entry.withdrawn": `${who} dikeluarkan${what === "" ? "." : `: ${what}`}`,
+          "entry.reinstated": `${who} dimasukkan kembali${what === "" ? "." : `: ${what}`}`,
+          "break.taken": `${who} beristirahat.`,
+        }[kind] ?? kind
+      );
+    },
     breakEnd: {
       byCandidate: (time) => `Ia kembali pukul ${time}.`,
       byItself: (time) => `Istirahat berakhir sendiri pukul ${time}.`,
@@ -976,6 +985,7 @@ export const INDONESIAN: typeof ENGLISH = {
     everyone: "Semua peserta",
     filters: {
       writing: (count) => `Mengerjakan ${shown(count)}`,
+      paused: (count) => `Dijeda ${shown(count)}`,
       onBreak: (count) => `Istirahat ${shown(count)}`,
       notStarted: (count) => `Belum mulai ${shown(count)}`,
       absent: (count) => `Belum datang ${shown(count)}`,
@@ -1044,11 +1054,16 @@ export const INDONESIAN: typeof ENGLISH = {
     recordHeading: "Catat kejadian",
     purpose:
       "Catatan ini tetap ada dan tidak bisa diubah. Tulis lagi untuk membetulkannya.",
+    purposeOfSeveral:
+      "Catatan ini tetap ada dan tidak bisa diubah. Yang menyangkut satu peserta saja, catat pada peserta itu.",
+    whom: "Siapa yang mengalaminya",
+    wholeExamination: "Seluruh ujian",
     text: "Apa yang terjadi",
     more: "Bila bukan baru saja",
     occurredAt: "Kapan",
     occurredAtDescription: "Kosongkan bila sekarang.",
     rules: {
+      "/room": "Pilih ruang tempat kejadiannya.",
       "/text": "Tulis yang terjadi, dalam 1 sampai 2.000 karakter.",
       "/occurred_at":
         "Isi tanggal dan jam yang sudah lewat, atau kosongkan semuanya.",
@@ -1065,6 +1080,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "entry.withdrawn": "Dikeluarkan",
       "entry.reinstated": "Dimasukkan kembali",
       "incident.recorded": "Dicatat",
+      "examination.closed": "Ujian ditutup",
       item_viewed: "Melihat soal",
       response_saved: "Jawaban tersimpan",
       item_submitted: "Mengirim soal",
@@ -1075,7 +1091,7 @@ export const INDONESIAN: typeof ENGLISH = {
       time_limit_elapsed: "Waktunya habis",
       adaptive_stage_received: "Menerima soal berikutnya",
       cat_engine_failure: "Mesin CAT gagal",
-      terminated: "Diakhiri pengawas",
+      terminated: "Dihentikan karena pelanggaran",
       delivery_ended: "Ujian berakhir",
       attempt_completed: "Selesai",
     },

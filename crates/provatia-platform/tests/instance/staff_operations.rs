@@ -141,9 +141,11 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
             "/v1/examinations/{examination}/entries/{entry}/withdrawal"
             | "/v1/examinations/{examination}/entries/{entry}/reinstatement",
         ) => Some(json!({ "reason": "Taken ill" })),
-        ("POST", "/v1/examinations/{examination}/entries/{entry}/incidents") => {
-            Some(json!({ "text": "Nosebleed" }))
-        }
+        (
+            "POST",
+            "/v1/examinations/{examination}/entries/{entry}/incidents"
+            | "/v1/examinations/{examination}/incidents",
+        ) => Some(json!({ "text": "Nosebleed" })),
         ("POST", "/v1/responses/{response}/corrections") => Some(json!({
             "outcome": "SCORE", "value": 4, "reason": "Appeal 2027-014 upheld",
         })),

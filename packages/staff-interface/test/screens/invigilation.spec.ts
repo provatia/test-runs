@@ -216,6 +216,15 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
         .getByRole("listitem");
       await expect(written).toHaveCount(1);
       await expect(written).toContainText(first?.name ?? "");
+      // What happened to everybody is written down once.
+      await hands.follow(incidents.recordHeading);
+      await hands.type(incidents.text, "Fire alarm");
+      await check();
+      await press(incidents.record);
+      await expectSaid(incidents.recorded);
+      await expect(
+        written.filter({ hasText: incidents.wholeExamination }),
+      ).toContainText("Fire alarm");
       await press(words.filters.completed(1));
       await expect(everyone).toHaveCount(1);
       await press(words.filters.completed(1));

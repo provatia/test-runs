@@ -308,6 +308,131 @@ test("an incident a colleague records is shown within 5 seconds", async () => {
   await expect.poll(() => host.textContent).toContain("The light failed.");
 });
 
+/** platform/staff-interface/invigilation#Power cut written down for a room */
+test("what happened to a room is written down once from the whole room, and named by it", async () => {
+  sessionStorage.setItem("provatia-room exm_1", "Lab 2");
+  onTestFinished(() => {
+    sessionStorage.removeItem("provatia-room exm_1");
+  });
+  const cut = {
+    id: "inc_1",
+    room: "Lab 2",
+    occurred_at: "2027-01-11T08:05:00Z",
+    text: "Power cut",
+  };
+  const rooms = ["Lab 2", "Lab 3"].map((name) => ({
+    name,
+    entries: 1,
+    without_attempt: 0,
+  }));
+  answerRequests((path) =>
+    path === "/v1/examinations/exm_1"
+      ? {
+          id: "exm_1",
+          title: "Planets",
+          state: "published",
+          covers_every_entry: true,
+          rooms,
+        }
+      : path.startsWith("/v1/examinations/exm_1/incidents")
+        ? { data: [cut] }
+        : room([], 2)(path),
+  );
+  const { host } = showScreen(
+    <Invigilation
+      id="exm_1"
+      me={staff(["invigilation:read", "invigilation:write"])}
+      arePhotosHeld={false}
+    />,
+  );
+  const { incidents, invigilation } = EXAMINATIONS;
+  await expect.poll(() => host.textContent).toContain(`Lab 2`);
+  (await shownButton(host, invigilation.wholeRoom)).click();
+  const ways = () =>
+    [...host.ownerDocument.querySelectorAll("a")].filter(
+      ({ textContent }) => textContent === incidents.recordHeading,
+    );
+  await expect.poll(() => ways().length).toBe(2);
+  for (const way of ways()) {
+    expect(way.getAttribute("href")).toBe(
+      "/examinations/exm_1/invigilation/incident?room=Lab+2",
+    );
+  }
+  const written = host.querySelector(
+    `[role=list][aria-label="${incidents.title}"], ul[aria-label="${incidents.title}"]`,
+  );
+  expect(written?.textContent).toContain("Power cut");
+  expect(written?.textContent).toContain("Lab 2");
+});
+
+/** platform/staff-interface/invigilation#Everyone paused */
+test.each([false, true])(
+  "while everyone is paused, what happened is written down from beside the way to resume them, the whole being paused: %s",
+  async (isWhole) => {
+    answerRequests((path) =>
+      path === "/v1/examinations/exm_1"
+        ? {
+            id: "exm_1",
+            title: "Planets",
+            state: "published",
+            covers_every_entry: true,
+            rooms: [],
+          }
+        : path.endsWith("/counts")
+          ? { ...counted(0, 0), suspended: 2, examination_suspended: isWhole }
+          : { data: [] },
+    );
+    const { incidents, invigilation } = EXAMINATIONS;
+    const { host } = showScreen(
+      <Invigilation
+        id="exm_1"
+        me={staff(["invigilation:read", "invigilation:write"])}
+        arePhotosHeld={false}
+      />,
+    );
+    await shownButton(
+      host,
+      isWhole ? invigilation.resumeWhole : invigilation.resumeEveryone(2),
+    );
+    const ways = [...host.querySelectorAll("a")].filter(
+      ({ textContent }) => textContent === incidents.recordHeading,
+    );
+    expect(ways).toHaveLength(2);
+  },
+);
+
+/** platform/staff-interface/invigilation#Paused among the counts */
+test("whoever is paused is counted while anybody is, and shown by a press", async () => {
+  answerRequests((path) => ({
+    data: [entry(path.includes("standing=suspended") ? "Ani" : "Budi")],
+  }));
+  const { filters } = EXAMINATIONS.invigilation;
+  const { host, show: showAgain } = showScreen(
+    <Everyone
+      id="exm_1"
+      room="Lab 2"
+      counts={{ ...EMPTY_ROOM, suspended: 12 }}
+    />,
+  );
+  await expect.poll(() => host.textContent).toContain("Budi");
+
+  press(buttonOf(host, filters.paused(12)));
+
+  await expect.poll(() => host.textContent).toContain("Ani");
+  expect(host.textContent).not.toContain("Budi");
+
+  press(buttonOf(host, filters.paused(12)));
+  showAgain(
+    <Everyone
+      id="exm_1"
+      room="Lab 2"
+      counts={{ ...EMPTY_ROOM, writing: 12 }}
+    />,
+  );
+  await expect.poll(() => host.textContent).toContain(filters.writing(12));
+  expect(host.textContent).not.toContain(filters.paused(0));
+});
+
 /** platform/staff-interface/invigilation#Candidate left out as everyone is paused */
 test("one who writes on as everyone is paused is named, and not by an identifier", async () => {
   answerRequests((path) =>
