@@ -257,6 +257,10 @@ The copy SHALL leave out the rank, the score reports, and the attempts of an ent
 - **WHEN** an administrator exports, after the close, the candidate record of a candidate who was absent, and that of one who cancelled the result of their only attempt
 - **THEN** neither copy says that results await their release, and the second holds the attempt
 
+#### Scenario: Reason of a withdrawal
+- **WHEN** an administrator withdraws, after the close, the entry of an absent candidate with the reason "Another person at the door", and exports the candidate record
+- **THEN** the copy holds the withdrawal with that reason
+
 #### Scenario: Questions with a right answer
 - **WHEN** an administrator exports a candidate record whose released attempt holds a choice, which has a right answer
 - **THEN** the copy holds the candidate's answer and its score, and not the right one

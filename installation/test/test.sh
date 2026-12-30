@@ -499,7 +499,7 @@ take_data_out() {
 # services/operations#Address in use
 create_organisation() {
   local held
-  held=$(ask_database provatia "SELECT count(*) FROM tenant_directory")
+  held=$(ask_database provatia "SELECT count(*) FROM tenants")
   refuses "There is an organisation of this name already" new-customer < <(
     echo "example school"
     printf '%s\n' "Example School" "Rina Halim" rina@example.org |
@@ -508,7 +508,7 @@ create_organisation() {
   )
   refuses "another staff member has the email address" new-customer \
     < <(printf '%s\n' "Second School" "Rina Halim" Rina@example.org)
-  [ "$(ask_database provatia "SELECT count(*) FROM tenant_directory")" = "$((held + 1))" ] &&
+  [ "$(ask_database provatia "SELECT count(*) FROM tenants")" = "$((held + 1))" ] &&
     [ "$(ask_database provatia_platform "SELECT name FROM organization_directory")" = "Example School" ] ||
     fail "something is left of an organisation whose administrator was refused"
 }
@@ -777,20 +777,19 @@ fails_to_upgrade() {
 # While candidates answer, one command upgrades the installation, first to a
 # kernel that does not start, to a platform that does not migrate, and to one
 # that does not start. Each leaves the earlier release at work. It goes on
-# where it was killed. The commands of the guide go back from the new platform
-# once it has started. The next release is an image that the test makes, in
-# place of what the script would build.
+# where it was killed. The guide goes back from the new platform once it has
+# started. The next release is an image that the test makes, in place of what
+# the script would build.
 #
 # kernel/operations#Installation by Compose upgraded during an examination
 # kernel/operations#New kernel that does not become ready
-# platform/operations#Assessment platform stopped for its migration
 # services/operations#Platform that does not migrate
 # services/operations#Platform that does not start
 # services/operations#Upgrade cut off
 # services/operations#Upgrade before any backup
 # services/operations#Termination while it starts
 upgrade_during_examination() {
-  local service earlier_platform held pid serving stopped log
+  local service earlier_platform pid serving stopped log
   {
     echo "services:"
     for service in kernel lti-tool platform; do
@@ -810,32 +809,30 @@ upgrade_during_examination() {
   release_next kernel 'CMD ["serve"]'
   release_next lti-tool 'CMD ["serve"]'
   release_next platform 'ENTRYPOINT ["/none"]'
-  held=$(platform_database)
   fails_to_upgrade "A database was not migrated" lti-tool platform
   runs_newest kernel
-  [ "$(platform_database)" != "$held" ] || fail "the platform's database was not put back"
 
   release_next platform 'CMD ["--version"]'
-  held=$(platform_database)
   fails_to_upgrade "The new platform did not become ready" lti-tool platform
-  [ "$(platform_database)" != "$held" ] || fail "the platform's database was not put back"
 
   earlier_platform=$(docker image inspect --format '{{.Id}}' "$(image_of platform)")
   release_next lti-tool 'CMD ["serve"]'
   release_next platform 'CMD ["serve"]'
   rm -rf "$work/backups"/*
+  # The platform's migration waits for a lock while the upgrade is killed.
+  hold_migrations provatia_platform 120
   (trap '' INT; bounded "$BLOCK_TIMEOUT_SECONDS" operate upgrade) </dev/null &
   pid=$!
-  wait_for 120 has_dump_of_platform
+  wait_for 120 has_locks_on_migrations provatia_platform "NOT granted"
   kill_tree "$pid"
   wait "$pid" 2>/dev/null || true
-  [ -z "$(installation ps --quiet platform </dev/null)" ] || fail "the upgrade had ended before it was cut off"
+  ask_database postgres "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+    WHERE datname = 'provatia_platform' AND wait_event = 'PgSleep'" >/dev/null
   # Killed a little earlier, it leaves the kernel that it had stopped as well:
   # this one while it starts, where a lock on what it reads first holds it.
   serving=$(installation ps --quiet kernel </dev/null)
-  ask_database provatia "BEGIN; LOCK TABLE _sqlx_migrations; SELECT pg_sleep(10)" >/dev/null &
+  hold_migrations provatia 10
   pid=$!
-  wait_for 10 has_locked_migrations
   bounded "$COMMAND_TIMEOUT_SECONDS" installation up --detach --no-deps --no-recreate --scale kernel=2 kernel </dev/null
   stopped=$(installation ps --quiet kernel </dev/null | grep --invert-match "$serving")
   docker stop "$stopped" >/dev/null
@@ -852,7 +849,6 @@ upgrade_during_examination() {
 
   # The image of the earlier release gets its name again, as a build from its
   # checkout gives it.
-  backup=$(echo "$work/backups"/*) bounded "$BLOCK_TIMEOUT_SECONDS" follow "### An installation by Compose" 2 </dev/null
   docker tag "$earlier_platform" "$(image_of platform)"
   bounded "$COMMAND_TIMEOUT_SECONDS" installation up --detach --no-deps lti-tool platform </dev/null
   runs_newest lti-tool platform
@@ -861,19 +857,15 @@ upgrade_during_examination() {
   stop_candidates "the upgrade interrupted an attempt"
 }
 
-has_locked_migrations() {
-  [ -n "$(ask_database provatia "SELECT pid FROM pg_locks
-    WHERE relation = '_sqlx_migrations'::regclass AND mode = 'AccessExclusiveLock' AND granted")" ]
+# Holds in the background what every start and every migration reads first of
+# a database, for the seconds given.
+hold_migrations() {
+  ask_database "$1" "BEGIN; LOCK TABLE _sqlx_migrations; SELECT pg_sleep($2)" >/dev/null 2>&1 &
+  wait_for 10 has_locks_on_migrations "$1" "granted"
 }
 
-has_dump_of_platform() {
-  compgen -G "$work/backups/*/provatia_platform.dump" >/dev/null
-}
-
-# The identifier of the platform's database, which is another once it was made
-# again from its copy.
-platform_database() {
-  ask_database postgres "SELECT oid FROM pg_database WHERE datname = 'provatia_platform'"
+has_locks_on_migrations() {
+  [ -n "$(ask_database "$1" "SELECT pid FROM pg_locks WHERE relation = '_sqlx_migrations'::regclass AND $2")" ]
 }
 
 # One command finds nothing wrong with the installation, and then each of the
@@ -1012,6 +1004,8 @@ lose_database_servers() {
 
 # While a service is stopped, the proxy shows a page that says so in both
 # languages.
+#
+# platform/operations#Assessment platform that is away
 stop_services() {
   local name answered expected
   bounded "$COMMAND_TIMEOUT_SECONDS" installation stop kernel lti-tool platform </dev/null

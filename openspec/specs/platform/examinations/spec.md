@@ -137,7 +137,7 @@ The assessment platform SHALL delete a delivery that a publication created in th
 - **THEN** the examination names the second delivery, and 26 hours after the first publication the kernel holds that delivery alone
 
 ### Requirement: Changes to a published examination
-Once an examination is published, a request SHALL change its title, and turn its score board off, in any state; its window, the hours of its rooms, entries, contexts, and `offered_supports` until the close; `candidates_read`, `rank`, and `cohort_scores` until the first release; and another member as its requirement allows. Any other change SHALL be refused with 409 and the code `examination_published`, or `examination_closed` once it is closed, or `results_released` after the first release.
+Once an examination is published, a request SHALL change its title, and turn its score board off, in any state; its window, rooms, entries, contexts, and `offered_supports` until the close; `candidates_read`, `rank`, and `cohort_scores` until the first release; and another member as its requirement allows. Any other change SHALL be refused with 409 and the code `examination_published`, or `examination_closed` once it is closed, or `results_released` after the first release.
 
 #### Scenario: Window extended
 - **WHEN** an invigilator changes the `closes_at` of a published examination from 12:00 to 12:30 at 11:50
@@ -218,6 +218,13 @@ Closing SHALL refuse every waiting entry, SHALL make every entry admitted with n
 #### Scenario: Waiting entry at the end
 - **WHEN** an entry waits as the kernel closes an examination's delivery at its `ends_at`
 - **THEN** within 60 seconds the entry is refused and the examination is `closed`
+
+### Requirement: Time of a close
+A closed examination SHALL state as `closed_at` when it was closed, in a list too, beside the `closes_at` it had, which a close on request does not change.
+
+#### Scenario: Closed before its time
+- **WHEN** an invigilator closes at 10:12 an examination whose `closes_at` is 12:00, reads it, and lists the closed ones
+- **THEN** both answers state 10:12 as its `closed_at` and 12:00 as its `closes_at`, and before the close neither held a `closed_at`
 
 ### Requirement: Closes beside long work
 An instance of the assessment platform SHALL begin a due close, change of an end, or intervention in an attempt within 15 seconds, however long the cohort scores, erasures, score reports, and other such work take that is due on it, of the same organisation or of others.
@@ -328,12 +335,49 @@ The assessment platform SHALL list an organisation's examinations, oldest or new
 - **WHEN** an invigilator lists an organisation's 3 examinations newest first, 2 a page
 - **THEN** the first page holds the two created last, the last one first, and the second page the one created first
 
+### Requirement: Rooms of an examination
+An examination SHALL hold up to 1,000 rooms, each named once by 1 to 100 characters, which a request with `examinations:write` gives it whole until its close. It SHALL be answered with them in the order given, after them with every other room that an entry not withdrawn states, and, for each and for those without a room, with how many such entries it has and how many of these a change of rooms gives another (`specs/platform/entries` "Rooms given to many at once").
+
+#### Scenario: Rooms named before their candidates
+- **WHEN** an administrator gives a draft of 60 entries that state no room the rooms "Lab 2", "Lab 1", and "Lab 3"
+- **THEN** it is answered with the three in that order, each without an entry, and with 60 entries without a room
+
+#### Scenario: Room of a list beside those named
+- **WHEN** a list then enters 2 candidates in "Lab 4", which the draft does not name
+- **THEN** the draft is answered with "Lab 4" after the three, with 2 entries
+
+#### Scenario: Room left out while somebody is in it
+- **WHEN** a request gives an examination "Lab 1" alone in the place of "Lab 1", "Lab 2", and "Lab 3", while 20 of its entries are in "Lab 2", and none is in "Lab 3"
+- **THEN** it is answered with "Lab 1" and, after it and without hours of its own, "Lab 2" with its 20 entries
+
+### Requirement: Renaming a room
+A change of an examination SHALL rename each of its rooms that a room given states as `renamed_from`: every entry in the room, one that has begun included, and every assignment to it SHALL state the new name from then on, and the audit trail SHALL hold a record of each. A signature of its report SHALL stay one of the former name. The change SHALL be refused with 422 where the examination has no room of the former name, or has another of the new one.
+
+#### Scenario: Room typed wrongly
+- **WHEN** an administrator renames "Lab Komuter 1", which has 20 entries, 3 of them with an attempt, and to which "Sari" is assigned, to "Lab Komputer 1"
+- **THEN** the 20 entries are in "Lab Komputer 1", "Sari" is assigned to it and to no "Lab Komuter 1", and a candidate who enters an access code printed before reads "Lab Komputer 1"
+
+#### Scenario: Room renamed after its report was signed
+- **WHEN** "Sari" signs the report of "Lab 2", an administrator then renames the room "Lab 2A", and "Sari" signs the report of that
+- **THEN** the report of "Lab 2A" holds the second signature alone, and that of the whole holds both, the first as one of a report changed since
+
+#### Scenario: Name of another room
+- **WHEN** a request renames "Lab 1" to "Lab 2", which the examination has too
+- **THEN** the assessment platform refuses with 422, naming `/rooms/0/name`, and every entry stays in the room it was in
+
 ### Requirement: Test of a listed examination
 Each examination listed SHALL name the test it offers, with the title of its version once a list of the tests has shown that version, so that who chooses a make-up examination tells it from an examination of another test.
 
 #### Scenario: Make-up examination among others
 - **WHEN** an invigilator lists the published examinations, one of the test "Mathematics XI, form B", and one of a test that no list of the tests has shown
 - **THEN** each names its test, and the first alone the title "Mathematics XI, form B"
+
+### Requirement: Entries that the reader covers
+With an examination read alone, the assessment platform SHALL return how many entries it has that are not withdrawn, of those that the reader's assignments cover (`specs/platform/assignments`), and whether these assignments cover every entry of it, whatever its room.
+
+#### Scenario: Readers of an examination with two rooms
+- **WHEN** an administrator reads an examination with 20 entries in "Lab 2" and 20 in "Lab 3", and then the invigilator assigned to "Lab 2", and one with no assignment to it
+- **THEN** the administrator is told of 40 and that every entry is covered, the second of 20, and the third of none, and both that not every one is
 
 ### Requirement: Candidates who did not take an examination
 With an examination read alone, the assessment platform SHALL return how many of its entries are `absent` or `refused` (`specs/platform/admission` "Entry states"), of those that the reader's assignments cover (`specs/platform/assignments`), so that whoever waited for admission until the close is counted.
@@ -350,7 +394,7 @@ With each examination it lists, and with one read alone, the assessment platform
 - **THEN** the first answer says that no access code of it was used, and the second that one was
 
 ### Requirement: What an examination awaits
-With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of the staff: the number of its entries that wait for admission, the number of its responses that await a mark to a request that also has `marks:write`, and the number of its completed entries whose results are not released to one that also has `results:read`. With one read alone it SHALL return the number of its entries that are not withdrawn.
+With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of the staff: the number of its entries that wait for admission, of those that the reader's assignments cover (`specs/platform/assignments`), the number of its responses that await a mark to a request that also has `marks:write`, and the number of its completed entries whose results are not released to one that also has `results:read`.
 
 #### Scenario: What an invigilator is told
 - **WHEN** a staff member holding only the invigilator role lists the examinations that await something in an organisation in which an entry of the first waits, a response of the second awaits a mark, and the results of the closed third are not released
@@ -362,6 +406,10 @@ The assessment platform SHALL list, on request, only the examinations that await
 #### Scenario: Examinations that await the staff
 - **WHEN** an administrator lists the examinations that await something in an organisation in which an entry of the first waits, a response of the second awaits a mark, the results of the closed third are not released, those of the closed fourth are, and those of the closed fifth are not while its candidates read `nothing`
 - **THEN** the first three are returned, each with its number, and the fourth and the fifth when the administrator lists the others
+
+#### Scenario: Entry that waits in another room
+- **WHEN** the invigilator assigned to "Lab 2" lists the examinations that await something while one candidate waits in "Lab 3" of the same examination, and again once 2 wait in "Lab 2" too
+- **THEN** the first list leaves the examination out, which the list of the others holds, and the second returns it with 2 entries that wait
 
 ### Requirement: Papers of unequal worth
 With a draft examination read alone whose test it assembled with a score in points, the assessment platform SHALL return as `paper_points` the points of the paper worth least and of the one worth most, and the sections that make the difference, each with its title and how many of its items a candidate is given: of each section as many items as it presents, those worth least and those worth most. It SHALL return nothing where every paper is worth the same or an item declares no maximum.

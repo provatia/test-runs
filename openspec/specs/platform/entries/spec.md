@@ -13,6 +13,10 @@ An entry SHALL place one candidate record in one examination, at most once. The 
 - **WHEN** an invigilator adds a candidate record to an examination that already has an entry for it
 - **THEN** the examination still has one entry for that candidate record
 
+#### Scenario: Withdrawn candidate added again
+- **WHEN** an invigilator adds two candidate records entered already, the entry of one of which is withdrawn
+- **THEN** neither is entered again, and the answer says that the entry of 1 candidate is withdrawn, which it stays
+
 #### Scenario: Candidate added on the day
 - **WHEN** an invigilator adds a candidate record to a published examination, and repeats the request with its idempotency key
 - **THEN** the answer holds the new entry's number and access code, which the entry page accepts, and the answer to the repeat holds no access code
@@ -100,7 +104,7 @@ The assessment platform SHALL limit, on request, the list of an examination's en
 - **THEN** the assessment platform refuses with 403 and the code `missing_scope`, naming `candidates:read`
 
 ### Requirement: Replacing an access code
-The assessment platform SHALL issue a new access code to an entry of a published or a closed examination on request, and SHALL from then refuse the earlier one. While no attempt of the entry is open, it SHALL also end every entry token of the entry, and an entry that was waiting or admitted SHALL be `absent`, or `completed` when it has completed an attempt.
+The assessment platform SHALL issue a new access code to an entry of a published or a closed examination on request, and SHALL from then refuse the earlier one. It SHALL also end every entry token of the entry but that of the browser that has an open attempt. An entry that was waiting SHALL then be `admitted` with an open attempt; otherwise it SHALL be `absent`, or `completed` when it has completed an attempt, as SHALL one that was admitted with none open.
 
 #### Scenario: Code seen by another candidate
 - **WHEN** an invigilator replaces the access code of an entry
@@ -117,6 +121,10 @@ The assessment platform SHALL issue a new access code to an entry of a published
 #### Scenario: Code replaced during the attempt
 - **WHEN** an invigilator replaces the access code of an entry whose attempt is open
 - **THEN** its candidate goes on in the attempt, and enters on another device with the new code alone
+
+#### Scenario: Another candidate let in with the code during the attempt
+- **WHEN** another candidate enters the access code of an entry whose attempt is open, which admits them automatically or has them wait, and an invigilator replaces the code
+- **THEN** the entry token of the other candidate reads that it was replaced, and takes no attempt, and the entry is `admitted`
 
 ### Requirement: Reading an entry
 A request with `examinations:read` SHALL read one entry of an examination as a list of its entries gives it (`specs/platform/examinations` "Listing examinations and entries"), within the assignments of `specs/platform/assignments` "Operations within the assignments", and SHALL be answered with 404 for an entry of another organisation, as for one that does not exist.
@@ -329,15 +337,27 @@ An entry SHALL hold the room of 1 to 100 characters that a request with `entries
 - **WHEN** a request gives an entry a room of 101 characters
 - **THEN** the assessment platform refuses with 422, naming `room`
 
-### Requirement: Another room for everyone of one
-Until the close, a request with `entries:write` SHALL give every entry of a room another, but one that has an attempt or whose start is under way, and SHALL be answered with how many it gave it to and how many stay. An access code SHALL stay good, and the hours of the other room SHALL be the entry's.
+### Requirement: Rooms given to many at once
+Until the close, a request with `entries:write` SHALL give entries of one room, or of none, other rooms: to each as many as it says, in the order they were entered, but none withdrawn, with an attempt, or whose start is under way. It SHALL be made on the examination as it was read, as a change is, and answered with how many it gave a room and how many stay. An access code SHALL stay good. Where fewer can be given one, it SHALL be refused with 409 and the code `too_few_entries`, giving none.
 
 #### Scenario: Session cancelled
-- **WHEN** an administrator gives everyone of "Bandung 2", 2 of whose 176 entries have an attempt, the room "Bandung 1"
+- **WHEN** an administrator gives 174 entries of "Bandung 2", 2 of whose 176 have an attempt, the room "Bandung 1"
 - **THEN** the answer is that 174 changed and 2 stay, and the access code of one of the 174 is accepted in the hours of "Bandung 1"
 
+#### Scenario: Sixty candidates in three rooms
+- **WHEN** an administrator gives 25 of 60 entries without a room "Lab 1", 25 "Lab 2", and 5 "Lab 3"
+- **THEN** the first 25 entered are in "Lab 1", the next 25 in "Lab 2", and the next 5 in "Lab 3", and the answer is that 55 changed and 5 stay
+
+#### Scenario: Two who divide the same candidates
+- **WHEN** two administrators each give the same 60 entries without a room, 20 to each of three rooms, at the same moment
+- **THEN** one is answered that 60 changed, the other is refused with 409 and the code `too_few_entries`, and each room has 20
+
+#### Scenario: Room renamed by a colleague meanwhile
+- **WHEN** an administrator reads an examination, a colleague renames its "Lab 1" "Lab 1A", and the administrator gives 20 entries the room "Lab 1", with the `ETag` read as `If-Match`
+- **THEN** the request is refused with 412 and the code `precondition_failed`, and no entry is in "Lab 1"
+
 #### Scenario: Closed as the rooms change
-- **WHEN** an invigilator gives everyone of a room another while the examination is being closed
+- **WHEN** an invigilator gives the entries of a room another while the examination is being closed
 - **THEN** the assessment platform refuses with 409 and the code `examination_closed`, and each entry has the room it had
 
 ### Requirement: Deleting an entry of a draft
@@ -409,7 +429,7 @@ From the close, released or not, the assessment platform SHALL withdraw and rein
 - **THEN** the assessment platform refuses with 409 and the code `examination_changed`, and the entry is not withdrawn
 
 ### Requirement: Record of a withdrawal
-Each withdrawal and reinstatement SHALL be kept with its reason, if it has one, its actor, and its time, which the result of each attempt of the entry, the record of the entry, and the report of the examination give. No event, audit record, public page, export, or answer to a candidate SHALL hold the reason.
+Each withdrawal and reinstatement SHALL be kept with its reason, if it has one, its actor, and its time, which the result of each attempt of the entry, the record of the entry, and the report of the examination give. No event, audit record, public page, or table of results SHALL hold the reason, and no answer to a candidate but the copy of what is held about them (`specs/platform/candidates`).
 
 #### Scenario: Who took a result away
 - **WHEN** an administrator reads the result of an attempt whose entry a colleague withdrew after the close and reinstated a day later

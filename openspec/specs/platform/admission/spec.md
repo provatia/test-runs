@@ -19,7 +19,7 @@ stateDiagram-v2
   refused --> waiting: access code accepted
   admitted --> waiting: access code accepted in another browser
   admitted --> admitted: access code accepted in another browser, in an examination that admits automatically
-  waiting --> admitted: refused, with an attempt open
+  waiting --> admitted: refused or access code replaced, with an attempt open
   waiting --> completed: attempt completed while the entry waits
   admitted --> completed: attempt completed
   admitted --> absent: admission ended or access code replaced, with no attempt made
@@ -84,7 +84,7 @@ An accepted access code, and an entry token, SHALL read of the entry its state, 
 - **THEN** the answer names "Northfield Examinations Board" as the organisation of the entry
 
 ### Requirement: Hours of a room
-An examination MAY state, until its close, an `opens_at` and a `closes_at` for rooms, each room once and within its own two. The `opens_at` and `closes_at` of an entry SHALL be those of its room, or else the examination's: its access code is accepted from the one, and after the other it starts no attempt and, within 60 seconds of it or of being given the room, neither waits nor is admitted, as `specs/platform/examinations` "End of admission" has it for every entry.
+A room of an examination MAY state an `opens_at` and a `closes_at`, both or neither, within the examination's own two. The `opens_at` and `closes_at` of an entry SHALL be those of its room, or else the examination's: its access code is accepted from the one, and after the other it starts no attempt and, within 60 seconds of it or of being given the room, neither waits nor is admitted, as `specs/platform/examinations` "End of admission" has it for every entry.
 
 #### Scenario: Room that opens later
 - **WHEN** candidates of the rooms "Lab 2", whose hours are 13:00 to 13:30, and "Lab 3", which has none of its own, enter their access codes at 08:05, in an examination from 08:00 to 17:00
@@ -108,7 +108,11 @@ An examination MAY state, until its close, an `opens_at` and a `closes_at` for r
 
 #### Scenario: Hours outside the examination's
 - **WHEN** a request gives a room hours until 17:30 in an examination whose `closes_at` is 17:00, or changes that `closes_at` to 13:00 where a room has hours until 13:30
-- **THEN** the assessment platform refuses with 422, naming `/room_hours/0/closes_at`
+- **THEN** the assessment platform refuses with 422, naming `/rooms/0/closes_at`
+
+#### Scenario: One time of a room without the other
+- **WHEN** a request gives a room an `opens_at` and no `closes_at`
+- **THEN** the assessment platform refuses with 422, naming `/rooms/0/closes_at`
 
 #### Scenario: Second room after an attempt
 - **WHEN** an entry that made the 1 attempt its examination allows in "Lab 2" is given the room "Lab 3", whose hours are later, and its access code is entered within them
@@ -132,6 +136,24 @@ The entry SHALL also read, for its candidate, its room, until when it may start 
 #### Scenario: Kernel that does not describe the test
 - **WHEN** a candidate enters an access code while the kernel does not answer
 - **THEN** the entry waits, and reads until when it may start, and neither a time nor a number of questions
+
+### Requirement: Test parts that a candidate takes
+The time and the times of test parts that an entry reads SHALL be those of the parts its attempt is presented: of the parts that a context variable chooses (`specs/qti/content-inspection` "Parts a candidate chooses"), those that the value in force for the entry names (`specs/platform/entries` "Context of an entry"), or, where it names none, those that the kernel presents to an attempt without a choice.
+
+#### Scenario: Subjects that an entry or its examination names
+- **WHEN** a test has the parts `physics`, of 60 minutes, and `biology`, of 40, which candidates choose, and `core`, of 30, each at its hours; its examination names `biology`, and one entry `physics`
+- **THEN** the candidate of that entry reads 90 minutes and the hours of `physics` and `core`, and any other 70 minutes and the hours of `biology` and `core`
+
+#### Scenario: Candidate who chose nothing
+- **WHEN** neither names a part, and the pre-conditions of the two first ask whether the variable holds a value
+- **THEN** the candidate reads 30 minutes, and 130 where they do not ask
+
+### Requirement: Longest attempt that staff read
+The longest that an attempt runs, which an examination gives staff without additional time, SHALL be that of the entry whose test parts last longest, and before it has entries, that of an entry without values of its own.
+
+#### Scenario: Longest of three entries
+- **WHEN** of the entries of that examination one takes `physics` and `core`, one `biology` and `core`, and one `core` alone
+- **THEN** staff read 90 minutes
 
 ### Requirement: Refused access codes
 The assessment platform SHALL refuse an access code with the code `unknown_access_code` when no entry of an examination published or closed has it, `examination_not_open` with the entry's `opens_at` and room before it, and `attempt_limit_reached` when, until its `closes_at`, the entry has no open attempt, has made as many attempts as the limit allows, and has neither a result to read nor a result to keep or cancel (`specs/platform/results-release`). A refused access code SHALL change nothing.
