@@ -18,8 +18,6 @@
       "quote": "When mapping points each area is tested in turn, with those listed first taking priority in the case where areas overlap and a point falls in the intersection."
     }
   ],
-  "subject": { "item": "item.xml" },
-  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {

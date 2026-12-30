@@ -1,56 +1,22 @@
 {
-  "different-items-per-examination": {
-    "verdict": "met",
-    "runs": ["browser: items shared with another examination"]
-  },
-  "identity-check-before-start": {
-    "verdict": "met",
-    "runs": ["skd-cpns/browser: refused at the check"]
-  },
-  "kinds-of-question": {
-    "verdict": "met",
-    "runs": ["scores.json", "browser: three kinds of question"]
-  },
-  "no-rank-when-terminated": {
-    "verdict": "met",
-    "runs": ["browser: no rank when terminated"]
-  },
-  "no-report-when-terminated": {
-    "verdict": "met",
-    "runs": ["browser: no report when terminated"]
-  },
-  "part-score": { "verdict": "met", "runs": ["scores.json"] },
-  "part-scores-shown-to-candidate": {
-    "verdict": "met",
-    "runs": ["browser: subtest scores read"]
-  },
-  "practice-before-test": {
-    "verdict": "met",
-    "runs": ["scores.json", "time-limit.json"]
-  },
-  "report-downloaded-by-candidate": {
-    "verdict": "met",
-    "runs": ["browser: report downloaded"]
-  },
-  "results-released-later": {
-    "verdict": "met",
-    "runs": ["browser: result comes later", "browser: result after release"]
-  },
-  "screen-reader-operation": {
-    "verdict": "met",
-    "runs": ["browser: named for a screen reader"]
-  },
-  "slip-with-photo": {
-    "verdict": "met",
-    "runs": ["skd-cpns/browser: slip with photo and room"]
-  },
-  "standard-score-across-candidates": {
-    "verdict": "met",
-    "runs": ["browser: standardised score"]
-  },
-  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] },
-  "timed-group-within-a-part": {
-    "verdict": "met",
-    "runs": ["timed-group.json"]
-  }
+  "different-items-per-examination": [
+    "browser: items shared with another examination"
+  ],
+  "identity-check-before-start": ["skd-cpns/browser: refused at the check"],
+  "kinds-of-question": ["scores.json", "browser: three kinds of question"],
+  "no-rank-when-terminated": ["browser: no rank when terminated"],
+  "no-report-when-terminated": ["browser: no report when terminated"],
+  "part-score": ["scores.json"],
+  "part-scores-shown-to-candidate": ["browser: subtest scores read"],
+  "practice-before-test": ["scores.json", "time-limit.json"],
+  "report-downloaded-by-candidate": ["browser: report downloaded"],
+  "results-released-later": [
+    "browser: result comes later",
+    "browser: result after release"
+  ],
+  "screen-reader-operation": ["browser: named for a screen reader"],
+  "slip-with-photo": ["skd-cpns/browser: slip with photo and room"],
+  "standard-score-across-candidates": ["browser: standardised score"],
+  "time-limit-of-a-part": ["time-limit.json"],
+  "timed-group-within-a-part": ["timed-group.json"]
 }

@@ -8,11 +8,7 @@
       "quote": "When used in combination with a selection rule fixed elements do not have their position fixed until after selection has taken place."
     }
   ],
-  "subject": {
-    "test": "test.xml"
-  },
   "session": {
-    "at": "2026-01-05T09:00:00Z",
     "seed": 3,
     "expect": {
       "test": {
