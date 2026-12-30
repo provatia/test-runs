@@ -229,6 +229,7 @@ async fn a_credential_that_deletes_closed_examinations_alone_learns_that_one_is_
 /// platform/access#Author and the results
 /// platform/access#Invigilator and the content
 /// platform/access#Invigilator lists staff members
+/// platform/marking#Chosen by an invigilator
 #[tokio::test]
 async fn each_role_is_refused_exactly_the_operations_whose_scope_it_lacks() {
     let operations = staff_operations();

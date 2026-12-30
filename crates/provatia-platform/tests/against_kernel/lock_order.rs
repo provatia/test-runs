@@ -85,7 +85,8 @@ async fn a_close_is_recorded_as_the_follower_applies_it_with_a_completion() {
     page.release();
     wait_for_locks(&published.instance.database.pool, 1).await;
     let examination: ExaminationId = published.examination.parse().expect("an identifier");
-    let closed = closing::record(&mut closing, examination).await;
+    let organization = published.organization().await;
+    let closed = closing::record(&mut closing, organization, examination).await;
 
     assert!(closed.expect("the close is recorded").is_some());
     closing.commit().await.expect("the close commits");
@@ -299,6 +300,33 @@ async fn an_essay_is_marked_as_an_erasure_reaches_it() {
         "{}",
         answered.text()
     );
+}
+
+/// A mark is changed as an erasure, which locks its examination, reaches it.
+#[tokio::test]
+async fn a_mark_is_changed_as_an_erasure_reaches_its_response() {
+    let published = essay_of_a_cohort().await;
+    let marker = published
+        .staff_session("ani@example.org", &[Role::Marker])
+        .await;
+    let taken: Value = published.take(&marker).await.json();
+    let response = taken["id"].as_str().expect("an identifier");
+    let given = published
+        .mark(&marker, response, &json!({ "SCORE": 4 }))
+        .await;
+    assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
+    let mut erasing = impatient(&published).await;
+    run(&mut erasing, "SELECT FROM examinations FOR NO KEY UPDATE").await;
+
+    let values = json!({ "SCORE": 5 });
+    let (changed, ()) = tokio::join!(published.change_mark(&marker, response, &values), async {
+        wait_for_locks(&published.instance.database.pool, 1).await;
+        run(&mut erasing, "SELECT FROM entries FOR UPDATE").await;
+        run(&mut erasing, "SELECT FROM responses FOR UPDATE").await;
+        erasing.rollback().await.expect("the erasure is withdrawn");
+    });
+
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
 }
 
 /// The candidate is erased as the queue replaces their report.

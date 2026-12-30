@@ -1,5 +1,6 @@
 import type { TakenResponse } from "@provatia/platform-client";
 import "@provatia/tokens/tokens.css";
+import type { ReactNode } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -28,11 +29,24 @@ const TAKEN: TakenResponse = {
   stimuli: [],
   responses: {},
   comment_shown: false,
+  stands_at_once: false,
   reservation_ends_at: null,
   outcomes: [
     { identifier: "SCORE", base_type: "integer", minimum: 0, maximum: 5 },
   ],
 };
+
+/** The form that records a mark of `taken`. */
+function formOf(taken: TakenResponse): ReactNode {
+  return (
+    <MarkForm
+      taken={taken}
+      read={{ tag: undefined, renew: () => Promise.resolve() }}
+      onRecorded={() => undefined}
+      onKept={() => undefined}
+    />
+  );
+}
 
 test("a mark refused while only buttons give it is said by their group, whose first button takes the focus", async () => {
   const fetching = vi.spyOn(window, "fetch").mockResolvedValue(
@@ -52,9 +66,7 @@ test("a mark refused while only buttons give it is said by their group, whose fi
     ),
   );
   onTestFinished(() => fetching.mockRestore());
-  const { host } = showScreen(
-    <MarkForm taken={TAKEN} onRecorded={() => undefined} />,
-  );
+  const { host } = showScreen(formOf(TAKEN));
   const group = host.querySelector<HTMLElement>(
     `[role="group"][aria-label="${WORDS.yourMark}"]`,
   );
@@ -75,12 +87,7 @@ test("a mark refused while only buttons give it is said by their group, whose fi
  */
 test("the comment's field says who reads it, before anything is written", () => {
   const describedBy = (isShown: boolean) => {
-    const { host } = showScreen(
-      <MarkForm
-        taken={{ ...TAKEN, comment_shown: isShown }}
-        onRecorded={() => undefined}
-      />,
-    );
+    const { host } = showScreen(formOf({ ...TAKEN, comment_shown: isShown }));
     const field = host.querySelector("textarea[name='comment']");
     const described = field?.getAttribute("aria-describedby") ?? "";
     return document.getElementById(described)?.textContent;
@@ -92,21 +99,61 @@ test("the comment's field says who reads it, before anything is written", () => 
 test("whole marks stand in rows as even as they can be", () => {
   const rowsOf = (maximum: number) => {
     const { host } = showScreen(
-      <MarkForm
-        taken={{
-          ...TAKEN,
-          outcomes: [
-            { identifier: "SCORE", base_type: "integer", minimum: 0, maximum },
-          ],
-        }}
-        onRecorded={() => undefined}
-      />,
+      formOf({
+        ...TAKEN,
+        outcomes: [
+          { identifier: "SCORE", base_type: "integer", minimum: 0, maximum },
+        ],
+      }),
     );
     return host.querySelector<HTMLElement>(".staff-marks-given")?.dataset[
       "columns"
     ];
   };
   expect([5, 6, 10].map(rowsOf)).toEqual(["6", "4", "6"]);
+});
+
+/** platform/staff-interface/results#Two criteria from 0 to 5 */
+test("each of several criteria is named above its marks, and in the marks given before", async () => {
+  const range = { base_type: "integer", minimum: 0, maximum: 5 };
+  answerRequests((path) =>
+    path === "/v1/responses/rsp_1"
+      ? {
+          ...TAKEN,
+          outcomes: [
+            { identifier: "CONTENT", label: "Content", ...range },
+            { identifier: "STYLE", ...range },
+          ],
+          marks: [
+            { values: { CONTENT: 4, STYLE: 1 } },
+            { values: { CONTENT: 1, STYLE: 3 } },
+          ],
+        }
+      : { items: [] },
+  );
+  const { host } = showScreen(
+    <TakenResponseScreen examination="exm_1" item="ESSAY" response="rsp_1" />,
+  );
+  await expect
+    .poll(() => host.querySelectorAll(".staff-marks-given").length)
+    .toBe(2);
+  const rows = [...host.querySelectorAll(".staff-marks")];
+  expect(rows.map((row) => row.firstElementChild?.textContent)).toEqual([
+    "Content",
+    "STYLE",
+  ]);
+  for (const name of ["Content", "STYLE"]) {
+    await expect
+      .element(page.getByRole("group", { name, exact: true }))
+      .toBeVisible();
+  }
+  const given = [...host.querySelectorAll(".staff-facts dd")];
+  expect(given.map(({ textContent }) => textContent)).toEqual([
+    "Content: 4",
+    "STYLE: 1",
+    "Content: 1",
+    "STYLE: 3",
+  ]);
 });
 
 /** platform/marking#Mark that a rescoring let go */

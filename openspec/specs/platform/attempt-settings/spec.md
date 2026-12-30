@@ -133,7 +133,7 @@ An entry whose breaks no `break_minutes` limits, or whose additional time is unl
 - **THEN** staff are told that 1 entry may not finish before the end, and no time by which it would
 
 ### Requirement: Longer time in a room
-To a request with `candidates:read`, an examination SHALL be answered with each of its rooms in which the additional time or the breaks of a candidate let an attempt last longer than the test gives everyone, and with how long the longest of them lasts, its breaks included: with no time where nothing limits it, as where no `break_minutes` is stated. It SHALL name neither candidate nor need, and to a staff member who is not an administrator only rooms that their assignments cover.
+To a request with `candidates:read`, an examination SHALL be answered with each of its rooms in which the additional time or the breaks of a candidate let their attempt last longer than it would without, and with how long the longest of those lasts, its breaks included: with no time where nothing limits it, as where no `break_minutes` is stated. It SHALL name neither candidate nor need, and to a staff member who is not an administrator only rooms that their assignments cover.
 
 #### Scenario: Twice the time in one room
 - **WHEN** an examination of a test of 60 minutes has 2 entries in "Lab 1" and 1 in "Lab 2", whose candidate has a time multiplier of 2
@@ -152,8 +152,8 @@ To a request with `candidates:read`, an examination SHALL be answered with each 
 - **THEN** they are answered without longer times
 
 #### Scenario: More time for the shorter subject
-- **WHEN** candidates choose a subject of 60 minutes or one of 30, and an entry in "Lab 1" has 30 minutes more for the shorter, and one in "Lab 2" 15 more for the longer
-- **THEN** the examination is answered with "Lab 2" alone, and with 4,500 seconds for it
+- **WHEN** candidates choose a subject of 60 minutes or one of 30, and an entry in "Lab 1" has 15 minutes more for the shorter, and one in "Lab 2" 15 more for the longer
+- **THEN** the examination is answered with 2,700 seconds for "Lab 1", and with 4,500 for "Lab 2"
 
 ### Requirement: Context of the attempts
 An examination MAY state values for context variables, of at most 65,536 bytes of JSON and 1,000 values of JSON counted as those of a request's body, which a request MAY change until the examination is closed. The assessment platform SHALL give them to the kernel with each attempt it starts from then on, as `specs/platform/entries` "Context of an entry" states, with the entry's room, where it has one, as the environment identifier (`specs/kernel/attempts` "Context for the attempt").

@@ -161,14 +161,14 @@ export const ENGLISH = {
       minutes === "0"
         ? "Nobody may take a break."
         : `The test goes on by itself after ${minutes} minutes of breaks in all, whether or not the candidate is back.`,
-    breaksUnfit: (count: number, end: string) =>
+    mayBeCutShort: (count: number, end: string) =>
       count === 1
         ? `1 candidate with more time or breaks may not finish before everyone stops ${end}.`
         : `${shown(count)} candidates with more time or breaks may not finish before everyone stops ${end}.`,
-    breaksFitBy: (end: string) => `They would if everyone stopped ${end}.`,
-    breaksWithoutEnd:
+    wouldFinishBy: (end: string) => `They would if everyone stopped ${end}.`,
+    noEndSurelyDoes:
       "Their time or their breaks have no limit, so no end is sure to be late enough.",
-    breaksUnchecked:
+    cutShortUnchecked:
       "Whether more time and breaks fit before the end could not be checked. Open this page again before publishing.",
     endLater: (end: string) => `Let everyone stop ${end}`,
     isScoredOutOf100: "The test has a new version, scored out of 100.",
@@ -707,8 +707,16 @@ export const ENGLISH = {
         : `${shown(count)} await another marker.`,
     marked: (count: number) => `${shown(count)} marked.`,
     allMarked: (count: number) => `All ${shown(count)} are marked.`,
+    lastMark: (mark: string, question?: string) =>
+      `Your last mark was ${mark}${question === undefined ? "" : `, for ${question}`}.`,
+    markBefore: (mark: string, question?: string) =>
+      `Before that you gave ${mark}${question === undefined ? "" : `, for ${question}`}.`,
+    change: "Change",
+    ownMark: (mark: string, time: string) =>
+      `You gave ${mark} (${time}). You can change it until results are released.`,
+    standsAtOnce: "You cannot change this mark once it is recorded.",
     notReserved:
-      "This response is no longer with you: it is marked or returned, or another marker has taken it.",
+      "This response is no longer with you: its mark can no longer be changed, you returned it, or another marker has taken it.",
     reservedUntil: (time: string) => `Yours until ${time}.`,
     return: "Leave it to another marker",
     returnPurpose: "If you can tell whose it is, as by the handwriting.",
@@ -739,6 +747,8 @@ export const ENGLISH = {
           `A whole number from ${minimum} to ${maximum}.`,
       },
     },
+    markStands:
+      "This mark can no longer be changed. An administrator can correct the score.",
     valueRule: "Give a mark within the range.",
     typedValueRule:
       "Enter a score within the range, with at most 2 decimals, and write a thousand as 1000.",
@@ -750,10 +760,30 @@ export const ENGLISH = {
     commentRule: "Enter 2,000 characters at most.",
     record: "Record the mark",
     recordMark: (mark: string) => `Record ${mark}`,
+    changeMark: (before: string, mark: string) => `Change ${before} to ${mark}`,
+    keepMark: (mark: string) => `Keep ${mark}`,
+    saveComment: "Save the comment",
     recorded: (mark: string) => `${mark} is recorded.`,
     keysOn: "Type the mark, then Enter.",
     turnKeysOff: "Turn the keys off",
     turnKeysOn: "Turn the keys on",
+  },
+  markers: {
+    title: "Markers",
+    /** Who marks the examination, beside the link that leads to the choice. */
+    everyMarker: "Every marker marks this examination.",
+    markedBy: (names: string) => `Markers: ${names}.`,
+    choose: "Choose who marks it",
+    explanation:
+      "Besides administrators, only those ticked are given the answers of this examination. While nobody is ticked, every marker is.",
+    who: "Who marks this examination",
+    marksStay: "The marks of someone you untick still count.",
+    program: (name: string) => `${name} (a program)`,
+    cannot: "Can no longer mark.",
+    nobodyCan:
+      "Nobody ticked can mark any more. The answers wait for an administrator.",
+    none: "Nobody has the role Marker yet.",
+    toStaff: "Open the staff",
   },
   absences: {
     title: "Enter candidates in another examination",
@@ -914,21 +944,33 @@ export const ENGLISH = {
     movedTo: (title: string) => `Moved to ${title}`,
     happenings: "What happened",
     nothingHappened: "Nothing was recorded.",
-    happened: (kind: string, who: string, what: string) =>
-      ({
-        "start_code.released": "The start code was released.",
-        "entry.refused": `${who} was refused.`,
-        "entry.unstarted": `${who} had not started when admission ended.`,
-        "attempt.suspended": `${who} was paused.`,
-        "attempt.resumed": `${who} went on.`,
-        "attempt.time_granted": `${who} was given ${what}.`,
-        "attempt.terminated": `The examination of ${who} was ended, for misconduct.`,
-        "incident.recorded": `${who}: ${what}`,
-        "entry.moved": `${who} was moved to ${what}`,
-        "entry.withdrawn": `${who} was withdrawn${what === "" ? "." : `: ${what}`}`,
-        "entry.reinstated": `${who} was reinstated${what === "" ? "." : `: ${what}`}`,
-        "break.taken": `${who} took a break.`,
-      })[kind] ?? kind,
+    happened: (kind: string, whom: readonly string[], what: string) => {
+      const [first = ""] = whom;
+      const [who, were] =
+        whom.length > 1
+          ? [`${shown(whom.length)} people`, "were"]
+          : [first, "was"];
+      return (
+        {
+          "start_code.released": "The start code was released.",
+          "examination.closed":
+            who === ""
+              ? "The examination was closed."
+              : `The examination was closed while ${who} ${were} still writing.`,
+          "entry.refused": `${who} was refused.`,
+          "entry.unstarted": `${who} had not started when admission ended.`,
+          "attempt.suspended": `${who} ${were} paused.`,
+          "attempt.resumed": `${who} went on.`,
+          "attempt.time_granted": `${who} ${were} given ${what}.`,
+          "attempt.terminated": `The examination of ${who} was ended, for misconduct.`,
+          "incident.recorded": `${who}: ${what}`,
+          "entry.moved": `${who} was moved to ${what}`,
+          "entry.withdrawn": `${who} was withdrawn${what === "" ? "." : `: ${what}`}`,
+          "entry.reinstated": `${who} was reinstated${what === "" ? "." : `: ${what}`}`,
+          "break.taken": `${who} took a break.`,
+        }[kind] ?? kind
+      );
+    },
     breakEnd: {
       byCandidate: (time: string) => `They came back at ${time}.`,
       byItself: (time: string) => `It ended by itself at ${time}.`,
@@ -1052,6 +1094,7 @@ export const ENGLISH = {
     everyone: "Everyone",
     filters: {
       writing: (count: number) => `Writing ${shown(count)}`,
+      paused: (count: number) => `Paused ${shown(count)}`,
       onBreak: (count: number) => `On a break ${shown(count)}`,
       notStarted: (count: number) => `Not started ${shown(count)}`,
       absent: (count: number) => `Not here yet ${shown(count)}`,
@@ -1122,11 +1165,16 @@ export const ENGLISH = {
     title: "What was written down",
     recordHeading: "Write down what happened",
     purpose: "It is kept, and cannot be changed. Write another to correct it.",
+    purposeOfSeveral:
+      "It is kept, and cannot be changed. What concerns one candidate alone, write down at that candidate.",
+    whom: "To whom it happened",
+    wholeExamination: "The whole examination",
     text: "What happened",
     more: "If it was not just now",
     occurredAt: "When",
     occurredAtDescription: "Leave it empty if it is now.",
     rules: {
+      "/room": "Choose the room in which it happened.",
       "/text": "Write what happened, in 1 to 2,000 characters.",
       "/occurred_at":
         "Enter a date and a time that are past, or leave all of it empty.",
@@ -1143,6 +1191,7 @@ export const ENGLISH = {
       "entry.withdrawn": "Withdrawn",
       "entry.reinstated": "Reinstated",
       "incident.recorded": "Written down",
+      "examination.closed": "The examination was closed",
       item_viewed: "Saw a question",
       response_saved: "Answer saved",
       item_submitted: "Submitted a question",
@@ -1153,7 +1202,7 @@ export const ENGLISH = {
       time_limit_elapsed: "Time was over",
       adaptive_stage_received: "Received the next questions",
       cat_engine_failure: "The CAT engine failed",
-      terminated: "Ended by an invigilator",
+      terminated: "Ended for misconduct",
       delivery_ended: "The examination ended",
       attempt_completed: "Finished",
     },
@@ -1318,6 +1367,7 @@ export const ENGLISH = {
     doesNotCount: "Does not count",
     outsideRange:
       "The score was outside the points the question allowed after its rescoring",
+    changedByMarker: "Its marker changed it",
     corrections: "Corrections",
     correctionsOf: (question: string) => `Corrections of ${question}`,
     correctedBy: "Who",

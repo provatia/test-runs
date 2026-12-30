@@ -147,7 +147,7 @@ async fn send(published: &Published, session: &str, outcome: &str, body: &Value)
     let path = format!("{result}/outcomes/{outcome}");
     published
         .instance
-        .replace_score((Method::PUT, &path), session, tag.as_deref(), body)
+        .replace((Method::PUT, &path), session, tag.as_deref(), body)
         .await
 }
 
@@ -225,7 +225,7 @@ async fn of_two_abilities_given_at_once_one_is_taken_and_the_other_refused() {
         let (request, body) = ((Method::PUT, path.as_str()), json!({ "value": value }));
         published
             .instance
-            .replace_score(request, session, tag.as_deref(), &body)
+            .replace(request, session, tag.as_deref(), &body)
             .await
     };
 
@@ -433,7 +433,7 @@ async fn an_outcome_the_kernel_took_whose_commit_was_lost_is_in_the_audit_trail(
     let database = &instance.database;
     database.fail_commits_writing("audit_records").await;
     let failed = instance
-        .replace_score(
+        .replace(
             (Method::PUT, &request),
             &administrator,
             tag.as_deref(),

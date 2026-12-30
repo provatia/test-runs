@@ -10,6 +10,7 @@ const OF_ONE_SCREEN = [
   "configuration_not_served",
   "confirmation_required",
   "former_staff_member",
+  "mark_stands",
   "no_quit_password",
   "question_not_editable",
   "questions_not_exchangeable",

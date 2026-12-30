@@ -202,15 +202,38 @@ A request with `invigilation:write` SHALL record an incident for an entry: a tex
 - **WHEN** a request records an incident whose time is 5 minutes after the request
 - **THEN** the assessment platform refuses with 422, naming `occurred_at`
 
+### Requirement: Incident of a room or an examination
+A request with `invigilation:write` SHALL record, once, an incident of everybody in a room, or in the whole examination, with what an incident of an entry holds but an attempt. The report and the record of each entry in that room, or of each, SHALL list it, and a renamed room SHALL keep it. A room that the examination has not SHALL be refused with 422, and to a staff session bound by assignments one that they do not cover, or the whole, with 403 and `not_assigned`.
+
+#### Scenario: Power cut in one room
+- **WHEN** the invigilator assigned to "Lab 2" records of it "Power out from 09:12 to 09:25", and the examination is closed
+- **THEN** the report of "Lab 2" and the record of each entry in it list the incident once, and neither the report of "Lab 3" nor the record of an entry there does
+
+#### Scenario: Fire alarm in every room
+- **WHEN** an administrator records of the whole examination that the fire alarm rang
+- **THEN** the report of each room lists it, and the invigilator assigned to "Lab 2" finds it in the list of incidents
+
+#### Scenario: Whole examination from one room
+- **WHEN** the invigilator assigned to "Lab 2" records an incident of the whole examination, and then one of "Lab 3"
+- **THEN** each is refused with 403 and the code `not_assigned`
+
+#### Scenario: Incident of an unknown room
+- **WHEN** a request records an incident of "Lab 9" in an examination without such a room
+- **THEN** the assessment platform refuses with 422, naming `room`
+
+#### Scenario: Room renamed after its incident
+- **WHEN** "Lab 2" is renamed "Lab 2A" after its incident
+- **THEN** the incident is listed with the room "Lab 2A"
+
 ### Requirement: Incidents are unalterable
-The assessment platform SHALL offer no operation that changes or deletes an incident, and SHALL remove an incident only with its entry.
+The assessment platform SHALL offer no operation that changes or deletes an incident, and SHALL remove an incident only with its entry, or one of a room or a whole examination with that examination.
 
 #### Scenario: Correcting an incident
 - **WHEN** an invigilator wishes to correct the text of an incident recorded 10 minutes earlier
 - **THEN** the only means is a second incident, and both are listed
 
 ### Requirement: Listing incidents
-The assessment platform SHALL list to a request with `invigilation:read` the incidents of an examination, filterable by entry, in the order of the times they occurred. To a staff session bound by assignments (`specs/platform/assignments` "Operations within the assignments"), the list SHALL hold the incidents of the entries its assignments cover alone, and the incidents of an entry they do not cover SHALL be refused with 403 and the code `not_assigned`.
+The assessment platform SHALL list to a request with `invigilation:read` the incidents of an examination, filterable by entry, in the order of the times they occurred. To a staff session bound by assignments (`specs/platform/assignments` "Operations within the assignments"), the list SHALL hold the incidents of the entries and rooms its assignments cover and of the whole examination alone, and the incidents of an entry they do not cover SHALL be refused with 403 and the code `not_assigned`.
 
 #### Scenario: Incidents of one entry
 - **WHEN** an examination has 5 incidents, 2 of them for one entry, and an administrator lists the incidents of that entry
@@ -228,7 +251,7 @@ A list of incidents SHALL give each its candidate's name and reference to a requ
 - **THEN** the incident is listed with the name "Candidate 1" and the reference `2027-0001`
 
 ### Requirement: Record of an entry
-The assessment platform SHALL return to a request with `invigilation:read`, for an entry, one list in order of time of its accepted access codes, admissions, refusals, incidents, its withdrawals and reinstatements, its move to another examination or from one, each with the reason, and the entries of the kernel's activity trail of each of its attempts, an item in it named by its key and, as the marking progress gives it, its number in the test.
+The assessment platform SHALL return to a request with `invigilation:read`, for an entry, one list in order of time of its accepted access codes, admissions, refusals, incidents and those of its room and the whole examination, its withdrawals and reinstatements, its move to another examination or from one, each with the reason, and the entries of the kernel's activity trail of each of its attempts, an item in it named by its key and, as the marking progress gives it, its number in the test.
 
 #### Scenario: Reconstructing a disputed attempt
 - **WHEN** an entry was admitted at 08:02, suspended at 09:10, resumed at 09:25, readmitted on a second computer at 09:40, and completed at 10:30, with an incident at 09:38
@@ -271,6 +294,13 @@ From an examination's close, the assessment platform SHALL return to a request w
 #### Scenario: Report before the close
 - **WHEN** an invigilator reads the report of a published examination
 - **THEN** the assessment platform refuses with 409 and the code `examination_not_closed`
+
+### Requirement: Close on request in the report and the record
+Where a request closed the examination, its report SHALL list the close, with its time and who asked for it, and each attempt that it ended; the report of a room SHALL list those of its entries. The record of an entry whose attempt it ended SHALL list the close, by who asked for it, in the place of a termination. A report SHALL give the names of the staff members who did what it lists, but for names removed since, and no signature SHALL be of these.
+
+#### Scenario: Closed while candidates write
+- **WHEN** an invigilator ends the attempt of one entry for misconduct, and an administrator closes the examination at 22:08 while a second writes and a third has not come
+- **THEN** the report lists the close at 22:08 with the administrator, by name, and one attempt that it ended, the record of the second gives the close by the administrator as the end of the attempt, and that of the first the termination by the invigilator alone
 
 ### Requirement: Report of a room
 From when the hours of a room are over (`specs/platform/admission` "Hours of a room") and none of its entries waits or is admitted, the assessment platform SHALL return the report of that room: its entries, and the happenings of "Report of an examination" that concern one of them. It SHALL refuse one asked for earlier with 409 and the code `room_not_finished`, and one of a room without an entry with 404.

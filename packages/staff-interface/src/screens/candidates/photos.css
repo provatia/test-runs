@@ -1,0 +1,35 @@
+/*
+ * Faces to compare with names, side by side as on a contact sheet, each as
+ * wide as a long word of a name.
+ */
+.staff-faces {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(calc(var(--provatia-semantic-size-column) * 2 / 5), 1fr)
+  );
+  gap: var(--provatia-semantic-space-gap-large)
+    var(--provatia-semantic-space-gap-medium);
+  margin: 0;
+  padding: 0;
+  list-style-type: none;
+}
+
+.staff-faces > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-small);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.staff-faces strong {
+  font-weight: var(--provatia-semantic-font-weight-strong);
+}
+
+/* What is beside the point stands under the name, each on a line. */
+.staff-faces span {
+  display: block;
+  color: var(--provatia-semantic-color-text-muted);
+  font-size: var(--provatia-semantic-font-size-small);
+}

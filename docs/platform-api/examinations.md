@@ -95,7 +95,7 @@ resit=$(jq --raw-output '.id' <<<"$resit")
 | `entries` | How many of its entries are not withdrawn, in the rooms of the reader's assignments |
 | `entries_not_taken` | How many of those are `absent` or `refused`: once the examination is closed, their candidates did not take it, whether they never entered their access code, waited for admission in vain, or made no attempt |
 | `test_title` | The title of the version of its test; absent when the kernel does not give it within 1 second |
-| `longer_times` | To a request with `candidates:read`, each of its rooms in which somebody may take longer than the test gives everyone, by additional time or breaks, with the `maximum_seconds` of the longest attempt there, its breaks included, or without them where nothing limits it. It names neither candidate nor need |
+| `longer_times` | To a request with `candidates:read`, each of its rooms in which additional time or breaks let somebody take longer, with the `maximum_seconds` of the longest such attempt, its breaks included, or without them where nothing limits it. It names neither candidate nor need |
 | `closed_at` | When it was closed, once it is: before its `closes_at` where a request closed it early |
 | `first_released_at` | When its first result was released: from then on what its candidates read, its cohort scores, and its rank do not change |
 
@@ -116,7 +116,7 @@ Both say as `codes_used` whether an access code was accepted, for an entry that 
 | Member | Counts | Given to a request that also has |
 |---|---|---|
 | `entries_waiting` | The entries that wait for admission | |
-| `responses_to_mark` | The responses that await a [mark or an adjudication](marking.md) | `marks:write` |
+| `responses_to_mark` | The responses that await a [mark or an adjudication](marking.md); without `marks:read`, those that the one who asks may give it | `marks:write` |
 | `entries_unreleased` | The entries whose attempts are completed and whose results are not [released](results.md#release), but for those whose every result is cancelled | `results:read` |
 | `cohort_scores_refused` | The code of the last computation of its [cohort scores](results.md#cohort-scores), when it was refused | `results:read` |
 
@@ -313,7 +313,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/examinations/$draft" | jq '.shared_items[] | se
 }
 ```
 
-Reading a draft alone also gives `unfit_breaks`, since neither the additional time nor the [breaks](../kernel-api/candidate.md#taking-a-break) of a candidate move its end: how many `entries` may lose some of theirs at `ends_at`, and when the last of these would finish, as `finishes_at`. An attempt is taken to start at the `closes_at` of its room, and to last the maximum time of the test, or of the test parts it is presented together, with the entry's `additional_seconds` or the candidate's additional testing time, and `break_minutes` for a candidate who is granted breaks. Where the examination states a `part_schedule`, it lasts until the last of these parts closes for the candidate. An entry whose additional time is unlimited counts, as does one with breaks where no `break_minutes` is stated, and there is then no `finishes_at`. The member is absent when the kernel does not describe the test version within 1 second. It keeps no draft from being published:
+Reading a draft alone also gives `cut_short`, since neither the additional time nor the [breaks](../kernel-api/candidate.md#taking-a-break) of a candidate move its end: how many `entries` may lose some of theirs at `ends_at`, and when the last of these would finish, as `finishes_at`. An attempt is taken to start at the `closes_at` of its room, and to last the maximum time of the test, or of the test parts it is presented together, with the entry's `additional_seconds` or the candidate's additional testing time, and `break_minutes` for a candidate who is granted breaks. Where the examination states a `part_schedule`, it lasts until the last of these parts closes for the candidate. An entry whose additional time is unlimited counts, as does one with breaks where no `break_minutes` is stated, and there is then no `finishes_at`. The member is absent when the kernel does not describe the test version within 1 second. It keeps no draft from being published:
 
 ```json
 { "entries": 1, "finishes_at": "2047-01-11T11:15:00Z" }

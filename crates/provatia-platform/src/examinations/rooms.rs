@@ -18,6 +18,7 @@ use super::settings::ExaminationSettings;
 use super::window::Window;
 use crate::api::problem::ApiError;
 use crate::id::ExaminationId;
+use crate::invigilation::incidents;
 use crate::records::AuditRecord;
 use crate::staff::assignments::{self, Room};
 
@@ -207,8 +208,7 @@ pub(super) async fn check_renamed(
     }
     let counted = entries::count_by_room(transaction, examination.id, None).await?;
     let has = |room: &Room| {
-        let is_named = (examination.settings.rooms.iter()).any(|named| named.name == room.as_str());
-        is_named || counted.contains_key(&Some(room.as_str().to_owned()))
+        examination.settings.names(room) || counted.contains_key(&Some(room.as_str().to_owned()))
     };
     let mut former = HashSet::new();
     let mut faults = Vec::new();
@@ -233,8 +233,18 @@ pub(super) async fn check_renamed(
     }
 }
 
-/// Gives the entries of `examination` in each room that `given` renames, and
-/// the assignments to it, its new name, and returns the audit record of each
+/// Whether `examination`, as `transaction` holds it, has the room `room`.
+pub(crate) async fn has(
+    transaction: &mut PgConnection,
+    examination: &Examination,
+    room: &Room,
+) -> Result<bool, sqlx::Error> {
+    Ok(examination.settings.names(room)
+        || entries::count_in_room(transaction, examination.id, Some(room)).await? > 0)
+}
+
+/// Gives the entries of `examination` in each room that `given` renames, the
+/// assignments to it, and its incidents its new name, and returns the audit record of each
 /// entry and each staff member that changed. [`check_renamed`] has let the
 /// names through.
 pub(super) async fn rename(
@@ -248,6 +258,7 @@ pub(super) async fn rename(
     }
     let entries = entries::rename_rooms(transaction, examination, &names).await?;
     let staff = assignments::rename_rooms(transaction, examination, &names).await?;
+    incidents::rename_rooms(transaction, examination, &names).await?;
     Ok((entries.iter())
         .map(|entry| AuditRecord::new("entry.update", entry))
         .chain(
@@ -259,6 +270,11 @@ pub(super) async fn rename(
 }
 
 impl ExaminationSettings {
+    /// Whether they name the room `room`.
+    fn names(&self, room: &Room) -> bool {
+        self.rooms.iter().any(|named| named.name == room.as_str())
+    }
+
     /// The window of an entry in `room`, or in none: the hours of the room
     /// where it has its own, with the end of the examination.
     pub(crate) fn window_in(&self, room: Option<&str>) -> Window {

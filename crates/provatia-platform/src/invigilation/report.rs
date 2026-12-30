@@ -30,12 +30,12 @@ use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code};
 use crate::examinations::endpoints::found;
-use crate::examinations::entries::EntryState;
+use crate::examinations::entries::{self, EntryState};
 use crate::examinations::moves::{self, Move};
-use crate::examinations::withdrawals;
-use crate::examinations::{self, ExaminationState};
+use crate::examinations::{self, ExaminationState, closing, withdrawals};
 use crate::id::{EntryId, ExaminationId, StaffMemberId};
-use crate::records::{self, Actor, AuditRecord};
+use crate::records::event_type::EventType;
+use crate::records::{self, Actor, AuditQuery, AuditRecord};
 use crate::staff::assignments::{self, InRoom, Room};
 use crate::state::ApiState;
 
@@ -54,6 +54,9 @@ pub(crate) struct Report {
     attendance: Vec<Attended>,
     /// What happened, in the order of time.
     happenings: Vec<Occurrence>,
+    /// The staff members who did something that happened, by their names, but
+    /// for those whose names were removed.
+    staff: Vec<Named>,
     /// The signatures of its staff, in the order they were made; the report
     /// of the whole examination holds those of its rooms too.
     signatures: Vec<Signature>,
@@ -117,8 +120,10 @@ struct MovedTo {
 struct Occurrence {
     /// What: `start_code.released`, `entry.refused`, `attempt.suspended`, `attempt.resumed`,
     /// `attempt.time_granted`, `attempt.terminated`, `break.taken`,
-    /// `incident.recorded`, `entry.withdrawn`, `entry.reinstated`, or
-    /// `entry.moved`.
+    /// `incident.recorded`, `entry.withdrawn`, `entry.reinstated`,
+    /// `entry.moved`, or `examination.closed` for a close that a request
+    /// asked for: once for the examination, and once for each attempt that it
+    /// ended.
     #[serde(rename = "type")]
     kind: &'static str,
     /// When; for a break, when it started.
@@ -172,6 +177,17 @@ struct Occurrence {
     moved: Option<Move>,
 }
 
+/// A staff member by name.
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+struct Named {
+    /// The staff member.
+    #[sqlx(rename = "staff_member_id")]
+    id: StaffMemberId,
+    /// Their display name.
+    #[sqlx(rename = "display_name")]
+    name: String,
+}
+
 /// A signature of the report.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct Signature {
@@ -198,8 +214,8 @@ impl Report {
     }
 
     /// The SHA-256 digest of what the report holds of `room`, or of all it
-    /// holds, without its signatures and the entries that moves added to other
-    /// examinations, which may be deleted there.
+    /// holds, without its signatures, the names of its staff, and the entries
+    /// that moves added to other examinations, which may be deleted there.
     fn digest(&self, room: Option<&str>) -> [u8; 32] {
         let attendance: Vec<Attended> = self
             .attendance
@@ -211,10 +227,17 @@ impl Report {
         let happenings: Vec<Occurrence> = self
             .happenings
             .iter()
-            .filter(|happening| match happening.entry {
-                Some(entry) => entries.contains(&entry),
-                None => room.is_none(),
-            })
+            .filter(
+                |happening| match (happening.entry, room, &happening.incident) {
+                    (Some(entry), ..) => entries.contains(&entry),
+                    (None, None, _) => true,
+                    (None, Some(_), None) => false,
+                    // Of that room, or of the whole examination.
+                    (None, Some(room), Some(incident)) => {
+                        incident.room.as_deref().is_none_or(|of| of == room)
+                    }
+                },
+            )
             .cloned()
             .map(|mut happening| {
                 if let Some(moved) = &mut happening.moved {
@@ -274,6 +297,7 @@ async fn load(
     }
     let entries: Vec<EntryId> = attendance.iter().map(|attended| attended.entry).collect();
     let mut happenings = happenings(transaction, (examination, room), &entries).await?;
+    happenings.extend(close(transaction, (examination, room), &entries).await?);
     if room.is_none() {
         happenings.extend(releases(transaction, examination).await?);
     }
@@ -285,6 +309,7 @@ async fn load(
         title: held.settings.title.into(),
         room: room.map(str::to_owned),
         attendance,
+        staff: names(transaction, &happenings).await?,
         happenings,
         signatures: Vec::new(),
     };
@@ -361,14 +386,6 @@ async fn attendance(
         .collect())
 }
 
-/// A release of an examination's start code.
-#[derive(sqlx::FromRow)]
-struct Released {
-    recorded_at: OffsetDateTime,
-    #[sqlx(flatten)]
-    actor: Actor,
-}
-
 /// What happened at `occurred_at` by `actor`, of the kind `kind` alone.
 fn blank(kind: &'static str, occurred_at: OffsetDateTime, actor: Actor) -> Occurrence {
     Occurrence {
@@ -392,16 +409,42 @@ async fn releases(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<impl Iterator<Item = Occurrence>, sqlx::Error> {
-    let released: Vec<Released> = sqlx::query_as(
-        "SELECT recorded_at, actor, actor_id FROM audit_records
-         WHERE resource = $1 AND action = 'examination.release_start_code'",
-    )
-    .bind(examination.to_string())
-    .fetch_all(transaction)
-    .await?;
+    let query = AuditQuery {
+        action: Some("examination.release_start_code"),
+        resource: Some(&examination.to_string()),
+        ..AuditQuery::default()
+    };
+    let released = records::list(transaction, &query, None).await?;
     Ok(released
         .into_iter()
-        .map(|Released { recorded_at, actor }| blank("start_code.released", recorded_at, actor)))
+        .map(|asked| blank("start_code.released", asked.recorded_at, asked.actor)))
+}
+
+/// The close of `examination` that a request asked for, if one did, in no
+/// order: that of each attempt of `entries` which it ended, and, unless these
+/// are those of its room `room` alone, that of the examination.
+async fn close(
+    transaction: &mut PgConnection,
+    (examination, room): (ExaminationId, Option<&str>),
+    entries: &[EntryId],
+) -> Result<Vec<Occurrence>, sqlx::Error> {
+    let Some(asked) = closing::load_asked(transaction, examination).await? else {
+        return Ok(Vec::new());
+    };
+    let closed = |at| blank(EventType::ExaminationClosed.name(), at, asked.actor);
+    let mut ends: Vec<Occurrence> = entries::list_ended_by_close(transaction, entries)
+        .await?
+        .into_iter()
+        .map(|(entry, attempt, ended_at)| Occurrence {
+            entry: Some(entry),
+            attempt: Some(attempt),
+            ..closed(ended_at)
+        })
+        .collect();
+    if room.is_none() {
+        ends.push(closed(asked.recorded_at));
+    }
+    Ok(ends)
 }
 
 /// What happened to `entries`, those of `examination` or of its room `room`,
@@ -446,7 +489,7 @@ async fn happenings(
     for incident in incidents::list(transaction, &query).await? {
         let (at, actor) = (incident.occurred_at, incident.recorder);
         happenings.push(Occurrence {
-            entry: Some(incident.entry),
+            entry: incident.entry,
             incident: Some(incident),
             ..blank("incident.recorded", at, actor)
         });
@@ -482,6 +525,26 @@ async fn happenings(
         });
     }
     Ok(happenings)
+}
+
+/// The staff members who did one of `happenings`, or ended a break of one, by
+/// their names.
+async fn names(
+    transaction: &mut PgConnection,
+    happenings: &[Occurrence],
+) -> Result<Vec<Named>, sqlx::Error> {
+    let who: HashSet<StaffMemberId> = happenings
+        .iter()
+        .flat_map(|happening| [Some(&happening.actor), happening.ended_by.as_ref()])
+        .filter_map(|actor| actor?.parse().ok())
+        .collect();
+    sqlx::query_as(
+        "SELECT staff_member_id, display_name FROM staff_members
+         WHERE staff_member_id = ANY($1) AND display_name IS NOT NULL ORDER BY staff_member_id",
+    )
+    .bind(Vec::from_iter(who))
+    .fetch_all(transaction)
+    .await
 }
 
 /// The signatures of `report`, each current where what it signed still
@@ -540,10 +603,12 @@ const NOT_FINISHED: &str = "The examination is not closed: `examination_not_clos
                    number, room, state, the times of its attempts, and the examination it was moved to, with its \
                    candidate's name and reference to a request that also has `candidates:read`; the refusals, \
                    suspensions, resumptions, grants of time, terminations, incidents, withdrawals, \
-                   reinstatements, moves, and breaks, in the order of time, each with its actor, and for the whole \
-                   examination the releases of its start code; and its staff's signatures, each with whether the \
-                   report still holds what was signed. In an examination with rooms, an invigilator or a \
-                   coordinator who is not an administrator reads the report of a room they are assigned to.",
+                   reinstatements, moves, breaks, and ends of an attempt by a close that a request asked for, in the \
+                   order of time, each with its actor, and for the whole examination that close and the releases of \
+                   its start code; the names of the staff members among these; and its staff's signatures, each \
+                   with whether the report still holds what was signed. In an examination with rooms, an \
+                   invigilator or a coordinator who is not an administrator reads the report of a room they are \
+                   assigned to.",
     params(("examination" = ExaminationId, Path, description = "The examination"), RoomFilter),
     responses(
         (status = 200, description = "The report", body = Report, headers(
@@ -588,8 +653,8 @@ pub(crate) async fn get(
     summary = "Sign the report of an examination or of a room",
     description = "Signs the report of a closed examination or, where the request names one, of a room, as the staff \
                    member of the staff session read it, recording the time and the SHA-256 digest of that report, \
-                   with the names of its candidates and without its signatures and the `to_entry` of its moves, and \
-                   returns it. A staff member signs a report again only once it has changed since their last \
+                   with the names of its candidates and without those of its staff, its signatures, and the \
+                   `to_entry` of its moves, and returns it. A staff member signs a report again only once it has changed since their last \
                    signature of it, which stays: a signature of an unchanged report records nothing. No operation \
                    removes a signature. A request may send no body.",
     params(("examination" = ExaminationId, Path, description = "The examination"), IdempotencyKey, IfMatch),
@@ -751,7 +816,8 @@ mod tests {
                 stated_reason: Some("Absent".to_owned()),
                 incident: Some(Incident {
                     id: IncidentId::from(Uuid::from_u128(4)),
-                    entry,
+                    entry: Some(entry),
+                    room: None,
                     attempt: Some(attempt.clone()),
                     text: "Taken ill".to_owned(),
                     severity: Some(0.5),
@@ -772,6 +838,7 @@ mod tests {
                 }),
                 ..blank("entry.moved", at, actor)
             }],
+            staff: Vec::new(),
             signatures: Vec::new(),
         };
 

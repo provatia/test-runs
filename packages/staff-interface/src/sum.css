@@ -1,0 +1,32 @@
+/* What is said, and the button beside it. */
+.staff-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--provatia-semantic-space-gap-medium);
+  padding-block: var(--provatia-semantic-space-gap-small);
+  border-block-end: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+  background: var(--provatia-semantic-color-surface-default);
+}
+
+.staff-sum > [role="status"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--provatia-semantic-space-gap-small);
+  min-width: 0;
+}
+
+/* The button stays on one line. */
+.staff-sum > :last-child {
+  flex: none;
+}
+
+/* In place where there is room, and over the refusal of a row. */
+@media (height >= 24rem) {
+  .staff-sum {
+    position: sticky;
+    z-index: 2;
+    inset-block-start: 0;
+  }
+}

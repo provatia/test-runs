@@ -283,6 +283,9 @@ CREATE INDEX entries_room ON entries (organization_id, examination_id, room, can
 -- The entries of an examination that await an admission or a release.
 CREATE INDEX entries_awaiting ON entries (organization_id, examination_id)
     WHERE state = 'waiting' OR state = 'completed' AND released_at IS NULL;
+-- The first release of an examination, which fixes some of its settings.
+CREATE INDEX entries_released ON entries (organization_id, examination_id, released_at)
+    WHERE released_at IS NOT NULL;
 
 -- The queue looks for the entries whose scores from elsewhere the kernel is
 -- to be sent.
@@ -404,6 +407,8 @@ GRANT SELECT (organization_id, entry_id, access_code_digest) ON entries
 -- assigned to rooms.
 CREATE INDEX entries_waiting ON entries (organization_id, examination_id, room)
     WHERE state = 'waiting';
+-- Marking leaves out the responses of an entry that is withdrawn.
+CREATE INDEX entries_withdrawn ON entries (organization_id, entry_id) WHERE state = 'withdrawn';
 
 -- The move of an entry to another examination, with its reason, as a
 -- candidate taken ill is moved to a make-up examination: the entry withdrawn,
@@ -506,6 +511,9 @@ CREATE TABLE entry_attempts (
 );
 
 CREATE INDEX entry_attempts_entry ON entry_attempts (organization_id, entry_id);
+-- Marking leaves out the responses of a result that its candidate cancelled.
+CREATE INDEX entry_attempts_cancelled ON entry_attempts (organization_id, attempt_id)
+    WHERE chosen = 'cancelled';
 
 CALL provatia_isolate('entry_attempts');
 
