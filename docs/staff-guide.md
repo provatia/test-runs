@@ -417,7 +417,7 @@ Invigilators, coordinators, and administrators. A candidate is registered once, 
 
 | To | Do |
 |---|---|
-| Register many | **Candidates** › **Enter a list**. Press **Download the empty list**, write one line for each candidate, with `;` between two groups, then press **Enter the list** and choose your file, an Excel workbook or a CSV. The page says how many are new before the button below it enters them. A number already there takes the groups of its line. One refused line holds back the whole list, as [with staff](#enter-a-list-of-staff) |
+| Register many | **Candidates** › **Enter a list** takes [the list your school has](#enter-a-list-of-candidates) |
 | Rename those whose number is somebody else's here | The page names each before it enters them, such as "Budi Santoso becomes Siti Aminah". Tick **Rename … candidates** only if they are the same people: every result of theirs then shows the new name. If not, give them other numbers, such as with the year in front |
 | Register one | **Add a candidate**: enter **Name** and **Number**, such as a student number, and press **Add** |
 | Tell the candidates of several schools apart | Begin each number with the school, such as `SMA1-0001`. Then type `SMA1-` into the search of **Candidates**, or of an examination's **Results**, to see that school alone |
@@ -430,6 +430,14 @@ Invigilators, coordinators, and administrators. A candidate is registered once, 
 | Store one photo, or remove it | Open the candidate. Under **Photo**, press **Choose a photo**, then **Store the photo**, or **Remove the photo** |
 | Give a person a copy of what is held about them, as an administrator | Open the candidate, and press **More** › **Download everything about them**. The ZIP file holds their name, their photo, their needs, what happened in each examination, and their answers, marks, results, and uploaded files. The results of an examination are in it once they are released. Read it before you hand it over: the comments of markers and the reasons of staff are in it too |
 | Erase a candidate, as an administrator | Open the candidate, press **Erase everything about them**, and confirm. Their answers, marks, and results go too |
+
+### Enter a list of candidates
+
+1. In **Candidates**, press **Enter a list**, then **Enter the list**, and choose your file, an Excel workbook or a CSV. It needs a number and a name for each candidate, in columns called **Number** and **Name**, or as schools call them, such as "NIS", "NISN", "Nomor Peserta", and "Nama Siswa". A column such as "Kelas" or "Rombel" gives the groups, with `;` between two. A title may stand above the columns, and others beside them. If you have no list yet, **Download the empty list** gives one to fill in.
+2. The page shows the first lines as they were read, with what your file calls each column, and names each column that was not read. Of several numbers it reads the school's own before the NISN. To have another one read, write "Number" above it in the file, and choose the file again. Of a workbook with a sheet for each class it reads the first. To enter the next, move that sheet to the first place, save, and choose the file again.
+3. The page also says how many candidates are new. The button below it enters them.
+
+A number already there takes the groups of its line, and keeps those it has where the list has none. One refused line holds back the whole list, as [with staff](#enter-a-list-of-staff).
 
 ## Preparing an examination
 
@@ -447,7 +455,7 @@ What you entered stays while the page is open, and comes back if you return. Unt
 ### Enter its candidates
 
 1. On the examination's page, press **Add candidates**, or open **Candidates**.
-2. To enter many people at once, press **Download the empty list**, or **Download the list** once some are entered, write one line for each candidate, then press **Enter the list** and choose your file, an Excel workbook or a CSV. Its columns are the number, the name, the room, and what the test needs, such as "Nilai SKD". Whoever is not registered yet is registered too. Where a line needs correcting, nobody is entered yet, and the page names each such line. If the examination has rooms already, the page names those of your file that are new. Look there for a name spelt otherwise: it would be a room of its own, open at the examination's times.
+2. To enter many people at once, press **Download the empty list**, or **Download the list** once some are entered, write one line for each candidate, then press **Enter the list** and choose your file, an Excel workbook or a CSV. Its columns are the number, the name, the room, and what the test needs, such as "Nilai SKD". The list your school has will do too, as [for candidates](#enter-a-list-of-candidates). Whoever is not registered yet is registered too. Where a line needs correcting, nobody is entered yet, and the page names each such line. If the examination has rooms already, the page names those of your file that are new. Look there for a name spelt otherwise: it would be a room of its own, open at the examination's times.
 3. To add people who are registered already, type the start of a name or number in the search field. Under **Not entered yet**, press **Add**, or **Add all … shown**. **Add a group** enters a whole group.
 4. To enter a group or a candidate in a room, choose the **Room** where you choose them, or **Another room** and type it. The first room of an examination is typed, or added under [**Rooms**](#hold-it-in-several-rooms), by whoever created it or is [assigned](#assign-to-an-examination-or-a-room) to it, or by an administrator. Whoever has no room is divided among them there. If you are assigned to a room alone, it is chosen already, and also takes those whom your list gives no room.
 5. Press a candidate for their own page in the examination, and **Save** there what you change:

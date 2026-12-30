@@ -193,7 +193,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(heading).toHaveText(listEntry.toCorrect(1));
       await expect(
         page.getByRole("table").getByRole("row").nth(1),
-      ).toContainText(`5${listEntry.headings.room}Lab 9`);
+      ).toContainText("5roomLab 9");
       await checkScreen(page, strings, data);
 
       const saved = page.waitForEvent("download");

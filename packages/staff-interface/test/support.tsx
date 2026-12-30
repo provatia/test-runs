@@ -229,7 +229,7 @@ export function savedFiles(): readonly Blob[] {
 export async function cellsOf(
   workbook: Blob | undefined,
 ): Promise<readonly (readonly string[])[]> {
-  const rows = await readWorkbook(workbook ?? new Blob());
+  const { rows } = await readWorkbook(workbook ?? new Blob());
   return rows.map(({ cells }) => cells);
 }
 

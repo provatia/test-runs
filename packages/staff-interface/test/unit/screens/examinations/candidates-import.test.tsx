@@ -272,16 +272,28 @@ test("each fault of a list stands with its line and what may stand there, whoeve
     .poll(() => faultsOf(host))
     .toEqual([
       ["2", "Nilai SKD", "4000", WORDS.list.scoreRule(false, "0", "550")],
-      [
-        "3",
-        LISTS.headings.context_values,
-        "Psikotest",
-        expect.stringContaining("Psikotes"),
-      ],
-      ["3", LISTS.headings.name, "Bud", WORDS.list.nameRule],
-      ["4", LISTS.headings.reference, "P001", LISTS.alsoAt(2)],
+      ["3", "Bagian pilihan", "Psikotest", expect.stringContaining("Psikotes")],
+      ["3", "Nama", "Bud", WORDS.list.nameRule],
+      ["4", "Nomor", "P001", LISTS.alsoAt(2)],
     ]);
   expect(host.querySelector("h1")?.textContent).toBe(LISTS.toCorrect(3));
+
+  // A column that a new number needs, and that the list does not have.
+  giveList(host, "Nomor\nP001\nP009\n", "SKB.csv");
+  await expect
+    .poll(() => faultsOf(host))
+    .toEqual([["3", LISTS.headings.name, "", WORDS.list.nameRule]]);
+});
+
+/** platform/staff-interface/actions#Heading that the test does not know */
+test("a list whose score stands under a heading that the test does not know says that it is not read", async () => {
+  const { host } = showCandidates([ANI], () => ({ ...NOTHING, unchanged: 1 }));
+  await shownButton(host, WORDS.list.download);
+  giveList(host, "Number;Nilai SKDD\nP001;400\n", "SKB.csv");
+  await expect
+    .poll(() => host.querySelector("h1")?.textContent)
+    .toBe(WORDS.list.wouldChangeNothing);
+  expect(host.textContent).toContain(LISTS.notRead("“Nilai SKDD”"));
 });
 
 /** platform/staff-interface/examinations#Released scores in a list */

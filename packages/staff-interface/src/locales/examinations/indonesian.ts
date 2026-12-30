@@ -473,6 +473,7 @@ export const INDONESIAN: typeof ENGLISH = {
       wouldChange: (count) => `${shown(count)} peserta berubah`,
       wouldChangeScores: (count, label) => `${shown(count)} ${label} berubah`,
       wouldChangeNothing: "Tidak ada yang berubah",
+      changes: "Yang berubah",
       registers: (count) => `${shown(count)} di antaranya ikut didaftarkan.`,
       same: (count) => `${shown(count)} baris sama dengan yang sudah ada.`,
       stayWithdrawn: (count) =>
