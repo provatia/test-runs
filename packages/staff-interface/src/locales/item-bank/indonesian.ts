@@ -92,9 +92,9 @@ export const INDONESIAN: typeof ENGLISH = {
           remedy: "Betulkan setiap nilainya di hasil ujian.",
         },
         no_highest_score: {
-          title: "Soal ini tidak menyebutkan berapa poinnya",
+          title: "Tidak jelas berapa poin soal ini",
           remedy:
-            "Ubah soalnya supaya menyebutkannya, lalu hitung ulang ujian dengan versi itu. Setelah itu semua bisa mendapat poinnya.",
+            "Penilaiannya harus memberi poin saja, tanpa angka lain, dan menyebutkan poin paling banyak. Ubah soalnya begitu, lalu hitung ulang ujian dengan versi itu. Setelah itu semua bisa mendapat poinnya.",
         },
       },
       toResults: "Buka hasil ujian",

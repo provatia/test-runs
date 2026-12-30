@@ -1,0 +1,36 @@
+{
+  "title": "A section that a branch rule of its item leaves by EXIT_SECTION has reached its end, so its own branch rule is evaluated and leads past the section that follows",
+  "sources": [
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "4.5.3 Branch Rules and Preconditions",
+      "quote": "Branch rules can also be defined on sections and test parts, and these are evaluated when the end of the section or test part is reached: item-level branch rules first, then section-level branch rules (in reverse), then test-part level branch rules."
+    }
+  ],
+  "interpretations": ["INT-125"],
+  "scenarios": [
+    "qti/test-processing#Branch rule of a section that its item exits"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "navigate", "target": "next" },
+      "expect": {
+        "test": {
+          "position": { "testPart": "P1", "item": "L1" },
+          "items": {
+            "J2": { "state": "initial" },
+            "K1": { "state": "initial" }
+          }
+        }
+      }
+    }
+  ]
+}

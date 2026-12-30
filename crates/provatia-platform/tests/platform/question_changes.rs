@@ -9,6 +9,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use provatia_authoring::questions::Question;
 use provatia_authoring::questions::passage::{Passage, PassageReference};
+use provatia_kernel_testing::answer;
 use provatia_platform::access::Role;
 use provatia_service_testing::LocalServer;
 use reqwest::{Method, StatusCode};
@@ -24,23 +25,23 @@ pub(crate) const MISSING: u32 = 9;
 
 /// Version `version` of the content object `id`, as the kernel answers it.
 fn content(id: &str, version: u32) -> Value {
-    json!({
-        "id": id, "kind": "stimulus", "qti_identifier": "mars", "title": "Mars",
-        "version": version, "root": "rot_00000000000000000000000001", "path": "mars.xml",
-        "created_at": "2026-12-05T09:05:37Z",
-    })
+    answer(
+        "ContentObject",
+        json!({
+            "id": id, "kind": "stimulus", "qti_identifier": "mars", "title": "Mars",
+            "version": version, "root": "rot_00000000000000000000000001", "path": "mars.xml",
+        }),
+    )
 }
 
 /// A kernel that holds one item and one stimulus, whose latest document,
 /// whichever of the two was asked for, is `document`.
 async fn holding(document: Arc<Mutex<String>>) -> LocalServer {
     let described = async || {
-        Json(json!({
-            "title": "Mars", "qti_identifier": "mars", "root": "rot_00000000000000000000000001",
-            "path": "mars.xml", "outcomes": [], "interactions": [], "context_variables": [],
-            "adaptive_sections": [], "features": [], "vendor_extensions": [],
-            "plays_sound": false, "items": [],
-        }))
+        Json(answer(
+            "ContentDescription",
+            json!({ "title": "Mars", "qti_identifier": "mars" }),
+        ))
     };
     let held = async |Path(id): Path<String>, Query(asked): Query<HashMap<String, u32>>| match asked
         .get("version")

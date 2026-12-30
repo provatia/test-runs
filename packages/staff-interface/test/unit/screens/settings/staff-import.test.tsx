@@ -2,6 +2,7 @@
 import { expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as SETTINGS } from "../../../../src/locales/settings/english.ts";
 import { IdentityAsking } from "../../../../src/screens/identity/asking.tsx";
 import { ImportStaffMembers } from "../../../../src/screens/settings/staff-members/import.tsx";
@@ -106,6 +107,18 @@ test("whoever was given a link before is counted once, and given another without
       "",
     ].join("\r\n"),
   );
+});
+
+/** platform/staff-interface/actions#Answer to a list lost */
+test("a list whose answer was lost is not said to be left out", async () => {
+  answerRequests(() => {
+    throw new TypeError("Failed to fetch");
+  });
+  const host = await withList();
+  expect(host.textContent).toContain(WORDS.notYet("staff.csv"));
+  await userEvent.click(buttonOf(host, WORDS.import(1)));
+  await expect.poll(() => host.textContent).toContain(ENGLISH.unavailable);
+  expect(host.textContent).not.toContain(WORDS.notYet("staff.csv"));
 });
 
 test("an import that asks who enters the list says what for", async () => {

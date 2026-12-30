@@ -70,7 +70,11 @@ fn version_of_scores(item: &ScoredItem, replacements: &[ItemVersion]) -> u32 {
         .iter()
         .find(|replacement| replacement.item == item.item)
         .map(|replacement| replacement.version)
-        .filter(|version| item.left_out.is_none_or(|by| by.version != *version))
+        .filter(|version| {
+            item.left_out
+                .as_ref()
+                .is_none_or(|by| by.version != *version)
+        })
         .unwrap_or(item.scored_version)
 }
 

@@ -84,7 +84,8 @@ test("the player tells the host why when the kernel refuses the candidate sessio
     element,
     PlayerFailedEvent.type,
   );
-  const { error } = failed;
+  const { error, isOpening } = failed;
+  expect(isOpening).toBe(true);
   expect(error).toBeInstanceOf(ProblemError);
   expect(error).toMatchObject({
     status: 401,
@@ -115,6 +116,7 @@ test("the player tells the host of a refused candidate session token after the f
     PlayerFailedEvent.type,
   );
   expect(opened.error).toBeInstanceOf(UnreadableSavesError);
+  expect(opened.isOpening).toBe(false);
   const refused = nextEvent<PlayerFailedEvent>(element, PlayerFailedEvent.type);
   refusing.resolve(undefined);
   expect((await refused).error).toMatchObject({

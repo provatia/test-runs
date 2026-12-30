@@ -50,7 +50,7 @@ pub(crate) async fn deliver_examination(client: &Client) -> DeliveryId {
     let import = import_examination(client, candidate("import").as_str()).await;
     let test = &import.tests[0];
     let request = CreateDelivery {
-        review_policy: ReviewPolicy::Responses,
+        review_policy: Some(ReviewPolicy::Responses),
         ..CreateDelivery::of(&test.id, test.version)
     };
     client

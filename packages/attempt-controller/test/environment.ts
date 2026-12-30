@@ -22,7 +22,7 @@ export function storeForEnvironment(name: string): SaveStore {
   const store = indexedDbStore(`${name}-${crypto.randomUUID()}`);
   return {
     put: (save) => inRealTime(store.put(save)),
-    delete: (attempt, isOver) => inRealTime(store.delete(attempt, isOver)),
+    update: (attempt, change) => inRealTime(store.update(attempt, change)),
     list: (attempt) => inRealTime(store.list(attempt)),
     clear: (attempt) => inRealTime(store.clear(attempt)),
   };

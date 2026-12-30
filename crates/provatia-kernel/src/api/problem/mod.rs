@@ -343,8 +343,7 @@ impl From<NamingLate> for ApiError {
             service_failed: true,
             ..ApiError::new(
                 Code::TemporarilyUnavailable,
-                "what the request stored was not recorded within 15 minutes of being written; \
-                 the request may be repeated",
+                "what the request stored was not recorded in time; the request may be repeated",
             )
         }
     }
@@ -367,7 +366,8 @@ impl From<QueryRejection> for ApiError {
 #[derive(Debug, Clone, Copy, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Code {
-    /// The path, query, or JSON body cannot be decoded.
+    /// The path or the query cannot be decoded, or the body cannot be received
+    /// whole or is not JSON within its bounds.
     MalformedRequest,
     /// No credential, or one that is unknown, revoked, or expired.
     Unauthenticated,
@@ -388,6 +388,9 @@ pub(crate) enum Code {
     /// No endpoint at the path takes the request's method; `Allow` names
     /// those that one takes.
     MethodNotAllowed,
+    /// The body stopped arriving, or a short one did not arrive in time; the
+    /// request may be sent again.
+    RequestTimeout,
     /// The path of the root already holds another content object or an
     /// asset.
     PathInUse,
@@ -400,6 +403,10 @@ pub(crate) enum Code {
     /// its keys of Safe Exam Browser do not change; or the last of its
     /// scheduled test parts has closed, so it starts none either.
     DeliveryClosed,
+    /// The attempt would present no item with the context values given, so
+    /// it does not start: the pre-conditions of the test pass over every test
+    /// part that has not closed, as for a candidate who has chosen none.
+    NothingPresented,
     /// An attempt of the delivery is open, so the delivery stays.
     DeliveryInUse,
     /// An attempt of the delivery has started, so the schedule of its test
@@ -465,6 +472,9 @@ pub(crate) enum Code {
     PreconditionFailed,
     /// The body is longer than the endpoint takes.
     BodyTooLarge,
+    /// A package or a file did not arrive in the time the endpoint gives it,
+    /// so it is too long for the client's connection.
+    BodyTooSlow,
     /// The body is not in the media type the endpoint takes.
     UnsupportedMediaType,
     /// Request fields are missing or invalid.
@@ -511,10 +521,12 @@ impl Code {
             | Code::BreaksNotGranted => StatusCode::FORBIDDEN,
             Code::NotFound => StatusCode::NOT_FOUND,
             Code::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
+            Code::RequestTimeout => StatusCode::REQUEST_TIMEOUT,
             Code::PathInUse
             | Code::QtiIdentifierInUse
             | Code::ContentInUse
             | Code::DeliveryClosed
+            | Code::NothingPresented
             | Code::DeliveryInUse
             | Code::AttemptStarted
             | Code::AttemptNotInProgress
@@ -537,7 +549,7 @@ impl Code {
             | Code::AwaitingOpening => StatusCode::CONFLICT,
             Code::PositionExpired => StatusCode::GONE,
             Code::PreconditionFailed => StatusCode::PRECONDITION_FAILED,
-            Code::BodyTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            Code::BodyTooLarge | Code::BodyTooSlow => StatusCode::PAYLOAD_TOO_LARGE,
             Code::UnsupportedMediaType => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Code::InvalidRequest
             | Code::InvalidContent
@@ -560,7 +572,9 @@ impl From<RequestCode> for Code {
             RequestCode::MalformedRequest => Code::MalformedRequest,
             RequestCode::NotFound => Code::NotFound,
             RequestCode::MethodNotAllowed => Code::MethodNotAllowed,
+            RequestCode::RequestTimeout => Code::RequestTimeout,
             RequestCode::BodyTooLarge => Code::BodyTooLarge,
+            RequestCode::BodyTooSlow => Code::BodyTooSlow,
             RequestCode::UnsupportedMediaType => Code::UnsupportedMediaType,
             RequestCode::InvalidRequest => Code::InvalidRequest,
             RequestCode::PreconditionFailed => Code::PreconditionFailed,
@@ -709,37 +723,41 @@ impl From<InvalidField> for Invalid {
     }
 }
 
-/// A constraint an interaction declares on its response, named for the QTI 3
-/// attribute that declares it. A later release may add values.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum ResponseConstraint {
-    /// `min-choices`: the fewest choices or points selected, every choice
-    /// shown of an order or graphic order interaction that declares none,
-    /// and one choice of an inline choice interaction whose `required` is
-    /// true.
-    MinChoices,
-    /// `max-choices`: the most choices or points selected.
-    MaxChoices,
-    /// `min-associations`: the fewest pairs.
-    MinAssociations,
-    /// `max-associations`: the most pairs.
-    MaxAssociations,
-    /// `match-min` of a choice: the fewest pairs it is in.
-    MatchMin,
-    /// `match-max` of a choice: the most pairs it is in; a gap holds one
-    /// choice at most.
-    MatchMax,
-    /// `required` of a gap: the gap is filled.
-    RequiredGap,
-    /// `min-strings`: the fewest strings that are not empty.
-    MinStrings,
-    /// `max-strings`: the most strings.
-    MaxStrings,
-    /// `pattern-mask`: each string entered matches it.
-    PatternMask,
-    /// `min-plays`: the fewest plays of the media.
-    MinPlays,
+provatia_api::named_values! {
+    /// A constraint an interaction declares on its response, named for the QTI
+    /// 3 attribute that declares it. A later release may add values.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum ResponseConstraint(
+        "a constraint of a response",
+        "A constraint an interaction declares on its response, named for the QTI 3 attribute that declares it. A later release may add values."
+    ) {
+        /// `min-choices`: the fewest choices or points selected, every choice
+        /// shown of an order or graphic order interaction that declares none,
+        /// and one choice of an inline choice interaction whose `required` is
+        /// true.
+        MinChoices = "min_choices",
+        /// `max-choices`: the most choices or points selected.
+        MaxChoices = "max_choices",
+        /// `min-associations`: the fewest pairs.
+        MinAssociations = "min_associations",
+        /// `max-associations`: the most pairs.
+        MaxAssociations = "max_associations",
+        /// `match-min` of a choice: the fewest pairs it is in.
+        MatchMin = "match_min",
+        /// `match-max` of a choice: the most pairs it is in; a gap holds one
+        /// choice at most.
+        MatchMax = "match_max",
+        /// `required` of a gap: the gap is filled.
+        RequiredGap = "required_gap",
+        /// `min-strings`: the fewest strings that are not empty.
+        MinStrings = "min_strings",
+        /// `max-strings`: the most strings.
+        MaxStrings = "max_strings",
+        /// `pattern-mask`: each string entered matches it.
+        PatternMask = "pattern_mask",
+        /// `min-plays`: the fewest plays of the media.
+        MinPlays = "min_plays",
+    }
 }
 
 /// An RFC 9457 problem details document, as the API serves it with the

@@ -64,6 +64,8 @@ export type EntryRefusal =
 export type StartRefusal =
   /** The kernel refused what the examination starts attempts with. */
   | "notStarted"
+  /** The candidate has chosen no part that is open, and the test no other. */
+  | "nothingPresented"
   /** Every attempt of the examination is suspended until it is resumed. */
   | "suspended"
   /** The start code typed is not the one the invigilator announces. */

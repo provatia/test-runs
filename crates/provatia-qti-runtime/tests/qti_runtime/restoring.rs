@@ -568,7 +568,7 @@ fn a_session_whose_engine_outcomes_or_adaptive_sections_differ_from_the_content_
     ));
     let missing = with_test(&|state| {
         state["adaptive"] = json!([]);
-        state["awaiting"] = Json::Null;
+        state["phase"] = json!("interacting");
     });
     assert!(matches!(
         restore_failure(&content, &missing),

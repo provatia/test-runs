@@ -13,7 +13,7 @@ use provatia_qti::binding::from_json;
 use provatia_qti::pnp::AdditionalTime;
 use provatia_qti::{ContextDeclaration, Identifier, VariableValue};
 use provatia_qti_runtime::{
-    Context, PartWindow, TestContent, TestInputError, TestSession, TestSetup,
+    Context, PartWindow, TestContent, TestInputError, TestSession, TestSetup, TestState,
 };
 use provatia_service::log;
 use serde::Serialize;
@@ -25,7 +25,7 @@ use super::observation::{Attempt, load};
 use crate::api::blocking;
 use crate::api::body::Members;
 use crate::api::idempotency::{self, Claim, IdempotencyKey};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid};
 use crate::attempts::accommodations::{self, Granted};
 use crate::attempts::candidate_session_tokens::{self, CandidateSessionToken};
 use crate::attempts::plan::{self, DeliveredItem, PlannedItem, stored_index};
@@ -136,7 +136,9 @@ pub(crate) struct StartedAttempt {
                    delivery, whether the delivery is open or closed, that attempt is returned instead, with a new \
                    token, and stays as it was started: the request's environment identifier, context values, PNP \
                    document, additional seconds, and `preview` are checked as for a new attempt, and give it \
-                   nothing.",
+                   nothing. The kernel limits no candidate's attempts: a client that allows a number of them first \
+                   counts those completed in the list of the delivery's, and starts one candidate's attempts one \
+                   after the other, since two starts at once may both count too few.",
     params(
         ("delivery" = DeliveryId, Path, description = "The delivery"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request start nothing; see the API conventions"),
@@ -145,12 +147,8 @@ pub(crate) struct StartedAttempt {
     responses(
         (status = 201, description = "The attempt started, with a candidate session token", body = StartedAttempt, headers(("Location" = String, description = "The path of the attempt"))),
         (status = 200, description = "The candidate's open attempt, or the attempt the first request with the idempotency key started, with a new candidate session token", body = StartedAttempt),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The delivery is closed, or the last of its scheduled test parts has, and the candidate has no open attempt in it: `delivery_closed`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body or the idempotency key is invalid, a context value is not one of a variable that the test or an item of it declares, additional seconds name a unit the test does not hold, or the PNP document violates its profile or declares a time multiplier below 1, one not finite, or negative fixed minutes: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The delivery is closed, or the last of its scheduled test parts has, and the candidate has no open attempt in it: `delivery_closed`; or the attempt would present no item: `nothing_presented`"),
+        (status = 422, description = "The body is invalid, a context value is not one of a variable that the test or an item of it declares, additional seconds name a unit the test does not hold, or the PNP document violates its profile or declares a time multiplier below 1, one not finite, or negative fixed minutes: `invalid_request`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:write"])),
@@ -379,6 +377,11 @@ async fn insert(
         (granted.additional_time, schedules::windows(schedule)),
         now,
     )?;
+    // Nothing would ever end an attempt that has ended as it begins, and it
+    // would count for a candidate who may yet be given a part.
+    if session.state() == TestState::Closed {
+        return Err(nothing_presented(delivery).into());
+    }
     let planned = planned_items(&session, &content, pinned)?;
     let deadline = session.next_expiry(&content).and_then(moment);
     let position = session.position(&content).and_then(|position| {
@@ -464,6 +467,18 @@ fn closed_before_start(
         .filter(|scheduled| scheduled.closes_at <= now)
         .map(|scheduled| NamedTestPart::of(content, &scheduled.test_part))
         .collect())
+}
+
+/// The refusal of a start of an attempt of `delivery` whose test would end as
+/// it begins.
+fn nothing_presented(delivery: DeliveryId) -> ApiError {
+    ApiError::new(
+        Code::NothingPresented,
+        format!(
+            "an attempt of the delivery {delivery} with these context values would present no \
+             item: the pre-conditions of the test pass over every test part that has not closed"
+        ),
+    )
 }
 
 /// The items of the new `session` of `content`, in the order presented,
