@@ -1,8 +1,10 @@
 //! Marks: a marker's value for each outcome of a response to mark, with an
-//! optional comment. One whose scores the kernel refused counts as none
-//! ([`settlements`](super::settlements)). The module owns the table `marks`.
+//! optional comment. One that its marker replaced counts no more, nor does one
+//! whose scores the kernel refused ([`settlements`](super::settlements)). The
+//! module owns the table `marks`.
 
 pub(crate) mod endpoints;
+pub(crate) mod own;
 
 use std::collections::BTreeMap;
 
@@ -13,7 +15,7 @@ use sqlx::types::Json;
 use time::OffsetDateTime;
 
 use super::HeldNumber;
-use crate::id::{EntryId, MarkId, OrganizationId, ResponseToMarkId};
+use crate::id::{EntryId, ExaminationId, MarkId, OrganizationId, ResponseToMarkId};
 use crate::marking::outcome_values::OutcomeValues;
 use crate::marking::settlements::Refusal;
 use crate::records::StaffActor;
@@ -39,8 +41,60 @@ pub struct Mark {
     pub comment_shown: bool,
     /// When the marker gave it.
     pub marked_at: OffsetDateTime,
+    /// When its marker gave another in its place, if they did.
+    pub replaced_at: Option<OffsetDateTime>,
     /// Why the kernel refused its scores, if it did.
     pub refusal: Option<String>,
+}
+
+/// The columns of a [`Mark`], a row of `marks` named `mark`.
+macro_rules! mark_columns {
+    () => {
+        "mark.mark_id, mark.response_id, mark.marked_by AS actor, mark.marked_by_id AS actor_id,
+         mark.outcome_values, mark.comment, mark.comment_shown, mark.marked_at, mark.replaced_at,
+         mark.refusal"
+    };
+}
+
+/// The condition that a mark of the response `response`, of the examination
+/// `$examination`, stands as it is recorded: somebody may have read, or chosen
+/// by, a result that it adds to. That is the response's own, released or, before
+/// that, its candidate's to cancel, and in an examination with cohort scores
+/// each result that is released, since every candidate's scores add to them.
+macro_rules! stands_at_once {
+    ($examination:literal) => {
+        concat!(
+            "((SELECT examination.results_released = 'at_completion'
+                      OR examination.candidates_may_cancel
+                      OR examination.cohort_scores <> '[]'
+                         AND (SELECT true FROM entries AS released
+                              WHERE released.examination_id = examination.examination_id
+                                AND released.released_at IS NOT NULL LIMIT 1) IS NOT NULL
+               FROM examinations AS examination WHERE examination.examination_id = ",
+            $examination,
+            ")
+              OR (SELECT entry.released_at FROM entries AS entry
+                  WHERE entry.entry_id = response.entry_id) IS NOT NULL)"
+        )
+    };
+}
+
+/// The condition that a mark named `mark`, of the response `response`, of the
+/// examination `$examination`, stands, so that only a correction changes its
+/// score: it did at once, a third marker was shown it, to decide, or a score of
+/// the response is corrected. An `EXISTS` could be planned as a reading of every
+/// correction of the organisation, which a subquery of one row cannot.
+macro_rules! stands {
+    ($examination:literal) => {
+        concat!(
+            "(",
+            stands_at_once!($examination),
+            " OR mark.adjudicated
+              OR (SELECT true FROM corrections AS correction
+                  WHERE correction.response_id = response.response_id
+                    AND correction.refusal IS NULL LIMIT 1) IS NOT NULL)"
+        )
+    };
 }
 
 /// Inserts `mark` in the organisation `transaction` acts for.
@@ -48,7 +102,7 @@ pub struct Mark {
 /// # Errors
 ///
 /// Returns the database's error, a second mark of one marker for one
-/// response included, unless the kernel refused the first.
+/// response included, unless the first counts no more.
 pub async fn insert(
     transaction: &mut PgConnection,
     organization: OrganizationId,
@@ -68,9 +122,10 @@ pub async fn insert(
              UPDATE corrections SET refused_version = NULL
              WHERE response_id = $3 AND refused_version IS NOT NULL)
          INSERT INTO marks
-           (organization_id, mark_id, response_id, marked_by, marked_by_id, outcome_values,
-            comment, comment_shown, marked_at, refusal)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+           (organization_id, mark_id, response_id, examination_id, marked_by, marked_by_id,
+            outcome_values, comment, comment_shown, marked_at, replaced_at, refusal)
+         VALUES ($1, $2, $3, (SELECT examination_id FROM responses WHERE response_id = $3), $4, $5,
+                 $6, $7, $8, $9, $10, $11)",
     )
     .bind(organization)
     .bind(mark.id)
@@ -81,6 +136,7 @@ pub async fn insert(
     .bind(&mark.comment)
     .bind(mark.comment_shown)
     .bind(mark.marked_at)
+    .bind(mark.replaced_at)
     .bind(&mark.refusal)
     .execute(transaction)
     .await?;
@@ -92,11 +148,11 @@ pub(crate) async fn list(
     transaction: &mut PgConnection,
     responses: &[ResponseToMarkId],
 ) -> Result<Vec<Mark>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT mark_id, response_id, marked_by AS actor, marked_by_id AS actor_id,
-                outcome_values, comment, comment_shown, marked_at, refusal
-         FROM marks WHERE response_id = ANY($1) ORDER BY marked_at",
-    )
+    sqlx::query_as(concat!(
+        "SELECT ",
+        mark_columns!(),
+        " FROM marks AS mark WHERE mark.response_id = ANY($1) ORDER BY mark.marked_at"
+    ))
     .bind(responses)
     .fetch_all(transaction)
     .await
@@ -108,9 +164,141 @@ pub(crate) async fn list_counted(
     transaction: &mut PgConnection,
     response: ResponseToMarkId,
 ) -> Result<Vec<Mark>, sqlx::Error> {
-    let mut marks = list(transaction, &[response]).await?;
-    marks.retain(|mark| mark.refusal.is_none());
-    Ok(marks)
+    sqlx::query_as(concat!(
+        "SELECT ",
+        mark_columns!(),
+        " FROM marks AS mark WHERE mark.response_id = $1 AND mark.counts ORDER BY mark.marked_at"
+    ))
+    .bind(response)
+    .fetch_all(transaction)
+    .await
+}
+
+/// A mark that counts, as its own marker finds it.
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct OwnMark {
+    /// The mark.
+    #[sqlx(flatten)]
+    pub(crate) mark: Mark,
+    /// Whether it stands, so that its marker changes it no more.
+    pub(crate) stands: bool,
+}
+
+/// The mark of `marker` for `response` that counts, of the organisation
+/// `transaction` acts for.
+pub(crate) async fn load_own(
+    transaction: &mut PgConnection,
+    response: ResponseToMarkId,
+    marker: StaffActor,
+) -> Result<Option<OwnMark>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        mark_columns!(),
+        ", ",
+        stands!("response.examination_id"),
+        " AS stands
+         FROM marks AS mark JOIN responses AS response USING (organization_id, response_id)
+         WHERE response_id = $1 AND mark.marked_by = $2 AND mark.marked_by_id = $3
+           AND mark.counts"
+    ))
+    .bind(response)
+    .bind(marker.kind())
+    .bind(marker.uuid())
+    .fetch_optional(transaction)
+    .await
+}
+
+/// The last mark that a marker gave in an examination and may still change,
+/// with the response it marks.
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct LastMark {
+    /// The response.
+    #[sqlx(rename = "response_id")]
+    pub(crate) response: ResponseToMarkId,
+    /// The key of its item, as the result names it.
+    #[sqlx(rename = "item_key")]
+    pub(crate) item: String,
+    /// The item's title.
+    #[sqlx(rename = "item_title")]
+    pub(crate) title: String,
+    /// The item's number in the test, unless each attempt may be given its
+    /// items in an order of its own.
+    #[sqlx(rename = "item_number", try_from = "HeldNumber")]
+    pub(crate) number: Option<u32>,
+    /// A value for each outcome.
+    #[sqlx(rename = "outcome_values", json)]
+    pub(crate) values: OutcomeValues,
+}
+
+/// The last mark of `marker` for a response of `examination`, of the
+/// organisation `transaction` acts for, that counts and does not stand; with
+/// `before`, the last they gave before that mark.
+pub(crate) async fn load_last(
+    transaction: &mut PgConnection,
+    marker: StaffActor,
+    examination: ExaminationId,
+    before: Option<MarkId>,
+) -> Result<Option<LastMark>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT response_id, response.item_key, response.item_title, response.item_number,
+                mark.outcome_values
+         FROM marks AS mark JOIN responses AS response USING (organization_id, response_id)
+         WHERE mark.examination_id = $4 AND mark.marked_by = $1 AND mark.marked_by_id = $2
+           AND mark.counts AND ($3::uuid IS NULL OR mark.mark_id < $3) AND NOT ",
+        stands!("$4"),
+        " ORDER BY mark.mark_id DESC LIMIT 1"
+    ))
+    .bind(marker.kind())
+    .bind(marker.uuid())
+    .bind(before)
+    .bind(examination)
+    .fetch_optional(transaction)
+    .await
+}
+
+/// Whether a mark of `response`, of the organisation `transaction` acts for,
+/// stands as it is recorded, so that its marker cannot change it; `None` when
+/// it holds no such response.
+pub(crate) async fn load_stands_at_once(
+    transaction: &mut PgConnection,
+    response: ResponseToMarkId,
+) -> Result<Option<bool>, sqlx::Error> {
+    sqlx::query_scalar(concat!(
+        "SELECT ",
+        stands_at_once!("response.examination_id"),
+        " FROM responses AS response WHERE response.response_id = $1"
+    ))
+    .bind(response)
+    .fetch_optional(transaction)
+    .await
+}
+
+/// Has `mark` count no more, since its marker gave another in its place at
+/// `replaced_at`.
+pub(crate) async fn update_replaced(
+    transaction: &mut PgConnection,
+    mark: MarkId,
+    replaced_at: OffsetDateTime,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE marks SET replaced_at = $2 WHERE mark_id = $1")
+        .bind(mark)
+        .bind(replaced_at)
+        .execute(transaction)
+        .await?;
+    Ok(())
+}
+
+/// Has the marks of `response` that count stand, as a third marker is shown
+/// them, to decide.
+pub(crate) async fn update_adjudicated(
+    transaction: &mut PgConnection,
+    response: ResponseToMarkId,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE marks SET adjudicated = true WHERE response_id = $1 AND counts")
+        .bind(response)
+        .execute(transaction)
+        .await?;
+    Ok(())
 }
 
 /// Has each of `marks` count no more, whose scores the kernel refused as
@@ -170,7 +358,7 @@ pub(crate) async fn list_shown(
                           row_number() OVER (ORDER BY marked_at) AS place,
                           count(*) OVER () AS marks
                    FROM marks
-                   WHERE marks.response_id = response.response_id AND refusal IS NULL) AS mark
+                   WHERE marks.response_id = response.response_id AND marks.counts) AS mark
              WHERE (mark.marks < 3 OR mark.place = 3)
                AND mark.comment_shown AND mark.comment IS NOT NULL
              ORDER BY mark.place DESC LIMIT 1) AS shown

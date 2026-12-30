@@ -24,7 +24,7 @@ use provatia_qti::{
 use serde_json::{Map, Value, json};
 
 use super::endpoints::published_or_closed;
-use super::of_attempt::{held_attempt, is_cancelled};
+use super::of_attempt::{held_attempt, is_cancelled, reopen_items, reopened_items};
 use super::reference_of;
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -33,8 +33,8 @@ use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::archive::archive;
-use crate::examinations::entries;
-use crate::id::{self, CandidateRecordId, ExaminationId, OrganizationId};
+use crate::examinations::entries::{self, DocumentedAttempt};
+use crate::id::{self, ExaminationId, OrganizationId};
 use crate::records::AuditRecord;
 use crate::state::ApiState;
 use crate::text::time;
@@ -93,8 +93,12 @@ pub(crate) async fn get(
         ordered: HashMap::new(),
         state,
     };
-    let result = documents.of(&attempt, entry.candidate_record).await?;
-    let result = result.ok_or_else(unknown)?;
+    let documented = DocumentedAttempt {
+        candidate_record: entry.candidate_record,
+        reopened_items: reopened_items(&admitted, &attempt).to_vec(),
+        id: attempt,
+    };
+    let result = documents.of(&documented).await?.ok_or_else(unknown)?;
     Ok(([(CONTENT_TYPE, XML)], result.to_xml()))
 }
 
@@ -143,10 +147,10 @@ pub(crate) async fn export(
     };
     let writing = (documents, attempts.into_iter(), turn);
     let files = stream::try_unfold(writing, async |(mut documents, mut attempts, turn)| {
-        for (attempt, record) in attempts.by_ref() {
-            if let Some(result) = documents.of(&attempt, record).await? {
+        for attempt in attempts.by_ref() {
+            if let Some(result) = documents.of(&attempt).await? {
                 let file = (
-                    format!("{}.xml", attempt.as_str()),
+                    format!("{}.xml", attempt.id.as_str()),
                     result.to_xml().into_bytes(),
                 );
                 return Ok(Some((file, (documents, attempts, turn))));
@@ -178,24 +182,28 @@ struct Documents {
 }
 
 impl Documents {
-    /// The document of `attempt`, of the candidate of `record`, or `None` when
-    /// it has no result.
+    /// The document of `documented`, or `None` when it has no result.
     async fn of(
         &mut self,
-        attempt: &AttemptId,
-        record: CandidateRecordId,
+        documented: &DocumentedAttempt,
     ) -> Result<Option<AssessmentResult>, ApiError> {
+        let attempt = &documented.id;
+        let reopened = &documented.reopened_items;
         // The answers are read only where they are written.
         let read = if self.with_items {
             let read = kernel::if_held(self.client.get_result(attempt).await)?;
-            read.map(|read| {
+            read.map(|mut read| {
+                reopen_items(&mut read, reopened);
                 let revision = (read.scored_test_version, read.revised_at);
                 let outcomes = (read.test_outcomes, read.unsettled_outcomes);
                 (revision, outcomes, read.items)
             })
         } else {
             let read = kernel::if_held(self.client.get_result_scores(attempt).await)?;
-            read.map(|read| {
+            read.map(|mut read| {
+                if !reopened.is_empty() {
+                    super::reopen(&mut read);
+                }
                 let revision = (read.scored_test_version, read.revised_at);
                 let outcomes = (read.test_outcomes, read.unsettled_outcomes);
                 (revision, outcomes, Vec::new())
@@ -210,7 +218,7 @@ impl Documents {
             .map_err(|error| kernel::failure(&error))?;
         let datestamp = time(revised_at);
         Ok(Some(AssessmentResult {
-            sourced_id: Some(identifier(&record.to_string())?),
+            sourced_id: Some(identifier(&documented.candidate_record.to_string())?),
             sessions: vec![SessionIdentifier {
                 source_id: self.state.public_url.0.to_string(),
                 identifier: identifier(attempt.as_str())?,

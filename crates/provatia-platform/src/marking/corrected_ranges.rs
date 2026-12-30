@@ -67,7 +67,7 @@ pub(crate) async fn count_outside(
                     marked_at AS given_at
              FROM scored JOIN marks USING (organization_id, response_id)
              CROSS JOIN LATERAL jsonb_each(outcome_values) AS single
-             WHERE refusal IS NULL
+             WHERE marks.counts
              UNION ALL
              SELECT response_id, reference, outcome, value, corrected_at
              FROM scored JOIN corrections USING (organization_id, response_id)

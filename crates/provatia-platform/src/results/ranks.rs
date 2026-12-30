@@ -30,7 +30,7 @@ use super::{Results, Values};
 use crate::database::organization_transaction;
 use crate::decimals::settled;
 use crate::examinations::SolutionsShown;
-use crate::examinations::entries::{AdmittedAttempt, Choice};
+use crate::examinations::entries::{AdmittedAttempt, Choice, is_final};
 use crate::examinations::rank::{Cut, Rank};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::invigilation::interventions::terminated;
@@ -410,8 +410,9 @@ async fn update_stated(
     let rows: Vec<RankedRow> = sqlx::query_as(concat!(
         "SELECT attempts.entry_id, attempts.attempt_id, attempts.started_at,
                 attempts.completed_at IS NOT NULL, attempts.chosen,
-                attempts.finalized_at IS NOT NULL,
-                attempts.numeric_outcomes, ",
+                ",
+        is_final!("attempts"),
+        ", attempts.numeric_outcomes, ",
         terminated!("attempts"),
         " FROM entries JOIN entry_attempts AS attempts USING (organization_id, entry_id)
          WHERE entries.examination_id = $1 AND entries.state <> 'withdrawn'
@@ -541,6 +542,7 @@ fn by_entry(
             chosen,
             terminated,
             not_rescored: false,
+            reopened_items: Vec::new(),
         });
     }
     (admitted, finals, eligible)
@@ -706,6 +708,7 @@ mod tests {
                         chosen: (*standing == Standing::Cancelled).then_some(Choice::Cancelled),
                         terminated: false,
                         not_rescored: false,
+                        reopened_items: Vec::new(),
                     });
             }
         }
@@ -1200,6 +1203,7 @@ mod tests {
                         chosen: attempt.chosen,
                         terminated: attempt.ended == Some(End::Termination),
                         not_rescored: false,
+                        reopened_items: Vec::new(),
                     });
                 }
                 admitted.insert(entry(index), made);

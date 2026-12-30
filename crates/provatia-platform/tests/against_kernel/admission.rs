@@ -741,7 +741,7 @@ async fn a_completed_attempt_is_given_no_candidate_session_token() {
     assert_eq!(published.admit(entry).await.status(), StatusCode::OK);
     let access: Value = published.start(&token).await.json();
     let attempt = access["attempt"].as_str().expect("an attempt");
-    provatia_kernel_testing::send_as_candidate(
+    send_as_candidate(
         access["candidate_session_token"]
             .as_str()
             .expect("a candidate session token"),
