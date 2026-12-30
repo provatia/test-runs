@@ -113,7 +113,7 @@ pub(crate) async fn computed(published: &Published, session: &str) -> Value {
 
 /// Each attempt's status, `PU_STD`, and `TOTAL`, in the order of the
 /// entries' references, as `session` lists the results.
-async fn results(published: &Published, session: &str) -> Vec<(Value, Value, Value)> {
+pub(crate) async fn results(published: &Published, session: &str) -> Vec<(Value, Value, Value)> {
     let listed = published
         .instance
         .read(

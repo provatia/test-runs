@@ -221,7 +221,6 @@ impl Examination {
             review_policy: Some(ReviewPolicy::None),
             ends_at: settings.window.ends_at(),
             end_waits_for_answers: Some(settings.end_waits_for_answers),
-            answers_final_when_chosen: Some(settings.answers_final_when_chosen),
             time_warning_minutes: Some(settings.time_warning_minutes.unsigned_abs()),
             break_seconds: settings
                 .break_minutes

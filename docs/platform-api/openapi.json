@@ -1032,7 +1032,7 @@
           "candidates"
         ],
         "summary": "List candidate records",
-        "description": "The organisation's candidate records, oldest first, a page at a time, limited to the members of a group and to those whose name or reference starts with a text, when given. An invigilator or a coordinator who is not an administrator lists no record whose every entry is in an examination with rooms and is covered by no assignment of theirs.",
+        "description": "The organisation's candidate records, oldest first, a page at a time, limited to the members of a group, to the one with a reference, to those whose name or reference starts with a text, and to those that lack a photo, when given. An invigilator or a coordinator who is not an administrator lists no record whose every entry is in an examination with rooms and is covered by no assignment of theirs.",
         "operationId": "list_candidate_records",
         "parameters": [
           {
@@ -1045,12 +1045,30 @@
             }
           },
           {
+            "name": "reference",
+            "in": "query",
+            "description": "Only the candidate record with this reference, whose case counts.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "starts_with",
             "in": "query",
             "description": "Only the candidate records whose name or reference starts with this\ntext, compared without regard to case.",
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "lacks_photo",
+            "in": "query",
+            "description": "With `true`, only the candidate records without a photo that have an\nentry, not withdrawn, in an examination that is not closed, nor a\ndraft whose `closes_at` has passed. With `false`, only the others.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -1115,7 +1133,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `candidates:read`: `missing_scope`",
+            "description": "The staff session or the platform credential lacks `candidates:read`, or, to limit the records by `lacks_photo`, `examinations:read`: `missing_scope`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1125,7 +1143,7 @@
             }
           },
           "422": {
-            "description": "The group names no group of the organisation, `starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`",
+            "description": "The group names no group of the organisation, the reference or `starts_with` holds a control character, or `lacks_photo`, the limit, or the cursor is invalid: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2031,7 +2049,7 @@
           "candidates"
         ],
         "summary": "Export what is held about a candidate",
-        "description": "A ZIP archive for the candidate who asks for a copy of their data. Its `candidate.json` holds the candidate record, the groups it is in, its audit records, and of each entry, with the title of its examination, the entry, its record, its rank, the one before the last rescoring where that changed it, its score reports, and the result of each completed attempt, without the right answers. Each file the candidate uploaded stands beside it, named by its attempt and its identifier, with the extension of the name they gave it when that is of at most 10 ASCII letters and digits. The results of an entry are left out, and `awaiting_release` is `true`, until they are released, or until the close where none will be: of a withdrawn entry, of one with no attempt whose result was not cancelled, and in an examination whose candidates read nothing. The export is recorded in the audit trail.",
+        "description": "A ZIP archive for the candidate who asks for a copy of their data. Its `candidate.json` holds the candidate record, the groups it is in, its audit records, and of each entry, with the title of its examination, the entry, its record, its rank, the one before the last rescoring where that changed it, its score reports, and the result of each completed attempt, without the right answers. Beside it stand `photo.jpg`, when the record holds a photo, and each file the candidate uploaded, named by its attempt and its identifier, with the extension of the name they gave it when that is of at most 10 ASCII letters and digits. The results of an entry are left out, and `awaiting_release` is `true`, until they are released, or until the close where none will be: of a withdrawn entry, of one with no attempt whose result was not cancelled, and in an examination whose candidates read nothing. The export is recorded in the audit trail.",
         "operationId": "export_candidate_record",
         "parameters": [
           {
@@ -2089,7 +2107,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `candidates:read` or `audit:read` or `examinations:read` or `invigilation:read` or `results:read` or `content:read` or `marks:read`: `missing_scope`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `candidates:read` or `audit:read` or `examinations:read` or `invigilation:read` or `results:read` or `content:read` or `marks:read` or `admission:write`: `missing_scope`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2158,7 +2176,8 @@
               "invigilation:read",
               "results:read",
               "content:read",
-              "marks:read"
+              "marks:read",
+              "admission:write"
             ]
           },
           {
@@ -2169,7 +2188,8 @@
               "invigilation:read",
               "results:read",
               "content:read",
-              "marks:read"
+              "marks:read",
+              "admission:write"
             ]
           }
         ]
@@ -5653,7 +5673,7 @@
           "marking"
         ],
         "summary": "List the examinations to mark",
-        "description": "Each examination that has a response the marker who asks can mark or adjudicate, oldest first, a page at a time, with its title and every response of it counted by where it stands, and nothing of its entries or its window. A marker marks a response once, so those they have marked await another.",
+        "description": "Each examination that has a response the marker who asks can mark or adjudicate, oldest first, a page at a time, with its title and every response of it counted by where it stands for them, and nothing of its entries or its window.",
         "operationId": "list_examinations_to_mark",
         "parameters": [
           {
@@ -11463,7 +11483,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `marks:write`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `marks:write`: `missing_scope`; or an administrator chose others to mark the examination: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11632,7 +11652,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `marks:write`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `marks:write`: `missing_scope`; or an administrator chose others to mark the examination: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11716,13 +11736,351 @@
         ]
       }
     },
+    "/v1/examinations/{examination}/markers": {
+      "get": {
+        "tags": [
+          "marking"
+        ],
+        "summary": "Read who marks an examination",
+        "description": "The markers that an administrator chose, those who can mark no more included; while there is none, every marker marks the examination. Administrators mark it whether or not they are chosen.",
+        "operationId": "read_markers",
+        "parameters": [
+          {
+            "name": "examination",
+            "in": "path",
+            "description": "The examination",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExaminationId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The markers chosen, in order of identifier",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The entity tag of what the next choice is made on"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkersOfExamination"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path cannot be decoded: `malformed_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session or platform credential, or one that ended, was revoked, or expired: `unauthenticated`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request is no staff session of a staff member who holds the administrator role: `administrator_required`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The query holds a parameter that the endpoint does not take: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The assessment platform failed; the request may be repeated: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "The seconds after which to repeat the request"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "staff_session": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "marking"
+        ],
+        "summary": "Choose who marks an examination",
+        "description": "Puts the markers named in the place of those chosen, in any state of the examination; none has every marker mark it, as when it was created. Whoever is left out is given no response of it any more, the ones they hold are free for others, and the marks they gave count and stay as they are. A marker chosen before may be named again though they can mark no more.",
+        "operationId": "choose_markers",
+        "parameters": [
+          {
+            "name": "examination",
+            "in": "path",
+            "description": "The examination",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExaminationId"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The `ETag` of the resource as the client read it, from its `GET` or\nits last change: the change is refused with `precondition_failed`\nwhen another has changed it since.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkersOfExamination"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The markers chosen, in order of identifier",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The entity tag of what the next choice is made on"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkersOfExamination"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session or platform credential, or one that ended, was revoked, or expired: `unauthenticated`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request is no staff session of a staff member who holds the administrator role: `administrator_required`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json`: `unsupported_media_type`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A marker named is neither a staff member with the marker role nor a valid platform credential with `marks:write`, or they are more than 1,000: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "The request has no `If-Match`: `precondition_required`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The assessment platform failed; the request may be repeated: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "The seconds after which to repeat the request"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "staff_session": []
+          }
+        ]
+      }
+    },
     "/v1/examinations/{examination}/marking-progress": {
       "get": {
         "tags": [
           "marking"
         ],
         "summary": "Read the progress of an examination's marking",
-        "description": "Each item of the examination that has responses to mark, by its key in the test, with its number there, when the order of the test is the same for everyone, its title, and its responses counted by where they stand for the marker who asks.",
+        "description": "Each item of the examination that has responses to mark, by its key in the test, with its number there, when the order of the test is the same for everyone, its title, and its responses counted by where they stand for the marker who asks, and the last mark that they gave and may still change.",
         "operationId": "read_marking_progress",
         "parameters": [
           {
@@ -11775,7 +12133,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `marks:write`: `missing_scope`",
+            "description": "The staff session or the platform credential lacks `marks:write`: `missing_scope`; or an administrator chose others to mark the examination: `not_assigned`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18025,7 +18383,7 @@
           "content"
         ],
         "summary": "Import a content package",
-        "description": "Imports a QTI 3 content package into the organisation's tenant in the kernel, and returns each content object the import created or gave a new version.",
+        "description": "Imports a QTI 3 content package into the organisation's tenant in the kernel, and returns each content object of the package. One that the package holds as its latest version is gains no version.",
         "operationId": "import_package",
         "parameters": [
           {
@@ -18056,7 +18414,7 @@
         },
         "responses": {
           "201": {
-            "description": "The content objects the import stored",
+            "description": "The content objects of the package",
             "content": {
               "application/json": {
                 "schema": {
@@ -21344,13 +21702,13 @@
           "marking"
         ],
         "summary": "Read a taken response again",
-        "description": "The response as it was given to the marker who took it, until it is marked or returned, or another marker takes it once its reservation has lapsed. Reading it leaves the reservation as it is.",
+        "description": "The response as it was given to the marker who took it, until it is marked or returned, or another marker takes it once its reservation has lapsed, and again, with their mark, to who marked it, while they may change that. Reading it leaves the reservation as it is.",
         "operationId": "get_taken_response",
         "parameters": [
           {
             "name": "response",
             "in": "path",
-            "description": "The response, reserved to the marker",
+            "description": "The response, reserved to the marker or marked by them",
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/ResponseToMarkId"
@@ -21360,6 +21718,14 @@
         "responses": {
           "200": {
             "description": "The response",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The entity tag of what a change of the marker's own mark is made on"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -21397,7 +21763,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `marks:write`: `missing_scope`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `marks:write`: `missing_scope`; or an administrator chose others to mark the examination: `not_assigned`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21407,7 +21773,7 @@
             }
           },
           "404": {
-            "description": "No response reserved to the marker has the identifier, or it names another type: `not_found`",
+            "description": "No response has the identifier that is reserved to the marker or that they may change their mark of, or it names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21709,13 +22075,13 @@
           "marking"
         ],
         "summary": "Download a file of a taken response",
-        "description": "A file the candidate uploaded as the response, in the media type the upload declared, as a download without its name, for the marker the response is reserved to.",
+        "description": "A file the candidate uploaded as the response, in the media type the upload declared, as a download without its name, for the marker whom the response is returned to.",
         "operationId": "get_taken_response_file",
         "parameters": [
           {
             "name": "response",
             "in": "path",
-            "description": "The response, reserved to the marker",
+            "description": "The response, reserved to the marker or marked by them",
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/ResponseToMarkId"
@@ -21775,7 +22141,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `marks:write`: `missing_scope`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `marks:write`: `missing_scope`; or an administrator chose others to mark the examination: `not_assigned`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21785,7 +22151,7 @@
             }
           },
           "404": {
-            "description": "No response reserved to the marker has the identifier or holds the file, or a path member names another type: `not_found`",
+            "description": "No response has the identifier that is reserved to the marker or that they may change their mark of, it does not hold the file, or a path member names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21994,7 +22360,7 @@
           "marking"
         ],
         "summary": "Record a mark",
-        "description": "Records the marker's value for each outcome of a response reserved to them. The mark settles the response with one marker, and, as the second of two, when the examination's resolution gives each outcome a score; the kernel then receives each score, with the response's identifier as its scorer identifier, at once or, where it does not answer, as soon as it does. The first of two marks, and two marks no resolution settles, leave the response to another marker.",
+        "description": "Records the marker's value for each outcome of a response reserved to them. The mark settles the response with one marker, and, as the second of two, when the examination's resolution gives each outcome a score; the kernel then receives each score, with the response's identifier as its scorer identifier, at once or, where it does not answer, as soon as it does. The first of two marks, and two marks no resolution settles, leave the response to another marker. The answer does not say which, since the marker would learn how another marked.",
         "operationId": "record_mark",
         "parameters": [
           {
@@ -22066,7 +22432,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `marks:write`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `marks:write`: `missing_scope`; or an administrator chose others to mark the examination: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22127,6 +22493,229 @@
           },
           "422": {
             "description": "A value is missing, not of its outcome's type, outside its range, or of no outcome to mark, or the comment is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The assessment platform failed; the request may be repeated: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time: `temporarily_unavailable`; the request may be repeated",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "The seconds after which to repeat the request"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "staff_session": [
+              "marks:write"
+            ]
+          },
+          {
+            "platform_credential": [
+              "marks:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/v1/responses/{response}/own-mark": {
+      "put": {
+        "tags": [
+          "marking"
+        ],
+        "summary": "Change a mark the marker gave",
+        "description": "Puts another mark in the place of the one that the marker gave the response, which stays on record and counts no more. The scores that the marks then give reach the kernel as those of a new mark do; where they give none any more, the response awaits another marker, and its result is not final. It is made on the mark as it was read, by the entity tag of the response. The answer does not say where the response stands, since the marker would learn how another marked.",
+        "operationId": "change_own_mark",
+        "parameters": [
+          {
+            "name": "response",
+            "in": "path",
+            "description": "The response, marked by the marker",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ResponseToMarkId"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The `ETag` of the resource as the client read it, from its `GET` or\nits last change: the change is refused with `precondition_failed`\nwhen another has changed it since.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordMark"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The mark that counts now",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The entity tag of what the next change is made on"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mark"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session or platform credential, or one that ended, was revoked, or expired: `unauthenticated`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The staff session or the platform credential lacks `marks:write`: `missing_scope`; or an administrator chose others to mark the examination: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No response has the identifier that a mark of the marker counts for, or it names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The mark stood as it was recorded, or its result is released, a score of the response is corrected, or a third marker has taken it for adjudication: `mark_stands`; or the kernel does not hold its scores yet: `response_not_settled`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json`: `unsupported_media_type`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is missing, not of its outcome's type, outside its range, or of no outcome to mark, or the comment is invalid: `invalid_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "The request has no `If-Match`: `precondition_required`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -27383,7 +27972,7 @@
           "responses_to_mark": {
             "type": "integer",
             "format": "int64",
-            "description": "The responses that await a mark or an adjudication, for a request\nwith `marks:write`.",
+            "description": "The responses that await a mark or an adjudication, for a request\nwith `marks:write`: every one where it has `marks:read` too, and\notherwise those that its marker may give one, who would learn from the\nothers how somebody else marked.",
             "minimum": 0
           }
         }
@@ -28832,10 +29421,6 @@
             "$ref": "#/components/schemas/Admission",
             "description": "Who admits its entries: `invigilator`, by an admission of each\nwaiting entry, or `automatic`, as its access code is accepted;\n`invigilator` when omitted."
           },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer; `false` when omitted."
-          },
           "attempt_limit": {
             "type": "integer",
             "format": "int32",
@@ -29792,7 +30377,6 @@
           "admitted_by",
           "device_check",
           "end_waits_for_answers",
-          "answers_final_when_chosen",
           "rooms",
           "without_room",
           "time_warning_minutes",
@@ -29811,10 +30395,6 @@
           "admitted_by": {
             "$ref": "#/components/schemas/Admission",
             "description": "Who admits its entries: an invigilator, or the acceptance of their\naccess code."
-          },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer, which they confirm before it is given."
           },
           "attempt_limit": {
             "type": "integer",
@@ -30788,14 +31368,15 @@
       },
       "ImportedContent": {
         "type": "object",
-        "description": "A content object an import created or gave a new version.",
+        "description": "A content object of an imported package.",
         "required": [
           "id",
           "kind",
           "qti_identifier",
           "title",
           "version",
-          "companion_materials"
+          "companion_materials",
+          "unchanged"
         ],
         "properties": {
           "companion_materials": {
@@ -30819,11 +31400,21 @@
           },
           "qti_identifier": {
             "type": "string",
-            "description": "The QTI identifier of the version the import stored."
+            "description": "The QTI identifier of the version the import stored, or found."
+          },
+          "restored_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the earlier version whose document that version has, where\nthe import put it in place of a later one; absent for any other.",
+            "minimum": 0
           },
           "title": {
             "type": "string",
             "description": "The title of that version."
+          },
+          "unchanged": {
+            "type": "boolean",
+            "description": "Whether the package holds it as its latest version is, so that the\nimport stored no version of it."
           },
           "version": {
             "type": "integer",
@@ -30835,7 +31426,7 @@
       },
       "ImportedPackage": {
         "type": "object",
-        "description": "What an import stored.",
+        "description": "What an imported package holds.",
         "required": [
           "content"
         ],
@@ -30845,7 +31436,7 @@
             "items": {
               "$ref": "#/components/schemas/ImportedContent"
             },
-            "description": "Each content object the import created or gave a new version: its\ntests, sections, items, and stimuli, each kind in order of path."
+            "description": "Each content object of the package: its tests, sections, items, and\nstimuli, each kind in order of path."
           }
         }
       },
@@ -31257,6 +31848,47 @@
           "refusal": {
             "$ref": "#/components/schemas/CohortScoringRefusal",
             "description": "Why it wrote no score, when it was refused; it wrote every score\notherwise."
+          }
+        }
+      },
+      "LastMark": {
+        "type": "object",
+        "description": "The last mark that the marker gave in the examination and may still change,\nwith the response it marks.",
+        "required": [
+          "response",
+          "item",
+          "title",
+          "values"
+        ],
+        "properties": {
+          "item": {
+            "type": "string",
+            "description": "The key of its item in the examination's test."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The item's number in the test, unless each attempt may be given its\nitems in an order of its own.",
+            "minimum": 1
+          },
+          "response": {
+            "$ref": "#/components/schemas/ResponseToMarkId",
+            "description": "The response."
+          },
+          "title": {
+            "type": "string",
+            "description": "The item's title."
+          },
+          "values": {
+            "type": "object",
+            "description": "The value of each outcome, by its identifier.",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           }
         }
       },
@@ -31756,6 +32388,11 @@
             "type": "string",
             "description": "Why it counts no more, where a score that its response had, from this\nmark, another, or a correction, lies outside the range that a rescoring\nhas given the outcome since."
           },
+          "replaced_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When its marker gave another in its place, since when it counts no\nmore."
+          },
           "values": {
             "type": "object",
             "description": "The value of each outcome, by its identifier.",
@@ -31798,6 +32435,23 @@
           }
         }
       },
+      "MarkersOfExamination": {
+        "type": "object",
+        "description": "Who marks an examination.",
+        "required": [
+          "markers"
+        ],
+        "properties": {
+          "markers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The staff members and the platform credentials that an administrator\nchose, by identifier. While there is none, every marker marks the\nexamination.",
+            "maxItems": 1000
+          }
+        }
+      },
       "MarkingProgress": {
         "type": "object",
         "description": "The progress of an examination's marking.",
@@ -31812,6 +32466,10 @@
               "$ref": "#/components/schemas/ItemToMark"
             },
             "description": "Each item that has responses to mark, in order of number, or of key."
+          },
+          "last_mark": {
+            "$ref": "#/components/schemas/LastMark",
+            "description": "The last mark that the one who asks gave in the examination and may\nstill change, if there is one."
           },
           "title": {
             "type": "string",
@@ -31872,7 +32530,7 @@
             "items": {
               "$ref": "#/components/schemas/Mark"
             },
-            "description": "Its marks, in the order they were given, an adjudication last."
+            "description": "Its marks, in the order they were given, those that count no more\nincluded, and an adjudication last."
           },
           "response": {
             "$ref": "#/components/schemas/ResponseToMarkId",
@@ -32893,6 +33551,10 @@
           "identifier": {
             "type": "string",
             "description": "The outcome's identifier."
+          },
+          "label": {
+            "type": "string",
+            "description": "What the item says it means, its `interpretation`, when it does."
           },
           "maximum": {
             "type": "number",
@@ -34163,6 +34825,7 @@
           "no_response_to_mark",
           "response_not_reserved",
           "response_not_settled",
+          "mark_stands",
           "result_cancelled",
           "qti_identifier_in_use",
           "test_not_assembled",
@@ -34783,7 +35446,7 @@
       },
       "RecordMark": {
         "type": "object",
-        "description": "A request to record a mark.",
+        "description": "What a marker gives a response: a request to record a mark, or to put it in\nthe place of the one they gave.",
         "required": [
           "values"
         ],
@@ -34872,8 +35535,7 @@
         "description": "A mark recorded.",
         "required": [
           "id",
-          "response",
-          "state"
+          "response"
         ],
         "properties": {
           "id": {
@@ -34883,10 +35545,6 @@
           "response": {
             "$ref": "#/components/schemas/ResponseToMarkId",
             "description": "The response it marks."
-          },
-          "state": {
-            "$ref": "#/components/schemas/ResponseState",
-            "description": "Where the response stands with it: `settling` or `settled` when its\nmarks give it its scores, and otherwise what it awaits."
           }
         }
       },
@@ -35581,13 +36239,13 @@
       },
       "ResponseCounts": {
         "type": "object",
-        "description": "Responses to mark, each counted once, by where it stands for the one who\nasks.",
+        "description": "Responses to mark, each counted once, by where it stands for the one who\nasks. Neither marker of two marks is told whether an adjudicator decides\nbetween them, since they would learn how the other marked.",
         "required": [
           "awaiting_first_mark",
           "awaiting_second_mark",
           "awaiting_adjudication",
           "awaiting_others",
-          "settled"
+          "marked"
         ],
         "properties": {
           "awaiting_adjudication": {
@@ -35605,7 +36263,7 @@
           "awaiting_others": {
             "type": "integer",
             "format": "int64",
-            "description": "Those the one who asks has marked, which await the mark or the\nadjudication of another.",
+            "description": "Those the one who asks has marked, which await the mark of another.",
             "minimum": 0
           },
           "awaiting_second_mark": {
@@ -35614,10 +36272,10 @@
             "description": "Those one of two markers has marked, another than the one who asks.",
             "minimum": 0
           },
-          "settled": {
+          "marked": {
             "type": "integer",
             "format": "int64",
-            "description": "Those whose marks give their scores.",
+            "description": "Those that no one is to mark any more, as far as the one who asks is\ntold: one of two marks of theirs is among them even where an\nadjudicator is to decide.",
             "minimum": 0
           }
         }
@@ -37208,6 +37866,7 @@
           "stimuli",
           "responses",
           "outcomes",
+          "stands_at_once",
           "comment_shown",
           "reservation_ends_at"
         ],
@@ -37228,12 +37887,16 @@
             "type": "string",
             "description": "The kernel's base URL, against which the item's asset URLs, such as\n`/v1/assets/<grant>/…`, resolve."
           },
+          "last_mark": {
+            "$ref": "#/components/schemas/LastMark",
+            "description": "The last mark that the marker gave in the examination and may still\nchange, of those before their mark of this response, if there is one."
+          },
           "marks": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ShownMark"
             },
-            "description": "When the response is taken for adjudication, its two marks, without\ntheir markers."
+            "description": "The two marks that the marker decides between, or has decided between,\nwhen they took the response for adjudication, without their markers."
           },
           "markup": {
             "type": "string",
@@ -37252,9 +37915,13 @@
             },
             "description": "The outcomes to mark."
           },
+          "own_mark": {
+            "$ref": "#/components/schemas/Mark",
+            "description": "The mark that the marker gave the response, where they read it again\nto change it."
+          },
           "refused_mark": {
             "$ref": "#/components/schemas/ShownMark",
-            "description": "The last mark that the marker gave the response and that counts no\nmore, if there is one: a rescoring has given an outcome a range that\ndoes not hold the score, which may have been another marker's."
+            "description": "The last mark that the marker gave the response and that a rescoring\nhas let go, if there is one: it has given an outcome a range that does\nnot hold the score, which may have been another marker's."
           },
           "reservation_ends_at": {
             "type": [
@@ -37262,7 +37929,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "When the reservation of the response to the marker ends, or `null`\nonce it has ended, as a repeat of the take finds it then."
+            "description": "When the reservation of the response to the marker ends, or `null`\nonce it has ended, as a repeat of the take and a marker who marked it\nfind it."
           },
           "responses": {
             "type": "object",
@@ -37273,6 +37940,10 @@
             "propertyNames": {
               "type": "string"
             }
+          },
+          "stands_at_once": {
+            "type": "boolean",
+            "description": "Whether a mark of the response stands as it is recorded, so that its\nmarker cannot change it."
           },
           "stimuli": {
             "type": "array",
@@ -38072,10 +38743,6 @@
           "admitted_by": {
             "$ref": "#/components/schemas/Admission",
             "description": "Who admits its entries, of a draft."
-          },
-          "answers_final_when_chosen": {
-            "type": "boolean",
-            "description": "Whether the first option a candidate chooses in a question of one\nchoice is their final answer, of a draft."
           },
           "attempt_limit": {
             "type": "integer",

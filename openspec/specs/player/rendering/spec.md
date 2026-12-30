@@ -78,17 +78,9 @@ Once the kernel states an item closed, as after the last attempt it allows or as
 - **WHEN** the time of a question ends while the focus is on "Remove" of a pair that the kernel has refused as late
 - **THEN** the pair goes, and the focus is on the first choice of the question
 
-#### Scenario: Confirmation that goes
-- **WHEN** the time of a question whose answer is final once chosen ends while the focus is on the confirmation of an option
-- **THEN** the focus is on the question
-
 #### Scenario: Return to a closed question
 - **WHEN** a candidate returns to a question of a part with individual submission whose only attempt they submitted with the choice `A`, and activates the choice `B`
 - **THEN** the question shows `A` chosen, and the player sends no response
-
-#### Scenario: Option not confirmed as the question closes
-- **WHEN** a question whose answer is final once chosen (`specs/player/shell` "Answer final once chosen") closes while an option the candidate chose waits for its confirmation
-- **THEN** the question shows no option chosen, as none is recorded, and offers no confirmation
 
 ### Requirement: Item kept while its asset URLs are renewed
 When the host gives the item on screen again and nothing but its asset URLs' grants differ, the player SHALL keep the item as shown, with the focus and what the candidate is doing in it, and SHALL use the new URLs for what is still to be loaded. An item that holds a portable custom interaction that runs in a frame, which loads files by the grant it was made with, is rendered again.
@@ -499,7 +491,7 @@ An interaction SHALL refuse a choice that takes part in as many matches, pairs, 
 - **THEN** the response sent holds `IMG1` there alone, and a screen reader hears that `IMG2` was taken out
 
 ### Requirement: Answer taken back
-An interaction whose answer a candidate replaces but cannot undo, being a choice, hottext, hotspot, or match interaction answered by radio buttons, a slider, an order of every choice, a drawing, or an upload, SHALL offer a control beneath it, once it has an answer, that gives the response no value. Its place SHALL be kept while it does not show. It SHALL NOT be offered where a minimum asks for an answer, where an answer is final once chosen, or once the item takes none.
+An interaction whose answer a candidate replaces but cannot undo, being a choice, hottext, hotspot, or match interaction answered by radio buttons, a slider, an order of every choice, a drawing, or an upload, SHALL offer a control beneath it, once it has an answer, that gives the response no value. Its place SHALL be kept while it does not show. It SHALL NOT be offered where a minimum asks for an answer, or once the item takes none.
 
 #### Scenario: Answer cleared
 - **WHEN** a candidate chooses `B` of a choice interaction whose `max-choices` is 1, and then presses Enter twice on "Clear my answer"
@@ -1141,7 +1133,7 @@ The recording interaction SHALL show each countdown, SHALL say as each starts an
 - **THEN** the interaction says that the answer is recorded, and neither counts down nor records again
 
 ### Requirement: Recording begun by the candidate
-Where the `data-begin-early` of a recording interaction is true, it SHALL offer a control during the preparation that starts the recording at once. Where a control goes that has the focus, the focus SHALL move to what the interaction says.
+Where the `data-begin-early` of a recording interaction is true, it SHALL offer a control during the preparation that starts the recording at once. Where a control goes that has the focus, the focus SHALL move to what the interaction says. For half a second after the preparation has ended by itself, a press SHALL not end the recording, as it was meant to start it.
 
 #### Scenario: Recording begun early
 - **WHEN** a candidate 10 seconds into a preparation of 420 seconds, whose interaction has a `data-begin-early` of `true`, presses "Start recording now" by the keyboard
@@ -1150,6 +1142,10 @@ Where the `data-begin-early` of a recording interaction is true, it SHALL offer 
 #### Scenario: Preparation that ends by itself
 - **WHEN** the preparation ends while the focus is on that control
 - **THEN** the control goes, and the focus is on what the interaction says
+
+#### Scenario: Press as the preparation ends
+- **WHEN** a candidate presses "Start recording now" just after the preparation has ended, where "Stop recording" now stands
+- **THEN** the recording goes on
 
 ### Requirement: Recording heard by the candidate
 Where the `data-playback` of a recording interaction is true, it SHALL offer a control that ends the recording, and, once the answer is recorded, one that plays the recording and stops it, with its volume, as often as the candidate likes. Where the recording cannot be played, it SHALL say so, and that the answer is recorded all the same. An interaction that states neither attribute SHALL offer none of these controls.

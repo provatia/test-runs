@@ -1286,12 +1286,7 @@ test("the snapshot exposes that the kernel lacks a response it refused, also onc
 });
 
 /** player/attempt-controller#Response that cannot be given again */
-test.each([
-  "answer_final",
-  "awaiting_opening",
-  "awaiting_stage",
-  "item_not_open",
-] as const)(
+test.each(["awaiting_opening", "awaiting_stage", "item_not_open"] as const)(
   "an item whose response the kernel refuses as %s is not exposed as one that takes it again",
   async (code) => {
     const kernel = new ScriptedKernel();

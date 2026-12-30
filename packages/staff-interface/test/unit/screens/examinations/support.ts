@@ -39,7 +39,6 @@ export const DRAFT: ExaminationInFull = {
   admitted_by: "automatic",
   device_check: "none",
   end_waits_for_answers: false,
-  answers_final_when_chosen: false,
   time_warning_minutes: 5,
   results_released: "at_completion",
   solutions_shown: "at_completion",

@@ -30,7 +30,6 @@ stateDiagram-v2
 | `start_code_minutes` | 5 to 120, after which the start code that candidates start with changes | No start code | |
 | `device_check` | What candidates check before Start: `none`; `sound`, that they hear a sample sound; or `sound_and_microphone`, that they also hear up to 5 seconds of their voice played back, a recording that never leaves their browser. The one that fits a test stands [beside its title](item-bank.md#the-tests) | `none` | |
 | `end_waits_for_answers` | Whether a candidate's [end of the test](../kernel-api/candidate.md#ending-the-attempt) waits until every question they can still answer is answered. In a test without a time limit, nothing but `ends_at` ends the attempt of whoever leaves one open | `false` | |
-| `answers_final_when_chosen` | Whether the first option chosen in a question of one choice, once confirmed, is the [final answer](../kernel-api/candidate.md#saving-responses) | `false` | |
 | `time_warning_minutes` | 1 to 60, the minutes before the end of a time limit at which the player warns the candidate | 5 | |
 | `break_minutes` | 0 to 1,440, how long the breaks of one attempt may take together, for the candidates whose PNP document grants them. At the limit the time of the test runs again by itself | No limit | |
 | `part_schedule` | The `test_part`, `opens_at`, and `closes_at` of each test part, as the subtests of SIMAK UI are taken; returned in UTC | No schedule | A part missing, repeated, unknown to the test, or out of its order; one that closes no later than it opens, or opens before the one before it closes |
@@ -72,7 +71,6 @@ resit=$(jq --raw-output '.id' <<<"$resit")
   "admitted_by": "invigilator",
   "device_check": "none",
   "end_waits_for_answers": false,
-  "answers_final_when_chosen": false,
   "rooms": [],
   "without_room": { "entries": 0, "without_attempt": 0 },
   "time_warning_minutes": 5,
@@ -116,7 +114,7 @@ Both say as `codes_used` whether an access code was accepted, for an entry that 
 | Member | Counts | Given to a request that also has |
 |---|---|---|
 | `entries_waiting` | The entries that wait for admission | |
-| `responses_to_mark` | The responses that await a [mark or an adjudication](marking.md) | `marks:write` |
+| `responses_to_mark` | The responses that await a [mark or an adjudication](marking.md); without `marks:read`, those that the one who asks may give it | `marks:write` |
 | `entries_unreleased` | The entries whose attempts are completed and whose results are not [released](results.md#release), but for those whose every result is cancelled | `results:read` |
 | `cohort_scores_refused` | The code of the last computation of its [cohort scores](results.md#cohort-scores), when it was refused | `results:read` |
 
@@ -447,7 +445,7 @@ change "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" \
 { "closes_at": "2027-01-11T11:00:00Z", "ends_at": "2027-01-11T11:30:00Z", "state": "published" }
 ```
 
-Of a published examination, a change of the test, its version, the attempt limit, the marking settings, `admitted_by`, `start_code_minutes`, `device_check`, `end_waits_for_answers`, `answers_final_when_chosen`, `break_minutes`, `time_warning_minutes`, `results_released`, `solutions_shown`, `candidates_may_cancel`, or `safe_exam_browser`, or a [score board](results.md#score-board) turned on, is refused with 409 and `examination_published`; candidates who come to read the solutions through a change of `candidates_read` read them `at_close`. A change a closed one does not take is refused with `examination_closed`, as is a change of an end that has passed, after which the kernel has closed the delivery; and a change of `candidates_read`, `rank`, or `cohort_scores` after the first release with `results_released`:
+Of a published examination, a change of the test, its version, the attempt limit, the marking settings, `admitted_by`, `start_code_minutes`, `device_check`, `end_waits_for_answers`, `break_minutes`, `time_warning_minutes`, `results_released`, `solutions_shown`, `candidates_may_cancel`, or `safe_exam_browser`, or a [score board](results.md#score-board) turned on, is refused with 409 and `examination_published`; candidates who come to read the solutions through a change of `candidates_read` read them `at_close`. A change a closed one does not take is refused with `examination_closed`, as is a change of an end that has passed, after which the kernel has closed the delivery; and a change of `candidates_read`, `rank`, or `cohort_scores` after the first release with `results_released`:
 
 ```sh
 refused 409 examination_published "$PROVATIA_PLATFORM_URL/v1/examinations/$resit" \

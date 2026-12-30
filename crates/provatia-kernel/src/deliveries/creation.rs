@@ -73,10 +73,6 @@ struct CreateDelivery {
     /// omitted.
     #[schema(nullable = false)]
     end_waits_for_answers: Option<bool>,
-    /// Whether the first option a candidate chooses in a question of one
-    /// choice is their final answer; `false` when omitted.
-    #[schema(nullable = false)]
-    answers_final_when_chosen: Option<bool>,
     /// The minutes before the end of a time limit at which its candidates
     /// are warned, from 1 to 60; 5 when omitted.
     #[schema(nullable = false, minimum = 1, maximum = 60)]
@@ -111,8 +107,6 @@ impl CreateDelivery {
         let review_policy = members.optional("review_policy", member::enumerated::<ReviewPolicy>);
         let ends_at = members.optional("ends_at", member::rfc3339_time);
         let end_waits_for_answers = members.optional("end_waits_for_answers", member::boolean);
-        let answers_final_when_chosen =
-            members.optional("answers_final_when_chosen", member::boolean);
         let time_warning_minutes = members.optional("time_warning_minutes", |value| {
             member::integer_within(value, MIN_WARNING_MINUTES..=MAX_WARNING_MINUTES)
         });
@@ -129,7 +123,6 @@ impl CreateDelivery {
             review_policy,
             ends_at,
             end_waits_for_answers,
-            answers_final_when_chosen,
             time_warning_minutes,
             break_seconds,
             safe_exam_browser,
@@ -384,9 +377,9 @@ async fn insert(
     sqlx::query(
         "INSERT INTO deliveries (tenant_id, delivery_id, test_id, test_version, title, review_policy, state,
                                  ends_at, end_waits_for_answers, time_warning_minutes,
-                                 answers_final_when_chosen, break_seconds, part_schedule,
+                                 break_seconds, part_schedule,
                                  safe_exam_browser_config_key, safe_exam_browser_browser_exam_keys)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
     )
     .bind(tenant.uuid())
     .bind(id.uuid())
@@ -398,7 +391,6 @@ async fn insert(
     .bind(request.ends_at)
     .bind(request.end_waits_for_answers.unwrap_or(false))
     .bind(request.time_warning_minutes.unwrap_or(DEFAULT_WARNING_MINUTES))
-    .bind(request.answers_final_when_chosen.unwrap_or(false))
     .bind(request.break_seconds)
     .bind(request.part_schedule.as_ref().map(sqlx::types::Json))
     .bind(request.safe_exam_browser.as_ref().map(|keys| &keys.config_key))

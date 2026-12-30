@@ -79,6 +79,28 @@ export function enlargeText(size: string): void {
   });
 }
 
+/** The words within `element` that break over more than one line. */
+export function brokenWords(element: Element | null): readonly string[] {
+  if (element === null) {
+    throw new Error("nothing is there to hold words");
+  }
+  const broken: string[] = [];
+  const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+    for (const { 0: word, index } of (text.textContent ?? "").matchAll(
+      /\S+/g,
+    )) {
+      const range = document.createRange();
+      range.setStart(text, index);
+      range.setEnd(text, index + word.length);
+      if (range.getClientRects().length > 1) {
+        broken.push(word);
+      }
+    }
+  }
+  return broken;
+}
+
 /** Resolves once a screen stands still, which moves a little as it arrives. */
 export async function arrived(): Promise<void> {
   await Promise.all(document.getAnimations().map(({ finished }) => finished));
@@ -337,21 +359,41 @@ export function typeAtOnce(
   field.dispatchEvent(new InputEvent("input", { bubbles: true }));
 }
 
+/** A PNG of one pixel. */
+export const PIXEL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+/** A file named `name` that holds a picture. */
+export function picture(name: string): File {
+  const bytes = atob(PIXEL.slice(PIXEL.indexOf(",") + 1));
+  return new File([Uint8Array.from(bytes, (byte) => byte.charCodeAt(0))], name);
+}
+
+/** Chooses `files` where `host` takes some. */
+export function giveFiles(host: HTMLElement, ...files: readonly File[]): void {
+  const chooser = host.querySelector<HTMLInputElement>("[type=file]");
+  if (chooser === null) {
+    throw new Error("nothing here takes a file");
+  }
+  const chosen = new DataTransfer();
+  for (const file of files) {
+    chosen.items.add(file);
+  }
+  chooser.files = chosen.files;
+  chooser.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
 /** Chooses a file named `name` in the form that the button `submit` sends. */
 export async function chooseFile(
   submit: HTMLElement,
   name: string,
 ): Promise<void> {
   const form = submit.closest("form");
-  const chooser = form?.querySelector<HTMLInputElement>("[type=file]");
-  if (chooser == null) {
-    throw new Error("the form takes no file");
+  if (form === null) {
+    throw new Error("the button sends no form");
   }
-  const chosen = new DataTransfer();
-  chosen.items.add(new File(["x"], name));
-  chooser.files = chosen.files;
-  chooser.dispatchEvent(new Event("change", { bubbles: true }));
-  await expect.poll(() => form?.textContent).toContain(name);
+  giveFiles(form, picture(name));
+  await expect.poll(() => form.textContent).toContain(name);
 }
 
 /** Chooses the list `content`, a file named `name`, where `host` takes one. */
@@ -360,14 +402,7 @@ export function giveList(
   content: BlobPart,
   name: string,
 ): void {
-  const chooser = host.querySelector<HTMLInputElement>("[type=file]");
-  if (chooser === null) {
-    throw new Error("the screen takes no file");
-  }
-  const chosen = new DataTransfer();
-  chosen.items.add(new File([content], name));
-  chooser.files = chosen.files;
-  chooser.dispatchEvent(new Event("change", { bubbles: true }));
+  giveFiles(host, new File([content], name));
 }
 
 /** An answer that a test gives when it chooses to. */

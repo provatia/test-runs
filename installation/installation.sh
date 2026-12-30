@@ -533,6 +533,16 @@ is_ready() {
   installation exec --no-TTY proxy curl --silent --fail --output /dev/null "http://$1/health/ready" </dev/null
 }
 
+# Whether the container of the second argument becomes ready at the address of
+# the third within the seconds of the first. One that has ended five times
+# will not, and the earlier release is waited for.
+becomes_ready() {
+  wait_for "$1" is_ready_or_ends "$2" "$3" 2>/dev/null && is_ready "$3"
+}
+is_ready_or_ends() {
+  is_ready "$2" || (($(docker inspect --format '{{.RestartCount}}' "$1") >= 5))
+}
+
 upgrade_kernel() {
   local new
   remove_other_kernels
@@ -540,7 +550,7 @@ upgrade_kernel() {
   installation up --detach --no-deps --no-recreate --scale "kernel=$(($(wc -l <<<"$kernels") + 1))" kernel ||
     fail "The new kernel was not started."
   new=$(installation ps --all --quiet kernel | grep --invert-match --fixed-strings "$kernels")
-  wait_for 30 is_ready "${new:0:12}:8080" 2>/dev/null || {
+  becomes_ready 30 "$new" "${new:0:12}:8080" || {
     docker logs --tail 20 "$new" >&2
     fail "The new kernel did not become ready, for the reason in its log above. It is removed."
   }
@@ -557,8 +567,10 @@ upgrade_others() {
   began=$SECONDS
   installation up --detach
   find_services || fail "The proxy does not run."
-  wait_for 60 is_ready platform:8082 2>/dev/null || fail "The new platform did not become ready."
-  ! has lti-tool || wait_for 60 is_ready lti-tool:8081 2>/dev/null || fail "The new LTI tool did not become ready."
+  becomes_ready 60 "$(installation ps --all --quiet platform)" platform:8082 ||
+    fail "The new platform did not become ready."
+  ! has lti-tool || becomes_ready 60 "$(installation ps --all --quiet lti-tool)" lti-tool:8081 ||
+    fail "The new LTI tool did not become ready."
   undo=
   echo "The platform: away for at most $((SECONDS - began)) s. Attempts went on meanwhile."
 }

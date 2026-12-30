@@ -120,42 +120,55 @@ pub async fn replace(
     .await
 }
 
-/// Records the first of `keys` in the place of one that is lost, and draws anew
-/// each access code that none of `keys` opens, which would admit no one, and
-/// returns how many. Every other secret sealed under the lost key stays
-/// unreadable until it is replaced.
+/// What only a lost key opened, by what became of it.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Unopened {
+    /// The access codes drawn anew.
+    pub codes_drawn: usize,
+    /// The photos deleted.
+    pub photos_deleted: u64,
+}
+
+/// Records the first of `keys` in the place of one that is lost, erases the
+/// photos that none of `keys` opens, so that their candidate records say that
+/// they hold none, and draws anew each access code that none of them opens,
+/// which would admit no one. Every other secret sealed under the lost key
+/// stays unreadable until it is replaced.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
-pub async fn replace_lost(pool: &PgPool, keys: &SealingKeys) -> Result<usize, sqlx::Error> {
-    let mut drawn = 0;
+pub async fn replace_lost(pool: &PgPool, keys: &SealingKeys) -> Result<Unopened, sqlx::Error> {
+    let mut unopened = Unopened::default();
     for organization in organizations::list(pool).await? {
+        let mut transaction = organization_transaction(pool, organization.id).await?;
+        unopened.photos_deleted += photos::delete_unreadable(&mut transaction, keys).await?;
+        transaction.commit().await?;
         let mut after = EntryId::from(Uuid::nil());
         loop {
             let mut transaction = organization_transaction(pool, organization.id).await?;
-            let unopened = entries::list_unopened(&mut transaction, keys, after, BATCH).await?;
-            let Some(last) = unopened.last() else {
+            let listed = entries::list_unopened(&mut transaction, keys, after, BATCH).await?;
+            let Some(last) = listed.last() else {
                 break;
             };
             after = *last;
-            let codes: Vec<_> = (unopened.iter())
+            let codes: Vec<_> = (listed.iter())
                 .map(|entry| access_codes::issue(keys, organization.id, *entry))
                 .collect();
             entries::update_access_code(&mut transaction, &codes).await?;
-            let records: Vec<_> = (unopened.iter())
+            let records: Vec<_> = (listed.iter())
                 .map(|entry| AuditRecord::new("entry.replace_access_code", entry))
                 .collect();
             let actor = Actor::Operator;
             records::write(&mut transaction, organization.id, actor, &records, &[]).await?;
             transaction.commit().await?;
-            drawn += codes.len();
+            unopened.codes_drawn += codes.len();
         }
     }
     // The last step, without which no instance serves: a command that failed
     // before it is run again.
     secret_key::record(&mut *pool.acquire().await?, keys.first()).await?;
-    Ok(drawn)
+    Ok(unopened)
 }
 
 impl Secrets {

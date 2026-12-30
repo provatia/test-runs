@@ -433,7 +433,7 @@ END
 # services/operations#LTI tool run from its image
 launch_learner() {
   local issuer quiz form player file
-  cargo build --locked --package provatia-test-learning-platform
+  wait "$compiling" || fail "the test learning platform was not compiled: $(<"$work/compiled")"
   target/debug/provatia-test-learning-platform --listen 127.0.0.1:0 --client-id provatia-tool \
     --deployment-id deployment-1 --login-url "${tool}login" --launch-url "${tool}launch" \
     --key-set-url "${tool}jwks" >"$work/learning-platform" &
@@ -1021,6 +1021,9 @@ stop_services() {
 }
 
 install_services
+# While the steps before its use wait for containers.
+cargo build --locked --package provatia-test-learning-platform >"$work/compiled" 2>&1 &
+compiling=$!
 deliver_test
 add_lti_tool
 read_notices

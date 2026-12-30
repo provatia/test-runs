@@ -287,6 +287,17 @@ mod tests {
         assert_eq!(contrast_and_text().added_to(Some(&own)), own);
     }
 
+    #[test]
+    fn a_support_offered_beside_one_the_candidate_names_keeps_its_parameters_alone() {
+        let named = |own: &str| contrast_and_text().added_to(Some(&pnp(own)));
+        let text = named("<prohibit-set><high-contrast/></prohibit-set>");
+        assert!(text.contains("<font-size>18</font-size>"), "{text}");
+        assert_eq!(text.matches("<high-contrast").count(), 1, "{text}");
+        let contrast = named("<prohibit-set><text-appearance/></prohibit-set>");
+        assert_eq!(contrast.matches("<high-contrast").count(), 2, "{contrast}");
+        assert!(!contrast.contains("font-size"), "{contrast}");
+    }
+
     /// platform/attempt-settings#Candidate's document of the greatest length
     #[test]
     fn a_document_the_supports_would_make_longer_than_the_kernel_takes_is_left_as_it_is() {

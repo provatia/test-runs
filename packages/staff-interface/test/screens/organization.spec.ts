@@ -2,7 +2,6 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { layoutFailures } from "@provatia/browser-testing/layout";
 import { enter } from "@provatia/platform-testing/candidates";
 import { asStaff } from "@provatia/platform-testing/staff-session";
-import { readFileSync } from "node:fs";
 
 import { ENGLISH as CANDIDATES } from "../../src/locales/candidates/english.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
@@ -12,6 +11,7 @@ import {
   handsOn,
   importMarkedPackage,
   LANGUAGES,
+  PHOTO,
   publishedExamination,
   administratorTest as test,
 } from "./support.ts";
@@ -19,15 +19,6 @@ import {
 // In order: they change what is set for the whole organisation, and a change
 // is refused when another came after it was read.
 test.describe.configure({ mode: "default" });
-
-/** A photo of 160 by 160 pixels, as a staff member chooses one. */
-const PHOTO = {
-  name: "mars.png",
-  mimeType: "image/png",
-  buffer: readFileSync(
-    new URL("../../../../content/planets/images/mars.png", import.meta.url),
-  ),
-};
 
 /** The field of a candidate record's screen that takes its photo. */
 function photoChooser(page: Page): Locator {

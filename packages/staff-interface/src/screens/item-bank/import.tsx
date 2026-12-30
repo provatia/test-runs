@@ -1,6 +1,7 @@
 /**
- * Importing a content package: the file, then what the import stored, what
- * will not work in tests before the rest, or each diagnostic of a package the
+ * Importing a content package: the file, then what was in it, first what the
+ * import put back to an earlier version, then what will not work in tests, and
+ * last what was here already, or each diagnostic of a package the
  * kernel refuses, with its file, its line, and its column, to be corrected
  * where the package was written.
  */
@@ -30,14 +31,17 @@ import { ActionLink, Link } from "../../navigation/routing.tsx";
 import { faultsOf } from "./description.tsx";
 
 /**
- * What an import stored, under `heading`, each content object a link to its
- * version, with what will not work in it.
+ * Content of an import, under `heading`, each object a link to its version,
+ * with the version it replaced and what will not work in it.
  */
 function Stored({
   heading,
+  warning,
   content,
 }: {
   readonly heading: string;
+  /** What is to be done about all of it. */
+  readonly warning?: string;
   readonly content: readonly ImportedContent[];
 }): ReactNode {
   const strings = useStrings();
@@ -45,6 +49,7 @@ function Stored({
   return content.length === 0 ? null : (
     <section className="staff-section">
       <h2>{heading}</h2>
+      {warning === undefined ? null : <p>{warning}</p>}
       <Rows<ImportedContent>
         label={heading}
         rows={content}
@@ -52,15 +57,25 @@ function Stored({
       >
         {(stored) => {
           const { id, title, kind, version, qti_identifier: name } = stored;
+          const { restored_version: earlier } = stored;
           const faults = faultsOf(stored);
+          const versionPath = (number: number) =>
+            `/item-bank/${id}/versions/${String(number)}`;
           return (
             <Row
-              title={
-                <Link to={`/item-bank/${id}/versions/${String(version)}`}>
-                  {title}
-                </Link>
+              title={<Link to={versionPath(version)}>{title}</Link>}
+              actions={
+                earlier === undefined ? undefined : (
+                  <ActionLink
+                    to={versionPath(version - 1)}
+                    label={words.replacedVersionOf(version - 1, title)}
+                  >
+                    {words.replacedVersion(version - 1)}
+                  </ActionLink>
+                )
               }
             >
+              {earlier === undefined ? null : <p>{words.isAgain(earlier)}</p>}
               {faults.length === 0 ? (
                 <>
                   {words.kinds[kind]}, <code>{name}</code>
@@ -100,7 +115,14 @@ export function ImportPackage(): ReactNode {
     ...(isUnread ? { invalid_content: words.unreadPackage } : {}),
   };
   const content = imported?.content ?? [];
-  const toCheck = content.filter((each) => faultsOf(each).length > 0);
+  const isBroughtBack = (each: ImportedContent) =>
+    each.restored_version !== undefined;
+  const isFaulty = (each: ImportedContent) => faultsOf(each).length > 0;
+  const broughtBack = content.filter(isBroughtBack);
+  const others = content.filter((each) => !isBroughtBack(each));
+  const toCheck = others.filter(isFaulty);
+  const sound = others.filter((each) => !isFaulty(each));
+  const stored = content.filter(({ unchanged }) => !unchanged).length;
 
   const importFile = async () => {
     setImported(undefined);
@@ -144,7 +166,9 @@ export function ImportPackage(): ReactNode {
         <Diagnostics entries={importing.refusal?.problem?.errors ?? []} />
       ) : (
         <>
-          <Notice>{words.imported(content.length)}</Notice>
+          <Notice>
+            {stored === 0 ? words.nothingNew : words.imported(stored)}
+          </Notice>
           {content.some(({ kind }) => kind === "item") ? (
             <div className="staff-actions">
               <ActionLink to="/item-bank/assembly">
@@ -152,10 +176,21 @@ export function ImportPackage(): ReactNode {
               </ActionLink>
             </div>
           ) : null}
+          <Stored
+            heading={words.broughtBack(broughtBack.length)}
+            warning={words.broughtBackWarning}
+            content={broughtBack}
+          />
           <Stored heading={words.toCheck(toCheck.length)} content={toCheck} />
           <Stored
-            heading={toCheck.length === 0 ? words.storedHeading : words.rest}
-            content={content.filter((each) => faultsOf(each).length === 0)}
+            heading={
+              sound.length === content.length ? words.storedHeading : words.rest
+            }
+            content={sound.filter(({ unchanged }) => !unchanged)}
+          />
+          <Stored
+            heading={words.unchanged}
+            content={sound.filter(({ unchanged }) => unchanged)}
           />
         </>
       )}

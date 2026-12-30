@@ -1,5 +1,4 @@
-//! Submitting an item, by the candidate or, where the first option chosen is
-//! final, by the save that chooses it.
+//! Submitting an item.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -8,24 +7,23 @@ use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use provatia_api::{QtiValue, member};
-use provatia_qti::{Identifier, SubmissionMode};
-use provatia_qti_runtime::{ItemContent, ItemKey};
+use provatia_qti::Identifier;
+use provatia_qti_runtime::ItemKey;
 use serde::Serialize;
 use serde_json::{Value, json};
-use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::authentication::Candidate;
 use super::changes::{ItemPath, applies};
-use super::view::{ItemSessionState, submission_mode};
+use super::view::ItemSessionState;
 use crate::api::body::{self, Members};
-use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code};
+use crate::api::problem::{ApiError, CandidateSessionTokenProblems};
 use crate::asset_urls::AssetUrls;
 use crate::attempts::presentation::{
     AssetGrant, CardDocument, Catalogs, presented_item, visible_test_feedback,
 };
 use crate::attempts::rejections::{Input, input_rejected};
-use crate::attempts::session::{AttemptSession, Following, Restore};
+use crate::attempts::session::{AttemptSession, Restore};
 use crate::attempts::status::AttemptStatus;
 use crate::attempts::trail::{Action, TrailKind};
 use crate::content::cache::ContentCache;
@@ -117,7 +115,7 @@ pub(crate) struct SubmittedItem {
     responses(
         (status = 200, description = "The item after its submission", body = SubmittedItem),
         (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`"),
-        (status = 409, description = "The revision is not current, the item is not presented or is closed, as when its attempts are exhausted, its answer is final, the test part submits its items together, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `answer_final`, `simultaneous_submission`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
+        (status = 409, description = "The revision is not current, the item is not presented or is closed, as when its attempts are exhausted, the test part submits its items together, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `simultaneous_submission`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
         (status = 422, description = "The body is invalid, or the responses do not end the attempt: a response breaks a constraint of its interaction where responses are validated, an item that may not be skipped has none, or `interaction` names no end-attempt interaction: `invalid_request`, `invalid_response`"),
         CandidateSessionTokenProblems,
     ),
@@ -188,49 +186,6 @@ pub(crate) async fn submit(
     Ok(Json(submitted))
 }
 
-/// Whether the delivery of `attempt` makes the first option chosen the
-/// final answer of the item whose content is `content`: an item whose only
-/// interaction, but for media interactions, is a choice interaction of one
-/// choice (`specs/kernel/candidate-session` "Answer final once chosen").
-pub(super) fn answer_final_once_chosen<P: Following>(
-    attempt: &AttemptSession<P>,
-    content: &ItemContent,
-) -> bool {
-    attempt.record.answers_final_when_chosen && content.single_choice().is_some()
-}
-
-/// Makes the answer just given to the item of `item` final, and returns
-/// whether that submitted the item: its attempt ends where its test part
-/// submits individually and it holds no media interaction, whose recording
-/// still plays until the item is submitted (interpretation INT-101);
-/// otherwise the answer, once given, is refused any change.
-pub(super) fn make_final(
-    attempt: &mut AttemptSession,
-    item: &ItemKey,
-    at: OffsetDateTime,
-) -> Result<bool, ApiError> {
-    let (content, session) = attempt.item(item)?;
-    if !session.answered(content)
-        || content.holds_media()
-        || submission_mode(attempt)? != SubmissionMode::Individual
-    {
-        return Ok(false);
-    }
-    attempt
-        .session
-        .submit(&attempt.record.content, timestamp(at), item)
-        .map_err(|rejection| input_rejected(Input::Submission(item), &rejection))?;
-    Ok(true)
-}
-
-/// The refusal of a change to the item of `key`, whose answer is final.
-pub(super) fn answer_final(key: &ItemKey) -> ApiError {
-    ApiError::new(
-        Code::AnswerFinal,
-        format!("the answer to {key} is final, and changes no more"),
-    )
-}
-
 /// Makes the submission `request` of the `item` at `index` of `attempt` in
 /// `transaction`.
 async fn make(
@@ -240,10 +195,6 @@ async fn make(
     request: &SubmitItem,
 ) -> Result<(), ApiError> {
     let now = attempt.record.now;
-    let (content, session) = attempt.item(item)?;
-    if answer_final_once_chosen(attempt, content) && session.answered(content) {
-        return Err(answer_final(item));
-    }
     match &request.interaction {
         Some(interaction) => {
             attempt

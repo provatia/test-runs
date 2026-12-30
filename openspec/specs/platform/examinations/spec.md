@@ -92,9 +92,9 @@ Publishing an examination SHALL create a delivery of its test version in the ker
 - **WHEN** an administrator publishes an examination whose end waits for every answer and whose `time_warning_minutes` is 1
 - **THEN** the kernel returns the examination's delivery with `end_waits_for_answers` true and `time_warning_minutes` 1
 
-#### Scenario: Rules of an examination given to the delivery
-- **WHEN** an administrator publishes an examination whose answers are final when chosen, and whose parts `math` and `english` are scheduled from 08:30 to 09:25 and from 09:25 to 09:55 WIB
-- **THEN** the kernel returns the examination's delivery with `answers_final_when_chosen` true and that `part_schedule`
+#### Scenario: Schedule given to the delivery
+- **WHEN** an administrator publishes an examination whose parts `math` and `english` are scheduled from 08:30 to 09:25 and from 09:25 to 09:55 WIB
+- **THEN** the kernel returns the examination's delivery with that `part_schedule`
 
 ### Requirement: Outcomes that a mark can score
 The assessment platform SHALL refuse to publish an examination whose test holds an item with an externally scored outcome that is no single `float` or `integer`, with 422 naming the item and the outcome, since no mark (`specs/platform/marking` "Recording a mark") could score it and no result with the item would be final.
@@ -394,11 +394,15 @@ With each examination it lists, and with one read alone, the assessment platform
 - **THEN** the first answer says that no access code of it was used, and the second that one was
 
 ### Requirement: What an examination awaits
-With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of the staff: the number of its entries that wait for admission, of those that the reader's assignments cover (`specs/platform/assignments`), the number of its responses that await a mark to a request that also has `marks:write`, and the number of its completed entries whose results are not released to one that also has `results:read`.
+With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of the staff: the number of its entries that wait for admission, of those that the reader's assignments cover (`specs/platform/assignments`); to a request with `marks:write`, that of its responses that await a mark, or, without `marks:read`, of those its marker may mark; and to one with `results:read`, that of its completed entries whose results are not released.
 
 #### Scenario: What an invigilator is told
 - **WHEN** a staff member holding only the invigilator role lists the examinations that await something in an organisation in which an entry of the first waits, a response of the second awaits a mark, and the results of the closed third are not released
 - **THEN** the first alone is returned, without a number of responses to mark or of results to release
+
+#### Scenario: What an invigilator who marks is told
+- **WHEN** two marks settle a response, and one that differs from its first awaits adjudication, and a staff member holding the invigilator and the marker role, who gave the second mark of each, lists the examinations that await something, as does another holding both, who marked neither
+- **THEN** the first is not returned the examination, which awaits nothing of them whether or not the two marks agree, and the other is, with 1 response to mark
 
 ### Requirement: Listing examinations by what they await
 The assessment platform SHALL list, on request, only the examinations that await something whose number the request may read, or only the others, where a release is awaited of a closed examination whose candidates read something of their results.

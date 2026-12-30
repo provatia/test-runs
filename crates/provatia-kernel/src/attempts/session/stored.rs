@@ -99,8 +99,8 @@ impl Restore<'_> {
 macro_rules! select_record {
     () => {
         "SELECT attempt.delivery_id, delivery.test_id, delivery.test_version, delivery.ends_at,
-                delivery.end_waits_for_answers, delivery.answers_final_when_chosen,
-                delivery.time_warning_minutes, delivery.break_seconds,
+                delivery.end_waits_for_answers, delivery.time_warning_minutes,
+                delivery.break_seconds,
                 coalesce(attempt.review_policy, delivery.review_policy) AS review_policy,
                 attempt.candidate, attempt.preview, attempt.pnp_document, attempt.state,
                 attempt.version, attempt.position, attempt.position_change, attempt.test_session,
@@ -741,7 +741,6 @@ pub(super) struct StoredRecord {
     pub(super) test_version: i32,
     pub(super) ends_at: Option<OffsetDateTime>,
     pub(super) end_waits_for_answers: bool,
-    pub(super) answers_final_when_chosen: bool,
     pub(super) time_warning_minutes: i32,
     #[sqlx(flatten)]
     pub(super) breaks: Breaks,

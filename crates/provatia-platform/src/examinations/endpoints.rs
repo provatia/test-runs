@@ -120,9 +120,6 @@ pub(crate) struct ExaminationView {
     /// Whether a candidate's end waits until every question they can still
     /// answer is answered.
     end_waits_for_answers: bool,
-    /// Whether the first option a candidate chooses in a question of one
-    /// choice is their final answer, which they confirm before it is given.
-    answers_final_when_chosen: bool,
     /// The minutes that the breaks of one attempt may take together, for the
     /// candidates whose PNP document grants them, if they are limited.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -262,7 +259,6 @@ impl ExaminationView {
             admitted_by: settings.admission,
             device_check: settings.device_check,
             end_waits_for_answers: settings.end_waits_for_answers,
-            answers_final_when_chosen: settings.answers_final_when_chosen,
             break_minutes: settings.break_minutes,
             start_code_minutes: settings.start_code_minutes,
             part_schedule: settings.part_schedule,
@@ -357,10 +353,6 @@ struct CreateExamination {
     /// answer is answered; `false` when omitted.
     #[schema(required = false)]
     end_waits_for_answers: bool,
-    /// Whether the first option a candidate chooses in a question of one
-    /// choice is their final answer; `false` when omitted.
-    #[schema(required = false)]
-    answers_final_when_chosen: bool,
     /// The minutes, from 0 to 1,440, that the breaks of one attempt may take
     /// together, for the candidates whose PNP document grants them; no
     /// limit when omitted.
@@ -476,7 +468,6 @@ impl Requested {
         let admission = members.optional("admitted_by", member::enumerated);
         let device_check = members.optional("device_check", member::enumerated);
         let end_waits_for_answers = flag(&mut members, "end_waits_for_answers");
-        let answers_final_when_chosen = flag(&mut members, "answers_final_when_chosen");
         let break_minutes = members.optional("break_minutes", break_minutes);
         let start_code_minutes = members.optional("start_code_minutes", start_code_minutes);
         let part_schedule = part_schedule::read(&mut members);
@@ -511,7 +502,6 @@ impl Requested {
             set(&mut settings.admission, admission);
             set(&mut settings.device_check, device_check);
             settings.end_waits_for_answers = end_waits_for_answers;
-            settings.answers_final_when_chosen = answers_final_when_chosen;
             settings.break_minutes = break_minutes;
             settings.start_code_minutes = start_code_minutes;
             set(&mut settings.part_schedule, part_schedule);
@@ -824,13 +814,14 @@ pub(crate) async fn list(
     let (mut transaction, held) =
         authorized(state.pool(), organization, actor, Scope::ExaminationsRead).await?;
     let bound = assignments::bound_staff_member(&mut transaction, actor).await?;
+    let reader = (authenticated.staff_actor(), held.as_slice());
     let rows = super::list(
         &mut transaction,
         &ExaminationQuery {
             state: asked.state,
             awaiting: asked
                 .awaiting
-                .map(|something| Awaiting::of(&held, bound, something)),
+                .map(|something| Awaiting::of(reader, bound, something)),
             test: asked.test,
             page: Some(page),
             order: asked.order,
@@ -840,7 +831,7 @@ pub(crate) async fn list(
     .await?;
     let page = page.page(rows, |examination| examination.id.uuid().as_u128());
     let listed: Vec<_> = page.data.iter().map(|examination| examination.id).collect();
-    let awaited = awaited::count(&mut transaction, &held, bound, &listed).await?;
+    let awaited = awaited::count(&mut transaction, reader, bound, &listed).await?;
     let versions: Vec<_> = (page.data.iter())
         .map(|examination| examination.settings.tested())
         .collect();
@@ -1293,7 +1284,8 @@ pub(crate) async fn get(
     let entries = counted.values().map(|counted| counted.entries).sum();
     (found.settings).retain_rooms(|room| covered.covers(Some(room)));
     let bound = covered.bound(actor);
-    let awaited = awaited::count(&mut transaction, &held, bound, &[examination]).await?;
+    let reader = (authenticated.staff_actor(), held.as_slice());
+    let awaited = awaited::count(&mut transaction, reader, bound, &[examination]).await?;
     let cohort_scoring = if held.contains(&Scope::ResultsRead) {
         cohort_endpoints::view(&mut transaction, &found).await?
     } else {

@@ -167,7 +167,7 @@ Two transactions that change the same rows wait for each other, and the database
 | 2 | The entry | A move, a withdrawal, the [follower](#following-the-kernel) for each result its events name, an erasure |
 | 3 | The candidate record | A change of a name, a list of candidates, a move, an erasure |
 | 4 | The attempt of the entry | Its completion, a candidate's choice |
-| 5 | The response to mark | A mark, a correction, the [follower](#following-the-kernel) for each mark a rescoring let go |
+| 5 | The response to mark | A mark, a change of one, a correction, the [follower](#following-the-kernel) for each mark a rescoring let go |
 | 6 | The report keys | A revocation, and the queue as it issues reports |
 | 7 | The score reports | The same |
 | 8 | The queued checks of reports | Each change of a result or a name |
@@ -196,7 +196,7 @@ Roles belong to the PostgreSQL cluster, so the platform's databases on one clust
 | Request | Statements | Requests to the kernel |
 |---|---|---|
 | Any, before its own | 5, which authenticate it and read its scopes | None |
-| A page of a list, members added to a group, candidate records or staff members imported, what there is to mark | Constant | None |
+| A page of a list, members added to a group, the markers of an examination chosen, candidate records or staff members imported, what there is to mark | Constant | None |
 | Candidate records entered | Constant. One counts the entries of a draft against the [most it may have](platform-api/examinations.md#entries), in 8 ms at 100,000 entries, and in 40 while the table's last vacuum is before them | None, or 1 for the test version's description, as below, where they take along what the entries of an examination of another test state |
 | A publication | Constant | 1 for the delivery, 1 for the test version's description, 1 for the versions of its items, and, the first time an instance reads them, 1 for the description of each |
 | A change of an entry's settings, or of an examination's context or test | Constant | 1 for the test version's description, the first time an instance reads it, which it keeps, and 1 where the kernel did not answer the entry's start |

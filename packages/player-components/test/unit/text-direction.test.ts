@@ -165,20 +165,6 @@ const STATES: readonly {
     registry: OFFLINE,
     texts: [strings.item.unloaded],
   },
-  {
-    state: "a final answer to confirm",
-    body: `<qti-choice-interaction response-identifier="RESPONSE">${options("qti-simple-choice")}</qti-choice-interaction>`,
-    response: ["single", "identifier"],
-    reach: async (item) => {
-      item.finalOnceChosen = true;
-      await whenShown(item, '[part="final-answer"]');
-      await press(item, ["Mars"]);
-    },
-    texts: [
-      "The first answer you confirm is final: choose an option, then confirm it.",
-      "Confirm “المريخ” as your final answer",
-    ],
-  },
 ];
 
 /**

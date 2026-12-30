@@ -47,7 +47,6 @@ const OF_SCOPES: [(Scope, &[Named]); 19] = [
     (
         Scope::CandidatesRead,
         &[
-            ("GET", "/v1/candidate-records"),
             ("GET", "/v1/candidate-records/{record}"),
             ("GET", "/v1/groups"),
             ("GET", "/v1/groups/{group}"),
@@ -230,6 +229,7 @@ const OF_SCOPES: [(Scope, &[Named]); 19] = [
             ("GET", "/v1/responses/{response}/files/{file}"),
             ("DELETE", "/v1/responses/{response}/reservation"),
             ("POST", "/v1/responses/{response}/marks"),
+            ("PUT", "/v1/responses/{response}/own-mark"),
         ],
     ),
     (
@@ -296,6 +296,11 @@ const STATING_EXAMINATIONS: [Named; 2] = [
     ("PATCH", "/v1/examinations/{examination}"),
 ];
 
+/// The candidate records, which need `candidates:read`, and besides
+/// `examinations:read` to be limited to those that lack a photo for an
+/// examination.
+const LIST_CANDIDATE_RECORDS: Named = ("GET", "/v1/candidate-records");
+
 /// The entries of an examination, which need `examinations:read`, and besides
 /// `candidates:read` to be limited to a reference.
 const LIST_ENTRIES: Named = ("GET", "/v1/examinations/{examination}/entries");
@@ -324,10 +329,13 @@ const START_PREVIEW: Named = ("POST", "/v1/previews");
 const TESTS: [Named; 2] = [("GET", "/v1/tests"), ("GET", "/v1/tests/{test}")];
 
 /// The administrator's operations ("Administration of staff and platform
-/// credentials", and `specs/platform/candidates` "Photos held by choice").
-const ADMINISTRATION: [Named; 15] = [
+/// credentials", `specs/platform/candidates` "Photos held by choice", and
+/// `specs/platform/marking` "Markers of an examination").
+const ADMINISTRATION: [Named; 17] = [
     ("GET", "/v1/organization"),
     ("PATCH", "/v1/organization"),
+    ("GET", "/v1/examinations/{examination}/markers"),
+    ("PUT", "/v1/examinations/{examination}/markers"),
     ("GET", "/v1/staff-members"),
     ("POST", "/v1/staff-members"),
     ("POST", "/v1/staff-members/import"),
@@ -496,11 +504,13 @@ fn table() -> BTreeMap<Named, Needs> {
         Scope::ResultsRead,
         Scope::ContentRead,
         Scope::MarksRead,
+        Scope::AdmissionWrite,
     ]);
     let stating = Needs::ByRequest(
         &[Scope::ExaminationsWrite],
         &[Scope::ResultsRelease, Scope::ContentRead],
     );
+    let listing_records = Needs::ByRequest(&[Scope::CandidatesRead], &[Scope::ExaminationsRead]);
     let listing_entries = Needs::ByRequest(&[Scope::ExaminationsRead], &[Scope::CandidatesRead]);
     let listing_codes = Needs::ByRequest(&[Scope::EntriesWrite], &[Scope::CandidatesRead]);
     let importing = Needs::ByRequest(
@@ -512,6 +522,7 @@ fn table() -> BTreeMap<Named, Needs> {
     let signing = Needs::StaffMember(Scope::InvigilationWrite);
     let others = [
         (DELETE_EXAMINATION, deletion),
+        (LIST_CANDIDATE_RECORDS, listing_records),
         (LIST_ENTRIES, listing_entries),
         (LIST_ACCESS_CODES, listing_codes),
         (IMPORT_ENTRIES, importing),

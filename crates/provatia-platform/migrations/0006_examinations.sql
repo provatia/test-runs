@@ -27,8 +27,6 @@
 -- end_waits_for_answers says whether a candidate's end
 -- waits until every question is answered, and time_warning_minutes how
 -- many minutes before the end of a time limit a candidate is warned, and
--- answers_final_when_chosen whether the first option a candidate chooses
--- in a question of one choice is their final answer, and
 -- break_minutes how long the breaks of one attempt may take together, NULL
 -- for no limit, which its delivery is created with; part_schedule holds
 -- when each test part of its test opens and closes, as the API writes it,
@@ -81,7 +79,6 @@ CREATE TABLE examinations (
     device_check    text        NOT NULL DEFAULT 'none'
                                 CHECK (device_check IN ('none', 'sound', 'sound_and_microphone')),
     end_waits_for_answers boolean NOT NULL DEFAULT false,
-    answers_final_when_chosen boolean NOT NULL DEFAULT false,
     break_minutes   integer     CHECK (break_minutes BETWEEN 0 AND 1440),
     start_code_minutes integer CHECK (start_code_minutes BETWEEN 5 AND 120),
     part_schedule   jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(part_schedule) = 'array'),
@@ -183,7 +180,7 @@ GRANT SELECT, INSERT, DELETE,
               time_warning_minutes, offered_supports, results_released, solutions_shown,
               candidates_may_cancel, state, delivery_id, end_changes, rescorings_ended,
               scored_test_version, suspended, has_rooms, context_values, cohort_scores, rank,
-              score_board, score_reports, marker_comments_shown, answers_final_when_chosen,
+              score_board, score_reports, marker_comments_shown,
               break_minutes, part_schedule, rooms, device_check, safe_exam_browser,
               browser_exam_keys, safe_exam_browser_configuration, safe_exam_browser_config_key,
               downloaded_config_key, keys_config_key, start_code_minutes, closed_at)
@@ -283,6 +280,9 @@ CREATE INDEX entries_room ON entries (organization_id, examination_id, room, can
 -- The entries of an examination that await an admission or a release.
 CREATE INDEX entries_awaiting ON entries (organization_id, examination_id)
     WHERE state = 'waiting' OR state = 'completed' AND released_at IS NULL;
+-- The first release of an examination, which fixes some of its settings.
+CREATE INDEX entries_released ON entries (organization_id, examination_id, released_at)
+    WHERE released_at IS NOT NULL;
 
 -- The queue looks for the entries whose scores from elsewhere the kernel is
 -- to be sent.
@@ -404,6 +404,8 @@ GRANT SELECT (organization_id, entry_id, access_code_digest) ON entries
 -- assigned to rooms.
 CREATE INDEX entries_waiting ON entries (organization_id, examination_id, room)
     WHERE state = 'waiting';
+-- Marking leaves out the responses of an entry that is withdrawn.
+CREATE INDEX entries_withdrawn ON entries (organization_id, entry_id) WHERE state = 'withdrawn';
 
 -- The move of an entry to another examination, with its reason, as a
 -- candidate taken ill is moved to a make-up examination: the entry withdrawn,
@@ -511,6 +513,9 @@ CREATE TABLE entry_attempts (
 );
 
 CREATE INDEX entry_attempts_entry ON entry_attempts (organization_id, entry_id);
+-- Marking leaves out the responses of a result that its candidate cancelled.
+CREATE INDEX entry_attempts_cancelled ON entry_attempts (organization_id, attempt_id)
+    WHERE chosen = 'cancelled';
 
 CALL provatia_isolate('entry_attempts');
 

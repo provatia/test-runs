@@ -17,7 +17,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::header::CONTENT_TYPE;
 use axum::response::IntoResponse;
 use provatia_api::{InvalidField, RequestError, from_path, parameter};
-use provatia_kernel_client::{AttemptId, Client, ContentDescription};
+use provatia_kernel_client::{Client, ContentDescription};
 use quick_cache::Weighter;
 use quick_cache::sync::Cache;
 use serde::{Deserialize, Serialize};
@@ -30,13 +30,14 @@ use utoipa::ToSchema;
 use crate::api::kernel;
 use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::database::{directory_transaction, organization_transaction};
+use crate::examinations::entries::{is_final, reopened_items};
 use crate::examinations::offered_test::described_scoring;
 use crate::examinations::{self, Examination, ExaminationState};
 use crate::id::{ExaminationId, OrganizationId};
 use crate::invigilation::interventions::terminated;
-use crate::results;
 use crate::results::candidate::{MAX_OUTCOMES_READ, outcomes_for_candidates};
 use crate::results::ranks::DecidingAttempt;
+use crate::results::{self, NamedAttempt};
 use crate::state::ApiState;
 
 /// The rows of a page of a board.
@@ -119,7 +120,7 @@ struct Board {
     description: Arc<ContentDescription>,
     /// The number of the entry of each row and its attempt, in the order
     /// shown.
-    rows: Vec<(i32, AttemptId)>,
+    rows: Vec<(i32, NamedAttempt)>,
     /// How many of them await a mark.
     awaiting_marking: i64,
 }
@@ -202,12 +203,15 @@ pub(crate) struct BoardQuery {
 async fn list_rows(
     transaction: &mut PgConnection,
     examination: &Examination,
-) -> Result<Vec<(i32, String, bool)>, sqlx::Error> {
+) -> Result<Vec<(i32, NamedAttempt, bool)>, sqlx::Error> {
     let deciding = DecidingAttempt::of(examination.settings.solutions_shown);
-    sqlx::query_as(concat!(
-        "SELECT number, attempt_id, awaits_mark
-         FROM (SELECT DISTINCT ON (entry.entry_id) entry.number, attempt.attempt_id,
-                      attempt.finalized_at IS NULL AS awaits_mark, ended.terminated
+    let rows: Vec<(i32, String, Vec<String>, bool)> = sqlx::query_as(concat!(
+        "SELECT number, attempt_id, reopened_items, awaits_mark
+         FROM (SELECT DISTINCT ON (entry.entry_id) entry.number, attempt.attempt_id, ",
+        reopened_items!("attempt"),
+        " AS reopened_items, NOT ",
+        is_final!("attempt"),
+        " AS awaits_mark, ended.terminated
                FROM entries AS entry
                JOIN entry_attempts AS attempt USING (organization_id, entry_id)
                CROSS JOIN LATERAL (SELECT ",
@@ -226,7 +230,17 @@ async fn list_rows(
     .bind(examination.choosing())
     .bind(deciding == DecidingAttempt::First)
     .fetch_all(transaction)
-    .await
+    .await?;
+    let read = rows
+        .into_iter()
+        .map(|(number, attempt, reopened, awaits_mark)| {
+            let attempt = NamedAttempt {
+                id: attempt.into(),
+                is_reopened: !reopened.is_empty(),
+            };
+            (number, attempt, awaits_mark)
+        });
+    Ok(read.collect())
 }
 
 /// The organisation of `examination`, when its board is on.
@@ -279,7 +293,7 @@ async fn read_board(state: &ApiState, examination: ExaminationId) -> Result<Boar
         ),
         rows: rows
             .into_iter()
-            .map(|(number, attempt, _)| (number, AttemptId::from(attempt)))
+            .map(|(number, attempt, _)| (number, attempt))
             .collect(),
     })
 }
@@ -299,7 +313,7 @@ impl Board {
     /// holds now of its rows: none, past the last.
     async fn read_page(&self, state: &ApiState, page: usize) -> Result<Bytes, ApiError> {
         let rows = self.rows.chunks(ROWS_A_PAGE).nth(page - 1).unwrap_or(&[]);
-        let shown: Vec<AttemptId> = rows.iter().map(|(_, attempt)| attempt.clone()).collect();
+        let shown: Vec<NamedAttempt> = rows.iter().map(|(_, attempt)| attempt.clone()).collect();
         let reader = (state, &self.client);
         let (mut held, versions) =
             results::read_described(reader, self.organization, &self.examination, &shown).await?;
@@ -327,7 +341,7 @@ impl Board {
             rows: rows
                 .iter()
                 .filter_map(|(number, attempt)| {
-                    let result = held.remove(attempt)?;
+                    let result = held.remove(&attempt.id)?;
                     let value = |identifier| Some(result.settled(identifier)?.0.clone());
                     Some(BoardRow {
                         number: *number,

@@ -37,7 +37,7 @@ macro_rules! delivery_columns {
     () => {
         "delivery_id AS id, title, test_id AS test, test_version,
          CASE WHEN ends_at <= now() THEN 'closed' ELSE state END AS state, review_policy, ends_at,
-         end_waits_for_answers, answers_final_when_chosen, time_warning_minutes,
+         end_waits_for_answers, time_warning_minutes,
          break_seconds, part_schedule, latest_rescoring,
          coalesce((SELECT jsonb_agg(jsonb_build_array(latest.content_id, latest.version)
                                     ORDER BY latest.content_id)
@@ -156,9 +156,6 @@ pub(crate) struct Delivery {
     /// every question of the part that asks for an answer and is open is
     /// answered.
     end_waits_for_answers: bool,
-    /// Whether the first option a candidate chooses in a question of one
-    /// choice is their final answer.
-    answers_final_when_chosen: bool,
     /// The minutes before the end of a time limit at which its candidates
     /// are warned.
     #[schema(minimum = 1, maximum = 60)]
