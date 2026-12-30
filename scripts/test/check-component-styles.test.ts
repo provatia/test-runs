@@ -89,6 +89,7 @@ test("the frame of a portable custom interaction alone is as high as the viewpor
 /** player/design-system#Component styles */
 test.each([
   ["src/staff.css", "var(--staff-bar)"],
+  ["src/staff.css", "var(--staff-foot, 0%)"],
   ["src/staff.css", "var(--staff-refusal)"],
   ["src/staff.css", "var(--staff-sum, 0%)"],
   ["src/screens/examinations/examinations.css", "100vh"],
