@@ -13,10 +13,11 @@ use axum::response::{IntoResponse, Redirect};
 use axum::routing::get;
 use axum::{Json, Router};
 use provatia_kernel_client::{AttemptId, EventPosition, HttpClient};
+use provatia_kernel_testing::answer;
 use provatia_lti_tool::id::RegistrationId;
 use provatia_lti_tool::score_publication;
 use provatia_lti_tool::score_publication::Unrecorded;
-use provatia_lti_tool::score_publication::queue;
+use provatia_lti_tool::score_publication::queue::{self, Gone};
 use provatia_lti_tool::score_publication::results::ResultRevision;
 use provatia_lti_tool::state::ToolState;
 use provatia_lti_tool_testing::{DEPLOYMENT_ID, Installation, served_delivery};
@@ -29,8 +30,8 @@ use tokio::task::JoinHandle;
 
 use crate::registrations::printed;
 use crate::support::{
-    KERNEL, REFUSED_CREDENTIAL, ResultStatus, UNUSED_CREDENTIAL, advance, command, kernel,
-    kernel_answering, kernel_with_status, problem, record_attempt, served_description,
+    DELIVERY, KERNEL, REFUSED_CREDENTIAL, ResultStatus, UNUSED_CREDENTIAL, advance, command,
+    kernel, kernel_answering, kernel_with_status, problem, record_attempt, served_description,
     served_result, stop, until, update_registration,
 };
 
@@ -64,7 +65,7 @@ async fn pending(kernel: &str, line_item: Option<&str>) -> (Installation, Regist
         None,
         &position,
         &[score],
-        &[],
+        &Gone::default(),
         &Unrecorded::default(),
     )
     .await
@@ -117,8 +118,8 @@ async fn launched(kernel: &str, line_item: Option<&str>) -> (Installation, Regis
     (tool, registration)
 }
 
-/// The failures of each pending score: its own, and those of its learning
-/// platform that held every score.
+/// The failures of each pending score: its own, and those that held it with
+/// the others of its deployment or its learning platform.
 const FAILURES: &str = "SELECT failures + coalesce(
         (SELECT failures FROM publication_holds
          WHERE publication_holds.registration_id = pending_scores.registration_id), 0)
@@ -245,6 +246,10 @@ async fn a_read_with_no_event_stores_the_position_it_returns_and_reads_after_it(
     assert_eq!(position(&tool, registration).await.as_deref(), Some("4"));
 }
 
+/// The kernel's result is of an attempt completed at 09:40, twenty minutes
+/// before the change published.
+///
+/// lti/score-publication#Score of a result revised later
 #[tokio::test]
 async fn a_published_score_is_recorded_and_no_longer_pending() {
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
@@ -260,6 +265,11 @@ async fn a_published_score_is_recorded_and_no_longer_pending() {
             .map(|score| (&score["scoreGiven"], &score["scoreMaximum"]))
             .collect::<Vec<_>>(),
         [(&json!(2.0), &json!(3.0))]
+    );
+    assert_eq!(scores[0]["timestamp"], "2026-12-07T10:00:00.000Z");
+    assert_eq!(
+        scores[0]["submission"],
+        json!({ "submittedAt": "2026-12-07T09:40:00.000Z" })
     );
 }
 
@@ -305,7 +315,7 @@ async fn a_corrected_maximum_is_the_one_sent() {
         None,
         &EventPosition::from("1".to_owned()),
         &scores,
-        &[],
+        &Gone::default(),
         &Unrecorded::default(),
     )
     .await
@@ -581,8 +591,8 @@ async fn wait_for(tool: &Installation, address: SocketAddr) {
     // A launch needs a kernel and the player's bundle, which this suite runs without.
     for statement in [
         "WITH launched AS (
-             INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-             SELECT 'att_' || number, registration_id, 'learner-' || number, now()
+             INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+             SELECT 'att_' || number, registration_id, 'dlv_1', 'learner-' || number, now()
              FROM registrations, generate_series(2, 21) AS number
              RETURNING attempt_id, registration_id
          )
@@ -782,6 +792,30 @@ async fn an_answer_of_the_learning_platform_ends_the_hold_on_its_scores() {
     assert_eq!(holds, 0);
 }
 
+/// The learning platform grants a token for its own deployment alone.
+///
+/// lti/score-publication#Access token refused to one deployment
+#[tokio::test]
+async fn a_deployment_whose_access_token_is_refused_holds_back_no_score_of_another() {
+    let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
+    let (tool, registration) = pending(kernel.url().as_str(), None).await;
+    wait_for(&tool, free_address()).await;
+    sqlx::query(
+        "UPDATE pending_scores SET
+             deployment_id = CASE attempt_id WHEN $1 THEN deployment_id ELSE 'deployment-2' END,
+             retry_at = CASE attempt_id WHEN $1 THEN 'epoch' ELSE retry_at END",
+    )
+    .bind(ATTEMPT)
+    .execute(&tool.database.pool)
+    .await
+    .expect("the scores of the other deployment come first");
+    let follower = follow(&tool, registration).await;
+    until(async || !tool.platform.scores("link-1").is_empty()).await;
+    until(async || failures(&tool).await == [1; 20]).await;
+    stop(follower).await;
+    assert_eq!(kernel.count("result"), 2, "one score of each is tried");
+}
+
 /// lti/score-publication#Access token refused
 #[tokio::test]
 async fn a_score_whose_access_token_is_refused_stays_pending() {
@@ -802,7 +836,7 @@ async fn a_score_whose_access_token_is_refused_stays_pending() {
     assert!(held, "the score is retried on the schedule");
     assert_eq!(
         message,
-        "the scores of a learning platform cannot be published now; they are retried"
+        "the scores of a deployment cannot be published now; they are retried"
     );
 }
 
@@ -921,15 +955,26 @@ async fn a_negative_score_is_published_as_0() {
     );
 }
 
+/// lti/score-publication#Maximum taken away by a correction
 #[tokio::test]
-async fn no_score_is_published_for_a_test_whose_maximum_is_0() {
-    let kernel = kernel(StatusCode::OK, 0.0, 0.0).await;
-    let (tool, registration) = pending(kernel.url().as_str(), None).await;
-    assert_eq!(
-        after_publication(&tool, registration, 0).await,
-        Vec::<i32>::new()
-    );
-    assert_eq!(tool.platform.scores("link-1"), Vec::<Value>::new());
+async fn a_test_whose_maximum_is_0_only_clears_a_score_sent_before() {
+    for was_sent in [false, true] {
+        let kernel = kernel(StatusCode::OK, 0.0, 0.0).await;
+        let (tool, registration) = pending(kernel.url().as_str(), None).await;
+        sqlx::query("UPDATE attempt_line_items SET sent_at = $1 WHERE $2")
+            .bind(event_time(-60))
+            .bind(was_sent)
+            .execute(&tool.database.pool)
+            .await
+            .expect("an earlier score");
+        assert_eq!(
+            after_publication(&tool, registration, 0).await,
+            Vec::<i32>::new()
+        );
+        let scores = tool.platform.scores("link-1");
+        assert_eq!(scores.len(), usize::from(was_sent));
+        assert!(scores.iter().all(|score| score.get("scoreGiven").is_none()));
+    }
 }
 
 /// The attempt was launched through a second link as well, before its result
@@ -972,7 +1017,7 @@ async fn a_result_goes_to_each_line_item_of_its_attempt_that_the_learning_platfo
             None,
             &position,
             &[revised],
-            &[],
+            &Gone::default(),
             &unrecorded,
         )
         .await
@@ -1064,8 +1109,8 @@ async fn a_score_carries_a_later_timestamp_than_that_of_the_learners_other_attem
     let (tool, registration) = pending(kernel.url().as_str(), None).await;
     // A launch needs a kernel and the player's bundle, which this suite runs without.
     for statement in [
-        "INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-         SELECT 'att_other', registration_id, subject, now() FROM attempts",
+        "INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+         SELECT 'att_other', registration_id, delivery_id, subject, now() FROM attempts",
         "INSERT INTO attempt_line_items
              (attempt_id, line_item, registration_id, deployment_id, sent_at)
          SELECT 'att_other', line_item, registration_id, deployment_id, scored_at
@@ -1084,44 +1129,55 @@ async fn a_score_carries_a_later_timestamp_than_that_of_the_learners_other_attem
 }
 
 /// lti/personal-data#Candidate erased
+/// lti/personal-data#Delivery deleted
 #[tokio::test]
-async fn an_erasure_read_from_the_log_deletes_its_attempt_with_its_score_and_timestamp_alone() {
+async fn an_erasure_or_a_deletion_read_from_the_log_deletes_its_attempt_with_all_of_it_alone() {
     const KEPT: &str = "att_01m92qk88xekcvsskd1yrmwf2e";
     let erased = event("1", "candidate.erased", &erasure_of(&[ATTEMPT]));
-    let kernel = kernel_with_status(StatusCode::NOT_FOUND, "final", 2.0, 3.0, vec![erased]).await;
-    let (tool, registration) = launched(kernel.url().as_str(), None).await;
-    let pool = &tool.database.pool;
-    let line_item = tool.platform.declare_line_item("link-2");
-    record_attempt(pool, KEPT, "learner-2", Some(line_item.as_str())).await;
-    // What an earlier read and a failed publication leave of each attempt:
-    // the score waiting for its retry, and the timestamp it was sent with.
-    // Both need a launch, which needs a kernel and the player's bundle that
-    // this suite runs without.
-    sqlx::query(
-        "INSERT INTO pending_scores
-             (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at, retry_at)
-         SELECT given.registration_id, deployment_id, line_item, subject, attempt_id, now(), 'infinity'
-         FROM attempt_line_items AS given JOIN attempts USING (attempt_id)",
-    )
-    .execute(pool)
-    .await
-    .expect("the waiting score");
-    sqlx::query("UPDATE attempt_line_items SET sent_at = now()")
+    let mut deleted = event("1", "delivery.deleted", &json!({}));
+    deleted["resource"] = json!({ "type": "delivery", "id": DELIVERY });
+    for gone in [erased, deleted] {
+        let events = vec![gone.clone()];
+        let kernel = kernel_with_status(StatusCode::NOT_FOUND, "final", 2.0, 3.0, events).await;
+        let (tool, registration) = launched(kernel.url().as_str(), None).await;
+        let pool = &tool.database.pool;
+        let line_item = tool.platform.declare_line_item("link-2");
+        record_attempt(pool, KEPT, "learner-2", Some(line_item.as_str())).await;
+        sqlx::query("UPDATE attempts SET delivery_id = 'dlv_other' WHERE attempt_id = $1")
+            .bind(KEPT)
+            .execute(pool)
+            .await
+            .expect("the other attempt's delivery");
+        // What an earlier read and a failed publication leave of each attempt:
+        // the score waiting for its retry, and the timestamp it was sent with.
+        // Both need a launch, which needs a kernel and the player's bundle
+        // that this suite runs without.
+        sqlx::query(
+            "INSERT INTO pending_scores
+                 (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at, retry_at)
+             SELECT given.registration_id, deployment_id, line_item, subject, attempt_id, now(), 'infinity'
+             FROM attempt_line_items AS given JOIN attempts USING (attempt_id)",
+        )
         .execute(pool)
         .await
-        .expect("the timestamp sent");
-    let follower = follow(&tool, registration).await;
-    until(async || position(&tool, registration).await.as_deref() == Some("1")).await;
-    stop(follower).await;
-    let left: Vec<String> = sqlx::query_scalar(
-        "SELECT attempt_id FROM attempts
-         UNION ALL SELECT attempt_id FROM pending_scores
-         UNION ALL SELECT attempt_id FROM attempt_line_items",
-    )
-    .fetch_all(pool)
-    .await
-    .expect("the stored rows");
-    assert_eq!(left, [KEPT; 3]);
+        .expect("the waiting score");
+        sqlx::query("UPDATE attempt_line_items SET sent_at = now()")
+            .execute(pool)
+            .await
+            .expect("the timestamp sent");
+        let follower = follow(&tool, registration).await;
+        until(async || position(&tool, registration).await.as_deref() == Some("1")).await;
+        stop(follower).await;
+        let left: Vec<String> = sqlx::query_scalar(
+            "SELECT attempt_id FROM attempts
+             UNION ALL SELECT attempt_id FROM pending_scores
+             UNION ALL SELECT attempt_id FROM attempt_line_items",
+        )
+        .fetch_all(pool)
+        .await
+        .expect("the stored rows");
+        assert_eq!(left, [KEPT; 3], "{gone}");
+    }
 }
 
 /// The score service of the learning platform takes the connection and
@@ -1181,13 +1237,17 @@ async fn a_score_whose_candidate_is_erased_while_it_is_published_is_neither_reco
         |Path(attempt): Path<String>| async move { Json(served_result(&attempt, "final", 2.0)) };
     let delivery = move |Path(delivery): Path<String>| async move {
         let (pool, registration) = erase.get().expect("the tool");
+        let gone = Gone {
+            attempts: vec![AttemptId::from(ATTEMPT.to_owned())],
+            ..Gone::default()
+        };
         let erased = queue::update_position(
             pool,
             *registration,
             Some(&EventPosition::from("1".to_owned())),
             &EventPosition::from("2".to_owned()),
             &[],
-            &[AttemptId::from(ATTEMPT.to_owned())],
+            &gone,
             &Unrecorded::default(),
         )
         .await
@@ -1253,12 +1313,7 @@ fn kernel_past(results: &'static [(&str, &str)], open: &'static str) -> Router {
         if attempt != open {
             return problem(StatusCode::NOT_FOUND);
         }
-        Json(json!({
-            "id": attempt, "candidate": "candidate-7f3a", "state": "in_progress",
-            "created_at": "2026-12-07T10:00:00Z", "items_presented": 1, "items_responded": 0,
-            "remaining_times": [],
-        }))
-        .into_response()
+        Json(answer("Attempt", json!({ "id": attempt }))).into_response()
     };
     Router::new()
         .route("/v1/events", get(events))
@@ -1316,7 +1371,7 @@ async fn the_attempts_are_read_again_when_the_events_after_the_position_are_dele
         None,
         &read_to,
         &[],
-        &[],
+        &Gone::default(),
         &Unrecorded::default(),
     )
     .await
@@ -1400,11 +1455,10 @@ async fn a_result_of_a_learner_elsewhere_leaves_their_launch_under_way() {
         Json(json!({ "data": [finalized], "position": "1" }))
     };
     let attempt = || async {
-        Json(json!({
-            "id": ELSEWHERE, "candidate": "candidate-1", "state": "completed",
-            "created_at": "2026-12-07T10:00:00Z", "items_presented": 1, "items_responded": 0,
-            "remaining_times": [],
-        }))
+        Json(answer(
+            "Attempt",
+            json!({ "id": ELSEWHERE, "state": "completed" }),
+        ))
     };
     let kernel = Router::new()
         .route("/v1/events", get(events))

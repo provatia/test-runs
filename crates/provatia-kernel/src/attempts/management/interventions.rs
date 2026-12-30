@@ -17,14 +17,13 @@ use axum::extract::{Path, State};
 use provatia_api::{fingerprint, member};
 use provatia_qti::Identifier;
 use provatia_qti_runtime::TestInputError;
-use serde::{Deserialize, Serialize};
 use serde_json::json;
 use utoipa::ToSchema;
 
 use super::observation::{self, Attempt};
 use crate::api::body::{self, Members};
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid};
 use crate::attempts::effects::{self, Effect};
 use crate::attempts::session::{AttemptSession, Restore};
 use crate::attempts::status::PositionChange;
@@ -49,25 +48,26 @@ struct SuspendAttempt {
     /// suspended give: `safe_exam_browser_required`, for a request of its
     /// candidate the client refused as from outside Safe Exam Browser.
     #[schema(required = false, nullable = false)]
-    reason: Option<ClientReason>,
+    reason: Option<ClientSuspensionReason>,
 }
 
-/// The reasons a client suspends an attempt for.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-#[schema(as = ClientSuspensionReason)]
-enum ClientReason {
-    /// It refused a request of the candidate as from outside Safe Exam
-    /// Browser.
-    SafeExamBrowserRequired,
+provatia_api::named_values! {
+    /// The reasons a client suspends an attempt for.
+    #[derive(Debug, Clone, Copy)]
+    enum ClientSuspensionReason(
+        "a reason of a client's suspension",
+        "The reasons a client suspends an attempt for."
+    ) {
+        /// It refused a request of the candidate as from outside Safe Exam
+        /// Browser.
+        SafeExamBrowserRequired = "safe_exam_browser_required",
+    }
 }
 
-impl member::Enumeration for ClientReason {}
-
-impl From<ClientReason> for SuspensionReason {
-    fn from(reason: ClientReason) -> Self {
+impl From<ClientSuspensionReason> for SuspensionReason {
+    fn from(reason: ClientSuspensionReason) -> Self {
         match reason {
-            ClientReason::SafeExamBrowserRequired => Self::SafeExamBrowserRequired,
+            ClientSuspensionReason::SafeExamBrowserRequired => Self::SafeExamBrowserRequired,
         }
     }
 }
@@ -77,7 +77,7 @@ impl SuspendAttempt {
         let Some(mut members) = body? else {
             return Ok(Self { reason: None });
         };
-        let reason = members.optional("reason", member::enumerated::<ClientReason>);
+        let reason = members.optional("reason", member::enumerated::<ClientSuspensionReason>);
         members.finish(Some(Self { reason }))
     }
 }
@@ -99,12 +99,7 @@ impl SuspendAttempt {
     request_body(content = Option<SuspendAttempt>, content_type = "application/json"),
     responses(
         (status = 200, description = "The attempt, suspended, or as it stands for a repeated request", body = Attempt),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The attempt is suspended already, but for a break of its candidate, or completed: `attempt_suspended`, `attempt_not_in_progress`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "A body is sent and is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body or the idempotency key is invalid, or the key was used for a different request: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The attempt is suspended already, but for a break of its candidate, or completed: `attempt_suspended`, `attempt_not_in_progress`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:write"])),
@@ -155,10 +150,7 @@ pub(crate) async fn suspend(
     ),
     responses(
         (status = 200, description = "The attempt, in progress, or as it stands for a repeated request", body = Attempt),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The attempt is in progress, or completed: `attempt_not_suspended`, `attempt_not_in_progress`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The idempotency key is invalid or was used for a different request: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The attempt is in progress, or completed: `attempt_not_suspended`, `attempt_not_in_progress`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:write"])),
@@ -196,10 +188,13 @@ pub(crate) async fn resume(
 #[derive(Debug, ToSchema)]
 struct GrantTime {
     /// The QTI identifier of the timed unit: the test, a test part, a
-    /// section, or an item reference with a maximum time.
+    /// section, or an item reference with a maximum time. Where the test
+    /// shares its identifier with one of these, both take the time.
     #[schema(value_type = String, min_length = 1, max_length = 1024)]
     unit: Identifier,
-    /// The seconds added to the unit's maximum time, from 1 to 86,400.
+    /// The seconds added to the unit's maximum time, from 1 to 86,400: a day,
+    /// so that a mistyped number does not extend an examination by years. A
+    /// longer extension takes several requests.
     #[schema(minimum = 1, maximum = 86_400)]
     seconds: i32,
 }
@@ -236,12 +231,8 @@ impl GrantTime {
     request_body(content = GrantTime, content_type = "application/json"),
     responses(
         (status = 200, description = "The attempt, with the time it now has left, or as it stands for a repeated request", body = Attempt),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The attempt is completed, or the candidate has no time in the unit any more: `attempt_not_in_progress`, `timed_unit_ended`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body or the idempotency key is invalid, or the unit is no timed unit of the test with a maximum time, or its time would end past the end of the year 9999: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The attempt is completed, or the candidate has no time in the unit any more: `attempt_not_in_progress`, `timed_unit_ended`"),
+        (status = 422, description = "The body is invalid, the unit is no timed unit of the test with a maximum time, or its time would end past the end of the year 9999: `invalid_request`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:write"])),
@@ -325,17 +316,16 @@ pub(crate) async fn grant_time(
     tag = "attempts",
     summary = "Terminate an attempt",
     description = "Completes the open attempt, in progress or suspended, with the responses recorded so far: every \
-                   item session closes, outcome processing runs, and the result is created.",
+                   item session closes, the responses of items not submitted are processed, outcome processing \
+                   runs, and the result is created. It also ends an attempt whose stored order of items or position \
+                   its test cannot give, and whose candidate gets a 500 to every request.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions"),
     ),
     responses(
         (status = 200, description = "The attempt, completed, or as it stands for a repeated request", body = Attempt),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The attempt is completed: `attempt_not_in_progress`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The idempotency key is invalid or was used for a different request: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The attempt is completed: `attempt_not_in_progress`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:write"])),

@@ -124,7 +124,11 @@ function ToEnter({
     <Page
       title={invited === undefined ? words.toImport(rows.length) : words.title}
       parent={{ ...parent, onFollow: onLeave }}
-      lead={invited === undefined ? <p>{words.notYet(file)}</p> : undefined}
+      lead={
+        invited === undefined && entering.refusal === undefined ? (
+          <p>{words.notYet(file)}</p>
+        ) : undefined
+      }
     >
       <div className="staff-section">
         <RefusalNotice refusal={entering.refusal} />

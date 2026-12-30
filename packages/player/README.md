@@ -43,7 +43,7 @@
 | `provatia-tool-announced` | `ToolAnnouncedEvent` | A tool the candidate may use, an `AnnouncedTool` of `@provatia/player-components`, is announced: an on-screen tool the PNP document activates or offers, when the attempt loads, or a companion material of the item shown |
 | `provatia-tool-withdrawn` | `ToolWithdrawnEvent` | A tool announced before no longer applies as announced, as a companion material of the item the candidate left |
 | `provatia-tool-renewed` | `ToolRenewedEvent` | A companion material announced before has new asset URLs, the kernel having renewed their grant |
-| `provatia-player-failed` | `PlayerFailedEvent` | The attempt has a new failure, or the kernel refused to open it, or a move, an end, a play, or a comment's save failed other than by the kernel's refusal of the comment, or content cannot be shown; status 401 means a new candidate session token is needed |
+| `provatia-player-failed` | `PlayerFailedEvent` | The attempt has a new failure, or the kernel refused to open it, which `isOpening` says, or a move, an end, a play, or a comment's save failed other than by the kernel's refusal of the comment, or content cannot be shown; status 401 means a new candidate session token is needed |
 
 The bundle also exports what `@provatia/player-components` and `@provatia/attempt-controller` do, and `forgetFlagsAndSupports`, which drops what the device keeps of the attempt opened last, for a host that learns that it continues in another browser. The [player guide](../../docs/player.md) shows the regions, a theme, a locale, and the tools.
 

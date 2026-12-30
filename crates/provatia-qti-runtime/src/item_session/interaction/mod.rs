@@ -231,7 +231,7 @@ impl fmt::Display for InvalidResponse {
 
 /// The interactions of `item`, by each response variable it binds, or the
 /// first element of its body, in document order, that this runtime does
-/// not run, or the first variable two interactions bind.
+/// not run.
 pub(crate) fn interactions(
     item: &AssessmentItem,
     images: &ItemImages,
@@ -244,16 +244,12 @@ pub(crate) fn interactions(
                 return;
             }
             match interaction(part, images) {
-                Ok(Some(bound)) => {
-                    for (response, interaction) in
-                        std::iter::once(bound).chain(string_binding(part))
-                    {
-                        if found.insert(response.clone(), interaction).is_some() {
-                            failure = Some(ItemSupportError::SharedBinding(response.clone()));
-                        }
-                    }
-                }
-                Ok(None) => {}
+                Ok(bound) => found.extend(
+                    bound
+                        .into_iter()
+                        .chain(string_binding(part))
+                        .map(|(response, interaction)| (response.clone(), interaction)),
+                ),
                 Err(unsupported) => failure = Some(unsupported),
             }
         });

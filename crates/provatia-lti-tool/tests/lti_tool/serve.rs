@@ -37,11 +37,12 @@ async fn a_tool_that_starts_deletes_the_logins_choices_and_sessions_that_have_ex
     sqlx::raw_sql(
         "INSERT INTO pending_logins (state, nonce, registration_id, created_at)
              SELECT 'state-1', 'nonce-1', registration_id, now() - interval '1 day' FROM registrations;
-         INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-             SELECT 'att_1', registration_id, 'learner-1', now() - interval '1 day' FROM registrations;
+         INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+             SELECT 'att_1', registration_id, 'dlv_1', 'learner-1', now() - interval '1 day'
+             FROM registrations;
          INSERT INTO launch_choices
-                 (choice_id, registration_id, attempt_id, delivery_id, deployment_id, locale, created_at)
-             SELECT 'choice-1', registration_id, 'att_1', 'dlv_1', 'deployment-1', 'en',
+                 (choice_id, registration_id, attempt_id, deployment_id, locale, created_at)
+             SELECT 'choice-1', registration_id, 'att_1', 'deployment-1', 'en',
                     now() - interval '1 day'
              FROM registrations;
          INSERT INTO deep_linking_sessions

@@ -36,15 +36,19 @@ fn launch_of(user: &str) -> LaunchRequest {
     }
 }
 
-/// The attempts of the delivery the link of `tool` is bound to.
-async fn attempts(tool: &Installation) -> Vec<Attempt> {
-    let delivery: String = sqlx::query_scalar("SELECT delivery_id FROM links")
+/// The delivery the link of `tool` is bound to.
+async fn delivery(tool: &Installation) -> DeliveryId {
+    let bound: String = sqlx::query_scalar("SELECT delivery_id FROM links")
         .fetch_one(&tool.database.pool)
         .await
         .expect("the bound link");
-    let delivery = DeliveryId::from(delivery);
+    DeliveryId::from(bound)
+}
+
+/// The attempts of the delivery the link of `tool` is bound to.
+async fn attempts(tool: &Installation) -> Vec<Attempt> {
     kernel()
-        .list_attempts(&delivery, &AttemptQuery::default())
+        .list_attempts(&delivery(tool).await, &AttemptQuery::default())
         .await
         .expect("the delivery's attempts")
         .data
@@ -247,6 +251,38 @@ async fn an_erasure_of_another_candidate_loses_no_score_of_a_launch_under_way() 
         users_of(&recorded_scores(&tool.platform, 3).await),
         ["learner-2", "learner-1", "learner-3"]
     );
+}
+
+/// The kernel has issued a relaunch a token of the open attempt when the
+/// attempt ends and its delivery is deleted.
+///
+/// lti/personal-data#Delivery deleted while a launch is under way
+#[tokio::test]
+async fn an_attempt_whose_delivery_is_deleted_before_its_launch_is_recorded_is_not_kept() {
+    let launching = Launching::new().await;
+    let tool = &launching.tool;
+    launching.launch(async |answer| answer.release()).await;
+    let answer = launching.proxy.hold_answer("/candidate-session-tokens");
+    let url = tool.platform.launch_url(&launch_of("learner-1"));
+    let (page, ()) = tokio::join!(
+        async { Browser::new().open(url).await.expect("a page") },
+        async {
+            answer.arrived().await;
+            terminate(tool).await;
+            kernel()
+                .delete_delivery(&delivery(tool).await)
+                .await
+                .expect("the deletion");
+            until("the deletion is read", async || {
+                recorded_of_learner_1(tool).await.is_empty()
+            })
+            .await;
+            answer.release();
+        }
+    );
+    assert_eq!(page.status, StatusCode::NOT_FOUND, "{}", page.body);
+    assert_eq!(recorded_of_learner_1(tool).await, Vec::<String>::new());
+    assert_eq!(under_way(tool).await, 0);
 }
 
 /// Has the kernel start an attempt of a candidate the tool does not know, and
@@ -456,16 +492,21 @@ async fn age_launches(tool: &Installation) {
         .expect("the launches made older");
 }
 
-/// Waits until no launch of `tool` is stored. The database notifies no one of
-/// a change, so it is read every 100 ms.
-async fn until_settled(tool: &Installation) {
+/// Waits until `holds` does, which is as `what` says. The database notifies no
+/// one of a change, so it is read every 100 ms.
+async fn until(what: &str, mut holds: impl AsyncFnMut() -> bool) {
     tokio::time::timeout(Duration::from_secs(30), async {
-        while under_way(tool).await > 0 {
+        while !holds().await {
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
     })
     .await
-    .expect("the launch is settled within 30 seconds");
+    .unwrap_or_else(|_| panic!("{what} within 30 seconds"));
+}
+
+/// Waits until no launch of `tool` is stored.
+async fn until_settled(tool: &Installation) {
+    until("the launch is settled", async || under_way(tool).await == 0).await;
 }
 
 /// lti/score-publication#Launch cut off an hour ago

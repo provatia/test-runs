@@ -10,8 +10,8 @@ use axum::http::header::CONTENT_TYPE;
 use axum::response::IntoResponse;
 use futures_util::stream;
 use provatia_kernel_client::{
-    AttemptId, Client, ContentDescription, OutcomeDescription, QtiIdentifier, QtiValue,
-    RecordedItem, ResourceId, TestId,
+    self as kernel_client, AttemptId, Client, ContentDescription, ContentId, OutcomeDescription,
+    QtiIdentifier, QtiValue, TestId,
 };
 use provatia_qti::results::{
     AssessmentResult, ItemResult, OutcomeVariable, SessionIdentifier, SessionStatus, TestResult,
@@ -230,7 +230,7 @@ impl Documents {
         &mut self,
         attempt: &AttemptId,
         datestamp: &str,
-        items: &[RecordedItem],
+        items: &[kernel_client::ItemResult],
     ) -> Result<Vec<ItemResult>, ApiError> {
         let mut written = Vec::with_capacity(items.len());
         for (index, item) in items.iter().enumerate() {
@@ -243,7 +243,10 @@ impl Documents {
                 .map_err(|error| kernel::failure(&error))?;
             let ordered = self.ordered(item).await?;
             let mut responses = vec![
-                built_in("numAttempts", Single::Integer(item.num_attempts.into())),
+                built_in(
+                    "numAttempts",
+                    Single::Integer(item.num_attempts.cast_signed()),
+                ),
                 built_in("duration", Single::Duration(item.duration)),
             ];
             responses.extend(variables(&item.responses, &ordered, attempt)?);
@@ -271,7 +274,10 @@ impl Documents {
     /// The variables that the version that scored `item` declares ordered,
     /// whose values are bound as those of a set are. The document of the item
     /// is read only where a value is a list, and once.
-    async fn ordered(&mut self, item: &RecordedItem) -> Result<HashSet<Identifier>, ApiError> {
+    async fn ordered(
+        &mut self,
+        item: &kernel_client::ItemResult,
+    ) -> Result<HashSet<Identifier>, ApiError> {
         let mut values = item.responses.values().chain(item.template_values.values());
         if !values.any(|value| value.0.get("list").is_some()) {
             return Ok(HashSet::new());
@@ -280,7 +286,7 @@ impl Documents {
         if let Some(ordered) = self.ordered.get(&key) {
             return Ok(ordered.clone());
         }
-        let content = ResourceId::from(key.0.clone());
+        let content = ContentId::from(key.0.clone());
         let document = self
             .client
             .read_content_version(&content, key.1)

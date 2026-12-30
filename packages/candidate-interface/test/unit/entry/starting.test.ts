@@ -71,20 +71,28 @@ test("a Start during a suspension says so, and starts the attempt once pressed a
   expect(views.at(-1)).toEqual({ page: "attempt", access: ACCESS });
 });
 
-/** platform/candidate-interface#Start that the kernel refuses */
-test("a Start the kernel refuses keeps the start page, says why, and offers Start again", async () => {
-  const { flow, views, endpoints, token } = await admitted();
-  endpoints.start.mockResolvedValueOnce(
-    refused(409, "examination_settings_refused"),
-  );
-  void flow.startAttempt();
-  await settle();
-  expect(views.at(-1)).toEqual({
-    ...startOf(ADMITTED),
-    refusal: "notStarted",
-  });
-  expect(token()).toBe("ent_secret");
-});
+/**
+ * platform/candidate-interface#Start that the kernel refuses
+ * platform/candidate-interface#Candidate whose parts nobody entered
+ */
+test.for([
+  ["examination_settings_refused", "notStarted"],
+  ["nothing_presented", "nothingPresented"],
+] as const)(
+  "a Start refused with %s keeps the start page, says why, and offers Start again",
+  async ([code, refusal]) => {
+    const { flow, views, endpoints, token } = await admitted();
+    endpoints.start
+      .mockResolvedValueOnce(refused(409, code))
+      .mockResolvedValueOnce(ok(ACCESS));
+    void flow.startAttempt();
+    await settle();
+    expect(views.at(-1)).toEqual({ ...startOf(ADMITTED), refusal });
+    expect(token()).toBe("ent_secret");
+    await flow.startAttempt();
+    expect(views.at(-1)).toEqual({ page: "attempt", access: ACCESS });
+  },
+);
 
 /** platform/candidate-interface#Code mistyped */
 test("a start code refused keeps the code typed and says whether it is wrong or not yet released", async () => {

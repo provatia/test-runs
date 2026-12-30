@@ -45,8 +45,8 @@ function connect(
 
 /**
  * A request whose answer, JSON, arrives as `parts`, one each 20 seconds, and
- * then ends, unless it `stalls`; aborting the request ends it, as a browser
- * does.
+ * then ends, unless it `stalls`; aborting the request ends it with the error
+ * that Chromium gives.
  */
 function arriving(
   parts: readonly string[],
@@ -56,7 +56,9 @@ function arriving(
     const bytes = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
       start: (answer) => {
-        signal.addEventListener("abort", () => answer.error(signal.reason));
+        signal.addEventListener("abort", () => {
+          answer.error(new TypeError("Failed to fetch"));
+        });
         parts.forEach((part, index) => {
           setTimeout(
             () => answer.enqueue(bytes.encode(part)),
@@ -197,13 +199,25 @@ test("a file without a media type is uploaded as application/octet-stream", asyn
   expect(sent).toBe("application/octet-stream");
 });
 
-test("a request the caller aborts is rejected as aborted", async () => {
-  const client = await connect(unanswered);
-  const leaving = new AbortController();
-  const item = client.item({ signal: leaving.signal });
-  leaving.abort();
-  await expect(item).rejects.toMatchObject({ name: "AbortError" });
-});
+test.each([
+  { when: "before its answer", respond: unanswered },
+  {
+    when: "in the midst of its answer",
+    respond: arriving(['{"item":'], { stalls: true }),
+  },
+])(
+  "a request the caller aborts $when is rejected as aborted",
+  async ({ respond }) => {
+    const client = await connect(respond);
+    vi.useFakeTimers();
+    const leaving = new AbortController();
+    const item = client.item({ signal: leaving.signal });
+    const rejected = expect(item).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(20_000);
+    leaving.abort();
+    await rejected;
+  },
+);
 
 test("a problem document without a status carries the response's", async () => {
   const client = await connect(() =>
@@ -276,6 +290,24 @@ test("a problem document without a code, as an intermediary sends, is an unexpec
     contentType: "application/problem+json",
   });
 });
+
+test.each([
+  ["cut short", "application/json", '{"item":'],
+  ["that is empty", "application/json", ""],
+  ["with a page, as of a captive portal", "text/html", "<html></html>"],
+])(
+  "a success %s is an unexpected response, and the same request may be answered later",
+  async (_, type, body) => {
+    const client = await connect(() =>
+      Promise.resolve(
+        new Response(body, { headers: { "Content-Type": type } }),
+      ),
+    );
+    const error: unknown = await client.item().catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(UnexpectedResponseError);
+    expect(error).toMatchObject({ status: 200, isTemporary: true });
+  },
+);
 
 test("a problem document that asks for the request later is an unexpected response, also with a code", async () => {
   const client = await connect(() =>

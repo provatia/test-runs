@@ -28,7 +28,7 @@ use super::annulment;
 use super::corrected_content::{self, Difference};
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid};
 use crate::attempts::reevaluation::{self, Refused};
 use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
@@ -48,29 +48,39 @@ use crate::tenancy::scope::Scope;
     operation_id = "rescore_delivery",
     tag = "deliveries",
     summary = "Rescore a delivery",
-    description = "Replaces the version of one of the delivery's items with another version of it, which the kernel \
-                   accepts when it declares the response variables and the externally scored outcomes of the version \
-                   the delivery delivers, and no others, at least that version's other outcome variables, each with \
-                   the same cardinality and base type, and every other variable that the test reads of it, when it \
-                   binds a portable custom interaction to each response that version binds one to, and when it \
-                   refers only to stimuli the delivery's test version pins. A version of an item that declares \
-                   another highest score is accepted alone only where the test declares none for an outcome of its \
-                   own. Or replaces the scoring of the delivery's test with that of another version of it, \
-                   `test_version`: its outcome declarations, its outcome processing, and the weights, variable \
-                   mappings, and categories of its item references, together with the later versions of its items \
-                   that it pins, each of which the kernel accepts as it does one alone. Or annuls an item found \
-                   faulty, `annulled`: every candidate given it has the points of the version that scores it, \
-                   whatever they answered, until a rescoring with a version of the item takes the place of that; an \
-                   item with an externally scored outcome is not annulled, and neither is one that says no highest \
-                   score. The kernel accepts a version \
-                   that differs in nothing else from the version delivered but titles and tool names, and that \
-                   declares every outcome of that one, with its cardinality, base type, and `external-scored` value, \
-                   and no further externally scored one. In the background, the recorded responses to the item, if \
-                   one was replaced, are re-evaluated in every completed attempt, and outcome processing runs again; \
-                   each attempt that other versions then score gains a result revision, `rescored`, which names \
-                   them, and one whose stored state cannot be re-evaluated is skipped. The delivery lists what was \
-                   put in place, and reports the rescoring's progress until it ends, which the event \
-                   `delivery.rescored` records.",
+    description = "Scores the completed attempts of the delivery again, in the background, with what the body puts in \
+                   place. The delivery lists what was put in place, and reports the progress until the rescoring \
+                   ends, which the event `delivery.rescored` records. One asked for while another runs starts the \
+                   count again, and each attempt is scored against both.\n\n\
+                   A version of an item is accepted when it declares the response variables and the externally scored \
+                   outcomes of the version that scores the item, and no others; at least that version's other outcome \
+                   variables, each with the same cardinality and base type; and every other variable that the test \
+                   reads of it; when it binds a portable custom interaction to each response that version binds one \
+                   to; and when it refers only to stimuli that the delivery's test version pins. One with another \
+                   highest score needs a version of the test that pins it, unless the test declares no highest score \
+                   of its own, which may sum it.\n\n\
+                   A version of the test is accepted when it differs from the version delivered, its title and tool \
+                   name apart, in its scoring alone: its outcome declarations, its outcome processing, and the \
+                   weights, variable mappings, and categories of its item references. It declares each outcome of \
+                   that version, with its cardinality, base type, and `external-scored` value, and an externally \
+                   scored one with its range too, and no further externally scored one. Each later version of an item \
+                   that it pins is put in place with it, under the conditions above but that of the highest score.\n\n\
+                   An item is annulled unless an outcome of it is externally scored or it says no highest score, \
+                   which `GET /v1/deliveries/{delivery}/annulments/{item}` tells before. A rescoring with a version \
+                   of the item takes the place of its annulment.\n\n\
+                   What holds of each attempt:\n\n\
+                   - One that is completed gains a result revision, `rescored`, which names the versions that scored \
+                   it, also where its score stays, unless it holds nothing of what was put in place.\n\
+                   - One that is open goes on with what it started with, and is scored with what was put in place \
+                   once it completes. One started afterwards is presented it too.\n\
+                   - What was presented stays as it was, and so does the route: a candidate who took the easier stage \
+                   by a weight that was wrong keeps its items.\n\
+                   - A templated item is scored by the values its candidate was shown, and a context variable by the \
+                   value supplied, or else by the version's default.\n\
+                   - An item that the version cannot score keeps its score, and the result says why in `left_out`.\n\
+                   - An external score outside the range that the version gives its outcome is let go: the outcome \
+                   awaits another, and the result is not final until it has one.\n\
+                   - One whose stored state cannot be used keeps its result, and counts as skipped.",
     params(
         ("delivery" = DeliveryId, Path, description = "The delivery"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions"),
@@ -78,11 +88,7 @@ use crate::tenancy::scope::Scope;
     request_body(content = Rescoring, content_type = "application/json"),
     responses(
         (status = 202, description = "The rescoring is accepted: the delivery, with its progress", body = Delivery),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A member of the body or the idempotency key is invalid: the item is not one the delivery's test pins, it has no such version, that version is the one the delivery delivers, or it declares its response variables or externally scored outcomes otherwise, lacks another outcome variable of the delivered version or declares it otherwise, lacks a variable that the test reads of it, binds no portable custom interaction to a response the delivered version binds one to, refers to a stimulus the test version does not pin, or has another highest score than the one the test counts; or the test has no such version, that version is the one whose scoring is in force, or it differs in more than its scoring, each difference by its own error at `/test_version`: `invalid_request`, `idempotency_key_reused`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A member of the body is invalid, the delivery's test version does not pin the item, the item or the test has no such version, or the version is in force already or not accepted, with an error for each reason at `/item`, `/version`, or `/test_version`: `invalid_request`; or the kernel does not deliver the version, as `detail` says: `content_not_deliverable`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:write"])),

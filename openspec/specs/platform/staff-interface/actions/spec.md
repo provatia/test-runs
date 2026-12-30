@@ -261,6 +261,13 @@ A screen that takes a list from a file SHALL give an empty one, a workbook whose
 - **WHEN** an invigilator saves a list of 3 candidates from Excel in Indonesian as CSV, which semicolons part, under the headings "Grup", "nomor", and "NAMA", and chooses it in the interface in English
 - **THEN** the interface says that it would enter 3 candidates, and enters them once that is pressed
 
+### Requirement: What is entered of a list
+The screen of what a list would do SHALL say that nothing of it is entered yet, and SHALL not say so once a press of the button that enters it was refused or got no answer, since some of it may be.
+
+#### Scenario: Answer to a list lost
+- **WHEN** an administrator enters a list of staff, which the assessment platform takes, and the answer is lost
+- **THEN** the screen says that there is no connection, and does not say that nothing of the list is entered
+
 ### Requirement: Faults of a list
 The staff interface SHALL refuse a list with a fault whole, and SHALL show each fault, whether it or the assessment platform found it, by the number the spreadsheet gives the row, the heading of the column, what stands there, and what may stand there, in the language of the interface, beside the control that takes the corrected file.
 

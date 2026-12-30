@@ -9,6 +9,7 @@
     }
   ],
   "interpretations": ["INT-096", "INT-104"],
+  "scenarios": ["qti/test-processing#Before the external score"],
   "subject": {
     "test": "test.xml"
   },
