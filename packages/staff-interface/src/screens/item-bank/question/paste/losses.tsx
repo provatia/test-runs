@@ -12,7 +12,7 @@ import { focusHeading } from "../../../../heading.ts";
 import { questionStrings } from "../../../../locales/part-strings.ts";
 import { Link } from "../../../../navigation/routing.tsx";
 import { LeftOutNote } from "./found.tsx";
-import type { LeftOut } from "./reading.ts";
+import type { LeftOut } from "./reading/marks.ts";
 
 /** A question that was saved without something its document had. */
 interface Loss {

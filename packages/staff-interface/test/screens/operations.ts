@@ -93,7 +93,7 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   delete_entry: "/examinations/:examination/candidates/:entry",
   withdraw_entry: "/examinations/:examination/candidates/:entry",
   reinstate_entry: "/examinations/:examination/candidates/:entry",
-  change_room: "/examinations/:examination/rooms/:room",
+  change_rooms: "/examinations/:examination/room-division",
   disclose_access_codes: "/examinations/:examination/access-codes",
   replace_access_code: "/examinations/:examination/access-codes",
 

@@ -1,4 +1,4 @@
-/** The way from a saved question to a test, and from a test to an examination. */
+/** The way from saved questions to a test, and from a test to an examination. */
 import type { ListedContent, Test } from "@provatia/platform-client";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -25,6 +25,12 @@ const MARS: ListedContent = {
   created_at: "2026-12-05T09:00:00Z",
 };
 
+const VENUS: ListedContent = {
+  ...MARS,
+  id: "itm_venus",
+  title: "Which is nearest?",
+};
+
 const PLANETS = titledTest("tst_planets", "Planets");
 
 /** Shows the screen of a new test at `address`, in a page just opened. */
@@ -33,32 +39,35 @@ function open(address: string): HTMLElement {
   return showScreen(<NewAssembly />).host;
 }
 
-test("a new test starts with the question its address names, and one half assembled of others stays as it was", async () => {
+/** platform/staff-interface/questions#Question paper of a class test */
+test("a new test starts with the questions its address names, in their order, and one half assembled of others stays as it was", async () => {
   let sent: unknown;
   answerRequests((path, body) => {
     if (path === "/v1/tests") {
       sent = JSON.parse(body ?? "");
       return Response.json(PLANETS, { status: 201 });
     }
-    return path === `/v1/content/${MARS.id}` ? MARS : { data: [] };
+    // The newest come first.
+    return { data: path.includes("ids=") ? [MARS, VENUS] : [] };
   });
   const words = ITEM_BANK.assembly;
   const titleOf = (host: HTMLElement) =>
     host.querySelector<HTMLInputElement>("input[name=title]");
+  const address = `/item-bank/assembly?item=${VENUS.id},${MARS.id}`;
 
   const other = open("/item-bank/assembly");
   await userEvent.fill(titleOf(other) ?? other, "Half assembled");
-  const host = open(`/item-bank/assembly?item=${MARS.id}`);
+  const host = open(address);
   await expect.poll(() => host.textContent).toContain(MARS.title);
   expect(titleOf(host)?.value).toBe("");
   await userEvent.fill(titleOf(host) ?? host, "Planets");
 
   // The browser was killed, and both are there.
-  const again = open(`/item-bank/assembly?item=${MARS.id}`);
+  const again = open(address);
   await expect.poll(() => titleOf(again)?.value).toBe("Planets");
   expect(titleOf(open("/item-bank/assembly"))?.value).toBe("Half assembled");
 
-  navigate(`/item-bank/assembly?item=${MARS.id}`);
+  navigate(address);
   await expect.poll(() => titleOf(again)?.value).toBe("Planets");
   press(buttonOf(again, words.submitNew));
   await expect
@@ -66,7 +75,7 @@ test("a new test starts with the question its address names, and one half assemb
     .toBe("/item-bank/tst_planets");
   expect(sent).toMatchObject({
     title: "Planets",
-    parts: [{ sections: [{ items: [{ item: MARS.id }] }] }],
+    parts: [{ sections: [{ items: [{ item: VENUS.id }, { item: MARS.id }] }] }],
   });
 });
 

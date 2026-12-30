@@ -39,26 +39,17 @@
     "verdict": "met",
     "runs": ["browser: spoken answer recorded"]
   },
-  "no-return-to-ended-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  },
+  "no-return-to-ended-part": { "verdict": "met", "runs": ["time-limit.json"] },
   "no-return-to-previous-question": {
     "verdict": "met",
     "runs": ["question-time-limit.json"]
   },
-  "part-score": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "part-score": { "verdict": "met", "runs": ["scores.json"] },
   "part-scores-shown-to-candidate": {
     "verdict": "met",
     "runs": ["browser: all scores read"]
   },
-  "points-for-each-right-part": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "points-for-each-right-part": { "verdict": "met", "runs": ["scores.json"] },
   "question-counts-for-two-skills": {
     "verdict": "met",
     "runs": ["scores.json"]
@@ -71,10 +62,7 @@
     "verdict": "met",
     "runs": ["recording.json", "browser: recording plays once"]
   },
-  "remaining-time-shown": {
-    "verdict": "met",
-    "runs": ["browser: time left"]
-  },
+  "remaining-time-shown": { "verdict": "met", "runs": ["browser: time left"] },
   "report-downloaded-by-candidate": {
     "verdict": "met",
     "runs": ["browser: report downloaded"]
@@ -91,18 +79,12 @@
     "verdict": "met",
     "runs": ["browser: result comes later", "browser: result after release"]
   },
-  "scaled-score-from-a-table": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "scaled-score-from-a-table": { "verdict": "met", "runs": ["scores.json"] },
   "spoken-response-recorded": {
     "verdict": "met",
     "runs": ["browser: spoken answer recorded"]
   },
-  "time-limit-of-a-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  },
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] },
   "time-limit-per-question": {
     "verdict": "met",
     "runs": ["question-time-limit.json"]
@@ -115,18 +97,9 @@
       "browser: marker marks traits"
     ]
   },
-  "unscored-items": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
-  "volume-control": {
-    "verdict": "met",
-    "runs": ["browser: volume"]
-  },
-  "word-count-shown": {
-    "verdict": "met",
-    "runs": ["browser: word count"]
-  },
+  "unscored-items": { "verdict": "met", "runs": ["scores.json"] },
+  "volume-control": { "verdict": "met", "runs": ["browser: volume"] },
+  "word-count-shown": { "verdict": "met", "runs": ["browser: word count"] },
   "writing-box-keeps-text-in": {
     "verdict": "met",
     "runs": ["browser: writing box keeps text in"]

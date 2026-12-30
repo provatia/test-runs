@@ -252,7 +252,7 @@ export function WhereUsed({
             <ActionLink
               to={`/item-bank/assembly?${isSet ? "question_set" : "item"}=${content.id}`}
             >
-              {itemBank.putInNewTest}
+              {itemBank.putInNewTest(1)}
             </ActionLink>
           </div>
         )}

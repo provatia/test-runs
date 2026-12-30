@@ -17,9 +17,13 @@ import {
   answerRequests,
   buttonOf,
   heldAnswer,
+  press,
+  refused,
+  settle,
   shownButton,
   showScreen,
 } from "../../../../support.tsx";
+import { roomWith } from "../support.ts";
 
 const WORDS = EXAMINATIONS.results;
 
@@ -321,6 +325,32 @@ test("the results of an examination ask for one page and the counts, as many req
     "/v1/examinations/exm_1/release",
     "/v1/examinations/exm_1/results",
   ]);
+});
+
+test("a release of a result that is not final any more says that none was released", async () => {
+  answerRequests((path, body) =>
+    body !== undefined
+      ? refused(409, "result_not_final")
+      : path.endsWith("/results")
+        ? { data: [CORRECTED] }
+        : path.endsWith("/release")
+          ? { ...RELEASED, releasable: 1, releasable_entries: ["ent_1"] }
+          : CLOSED,
+  );
+  const { host } = showScreen(
+    <ExaminationResults
+      id="exm_1"
+      scopes={["results:read", "results:release"]}
+    />,
+  );
+  press(await shownButton(host, WORDS.release(1)));
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog).toBeVisible();
+  settle();
+  await dialog.getByRole("button", { name: WORDS.release(1) }).click();
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBe(WORDS.notFinal);
 });
 
 /** platform/staff-interface/results#Section cut short */
@@ -1206,10 +1236,7 @@ test("the score reports of the room chosen are saved as one file", async () => {
   let examination: object = {
     ...CLOSED,
     score_reports: true,
-    rooms: [
-      { name: "Lab 1", entries: 20 },
-      { name: "Lab 2", entries: 20 },
-    ],
+    rooms: [roomWith("Lab 1", 20), roomWith("Lab 2", 20)],
   };
   answerRequests((path, body) => {
     if (path.endsWith("/results/reports")) {

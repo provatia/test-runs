@@ -1,14 +1,14 @@
 //! What an attempt allows the candidate of an entry beside what the entry
 //! and its examination state (`specs/platform/admission` "What an attempt
-//! allows"): the time, the questions, the titles of the parts of the test,
-//! and whether it shows solutions, from the kernel's description of it.
+//! allows"): the test parts it is presented, with their titles, its time, its
+//! questions, and whether it shows solutions, from the kernel's description of
+//! the test.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use provatia_kernel_client::{ContentDescription, TestId};
-use provatia_qti::pnp::{AdditionalTime, PnpDocument};
+use provatia_qti::pnp::PnpDocument;
 use provatia_service::log;
 use serde::Serialize;
 use serde_json::json;
@@ -17,9 +17,10 @@ use utoipa::ToSchema;
 
 use super::{EndedEntryToken, Followed, FollowedEntry};
 use crate::api::kernel;
+use crate::examinations::Examination;
 use crate::examinations::entries::Entry;
 use crate::examinations::part_schedule::ScheduledPart;
-use crate::examinations::{Examination, breaks};
+use crate::examinations::test_times::{TestTimes, TimeTerms, shown_seconds};
 use crate::id::OrganizationId;
 use crate::kernel::numbering::Numbering;
 use crate::state::ApiState;
@@ -28,15 +29,13 @@ use crate::state::ApiState;
 /// candidate reads the rest. Chosen, not measured.
 const DESCRIPTION_DEADLINE: Duration = Duration::from_secs(1);
 
-/// The test an entry's attempts are made at, and what each adds to its time.
+/// The test an entry's attempts are made at, and how long each may run.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct TestOfEntry {
     /// The test and the number of its version.
     test: (TestId, u32),
-    /// The seconds the entry adds to each timed unit named.
-    seconds: BTreeMap<String, u32>,
-    /// What the candidate's PNP document adds to the others, if anything.
-    additional: Option<AdditionalTime>,
+    /// What decides which of its parts an attempt takes, and how long.
+    terms: TimeTerms,
 }
 
 impl TestOfEntry {
@@ -46,13 +45,11 @@ impl TestOfEntry {
         examination: &Examination,
         document: Option<&PnpDocument>,
     ) -> Self {
+        // `specs/platform/entries` "Context of an entry".
+        let values = (examination.settings.context_values).with(&entry.context_values);
         Self {
             test: examination.settings.tested(),
-            seconds: entry.additional_seconds.clone(),
-            // The kernel starts no attempt with a time it cannot read.
-            additional: document
-                .and_then(|document| AdditionalTime::declared(document).ok())
-                .flatten(),
+            terms: TimeTerms::new(values, entry.additional_seconds.clone(), document),
         }
     }
 }
@@ -99,13 +96,11 @@ impl Followed {
         else {
             return self;
         };
-        let TestOfEntry {
-            seconds,
-            additional,
-            ..
-        } = &self.test_of_entry;
-        self.maximum_seconds =
-            breaks::maximum_time(&described, seconds, *additional).map(|time| time.as_secs());
+        let times = TestTimes::of(&described);
+        let terms = &self.test_of_entry.terms;
+        self.maximum_seconds = shown_seconds(times.maximum(terms));
+        self.part_schedule
+            .retain(|scheduled| times.presents(&scheduled.test_part, terms));
         self.questions = numbering.questions();
         self.candidates_read = self.candidates_read.of_test(&described);
         self.solutions_shown = self.solutions_shown.filter(|_| described.shows_solutions());

@@ -460,15 +460,25 @@ export const INDONESIAN: typeof ENGLISH = {
     title: "Tempel soal",
     about: (passage) => `Semua soal ini tentang bacaan ${passage}.`,
     purpose:
-      "Salin dari dokumen atau spreadsheet. Setiap soal punya pilihan berhuruf dan baris jawabannya. Gambar ditempel di tempatnya.",
+      "Salin dari dokumen atau spreadsheet. Setiap soal punya pilihan berhuruf atau tabel pernyataan, dan baris jawabannya. Gambar ditempel di tempatnya.",
     field: "Soal Anda",
     exampleTitle: "Contohnya",
-    example:
-      "1. Planet mana yang merah?\nA. Venus\nB. Mars\nC. Jupiter\nJawaban: B\nPembahasan: Debunya oksida besi.",
+    example: {
+      before:
+        "1. Planet mana yang merah?\nA. Venus\nB. Mars\nC. Jupiter\nJawaban: B\nPembahasan: Debunya mengandung oksida besi.\n2. Tentukan benar atau salah setiap pernyataan.",
+      heads: ["Pernyataan", "Benar", "Salah"],
+      rows: [
+        ["Mars punya dua bulan.", "[ ]", "[ ]"],
+        ["Venus punya satu bulan.", "[ ]", "[ ]"],
+      ],
+      behind: "Jawaban: Benar, Salah",
+    },
     fromSpreadsheet:
       "Dari spreadsheet, setiap baris berisi satu soal, pilihannya, huruf jawaban yang benar, dan pembahasannya jika ada.",
     exampleOfSeveral:
       'Jika beberapa pilihan benar, sebutkan semuanya, misalnya "Jawaban: A, C".',
+    exampleOfStatements:
+      "Sebagai ganti baris jawabannya, tabel boleh diberi tanda centang di kolom yang benar untuk setiap pernyataan.",
     exampleOfExplanation:
       "Pembahasan boleh tidak ada, boleh sebelum jawaban, dan boleh beberapa baris. Pembahasan berakhir di nomor berikutnya, atau di baris kosong jika soalnya tidak bernomor.",
     exampleOfKeys:
@@ -480,13 +490,17 @@ export const INDONESIAN: typeof ENGLISH = {
     exampleOfPoints:
       'Jika setiap pilihan punya poinnya sendiri, akhiri dengan baris seperti "Jawaban: A5 B4 C3".',
     exampleOfEssay:
-      'Soal tanpa pilihan menjadi esai. Tulis contoh jawabannya sebagai ganti hurufnya, misalnya "Jawaban: Debunya oksida besi." Hanya penilai yang membacanya.',
+      'Soal tanpa pilihan menjadi esai. Tulis contoh jawabannya sebagai ganti hurufnya, misalnya "Jawaban: Debunya mengandung oksida besi." Hanya penilai yang membacanya.',
     points: "Poin per soal",
     marks: { picture: "[gambar]", formula: "[rumus]", table: "[tabel]" },
     found: (count) => `${String(count)} soal ditemukan`,
     asSeen: "Seperti yang dilihat peserta.",
     numbered: (number) => `Soal ${String(number)}`,
     areRight: (letters) => `${letters} yang benar`,
+    rightOfStatements: (count, columns) =>
+      `${String(count)} pernyataan: ${columns}`,
+    unansweredStatements: (numbers) =>
+      `Belum ada jawaban yang jelas untuk pernyataan ${numbers}`,
     withGuide: ", dengan pedoman penilai",
     withExplanation: ", dengan pembahasan",
     isUndescribed: "Ada gambar tanpa keterangan",
@@ -496,12 +510,12 @@ export const INDONESIAN: typeof ENGLISH = {
     optionPoints: (given) => `Poin: ${given}`,
     lacksPoints: (letter) => `Belum ada poin untuk ${letter}`,
     pointsFor: (letter) => `Poin untuk ${letter}`,
-    readsAs: (letter, other) => `${letter} sama bunyinya dengan ${other}`,
-    twinRule: (number, letter, other) =>
-      `Pilihan ${letter} dan ${other} di soal ${String(number)} sama bunyinya. Ubah salah satunya.`,
+    readsAs: (name, other) => `${name} sama bunyinya dengan ${other}`,
+    twinRule: (number, name, other) =>
+      `Di soal ${String(number)}, ${name} dan ${other} sama bunyinya. Ubah salah satunya.`,
     leftOut: {
       picture: "Ada gambar yang tidak ikut",
-      formula: "Ada rumus yang tidak ikut",
+      formula: "Ada rumus yang menjadi teks biasa",
       table: "Ada tabel yang tidak ikut",
     },
     losses: "Tersimpan tanpa sebagian isinya",
@@ -513,8 +527,9 @@ export const INDONESIAN: typeof ENGLISH = {
     right: "Pilihan yang benar",
     chooseRule: "Pilih jawaban yang benar.",
     unread: "Tidak terbaca sebagai soal",
+    unreadOf: (count) => `${String(count)} bagian tidak terbaca`,
     unreadPurpose:
-      "Ini tidak disimpan. Soal punya teks dan 2 sampai 20 pilihan yang diawali A, B, dan seterusnya, tidak ada yang kosong; esai punya contoh jawaban atau pembahasan sebagai gantinya. Kunci di akhir memakai nomor satu soal di atasnya.",
+      "Ini tidak disimpan. Soal punya teks dan 2 sampai 20 pilihan yang diawali A, B, dan seterusnya, tidak ada yang kosong atau bercentang di sampingnya, atau tabel berisi 1 sampai 20 pernyataan; esai punya contoh jawaban atau pembahasan sebagai gantinya. Kunci di akhir memakai nomor satu soal di atasnya.",
     tooMany: (count) =>
       `Hanya ${String(count)} yang pertama dibaca sekaligus. Tempel sisanya setelah ini disimpan.`,
     kept: "Belum ada yang disimpan.",
@@ -524,7 +539,6 @@ export const INDONESIAN: typeof ENGLISH = {
     saveOthers: (count) => `Simpan ${String(count)} lainnya`,
     isSaved: "Tersimpan",
     done: (count) => `${String(count)} soal tersimpan`,
-    toList: "Ke daftar soal",
     toPassage: "Ke bacaannya",
   },
 };

@@ -328,7 +328,6 @@ async fn an_examination_keeps_everything_it_states() {
         "offered_needs": [{ "support": "high-contrast" }],
         "time_warning_minutes": 10,
         "safe_exam_browser": true,
-        "browser_exam_keys": ["ab".repeat(32)],
         "start_code_minutes": 5,
         "context_values": {
             "COHORT": { "base": { "string": "B2" } },
