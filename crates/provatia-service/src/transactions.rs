@@ -29,6 +29,7 @@ use sqlx::{PgConnection, PgPool, Postgres, SqlSafeStr};
 use tokio::time::{Instant, sleep, timeout};
 
 use crate::database::IDLE_ANSWER;
+use crate::turns::{Turn, Turns};
 use crate::{DATABASE_CONNECT_TIMEOUT, log, within};
 
 /// How long a request that holds a connection may hear nothing before its
@@ -48,6 +49,9 @@ struct Connections {
     held: AtomicUsize,
     /// Whether it was cut off for its silence, its server gone.
     lost: AtomicBool,
+    /// Whether it is a client's that has asked for none yet, so that nothing
+    /// is lost with it.
+    begins: AtomicBool,
 }
 
 /// A connection counted among those its request holds from before it is taken
@@ -74,6 +78,14 @@ impl Held {
             .as_ref()
             .is_some_and(|connections| connections.lost.load(Ordering::Relaxed))
     }
+
+    /// Whether the connection is the first of a client's request, as the one
+    /// who takes it asks once.
+    fn is_first(&self) -> bool {
+        self.0
+            .as_ref()
+            .is_some_and(|connections| connections.begins.swap(false, Ordering::Relaxed))
+    }
 }
 
 impl Drop for Held {
@@ -93,20 +105,26 @@ impl Drop for Held {
 #[derive(Debug)]
 pub struct Connection {
     /// The pool's connection, until it is given back.
-    pooled: Option<PoolConnection<Postgres>>,
+    pooled: Option<Pooled>,
     held: Held,
 }
 
+/// A connection of a pool, and the turn it was waited for in, which ends once
+/// the pool has it back.
+type Pooled = (PoolConnection<Postgres>, Turn);
+
 impl Connection {
-    /// Takes a connection of `pool`.
+    /// Takes a connection of `pool`, in turn. A client's request waits for its
+    /// first only a moment where the line stands ([`Turns::take`]).
     ///
     /// # Errors
     ///
     /// Returns the database's error when none can be had.
     pub async fn take(pool: &PgPool) -> Result<Self, sqlx::Error> {
         let held = Held::count();
+        let turn = Turns::of(pool).take(held.is_first()).await?;
         Ok(Self {
-            pooled: Some(pool.acquire().await?),
+            pooled: Some((pool.acquire().await?, turn)),
             held,
         })
     }
@@ -114,27 +132,27 @@ impl Connection {
 
 impl Drop for Connection {
     fn drop(&mut self) {
-        if let Some(connection) = self.pooled.take() {
+        if let Some(pooled) = self.pooled.take() {
             let lost = self.held.lost();
             tokio::spawn(async move {
                 if lost {
-                    leave(connection);
+                    leave(pooled);
                 } else {
-                    give_back(connection).await;
+                    give_back(pooled).await;
                 }
             });
         }
     }
 }
 
-/// Gives `connection` back to its pool, or drops it, for the pool to open
+/// Gives a connection back to its pool, or drops it, for the pool to open
 /// another in its place, when it does not answer.
-async fn give_back(mut connection: PoolConnection<Postgres>) {
+async fn give_back((mut connection, _turn): Pooled) {
     let _ = timeout(IDLE_ANSWER, connection.return_to_pool()).await;
 }
 
-/// Drops `connection`, for its pool to open another in its place.
-fn leave(connection: PoolConnection<Postgres>) {
+/// Drops a connection, for its pool to open another in its place.
+fn leave((connection, _turn): Pooled) {
     drop(connection.detach());
 }
 
@@ -142,13 +160,13 @@ impl Deref for Connection {
     type Target = PgConnection;
 
     fn deref(&self) -> &PgConnection {
-        self.pooled.as_ref().expect(CONNECTED)
+        &self.pooled.as_ref().expect(CONNECTED).0
     }
 }
 
 impl DerefMut for Connection {
     fn deref_mut(&mut self) -> &mut PgConnection {
-        self.pooled.as_mut().expect(CONNECTED)
+        &mut self.pooled.as_mut().expect(CONNECTED).0
     }
 }
 
@@ -214,7 +232,7 @@ impl Drop for Transaction {
         if !self.open {
             return;
         }
-        let Some(mut connection) = self.connection.pooled.take() else {
+        let Some(mut pooled) = self.connection.pooled.take() else {
             return;
         };
         // A server that is gone rolls back what it holds once it takes the
@@ -223,13 +241,13 @@ impl Drop for Transaction {
         let lost = self.connection.held.lost();
         tokio::spawn(async move {
             if lost {
-                return leave(connection);
+                return leave(pooled);
             }
-            let rollback = sqlx::raw_sql("ROLLBACK").execute(&mut *connection);
+            let rollback = sqlx::raw_sql("ROLLBACK").execute(&mut *pooled.0);
             if within(DATABASE_CONNECT_TIMEOUT, rollback).await.is_ok() {
-                give_back(connection).await;
+                give_back(pooled).await;
             } else {
-                leave(connection);
+                leave(pooled);
             }
         });
     }
@@ -258,7 +276,11 @@ pub async fn end_silent(
     next: Next,
     answer: impl FnOnce() -> Response,
 ) -> Response {
-    let answered = unless_silent(next.run(request)).await;
+    let connections = Connections {
+        begins: AtomicBool::new(true),
+        ..Connections::default()
+    };
+    let answered = unless_silent(connections, next.run(request)).await;
     answered.unwrap_or_else(|| {
         log::warning(
             "the database server does not answer, and a request was given up",
@@ -281,7 +303,7 @@ pub async fn unless_server_gone<T, E: From<sqlx::Error>>(
     work: impl Future<Output = Result<T, E>>,
 ) -> Result<T, E> {
     // Boxed, so that a task that gives its work up holds it once.
-    let done = unless_silent(Box::pin(work)).await;
+    let done = unless_silent(Connections::default(), Box::pin(work)).await;
     done.unwrap_or_else(|| {
         let silence = io::Error::new(
             io::ErrorKind::TimedOut,
@@ -319,12 +341,13 @@ where
     }
 }
 
-/// What `request` returns, or `None`, the request cut off, once it has held a
-/// connection for [`LONGEST_SILENCE`] and nothing has woken it: no answer of
-/// its server, nor anything else. A request that waits without a connection,
-/// as for a change or for another service, waits as long as it does.
-async fn unless_silent<T>(request: impl Future<Output = T>) -> Option<T> {
-    let connections = Arc::new(Connections::default());
+/// What `request` returns, or `None`, the request cut off, once it has held
+/// one of its `connections` for [`LONGEST_SILENCE`] and nothing has woken it:
+/// no answer of its server, nor anything else. A request that waits without a
+/// connection, as for a change or for another service, waits as long as it
+/// does.
+async fn unless_silent<T>(connections: Connections, request: impl Future<Output = T>) -> Option<T> {
+    let connections = Arc::new(connections);
     let mut request = pin!(CONNECTIONS.scope(Arc::clone(&connections), request));
     let mut silence = pin!(sleep(LONGEST_SILENCE));
     // Whether the request held a connection when it was polled last, from
@@ -356,12 +379,17 @@ async fn unless_silent<T>(request: impl Future<Output = T>) -> Option<T> {
 mod tests {
     use std::future::pending;
 
+    use axum::body::Body;
+    use axum::routing::get;
+    use axum::{Router, middleware};
     use opentelemetry::Context;
     use opentelemetry::trace::{
         SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState,
     };
     use provatia_service_testing::{FreezingProxy, server_url};
     use tokio::sync::oneshot;
+    use tokio::task::JoinSet;
+    use tower::ServiceExt;
 
     use super::*;
     use crate::{connect_options, is_database_unavailable, pool_options};
@@ -462,5 +490,79 @@ mod tests {
 
         let next = Transaction::begin(&pool, "BEGIN").await;
         next.expect("a transaction opens in its place");
+    }
+
+    /// Each of a hundred clients asks again once it is answered, so that the
+    /// turn of many comes as their wait ends.
+    ///
+    /// services/operations#Requests refused as their turn comes
+    #[tokio::test]
+    async fn a_connection_outlives_the_requests_that_are_refused_while_they_wait_for_it() {
+        let (proxy, url) = FreezingProxy::before(&server_url()).await;
+        let pool = pool_options()
+            .max_connections(1)
+            .acquire_timeout(Duration::from_millis(500))
+            .connect_lazy_with(connect_options(&url).expect("a URL"));
+        let ask = async |pool: &PgPool| -> Result<i32, sqlx::Error> {
+            let mut connection = Connection::take(pool).await?;
+            let process = sqlx::query_scalar("SELECT pg_backend_pid()");
+            process.fetch_one(&mut *connection).await
+        };
+        let process = ask(&pool).await.expect("the server answers");
+        proxy.slow_down(Duration::from_millis(2));
+
+        let clients: JoinSet<usize> = (0..100)
+            .map(|number| {
+                let pool = pool.clone();
+                async move {
+                    sleep(Duration::from_millis(5) * number).await;
+                    let mut refused = 0;
+                    for _ in 0..3 {
+                        refused += usize::from(ask(&pool).await.is_err());
+                    }
+                    refused
+                }
+            })
+            .collect();
+
+        let refused: usize = clients.join_all().await.into_iter().sum();
+        assert!(refused > 0, "more is asked than one connection gives");
+        assert_eq!(ask(&pool).await.expect("the server answers"), process);
+    }
+
+    /// services/operations#Request that has begun its work
+    #[tokio::test(start_paused = true)]
+    async fn a_request_waits_a_moment_for_its_first_connection_in_a_standing_line_alone() {
+        let options = connect_options("postgres://nobody@localhost/nothing").expect("a URL");
+        let pool = pool_options().max_connections(1).connect_lazy_with(options);
+        let _held = Turns::of(&pool).take(false).await.expect("a turn is free");
+        let wait = async |pool: &PgPool| {
+            let asked = Instant::now();
+            Connection::take(pool).await.expect_err("the turn is held");
+            asked.elapsed().as_millis()
+        };
+        let asking = pool.clone();
+        let app = Router::new()
+            .route(
+                "/",
+                get(async move || format!("{} {}", wait(&asking).await, wait(&asking).await)),
+            )
+            .layer(middleware::from_fn(|request, next| {
+                end_silent(request, next, || unreachable!("the server is not asked"))
+            }));
+        let others = [0, 5, 10, 15].map(|second| {
+            let pool = pool.clone();
+            tokio::spawn(async move {
+                sleep(Duration::from_secs(second)).await;
+                Connection::take(&pool).await.map(drop)
+            })
+        });
+        sleep(DATABASE_CONNECT_TIMEOUT).await;
+
+        let answer = app.oneshot(Request::new(Body::empty())).await;
+
+        let waits = axum::body::to_bytes(answer.expect("it answers").into_body(), 64).await;
+        assert_eq!(waits.expect("the waits are read"), "250 10000");
+        drop(others);
     }
 }

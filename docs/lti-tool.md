@@ -387,7 +387,7 @@ A learning platform may keep the key set for 30 s, so it has the new key before 
 | Limit | Value |
 |---|---|
 | A request to the kernel or a learning platform | 10 seconds to connect and 30 in all, beyond the 55 a read of the event log waits |
-| A connection to the database, a lock, a statement | 10, 10, and 30 seconds; then the request fails and may be repeated. The statement that removes a registration has no limit, and takes 15 seconds at 1,000,000 attempts |
+| A connection to the database, a lock, a statement | 10, 10, and 30 seconds; then the request fails and may be repeated. Under more load than an instance serves the first is shorter, [as at the kernel](kernel.md#limits). The statement that removes a registration has no limit, and takes 15 seconds at 1,000,000 attempts |
 | A request, a follower, or a publication that holds a connection and hears nothing, the database server gone without closing it | 50 seconds, more than a lock and a statement may take; then the request is answered with 503 and the page that says to try again, the follower begins anew, and the score is tried again when its claim ends |
 | A request's head; its body | 30 seconds; 64 KiB, past which it is refused with 413 |
 | A login; a deep linking session | 10 minutes; 1 hour |

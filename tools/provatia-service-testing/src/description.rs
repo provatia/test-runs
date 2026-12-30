@@ -28,7 +28,8 @@ const PROBLEM_MEDIA_TYPE: &str = "application/problem+json";
 pub struct Description {
     document: Value,
     /// The validators of each schema, as written and with its objects
-    /// closed, by the response they check.
+    /// closed, by its text: every operation refuses with the same one, and to
+    /// compile it takes a test without optimisation a part of a second.
     validators: Mutex<HashMap<String, [Validator; 2]>>,
 }
 
@@ -152,7 +153,7 @@ impl Description {
             .validators
             .lock()
             .expect("the validators are not poisoned");
-        let validators = held.entry(key.to_owned()).or_insert_with(|| {
+        let validators = held.entry(schema.to_string()).or_insert_with(|| {
             let mut root = schema.clone();
             root["components"] = self.document["components"].clone();
             let compile = |schema: &Value| {

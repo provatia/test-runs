@@ -340,7 +340,7 @@ A request takes one of the [connections](installing.md#databases) of its instanc
 
 | Time | At most | Then |
 |---|---|---|
-| Waiting for a connection, or for a lock | 10 seconds each | `temporarily_unavailable`, with `Retry-After: 1`; the request can be repeated |
+| Waiting for a connection, or for a lock | 10 seconds each; for the first connection of a request a quarter of a second, once others have waited for one at every moment of the last 10 seconds, so that an instance asked for more than it serves answers the rest soon | `temporarily_unavailable`, with `Retry-After: 1`; the request can be repeated |
 | Waiting for room for a package, a document, or an asset, or for its turn, and for room for a test or a stimulus to be read | 10 seconds each | `temporarily_unavailable`, with `Retry-After: 10` |
 | Waiting for room for a candidate file | 25 seconds, within the 30 that the player waits beyond the time of its file | The same |
 | A statement | 30 seconds | The same |
