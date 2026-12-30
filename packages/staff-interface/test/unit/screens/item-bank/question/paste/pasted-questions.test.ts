@@ -1,7 +1,6 @@
 /** What is read of questions pasted from a document or a spreadsheet. */
 import { describe, expect, test } from "vitest";
 
-import { pastedFrom } from "../../../../../../src/screens/item-bank/question/paste/clipboard.ts";
 import {
   foundOf,
   twinsOf,
@@ -10,41 +9,8 @@ import {
   askedOf,
   questionOf,
 } from "../../../../../../src/screens/item-bank/question/paste/plain-question.ts";
-import {
-  type Block,
-  blocksOf,
-} from "../../../../../../src/screens/item-bank/question/paste/reading.ts";
-
-/**
- * `block` in one line: its text, its options, with their points where it has
- * those, the right one, or a question mark and what was stated in its place;
- * or that it is an essay, and its guide; its explanation after a \u2192, and
- * what is lost.
- */
-function told(block: Block): string {
-  if (block.kind === "unread") {
-    return `unread: ${block.start}`;
-  }
-  const { text, options, right, guide, explanation } = block.question;
-  const answered = [
-    options
-      .map(({ id, text: option, points }) =>
-        [id, option, ...(points === undefined ? [] : [points])].join(" "),
-      )
-      .join(", "),
-    right.join(" ") || ["?", block.unclear].join(" ").trim(),
-  ];
-  return [
-    text,
-    ...(options.length > 0 ? answered : ["essay"]),
-    ...(guide === undefined ? [] : [guide]),
-    ...(explanation === undefined ? [] : [`\u2192 ${explanation}`]),
-    ...block.leftOut,
-  ].join(" | ");
-}
-
-const read = (...lines: readonly string[]) =>
-  blocksOf(lines.join("\n")).map(told);
+import { blocksOf } from "../../../../../../src/screens/item-bank/question/paste/reading/reading.ts";
+import { read, told } from "./told.ts";
 
 test("numbered questions with lettered options are read, and one without an answer line has none", () => {
   expect(
@@ -70,23 +36,47 @@ test("numbered questions with lettered options are read, and one without an answ
   ]);
 });
 
-test("options that a document puts on one line, and tabs after its numbers, are read", () => {
+/** Three numbered questions of a document that has their keys at its end. */
+const WITHOUT_KEYS = [
+  ...["1. Red?", "A. Venus", "B. Mars"],
+  ...["2. Blue?", "A. Neptune", "B. Mars"],
+  ...["3. Ringed?", "A. Saturn", "B. Mars"],
+];
+
+/** Those questions, with what is known of the answer of each. */
+const withKeys = (first: string, second: string, third: string) => [
+  `Red? | A Venus, B Mars | ${first}`,
+  `Blue? | A Neptune, B Mars | ${second}`,
+  `Ringed? | A Saturn, B Mars | ${third}`,
+];
+
+/** platform/staff-interface/questions#Number on a line of its own */
+test("a question has the number that a line before it, or its first words, name", () => {
+  const options = ["A. Venus", "B. Mars", "Answer: B"];
+  const blocks = blocksOf(
+    [
+      ...["Soal nomor 5", "Which is red?", ...options],
+      ...["No. 6", "Which is cold?", ...options],
+      ...["Question 7: Which is small?", ...options],
+      ...["No. Soal\t8", "Kompetensi\tPlanet", "8. Which is far?", ...options],
+    ].join("\n"),
+  );
   expect(
-    read(
-      "1.\tWhich planet is red?",
-      "A.\tVenus\tC. Jupiter",
-      "Jawaban: A",
-      "2.\tWhich is blue?",
-      "A. Mars\tB. Neptune   C. Venus",
-      "Jawaban B",
-    ),
+    blocks.map((block) => [
+      block.kind === "question" ? block.number : undefined,
+      told(block),
+    ]),
   ).toEqual([
-    "unread: Which planet is red? Venus C. Jupiter",
-    "Which is blue? | A Mars, B Neptune, C Venus | B",
+    [5, "Which is red? | A Venus, B Mars | B"],
+    [6, "Which is cold? | A Venus, B Mars | B"],
+    [7, "Which is small? | A Venus, B Mars | B"],
+    [undefined, "unread: Kompetensi Planet"],
+    [8, "Which is far? | A Venus, B Mars | B"],
   ]);
 });
 
 /** platform/staff-interface/questions#Answer in a short word or in a sentence */
+/** platform/staff-interface/questions#Letter alone behind the options */
 test("a line that names the answer in other words is never a part of an option, and marks one letter alone", () => {
   for (const [line, right] of [
     ["Answer: B. Mars", "B"],
@@ -101,8 +91,12 @@ test("a line that names the answer in other words is never a part of an option, 
     ["Jawaban yang benar adalah B", "B"],
     ["Jadi, jawaban yang paling tepat untuk soal ini adalah: B.", "B"],
     ["The correct answer to this question is B.", "B"],
+    ["Jawabannya : B", "B"],
+    ["Kunci\tB. Mars", "B"],
+    ["B", "B"],
     ["Jawab: Mars", "? Mars"],
     ["Answer:", "?"],
+    ["Answer: ........", "?"],
     ["Key: E", "? E"],
   ] as const) {
     expect(read("Red?", "A. Venus", "B. Mars", line)).toEqual([
@@ -122,10 +116,10 @@ test("letters that an answer joins are right together, and what it says behind t
   for (const line of [
     ...["Answer: A and C", "Answer: A, C", "Answers: C & A", "Key: A + C."],
     ...["Jawaban: c; a", "Jawaban A dan C", "Kunci: (A), (C)"],
-    "Kunci: A dan C, A",
     "The right answers are A and C",
     "Jawaban yang benar adalah A, C",
     "Answer: A. Mars, C. Rust",
+    "Answer: A. Mars C. Rust",
     "Jawaban: A) Mars dan C) Rust",
   ]) {
     expect(read(...IRON, line)).toEqual([`${asked} | A C`]);
@@ -146,12 +140,26 @@ test("letters that an answer joins are right together, and what it says behind t
 test("an answer that leaves open which option it names marks none", () => {
   for (const stated of [
     ...["A or C", "A atau C", "A/C", "A C", "A. C", "A, or C", "A, C benar"],
-    ...["A. Mars, C. Vesta", "A, E", "A, B, atau C"],
+    ...["A. Mars, C. Vesta", "A, E", "A, B, atau C", "B, B, B"],
+    "a. It is red. b. It shines.",
   ]) {
     expect(read(...IRON, `Answer: ${stated}`)).toEqual([
       `Which hold iron? | A Mars, B Gold, C Rust, D Lead | ? ${stated}`,
     ]);
   }
+});
+
+/** platform/staff-interface/questions#Answers of several questions in one line */
+test("as many letters as there are questions without an answer are of none of them", () => {
+  expect(read(...WITHOUT_KEYS, "Kunci: B, A, C")).toEqual(
+    withKeys("?", "?", "? Kunci: B, A, C"),
+  );
+  expect(
+    read(...WITHOUT_KEYS.slice(0, 3), "Kunci: B", ...IRON, "Kunci: A, C"),
+  ).toEqual([
+    "Red? | A Venus, B Mars | B",
+    "Which hold iron? | A Mars, B Gold, C Rust, D Lead | A C",
+  ]);
 });
 
 /** platform/staff-interface/questions#Instruction that begins as an answer does */
@@ -167,7 +175,8 @@ test("a sentence that begins with the word of an answer and names no letter is n
   ).toEqual([
     "Red? | A Venus, B Mars | B",
     "unread: Jawab soal berikut:",
-    "Who is it? | A The one who gave the answer in part of a test, B A man Key terms: planet | ?",
+    "Who is it? | A The one who gave the answer in part of a test, B A man | ?",
+    "unread: Key terms: planet",
     "Blue? | A Mars, B One that has no jawaban adalah satu | ?",
   ]);
 });
@@ -183,7 +192,7 @@ test("what the line of the answer says behind the letter explains it, but for th
       read("1. Red?", "A. Venus", "B. Mars", line, "2. Blue?", "A. Mars"),
     ).toEqual([
       `Red? | A Venus, B Mars | B | \u2192 ${explained}`,
-      "unread: Blue? Mars",
+      "unread: Blue? A. Mars",
     ]);
   }
   expect(
@@ -194,21 +203,9 @@ test("what the line of the answer says behind the letter explains it, but for th
   ).toEqual(["Red? | A Venus, B Mars | B | \u2192 It rusts.\nAs iron does."]);
 });
 
-/** Three numbered questions of a document that has their keys at its end. */
-const WITHOUT_KEYS = [
-  ...["1. Red?", "A. Venus", "B. Mars"],
-  ...["2. Blue?", "A. Neptune", "B. Mars"],
-  ...["3. Ringed?", "A. Saturn", "B. Mars"],
-];
-
-/** Those questions, with what is known of the answer of each. */
-const withKeys = (first: string, second: string, third: string) => [
-  `Red? | A Venus, B Mars | ${first}`,
-  `Blue? | A Neptune, B Mars | ${second}`,
-  `Ringed? | A Saturn, B Mars | ${third}`,
-];
-
 /** platform/staff-interface/questions#Keys at the end of a document */
+/** platform/staff-interface/questions#Keys of one of several papers */
+/** platform/staff-interface/questions#Keys with their points */
 test("keys that stand together after the questions are the answers of those with their numbers, however they are written", () => {
   for (const keys of [
     ["Kunci: 1. B 2. A 3. A"],
@@ -218,6 +215,10 @@ test("keys that stand together after the questions are the answers of those with
     ["No\tKunci", "1\tB", "2\tA", "3\tA [table]"],
     ["1. B 2. A", "3. A"],
     ["Kunci Jawaban", "Kelas XII", "1 (b); 2 (a); 3 (a)"],
+    ["KUNCI JAWABAN PAKET A", "1. B 2. A 3. A"],
+    ["Kunci jawaban", "Mata pelajaran : IPA", "Kelas : IX", "1.b 2.a 3.a"],
+    ["KUNCI", "No\tJawaban\tSkor", "1\tB\t1", "2\tA\t2.5", "3\tA\t1 [table]"],
+    ["No\tKunci\tSkor\tNo\tKunci\tSkor", "1\tb\t1\t3\ta\t2", "2\ta\t1"],
   ]) {
     expect(read(...WITHOUT_KEYS, ...keys)).toEqual(withKeys("B", "A", "A"));
   }
@@ -302,6 +303,21 @@ test("numbered letters in the text of a question, or in an explanation, are no k
     "Red? | A Venus, B Mars | B",
     "Kunci determinasi\n1 b\n2 a\nWhich plant is it? | A A fern, B A moss | ?",
   ]);
+});
+
+/** platform/staff-interface/questions#Statements answered by their numbers */
+test("as many keys as the text of a question counts statements are of those, and of no other question", () => {
+  const statements = [
+    ...["4. Is it true (B) or false (S)?", "1. Mars is red."],
+    "2. Venus is cold.",
+  ];
+  for (const keys of [["Jawaban: 1. B 2. S"], ["Jawaban:", "1. B", "2. S"]]) {
+    expect(read(...WITHOUT_KEYS, ...statements, ...keys)).toEqual([
+      ...withKeys("?", "?", "?"),
+      "unread: Is it true (B) or false (S)? 1. \u2026",
+      "unread: Jawaban: 1. B 2. S",
+    ]);
+  }
 });
 
 /** What is found of `lines`, one of each question that stands there twice. */
@@ -406,16 +422,16 @@ test("what is no question is named by its first words, and mixes with none besid
       "A. Yes",
       "B. No",
       "Answer: A",
-      "Because its dust is iron oxide.",
+      "Because its dust holds iron oxide.",
       "3. Is Venus?",
       "A. Yes",
       "B. No",
     ),
   ).toEqual([
     "unread: Science, year 7",
-    "unread: Explain why Mars is red, in your own",
+    "unread: Explain why Mars is red, in your own \u2026",
     "Is Mars red? | A Yes, B No | A",
-    "unread: Because its dust is iron oxide.",
+    "unread: Because its dust holds iron oxide.",
     "Is Venus? | A Yes, B No | ?",
   ]);
 });
@@ -428,7 +444,7 @@ test("a heading of answers that are not read is of no option", () => {
     ),
   ).toEqual([
     "Red? | A Venus, B Mars | ?",
-    "unread: KUNCI JAWABAN DAN PEMBAHASAN 1. Jawaban: B Its",
+    "unread: KUNCI JAWABAN DAN PEMBAHASAN 1. Jawaban: B Its \u2026",
   ]);
 });
 
@@ -474,16 +490,16 @@ test("an explanation is read before the line of the answer and after it, however
         "2. Blue?",
         "A. Neptune",
       ),
-    ).toEqual([`${RED} | \u2192 Mars is rusty.`, "unread: Blue? Neptune"]);
+    ).toEqual([`${RED} | \u2192 Mars is rusty.`, "unread: Blue? A. Neptune"]);
   }
   expect(
     read(
       "1. Red?",
       "A. Venus",
       "B. Mars",
-      "Pembahasan: Its dust is iron oxide,",
+      "Pembahasan: Its dust holds iron oxide,",
       "",
-      "as rust is.",
+      "as rust does.",
       "Kunci: B",
       "2. Blue?",
       "A. Neptune",
@@ -491,7 +507,7 @@ test("an explanation is read before the line of the answer and after it, however
       "Kunci: A",
     ),
   ).toEqual([
-    `${RED} | \u2192 Its dust is iron oxide,\nas rust is.`,
+    `${RED} | \u2192 Its dust holds iron oxide,\nas rust does.`,
     "Blue? | A Neptune, B Mars | A",
   ]);
 });
@@ -574,7 +590,7 @@ test("an explanation that is empty is none, and a question without the line of a
       "2. Rusty?",
       "A. Venus",
       "B. Mars",
-      "Pembahasan: Its dust is iron oxide. [gambar]",
+      "Pembahasan: Its dust holds iron oxide. [gambar]",
       "3. Explain why.",
       "4. Blue?",
       "A. Neptune",
@@ -583,7 +599,7 @@ test("an explanation that is empty is none, and a question without the line of a
     ),
   ).toEqual([
     "Red? | A Venus, B Mars | B",
-    "Rusty? | A Venus, B Mars | ? | \u2192 Its dust is iron oxide. | picture",
+    "Rusty? | A Venus, B Mars | ? | \u2192 Its dust holds iron oxide. | picture",
     "unread: Explain why.",
     "Blue? | A Neptune, B a text that gives penjelasan yang rinci | ?",
   ]);
@@ -594,7 +610,7 @@ test("a question without options is an essay where a model answer or an explanat
   expect(
     read(
       ...["1. Is it red?", "A. Yes", "B. No", "Answer: A", "Part two"],
-      ...["1. Why is Mars red?", "Answer: Its dust is iron oxide."],
+      ...["1. Why is Mars red?", "Answer: Its dust holds iron oxide."],
       ...["Explanation: Iron rusts.", "2. Why is it cold?"],
       ...["Jawaban: It is far from the Sun,", "", "and has little air."],
       ...["3. How far is it?", "Explanation: See page 3.", "Answer: Far."],
@@ -603,7 +619,7 @@ test("a question without options is an essay where a model answer or an explanat
   ).toEqual([
     "Is it red? | A Yes, B No | A",
     "unread: Part two",
-    "Why is Mars red? | essay | Its dust is iron oxide. | \u2192 Iron rusts.",
+    "Why is Mars red? | essay | Its dust holds iron oxide. | \u2192 Iron rusts.",
     "Why is it cold? | essay | It is far from the Sun,\nand has little air.",
     "How far is it? | essay | Far. | \u2192 See page 3.",
     "Is it dry? | A Yes, B No | A",
@@ -617,6 +633,25 @@ test("a question without options is an essay where a model answer or an explanat
   ).toEqual([
     "Why is Mars red? | essay | \u2192 Its dust is rust.",
     "Why is it cold? | essay | It is far.",
+  ]);
+});
+
+/** platform/staff-interface/questions#Room for an answer */
+test("the dots that leave room for an answer are none, and show an essay", () => {
+  expect(
+    read(
+      ...[
+        "1. Why is Mars red?",
+        "Jawab : ................",
+        "\u2026\u2026\u2026\u2026",
+      ],
+      ...["2. Red?", "A. Venus", "B. Mars", "Jawaban: ____", "Kunci", "2. B"],
+      ...["3. A"],
+    ),
+  ).toEqual([
+    "Why is Mars red? | essay",
+    "Red? | A Venus, B Mars | B",
+    "unread: Kunci 3. A",
   ]);
 });
 
@@ -681,7 +716,7 @@ test("a question without options whose answer is a letter is not read, nor is an
   ).toEqual([
     "unread: Red?",
     "unread: Blue?",
-    "unread: KUNCI DAN PEMBAHASAN 1. Jawaban: B Its dust",
+    "unread: KUNCI DAN PEMBAHASAN 1. Jawaban: B Its dust \u2026",
     "unread: C",
   ]);
   expect(
@@ -727,12 +762,6 @@ test.for<
       "B. Saturn",
     ],
     "Which has rings?\nPlanet Mass Moons Rings | A Venus, B Saturn | ?",
-  ],
-  [
-    "a heading over answers that are not filled in is named, as a question that ends in its last word would be",
-    ["Question\tA\tB\tAnswer", "Red?\tVenus\tMars\t"],
-    "unread: Question A B Answer",
-    "Red? | A Venus, B Mars | ?",
   ],
   [
     "a heading is known by its explanations where it names the answers in a word of its own",
@@ -858,6 +887,29 @@ test.for<
   expect(read(...lines)).toEqual(blocks);
 });
 
+/** platform/staff-interface/questions#Passage of counted sentences */
+test("a passage whose sentences are counted in several paragraphs is of one question", () => {
+  const passage = [
+    ...["(1) Cats purr. (2) Cats sleep. (3) Cats leap.", ""],
+    ...["(4) Dogs bark. (5) Dogs guard.", ""],
+  ];
+  const asked = ["Which tells of guarding?", "A. (1)", "B. (5)", "Answer: B"];
+  const told =
+    "(1) Cats purr. (2) Cats sleep. (3) Cats leap.\n(4) Dogs bark. (5) Dogs guard.\nWhich tells of guarding? | A (1), B (5) | B";
+  expect(read("2. Read this:", "", ...passage, ...asked)).toEqual([
+    `Read this:\n${told}`,
+  ]);
+  expect(
+    read(
+      ...["3. Red?", "A. Venus", "B. Mars", "Answer: B"],
+      ...["Explanation: Rust.", "4. Read this:", "", ...passage, ...asked],
+    ),
+  ).toEqual([
+    "Red? | A Venus, B Mars | B | \u2192 Rust.",
+    `Read this:\n${told}`,
+  ]);
+});
+
 /** platform/staff-interface/questions#Rows of a spreadsheet */
 test("rows of a spreadsheet are each a question", () => {
   expect(
@@ -893,6 +945,53 @@ test("a column of explanations is read with a heading or without one, wherever t
       "2\tBlue?\tNeptune\tMars\t\tA",
     ),
   ).toEqual([RED, BLUE]);
+});
+
+/** platform/staff-interface/questions#Sheet with a column for the level */
+test("the headings of a spreadsheet say what its columns hold, and one that they name otherwise is left out", () => {
+  const MARS = "Red? | A Venus, B Mars | B";
+  for (const [heads, row] of [
+    ["No\tLevel\tSoal\tA\tB\tKunci", "1\tC1\tRed?\tVenus\tMars\tB"],
+    ["Butir Soal\tLevel\tOpsi A\tOpsi B\tKey", "Red?\tC1\tVenus\tMars\tB"],
+    ["Kunci\tB\tA\tLevel\tSoal", "B\tMars\tVenus\tC1\tRed?"],
+  ] as const) {
+    expect(read(heads, row), heads).toEqual(["unread: Level", MARS]);
+  }
+  expect(read("Question\tA\tB\tAnswer", "Red?\tVenus\tMars\t")).toEqual([
+    "Red? | A Venus, B Mars | ?",
+  ]);
+  // Headings that name two columns alike, or none of the questions, say
+  // nothing for certain.
+  for (const heads of [
+    "Materi\tA\tB\tKunci",
+    "Soal\tA\tA\tKunci",
+    "Soal\tA\tC\tKunci",
+  ]) {
+    expect(read(heads, "Red?\tVenus\tMars\tB"), heads).toEqual([
+      "unread: Red? Venus Mars B",
+    ]);
+  }
+});
+
+/** platform/staff-interface/questions#Sheet without headings */
+test("a row of a spreadsheet without headings is not read where it may hold more than a question", () => {
+  for (const rows of [
+    ["1\tC1\tWhich is red?\tVenus\tMars\tB"],
+    ["Our planets\tWhich is red?\tVenus\tMars\tB"],
+    ["Our planets\tRed one\tVenus\tB", "Our planets\tBlue one\tMars\tB"],
+    ["Which is red?\t2\tVenus\tMars\tB", "Blue?\t1\tNeptune\tMars\tA"],
+    ["Which is red?\tC1\tVenus\tMars\tB"],
+    ["Which is red?\tVenus\tMars\tB\t2"],
+  ]) {
+    expect(
+      read(...rows).filter((block) => !block.startsWith("unread: ")),
+      rows.join(),
+    ).toEqual([]);
+  }
+  // Questions may ask alike, and all options be numbers.
+  expect(read("Which is it?\t2\t3\tA", "Which is it?\tVenus\tMars\tB")).toEqual(
+    ["Which is it? | A 2, B 3 | A", "Which is it? | A Venus, B Mars | B"],
+  );
 });
 
 test("options that are single letters, or that a heading might name, are options", () => {
@@ -967,117 +1066,6 @@ test("the mark of what was left out is of no text, and names its question", () =
   ]);
 });
 
-/** The marks of the interface in English. */
-const MARKS = {
-  picture: "[picture]",
-  formula: "[formula]",
-  table: "[table]",
-};
-
-/** What is pasted as `text`, copied beside `html` and `rtf`. */
-function pasted(text: string, html: string, rtf = "", first = 1) {
-  const data = new DataTransfer();
-  data.setData("text/plain", text);
-  data.setData("text/html", html);
-  data.setData("text/rtf", rtf);
-  return pastedFrom(data, MARKS, first);
-}
-
-/** Three questions as Word copies them, the numbers of its lists text. */
-const WORD = {
-  text: [
-    "1.\tWhich planet is red?",
-    "A.\tVenus",
-    "B.\tMars",
-    "Answer: B",
-    "2.\tWhich is this?",
-    "A.\tEarth",
-    "B.\tMars",
-    "Answer: A",
-    "3.\tWhat is it worth?",
-    "A.\t1",
-    "B.\t2",
-  ].join("\r\n"),
-  html: (inSecond: string, inThird = "", between = "") => `<html><head>
-<style><!-- p.MsoNormal {margin:0} --></style></head><body><!--StartFragment-->
-<p><![if !supportLists]><span>1.<span>&nbsp;&nbsp;</span></span><![endif]>Which planet is <b>red</b>?</p>
-<p><![if !supportLists]>A.<![endif]>Venus</p><p>B. Mars</p><p>Answer: B</p>${between}
-<p>2. Which is this?</p>${inSecond}<p>A. Earth</p><p>B. Mars</p><p>Answer: A</p>
-<p>3. What is it ${inThird}worth?</p><p>A. 1</p><p>B. 2</p><!--EndFragment--></body></html>`,
-};
-
-const PICTURE = `<p><!--[if gte vml 1]><v:shape><v:imagedata src="file:///a.png"/></v:shape><![endif]--><![if !vml]><img src="file:///a.png"><![endif]></p>`;
-
-/** A red and a blue picture of one pixel each, in base 64. */
-const RED =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mM4oSECAALAAQU6AZO3AAAAAElFTkSuQmCC";
-const BLUE =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mMQ0TgBAAFYAQU6H8+JAAAAAElFTkSuQmCC";
-
-/** The HTML of the picture `data`, held in its address. */
-const held = (data: string, alt = "") =>
-  `<img src="data:image/png;base64,${data}" alt="${alt}">`;
-
-/** What `pictures` hold, in base 64. */
-async function heldBy(pictures: ReturnType<typeof pasted>["pictures"]) {
-  return Promise.all(
-    pictures.map(async ({ file }) =>
-      btoa(String.fromCharCode(...new Uint8Array(await file.arrayBuffer()))),
-    ),
-  );
-}
-
-/**
- * platform/staff-interface/questions#Picture between a question and its options
- * platform/staff-interface/questions#Options that are pictures
- */
-test.for([
-  [
-    "on a line of its own between a question and its options",
-    "1.\tWhich is this? / # / A.\tVenus / B.\tMars",
-    "1.\tWhich is this? / [picture 1] / A.\tVenus / B.\tMars",
-  ],
-  [
-    "among the words of a line",
-    "1. Is # the sign of Mars? / A. # Yes / B. No #",
-    "1. Is [picture 1] the sign of Mars? / A. [picture 2] Yes / B. No [picture 3]",
-  ],
-  [
-    "behind the letter of an option that has no words",
-    "1. Which is Mars? / # / A. # / B. # / Answer: B",
-    "1. Which is Mars? / [picture 1] / A. [picture 2] / B. [picture 3] / Answer: B",
-  ],
-  [
-    "in the question whose number it stands above",
-    "1. Red? / A. Venus / B. Mars / Answer: B / # / 2. Which? / A. Venus / B. Mars / # / 3. And this?",
-    "1. Red? / A. Venus / B. Mars / Answer: B /  / 2. [picture 1] / Which? / A. Venus / B. Mars /  / 3. [picture 2] / And this?",
-  ],
-  [
-    "in the explanation it stands behind",
-    "1. Red? / A. Venus / B. Mars / Answer: B / Explanation: Rust. / # / 2. Blue?",
-    "1. Red? / A. Venus / B. Mars / Answer: B / Explanation: Rust. / [picture 1] / 2. Blue?",
-  ],
-] as const)("a picture stands %s", ([, document, marked]) => {
-  const lines = document.split(" / ");
-  const text = lines.map((line) => line.replaceAll(/ ?#/g, "")).join("\r\n");
-  const html = lines.map((line) => `<p>${line.replaceAll("#", held(RED))}</p>`);
-  expect(pasted(text, html.join("\n")).text.split("\n").join(" / ")).toBe(
-    marked,
-  );
-});
-
-test("a picture in a spreadsheet stays in its cell", () => {
-  const cells = ["Which is this? #", "A. # Venus", "B. Mars", "#", "B"];
-  expect(
-    pasted(
-      cells.map((cell) => cell.replaceAll(/# ?/g, "").trim()).join("\t"),
-      `<table><tr>${cells.map((cell) => `<td>${cell.replaceAll("#", held(RED))}</td>`).join("")}</tr></table>`,
-    ).text,
-  ).toBe(
-    "Which is this? [picture 1]\tA. [picture 2] Venus\tB. Mars [picture 3]\t\tB",
-  );
-});
-
 test("a picture is a text or an option without a word, and one that did not come along leaves none", () => {
   const asked = "1. [picture 4]\nA. [gambar 5]\nB. [Picture 6]\nAnswer: B";
   const isHeld = (...numbers: readonly string[]) =>
@@ -1093,118 +1081,6 @@ test("a picture is a text or an option without a word, and one that did not come
       told,
     ),
   ).toEqual(["unread: [picture] Venus [picture] Mars [picture]"]);
-});
-
-/** The pictures `data` as Word has them in RTF, each with a copy for old programs. */
-const inRtf = (...data: readonly string[]) =>
-  `{\\rtf1\\ansi{\\*\\listtable{\\*\\listpicture{\\*\\shppict{\\pict\\pngblip 00}}}}\\pard 1. Which?${data
-    .map((each) => {
-      const digits = Array.from(atob(each), (byte) =>
-        (byte.codePointAt(0) ?? 0).toString(16).padStart(2, "0"),
-      ).join("");
-      return `{\\*\\shppict{\\pict{\\*\\picprop{\\sp{\\sn pibName}{\\sv a\\}.png}}}\\picw26\\pich26\\pngblip\\bliptag-12{\\*\\blipuid 89ab}${digits.replaceAll(/.{128}/g, "$&\r\n")}}}{\\nonshppict{\\pict\\wmetafile8 0100}}`;
-    })
-    .join("\\par ")}}`;
-
-/** What Word has in its HTML for a picture, or for a shape it draws. */
-const byWord = (drawn: "imagedata" | "oval", alt = "") =>
-  `<p><!--[if gte vml 1]><v:shape><v:${drawn} src="file:///a.png"/></v:shape><![endif]--><![if !vml]><img src="file:///a.png" alt="${alt}"><![endif]></p>`;
-
-/** platform/staff-interface/questions#Picture between a question and its options */
-test("the bytes of a picture come from the HTML, or from the RTF beside it where that has each of them", async () => {
-  const text = "1. Which?\nA. Venus\nB. Mars";
-  const html = `<p>1. Which?</p>${byWord("imagedata", "A red\n dot")}${byWord("oval")}${byWord("imagedata", "a.png")}<p>A. Venus</p>`;
-  const { text: marked, pictures } = pasted(text, html, inRtf(RED, BLUE), 7);
-  expect(marked).toBe(
-    "1. Which?\n[picture 7]\n[picture]\n[picture 8]\nA. Venus\nB. Mars",
-  );
-  expect(pictures).toMatchObject([
-    { number: 7, alt: "A red dot", file: { type: "image/png" } },
-    { number: 8, alt: null, file: { type: "image/png" } },
-  ]);
-  expect(await heldBy(pictures)).toEqual([RED, BLUE]);
-
-  const fewer = pasted(text, html + held(BLUE, "Neptune"), inRtf(RED));
-  expect(await heldBy(fewer.pictures)).toEqual([BLUE]);
-  expect(fewer.pictures).toMatchObject([{ alt: "Neptune" }]);
-  for (const unread of [
-    `<img src="https://pictures.example/a.png">`,
-    `<img src="blob:https://pictures.example/1">`,
-    `<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
-    `<img src="data:image/png;base64,%">`,
-  ]) {
-    expect(pasted(text, `<p>1. Which?</p>${unread}`, inRtf(RED, RED))).toEqual({
-      text: "1. Which?\n[picture]\nA. Venus\nB. Mars",
-      pictures: [],
-    });
-  }
-});
-
-/** platform/staff-interface/questions#Picture that cannot be read */
-test("a picture between a question and its options is named beside that question, and one after an answer beside the next", () => {
-  for (const html of [WORD.html(PICTURE), WORD.html("", "", PICTURE)]) {
-    const blocks = blocksOf(pasted(WORD.text, html).text);
-    expect(blocks.map((block) => told(block))).toEqual([
-      "Which planet is red? | A Venus, B Mars | B",
-      "Which is this? | A Earth, B Mars | A | picture",
-      "What is it worth? | A 1, B 2 | ?",
-    ]);
-  }
-});
-
-/** platform/staff-interface/questions#Formula of a word processor */
-/** A formula as Word copies it, with the picture that it shows of it. */
-const FORMULA = `<!--[if gte msEquation 12]><m:oMath><m:r>x</m:r></m:oMath><![endif]--><![if !msEquation]><span><![if !vml]><img src="file:///b.png"><![endif]></span><![endif]>`;
-
-test("a formula that arrives as no text is named beside its question, and not as the picture Word shows of it", () => {
-  for (const html of [FORMULA, "<math><mfrac><mn></mn></mfrac></math>"]) {
-    expect(
-      blocksOf(pasted(WORD.text, WORD.html("", html)).text).map(told),
-    ).toEqual([
-      "Which planet is red? | A Venus, B Mars | B",
-      "Which is this? | A Earth, B Mars | A",
-      "What is it worth? | A 1, B 2 | ? | formula",
-    ]);
-  }
-});
-
-test("an option that is a formula in the HTML is not taken for the same number in the explanation, whose picture stays there", () => {
-  const { text } = pasted(
-    "1. How many?\nA. 12\nB. 13\nAnswer: A\nExplanation: There are 12.",
-    `<p>1. How many?</p><p>A. ${FORMULA}</p><p>B. 13</p><p>Answer: A</p><p>Explanation: ${held(RED)} There are 12.</p>`,
-  );
-  expect(text.split("\n").at(-1)).toBe(
-    "Explanation: [picture 1] There are 12.",
-  );
-});
-
-test("a table is named beside its question, and neither the cells of a spreadsheet nor options or an explanation set out in a table are one", () => {
-  const table = (...cells: readonly string[]) =>
-    `<table><tr>${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr></table>`;
-  const rows = "Red?\tVenus\tMars\tB";
-  expect(pasted(rows, table("Red?", "Venus", "Mars", "B")).text).toBe(rows);
-  const options = "1. Red?\nA. Venus\tB. Mars";
-  expect(
-    pasted(options, `<p>1. Red?</p>${table("A. Venus", "B. Mars")}`).text,
-  ).toBe(options);
-  expect(
-    pasted(
-      "1. Which mass is this?\nMars\t0.642\nA. Venus\nB. Mars",
-      `<ol><li>Which mass is this?</li></ol>${table("Mars", "0.642")}<p>A. Venus</p><p>B. Mars</p>`,
-    ).text,
-  ).toBe("1. Which mass is this?\nMars\t0.642 [table]\nA. Venus\nB. Mars");
-  const explained = "1. Red?\nA. Venus\nB. Mars\nPembahasan: Rust.\tKunci";
-  const red = "<p>1. Red?</p><p>A. Venus</p><p>B. Mars</p>";
-  expect(
-    pasted(explained, red + table("Pembahasan: Rust.", "Kunci")).text,
-  ).toBe(explained);
-  const headed = "1. Red?\nIstilah\tPenjelasan\nA. Venus\nB. Mars";
-  expect(
-    pasted(
-      headed,
-      `<p>1. Red?</p>${table("Istilah", "Penjelasan")}<p>A. Venus</p>`,
-    ).text,
-  ).toContain("Penjelasan [table]");
 });
 
 /** platform/staff-interface/questions#Lines broken within a paragraph */
@@ -1230,7 +1106,9 @@ test("what no file holds is left out before anything is compared, and the lines 
       saved: {},
     },
   ).map((each) => each.question);
-  expect(question && twinsOf(question)).toEqual([{ id: "B", twin: "A" }]);
+  expect(question && twinsOf(question, String)).toEqual([
+    { name: "B", twin: "A" },
+  ]);
   expect(question && questionOf(question, {}, "en").text).toBe(
     "<p>Half \ufffd a sign</p>",
   );
@@ -1263,7 +1141,6 @@ test("what a paste brings that XML does not hold is no part of a question", () =
     options: [
       { id: "A", text: "Yes\u000b" },
       { id: "B", text: "No" },
-      { id: "C", text: "\u0002" },
     ],
     labels: "capital_letters",
     right: ["A"],
@@ -1291,6 +1168,8 @@ describe("a text whose lines a pattern could try in many ways", () => {
     `Red?\nA. Venus\nB. Mars\nJawaban: B\nPembahasan:\n${"x\nA. y\n".repeat(many)}`,
     `Red?\t${'""'.repeat(many)}x\tMars\tB`,
     `${asked}Kunci: ${"1 a ".repeat(many)}x`,
+    `${asked}Kunci: 1. a${" ".repeat(many)}x`,
+    `${asked}${"Kunci\n".repeat(many)}`,
     `${asked}${"Kunci\n1. a\n".repeat(many)}`,
     `${asked}${"1. a\n".repeat(many)}`,
     `1. Why?\nJawaban:\n${"2. x\n".repeat(many)}Pembahasan: y`,
