@@ -32,6 +32,7 @@ const QUESTION: CorrectedContent = {
   version: 3,
   corrected_at: "2027-01-09T07:05:00Z",
   corrected_by: "Rina Halim",
+  leaves_engine_score: false,
   differences: [],
 };
 
@@ -42,6 +43,7 @@ const TEST: CorrectedContent = {
   version: 2,
   corrected_at: "2027-01-09T07:20:00Z",
   scoring: ["conversion_table", "pass_mark"],
+  leaves_engine_score: false,
   differences: [],
 };
 
@@ -142,6 +144,16 @@ test("a version that does not allow marks given says how many answers have one",
     [WORDS.correctedWithIt(1), WORDS.marksOutOfRange(2)],
     [],
   ]);
+});
+
+/** platform/staff-interface/results#Ability from before a corrected key */
+test("a question corrected in an adaptive test says beforehand that a score of its engine stays", async () => {
+  for (const leaves of [false, true]) {
+    const { host } = await shown([
+      { ...QUESTION, leaves_engine_score: leaves },
+    ]);
+    expect(host.textContent.includes(WORDS.leavesEngineScore)).toBe(leaves);
+  }
 });
 
 /** platform/staff-interface/results#Test with another time limit */

@@ -342,8 +342,9 @@
       "scale": { "$ref": "#/scores/0/scale" },
       "conversion": {
         "roundTo": 1,
+        "wholePoints": true,
         "placeholder": {
-          "reason": "No document says how the ratings of a text or of an answer spoken become the score of its section, and the raters keep the parameters secret (PED p. 71). The reference simulation places their points on the line of the other sections.",
+          "reason": "No document says how the ratings of a text or of an answer spoken become the score of its section, and the raters keep the parameters secret (PED p. 71). The reference simulation places their points on the line of the other sections, rounded to a whole number first, since the tables of PS22 have a score for each whole number alone.",
           "sought": ["UM", "PS22", "PETA", "PU23", "PED"]
         },
         "demands": ["scaled-score-from-a-table"]

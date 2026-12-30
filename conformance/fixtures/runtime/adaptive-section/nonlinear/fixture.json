@@ -1,5 +1,5 @@
 {
-  "title": "An adaptive section of a nonlinear test part asks for a stage when the candidate reaches its place and when the candidate moves on from the last item it presented, reports every item it presented with each request, and leaves those items open to the candidate once it ends",
+  "title": "An adaptive section of a nonlinear test part asks for a stage when the candidate reaches its place and when the candidate moves on from the last item it presented, reports every item it presented with each request, and closes those items as it ends, to which the candidate may go back",
   "sources": [
     {
       "document": "CAT 1.0 implementation guide",
@@ -15,6 +15,11 @@
       "document": "QTI 3.0.1 information model",
       "section": "2.8.2 Navigation and Submission",
       "quote": "A test-part in nonlinear mode removes this restriction - the candidate is free to navigate to any item in the test at any time."
+    },
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.2 Item Stage",
+      "quote": "After session-end, the sessionIdentifier becomes invalid and no further requests should be made to the CAT engine with that sessionIdentifier."
     }
   ],
   "interpretations": ["INT-043", "INT-059"],
@@ -203,8 +208,22 @@
           "position": {
             "testPart": "P1",
             "item": "Q3"
+          },
+          "items": {
+            "Q3": {
+              "state": "closed"
+            }
           }
         }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:40Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "rejected": true
       }
     }
   ]

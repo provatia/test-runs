@@ -28,9 +28,9 @@ pub enum TestInputError {
     /// no candidate input.
     #[error("the session awaits the opening of a test part")]
     AwaitingOpening,
-    /// The stage is of this adaptive section, whose stage the session does
-    /// not await.
-    #[error("the session awaits no stage of {0}")]
+    /// The stage, or the answer to a last report, is of this adaptive
+    /// section, of which the session awaits none.
+    #[error("the session awaits no answer of a CAT engine for {0}")]
     NotAwaiting(Identifier),
     /// The stage names this item reference, which the adaptive section does
     /// not hold, or which the session presents already or the stage names

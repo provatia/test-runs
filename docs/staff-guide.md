@@ -514,7 +514,7 @@ A question that turns out wrong can still be [corrected](#correct-a-question), b
 
 With no candidate yet, press **Publish without candidates** instead, as for a test sold to [one buyer after another](#sell-one-place-after-another).
 
-If the test cannot be shown to candidates, the screen lists why. Where it lets another service choose its questions, enter that service's details under **CAT engines** and publish again.
+If the test cannot be shown to candidates, the screen lists why. Where it lets another service choose its questions, enter that service's details under **CAT engines** and publish again. The service is not told who has taken the test before, and may choose the same questions for them: for a second attempt, use a test with other questions.
 
 ### Make another like it
 
@@ -594,9 +594,13 @@ Press their name, from **Look at each of these** or from **Everyone**, which fin
 
 **Everything that happened** lists each step of the candidate, from entering the code to finishing.
 
+Who stands under **Look at each of these** as "waiting for the CAT engine for …" has no next question, since the service that chooses it fails. There is nothing to press: tell whoever runs this installation. Their time stands still, their screen says so, and they go on by themselves once the service answers. After 10 minutes, their section [ends early](#when-a-section-was-cut-short).
+
 ### The whole room
 
 **Whole room** holds **Pause all …**, **Resume all … who are paused**, and **More time for everyone**, as for a fire alarm. Where something was not done for a candidate, "It was not done for these:" names them.
+
+**Write down what happened**, there and under **What was written down**, keeps once what happened to everybody, such as the alarm: choose the room, or **The whole examination**, under **To whom it happened**. The report and the record of each of them tell it. What concerns one candidate alone, write down at that candidate.
 
 Once every room is paused, nobody can start either, also after you resumed each candidate by themselves: the screen says "Nobody can start until it is resumed for everyone." **Resume for everyone** ends that. An administrator, or whoever is assigned to every room, has it.
 
@@ -638,7 +642,7 @@ In an examination taken in Safe Exam Browser, candidates leave the browser with 
 
 An examination closes by itself once nobody can start it and nobody is taking it any more. Where no time limit ends the test, one candidate may keep it open: after the last start, its page says how many are still taking it, and offers **Close the examination**. To close it earlier, press **More** › **Close the examination** on its page. It says how many are still taking it, and how many may still start it. Once you confirm, it ends for them at once, with their saved answers, and does not open again. **Invigilation** says "The examination can be closed." once everyone in every room has finished, and nobody has an attempt left.
 
-Once it is closed, **Report** on its page shows who did not take it, the **Attendance list**, **What happened**, and the **Signatures**. A room has a report of its own as soon as its times are over and everyone in it has finished, while the others still write: its staff open it from **Invigilation**, or from the examination's page, and sign for their room alone. The report of the whole then holds their signatures.
+Once it is closed, **Report** on its page shows who did not take it, the **Attendance list**, **What happened**, with whose sections a CAT engine's failure cut short, and the **Signatures**. A room has a report of its own as soon as its times are over and everyone in it has finished, while the others still write: its staff open it from **Invigilation**, or from the examination's page, and sign for their room alone. The report of the whole then holds their signatures.
 
 1. Read the report. **Print** prints it.
 2. Press **Sign the report**. Your name and the time are added. If the report changed after you opened it, the page shows it as it is now and signs nothing: read it again, and press once more.
@@ -710,13 +714,13 @@ Where the examination issues score reports, **Download the score report** beside
 
 ### Give a score that did not arrive
 
-The CAT engine of an adaptive test may leave out a score it should give. The result then says "Waits for a score of the test", and is not released. Open the result. Under **Score that did not arrive**, enter it, and press **Give this score**, or press **Go without it** when there is none. For a score from an earlier stage, such as "Nilai SKD", press **Enter on the candidate's page** there.
+The CAT engine of an adaptive test counts the last answers after the candidate has finished, mostly within a second. Until then the result says "Waits for a score of the test", and is not released. Where the score does not come, ask whoever runs the engine, and open the result. Under **Score that did not arrive**, enter it, and press **Give this score**, or press **Go without it** when there is none. For a score from an earlier stage, such as "Nilai SKD", press **Enter on the candidate's page** there.
 
 Later, **Change** beside the score puts a wrong one right. Once the result is released, the page also asks why it changes: whoever defends the result reads your words under **How this result came about**.
 
 ### When a section was cut short
 
-A CAT engine that fails for 10 minutes ends its section early, and the candidate goes on with the rest. Their score then counts only the questions they were given. The list of results says "cut short by a failure" at their name, and the result names the section. For them to write again, make [another like this](#make-another-like-it) before you release it.
+A CAT engine that fails for 10 minutes ends its section early, and the candidate goes on with the rest. Its score follows once the engine answers again, or you [give it](#give-a-score-that-did-not-arrive). The list of results says "cut short by a failure" at their name, the result and the [report](#closing-and-the-report) name the section, and the candidate reads that a part ended early because of a failure. For them to write again, make [another like this](#make-another-like-it) before you release it.
 
 ### Correct a score
 
@@ -755,7 +759,7 @@ A question without a right answer is annulled, and needs no new version:
 1. On the question's page, press **Give everyone its points** beside the examination.
 2. The window says how many people get how many points. Enter why, and press the first button.
 
-Everyone who was given the question gets its points, whatever they answered, and also who never opened it. Who still writes has them once done. Each result then says who gave them, when, and why. A mark is [corrected](#correct-a-score) by hand instead. Leave the question out of later tests.
+Everyone who was given the question gets its points, whatever they answered, and also who never opened it. A score that a CAT engine computed [stays as it was](#when-a-score-comes-from-a-cat-engine). Who still writes has them once done. Each result then says who gave them, when, and why. A mark is [corrected](#correct-a-score) by hand instead. Leave the question out of later tests.
 
 Released results change too. A mark stays, unless the version does not allow it, such as 4 points where it gives 2 at most. The screen says so before you press: "… answers have a mark that this version does not allow." Each of these answers waits for a marker again, and until it is marked its candidate has no score and no rank. If the points were a mistake, correct them and rescore again: the earlier marks then count again, except where the answer has been marked since.
 
@@ -763,7 +767,7 @@ Released results change too. A mark stays, unless the version does not allow it,
 
 A candidate whose score stayed may have another rank, because others moved. In an examination with cohort scores the list follows once these are computed again, within a minute.
 
-Some imported questions keep an old score, and **Results** then says "The rescoring left an old score in … results."
+Some imported questions keep an old score, and so does [what a CAT engine computed](#when-a-score-comes-from-a-cat-engine). **Results** then says "The rescoring left an old score in … results."
 
 1. Press **Show only these**, and press a candidate's name. The question says which version did not score it, and why.
 2. If the score is wrong, press **Correct …**, change the question so that it can score it, and rescore. Only a mark can be [corrected](#correct-a-score) by hand.
@@ -773,3 +777,11 @@ Some imported questions keep an old score, and **Results** then says "The rescor
 | Gives hints between tries | Of a candidate who tried more than once, since only the last answer is kept | Gives no hints between tries, and scores every candidate by their last answer |
 | Shows each candidate numbers of their own | Of a candidate to whom the version would have shown other numbers | Shows the same numbers, and corrects only how the answer is scored |
 | Has an answer that could not be read when the examination ended | Of that candidate, who has no score for the question | None. Press **Correct …**, then **Give everyone its points** |
+
+#### When a score comes from a CAT engine
+
+In an adaptive test, the CAT engine computes a score such as an ability from the answers as they are scored at the exam. When you correct a key or give everyone the points of a question, the points of that question change, and the ability does not. Whoever answered the question otherwise than the old key said may have passed or failed by it.
+
+1. In **Results**, press **Show only these**, and press a candidate's name. "This score is the one from before the rescoring" stands under each such score.
+2. Have whoever runs the engine compute it again. They need the test, which you [export](#export-or-delete), and the points of each question the candidate had, from their result or, for several, from **Download … as QTI**.
+3. Press **Change** beside the score, enter the new one, and press **Give this score**. Enter it even if it stays the same: the result then says so no longer.

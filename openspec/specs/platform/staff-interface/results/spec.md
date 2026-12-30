@@ -185,7 +185,7 @@ Each list of results SHALL say of an attempt that a request terminated that it w
 - **THEN** the row of that candidate says that their attempt was ended for misconduct and names no rank, and the row of the other names their rank alone
 
 ### Requirement: Sections cut short are said
-Where a CAT engine's failure cut a section of an attempt short, the staff interface SHALL say so in each list of results and on the result of the attempt, which SHALL name the section and say that the score counts only the questions given until then.
+Where a CAT engine's failure cut a section of an attempt short, the staff interface SHALL say so in each list of results and on the result of the attempt, which SHALL name the section.
 
 #### Scenario: Section cut short
 - **WHEN** an administrator opens the results of an examination, one of whose candidates lost the section "Planets" to a failure of its CAT engine, and then that candidate's result
@@ -265,6 +265,13 @@ Where a rescoring left the score of a question as it was (`specs/platform/rescor
 #### Scenario: Rescoring with a version that shows other numbers
 - **WHEN** an administrator opens the result of a candidate to whom version 2 of a question would have shown other numbers, in an examination that was then rescored with it
 - **THEN** the result says so with the question, and that a correction that keeps the numbers the candidate saw can score it
+
+### Requirement: Scores of a CAT engine a rescoring left are said
+Where a rescoring outdated a score that a CAT engine computed (`specs/platform/rescoring` "Scores of a CAT engine a rescoring left"), the result SHALL say so with the score, and to a staff member with `results:write` that whoever runs the engine computes it again and that it is entered by "Change". The window that gives everyone the points of a question, and the screen that rescores with a corrected one, SHALL say before that such a score stays.
+
+#### Scenario: Ability from before a corrected key
+- **WHEN** an administrator opens the screen that rescores an adaptive test with a corrected question, and then the result of a candidate whose ability a CAT engine computed by the old key
+- **THEN** the screen says that a score of the engine stays as it was, and the result says so with the ability, and what to do
 
 ### Requirement: Results with a score a rescoring left are found
 The results of an examination SHALL say in how many of them a rescoring left a score (`specs/platform/rescoring` "Results with a score a rescoring left"), and SHALL lead to those alone. Each list of results SHALL say so of the attempt.

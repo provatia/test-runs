@@ -10,6 +10,7 @@ import {
   newPage,
   publishExamination,
 } from "../../steps/simulation.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   expectOptions,
   playsOnRun,
@@ -95,3 +96,5 @@ test("a candidate of JLPT N5 reads kanji with their readings, takes the three pa
     scores,
   );
 });
+
+takenByEachHand({ programme: "jlpt", test: "JLPT" });

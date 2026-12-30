@@ -127,6 +127,7 @@ A candidate erased at their institution's request stays identifiable from what t
 | The LTI tool keeps an erased candidate's attempts with the learner's subject claim, and their scores and score timestamps, those of a delivery deleted before the erasure among them | `specs/lti/personal-data` "Attempts erased or deleted" |
 | The assessment platform keeps the name, the reference, the candidate identifier, or a mark's comment of an erased candidate | `specs/platform/candidates` "Completion of an erasure" |
 | The assessment platform keeps what an incident tells of an erased candidate | `specs/platform/candidates` "Erasure of a candidate record" |
+| Staff write about one candidate in an incident of a room, which stays when that candidate is erased | `specs/platform/staff-interface/invigilation` "What happened to a room, written down once" |
 
 ## Candidates' photos
 

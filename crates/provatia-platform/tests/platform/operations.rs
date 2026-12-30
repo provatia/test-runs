@@ -188,6 +188,7 @@ const OF_SCOPES: [(Scope, &[Named]); 19] = [
                 "/v1/examinations/{examination}/safe-exam-browser-quit-password",
             ),
             ("POST", "/v1/examinations/{examination}/suspension"),
+            ("POST", "/v1/examinations/{examination}/incidents"),
             ("POST", "/v1/examinations/{examination}/resumption"),
             ("POST", "/v1/examinations/{examination}/time"),
             (

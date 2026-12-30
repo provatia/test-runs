@@ -1,22 +1,21 @@
-//! The entries whose additional time or breaks may not fit before the end of
-//! an examination, of which staff learn before its publication
+//! The entries that the end of an examination may cut short, since their
+//! additional time or breaks may not fit before it, of which staff learn
+//! before its publication
 //! (`specs/platform/attempt-settings` "Time that does not fit before the
 //! end").
-
-use std::time::Duration;
 
 use serde::Serialize;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::ExaminationSettings;
-use super::entry_times::EntryGroup;
+use super::entry_times::{EntryGroup, longest_breaks};
 use super::test_times::{TestTimes, TimeTerms, later};
 
 /// The entries whose candidates may not finish before the end of the
 /// examination with the additional time or the breaks they are given.
 #[derive(Debug, Default, PartialEq, Eq, Serialize, ToSchema)]
-pub(crate) struct UnfitBreaks {
+pub(crate) struct CutShort {
     /// How many entries.
     #[schema(minimum = 0)]
     entries: i64,
@@ -35,13 +34,13 @@ pub(crate) struct UnfitBreaks {
 /// Those of `groups`, the entries of the examination of `settings`, whose
 /// test has `times`, that may not finish before its end by their additional
 /// time or breaks: none when it states no end.
-pub(crate) fn count_unfit(
+pub(crate) fn count(
     settings: &ExaminationSettings,
     times: &TestTimes,
     groups: &[EntryGroup],
-) -> UnfitBreaks {
+) -> CutShort {
     let Some(end) = settings.window.ends_at() else {
-        return UnfitBreaks::default();
+        return CutShort::default();
     };
     let mut entries = 0;
     let mut finishes_at = Some(end);
@@ -55,7 +54,7 @@ pub(crate) fn count_unfit(
             finishes_at = finishes_at.zip(own).map(|(latest, own)| latest.max(own));
         }
     }
-    UnfitBreaks {
+    CutShort {
         entries,
         finishes_at: finishes_at.filter(|_| entries > 0),
     }
@@ -76,20 +75,6 @@ fn latest_finish(
         times.last_close(&settings.part_schedule, terms)?
     };
     Some(later(finish, longest_breaks(settings, terms)?))
-}
-
-/// How long the breaks of an attempt with `terms` last at most, together, in
-/// the examination of `settings`; `None` where nothing limits them.
-pub(super) fn longest_breaks(
-    settings: &ExaminationSettings,
-    terms: &TimeTerms,
-) -> Option<Duration> {
-    if terms.breaks {
-        let minutes = settings.break_minutes?;
-        Some(Duration::from_mins(minutes.unsigned_abs().into()))
-    } else {
-        Some(Duration::ZERO)
-    }
 }
 
 #[cfg(test)]
@@ -164,7 +149,7 @@ mod tests {
         let two_hours = Some(7_200.0);
         let quarter = Some(datetime!(2047-01-11 11:15 UTC));
         let hour = Some(datetime!(2047-01-11 12:00 UTC));
-        for (break_minutes, seconds, supports, entries_unfit, finishes_at) in [
+        for (break_minutes, seconds, supports, entries_cut, finishes_at) in [
             (Some(15), two_hours, &[BREAKS][..], 2, quarter),
             (Some(15), two_hours, &[BREAKS, HALF_MORE, ""], 4, hour),
             (Some(15), Some(3_600.0), &[BREAKS, HALF_MORE], 0, None),
@@ -177,13 +162,13 @@ mod tests {
             (None, None, &[BREAKS, HALF_MORE], 2, None),
         ] {
             assert_eq!(
-                count_unfit(
+                count(
                     &settings(break_minutes),
                     &times(seconds),
                     &entries(supports)
                 ),
-                UnfitBreaks {
-                    entries: entries_unfit,
+                CutShort {
+                    entries: entries_cut,
                     finishes_at
                 },
                 "{break_minutes:?} {seconds:?} {supports:?}"
@@ -200,15 +185,15 @@ mod tests {
             opens_at: datetime!(2047-01-11 09:00 UTC),
             closes_at: datetime!(2047-01-11 11:00 UTC),
         }];
-        let unfit = |supports| count_unfit(&settings, &times(None), &entries(supports));
+        let cut_short = |supports| count(&settings, &times(None), &entries(supports));
 
-        assert_eq!(unfit(&[""]), UnfitBreaks::default());
+        assert_eq!(cut_short(&[""]), CutShort::default());
         assert_eq!(
-            unfit(&[HALF_MORE]).finishes_at,
+            cut_short(&[HALF_MORE]).finishes_at,
             Some(datetime!(2047-01-11 12:00 UTC))
         );
         assert_eq!(
-            unfit(&[BREAKS]).finishes_at,
+            cut_short(&[BREAKS]).finishes_at,
             Some(datetime!(2047-01-11 11:15 UTC))
         );
     }

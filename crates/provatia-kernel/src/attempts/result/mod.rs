@@ -184,6 +184,9 @@ provatia_api::named_values! {
         /// A rescoring of the delivery scored it with another version of an
         /// item or of the test, annulled an item of it, or left one out.
         Rescored = "rescored",
+        /// The CAT engine of an adaptive section that the attempt left in the
+        /// middle of a stage answered its last report.
+        LastReport = "last_report",
     }
 }
 
@@ -213,6 +216,13 @@ enum RevisionChange {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[schema(nullable = false, minimum = 1)]
         test_version: Option<i32>,
+    },
+    /// The outcomes that the CAT engine of an adaptive section answered to the
+    /// last report of it.
+    LastReport {
+        /// The QTI identifier of the section.
+        #[schema(value_type = String)]
+        section: Identifier,
     },
 }
 
@@ -282,6 +292,12 @@ pub(crate) struct AttemptResult {
     /// processing stopped, every outcome does.
     #[schema(value_type = Vec<String>)]
     unsettled_outcomes: Vec<Identifier>,
+    /// The test's outcomes that hold what a CAT engine set, or a scorer gave
+    /// in its place, by outcomes of an item that a rescoring has changed
+    /// since, in the order declared. No rescoring changes them: each stays
+    /// until its score is given, the same value included.
+    #[schema(value_type = Vec<String>)]
+    outdated_outcomes: Vec<Identifier>,
     /// Whether the test's outcome processing stopped, so that `test_outcomes`
     /// holds the values they started with, and `items` the scores of the
     /// items: it would have taken more work than one run may, or the kernel
@@ -345,6 +361,9 @@ pub(super) enum RevisedBy {
         items: Vec<(ItemId, i32)>,
         test_version: Option<i32>,
     },
+    /// The CAT engine of the adaptive section `section` answered its last
+    /// report, whose outcomes the test and its items took.
+    LastReport { section: Identifier },
 }
 
 impl RevisedBy {
@@ -358,6 +377,7 @@ impl RevisedBy {
                 corrected: true, ..
             } => RevisionReason::ExternalScoreCorrected,
             RevisedBy::Rescoring { .. } => RevisionReason::Rescored,
+            RevisedBy::LastReport { .. } => RevisionReason::LastReport,
         }
     }
 
@@ -387,6 +407,7 @@ impl RevisedBy {
                     })
                     .collect(),
             },
+            RevisedBy::LastReport { section } => StoredChange::LastReport { section },
         }
     }
 }
@@ -475,9 +496,9 @@ pub(super) async fn delete(
 /// `change` has just altered, as `actor`, recording the items at the plan
 /// indexes `presented` marks that it changed; and records `result.finalized`
 /// when the revision makes the result final, and `result.revised` otherwise. A
-/// rescoring that leaves the outcomes, and what the result says of them, as
-/// they were, as one with an item the candidate was never given, writes
-/// nothing.
+/// change that leaves the outcomes, and what the result says of them, as they
+/// were, as a rescoring with an item the candidate was never given, writes
+/// nothing, but for scores a client supplied.
 pub(super) async fn revise(
     transaction: &mut Transaction,
     attempt: &AttemptSession,
@@ -501,7 +522,7 @@ pub(super) async fn revise(
     let was_final = current.recorded.status == ResultStatus::Final;
     let mut recorded = recorded_of(attempt, presented)?;
     let is_changed = recorded.keep_changes_from(current.recorded);
-    if matches!(change, RevisedBy::Rescoring { .. }) && !is_changed {
+    if !matches!(change, RevisedBy::ExternalScore { .. }) && !is_changed {
         return Ok(());
     }
     let reason = change.reason();

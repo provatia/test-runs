@@ -1547,7 +1547,6 @@ export class AttemptController {
    */
   #update(change: Partial<Snapshot> = {}): void {
     const next = { ...this.#snapshot, ...change };
-    this.#countdown.run(next.state === "in_progress" && !this.#isClosed());
     this.#snapshot = {
       ...next,
       ...this.#saves.shown(next.item?.item),

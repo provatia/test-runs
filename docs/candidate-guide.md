@@ -105,6 +105,8 @@ Where you cannot go back, **End the examination** follows the last question. Whe
 
 When the time is up, you need not press anything: "Your time is up." Every answer saved before then is kept. In Safe Exam Browser, press **Leave Safe Exam Browser** at the end.
 
+In some tests, your answers decide which question comes next. While it says "The next question is being chosen", leave the page open: "Your time stands still." If this takes longer than it should, tell whoever gave you the test. Where the choice of questions failed for good, the page says that the examination, or a part of it, ended early because of a failure: ask whoever gave you the code what happens next.
+
 ### Keep or cancel your result
 
 Some examinations show your result as you end, and let you choose.

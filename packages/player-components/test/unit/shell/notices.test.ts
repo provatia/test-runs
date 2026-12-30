@@ -52,8 +52,14 @@ function left(
   unit: "test" | "section" = "test",
 ): RemainingTime {
   return unit === "test"
-    ? { unit, identifier: "planets", title: "The planets", seconds }
-    : { unit, identifier: "S1", title: "Warm-up", seconds };
+    ? {
+        unit,
+        identifier: "planets",
+        title: "The planets",
+        seconds,
+        running: true,
+      }
+    : { unit, identifier: "S1", title: "Warm-up", seconds, running: true };
 }
 
 /**
@@ -390,6 +396,7 @@ test("the minutes and the end of a question's own time are told by its number, i
     identifier,
     title: "Answer: Mars",
     seconds: 45,
+    running: true,
   });
   const notices = await placed(at(1, own("I1")));
   expect(told(notices)).toEqual(["45 seconds left for question 1."]);

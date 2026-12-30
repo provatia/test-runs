@@ -116,46 +116,34 @@ pub(crate) fn problems(
     problems
 }
 
-/// Each verdict of `programme` that its runs, whose verdicts `results` gives
-/// by name, do not bear out: one with a run that has no result, one recorded
-/// `met` whose run did not pass, and one recorded `unmet` whose every run
-/// passed, runs in a browser included. The runs in a browser are judged
-/// only where `browser` says so.
+/// Each verdict of `programme` that a script it names does not bear out, by
+/// `results`, the verdict on each script: one recorded `met` whose script did
+/// not pass, one recorded `unmet` whose script passed, and one whose script
+/// has no result. The suite `simulations` judges the runs in a browser alike.
 pub(crate) fn disagreements(
     programme: &Programme,
     results: &BTreeMap<String, Verdict>,
-    browser: bool,
 ) -> Vec<String> {
     let path = programme.path(VERDICTS);
     let mut disagreements = Vec::new();
     for (demand, verdict) in &programme.verdicts {
-        let place = format!("{path}: /{demand}");
-        let mut passed = 0;
-        for run in verdict.runs() {
-            // A run left unjudged may be the one that shows a demand unmet.
-            if run.contains(BROWSER) && !browser {
-                continue;
-            }
+        let scripts = verdict.runs().iter();
+        for run in scripts.filter(|run| !run.contains(BROWSER)) {
             let problem = match (results.get(run), verdict) {
                 (None, _) => format!("its run {run} was not run"),
-                (Some(Verdict::Passed), _) => {
-                    passed += 1;
-                    continue;
-                }
                 (Some(Verdict::Pending(reason)), _) => {
                     format!("its run {run} is pending: {reason}")
                 }
                 (Some(Verdict::Failed(seen)), Recorded::Met { .. }) => {
                     format!("recorded met, and its run {run} failed: {seen}")
                 }
-                (Some(Verdict::Failed(_)), Recorded::Unmet { .. }) => continue,
+                (Some(Verdict::Passed), Recorded::Unmet { .. }) => {
+                    format!("recorded unmet, and its run {run} passes: the demand is met")
+                }
+                (Some(Verdict::Passed), Recorded::Met { .. })
+                | (Some(Verdict::Failed(_)), Recorded::Unmet { .. }) => continue,
             };
-            disagreements.push(format!("{place}: {problem}"));
-        }
-        if matches!(verdict, Recorded::Unmet { runs, .. } if runs.len() == passed) {
-            disagreements.push(format!(
-                "{place}: recorded unmet, and its runs pass: the demand is met"
-            ));
+            disagreements.push(format!("{path}: /{demand}: {problem}"));
         }
     }
     disagreements
@@ -193,7 +181,7 @@ mod tests {
             Vec::<String>::new()
         );
         assert_eq!(
-            disagreements(&programme().read(), &results(), true),
+            disagreements(&programme().read(), &results()),
             Vec::<String>::new()
         );
     }
@@ -209,7 +197,7 @@ mod tests {
             ),
         );
         assert_eq!(
-            disagreements(&programme().read(), &results, true),
+            disagreements(&programme().read(), &results),
             [format!(
                 "{PATH}: /time-limit-of-a-part: recorded met, and its run time-limit.json failed: step 4: /test/state: expected \"closed\", reported \"interacting\""
             )]
@@ -217,14 +205,14 @@ mod tests {
     }
 
     #[test]
-    fn a_demand_recorded_unmet_whose_runs_pass_is_named_as_met() {
+    fn a_demand_recorded_unmet_whose_run_passes_is_named_as_met() {
         // programmes/coverage#Demand recorded unmet that the run now shows
         let mut results = results();
         results.insert("recording.json".to_owned(), Verdict::Passed);
         assert_eq!(
-            disagreements(&programme().read(), &results, true),
+            disagreements(&programme().read(), &results),
             [format!(
-                "{PATH}: /recording-plays-once-by-itself: recorded unmet, and its runs pass: the demand is met"
+                "{PATH}: /recording-plays-once-by-itself: recorded unmet, and its run recording.json passes: the demand is met"
             )]
         );
     }
@@ -241,65 +229,23 @@ mod tests {
         };
         let programme = programme().read();
         assert_eq!(
-            disagreements(&programme, &pending.collect(), true),
+            disagreements(&programme, &pending.collect()),
             said("is pending: no tests")
         );
         assert_eq!(
-            disagreements(&programme, &BTreeMap::new(), true),
+            disagreements(&programme, &BTreeMap::new()),
             said("was not run")
         );
     }
 
     #[test]
-    fn an_unmet_verdict_whose_runs_in_a_browser_were_not_judged_is_not_named_as_met() {
+    fn a_run_in_a_browser_is_left_to_the_browser() {
         let mut programme = programme();
-        programme.verdicts["recording-plays-once-by-itself"]["runs"] =
-            json!(["recording.json", "browser: next question by itself"]);
-        let mut results = results();
-        results.insert("recording.json".to_owned(), Verdict::Passed);
-        assert_eq!(
-            disagreements(&programme.read(), &results, false),
-            Vec::<String>::new()
-        );
-    }
-
-    #[test]
-    fn a_run_in_a_browser_is_judged_only_with_the_results_of_the_browser() {
-        let mut programme = programme();
-        programme.verdicts["recording-plays-once-by-itself"]["runs"] =
-            json!(["recording.json", "browser: listening"]);
         programme.verdicts["time-limit-of-a-part"]["runs"] =
             json!(["time-limit.json", "browser: time"]);
         assert_eq!(
-            disagreements(&programme.read(), &results(), false),
+            disagreements(&programme.read(), &results()),
             Vec::<String>::new()
-        );
-        assert_eq!(
-            disagreements(&programme.read(), &results(), true),
-            [
-                format!(
-                    "{PATH}: /recording-plays-once-by-itself: its run browser: listening was not run"
-                ),
-                format!("{PATH}: /time-limit-of-a-part: its run browser: time was not run"),
-            ]
-        );
-        let mut results = results();
-        results.insert("browser: listening".to_owned(), Verdict::Passed);
-        results.insert("recording.json".to_owned(), Verdict::Passed);
-        results.insert(
-            "browser: time".to_owned(),
-            Verdict::Failed("no timer".to_owned()),
-        );
-        assert_eq!(
-            disagreements(&programme.read(), &results, true),
-            [
-                format!(
-                    "{PATH}: /recording-plays-once-by-itself: recorded unmet, and its runs pass: the demand is met"
-                ),
-                format!(
-                    "{PATH}: /time-limit-of-a-part: recorded met, and its run browser: time failed: no timer"
-                ),
-            ]
         );
         assert_eq!(
             problems(&programme.read(), &demands(), &scripts()),
@@ -371,7 +317,7 @@ mod tests {
             )]
         );
         assert_eq!(
-            disagreements(&programme.read(), &results(), false),
+            disagreements(&programme.read(), &results()),
             Vec::<String>::new()
         );
     }

@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use super::DeliveryState;
 use crate::api::problem::{ApiError, Invalid};
-use crate::cat_engines::sections;
+use crate::cat_engines::{calls, sections};
 use crate::database::{Database, Transaction, read_time, tenant_transaction};
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::{DeliveryId, TenantId};
@@ -132,13 +132,14 @@ pub(super) async fn list_passed(
 }
 
 /// Ends the adaptive sections of the delivery `id` of `tenant` at their CAT
-/// engines once the delivery is closed and no attempt of it is open, unless
-/// they were ended before. The delivery's row is locked FOR SHARE until the
-/// transaction ends, which a closing's update of the row waits for, and which
-/// waits for it (PostgreSQL, "Row-Level Locks"): of a closing and the
-/// completion of the delivery's last open attempt, the second to lock the row
-/// sees the first. Of two completions, which share that lock, the second to
-/// lock the sections still to end sees the first.
+/// engines once the delivery is closed, no attempt of it is open, and none
+/// owes an engine a last report, unless they were ended before. The delivery's
+/// row is locked FOR SHARE until the transaction ends, which a closing's update
+/// of the row waits for, and which waits for it (PostgreSQL, "Row-Level
+/// Locks"): of a closing and the completion of the delivery's last open
+/// attempt, the second to lock the row sees the first. Of two completions, or
+/// answers to last reports, which share that lock, the second to lock the
+/// sections still to end sees the first.
 pub(crate) async fn end_sections_if_finished(
     transaction: &mut Transaction,
     tenant: TenantId,
@@ -155,7 +156,8 @@ pub(crate) async fn end_sections_if_finished(
     }
     // A statement after the locks reads what committed while it waited
     // (PostgreSQL, "Read Committed Isolation Level").
-    if !has_open_attempt(transaction, id).await? {
+    if !has_open_attempt(transaction, id).await? && !calls::has_last_report(transaction, id).await?
+    {
         sections::end(transaction, tenant, id).await?;
     }
     Ok(())

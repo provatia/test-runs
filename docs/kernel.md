@@ -296,20 +296,22 @@ sequenceDiagram
   participant Q as cat_engine_calls
   participant W as Worker
   participant E as CAT engine
-  A->>Q: queue the call, as the section is entered or a stage is exhausted
+  A->>Q: queue the call, as the section is entered, a stage is exhausted, or the section is left with answers not reported
   W->>Q: claim the call
   W->>E: Create Session, or Submit Results
-  E-->>W: the next stage
-  W->>A: add the stage's items, and end the call
+  E-->>W: the next stage, or the last outcomes
+  W->>A: add the stage's items, or revise the result, and end the call
 ```
 
 | When | The kernel |
 |---|---|
 | A call fails, or answers what the section cannot take | Logs a `warning`, and sends it again after 1 second, then twice the last wait, up to 30 seconds; the attempt waits, and its time stands still but for that of a scheduled test part |
 | It still fails 10 minutes after the first failure | Ends the section with the items presented, reports it in the result, and goes on with the test |
+| A [last report](kernel-api/adaptive-tests.md#the-last-report) fails | Sends it again with waits of up to 15 minutes for 7 days, or for 10 minutes where the engine refuses it with 400 or 404; then gives it up, and logs an `error` naming [the attempt](operating.md#logs-and-telemetry) |
 | An engine does not answer | Holds at most 8 calls to it, so that no call to another engine waits |
+| More than 8 calls to an engine wait, as when a room ends at once | Sends those that a candidate waits for before last reports and ending calls |
 | An ending call fails for 10 minutes | Sends it no more, and logs an `error` naming [what the engine still holds](operating.md#logs-and-telemetry); nothing else changes |
-| The credentials of a stage's call do not open, since their key [is lost](operating.md#losing-a-key) | Logs the queue's failure; the attempt waits until they are [given anew](kernel-api/adaptive-tests.md#credentials-given-anew). An ending call fails as one that the engine refuses |
+| The credentials of a stage's call do not open, since their key [is lost](operating.md#losing-a-key) | Logs the queue's failure; the attempt waits until they are [given anew](kernel-api/adaptive-tests.md#credentials-given-anew). A last report and an ending call fail as those that the engine refuses |
 
 The outcome variables an engine returns join those of the test and of the items its section has presented, and the attempt's result holds them, declared or not. One declared and reported without a value, with a number that is not finite, or with one outside its range awaits a score, while the test's rules read it as reported. The test and an item declare one they read `externalMachine`, by the identifier the engine gives it: `variable-identifier-ref` maps no name. What the kernel reports to an engine is the results of the items the section has presented, the minimum of the CAT 1.0 implementation guide, section 4.3.1, and not the results of the whole test that the guide recommends beside it.
 
