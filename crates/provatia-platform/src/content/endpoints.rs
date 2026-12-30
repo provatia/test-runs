@@ -13,16 +13,16 @@ use provatia_api::{InvalidField, Page, PageQuery, Tagged, base32_decode, member}
 use provatia_authoring::templates::AnswerPoints;
 use provatia_authoring::{Interactions, QuestionKind};
 use provatia_kernel_client::{
-    ContentObject, ContentQuery, Cursor, ListOrder, ProblemCode, ResourceId,
+    self as kernel_client, ContentId, ContentObject, ContentQuery, Cursor, ListOrder, ProblemCode,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::item_faults::{CompanionMaterial, KeyFault, UnmatchedKey};
 use super::placing::{GivenPoints, answer_points};
-use super::test_assembly::NavigationMode;
+use super::structure::TestStructure;
 use super::topics::UpdateContent;
 use super::{ContentKind, previews, question_sets, readings};
 use crate::access::Scope;
@@ -179,7 +179,7 @@ pub(super) const MAX_IDS: usize = 100;
 /// identifier of a content object, or they are more than [`MAX_IDS`].
 fn check_ids(ids: &str) -> Result<(), InvalidField> {
     let is_written = |id: &str| {
-        let kind = ContentKind::of(&ResourceId::from(id.to_owned()));
+        let kind = ContentKind::of(&ContentId::from(id.to_owned()));
         let number = id
             .split_once('_')
             .and_then(|(_, number)| base32_decode(number));
@@ -208,7 +208,6 @@ fn check_ids(ids: &str) -> Result<(), InvalidField> {
     params(ContentFilter, PageQuery),
     responses(
         (status = 200, description = "A page of the item bank", body = Page<ListedContent>),
-        (status = 422, description = "An identifier is none of a content object, the kind or the question kind is none of the kinds, the title or the topic holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -251,7 +250,7 @@ pub(crate) async fn list(
         .map_err(|error| kernel::failure(&error))?;
     let sections = page.data.iter();
     let sections: Vec<(String, u32)> = sections
-        .filter(|content| ContentKind::of_kernel(content.kind) == Some(ContentKind::Section))
+        .filter(|content| content.kind == kernel_client::ContentKind::Section)
         .map(|content| (content.id.to_string(), content.version))
         .collect();
     let mut points = HashMap::new();
@@ -265,17 +264,18 @@ pub(crate) async fn list(
             .data
             .into_iter()
             .filter(|content| !previews::is_name(&content.qti_identifier))
-            .filter_map(|content| {
-                let kind = ContentKind::of_kernel(content.kind)?;
+            .map(|content| {
+                let kind = ContentKind::of_kernel(content.kind);
                 let given = points
                     .remove(content.id.as_str())
                     .unwrap_or_else(|| GivenPoints {
                         most: content.maximum_score,
-                        answer_points: answer_points(&content.answer_scores),
+                        answer_points: answer_points(&content.answer_scores.unwrap_or_default()),
                     });
-                Some(ListedContent {
-                    question_kinds: (kind == ContentKind::Item)
-                        .then(|| QuestionKind::of_content(&content.interactions)),
+                ListedContent {
+                    question_kinds: (kind == ContentKind::Item).then(|| {
+                        QuestionKind::of_content(&content.interactions.unwrap_or_default())
+                    }),
                     points: given.most,
                     answer_points: given.answer_points,
                     content: Content {
@@ -287,7 +287,7 @@ pub(crate) async fn list(
                         topic: content.topic,
                         created_at: content.created_at,
                     },
-                })
+                }
             })
             .collect(),
         next_cursor: page.next_cursor.map(|cursor| cursor.as_str().to_owned()),
@@ -373,8 +373,7 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum ExternalScored(
         "who scores an outcome externally",
-        "Who, other than response processing, gives an outcome its value, as its declaration's \
-         `external-scored` states: `human` or `external_machine`."
+        "Who, other than response processing, gives an outcome its value, as its declaration's `external-scored` states."
     ) {
         /// A person, such as a marker.
         Human = "human",
@@ -449,195 +448,42 @@ pub(crate) struct ContentDescription {
     unmatched_keys: Vec<UnmatchedKey>,
     /// Each companion material an item declares, by kind.
     companion_materials: Vec<CompanionMaterial>,
-    /// The test parts and sections of a test, with their time limits;
-    /// absent for another kind of content.
+    /// The test parts and sections of a test, with their questions and time
+    /// limits; absent for another kind of content.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     structure: Option<TestStructure>,
 }
 
-/// The test parts and sections of a test, in order.
-#[derive(Debug, Serialize, ToSchema)]
-struct TestStructure {
-    /// The test's own time limits.
-    time_limits: TimeLimits,
-    /// Its test parts.
-    parts: Vec<PartStructure>,
-}
-
-/// The time limits of a test, a test part, or a section, in seconds.
-#[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct TimeLimits {
-    /// The least time a candidate spends, its `min-time`, when declared.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
-    minimum_seconds: Option<f64>,
-    /// Its time limit, its `max-time`, when declared.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
-    maximum_seconds: Option<f64>,
-}
-
-impl From<provatia_kernel_client::TimeLimits> for TimeLimits {
-    fn from(limits: provatia_kernel_client::TimeLimits) -> Self {
-        Self {
-            minimum_seconds: limits.minimum_seconds,
-            maximum_seconds: limits.maximum_seconds,
-        }
-    }
-}
-
-provatia_api::named_values! {
-    /// When the responses of a test part are processed.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum SubmissionMode(
-        "a submission mode",
-        "When the responses of a test part are processed: `individual`, those of each item when it is \
-         submitted, or `simultaneous`, those of every item when the part ends."
-    ) {
-        /// Those of each item, when the item is submitted.
-        Individual = "individual",
-        /// Those of every item, when the part ends.
-        Simultaneous = "simultaneous",
-    }
-}
-
-/// A test part, with its sections.
-#[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct PartStructure {
-    /// The `identifier` of its `qti-test-part`.
-    identifier: String,
-    /// Its `title`, when it has one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
-    title: Option<String>,
-    /// How a candidate moves through its items.
-    navigation_mode: NavigationMode,
-    /// When its responses are processed.
-    submission_mode: SubmissionMode,
-    /// Its own time limits.
-    time_limits: TimeLimits,
-    /// Its sections in document order, each section a section holds after
-    /// it.
-    sections: Vec<SectionStructure>,
-}
-
-/// A section of a test part.
-#[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct SectionStructure {
-    /// How many sections hold it: 0 for one its test part holds, and one
-    /// more than the nearest section before it of one less for one that
-    /// section holds.
-    #[schema(minimum = 0)]
-    depth: u32,
-    /// The `identifier` of its `qti-assessment-section`.
-    identifier: String,
-    /// Its title.
-    title: String,
-    /// Its own time limits.
-    time_limits: TimeLimits,
-    /// The item references it holds itself.
-    #[schema(minimum = 0)]
-    item_references: u32,
-    /// How many of its members its selection presents, when it selects.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
-    presented: Option<i32>,
-}
-
-impl TestStructure {
-    /// The structure the kernel gives as `structure`, or `None` for a mode
-    /// a later kernel added.
-    fn of_kernel(structure: provatia_kernel_client::TestStructure) -> Option<Self> {
-        let parts = structure
-            .parts
-            .into_iter()
-            .map(|part| {
-                Some(PartStructure {
-                    identifier: part.identifier.to_string(),
-                    title: part.title,
-                    navigation_mode: match part.navigation_mode {
-                        provatia_kernel_client::NavigationMode::Linear => NavigationMode::Linear,
-                        provatia_kernel_client::NavigationMode::Nonlinear => {
-                            NavigationMode::Nonlinear
-                        }
-                        _ => return None,
-                    },
-                    submission_mode: match part.submission_mode {
-                        provatia_kernel_client::SubmissionMode::Individual => {
-                            SubmissionMode::Individual
-                        }
-                        provatia_kernel_client::SubmissionMode::Simultaneous => {
-                            SubmissionMode::Simultaneous
-                        }
-                        _ => return None,
-                    },
-                    time_limits: part.time_limits.into(),
-                    sections: part
-                        .sections
-                        .into_iter()
-                        .map(|section| SectionStructure {
-                            depth: section.depth,
-                            identifier: section.identifier.to_string(),
-                            title: section.title,
-                            time_limits: section.time_limits.into(),
-                            item_references: u32::try_from(section.item_references.len())
-                                .unwrap_or(u32::MAX),
-                            presented: section.presented,
-                        })
-                        .collect(),
-                })
-            })
-            .collect::<Option<_>>()?;
-        Some(Self {
-            time_limits: structure.time_limits.into(),
-            parts,
-        })
-    }
-}
-
-impl ContentDescription {
-    /// The description of `described`, as the kernel gives it, or `None`
-    /// when it scores an outcome externally, or gives a test part a mode,
-    /// in a way a later kernel added.
-    fn of_kernel(described: provatia_kernel_client::ContentDescription) -> Option<Self> {
+impl From<kernel_client::ContentDescription> for ContentDescription {
+    fn from(mut described: kernel_client::ContentDescription) -> Self {
+        let structure = described.structure.take();
+        let structure = structure.map(|structure| TestStructure::of_kernel(structure, &described));
         let outcomes = described
             .outcomes
             .into_iter()
-            .map(|outcome| {
-                let external_scored = match outcome.external_scored {
-                    None => None,
-                    Some(provatia_kernel_client::ExternalScored::Human) => {
-                        Some(ExternalScored::Human)
+            .map(|outcome| DescribedOutcome {
+                identifier: outcome.identifier.to_string(),
+                minimum: outcome.minimum,
+                maximum: outcome.maximum,
+                external_scored: outcome.external_scored.map(|scored| match scored {
+                    kernel_client::ExternalScored::Human => ExternalScored::Human,
+                    kernel_client::ExternalScored::ExternalMachine => {
+                        ExternalScored::ExternalMachine
                     }
-                    Some(provatia_kernel_client::ExternalScored::ExternalMachine) => {
-                        Some(ExternalScored::ExternalMachine)
-                    }
-                    Some(_) => return None,
-                };
-                Some(DescribedOutcome {
-                    identifier: outcome.identifier.to_string(),
-                    minimum: outcome.minimum,
-                    maximum: outcome.maximum,
-                    external_scored,
-                })
-            })
-            .collect::<Option<_>>()?;
-        let structure = described
-            .structure
-            .map(TestStructure::of_kernel)
-            .map_or(Some(None), |structure| structure.map(Some))?;
-        Some(Self {
+                }),
+            });
+        Self {
             structure,
             title: described.title,
-            outcomes,
+            outcomes: outcomes.collect(),
             question_kinds: QuestionKind::of_content(&described.interactions),
             declares_context: !described.context_variables.is_empty(),
             vendor_extensions: described
                 .vendor_extensions
                 .into_iter()
                 .map(|extension| VendorExtension {
-                    kind: extension.kind,
+                    kind: extension.kind.to_string(),
                     title: (extension.path != described.path).then_some(extension.title),
                     line: extension.line,
                     column: extension.column,
@@ -654,7 +500,7 @@ impl ContentDescription {
                 .into_iter()
                 .map(CompanionMaterial::from)
                 .collect(),
-        })
+        }
     }
 }
 
@@ -668,7 +514,7 @@ impl ContentDescription {
                    executing it: its title, its outcomes with their ranges and who scores them externally, \
                    the kinds of question it asks, its vendor-defined extensions and those of its \
                    questions, what will not work in an item, and, for a test, its test parts and \
-                   sections with their time limits.",
+                   sections with their questions and time limits.",
     params(
         ("content" = String, Path, description = "The content object's identifier in the kernel, with the prefix of its kind"),
         ("version" = u32, Path, minimum = 1, description = "The number of the version"),
@@ -693,17 +539,7 @@ pub(crate) async fn describe_version(
         .describe_content_version(&content, version)
         .await
         .map_err(|error| read_failure(&error, &content, version))?;
-    let description = ContentDescription::of_kernel(described).ok_or_else(|| {
-        ApiError::internal(
-            "the kernel described an outcome scored externally, or a test part's mode, by a \
-             value the assessment platform does not know",
-            [
-                ("content", json!(content.as_str())),
-                ("version", json!(version)),
-            ],
-        )
-    })?;
-    Ok(Json(description))
+    Ok(Json(described.into()))
 }
 
 /// The kind, the identifier, and the version number of a content version,
@@ -711,7 +547,7 @@ pub(crate) async fn describe_version(
 /// and a whole number from 1, or a refusal as naming no resource.
 fn content_version(
     (content, version): (String, String),
-) -> Result<(ContentKind, ResourceId, u32), ApiError> {
+) -> Result<(ContentKind, ContentId, u32), ApiError> {
     let (kind, content) = content_object(content)?;
     let version = version
         .parse::<u32>()
@@ -724,8 +560,8 @@ fn content_version(
 /// The kind and the identifier of a content object, as a path names it:
 /// an identifier whose prefix names a kind, or a refusal as naming no
 /// resource.
-pub(crate) fn content_object(content: String) -> Result<(ContentKind, ResourceId), ApiError> {
-    let content = ResourceId::from(content);
+pub(crate) fn content_object(content: String) -> Result<(ContentKind, ContentId), ApiError> {
+    let content = ContentId::from(content);
     let kind = ContentKind::of(&content)
         .ok_or_else(|| ApiError::not_found(format!("{content} names no content object")))?;
     Ok((kind, content))
@@ -735,7 +571,7 @@ pub(crate) fn content_object(content: String) -> Result<(ContentKind, ResourceId
 /// nothing at names no content object of the item bank.
 pub(crate) fn missing(
     error: &provatia_kernel_client::RequestError,
-    content: &ResourceId,
+    content: &ContentId,
 ) -> ApiError {
     match error.problem() {
         Some(problem) if problem.code == ProblemCode::NotFound => {
@@ -749,7 +585,7 @@ pub(crate) fn missing(
 /// not serve: one it found nothing at names no resource of the item bank.
 pub(crate) fn read_failure(
     error: &provatia_kernel_client::RequestError,
-    content: &ResourceId,
+    content: &ContentId,
     version: u32,
 ) -> ApiError {
     match error.problem() {

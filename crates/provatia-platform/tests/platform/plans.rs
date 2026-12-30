@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use axum::extract::Query;
 use axum::routing::get;
 use axum::{Json, Router};
+use provatia_kernel_testing::answer;
 use provatia_platform::access::Role;
 use provatia_platform::database::organization_transaction;
 use provatia_platform::id::{ExaminationId, GroupId, StaffMemberId, TestId};
@@ -14,7 +15,6 @@ use provatia_platform::records::{self, Actor, AuditRecord};
 use provatia_service_testing::{LocalServer, StandIn};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
-use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::instance::{Instance, PlatformDatabase};
@@ -324,9 +324,8 @@ async fn a_reading_of_a_question_is_looked_for_through_the_index_of_its_version(
     execute_each(&database, &["ANALYZE audit_records"]).await;
     let actor = Actor::StaffMember(numbered(7).into());
     let record = AuditRecord::new("content.read", &"itm_7/versions/1");
-    let since = OffsetDateTime::now_utc() - Duration::HOUR;
 
-    let (stands, plans) = database
+    let (is_recorded, plans) = database
         .plans_of(
             organization,
             "audit_records",
@@ -334,15 +333,15 @@ async fn a_reading_of_a_question_is_looked_for_through_the_index_of_its_version(
                 let mut transaction = organization_transaction(&database.pool, organization)
                     .await
                     .expect("a transaction of the organisation");
-                let stands =
-                    records::is_recorded_since(&mut transaction, actor, &record, since).await;
+                let is_recorded =
+                    records::is_recorded_already(&mut transaction, actor, &record).await;
                 transaction.commit().await.expect("nothing was changed");
-                stands.expect("the audit trail")
+                is_recorded.expect("the audit trail")
             }),
         )
         .await;
 
-    assert!(!stands);
+    assert!(!is_recorded);
     let [plan] = &plans[..] else {
         panic!("one statement asks: {plans:?}");
     };
@@ -357,15 +356,11 @@ async fn a_reading_of_a_question_is_looked_for_through_the_index_of_its_version(
 /// does not hold.
 #[tokio::test]
 async fn the_20_last_examinations_that_share_items_are_found_through_the_items_index() {
-    let description = json!({
-        "title": "Planets", "qti_identifier": "planets", "root": "rot_01m92px12qfcma3avvey6jgs5a",
-        "path": "test.xml", "outcomes": [], "interactions": [], "context_variables": [],
-        "adaptive_sections": [], "features": [], "vendor_extensions": [], "plays_sound": false,
-        "items": [
-            { "qti_identifier": "q7", "title": "Tides" },
-            { "qti_identifier": "q8", "title": "Moons" },
-        ],
-    });
+    let items = json!([
+        { "qti_identifier": "q7", "title": "Tides" },
+        { "qti_identifier": "q8", "title": "Moons" },
+    ]);
+    let description = answer("ContentDescription", json!({ "items": items }));
     let kernel = StandIn::start(StatusCode::OK, "application/json", description.to_string()).await;
     let instance = Instance::on(
         PlatformDatabase::create_logged().await,

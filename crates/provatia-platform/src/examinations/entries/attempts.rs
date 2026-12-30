@@ -18,8 +18,7 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum Choice(
         "a choice of a result",
-        "What the candidate of a completed attempt chose to do with its result: keep it, or \
-         cancel it, so that it is never released."
+        "What the candidate of a completed attempt chose to do with its result."
     ) {
         /// The result is kept.
         Kept = "kept",
@@ -31,11 +30,7 @@ provatia_api::named_values! {
 provatia_api::named_values! {
     /// How an attempt ended, by the names of the kernel's `PositionChange`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum AttemptEnd(
-        "an end of an attempt",
-        "How an attempt ended: its candidate ended it, its time elapsed, staff terminated it, or \
-         its examination ended, was closed, or was left by a move."
-    ) {
+    pub(crate) enum AttemptEnd("an end of an attempt", "How an attempt ended.") {
         /// Its candidate ended it.
         Ended = "ended",
         /// Its time elapsed.
@@ -194,9 +189,28 @@ pub(crate) async fn load_open_attempt(
     .await
 }
 
+/// Who completed an attempt: its candidate, a request of a client, or the
+/// kernel by itself.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum CompletedBy {
+    Candidate,
+    Request,
+    Kernel,
+}
+
+impl From<&EventActor> for CompletedBy {
+    fn from(actor: &EventActor) -> Self {
+        match actor {
+            EventActor::Candidate => Self::Candidate,
+            EventActor::Credential { .. } => Self::Request,
+            EventActor::Kernel => Self::Kernel,
+        }
+    }
+}
+
 /// The completion of an attempt: which, by whom, and when, the last two where
 /// the kernel said them.
-type CompletedInKernel<'a> = (&'a AttemptId, Option<EventActor>, Option<OffsetDateTime>);
+type CompletedInKernel<'a> = (&'a AttemptId, Option<CompletedBy>, Option<OffsetDateTime>);
 
 /// Records each of `completions`, one without a time as of now, and returns the
 /// attempts that were open. What the kernel completed by itself as of the end of
@@ -211,9 +225,9 @@ pub(crate) async fn update_completed_at(
         .iter()
         .map(|(_, actor, _)| {
             actor.map(|actor| match actor {
-                EventActor::Candidate => "candidate",
-                EventActor::Credential => "request",
-                EventActor::Kernel => "kernel",
+                CompletedBy::Candidate => "candidate",
+                CompletedBy::Request => "request",
+                CompletedBy::Kernel => "kernel",
             })
         })
         .collect();

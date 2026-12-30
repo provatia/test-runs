@@ -11,5 +11,8 @@ export default defineConfig({
       "conformance/test/*.test.ts",
       "performance/test/*.test.ts",
     ],
+    // Some start a compiler, which a busy computer does not do within the
+    // 5 seconds that Vitest gives a test.
+    testTimeout: 30_000,
   },
 });

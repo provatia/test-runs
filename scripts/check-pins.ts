@@ -56,10 +56,10 @@ export function unreadFiles(
 ): Finding[] {
   const read = Object.entries(IMAGE_FILES).map(([ecosystem, name]) => {
     const [, directories = ""] =
-      new RegExp(`: ${ecosystem}\\s+directories:\\s+\\[(.*)\\]`).exec(
+      new RegExp(`: ${ecosystem}\\s+directories:\\s+\\[([^\\]]*)\\]`).exec(
         settings,
       ) ?? [];
-    return { name, directories: directories.split(", ") };
+    return { name, directories: directories.split(/[\s,]+/) };
   });
   return files
     .filter(

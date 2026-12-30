@@ -50,30 +50,23 @@ mod status;
 mod timers;
 mod trail;
 
-use provatia_api::member;
-use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
-
 use crate::api::problem::ApiError;
 use crate::database::Transaction;
 use crate::id::{AttemptId, TenantId};
 
-/// Where an attempt stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-enum AttemptState {
-    /// The candidate is taking it.
-    InProgress,
-    /// A client, the kernel, or its candidate for a break suspended it: its
-    /// time stands still, and the candidate can only read its state, and
-    /// return from the break.
-    Suspended,
-    /// It has ended, and can never be opened again.
-    Completed,
+provatia_api::named_values! {
+    /// Where an attempt stands.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum AttemptState("a state of an attempt", "Where an attempt stands.") {
+        InProgress = "in_progress",
+        /// A client, the kernel, or its candidate for a break suspended it: its
+        /// time stands still, and the candidate can only read its state, and
+        /// return from the break.
+        Suspended = "suspended",
+        /// It has ended, and can never be opened again.
+        Completed = "completed",
+    }
 }
-
-impl member::Enumeration for AttemptState {}
 
 /// Locks the record of the attempt `id` until `transaction` ends, as every
 /// change to an attempt does first, and returns its tenant.

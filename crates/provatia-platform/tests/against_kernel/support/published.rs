@@ -15,8 +15,8 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use super::{
-    Unserved, access_codes, examination_members, examination_with_entries, kernel, open_window,
-    organization_of, publish, signed_in_to, within,
+    Unserved, access_codes, examination_members, examination_with_entries, from_now, kernel,
+    open_window, organization_of, publish, signed_in_to, timed_package, within,
 };
 use crate::instance::{Answer, Instance, SendChecked};
 
@@ -86,6 +86,33 @@ impl Published {
         let kernel_url = provatia_kernel_testing::kernel_url();
         let instance = Unserved::new(kernel_url.as_str()).await;
         Self::as_staff(instance, content, members, &[Role::Administrator]).await
+    }
+
+    /// An examination that is open for 4 hours, with an entry in each of
+    /// `rooms`, conducted by an administrator. The rooms of `hours` have their
+    /// own, from the first to the second, in hours from now.
+    pub(crate) async fn in_rooms(rooms: &[&str], hours: &[(&str, i64, i64)]) -> Self {
+        let files = timed_package(1..=1, 3_000);
+        let published = Self::by_administrator((&files, rooms.len()), &open_window()).await;
+        for ((entry, _), room) in published.codes.iter().zip(rooms) {
+            sqlx::query("UPDATE entries SET room = $2 WHERE entry_id = $1")
+                .bind(entry.uuid())
+                .bind(room)
+                .execute(&published.instance.database.pool)
+                .await
+                .expect("the room");
+        }
+        let hours: Vec<Value> = hours
+            .iter()
+            .map(|&(room, from, to)| {
+                let [opens_at, closes_at] =
+                    [from, to].map(|after| from_now(time::Duration::hours(after)));
+                json!({ "room": room, "opens_at": opens_at, "closes_at": closes_at })
+            })
+            .collect();
+        let given = published.change(&json!({ "room_hours": hours })).await;
+        assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
+        published
     }
 
     /// The examination [`Self::of_members`] describes, on `instance`.

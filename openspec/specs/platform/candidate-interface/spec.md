@@ -278,7 +278,7 @@ The candidate interface SHALL load the player once an access code is accepted wh
 - **THEN** the page says that it could not be loaded, and then shows the first item, without the access code being entered again
 
 ### Requirement: The examination in the player
-The candidate interface SHALL present the attempt in the complete player of `specs/player/composition`, with the candidate session token the assessment platform gives its entry token.
+The candidate interface SHALL present the attempt in the complete player of `specs/player/composition`, with the candidate session token the assessment platform gives its entry token. Where the kernel refuses to open an attempt, but for its token, the page SHALL say that it could not be loaded, and SHALL offer to try again; where it refuses to open a review, the results SHALL say that the answers could not be opened.
 
 #### Scenario: Timed test
 - **WHEN** a candidate presses Start in an examination whose test has a time limit of 90 minutes
@@ -287,6 +287,14 @@ The candidate interface SHALL present the attempt in the complete player of `spe
 #### Scenario: Examination with an end
 - **WHEN** a candidate presses Start at 12:10 in an examination whose `ends_at` is 12:30 and whose test has a time limit of 90 minutes
 - **THEN** the player shows 20 minutes remaining, and no other time
+
+#### Scenario: Attempt that the kernel refuses to open
+- **WHEN** a candidate presses Start, and the kernel refuses to open the attempt, as for a request that it takes to be from outside Safe Exam Browser
+- **THEN** the page says that it could not be loaded, and shows the first item once the kernel opens the attempt after the candidate has pressed the control that tries again
+
+#### Scenario: Review that the kernel refuses to open
+- **WHEN** a candidate opens the review of a result, and the kernel refuses to open it
+- **THEN** the page shows the results again, and says that the answers could not be opened
 
 ### Requirement: Reload continues the attempt
 The candidate interface SHALL keep its entry token for the browser tab only, so that reloading the tab continues the attempt without an access code, and a new tab or a restarted browser asks for the access code. A browser gives the duplicate of a tab its entry token too, so that a tab SHALL take the attempt again only while it is shown, and a start page SHALL leave an attempt that it did not begin where it is.

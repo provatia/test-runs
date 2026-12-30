@@ -6,33 +6,33 @@ How Provatia is versioned, what a release may change in each surface clients dep
 
 | Command | Does |
 |---|---|
-| `pnpm build-release` | Writes the artefacts of the current version to `target/release-artifacts/<version>/`. Fails before building anything if the crates and packages do not share [one version](#one-version), if the host's target is not one `deny.toml` lists, or while another build is at work in the checkout. A build that fails leaves the artefacts of an earlier one as they were. Needs Docker with Buildx for the images |
+| `pnpm build-release` | Writes the artefacts of the current version to `target/release-artifacts/<version>/`. Fails before building anything if the crates and packages do not share [one version](#one-version), if the host's target is not one `deny.toml` lists, or while another build is at work in the checkout. A build that fails leaves the artefacts of an earlier one as they were. Needs jq, and Docker with Buildx for the images |
 
 ## Artefacts
 
 | Artefact | Holds |
 |---|---|
-| `provatia-kernel-<version>-<target>.tar.gz` | The kernel binary, built in release mode for the host's target, one of those `deny.toml` lists, with the licence and the notices of the crates it is built from |
+| `provatia-kernel-<version>-<target>.tar.gz` | The kernel binary, built in release mode for the host's target, one of those `deny.toml` lists, with its licence, the [notices](#licences) of what it is built from, and its software bill of materials |
 | `provatia-lti-tool-<version>-<target>.tar.gz` | The LTI tool binary, likewise |
 | `provatia-platform-<version>-<target>.tar.gz` | The assessment platform binary, likewise |
 | `provatia-kernel-<version>-<platform>.oci.tar` | The kernel's [release image](installing.md#images-of-your-own-registry), the root `Dockerfile`'s target `kernel` tagged `provatia-kernel:<version>`, as an OCI image layout archive built for the Docker server's platform, such as `linux-amd64`; `docker load --input` loads it |
 | `provatia-lti-tool-<version>-<platform>.oci.tar` | The LTI tool's image, its target `lti-tool` tagged `provatia-lti-tool:<version>`, likewise |
 | `provatia-platform-<version>-<platform>.oci.tar` | The [assessment platform's image](installing.md#images-of-your-own-registry), its target `platform` tagged `provatia-platform:<version>`, likewise |
 | `provatia-<package>-<version>.tgz` | Each npm package with what its build writes, as `pnpm pack` makes it: for the player and both interfaces, the bundle that a service serves |
-| `provatia-<name>-<version>.cdx.json` | The software bill of materials of each executable and npm package, in the CycloneDX 1.6 form: what it is built from, with versions and licences. Those of an image are the ones of its executable and of the bundles it serves |
+| `provatia-<name>-<version>.cdx.json` | The software bill of materials of each executable and npm package, in the CycloneDX 1.6 form: what it is built from, with versions and licences. An image holds that of its own executable, which names musl and the certificate authorities too, in `/usr/share/doc/provatia-<name>/`; what the bundles it serves are built from stands in those of their packages |
 | `SHA256SUMS` | The SHA-256 checksum of every other file |
 
 ## Release state
 
 Nothing is released. Every crate and npm package is marked private, so a registry refuses it.
 
-Open before the first release: the questions to a lawyer under [Licences](#licences), and every budget measured on the state to release ([Making a release](#making-a-release)). [`baseline.md`](../performance/baseline.md) holds the times of 18 December 2026, measured on one computer; a national examination, and the servers that would hold it, nobody has tried.
+Open before the first release: the questions to a lawyer under [Licences](#licences), and, under [Making a release](#making-a-release), every budget measured on the state to release and the saved sessions that every later release restores. [`baseline.md`](../performance/baseline.md) holds the times of 18 December 2026, measured on one computer; a national examination, and the servers that would hold it, nobody has tried.
 
 ## Licences
 
 The [README](../README.md#licence) says which part carries which licence. What carries Apache-2.0 depends on nothing under AGPL-3.0, its tests aside; `pnpm check-licences` fails otherwise.
 
-Each executable is released with the notices of the crates it is built from, which `scripts/crate-notices.sh` gathers, and each bundle for browsers with `third-party-notices.md`, which Vite writes, and beside it the licence of what the bundle holds as text and Vite does not see: a font, and in `requirejs-MIT.txt` RequireJS, which the frame of a portable custom interaction runs. An image holds them in `/usr/share/doc/`; that of the assessment platform holds there too the SIL Open Font License 1.1 of the fonts it draws score reports in, `OFL-Noto.txt` and `OFL-Noto-CJK.txt`, which stand too beside the fonts, unmodified, in `/usr/share/provatia-platform/fonts/`.
+Each executable is released with `third-party-notices.txt`, which `scripts/executable-notices.sh` writes: the licences and notices of the crates it is built from, whether a file of theirs holds them or a comment of a source, that of musl, and where the source of the certificate authorities is. Beside it, `rust-standard-library.html` holds those of the standard library. Each bundle for browsers is released with `third-party-notices.md`, which Vite writes, and beside it the licence of what the bundle holds and Vite does not see: a font; in `requirejs-MIT.txt` RequireJS, which the frame of a portable custom interaction runs; and in `temml-and-mathlive-notices.txt` what these two packages have taken from others. An image holds them in `/usr/share/doc/`; that of the assessment platform holds there too the SIL Open Font License 1.1 of the fonts it draws score reports in, `OFL-Noto.txt` and `OFL-Noto-CJK.txt`, which stand too beside the fonts, unmodified, in `/usr/share/provatia-platform/fonts/`.
 
 Before the first release, a lawyer reads:
 
@@ -41,6 +41,9 @@ Before the first release, a lawyer reads:
 | The division of the licences above | Whether it holds |
 | The agreement that a contributor from outside the team signs, which is still to be written | What it must say, so that their work can be released under the licences above |
 | The `allow` list of `deny.toml`, and the notices above | Whether a released executable or bundle may carry these licences from its dependencies, and the notices meet their conditions |
+| What the Rust toolchain links into each executable of an image and no notice names: LLVM's `libunwind`, under Apache-2.0 with the LLVM exception, and GCC's `crtbegin.o` and `crtend.o`, under GPL-3.0 with the GCC Runtime Library Exception 3.1 | Whether the two exceptions free an executable from naming them |
+| Mozilla's certificate authorities, under MPL-2.0, which each image holds as Alpine Linux gives them | Whether the address of their source, which the notices give, meets Section 3.2 of the licence |
+| `temml-and-mathlive-notices.txt`, written by hand from the comments in the code of both packages: KaTeX, mhchem, the physics package, and two functions of React | Whether it meets the conditions of their licences |
 | The style values of `later-shared-css.ts` and `shared-css.ts` in `packages/player-components/src/content/`, from Section 2 of the QTI shared vocabulary | Whether they need more than the licence of the 1EdTech specification |
 | The passages quoted from the standards, most of them 1EdTech's: a sentence or a few for each reading of `conformance/interpretations.md`, and for each source of the information model that a fixture of `conformance/fixtures/` cites | Whether the licences of the standards allow this much to be quoted |
 | What an [operator tells its customers](data-protection.md#what-an-operator-tells-its-customers) | Which of its answers need an agreement, and whether its customers may name a test after a testing programme |
@@ -65,6 +68,7 @@ Before the first release there is no installed base to upgrade, so every surface
 | JSON the assessment platform stores in the form its API returns, such as the assembly of a test | It may gain an optional member. It never loses or renames one, since what customers have stored holds it |
 | [Test templates](platform-api/item-bank.md#test-templates) | It may add one, and change the parts, times, points, and scoring of one. It never drops or renames one, nor changes which outcomes its cohort scores name: an examination of a test made from it by an earlier release takes these scores, whose outcomes that test must have. Another form is another template |
 | Crates and npm packages | Semantic Versioning, applied to their documented public items |
+| The PostgreSQL that [an installation on one machine](installing.md#on-one-machine) runs | Its minor version, until `upgrade` can move the data. A server of the next major version opens neither that nor a [backup](operating.md#backup) of it (PostgreSQL 17 documentation, "Upgrading a PostgreSQL Cluster"). Dependabot proposes none |
 
 ## Making a release
 
@@ -79,7 +83,7 @@ Then make the release:
 
 1. Set the new version where [One version](#one-version) says, then run `cargo build --workspace` to update `Cargo.lock`.
 2. Commit the change as `Release <version>`.
-3. Push it, and confirm that every job of CI passes. Then run `pnpm test-installation`, which installs the images compiled as they are released: CI compiles them in less time.
+3. Push it, and confirm that every job of CI passes. Then run `pnpm test-installation`, on Linux or in a virtual machine of it, which installs the images compiled as they are released: CI compiles them in less time.
 4. Build the artefacts and check them:
 
    ```sh

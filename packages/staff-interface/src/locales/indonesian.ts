@@ -150,7 +150,7 @@ export const INDONESIAN: Strings = {
     kernel_unavailable:
       "Layanan yang menyimpan tes dan jawaban tidak menjawab. Coba lagi.",
     last_administrator:
-      "Ini administrator terakhir. Jadikan orang lain administrator dulu.",
+      "Belum ada administrator lain yang bisa masuk. Jadikan orang lain administrator, lalu tunggu sampai orang itu menyiapkan akunnya.",
     missing_scope:
       "Peran Anda tidak mengizinkan ini. Mungkin peran Anda berubah: muat ulang halaman ini.",
     no_open_attempt: "Mereka tidak mengerjakan lagi.",
@@ -342,6 +342,14 @@ export const INDONESIAN: Strings = {
       `Bagian ${section} mengundi ${shown(select)} dari ${shown(items)} soal, dan poinnya tidak sama.`,
     evened: "Dengan skor dari 100, nilai penuh semua orang sama.",
     even: "Hitung skor dari 100",
+  },
+  scores: {
+    total: "Total",
+    passed: "Lulus",
+    ofSections: (name, first, last) =>
+      first === last
+        ? `${name} (bagian ${String(first)})`
+        : `${name} (bagian ${String(first)} sampai ${String(last)})`,
   },
   order: {
     moveUp: (name) => `Naikkan ${name}`,

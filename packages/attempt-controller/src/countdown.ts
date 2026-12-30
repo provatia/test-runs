@@ -1,8 +1,38 @@
-import type { CandidateBreaks, RemainingTime } from "@provatia/kernel-client";
+import {
+  type AttemptStatus,
+  type RemainingTime,
+  REQUEST_TIMEOUT_MILLISECONDS,
+} from "@provatia/kernel-client";
+
+/** The times that every answer of the kernel about an attempt reports. */
+export type ReportedTimes = Pick<
+  AttemptStatus,
+  | "remaining_times"
+  | "seconds_until_delivery_end"
+  | "seconds_until_opening"
+  | "breaks"
+>;
 
 /** `seconds`, rounded to the millisecond the kernel reports times to. */
 function toMillisecond(seconds: number): number {
   return Math.round(seconds * 1000) / 1000;
+}
+
+/**
+ * The seconds until a moment of the delivery, of which an answer reports
+ * `reported` and `counted` are left by an earlier one. An answer that took
+ * long to arrive reports more than there are; one that reports more than the
+ * longest request takes tells that a client has put the moment off.
+ */
+function untilMoment(
+  reported: number | undefined,
+  counted: number | undefined,
+): number | undefined {
+  return reported !== undefined &&
+    counted !== undefined &&
+    reported - counted <= REQUEST_TIMEOUT_MILLISECONDS / 1000
+    ? Math.min(reported, counted)
+    : reported;
 }
 
 /**
@@ -67,6 +97,25 @@ export class Countdown {
   }
 
   /**
+   * The seconds until the first timer or the delivery's end reaches zero now,
+   * `Infinity` while the kernel reports neither.
+   */
+  get secondsLeft(): number {
+    return Math.min(
+      ...this.timers.map(({ seconds }) => seconds),
+      this.untilDeliveryEnd ?? Infinity,
+    );
+  }
+
+  /**
+   * The seconds until the next of the times that count now reaches zero,
+   * `Infinity` while none counts.
+   */
+  get untilNextZero(): number {
+    return Math.min(...this.#counting);
+  }
+
+  /**
    * The seconds until the awaited test part opens now, not below zero, or
    * `undefined` while the kernel reports none.
    */
@@ -85,22 +134,28 @@ export class Countdown {
   }
 
   /**
-   * Sets each timer to the seconds left `remaining` reports, the time until
-   * the delivery's end to `untilEnd`, that until the awaited test part opens
-   * to `untilOpening`, and that left for breaks to what `breaks` reports,
-   * from now.
+   * Sets each time to what `times`, an answer of the kernel that has just
+   * arrived, reports. Where `isKnown`, the attempt's version is that of an
+   * earlier answer: its times have then only become less since, and one that is
+   * greater is of an answer that took longer to arrive.
    */
-  report(
-    remaining: readonly RemainingTime[],
-    untilEnd: number | undefined,
-    untilOpening?: number,
-    breaks?: CandidateBreaks,
-  ): void {
-    this.#reported = remaining;
-    this.#untilEnd = untilEnd;
-    this.#untilOpening = untilOpening;
-    this.#leftForBreaks = breaks?.seconds_left;
-    this.#isOnBreak = breaks?.current !== undefined;
+  report(times: ReportedTimes, isKnown: boolean): void {
+    const { timers, untilDeliveryEnd, untilOpening, leftForBreaks } = this;
+    const left = (reported: number, counted: number | undefined) =>
+      Math.min(reported, (isKnown ? counted : undefined) ?? Infinity);
+    this.#reported = times.remaining_times.map((unit, index) => ({
+      ...unit,
+      seconds: left(unit.seconds, timers[index]?.seconds),
+    }));
+    this.#untilEnd = untilMoment(
+      times.seconds_until_delivery_end,
+      untilDeliveryEnd,
+    );
+    this.#untilOpening = untilMoment(times.seconds_until_opening, untilOpening);
+    const forBreaks = times.breaks?.seconds_left;
+    this.#leftForBreaks =
+      forBreaks === undefined ? undefined : left(forBreaks, leftForBreaks);
+    this.#isOnBreak = times.breaks?.current !== undefined;
     this.#reportedAt = performance.now();
     this.#schedule();
   }
@@ -141,6 +196,16 @@ export class Countdown {
     return (performance.now() - this.#reportedAt) / 1000;
   }
 
+  /** The seconds left now of each time above zero that counts. */
+  get #counting(): readonly number[] {
+    return [
+      ...(this.#isRunning ? this.timers.map(({ seconds }) => seconds) : []),
+      this.untilDeliveryEnd ?? 0,
+      this.untilOpening ?? 0,
+      (this.#isOnBreak ? this.leftForBreaks : 0) ?? 0,
+    ].filter((seconds) => seconds > 0);
+  }
+
   /**
    * Schedules the next call of the listener for when the first time above
    * zero that counts reaches a whole second.
@@ -148,15 +213,7 @@ export class Countdown {
   #schedule(): void {
     clearTimeout(this.#tick);
     this.#tick = undefined;
-    if (this.#isStopped) {
-      return;
-    }
-    const counting = [
-      ...(this.#isRunning ? this.timers.map(({ seconds }) => seconds) : []),
-      this.untilDeliveryEnd ?? 0,
-      this.untilOpening ?? 0,
-      (this.#isOnBreak ? this.leftForBreaks : 0) ?? 0,
-    ].filter((seconds) => seconds > 0);
+    const counting = this.#isStopped ? [] : this.#counting;
     if (counting.length === 0) {
       return;
     }

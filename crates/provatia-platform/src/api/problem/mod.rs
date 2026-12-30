@@ -306,7 +306,9 @@ impl From<QueryRejection> for ApiError {
 #[serde(rename_all = "snake_case")]
 #[schema(as = ProblemCode)]
 pub(crate) enum Code {
-    /// The path, query, or JSON body cannot be decoded.
+    /// The path or the query cannot be decoded, or the body cannot be received
+    /// whole, is not JSON within its bounds, or, as a list to import, is not
+    /// UTF-8.
     MalformedRequest,
     /// No secret of the kind the endpoint takes, or one that is unknown,
     /// expired, or used.
@@ -354,8 +356,8 @@ pub(crate) enum Code {
     /// Another staff member of the installation has the email address,
     /// compared without regard to case.
     EmailAddressInUse,
-    /// The change would leave the organisation without an active staff
-    /// member holding the administrator role.
+    /// The change would leave the organisation without an active
+    /// administrator who has enrolled.
     LastAdministrator,
     /// The staff member is active, and the operation removes the name of one
     /// who is deactivated.
@@ -845,13 +847,16 @@ pub(crate) enum ProblemEntry {
         /// What is wrong with it.
         detail: String,
     },
-    /// A row of an imported file of comma-separated values.
+    /// A row of an imported file of comma-separated values. One against the
+    /// format, as with a double quote that nothing closes, is the last named,
+    /// since where the next row starts is unknown.
     Row {
         /// The number of the row, counted from 1 after the line that names
         /// the columns.
         #[schema(minimum = 1)]
         row: usize,
-        /// The name of the column at fault, absent for the row as a whole.
+        /// The name of the column at fault, absent for the row as a whole,
+        /// as for one with another number of fields.
         #[serde(skip_serializing_if = "Option::is_none")]
         #[schema(value_type = Option<String>, nullable = false)]
         column_name: Option<&'static str>,
@@ -863,7 +868,7 @@ pub(crate) enum ProblemEntry {
 impl ProblemEntry {
     /// The entry of `entry`, a diagnostic of the kernel's refusal of
     /// content, of the file it names or otherwise of `document`.
-    pub(crate) fn of_kernel(entry: &provatia_kernel_client::ProblemEntry, document: &str) -> Self {
+    pub(crate) fn of_kernel(entry: &provatia_kernel_client::Invalid, document: &str) -> Self {
         Self::File {
             file: entry.file.clone().unwrap_or_else(|| document.to_owned()),
             line: entry.line,

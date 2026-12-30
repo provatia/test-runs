@@ -41,9 +41,9 @@ pub(crate) struct Start {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Launching {
     pub(crate) start: StartId,
-    /// How many erasures had been read when the kernel last held the attempt
+    /// How many deletions had been read when the kernel last held the attempt
     /// to record.
-    pub(crate) erasures: i32,
+    pub(crate) deletions: i32,
 }
 
 /// Which launches under way are asked for.
@@ -72,14 +72,14 @@ pub(crate) async fn insert(
     launched: &LaunchedAttempt,
 ) -> Result<Launching, sqlx::Error> {
     let mut transaction = registration_transaction(pool, registration_id).await?;
-    let (id, erasures) = sqlx::query_as(
+    let (id, deletions) = sqlx::query_as(
         "INSERT INTO launch_starts
              (registration_id, candidate, delivery_id, deployment_id, subject, line_item, launches)
          VALUES ($1, $2, $3, $4, $5, $6, 1)
          ON CONFLICT ON CONSTRAINT launch_starts_learner DO UPDATE
          SET deployment_id = excluded.deployment_id, line_item = excluded.line_item,
              launches = launch_starts.launches + 1, started_at = now()
-         RETURNING launch_start_id, erasures",
+         RETURNING launch_start_id, deletions",
     )
     .bind(registration_id.0)
     .bind(candidate.as_str())
@@ -92,38 +92,38 @@ pub(crate) async fn insert(
     transaction.commit().await?;
     Ok(Launching {
         start: StartId(id),
-        erasures,
+        deletions,
     })
 }
 
-/// How many erasures have been read since `start` was stored, whose row
+/// How many deletions have been read since `start` was stored, whose row
 /// stays locked until the transaction of `connection` ends; `None` once it
 /// is settled.
 ///
 /// # Errors
 ///
 /// Returns a failure of the database.
-pub(crate) async fn load_erasures(
+pub(crate) async fn load_deletions(
     connection: &mut PgConnection,
     start: StartId,
 ) -> Result<Option<i32>, sqlx::Error> {
-    sqlx::query_scalar("SELECT erasures FROM launch_starts WHERE launch_start_id = $1 FOR UPDATE")
+    sqlx::query_scalar("SELECT deletions FROM launch_starts WHERE launch_start_id = $1 FOR UPDATE")
         .bind(start.0)
         .fetch_optional(connection)
         .await
 }
 
 /// Tells each launch under way through the learning platform of
-/// `registration_id` that the attempt it is about to record may be erased.
+/// `registration_id` that the attempt it is about to record may be deleted.
 ///
 /// # Errors
 ///
 /// Returns a failure of the database.
-pub(crate) async fn update_erasures(
+pub(crate) async fn update_deletions(
     connection: &mut PgConnection,
     registration_id: RegistrationId,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE launch_starts SET erasures = erasures + 1 WHERE registration_id = $1")
+    sqlx::query("UPDATE launch_starts SET deletions = deletions + 1 WHERE registration_id = $1")
         .bind(registration_id.0)
         .execute(connection)
         .await
@@ -235,13 +235,14 @@ pub(crate) async fn record(
     let starts: Vec<i64> = attempts.iter().map(|(_, start)| start.0).collect();
     sqlx::query(
         "WITH launched AS (
-             SELECT attempt_id, created_at, registration_id, deployment_id, subject, line_item
+             SELECT attempt_id, created_at, registration_id, delivery_id, deployment_id, subject,
+                 line_item
              FROM unnest($1::text[], $2::timestamptz[], $3::bigint[])
                  AS started (attempt_id, created_at, launch_start_id)
              JOIN launch_starts USING (launch_start_id)
          ), recorded AS (
-             INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-             SELECT attempt_id, registration_id, subject, created_at FROM launched
+             INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+             SELECT attempt_id, registration_id, delivery_id, subject, created_at FROM launched
              ON CONFLICT (attempt_id) DO NOTHING
              RETURNING attempt_id
          )

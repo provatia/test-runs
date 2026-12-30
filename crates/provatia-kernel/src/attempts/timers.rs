@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use provatia_qti::Identifier;
 use provatia_qti_runtime::{
-    ItemState, Plan, TestContent, TestSession, TestState, TimedUnitKind, Timestamp,
+    ItemState, Plan, TestContent, TestSession, TestState, TimedUnitKind as RuntimeUnitKind,
+    Timestamp,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -25,7 +26,7 @@ const FORM_VERSION: u32 = 1;
 pub(crate) struct RemainingTime {
     /// What the unit is: the end of the test ends the attempt, and that of
     /// any other moves the candidate on.
-    unit: UnitKind,
+    unit: TimedUnitKind,
     /// The unit's QTI identifier: that of the test, the current test part,
     /// a section holding the current item, or its item reference.
     #[schema(value_type = String)]
@@ -43,24 +44,24 @@ pub(crate) struct RemainingTime {
     seconds: f64,
 }
 
-/// The kinds of timed unit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-#[schema(as = TimedUnitKind)]
-pub(crate) enum UnitKind {
-    Test,
-    TestPart,
-    Section,
-    Item,
+provatia_api::named_values! {
+    /// The kinds of timed unit.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum TimedUnitKind("a kind of timed unit", "The kinds of timed unit.") {
+        Test = "test",
+        TestPart = "test_part",
+        Section = "section",
+        Item = "item",
+    }
 }
 
-impl From<TimedUnitKind> for UnitKind {
-    fn from(kind: TimedUnitKind) -> Self {
+impl From<RuntimeUnitKind> for TimedUnitKind {
+    fn from(kind: RuntimeUnitKind) -> Self {
         match kind {
-            TimedUnitKind::Test => Self::Test,
-            TimedUnitKind::TestPart => Self::TestPart,
-            TimedUnitKind::Section => Self::Section,
-            TimedUnitKind::Item => Self::Item,
+            RuntimeUnitKind::Test => Self::Test,
+            RuntimeUnitKind::TestPart => Self::TestPart,
+            RuntimeUnitKind::Section => Self::Section,
+            RuntimeUnitKind::Item => Self::Item,
         }
     }
 }
@@ -102,9 +103,9 @@ impl Timers {
             .filter_map(|unit| {
                 let left = unit.remaining?;
                 let running = match unit.kind {
-                    TimedUnitKind::Test | TimedUnitKind::Section => taking,
-                    TimedUnitKind::TestPart => part_running,
-                    TimedUnitKind::Item => item_running,
+                    RuntimeUnitKind::Test | RuntimeUnitKind::Section => taking,
+                    RuntimeUnitKind::TestPart => part_running,
+                    RuntimeUnitKind::Item => item_running,
                 };
                 let timer = if running {
                     Timer::Running {
@@ -143,7 +144,7 @@ impl Timers {
             .filter(|timer| timer.visible)
             .map(|timer| {
                 let mut shown = timer.remaining_at(timestamp(now));
-                if timer.kind == UnitKind::Item {
+                if timer.kind == TimedUnitKind::Item {
                     shown.title = None;
                 }
                 shown
@@ -209,7 +210,7 @@ impl Timers {
 /// The timer of one timed unit, with what names the unit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct UnitTimer {
-    kind: UnitKind,
+    kind: TimedUnitKind,
     /// The unit's QTI identifier.
     unit: Identifier,
     /// The unit's title, where it has one.
@@ -256,7 +257,7 @@ struct StoredTimers {
 /// title, and visibility.
 #[derive(Serialize, Deserialize)]
 struct StoredUnit {
-    kind: UnitKind,
+    kind: TimedUnitKind,
     unit: Identifier,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     title: Option<String>,
@@ -311,7 +312,7 @@ mod tests {
     fn planets(at: OffsetDateTime) -> Timers {
         Timers(vec![
             UnitTimer {
-                kind: UnitKind::Test,
+                kind: TimedUnitKind::Test,
                 unit: Identifier::from_static("planets"),
                 title: Some("The planets".to_owned()),
                 visible: true,
@@ -320,7 +321,7 @@ mod tests {
                 },
             },
             UnitTimer {
-                kind: UnitKind::Section,
+                kind: TimedUnitKind::Section,
                 unit: Identifier::from_static("hidden"),
                 title: Some("Hidden".to_owned()),
                 visible: false,
@@ -329,7 +330,7 @@ mod tests {
                 },
             },
             UnitTimer {
-                kind: UnitKind::Item,
+                kind: TimedUnitKind::Item,
                 unit: Identifier::from_static("I1"),
                 title: Some("Red planet".to_owned()),
                 visible: true,
@@ -341,7 +342,7 @@ mod tests {
     }
 
     fn remaining(
-        unit: UnitKind,
+        unit: TimedUnitKind,
         identifier: &'static str,
         title: &str,
         seconds: f64,
@@ -417,9 +418,9 @@ mod tests {
         assert_eq!(
             timers.remaining_at(later),
             [
-                remaining(UnitKind::Test, "planets", "The planets", 900.0),
-                remaining(UnitKind::Section, "hidden", "Hidden", 300.0),
-                remaining(UnitKind::Item, "I1", "Red planet", 90.5),
+                remaining(TimedUnitKind::Test, "planets", "The planets", 900.0),
+                remaining(TimedUnitKind::Section, "hidden", "Hidden", 300.0),
+                remaining(TimedUnitKind::Item, "I1", "Red planet", 90.5),
             ]
         );
         assert_eq!(
@@ -434,12 +435,12 @@ mod tests {
         let at = OffsetDateTime::from_unix_timestamp(1_767_603_600).expect("a time");
         let item = RemainingTime {
             title: None,
-            ..remaining(UnitKind::Item, "I1", "Red planet", 90.5)
+            ..remaining(TimedUnitKind::Item, "I1", "Red planet", 90.5)
         };
         assert_eq!(
             planets(at).shown_at(at),
             [
-                remaining(UnitKind::Test, "planets", "The planets", 1_200.0),
+                remaining(TimedUnitKind::Test, "planets", "The planets", 1_200.0),
                 item,
             ]
         );

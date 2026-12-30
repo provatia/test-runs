@@ -78,6 +78,19 @@ impl ExaminationSettings {
             })
     }
 
+    /// The rooms with hours of their own whose access codes are not accepted
+    /// at `time`.
+    pub(crate) fn rooms_shut_at(&self, time: OffsetDateTime) -> Vec<&str> {
+        self.room_hours
+            .iter()
+            .filter(|hours| {
+                let window = self.window.with_hours(hours.opens_at, hours.closes_at);
+                !window.is_open_at(time)
+            })
+            .map(|hours| hours.room.as_str())
+            .collect()
+    }
+
     /// The faults of the hours of rooms that are not within the window, each
     /// at the member that holds it.
     pub(super) fn hours_outside(&self) -> impl Iterator<Item = InvalidField> {

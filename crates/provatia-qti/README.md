@@ -39,13 +39,13 @@ fn main() -> Result<(), DocumentError> {
 
 | Document | Type | Read from | Beside `to_xml`, it gives |
 |---|---|---|---|
-| Item | `AssessmentItem` | Text, tree | `view`, `describe`, `conformance_features`, `vendor_extensions`, `unmatched_keys`, `scores_nobody`, `rewrite_asset_references`, `catalog_cards`, `portable_custom_interactions` |
-| Shared stimulus | `AssessmentStimulus` | Text, tree | `describe`, `conformance_features`, `rewrite_asset_references`, `catalog_cards` |
-| Test | `AssessmentTest` | Text; a tree with its section documents, and with the `DeclaredVariables` of its items | `describe`, `conformance_features`, `vendor_extensions`, `item_refs`, `section_refs`, `rubric_blocks_at` |
-| Section document | `AssessmentSection` | Text, tree | `describe`, `conformance_features`, `vendor_extensions`, `item_refs`, `section_refs` |
+| Item | `AssessmentItem` | Text, tree | `view`, `describe`, `vendor_extensions`, `unmatched_keys`, `scores_nobody`, `rewrite_asset_references`, `catalog_cards`, `portable_custom_interactions` |
+| Shared stimulus | `AssessmentStimulus` | Text, tree | `describe`, `rewrite_asset_references`, `catalog_cards` |
+| Test | `AssessmentTest` | Text; a tree with its section documents, and with the `DeclaredVariables` of its items | `describe`, `vendor_extensions`, `item_refs`, `section_refs`, `rubric_blocks_at` |
+| Section document | `AssessmentSection` | Text, tree | `describe`, `vendor_extensions`, `item_refs`, `section_refs` |
 | Response processing template | `ResponseProcessing` | Text, tree | `standard_template` |
 | Outcome declaration | `OutcomeDeclaration` | Tree | |
-| PNP document | `pnp::PnpDocument` | Text | `named_supports`, `interface_languages`, `conformance_features` |
+| PNP document | `pnp::PnpDocument` | Text | `named_supports`, `interface_languages` |
 | Result of an attempt, of Results Reporting 3.0 | `results::AssessmentResult` | Not read | |
 
 The content of a body is in `content`, the expressions of processing in `expression`, and the XML reader and writer, which serve a document of any schema, in `xml`. The values of variables are `VariableValue`, `Single`, and `File`, which `binding` reads and writes in their JSON form of the QTI 3 Best Practices and Implementation Guide, Appendix C. The rest of the model is at the root of the crate, each type named for its element.
@@ -62,7 +62,6 @@ flowchart LR
   checked -- "view" --> view["Model for one role"]
   view -- "catalog_cards, given<br/>a PNP document" --> cards["CatalogCard"]
   checked -- "describe" --> description["Description"]
-  checked -- "conformance_features" --> features["Feature"]
 ```
 
 | Step | Checks | Stops |
@@ -108,7 +107,7 @@ Inspection reads a checked model and runs none of it. `view` gives an item as on
 
 ```rust
 use provatia_qti::pnp::PnpDocument;
-use provatia_qti::{AssessmentItem, DocumentError, Feature, View};
+use provatia_qti::{AssessmentItem, DocumentError, View};
 
 fn main() -> Result<(), DocumentError> {
     let text = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
@@ -143,9 +142,6 @@ fn main() -> Result<(), DocumentError> {
 </access-for-all-pnp>"#,
     )?;
     assert_eq!(candidate.catalog_cards(&pnp)[0].catalog.as_str(), "red");
-
-    let used: Vec<&str> = item.conformance_features().into_iter().map(Feature::token).collect();
-    assert_eq!(used, ["I-0", "I-1", "I-2", "I-7", "I-8", "I-9b", "I-14", "Q-2", "A-36"]);
     Ok(())
 }
 ```
@@ -163,7 +159,6 @@ The library resolves no file. `describe`, and reading a test with its documents,
 | `item` | The model read from the choice fixtures of the conformance suite and the first item of the planets package, the rejection of an interaction nested in a choice interaction's prompt or choice, a document with more violations than `MAX_DIAGNOSTICS_REPORTED`, and the cut of each value a violation quotes |
 | `test`, `stimulus`, `content`, `interaction`, `catalog`, `companion`, `include` | Reading and the round trip of each construct, in documents written for one check |
 | `catalog_cards` | The catalog cards a PNP document selects, and the catalogs of an item, a rubric block, and the feedback of a test they are found in |
-| `features` | The feature identifiers of documents of the corpus and the conformance fixtures, and the construct of each feature in a document written to hold it |
 | `vendor_extensions` | The custom interactions and custom operators of items, tests, and section documents, and the selections and orderings a vendor extends, each with its position |
 | `value_types` | The rejection of a rule whose expression gives no value its variable holds and of a comparison of values of two types, each with what to write, and the type of each expression |
 | `unmatched_keys` | The keys that no candidate can give and those of more answers than a candidate can give, the items that score nobody, and that of the items of `qti-examples`, the conformance fixtures, and `content/` one alone is reported, an example whose key has a pair the wrong way round |

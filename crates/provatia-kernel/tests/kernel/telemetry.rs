@@ -3,11 +3,14 @@
 use std::collections::BTreeSet;
 use std::fs::File;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use axum::Router;
+use axum::routing::post;
 use provatia_kernel::configuration;
 use provatia_kernel::id::CredentialId;
-use provatia_service_testing::http_client;
+use provatia_service_testing::{LocalServer, http_client};
 use provatia_test_cat_engine::{CLIENT_ID, CLIENT_SECRET, TestCatEngine};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -22,7 +25,8 @@ use crate::support::scanned::{
 };
 use crate::support::sensitive::disclosed;
 use crate::support::{
-    CANDIDATE, CandidateAttempt, ObservedKernel, TenantClient, choice, image_source,
+    CANDIDATE, CandidateAttempt, Installation, ObservedKernel, TenantClient, choice, image_source,
+    poll,
 };
 
 /// The default address of an OTLP/HTTP receiver.
@@ -297,6 +301,52 @@ async fn a_configured_collector_receives_the_trace_and_metrics_of_a_response_sav
             && traces.iter().all(|body| !contains(body, &grant)),
         "no record or trace holds the grant"
     );
+}
+
+/// The collector takes metrics from the fourth export on, and no traces.
+///
+/// services/operations#Collector that refuses exports
+#[tokio::test(flavor = "multi_thread")]
+async fn the_first_export_that_fails_in_a_row_is_logged_and_the_first_taken_after_it() {
+    let exports = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&exports);
+    let metrics = post(async move || match counted.fetch_add(1, Ordering::SeqCst) {
+        0..3 => StatusCode::NOT_FOUND,
+        _ => StatusCode::OK,
+    });
+    let collector = LocalServer::start(async { Router::new().route("/v1/metrics", metrics) }).await;
+    let url = collector.url().as_str();
+    let installation = Installation::new().await;
+    let variables = [
+        (configuration::OTLP_ENDPOINT, url),
+        ("OTEL_METRIC_EXPORT_INTERVAL", "100"),
+    ];
+    let mut kernel = installation.spawn(&variables).await;
+    let traced = kernel.url.join("v1/content").expect("a path");
+    let refused = http_client().get(traced).send().await;
+    refused.expect("the kernel answers");
+    let sent = poll(async || exports.load(Ordering::SeqCst), |sent| *sent > 3).await;
+    assert!(sent > 3, "metrics are exported every 100 ms: {sent}");
+    let lines = kernel.stop().await;
+
+    let records: Vec<Value> = lines
+        .iter()
+        .map(|line| serde_json::from_str(line).expect("each line is a JSON record"))
+        .collect();
+    let told = |signal: &str| -> Vec<Value> {
+        records
+            .iter()
+            .filter(|record| record["signal"] == signal)
+            .map(|record| json!([record["level"], record["message"], record["error"]]))
+            .collect()
+    };
+    let failed = |signal: &str| {
+        let answered = format!("{url}v1/{signal} answered 404 Not Found");
+        json!(["error", "telemetry cannot be exported", answered])
+    };
+    let again = json!(["info", "telemetry is exported again", null]);
+    assert_eq!(told("metrics"), [failed("metrics"), again]);
+    assert_eq!(told("traces").first(), Some(&failed("traces")));
 }
 
 /// services/operations#No endpoint configured

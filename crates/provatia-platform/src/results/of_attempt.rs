@@ -9,8 +9,8 @@ use axum::extract::{Path, State};
 use axum::response::IntoResponse;
 use provatia_api::{Tagged, from_path};
 use provatia_kernel_client::{
-    AttemptResult, Client, ExternalScored, HeldFile, ItemAnswer, QtiIdentifier, QtiValue,
-    RecordedItem, RoleView,
+    Answer, AttemptResult, Client, ExternalScored, HeldFile, ItemResult, QtiIdentifier, QtiValue,
+    RoleView,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -136,8 +136,8 @@ impl ItemOfResult {
     /// outcomes, with what they gave, `marks`, and with what it asked and how
     /// it was answered when `with_answers` holds.
     fn new(
-        answer: ItemAnswer,
-        recorded: Option<RecordedItem>,
+        answer: Answer,
+        recorded: Option<ItemResult>,
         (response, marks): (Option<ResponseToMarkId>, Option<MarksOfResponse>),
         with_answers: bool,
     ) -> Self {
@@ -440,7 +440,7 @@ fn awaiting_marks(marked: &[marking::HeldResponse]) -> BTreeSet<provatia_kernel_
 /// The items of `result`, each of `answers` with what the result recorded of
 /// it, its response among those `marked`, and the `marks` given to that.
 fn items(
-    answers: Vec<ItemAnswer>,
+    answers: Vec<Answer>,
     result: AttemptResult,
     (marked, mut marks): (
         &[marking::HeldResponse],
@@ -448,7 +448,7 @@ fn items(
     ),
     with_answers: bool,
 ) -> Vec<ItemOfResult> {
-    let mut recorded: HashMap<String, RecordedItem> = result
+    let mut recorded: HashMap<String, ItemResult> = result
         .items
         .into_iter()
         .map(|item| (item.key.clone(), item))

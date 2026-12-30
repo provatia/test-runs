@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use provatia_kernel_client::{
     AttemptId, AttemptQuery, AttemptState, CandidateId, Client, CreateDelivery, EventQuery,
-    ItemVersion, OutcomeScore, QtiValue, Rescoring, StartAttempt, SupplyScores,
+    ItemVersion, Rescoring, StartAttempt,
 };
 use provatia_kernel_testing::IssuedCredential;
 use provatia_kernel_testing::recording::{Held, Recorded, RecordingProxy};
@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 use tokio::sync::Notify;
 
 use crate::instance::{Answer, Instance, wait_for_locks};
+use crate::result_of_attempt::score;
 use crate::support::{
     LateFollower, Published, SCOPES, Unserved, answer_deleted, essay_package, from_now,
     hold_next_page, kernel, open_window, the_attempt, within, write_essay_and_end,
@@ -619,22 +620,6 @@ async fn a_score_corrected_in_an_event_deleted_since_is_kept() {
     write_essay_and_end(&published, &token).await;
     let attempt = the_attempt(&published).await;
     let kernel = &published.kernel;
-    let supply = async |score: f64, key: &str| {
-        let value = QtiValue(json!({ "base": { "float": score } }));
-        let supplied = SupplyScores {
-            scorer: "another client",
-            explanation: None,
-            scores: &[OutcomeScore {
-                key: Some("ESSAY"),
-                outcome: "SCORE",
-                value: &value,
-            }],
-        };
-        kernel
-            .supply_external_scores(&attempt, &supplied, key)
-            .await
-            .expect("the kernel takes the score");
-    };
     let kept = async || -> Option<(i32, f64, bool)> {
         sqlx::query_as(
             "SELECT result_revision, (numeric_outcomes ->> 'SCORE')::float8,
@@ -645,7 +630,7 @@ async fn a_score_corrected_in_an_event_deleted_since_is_kept() {
         .await
         .expect("what is kept of the result")
     };
-    supply(4.0, "score").await;
+    score(&published, &attempt, "ESSAY", 4.0).await;
     within(COMPLETION_DEADLINE, async || {
         kept().await == Some((2, 4.0, true))
     })
@@ -656,7 +641,7 @@ async fn a_score_corrected_in_an_event_deleted_since_is_kept() {
     let ended = kernel.terminate_attempt(&of_none, "of-no-entry").await;
     ended.expect("the attempt ends");
     page.arrived().await;
-    supply(5.0, "correction").await;
+    score(&published, &attempt, "ESSAY", 5.0).await;
     answer_deleted(&page, kernel).await;
 
     within(COMPLETION_DEADLINE, async || {
@@ -753,7 +738,7 @@ async fn the_rescoring_of_a_delivery_that_is_gone_is_passed_over() {
         .iter()
         .find(|item| item.qti_identifier == "red-planet")
         .expect("the red planet item");
-    let replacement = Rescoring::Item(ItemVersion {
+    let replacement = Rescoring::ItemVersion(ItemVersion {
         item: item.id.clone(),
         version: item.version,
     });
