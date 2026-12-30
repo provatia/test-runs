@@ -92,7 +92,7 @@ The OpenAPI description names the scope of each operation in its security requir
 
 An adapter of the [1EdTech Proctoring Services Specification 1.0](https://www.imsglobal.org/spec/proctoring/v1p0) needs a platform credential with `examinations:read`, `admission:write`, `invigilation:read`, and `invigilation:write` alone: it admits an entry, suspends, resumes, and terminates its attempt, grants it time, and records what the service flags as an incident.
 
-A request whose staff session's roles, or whose platform credential's scopes, lack a scope it needs is refused with 403 and `missing_scope`, naming the scope in `detail`. Whatever their roles, a staff member reads and changes their own staff member; only an administrator's staff session administers the staff members and the platform credentials, whatever the scopes, and any other request is refused with 403 and `administrator_required`. In an examination with [rooms](examinations.md#rooms), an invigilator or a coordinator who is not an administrator acts on the entries their assignments cover alone, and is refused others with 403 and `not_assigned`; they release and read its start code, read its quit password of Safe Exam Browser, and read and sign its report, only with an assignment that covers one of its entries.
+A request whose staff session's roles, or whose platform credential's scopes, lack a scope it needs is refused with 403 and `missing_scope`, naming the scope in `detail`. Whatever their roles, a staff member reads and changes their own staff member; only an administrator's staff session administers the staff members and the platform credentials and chooses [who marks an examination](marking.md#who-marks-an-examination), whatever the scopes, and any other request is refused with 403 and `administrator_required`. In an examination with [rooms](examinations.md#rooms), an invigilator or a coordinator who is not an administrator acts on the entries their assignments cover alone, and is refused others with 403 and `not_assigned`; they release and read its start code, read its quit password of Safe Exam Browser, and read and sign its report, only with an assignment that covers one of its entries.
 
 ## Identifiers
 
@@ -104,7 +104,7 @@ An identifier is a UUIDv7 written as a type prefix, `_`, and 26 characters of Cr
 | `stf`, `ses`, `pcr` | A staff member, a staff session, and a platform credential |
 | `cnd`, `grp` | A candidate record, and a group of them |
 | `exm` | An examination |
-| `ent`, `inc` | An entry, and an incident of one |
+| `ent`, `inc` | An entry, and an incident |
 | `rsp` | A response to mark |
 | `mrk` | A mark |
 | `cor` | A correction of a score |
@@ -170,13 +170,14 @@ A request that replaces a score, signs a report, or gives rooms to many is made 
 
 | Request | Its `If-Match` holds the `ETag` of |
 |---|---|
+| [Changing a mark](marking.md#changing-a-mark) | `GET /v1/responses/{response}`, whose tag the marker's own mark alone changes |
 | [Correcting a score](marking.md#correcting-a-score) | `GET /v1/responses/{response}/marks` |
 | Giving [an outcome a CAT engine left out](results.md#an-outcome-a-cat-engine-left-out) | `GET /v1/attempts/{attempt}/result` |
 | Giving [a score from elsewhere](results.md#scores-from-elsewhere) | `GET /v1/examinations/{examination}/entries/{entry}`, whose tag its scores change too |
 | Signing a report | `GET /v1/examinations/{examination}/report`, of the same `room` |
 | Giving [rooms to many at once](examinations.md#rooms) | `GET /v1/examinations/{examination}` |
 
-A `PUT` of the score held already is answered as carried out, whatever tag it names, so one whose answer was lost may be sent again as it was. Without an `If-Match`, these replace what a colleague stored:
+A `PUT` of what is held already is answered as carried out, whatever tag it names, so one whose answer was lost may be sent again as it was. Without an `If-Match`, these replace what a colleague stored:
 
 - A list, of [candidates](examinations.md#from-a-list) or of candidate records, since it comes from a register that is right whatever is stored. Its answer gives what it changed as it was before.
 - A candidate's photo: the last one stored stands.
@@ -230,7 +231,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 403 | `reauthentication_failed` | A change of one's password, or a confirmation, whose password or code is wrong, whichever it is |
 | 403 | `confirmation_required` | The operation needs a confirmation, `POST /v1/me/confirmation`, within the last 10 minutes; nothing is changed, and the request may be repeated after one, with the same `Idempotency-Key` |
 | 403 | `administrator_required` | The operation is an administrator's, and the request is no staff session of a staff member who holds the administrator role |
-| 403 | `not_assigned` | An operation on an entry, or a read of what it holds, in an examination with [rooms](examinations.md#rooms), that no assignment of the staff member covers; a room that they are not assigned to, for an entry without one; a release or read of its start code, or a read or signature of its report, that no assignment covers an entry for; a change, publication, closing, or deletion of the examination, rooms given to many of its entries at once, or a removal of its last room, by a staff member assigned to rooms alone; or a read or change of a candidate record each of whose entries is in such an examination and covered by none, or its entry, by its identifier or its group, in any examination |
+| 403 | `not_assigned` | An operation on an entry, or a read of what it holds, in an examination with [rooms](examinations.md#rooms), that no assignment of the staff member covers; a room that they are not assigned to, for an entry without one; a release or read of its start code, or a read or signature of its report, that no assignment covers an entry for; a change, publication, closing, or deletion of the examination, rooms given to many of its entries at once, or a removal of its last room, by a staff member assigned to rooms alone; a read or change of a candidate record each of whose entries is in such an examination and covered by none, or its entry, by its identifier or its group, in any examination; or a reading or marking of the responses of an examination that an administrator [chose others](marking.md#who-marks-an-examination) to mark |
 | 403 | `staff_member_required` | A signature of a report by a platform credential |
 | 403 | `cross_origin_request` | A staff request that changes something comes from [another origin](#requests-from-another-origin) |
 | 403 | `safe_exam_browser_required` | A candidate request of an examination taken in [Safe Exam Browser](#safe-exam-browser) does not carry the hashes of its keys; for an access code, `configuration` gives where the browser reads the examination's configuration, and is absent where it is open with it, and computes a Browser Exam Key that the examination does not list |
@@ -293,7 +294,8 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `start_code_not_released` | A read of a start code, or a start of an attempt that needs one, before a coordinator released it |
 | 409 | `no_response_to_mark` | No response of the item awaits the marker |
 | 409 | `response_not_reserved` | A mark of a response not reserved to the marker |
-| 409 | `response_not_settled` | A correction of a score of a response that awaits a mark, or whose scores the kernel does not hold yet |
+| 409 | `response_not_settled` | A correction of a score of a response that awaits a mark, or a correction or a [change of a mark](marking.md#changing-a-mark) where the kernel does not hold the scores yet |
+| 409 | `mark_stands` | A [change of a mark](marking.md#changing-a-mark) on which something was decided, which only a [correction](marking.md#correcting-a-score) replaces |
 | 409 | `result_cancelled` | The [QTI document](results.md#results-as-qti-documents) of a result its candidate cancelled |
 | 409 | `qti_identifier_in_use` | An assembled test whose QTI identifier another test of the item bank has |
 | 409 | `test_not_assembled` | The assembly, or a revision, of a test that was imported or made from a template |
