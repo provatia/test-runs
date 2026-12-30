@@ -354,7 +354,7 @@ test("where the end waits for every answer, the page lists those not answered, s
     "Question 4 not answered Open",
   ]);
   expect(texts(check, "p")).toEqual([
-    "You can end once every question is answered. Until then, the test ends by itself when the time is up.",
+    "You can end once every question is answered. If you do not know an answer, give the one you think best.",
   ]);
   expect(
     check.shadowRoot?.querySelectorAll(
@@ -364,7 +364,7 @@ test("where the end waits for every answer, the page lists those not answered, s
   check.locale = INDONESIAN;
   await check.updateComplete;
   expect(texts(check, "p")).toEqual([
-    "Tes bisa diakhiri setelah semua soal dijawab. Sampai saat itu, tes berakhir sendiri ketika waktu habis.",
+    "Tes bisa diakhiri setelah semua soal dijawab. Bila Anda tidak tahu jawabannya, berikan yang menurut Anda paling tepat.",
   ]);
 });
 
@@ -469,7 +469,7 @@ test("where the end waits for every answer, the page offers no end at a question
   await check.updateComplete;
   expect(texts(check, "h2")).toEqual(["You have not answered this question"]);
   expect(texts(check, "p")).toEqual([
-    "You can end once every question is answered. Until then, the test ends by itself when the time is up.",
+    "You can end once every question is answered. If you do not know an answer, give the one you think best.",
   ]);
   expect(check.shadowRoot?.querySelector('[part="end-test"]')).toBeNull();
   check.unanswered = false;

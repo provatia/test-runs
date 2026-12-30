@@ -27,10 +27,7 @@
     "verdict": "met",
     "runs": ["browser: report of the examination"]
   },
-  "extra-time-per-part": {
-    "verdict": "met",
-    "runs": ["additional-time.json"]
-  },
+  "extra-time-per-part": { "verdict": "met", "runs": ["additional-time.json"] },
   "free-movement-within-a-part": {
     "verdict": "met",
     "runs": ["scores.json", "browser: any question in any order"]
@@ -47,18 +44,13 @@
     "verdict": "met",
     "runs": ["scores.json", "browser: five and four options"]
   },
-  "live-score-board": {
+  "live-score-board": { "verdict": "met", "runs": ["browser: score board"] },
+  "neighbours-see-different-items": {
     "verdict": "met",
-    "runs": ["browser: score board"]
+    "runs": ["order-seed-1.json", "order-seed-2.json"]
   },
-  "overall-from-part-scores": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
-  "part-score": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "overall-from-part-scores": { "verdict": "met", "runs": ["scores.json"] },
+  "part-score": { "verdict": "met", "runs": ["scores.json"] },
   "part-scores-shown-to-candidate": {
     "verdict": "met",
     "runs": ["browser: section scores read"]
@@ -75,10 +67,7 @@
     "verdict": "met",
     "runs": ["browser: rank of entries"]
   },
-  "remaining-time-shown": {
-    "verdict": "met",
-    "runs": ["browser: time left"]
-  },
+  "remaining-time-shown": { "verdict": "met", "runs": ["browser: time left"] },
   "report-downloaded-by-candidate": {
     "verdict": "met",
     "runs": ["browser: report downloaded"]
@@ -87,20 +76,8 @@
     "verdict": "met",
     "runs": ["browser: report verified by code"]
   },
-  "score-by-option-weight": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
-  "score-shown-at-end": {
-    "verdict": "met",
-    "runs": ["browser: score at end"]
-  },
-  "start-code": {
-    "verdict": "met",
-    "runs": ["skd-cpns/browser: start code"]
-  },
-  "time-limit-of-a-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  }
+  "score-by-option-weight": { "verdict": "met", "runs": ["scores.json"] },
+  "score-shown-at-end": { "verdict": "met", "runs": ["browser: score at end"] },
+  "start-code": { "verdict": "met", "runs": ["skd-cpns/browser: start code"] },
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] }
 }

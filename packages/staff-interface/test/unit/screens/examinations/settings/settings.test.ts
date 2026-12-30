@@ -10,7 +10,7 @@ import {
   settingsOf,
   withFixed,
 } from "../../../../../src/screens/examinations/settings/settings.ts";
-import { DRAFT } from "../support.ts";
+import { DRAFT, roomWith } from "../support.ts";
 
 /** Context variables, the last of which no field can show. */
 const VALUES: Readonly<Record<string, object>> = {
@@ -501,12 +501,12 @@ test("the hours of a room move with an examination that is moved as a whole, and
     ...EXAMINATION,
     opens_at: "2027-01-16T01:00:00Z",
     closes_at: "2027-01-16T10:00:00Z",
-    room_hours: [
-      {
-        room: "Bandung 2",
+    rooms: [
+      roomWith("Bandung 1", 180),
+      roomWith("Bandung 2", 158, {
         opens_at: "2027-01-16T06:00:00Z",
         closes_at: "2027-01-16T06:30:00Z",
-      },
+      }),
     ],
   };
   const settings = settingsOf(held);
@@ -515,9 +515,10 @@ test("the hours of a room move with an examination that is moved as a whole, and
   expect(changeOf({ ...settings, opensAt, closesAt }, held)).toEqual({
     opens_at: opensAt,
     closes_at: closesAt,
-    room_hours: [
+    rooms: [
+      { name: "Bandung 1" },
       {
-        room: "Bandung 2",
+        name: "Bandung 2",
         opens_at: "2027-01-23T06:00:00.000Z",
         closes_at: "2027-01-23T06:30:00.000Z",
       },

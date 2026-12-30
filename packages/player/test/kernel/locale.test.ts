@@ -93,16 +93,18 @@ async function expectLocaleShown(
   const place = shown('[part="place"]');
   const navigation = shown('nav[part="navigation"]');
   const region = shown('section[part="item"]');
-  const itemLabel = shown(`#${region?.getAttribute("aria-labelledby") ?? ""}`);
+  const itemLabel = shown("#item-label");
   expect([
     next?.textContent.trim(),
     place?.querySelector("span")?.textContent.trim(),
     navigation?.getAttribute("aria-label"),
+    region?.getAttribute("aria-label"),
     itemLabel?.textContent.trim(),
   ]).toEqual([
     strings.navigation.next,
     strings.progress.shortPlace({ first: 1, last: 1 }, 3),
     strings.navigation.label,
+    strings.item.region,
     strings.progress.place({ first: 1, last: 1 }, 3),
   ]);
   for (const text of [status, next, place, navigation, itemLabel]) {

@@ -1,0 +1,177 @@
+/**
+ * What names the answer of a question or its explanation in a text, and what
+ * an answer states: the letters of the right options, or the points of each.
+ */
+import { isPoints } from "../../answers/asked.ts";
+import { lettersOf, type PlainQuestion } from "../plain-question.ts";
+
+/** An option's letter and its points, such as `A5`, `A=5`, or `A 5`. */
+export const GIVEN = String.raw`([a-z])\s*(?:=\s*)?(\d+(?:[.,]\d+)?)(?!\d)`;
+
+/** Nothing but such letters, each with its points. */
+const ALL_GIVEN = String.raw`(?:${GIVEN}[\s,;]*)+$`;
+
+/** The letter of an option, such as `B`, `(b)`, or `B.`. */
+const LETTER = String.raw`\(?[a-z](?![\p{L}\p{N}])[.)]*`;
+
+/**
+ * An answer that only judges, such as `Benar, Salah`, or `1. True 2. False`:
+ * it is of statements, or of a question that asks whether something is so.
+ */
+export const JUDGEMENTS =
+  /^(?=.*\p{L})(?:[\s\d.,:;()/&+\u2013\u2014-]|(?<!\p{L})(?:benar|betul|bukan|dan|salah|sesuai|setuju|tepat|tidak|ya|and|correct|false|incorrect|no|right|true|wrong|yes)(?!\p{L}))+$/isu;
+
+/** What stands between the letters of options that are right together. */
+const TOGETHER = String.raw`(?:\s*[,;&+]\s*(?:(?:dan|and)\s+)?|\s+(?:dan|and)\s+)`;
+
+/** The letters of the right options, such as `B`, or `A, C, dan D`. */
+const RIGHT = `${LETTER}(?:${TOGETHER}${LETTER})*`;
+
+/** The words that name an answer. */
+const NAME = String.raw`(?:answers?|ans\.?|jawab(?:an(?:nya)?)?|key|kunci)`;
+
+/** What stands between the words that name an answer and what they state. */
+const STATES = String.raw`(?:\s*[:=]\s*|\s+)`;
+
+/**
+ * An answer with a colon, whatever stands behind it: a line that states no
+ * letter there is of the answer too, since it must not be read to candidates
+ * as the end of the last option. Behind a shorter word stands the colon, as
+ * an instruction may begin with one: "Jawab soal berikut:". The end of a cell
+ * is as good as a colon before a letter or a number with its full stop.
+ */
+const WITH_COLON = String.raw`(?:(?:answers?|jawaban(?:nya)?|kunci)(?:\s+\p{L}+){0,2}?|ans\.?|jawab|key)\s*(?:[:=]|\t(?=\s*\(?(?:[a-z]|\d{1,2})[.)]))\s*`;
+
+/** The words before a letter that is of no option: `Kunci jawaban paket A`. */
+const SERIES = String.raw`(?:bagian|class|form|kelas|kode|paket|part|room|ruang|section|seri|set|tipe|type|versi|version)\b`;
+
+/** An answer that is stated and nothing else. */
+const ALONE = String.raw`${NAME}(?:\s+(?!${SERIES})\p{L}{2,}){0,2}?${STATES}(?=${RIGHT}$|${ALL_GIVEN})`;
+
+/** An answer in a sentence, which may go on from the letter. */
+const IN_SENTENCE = String.raw`${NAME}(?:\s+\p{L}+){0,8}?\s+(?:adalah|ialah|yaitu|is|are)${STATES}(?=\(?[a-z](?:[.,;)]|$|\s+(?:dan|atau|karena|sebab|and|or|because)\b))`;
+
+/** What names an answer before it is stated. */
+export const ANSWER = new RegExp(
+  String.raw`^(?:\p{L}+,?\s+){0,2}(?:${WITH_COLON}|${ALONE}|${IN_SENTENCE})`,
+  "iu",
+);
+
+/** An answer named by no more than its kind, which no text of a question is. */
+export const NAME_ALONE =
+  /^(?:(?:contoh|kunci|model|sample)\s+){0,2}(?:answer(?:\s+key)?|ans\.?|jawab(?:an(?:nya)?)?|key|kunci)\s*[:=]/i;
+
+/** An answer behind options that is stated without a name, by its letter. */
+export const LETTER_ALONE = /^[A-Z]$/;
+
+/** What heads the column of the answer in a spreadsheet. */
+export const ANSWER_COLUMN = new RegExp(
+  String.raw`^(?:\p{L}+\s+){0,2}${NAME}(?:\s+\p{L}+){0,2}$`,
+  "iu",
+);
+
+/**
+ * What names an explanation before it, with what the name ends in: a colon, a
+ * full stop, a dash, or the line. Without one the name may be the first word
+ * of a sentence.
+ */
+export const EXPLANATION =
+  /^(?:pembahasan|penjelasan|explanation)(?![\p{L}\p{N}])(?:(?:\s+(?:soal|jawaban|nomor|no\.?|for|question|answer|\d{1,3}))*\s*([:=.]|[\u2013\u2014-](?=\s)|$))?\s*/iu;
+
+/** What stands before an explanation that does not begin its line. */
+export const EXPLAINED = /\s(?=(?:Pembahasan|Penjelasan|Explanation)\s*:)/;
+
+/** What states an answer and nothing else: the letters, or the points. */
+export const STATED = new RegExp(`^(?:${RIGHT}$|${ALL_GIVEN})`, "iu");
+
+/**
+ * The letters that an answer begins with, and what it says behind them. One
+ * that goes on with another letter, as `A, or C` does, leaves open which.
+ */
+const LETTERS_FIRST = new RegExp(
+  String.raw`^(${RIGHT})(?:[.)]+\s*|[,;](?!\s*(?:(?:dan|and|atau|or)\s+)?${LETTER})\s*|\s+(?=(?:karena|sebab|because)\b)|$)(.*)$`,
+  "iu",
+);
+
+/** What stands before the next letter in an answer that has words behind each. */
+const NEXT_LETTERED = new RegExp(
+  String.raw`(?<!\s)(?:${TOGETHER}|[.;]?\s+)(?=\(?[a-z][.)]\s)`,
+  "iu",
+);
+
+/** Letters of options, such as `C`, or `C, dan D`. */
+export const LETTERS = String.raw`\(?[a-z](?:[\s.,;&+/)]+(?:(?:dan|and|atau|or)\s+)?\(?[a-z](?![a-z]))*[.)]*`;
+
+/** Such letters and nothing else. */
+export const ALL_LETTERS = new RegExp(`^${LETTERS}$`, "i");
+
+/** The points that `answer` states, by the letter of their option. */
+export function pointsIn(answer: string): ReadonlyMap<string, string> {
+  return new Map(
+    [
+      ...(new RegExp(`^${ALL_GIVEN}`, "i").test(answer)
+        ? answer.matchAll(new RegExp(GIVEN, "gi"))
+        : []),
+    ].flatMap(([, letter = "", points = ""]) =>
+      isPoints(points) ? [[letter.toUpperCase(), points]] : [],
+    ),
+  );
+}
+
+/** What the line of an answer says. */
+interface Said {
+  /** The capital letters of the right options, as `A, C`, or else the whole. */
+  readonly stated: string;
+  /** What it says behind those letters. */
+  readonly reason: string;
+}
+
+/**
+ * What `answer` says; one that leaves open which is right, or that names one
+ * twice, as answers of several questions do, states no letter.
+ */
+export function saidIn(answer: string): Said {
+  const [, right = "", reason = ""] = LETTERS_FIRST.exec(answer) ?? [];
+  const letters = right.toUpperCase().match(/(?<!\p{L})\p{L}(?!\p{L})/gu) ?? [];
+  return new Set(letters).size !== letters.length ||
+    letters.length === 0 ||
+    ALL_LETTERS.test(reason)
+    ? { stated: answer, reason: "" }
+    : { stated: letters.sort().join(", "), reason };
+}
+
+/**
+ * What `answer` says of `options`, whose texts it may repeat behind their
+ * letters, as `A. Mars, C. Venus` does. Where it goes on otherwise behind the
+ * first, or says something of each from the first on, as of the parts of a
+ * question, it leaves open which are right.
+ */
+export function saidOf(
+  answer: string,
+  options: PlainQuestion["options"],
+): Said {
+  const parts = answer.split(NEXT_LETTERED).map((part) => {
+    const { stated, reason } = saidIn(part);
+    const option = options.find(({ id }) => id === stated);
+    const isRepeated =
+      option !== undefined &&
+      reason !== "" &&
+      lettersOf(reason) === lettersOf(option.text);
+    return { stated, isRepeated };
+  });
+  if (parts.every(({ isRepeated }) => isRepeated)) {
+    const right = parts.map(({ stated }) => stated).join(", ");
+    return { stated: saidIn(right).stated, reason: "" };
+  }
+  const [first, second] = parts;
+  return second !== undefined &&
+    (first?.isRepeated === true ||
+      (first?.stated === "A" && second.stated === "B"))
+    ? { stated: answer, reason: "" }
+    : saidIn(answer);
+}
+
+/** Whether `answer` states options, whatever it says behind them. */
+export function isStated(answer: string): boolean {
+  return STATED.test(saidIn(answer).stated);
+}

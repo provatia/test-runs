@@ -132,7 +132,7 @@ pub(crate) fn undeclared(
             } else if declared.is_empty() {
                 "neither the test nor an item of it declares this context variable".to_owned()
             } else {
-                fault(&value.0, &declared).or_else(|| misnamed(described, variable, &value.0))?
+                fault(&value.0, &declared).or_else(|| misnamed(described, variable, values))?
             };
             Some(InvalidField::new(field, detail))
         })
@@ -161,14 +161,14 @@ fn fault(value: &serde_json::Value, declared: &[&ContextVariableDescription]) ->
     })
 }
 
-/// Which names `value`, of the context variable `variable`, holds that are none
-/// of the test parts the variable chooses in the test `described`; `None` when
-/// it holds none, or when the variable chooses no part. The kernel takes such a
-/// name, for which it presents nothing.
+/// Which names the value of the context variable `variable` among `values` holds
+/// that are none of the test parts the variable chooses in the test `described`;
+/// `None` when it holds none, or when the variable chooses no part. The kernel
+/// takes such a name, for which it presents nothing.
 fn misnamed(
     described: &ContentDescription,
     variable: &str,
-    value: &serde_json::Value,
+    values: &ContextValues,
 ) -> Option<String> {
     let parts: Vec<&str> = described
         .structure
@@ -177,10 +177,8 @@ fn misnamed(
         .filter(|part| (part.chosen_by.as_ref()).is_some_and(|by| by.as_str() == variable))
         .map(|part| part.identifier.as_str())
         .collect();
-    let names = value["list"]["identifier"].as_array()?;
-    let misnamed: Vec<&str> = names
-        .iter()
-        .filter_map(serde_json::Value::as_str)
+    let misnamed: Vec<&str> = values
+        .identifiers(variable)
         .filter(|name| !parts.contains(name))
         .collect();
     (!parts.is_empty() && !misnamed.is_empty()).then(|| {

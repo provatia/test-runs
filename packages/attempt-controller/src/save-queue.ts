@@ -361,7 +361,6 @@ export class SaveQueue {
       for (const version of answer.versions) {
         if (version.isUnsent && !this.#isOpen(answer.item)) {
           void this.refuse(answer, version, false);
-          this.#onChange();
         }
       }
     }

@@ -119,6 +119,17 @@ export const PLAYER_STYLES: CSSResultGroup = [
     [part="item"] {
       transform: translate(0);
     }
+    /* Read alone, as the first words of the region of the question: NVDA says
+       a region whose own name has just changed as it was before, with all that
+       it held. */
+    #item-label {
+      position: absolute;
+      width: var(--provatia-semantic-size-border-default);
+      height: var(--provatia-semantic-size-border-default);
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     [part="notices"] {
       box-sizing: border-box;
       max-width: calc(

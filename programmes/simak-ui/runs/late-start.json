@@ -34,36 +34,21 @@
   "steps": [
     {
       "at": "2026-11-01T09:05:05+07:00",
-      "input": {
-        "type": "begin"
-      },
+      "input": { "type": "begin" },
       "expect": {
         "test": {
-          "position": {
-            "testPart": "kuantitatif",
-            "item": "KUANTITATIF-01"
-          },
-          "remaining": {
-            "kuantitatif": 2695
-          }
+          "position": { "testPart": "kuantitatif", "item": "KUANTITATIF-01" },
+          "remaining": { "kuantitatif": 2695 }
         }
       }
     },
     {
       "at": "2026-11-01T09:05:10+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "VERBAL-01"
-        }
-      },
+      "input": { "type": "navigate", "target": { "item": "VERBAL-01" } },
       "expect": {
         "rejected": true,
         "test": {
-          "position": {
-            "testPart": "kuantitatif",
-            "item": "KUANTITATIF-01"
-          }
+          "position": { "testPart": "kuantitatif", "item": "KUANTITATIF-01" }
         }
       }
     }
