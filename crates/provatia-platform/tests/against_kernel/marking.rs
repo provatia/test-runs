@@ -338,7 +338,7 @@ async fn a_returned_response_awaits_a_mark_again_and_another_marker_takes_it() {
     assert_eq!(returns, 1, "a refused return leaves no record");
 }
 
-/// The loop of `docs/platform-api/marking.md`, "Marking by a program", ends.
+/// The loop of `docs/platform-api/marking.md` ends.
 ///
 /// platform/marking#Program that cannot tell
 #[tokio::test]

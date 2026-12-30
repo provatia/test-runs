@@ -31,7 +31,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change, held_scopes};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::api::problem::{ApiError, Code, KernelProblems, ReadingProblems};
 use crate::archive::archive;
 use crate::examinations::entries::{self, DocumentedAttempt};
 use crate::id::{self, ExaminationId, OrganizationId};
@@ -49,9 +49,17 @@ const XML: &str = "application/xml";
     tag = "results",
     summary = "Retrieve the result of an attempt as a QTI document",
     description = "The current result of a completed attempt as an `assessmentResult` of QTI Results Reporting 3.0: the \
-                   outcomes of the test and, for a request that also has `content:read`, each item presented with its \
-                   responses, outcomes, template variables, tries, and time. The candidate is named by the identifier \
-                   of the candidate record, and a file by its path in this API.",
+                   outcomes of the test and, for a request that also has `content:read`, each item presented, named by \
+                   its reference in the test, with its responses, outcomes, template variables, tries, and time; \
+                   `sequenceIndex` tells apart the results of one presented more than once. An outcome that rests on a \
+                   score still awaited has no value, and an item that awaits one the `sessionStatus` \
+                   `pendingExternalScoring`. Each `datestamp` is the time of the revision, by which the later of two \
+                   documents of an attempt is known. The candidate is named by the identifier of the candidate record, \
+                   the attempt by its own, with the address of the assessment platform as its `sourceID`, and a file by \
+                   its path in this API. No name, reference, access need, comment, or right answer is in it: the \
+                   `attempt_id` of the exported table says whose it is. A receiver that validates it may read the line \
+                   breaks of an answer as spaces, by the type the schema gives a value; the result of the attempt keeps \
+                   them.",
     params(("attempt" = id::AttemptId, Path, description = "The attempt, completed")),
     responses(
         (status = 200, description = "The document", body = String, content_type = "application/xml"),
@@ -117,7 +125,7 @@ pub(crate) async fn get(
     responses(
         (status = 200, description = "The archive", body = Vec<u8>, content_type = "application/zip"),
         (status = 409, description = "The examination is a draft: `examination_not_published`"),
-        KernelProblems,
+        ReadingProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
 )]

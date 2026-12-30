@@ -36,6 +36,7 @@ use crate::examinations::endpoints::found;
 use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryQuery, EntryState};
 use crate::examinations::{self, CandidatesRead, ExaminationState};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
+use crate::invigilation::incidents;
 use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held};
 use crate::marking;
 use crate::notifications::Subject;
@@ -506,6 +507,9 @@ pub(crate) struct ReleaseCounts {
     /// Those entries, so that a release of them releases what was counted
     /// and none that became final since.
     releasable_entries: Vec<EntryId>,
+    /// Those of these entries of which an incident is recorded, so that staff
+    /// read it before they release the result.
+    releasable_with_incidents: Vec<EntryId>,
     /// The entries that have made an attempt and whose results are not final,
     /// which it leaves out.
     #[schema(minimum = 0)]
@@ -537,7 +541,7 @@ pub(crate) struct ReleaseCounts {
     tag = "results",
     summary = "Count what a release would release",
     description = "How many entries of the examination a release of every entry whose results are final would \
-                   release, and which, how many it would leave out, and how many are released already, of those \
+                   release, and which, of which of them an incident is recorded, how many it would leave out, and how many are released already, of those \
                    that have made an attempt; how many results the examination has; in how many of them a \
                    rescoring left the score of an item as it was; and, while a result is not released, the three \
                    questions answered right least often. The answer to a request with `content:read` as well names \
@@ -575,6 +579,7 @@ pub(crate) async fn count(
         .filter(|entry| entry.released_at.is_none())
         .map(|entry| entry.id)
         .collect();
+    let with_incidents = incidents::list_entries(&mut transaction, examination).await?;
     let (releasable, not_final) = (releasable_entries.len(), unreleased(&attempted.not_final));
     let mut least_right = Vec::new();
     if releasable + not_final > 0 {
@@ -593,6 +598,11 @@ pub(crate) async fn count(
     }
     Ok(Json(ReleaseCounts {
         releasable,
+        releasable_with_incidents: releasable_entries
+            .iter()
+            .filter(|entry| with_incidents.contains(entry))
+            .copied()
+            .collect(),
         releasable_entries,
         not_final,
         released: attempted.releasable.len() + attempted.not_final.len() - releasable - not_final,

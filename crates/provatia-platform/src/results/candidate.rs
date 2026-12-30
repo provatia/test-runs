@@ -346,13 +346,16 @@ struct MarkerComment {
     score_corrected: bool,
 }
 
-/// An outcome a candidate reads.
+/// An outcome a candidate reads: one of single cardinality that the test
+/// declares for them, by a `view` that names `candidate`, or the `SCORE` of a
+/// test that declares none so.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub(crate) struct CandidateOutcome {
     /// The outcome's identifier, such as `SCORE`.
     pub(crate) identifier: String,
     /// The label the test gives it, its `interpretation`, in the language
-    /// its author writes in; absent for what the candidate's interface labels
+    /// its author writes in, or else its identifier, cut where it is longer
+    /// than 200 characters; absent for what the candidate's interface labels
     /// in its own language: the `SCORE` of a test that names no outcome for
     /// candidates, and a boolean `PASS` that the test gives none.
     #[serde(skip_serializing_if = "Option::is_none")]

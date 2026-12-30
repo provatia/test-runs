@@ -27,7 +27,7 @@ Row-level security keeps tenants apart. In the object store the kernel alone doe
 | The identifier an erased candidate has in the kernel | Personal | Assessment platform | The kernel reports its data removed |
 | A candidate's photo | Personal | Assessment platform | The candidate is erased, or the [days the organisation sets](staff-guide.md#other-settings) have passed |
 | Entries, with their rooms, context values, additional time, times, scores from elsewhere with the reason of a change, scores copied to rank them, ranks, the scores and the ranks before the last rescoring, and breaks | Personal | Assessment platform | The candidate is erased, the entry deleted, or the examination deleted, by a staff member or once the retention the organisation gives closed examinations has passed |
-| Incidents, interventions, and the reason of a move, a withdrawal, or a reinstatement, which may tell of an illness or a fraud | Personal | Assessment platform | The same |
+| Incidents, interventions, and the reason of a termination, a move, a withdrawal, or a reinstatement, which may tell of an illness or a fraud | Personal | Assessment platform | The same |
 | Marks, comments, which a candidate reads where the examination shows them, and the reason of a correction | Personal | Assessment platform, and the kernel as external scores without the comment, those of a correction with the reason | The same |
 | Score reports, each with the name, the reference, and the scores it shows | Personal | Assessment platform | The same, or the report is withdrawn, which leaves its number and its times |
 | Email address and name of a staff member | Personal | Assessment platform | An administrator [removes them](staff-guide.md#remove-the-name-of-someone-who-left) after the staff member left, or the [organisation is removed](operating.md#commands) |
@@ -52,17 +52,17 @@ A staff member who leaves is deactivated, and stays named in what they did until
 | A name that somebody typed, as in an incident or a comment | Only a person can tell that it is one | What holds it is erased or deleted |
 | A backup from before the removal | It is a copy of the database as it was | The operator destroys it; after a restoration, [the names are removed again](operating.md#what-was-ended-since-a-backup) |
 
-The reason of a [withdrawal](staff-guide.md#withdraw-a-result) or a reinstatement often accuses a candidate, who may dispute it. It is kept with the entry, and goes with it:
+The reason of a [withdrawal](staff-guide.md#withdraw-a-result) or a reinstatement often accuses a candidate, who may dispute it, as that of a termination always does. It is kept with the entry, and goes with it:
 
 | Who | Learns the reason |
 |---|---|
-| Staff and credentials with `results:read` | In the [result of the attempt](platform-api/results.md#the-result-of-an-attempt) |
+| Staff and credentials with `results:read` | That of a withdrawal or a reinstatement, in the [result of the attempt](staff-guide.md#read-one-result) |
 | Those with `invigilation:read` | In [everything that happened](staff-guide.md#help-one-candidate) to the candidate, and in the [report](staff-guide.md#closing-and-the-report) of the examination |
 | The candidate | When they ask for [what is held of them](platform-api/data-export.md#one-candidate). Their code says that they are no longer registered, and not why |
 | Whoever looks up a score report | Not at all: it says that the report was withdrawn |
 | Whoever reads the exported results, the audit trail, or the events | Not at all: each says that the entry was withdrawn, and not why |
 
-The reason of a correction, and a marker's comment that [no result shows](platform-api/marking.md#who-reads-a-comment), reach the candidate in the same way: when they ask for what is held of them.
+The reason of a correction, and a marker's comment that [no result shows](staff-guide.md#settings), reach the candidate in the same way: when they ask for what is held of them.
 
 The kernel keeps an answer as it was last saved, and, where a question takes several attempts, as it was last submitted. The activity trail tells when each was saved, and not what it was, so a dispute over an earlier answer cannot be settled from the record. To keep every answer would store more of a candidate's data than their score and review need.
 
@@ -113,11 +113,11 @@ Each service speaks HTTP and leaves TLS to the [proxy in front of it](installing
 
 ### A marking program
 
-An organisation may let a program mark, with a platform credential of `marks:write` ([Marking by a program](platform-api/marking.md#marking-by-a-program)). Provatia neither names such a program nor sends it anything: whoever holds the credential fetches what a marker is shown, of each examination that the program is [chosen](platform-api/marking.md#who-marks-an-examination) for and of each for which nobody is. An administrator who chooses who marks an examination keeps its answers from every other program.
+An organisation may let a program mark, with a platform credential of `marks:write` ([Marking by a program](platform-api/marking.md)). Provatia neither names such a program nor sends it anything: whoever holds the credential fetches what a marker is shown, of each examination that the program is [chosen](staff-guide.md#choose-who-marks-an-examination) for and of each for which nobody is. An administrator who chooses who marks an examination keeps its answers from every other program.
 
 | It reads | It does not read |
 |---|---|
-| Each answer that awaits a mark, and each it marked while it may [change the mark](platform-api/marking.md#changing-a-mark), with the files and recordings in it, and its question, with the rubric | The candidate's name, reference, and groups |
+| Each answer that awaits a mark, and each it marked while it may change the mark, with the files and recordings in it, and its question, with the rubric | The candidate's name, reference, and groups |
 | The two marks that an adjudication decides between, with their comments | Who gave them |
 | The title of the examination, and how many answers of it are marked | The attempt, and its result |
 
@@ -144,7 +144,7 @@ An organisation that buys a hosted Provatia asks these questions. The last colum
 | How long do people we erased stay in backups? | Erases them from the databases and the object store, not from backups, and says how to [erase them again](operating.md#what-was-ended-since-a-backup) after one is restored | Backups are kept for: … |
 | How many candidates at once? | Says what each takes of the machines ([Capacity](kernel.md#capacity)) | On this installation: … |
 | What do we get when we leave? | Writes everything to files, the questions as QTI packages ([Taking data out](platform-api/data-export.md#an-organisation)), and [deletes the rest](operating.md#removing-an-organisation). For a learning platform, the operator [writes the tests, the attempts, and their results to files, and deletes the rest](lti-tool.md#a-learning-platform-that-leaves) | Given within: …<br>Deleted within: …, and from backups within: … |
-| What are we billed for? | Tells the operator [the attempts started in a month, and the bytes stored](operating.md#what-an-organisation-uses). The organisation finds the attempts in its [tables of results](platform-api/results.md#exporting-the-results) | Counted: … |
+| What are we billed for? | Tells the operator [the attempts started in a month, and the bytes stored](operating.md#what-an-organisation-uses). The organisation finds the attempts in its [tables of results](staff-guide.md#release) | Counted: … |
 | Which phones and browsers? | Those of [Player](player.md) | |
 | Who helps us on the evening of a test? | Has a [guide for staff](staff-guide.md) in English and [Indonesian](staff-guide.id.md) | Hours: …<br>Reached at: … |
 | Whose name do our candidates see? | The organisation's, on the page and on score reports | Address of the page: … |

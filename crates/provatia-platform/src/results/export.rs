@@ -24,7 +24,7 @@ use crate::api::change::{Access, Changed, change};
 use crate::api::kernel;
 use crate::api::parts::body_of;
 use crate::api::path_id::PathId;
-use crate::api::problem::{ApiError, KernelProblems};
+use crate::api::problem::{ApiError, ReadingProblems};
 use crate::candidates::{CandidateRecord, groups};
 use crate::content::outcome_labels::label_of;
 use crate::csv;
@@ -70,7 +70,10 @@ const COLUMNS: [&str; 11] = [
 #[into_params(parameter_in = Query)]
 pub(crate) struct ExportQuery {
     /// With `true`, the column of an outcome is named by what the test says
-    /// it means, its `interpretation`, for people to read.
+    /// it means, its `interpretation`, for people to read, with the
+    /// identifier after it in parentheses where two have the same. An outcome
+    /// without one, or with one that a spreadsheet program would read as a
+    /// formula, keeps its identifier.
     #[param(value_type = Option<bool>, nullable = false)]
     labels: Option<String>,
 }
@@ -84,7 +87,7 @@ pub(crate) struct ExportQuery {
     description = "The results of a published or closed examination as comma-separated values: a first line that \
                    names the columns `reference`, `name`, `room`, `groups`, `attempt`, `attempt_id`, `status`, \
                    `started_at`, `completed_at`, `released_at`, `withdrawn`, `sections_cut_short` in one whose test has an adaptive section, `terminated` and `rank` in an examination that ranks, `within_cut` in one whose rank states a cut, and each outcome the test declares, and a \
-                   row for each attempt. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed, and in every row while a rescoring goes on. The names of the groups the candidate is in stand with `;` between two. \
+                   row for each attempt, in the order of the candidates' references. The rank of an entry stands in the row of the attempt it is ranked by, and is empty where that attempt's result has changed since the ranks were computed, and in every row while a rescoring goes on. The names of the groups the candidate is in stand with `;` between two. \
                    The sections a CAT engine's failure cut short are named by their QTI \
                    identifiers, with a space between two. An outcome that is \
                    a single value is written as it is, and any other in the JSON binding of QTI values, as is a \
@@ -96,7 +99,7 @@ pub(crate) struct ExportQuery {
         (status = 200, description = "The results", body = String, content_type = "text/csv"),
         (status = 422, description = "`labels` is neither `true` nor `false`: `invalid_request`"),
         (status = 409, description = "The examination is a draft: `examination_not_published`"),
-        KernelProblems,
+        ReadingProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
 )]

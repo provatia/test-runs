@@ -57,7 +57,7 @@ async fn assembled(explanations: &Value, members: &Value) -> (Published, (String
     let mut assembly = json!({
         "title": "Mars",
         "navigation_mode": "nonlinear",
-        "parts": [{ "title": "Mars", "sections": [{ "title": "Mars", "items": items }] }],
+        "parts": [{ "sections": [{ "title": "Mars", "items": items }] }],
     });
     for (name, value) in explanations.as_object().expect("members") {
         assembly[name] = value.clone();

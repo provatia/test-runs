@@ -54,7 +54,8 @@ type Finals = HashMap<AttemptId, Compared>;
 #[schema(as = RankOfEntry)]
 pub(crate) struct Placed {
     /// Its rank, from 1, shared by the entries equal to it in every outcome
-    /// the examination ranks by.
+    /// the examination ranks by; the rank after them counts them all, as in
+    /// 1, 2, 2, 4.
     #[schema(minimum = 1)]
     pub(crate) rank: u32,
     /// How many entries of the examination are ranked.
