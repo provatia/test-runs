@@ -1,4 +1,5 @@
 {
+  "day": { "$ref": "../ielts-academic/journey.json#/day" },
   "screens": [
     { "$ref": "../ielts-academic/journey.json#/screens/0" },
     { "$ref": "../ielts-academic/journey.json#/screens/1" },
@@ -7,12 +8,11 @@
       "screen": "Reading",
       "statements": [
         {
-          "statement": "The candidate chooses an option, True, False, or Not given among them, matches headings and features with the text, or types the words of the text into a gap.",
+          "statement": {
+            "$ref": "../ielts-academic/journey.json#/screens/3/statements/0/statement"
+          },
           "cites": [
-            {
-              "document": "GTR",
-              "at": "Types of question"
-            },
+            { "document": "GTR", "at": "Types of question" },
             {
               "document": "GTR",
               "at": "question types, Matching headings",
@@ -34,10 +34,7 @@
               "at": "IELTS practice experience, Academic Writing, linked from the page",
               "quote": "Words:"
             },
-            {
-              "document": "GTW",
-              "at": "Summary"
-            }
+            { "document": "GTW", "at": "Summary" }
           ],
           "demands": ["word-count-shown"]
         },

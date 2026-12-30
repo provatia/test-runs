@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="service-college-basic-competence" title="State service colleges: basic competence, with a further test">
+    identifier="service-college-basic-competence" title="State service colleges: basic competence, with further tests">
   <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total" cardinality="single" base-type="float" normal-maximum="550"/>
   <qti-outcome-declaration identifier="TWK" view="candidate" interpretation="Tes Wawasan Kebangsaan" cardinality="single" base-type="float" normal-maximum="150"/>
   <qti-outcome-declaration identifier="TIU" view="candidate" interpretation="Tes Intelegensia Umum" cardinality="single" base-type="float" normal-maximum="175"/>
@@ -11,7 +11,8 @@
   <qti-outcome-declaration identifier="FIGURAL" cardinality="single" base-type="float" normal-maximum="5"/>
   <qti-outcome-declaration identifier="STRUCTURE" cardinality="single" base-type="float" normal-maximum="5"/>
   <qti-outcome-declaration identifier="READING" cardinality="single" base-type="float" normal-maximum="5"/>
-  <qti-outcome-declaration identifier="PSIKOLOGI" cardinality="single" base-type="float" normal-maximum="25"/>
+  <qti-outcome-declaration identifier="PSIKOLOGI_1" cardinality="single" base-type="float" normal-maximum="25"/>
+  <qti-outcome-declaration identifier="PSIKOLOGI_2" cardinality="single" base-type="float" normal-maximum="25"/>
   <qti-outcome-declaration identifier="PASS" cardinality="single" base-type="boolean"/>
   <qti-test-part identifier="SKD" title="Seleksi Kompetensi Dasar" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
@@ -26,15 +27,80 @@
       <qti-ordering shuffle="true"/>
     </qti-assessment-section>
   </qti-test-part>
-  <qti-test-part identifier="SL" title="Seleksi Lanjutan" navigation-mode="nonlinear" submission-mode="simultaneous">
+  <qti-test-part identifier="TPA_TBI" title="TPA dan TBI" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
-    <qti-time-limits max-time="2700"/>
-    <qti-assessment-section identifier="VERBAL" title="Tes Verbal" visible="true"/>
-    <qti-assessment-section identifier="NUMERIK" title="Tes Numerik" visible="true"/>
-    <qti-assessment-section identifier="FIGURAL" title="Tes Figural" visible="true"/>
-    <qti-assessment-section identifier="STRUCTURE" title="Structure and Written Expression" visible="true"/>
-    <qti-assessment-section identifier="READING" title="Reading Comprehension" visible="true"/>
-    <qti-assessment-section identifier="PSIKOLOGI" title="Tes Psikologi" visible="true"/>
+    <qti-time-limits max-time="2250"/>
+    <qti-assessment-section identifier="VERBAL" title="Tes Verbal" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Penyelenggara tes aslinya tidak mengumumkan dengan pasti waktu bagian ini. Di sini dipakai perkiraan.</p>
+          <p xml:lang="en">The owner of the real test does not state precisely the time of this part. This test uses estimates.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="NUMERIK" title="Tes Numerik" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Penyelenggara tes aslinya tidak mengumumkan dengan pasti waktu bagian ini. Di sini dipakai perkiraan.</p>
+          <p xml:lang="en">The owner of the real test does not state precisely the time of this part. This test uses estimates.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="FIGURAL" title="Tes Figural" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Penyelenggara tes aslinya tidak mengumumkan dengan pasti waktu bagian ini. Di sini dipakai perkiraan.</p>
+          <p xml:lang="en">The owner of the real test does not state precisely the time of this part. This test uses estimates.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="STRUCTURE" title="Structure and Written Expression" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Penyelenggara tes aslinya tidak mengumumkan dengan pasti waktu bagian ini. Di sini dipakai perkiraan.</p>
+          <p xml:lang="en">The owner of the real test does not state precisely the time of this part. This test uses estimates.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="READING" title="Reading Comprehension" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Penyelenggara tes aslinya tidak mengumumkan dengan pasti waktu bagian ini. Di sini dipakai perkiraan.</p>
+          <p xml:lang="en">The owner of the real test does not state precisely the time of this part. This test uses estimates.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="ISTIRAHAT" title="Istirahat" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-assessment-section identifier="JEDA" title="Istirahat sebelum Tes Psikologi" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Berikutnya: Tes Psikologi, 15 menit (perkiraan). Di bagian itu Anda bisa kembali ke soal sebelumnya.</p>
+          <p xml:lang="en">Next: Tes Psikologi, 15 minutes (an estimate). In that part you can go back to an earlier question.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="TES_PSIKOLOGI" title="Tes Psikologi" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="900"/>
+    <qti-assessment-section identifier="PSIKOLOGI_1" title="Tes Psikologi, Subtes 1" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Penyelenggara tes aslinya tidak mengumumkan dengan pasti waktu bagian ini. Di sini dipakai perkiraan.</p>
+          <p xml:lang="en">The owner of the real test does not state precisely the time of this part. This test uses estimates.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="PSIKOLOGI_2" title="Tes Psikologi, Subtes 2" visible="true">
+      <qti-rubric-block use="instructions" view="candidate">
+        <qti-content-body>
+          <p xml:lang="id">Penyelenggara tes aslinya tidak mengumumkan dengan pasti waktu bagian ini. Di sini dipakai perkiraan.</p>
+          <p xml:lang="en">The owner of the real test does not state precisely the time of this part. This test uses estimates.</p>
+        </qti-content-body>
+      </qti-rubric-block>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="TWK">
@@ -77,9 +143,14 @@
         <qti-test-variables variable-identifier="SCORE" section-identifier="READING"/>
       </qti-sum>
     </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="PSIKOLOGI">
+    <qti-set-outcome-value identifier="PSIKOLOGI_1">
       <qti-sum>
-        <qti-test-variables variable-identifier="SCORE" section-identifier="PSIKOLOGI"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="PSIKOLOGI_1"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PSIKOLOGI_2">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="PSIKOLOGI_2"/>
       </qti-sum>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="SCORE">
