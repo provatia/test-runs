@@ -333,15 +333,10 @@ pub(crate) async fn get(
     PathId(id): PathId<AttemptId>,
 ) -> Result<Tagged<ResultOfOneAttempt>, ApiError> {
     let attempt = provatia_kernel_client::AttemptId::from(id.to_string());
-    let organization = authenticated.organization();
+    let (organization, actor) = (authenticated.organization(), authenticated.actor());
     let unknown = || ApiError::not_found(format!("no completed attempt is {id}"));
-    let (mut transaction, held) = authorized(
-        state.pool(),
-        organization,
-        authenticated.actor(),
-        Scope::ResultsRead,
-    )
-    .await?;
+    let (mut transaction, held) =
+        authorized(state.pool(), organization, actor, Scope::ResultsRead).await?;
     let (entry, examination, admitted) = held_attempt(&mut transaction, &attempt)
         .await?
         .ok_or_else(unknown)?;
@@ -372,8 +367,15 @@ pub(crate) async fn get(
         client.get_result(&attempt),
         client.get_result_answers(&attempt),
     );
-    let result = kernel::if_held(result)?.ok_or_else(unknown)?;
-    let answers = kernel::if_held(answers)?.ok_or_else(unknown)?;
+    let mut result = kernel::if_held(result)?.ok_or_else(unknown)?;
+    let mut answers = kernel::if_held(answers)?.ok_or_else(unknown)?;
+    let reopened = reopened_items(&admitted, &attempt);
+    reopen_items(&mut result, reopened);
+    for answer in &mut answers {
+        if reopened.contains(&answer.key) {
+            answer.correct = None;
+        }
+    }
     let (test, test_version) = examination.settings.tested();
     let scored_by = (&test, result.scored_test_version);
     let (offered, description, earlier) = tokio::try_join!(
@@ -426,6 +428,31 @@ pub(crate) async fn get(
         items: items(answers, result, (&marked, marks), with_answers),
     };
     Ok(Tagged::new(tag, view))
+}
+
+/// The keys of the items of `attempt`, one of `admitted`, whose response is
+/// reopened.
+pub(super) fn reopened_items<'a>(
+    admitted: &'a [AdmittedAttempt],
+    attempt: &provatia_kernel_client::AttemptId,
+) -> &'a [String] {
+    let admitted = admitted.iter().find(|admitted| admitted.id == *attempt);
+    admitted.map_or(&[], |admitted| &admitted.reopened_items)
+}
+
+/// Has `result` await its score, as [`super::reopen`] does, and each of its
+/// items that `reopened` names, where it names any.
+pub(super) fn reopen_items(result: &mut AttemptResult, reopened: &[String]) {
+    if reopened.is_empty() {
+        return;
+    }
+    super::reopen(result);
+    for item in &mut result.items {
+        if reopened.contains(&item.key) {
+            item.unsettled_outcomes = item.outcomes.keys().cloned().collect();
+            item.awaiting_scores.clone_from(&item.unsettled_outcomes);
+        }
+    }
 }
 
 /// The attempts of `marked` with a response that is not settled.
@@ -541,10 +568,13 @@ pub(crate) async fn get_item(
         || ApiError::not_found(format!("no item of a completed attempt {attempt} is {key}"));
     let organization = authenticated.organization();
     let attempt = provatia_kernel_client::AttemptId::from(attempt.to_string());
-    let client = with_answers(&state, &authenticated, &attempt, unknown).await?;
-    let recorded = kernel::if_held(client.get_result_scores(&attempt).await)?
+    let (client, admitted) = with_answers(&state, &authenticated, &attempt, unknown).await?;
+    let mut recorded = kernel::if_held(client.get_result_scores(&attempt).await)?
         .and_then(|result| result.items.into_iter().find(|item| item.key == key))
         .ok_or_else(unknown)?;
+    if reopened_items(&admitted, &attempt).contains(&key) {
+        recorded.unsettled_outcomes = recorded.outcomes.keys().cloned().collect();
+    }
     let version = (&recorded.item, recorded.scored_version);
     let described = state
         .descriptions
@@ -611,7 +641,7 @@ pub(crate) async fn get_file(
     let unknown = || ApiError::not_found(format!("no file of the attempt {attempt} is {file}"));
     let attempt = provatia_kernel_client::AttemptId::from(attempt.to_string());
     let file = provatia_kernel_client::FileId::from(file.to_string());
-    let client = with_answers(&state, &authenticated, &attempt, unknown).await?;
+    let (client, _) = with_answers(&state, &authenticated, &attempt, unknown).await?;
     let result = kernel::if_held(client.get_result(&attempt).await)?.ok_or_else(unknown)?;
     if !result
         .items
@@ -626,20 +656,20 @@ pub(crate) async fn get_file(
 }
 
 /// A client of the kernel for a request of `authenticated` that reads what
-/// `attempt` asked and what its candidate wrote: refused unless
-/// [`reads_answers`] holds of it, and answered with `unknown` unless an entry
-/// of its organisation made `attempt`.
+/// `attempt` asked and what its candidate wrote, and the attempts of its
+/// entry: refused unless [`reads_answers`] holds of it, and answered with
+/// `unknown` unless an entry of its organisation made `attempt`.
 async fn with_answers(
     state: &ApiState,
     authenticated: &Authenticated,
     attempt: &provatia_kernel_client::AttemptId,
     unknown: impl FnOnce() -> ApiError,
-) -> Result<Client, ApiError> {
+) -> Result<(Client, Vec<AdmittedAttempt>), ApiError> {
     let (organization, actor) = (authenticated.organization(), authenticated.actor());
     let (_, held) = authorized(state.pool(), organization, actor, Scope::ResultsRead).await?;
     let either = [Scope::ContentRead, Scope::ResultsRelease];
     let mut transaction = authorized_either(state.pool(), organization, actor, either).await?;
-    let (_, examination, _) = held_attempt(&mut transaction, attempt)
+    let (_, examination, admitted) = held_attempt(&mut transaction, attempt)
         .await?
         .ok_or_else(unknown)?;
     if !reads_answers(&held, &examination) {
@@ -650,7 +680,7 @@ async fn with_answers(
     }
     let client = kernel::client_in(state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    Ok(client)
+    Ok((client, admitted))
 }
 
 /// The entry that made `attempt`, of the organisation `transaction` acts for,

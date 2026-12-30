@@ -86,8 +86,8 @@ pub(crate) struct CandidateResults {
     tag = "candidate",
     summary = "Read the released results",
     description = "Once the entry's results are released, in an examination that lets its candidates read them, \
-                   the examination's title, the time each attempt completed, where its result stands, and the \
-                   outcomes the test declares for candidates, each with its label and declared maximum, \
+                   the examination's title, the time each attempt completed, where its result stands, whether \
+                   a failure ended a part of it early, and the outcomes the test declares for candidates, each with its label and declared maximum, \
                    or the test's `SCORE` where it declares none, as the kernel's result holds them now: those that \
                    hold a value, and without one those that rest on a score still awaited, 20 at most, with the \
                    comments of its markers where the examination's candidates read them; whether \
@@ -308,6 +308,9 @@ pub(crate) struct CandidateResult {
     /// awaited. Where the test declares none, its `SCORE`, if it declares
     /// one.
     outcomes: Vec<CandidateOutcome>,
+    /// Whether a failure of the CAT engine that chose its items ended a part
+    /// of it early.
+    cut_short: bool,
     /// The last comment of the marks that made the score of each response a
     /// person marked, in the order the attempt presented them, in an
     /// examination whose candidates read them, and where its marker was told
@@ -469,6 +472,7 @@ pub(super) fn candidate_results(
                 standing => standing,
             },
             outcomes: outcomes_read(versions.of(&result), &result.outcomes, &result.unsettled),
+            cut_short: !result.sections_cut_short.is_empty(),
             marker_comments: Vec::new(),
         })
         .collect()

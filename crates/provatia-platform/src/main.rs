@@ -57,8 +57,8 @@ enum Command {
     /// `PROVATIA_PLATFORM_SECOND_SECRET_KEY`, while the platform serves.
     ReplaceKey,
     /// Record the key of `PROVATIA_PLATFORM_SECRET_KEY` in the place of one
-    /// that is lost, under which no stored secret opens any more, and draw
-    /// each access code anew, with every instance stopped.
+    /// that is lost, with every instance stopped, draw anew each access code
+    /// that only the lost one opens, and delete the photos that only it opens.
     ReplaceLostKey,
     /// Print the OpenAPI description of the HTTP API.
     Openapi,
@@ -266,8 +266,11 @@ async fn replace_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Erro
 
 async fn replace_lost_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Error>> {
     let pool = DATABASE.open(&configuration.database_url).await?;
-    let drawn = key_replacement::replace_lost(&pool, &configuration.secret_keys).await?;
-    println!("recorded\naccess codes drawn anew: {drawn}");
+    let unopened = key_replacement::replace_lost(&pool, &configuration.secret_keys).await?;
+    println!(
+        "recorded\naccess codes drawn anew: {}\nphotos deleted: {}",
+        unopened.codes_drawn, unopened.photos_deleted
+    );
     Ok(())
 }
 

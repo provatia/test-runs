@@ -97,6 +97,14 @@ struct ObservedAttempt {
     #[serde(rename = "break", skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     current_break: Option<ObservedBreakView>,
+    /// Since when the CAT engine that chooses its next items fails, while its
+    /// candidate waits for them.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    cat_engine_failed_at: Option<OffsetDateTime>,
 }
 
 /// The seconds that `examination` had until its `ends_at` when it was read, if
@@ -143,6 +151,7 @@ impl ObservedAttempt {
                 started_at: taken.started_at,
                 seconds_left: taken.seconds_left,
             }),
+            cat_engine_failed_at: attempt.cat_engine_failed_at,
         }
     }
 }
@@ -307,8 +316,8 @@ async fn list_waiting(
     summary = "Observe an examination",
     description = "Each entry of the examination, oldest first, a page at a time, with its state, since when it \
                    waits while it does, and, for an open attempt, where it stands, how many items were presented \
-                   and responded to, and the time left in each active timed unit, named by its QTI identifier, and \
-                   before the attempt ends. It holds no content of the test, and each \
+                   and responded to, the time left in each active timed unit, named by its QTI identifier, and \
+                   before the attempt ends, and since when a CAT engine that its candidate waits for fails. It holds no content of the test, and each \
                    candidate's name and reference only when the request also has `candidates:read`, and, only when it \
                    also has `admission:write`, whether the record of who waits holds a photo. The attempts \
                    are those the kernel held open at most 2 seconds before, so one completed since has no attempt. \
@@ -339,21 +348,25 @@ pub(crate) async fn observe(
     let rooms = assignments::coverage(&mut transaction, actor, examination)
         .await?
         .limited_to(filter.room);
-    // Whether an attempt is suspended is the kernel's to say, which is asked
-    // with no transaction open.
+    // How an open attempt stands is the kernel's to say, which is asked with
+    // no transaction open.
     let mut attempts = None;
     if matches!(
         standing,
-        Some(EntryStanding::Suspended | EntryStanding::OnBreak | EntryStanding::Writing)
+        Some(
+            EntryStanding::Suspended
+                | EntryStanding::OnBreak
+                | EntryStanding::AwaitingEngine
+                | EntryStanding::Writing
+        )
     ) {
         transaction.commit().await?;
         attempts = Some(open_attempts(&state, organization, &held_in).await?);
         transaction = organization_transaction(state.pool(), organization).await?;
     }
-    let suspended = match (standing, attempts.as_deref()) {
-        (Some(EntryStanding::Suspended), Some(attempts)) => suspended(attempts, Some(false)),
-        (Some(EntryStanding::OnBreak), Some(attempts)) => suspended(attempts, Some(true)),
-        (_, Some(attempts)) => suspended(attempts, None),
+    let held_up = match (standing, attempts.as_deref()) {
+        (Some(EntryStanding::Writing), Some(attempts)) => held_up(attempts, None),
+        (standing, Some(attempts)) => held_up(attempts, standing),
         (_, None) => Vec::new(),
     };
     let rows = entries::list(
@@ -361,7 +374,7 @@ pub(crate) async fn observe(
         &EntryQuery {
             rooms: rooms.as_deref(),
             starting: filter.starts_with.as_deref(),
-            standing: standing.map(|standing| (standing, suspended.as_slice())),
+            standing: standing.map(|standing| (standing, held_up.as_slice())),
             page: Some(page),
             ..EntryQuery::of(examination)
         },
@@ -430,13 +443,30 @@ async fn open_attempts(
         .map_err(|error| kernel::failure(&error))
 }
 
-/// Those of `attempts` that are suspended; those alone whose candidate is on
-/// a break, or is not, where `on_break` says which.
-fn suspended(attempts: &BTreeMap<AttemptId, Attempt>, on_break: Option<bool>) -> Vec<AttemptId> {
+/// What keeps the candidate of `attempt` from writing, if anything does.
+fn holding_up(attempt: &Attempt) -> Option<EntryStanding> {
+    if attempt.state == AttemptState::Suspended {
+        Some(if attempt.current_break.is_some() {
+            EntryStanding::OnBreak
+        } else {
+            EntryStanding::Suspended
+        })
+    } else {
+        (attempt.cat_engine_failed_at).map(|_| EntryStanding::AwaitingEngine)
+    }
+}
+
+/// Those of `attempts` whose candidate is kept from writing; those alone who
+/// are by `standing`, where it is given.
+fn held_up(
+    attempts: &BTreeMap<AttemptId, Attempt>,
+    standing: Option<EntryStanding>,
+) -> Vec<AttemptId> {
     attempts
         .values()
-        .filter(|attempt| attempt.state == AttemptState::Suspended)
-        .filter(|attempt| on_break.is_none_or(|asked| attempt.current_break.is_some() == asked))
+        .filter(|attempt| {
+            holding_up(attempt).is_some_and(|by| standing.is_none_or(|asked| by == asked))
+        })
         .map(|attempt| attempt.id.clone())
         .collect()
 }
@@ -455,7 +485,10 @@ pub(crate) struct ObservationCounts {
     /// Those admitted whose candidate is on a break.
     #[schema(minimum = 0)]
     on_break: i64,
-    /// Those admitted whose open attempt is not suspended.
+    /// Those admitted whose candidate waits for a CAT engine that fails.
+    #[schema(minimum = 0)]
+    awaiting_engine: i64,
+    /// Those admitted whose open attempt goes on.
     #[schema(minimum = 0)]
     writing: i64,
     /// Those admitted with no open attempt.
@@ -620,27 +653,27 @@ fn push_standings(
     examination: &Examination,
     attempts: &BTreeMap<AttemptId, Attempt>,
 ) {
-    let named = |on_break| -> Vec<String> {
-        suspended(attempts, on_break)
+    let named = |standing| -> Vec<String> {
+        held_up(attempts, standing)
             .iter()
             .map(ToString::to_string)
             .collect()
     };
     let attempt_limit = i64::from(examination.settings.attempt_limit);
+    statement.push("count(*) FILTER (WHERE state = 'waiting') AS waiting,");
+    for standing in [
+        EntryStanding::Suspended,
+        EntryStanding::OnBreak,
+        EntryStanding::AwaitingEngine,
+    ] {
+        statement
+            .push(" count(*) FILTER (WHERE state = 'admitted' AND attempt_id = ANY(")
+            .push_bind(named(Some(standing)))
+            .push(format!(")) AS {standing},"));
+    }
     statement
         .push(
-            "count(*) FILTER (WHERE state = 'waiting') AS waiting,
-                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id = ANY(",
-        )
-        .push_bind(named(Some(false)))
-        .push(
-            ")) AS suspended,
-                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id = ANY(",
-        )
-        .push_bind(named(Some(true)))
-        .push(
-            ")) AS on_break,
-                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id IS NOT NULL
+            " count(*) FILTER (WHERE state = 'admitted' AND attempt_id IS NOT NULL
                                        AND attempt_id <> ALL(",
         )
         .push_bind(named(None))
