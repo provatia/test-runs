@@ -30,6 +30,8 @@ interface Line {
   readonly value: string;
   /** The score of a CAT engine that it is, where it may be changed. */
   readonly changeable?: EngineOutcome | undefined;
+  /** Whether a CAT engine computed it before a rescoring changed an answer. */
+  readonly isOutdated?: boolean | undefined;
   /** The screen that changes it, where it is from elsewhere. */
   readonly changedAt?: string | undefined;
 }
@@ -86,6 +88,7 @@ export function Scores({
               ? shown
               : words.scoreOf(shown, number.format(maximum)),
       changeable: mayChange && outside?.awaited === false ? outside : undefined,
+      isOutdated: outside?.outdated,
       changedAt:
         mayChange && elsewhere !== undefined && value !== undefined
           ? candidateOf(result)
@@ -139,7 +142,16 @@ export function Scores({
                 </Button>
               )
             }
-          />
+          >
+            {line.isOutdated ? (
+              <>
+                <p>{words.engine.outdated}</p>
+                {line.changeable === undefined ? null : (
+                  <p>{words.engine.outdatedRemedy(words.engine.change)}</p>
+                )}
+              </>
+            ) : undefined}
+          </Row>
         )}
       </Rows>
       {changing?.changeable === undefined ? null : (

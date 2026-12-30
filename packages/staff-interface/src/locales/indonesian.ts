@@ -177,12 +177,12 @@ export const INDONESIAN: Strings = {
     not_a_question_set:
       "Subbagian ini diimpor. Ubah di tempat paketnya dibuat.",
     not_assigned:
-      "Anda tidak ditugaskan untuk ini. Administrator menugaskan staf ke ujian dan ruang.",
+      "Anda tidak ditugaskan untuk ini. Administrator menentukan siapa yang bertugas di ujian mana, dan di ruang mana.",
     reference_in_use: "Nomor ini milik peserta lain.",
     response_not_reserved:
       "Jawaban ini tidak lagi pada Anda, jadi nilainya tidak dicatat.",
     response_not_settled:
-      "Jawaban ini belum dinilai, atau skornya masih disimpan, jadi skornya belum bisa dikoreksi.",
+      "Jawaban ini belum dinilai, atau skornya masih disimpan, jadi skornya belum bisa diubah.",
     results_released:
       "Hasil sudah dirilis, jadi yang dilihat peserta tetap seperti sekarang.",
     temporarily_unavailable: "Sedang terlalu sibuk. Coba lagi.",
@@ -202,6 +202,8 @@ export const INDONESIAN: Strings = {
     "/candidate_records/*":
       "Salah satu peserta yang dipilih sudah dihapus. Muat ulang halaman ini, lalu pilih lagi.",
     "/group": "Grup ini sudah dihapus. Pilih grup lain.",
+    "/markers/*":
+      "Salah satu yang dicentang tidak dapat menilai lagi. Muat ulang halaman ini untuk melihat siapa.",
   },
   technicalDetails:
     "Jika rincian berbahasa Inggris ini kurang jelas, kirimkan kepada pengelola instalasi ini:",
