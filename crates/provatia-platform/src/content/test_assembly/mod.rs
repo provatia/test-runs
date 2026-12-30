@@ -27,8 +27,7 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum NavigationMode(
         "a navigation mode",
-        "How a candidate moves through the items of a test: `linear`, in order without returning \
-         to an item left, or `nonlinear`, to any item in any order."
+        "How a candidate moves through the items of a test."
     ) {
         /// In order, without returning to an item left.
         Linear = "linear",
@@ -42,8 +41,7 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
     pub(crate) enum ExplanationsShown(
         "a value of when explanations are shown",
-        "When a candidate reads the explanation of each item of a test, its feedback: after the test, \
-         or after each item, as they submit it."
+        "When a candidate reads the explanation of each item of a test, its feedback."
     ) {
         /// After the test, in the review that the examination allows.
         #[default]
@@ -56,16 +54,13 @@ provatia_api::named_values! {
 provatia_api::named_values! {
     /// What the score of an assembled test is.
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-    pub(crate) enum ScoreScale(
-        "a scale of a score",
-        "What the score of a test is: `points`, or `out_of_100`, the points multiplied by 100 and divided by \
-         the maximum of all the questions the candidate was given, seen or not, rounded to 2 decimals, a \
-         half upwards, and no less than 0."
-    ) {
+    pub(crate) enum ScoreScale("a scale of a score", "What the score of a test is.") {
         /// The candidate's points.
         #[default]
         Points = "points",
-        /// Their share of the most points to reach, out of 100.
+        /// The points multiplied by 100 and divided by the maximum of all the
+        /// questions the candidate was given, seen or not, rounded to 2
+        /// decimals, a half upwards, and no less than 0.
         OutOf100 = "out_of_100",
     }
 }
@@ -75,12 +70,13 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum ShownEach(
         "what a score is of",
-        "What candidates read a score of after that of the test: each `section`, by its title, or \
-         each `topic` that its items have when the version is assembled, by its words."
+        "What candidates read a score of after that of the test."
     ) {
-        /// Each section, a question set in the place of one among them.
+        /// Each section, by its title, a question set in the place of one among
+        /// them.
         Section = "section",
-        /// Each topic of its items.
+        /// Each topic that its items have when the version is assembled, by its
+        /// words.
         Topic = "topic",
     }
 }

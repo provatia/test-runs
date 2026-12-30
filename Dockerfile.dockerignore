@@ -1,12 +1,13 @@
 # The build context of Dockerfile, the repository's root, holds only what
-# the images need: the workspace's manifests and the Rust crates, which
-# cargo reads to build the executables, the migrations among them; the
-# stylesheets of the parts, which the LTI tool's pages wear; the built
-# player bundle, which the LTI tool serves; the built bundles of the
-# assessment platform's two interfaces, which it serves; and the licence,
-# with the script that gathers the notices of the crates. The build takes the
-# fonts of score reports that were fetched before, checks them, and fetches
-# the others; the font that the font of formulas is cut from is none of them.
+# the images are built from, and nothing that was built outside of it: the
+# workspace's manifests and the Rust crates, which cargo reads to build the
+# executables, the migrations among them; the npm packages, but for their
+# tests and galleries, with what pnpm and their builds read beside them; and
+# the licence, with the script and the notices that write what goes with each
+# executable.
+# The build takes the fonts of score reports that were fetched before, checks
+# them, and fetches the others; the font that the font of formulas is cut from
+# is none of them.
 # rust-toolchain.toml is left out: it names the build image's toolchain,
 # and its components would make rustup download clippy and rustfmt into
 # every build.
@@ -14,12 +15,22 @@
 !Cargo.toml
 !Cargo.lock
 !LICENSE
-!scripts/crate-notices.sh
+!scripts/executable-notices.sh
+!scripts/notices/
 !crates/
 crates/provatia-platform/fonts/fetched/*.partial
 crates/provatia-platform/fonts/fetched/NotoSansMath-Regular.ttf
 !tools/provatia-*/
-!packages/tokens/src/parts/
-!packages/player/dist/bundle/
-!packages/staff-interface/dist/
-!packages/candidate-interface/dist/
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!tsconfig.build.json
+!patches/
+!docs/*/openapi.json
+!scripts/bundles/
+!packages/
+packages/*/dist/
+packages/*/gallery/
+packages/*/node_modules/
+packages/*/test/

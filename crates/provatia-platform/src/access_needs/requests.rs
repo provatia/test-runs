@@ -1,6 +1,7 @@
 //! The access needs a request states.
 
 use std::collections::HashSet;
+use std::ops::RangeBounds;
 
 use provatia_api::{Members, ObjectPatch, member};
 use provatia_qti::Language;
@@ -9,7 +10,7 @@ use serde_json::{Value, json};
 use super::{AccessNeeds, MoreTime, Need, SupportNeed};
 use crate::api::problem::ApiError;
 
-/// The languages of the interface at most.
+/// The languages of the interface that a change states at most.
 const MAX_LANGUAGES: usize = 20;
 
 provatia_api::named_values! {
@@ -34,7 +35,7 @@ pub(crate) fn read_change(
     members: &mut Members<ApiError>,
     name: &'static str,
 ) -> Option<UpdateAccessNeeds> {
-    UpdateAccessNeeds::read(members, name, stated)
+    UpdateAccessNeeds::read(members, name, |needs| stated(needs, ..=MAX_LANGUAGES))
 }
 
 /// What `change` makes of the access needs `held`.
@@ -51,18 +52,21 @@ pub(crate) fn changed(
     if let Some(kind) = change.given("/more_time/kind") {
         held.more_time = held.more_time.filter(|time| json!(time)["kind"] == *kind);
     }
-    change.made_to(Some(&held), stated)
+    // Languages that the change leaves as they are may be more than it could
+    // state, since a PNP document names any number.
+    change.made_to(Some(&held), |needs| stated(needs, ..))
 }
 
-/// The access needs whose members `needs` holds.
-fn stated(needs: &mut Members<ApiError>) -> Option<AccessNeeds> {
+/// The access needs whose members `needs` holds, with as many languages of
+/// the interface as `languages` holds.
+fn stated(
+    needs: &mut Members<ApiError>,
+    languages: impl RangeBounds<usize>,
+) -> Option<AccessNeeds> {
     let more_time = needs.optional_object("more_time", more_time);
     let breaks = needs.required("breaks", member::boolean);
-    let interface_languages = needs.required_list(
-        "interface_languages",
-        ..=MAX_LANGUAGES,
-        member::parsed::<Language>,
-    );
+    let interface_languages =
+        needs.required_list("interface_languages", languages, member::parsed::<Language>);
     let mut seen = HashSet::new();
     let active = needs.required_each("active", ..=Need::ALL.len(), |entry| {
         support(entry, &mut seen)

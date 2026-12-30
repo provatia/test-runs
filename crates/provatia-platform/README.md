@@ -52,7 +52,7 @@ flowchart TB
 | The subject's module | The handler, with its OpenAPI description. Of the problems it states those of its own: `describe_problems` of `api/problem/responses.rs` adds those that follow from its parameters, its body, and its security, and, where it lists `KernelProblems`, from asking the kernel |
 | `endpoints` of `src/endpoints.rs` | The handler, in the router |
 | `docs/platform-api/openapi.json`, from which the client's build writes its types | `cargo run --package provatia-platform -- openapi > docs/platform-api/openapi.json` |
-| The subject's page of `docs/platform-api/` | What it does, with a request the guide runs; a new code goes in the table of `conventions.md` |
+| The table of errors in `docs/platform-api/conventions.md` | A new code |
 | `tests/platform/operations.rs` | The scope it needs, in a table of its own that the description is held to |
 | `body` of `tests/instance/staff_operations.rs`, when it takes a body | One it accepts, with which the tests of scopes and of isolation send it |
 | For a new action or event type: `records/event_type.rs`, [What is recorded](../../docs/platform-api/audit.md#what-is-recorded), and the names of `auditTrail.actions` in both locales of the staff interface | Its name |

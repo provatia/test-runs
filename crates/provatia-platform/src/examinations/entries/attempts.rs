@@ -18,8 +18,7 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum Choice(
         "a choice of a result",
-        "What the candidate of a completed attempt chose to do with its result: keep it, or \
-         cancel it, so that it is never released."
+        "What the candidate of a completed attempt chose to do with its result."
     ) {
         /// The result is kept.
         Kept = "kept",
@@ -31,11 +30,7 @@ provatia_api::named_values! {
 provatia_api::named_values! {
     /// How an attempt ended, by the names of the kernel's `PositionChange`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum AttemptEnd(
-        "an end of an attempt",
-        "How an attempt ended: its candidate ended it, its time elapsed, staff terminated it, or \
-         its examination ended, was closed, or was left by a move."
-    ) {
+    pub(crate) enum AttemptEnd("an end of an attempt", "How an attempt ended.") {
         /// Its candidate ended it.
         Ended = "ended",
         /// Its time elapsed.

@@ -24,10 +24,21 @@ updates:
     groups: { compatible: { update-types: [minor, patch] } }
   - package-ecosystem: docker-compose
     directories:
-      [/installation, /local-services, /performance/environment, /scripts]
+      [
+        /installation,
+        /installation/test,
+        /local-services,
+        /performance/environment,
+        /scripts,
+      ]
     schedule: { interval: weekly }
     open-pull-requests-limit: 0
     groups: { compatible: { update-types: [minor, patch] } }
+    # An installation's data is opened by no other major version
+    # (docs/releasing.md, "Compatibility").
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directories: [/, /.github/actions/*]
     schedule: { interval: weekly }

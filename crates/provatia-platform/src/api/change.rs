@@ -142,6 +142,38 @@ pub(crate) async fn preview<T>(
     Ok(changed.value)
 }
 
+/// Makes the change `work` as [`change`] does or, where `is_preview`, as
+/// [`preview`] does. `work` creates the candidate records and the groups of a
+/// list that the organisation does not hold. Where another request creates
+/// one of them after `work` looked for it, the change is refused, made again,
+/// and finds it: at most once for each that the list names.
+///
+/// # Errors
+///
+/// As [`change`], but for a reference or the name of a group in use.
+pub(crate) async fn change_from_list<T>(
+    database: &Database,
+    organization: OrganizationId,
+    actor: Actor,
+    access: Access,
+    is_preview: bool,
+    work: impl AsyncFnOnce(&mut PgConnection) -> Result<Changed<T>, ApiError> + Clone,
+) -> Result<T, ApiError> {
+    loop {
+        // The compiler does not find the future of a borrowed `work` to be `Send`.
+        let work = work.clone();
+        let answer = if is_preview {
+            preview(database, organization, actor, access, work).await
+        } else {
+            change(database, organization, actor, access, work).await
+        };
+        match answer {
+            Err(error) if matches!(error.code(), Code::ReferenceInUse | Code::GroupNameInUse) => {}
+            answer => return answer,
+        }
+    }
+}
+
 /// Makes the change `work` as [`change`] does, in `transaction`, which acts
 /// for `organization` and in which the actor's access is checked already.
 ///
@@ -353,25 +385,21 @@ pub(crate) async fn held_scopes(
 }
 
 /// The refusal of `actor`, of the organisation `organization`, for lacking
-/// `scope`, once its audit record, `access.refused` naming the scope, is
-/// written in a transaction of its own, since the request changes nothing;
-/// the database's error when it cannot be.
+/// `scope`, once the trail holds its audit record, `access.refused` naming the
+/// scope, written in a transaction of its own, since the request changes
+/// nothing; the database's error when it cannot be.
 async fn missing_scope(
     pool: &PgPool,
     organization: OrganizationId,
     actor: Actor,
     scope: Scope,
 ) -> ApiError {
+    let record = AuditRecord::new("access.refused", &scope);
     let recorded = async {
         let mut transaction = organization_transaction(pool, organization).await?;
-        records::write(
-            &mut transaction,
-            organization,
-            actor,
-            &[AuditRecord::new("access.refused", &scope)],
-            &[],
-        )
-        .await?;
+        if !records::is_recorded_already(&mut transaction, actor, &record).await? {
+            records::write(&mut transaction, organization, actor, &[record], &[]).await?;
+        }
         transaction.commit().await
     }
     .await;

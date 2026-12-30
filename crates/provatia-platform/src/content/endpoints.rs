@@ -22,7 +22,7 @@ use utoipa::ToSchema;
 
 use super::item_faults::{CompanionMaterial, KeyFault, UnmatchedKey};
 use super::placing::{GivenPoints, answer_points};
-use super::test_assembly::NavigationMode;
+use super::structure::TestStructure;
 use super::topics::UpdateContent;
 use super::{ContentKind, previews, question_sets, readings};
 use crate::access::Scope;
@@ -373,8 +373,7 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum ExternalScored(
         "who scores an outcome externally",
-        "Who, other than response processing, gives an outcome its value, as its declaration's \
-         `external-scored` states: `human` or `external_machine`."
+        "Who, other than response processing, gives an outcome its value, as its declaration's `external-scored` states."
     ) {
         /// A person, such as a marker.
         Human = "human",
@@ -449,158 +448,22 @@ pub(crate) struct ContentDescription {
     unmatched_keys: Vec<UnmatchedKey>,
     /// Each companion material an item declares, by kind.
     companion_materials: Vec<CompanionMaterial>,
-    /// The test parts and sections of a test, with their time limits;
-    /// absent for another kind of content.
+    /// The test parts and sections of a test, with their questions and time
+    /// limits; absent for another kind of content.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     structure: Option<TestStructure>,
-}
-
-/// The test parts and sections of a test, in order.
-#[derive(Debug, Serialize, ToSchema)]
-struct TestStructure {
-    /// The test's own time limits.
-    time_limits: TimeLimits,
-    /// Its test parts.
-    parts: Vec<PartStructure>,
-}
-
-/// The time limits of a test, a test part, or a section, in seconds.
-#[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct TimeLimits {
-    /// The least time a candidate spends, its `min-time`, when declared.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
-    minimum_seconds: Option<f64>,
-    /// Its time limit, its `max-time`, when declared.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
-    maximum_seconds: Option<f64>,
-}
-
-impl From<provatia_kernel_client::TimeLimits> for TimeLimits {
-    fn from(limits: provatia_kernel_client::TimeLimits) -> Self {
-        Self {
-            minimum_seconds: limits.minimum_seconds,
-            maximum_seconds: limits.maximum_seconds,
-        }
-    }
-}
-
-provatia_api::named_values! {
-    /// When the responses of a test part are processed.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum SubmissionMode(
-        "a submission mode",
-        "When the responses of a test part are processed: `individual`, those of each item when it is \
-         submitted, or `simultaneous`, those of every item when the part ends."
-    ) {
-        /// Those of each item, when the item is submitted.
-        Individual = "individual",
-        /// Those of every item, when the part ends.
-        Simultaneous = "simultaneous",
-    }
-}
-
-/// A test part, with its sections.
-#[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct PartStructure {
-    /// The `identifier` of its `qti-test-part`.
-    identifier: String,
-    /// Its `title`, when it has one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
-    title: Option<String>,
-    /// How a candidate moves through its items.
-    navigation_mode: NavigationMode,
-    /// When its responses are processed.
-    submission_mode: SubmissionMode,
-    /// Its own time limits.
-    time_limits: TimeLimits,
-    /// Its sections in document order, each section a section holds after
-    /// it.
-    sections: Vec<SectionStructure>,
-}
-
-/// A section of a test part.
-#[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct SectionStructure {
-    /// How many sections hold it: 0 for one its test part holds, and one
-    /// more than the nearest section before it of one less for one that
-    /// section holds.
-    #[schema(minimum = 0)]
-    depth: u32,
-    /// The `identifier` of its `qti-assessment-section`.
-    identifier: String,
-    /// Its title.
-    title: String,
-    /// Its own time limits.
-    time_limits: TimeLimits,
-    /// The item references it holds itself.
-    #[schema(minimum = 0)]
-    item_references: u32,
-    /// How many of its members its selection presents, when it selects.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
-    presented: Option<i32>,
-}
-
-impl TestStructure {
-    /// The structure the kernel gives as `structure`, or `None` for a mode
-    /// a later kernel added.
-    fn of_kernel(structure: provatia_kernel_client::TestStructure) -> Option<Self> {
-        let parts = structure
-            .parts
-            .into_iter()
-            .map(|part| {
-                Some(PartStructure {
-                    identifier: part.identifier.to_string(),
-                    title: part.title,
-                    navigation_mode: match part.navigation_mode {
-                        provatia_kernel_client::NavigationMode::Linear => NavigationMode::Linear,
-                        provatia_kernel_client::NavigationMode::Nonlinear => {
-                            NavigationMode::Nonlinear
-                        }
-                        _ => return None,
-                    },
-                    submission_mode: match part.submission_mode {
-                        provatia_kernel_client::SubmissionMode::Individual => {
-                            SubmissionMode::Individual
-                        }
-                        provatia_kernel_client::SubmissionMode::Simultaneous => {
-                            SubmissionMode::Simultaneous
-                        }
-                        _ => return None,
-                    },
-                    time_limits: part.time_limits.into(),
-                    sections: part
-                        .sections
-                        .into_iter()
-                        .map(|section| SectionStructure {
-                            depth: section.depth,
-                            identifier: section.identifier.to_string(),
-                            title: section.title,
-                            time_limits: section.time_limits.into(),
-                            item_references: u32::try_from(section.item_references.len())
-                                .unwrap_or(u32::MAX),
-                            presented: section.presented,
-                        })
-                        .collect(),
-                })
-            })
-            .collect::<Option<_>>()?;
-        Some(Self {
-            time_limits: structure.time_limits.into(),
-            parts,
-        })
-    }
 }
 
 impl ContentDescription {
     /// The description of `described`, as the kernel gives it, or `None`
     /// when it scores an outcome externally, or gives a test part a mode,
     /// in a way a later kernel added.
-    fn of_kernel(described: provatia_kernel_client::ContentDescription) -> Option<Self> {
+    fn of_kernel(mut described: provatia_kernel_client::ContentDescription) -> Option<Self> {
+        let structure = match described.structure.take() {
+            Some(structure) => Some(TestStructure::of_kernel(structure, &described)?),
+            None => None,
+        };
         let outcomes = described
             .outcomes
             .into_iter()
@@ -623,10 +486,6 @@ impl ContentDescription {
                 })
             })
             .collect::<Option<_>>()?;
-        let structure = described
-            .structure
-            .map(TestStructure::of_kernel)
-            .map_or(Some(None), |structure| structure.map(Some))?;
         Some(Self {
             structure,
             title: described.title,
@@ -668,7 +527,7 @@ impl ContentDescription {
                    executing it: its title, its outcomes with their ranges and who scores them externally, \
                    the kinds of question it asks, its vendor-defined extensions and those of its \
                    questions, what will not work in an item, and, for a test, its test parts and \
-                   sections with their time limits.",
+                   sections with their questions and time limits.",
     params(
         ("content" = String, Path, description = "The content object's identifier in the kernel, with the prefix of its kind"),
         ("version" = u32, Path, minimum = 1, description = "The number of the version"),
