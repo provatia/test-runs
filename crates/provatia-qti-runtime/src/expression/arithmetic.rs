@@ -6,7 +6,7 @@ use provatia_qti::{VariableValue, decimal};
 
 use super::number::{self, Number};
 use super::rounding::Rounding;
-use super::{float, integer};
+use super::{computed, finite, float, integer};
 
 /// An operator over the numbers of any number of operands, each single or a
 /// container, whose result is an integer when every number is one.
@@ -25,9 +25,9 @@ pub(crate) enum Aggregate {
 impl Aggregate {
     /// The operator applied to `operands` (QTI 3.0.1 information model,
     /// sections 2.11.3.13, 2.11.3.14, 2.11.3.16, and 2.11.3.40): NULL when
-    /// an operand is NULL or holds a value that is not a number, when an
-    /// integer result is outside the runtime's range, or when a float sum or
-    /// product is not finite (interpretation INT-033).
+    /// an operand is NULL or holds a value that is not a number, or when the
+    /// result is outside the runtime's integers or the floats
+    /// (interpretation INT-033).
     pub(crate) fn apply(self, operands: &[VariableValue]) -> VariableValue {
         let Some(numbers) = numbers(operands) else {
             return VariableValue::Null;
@@ -43,21 +43,25 @@ impl Aggregate {
             };
             return result.map_or(VariableValue::Null, integer);
         }
-        let floats = numbers.iter().map(|number| number.as_float());
+        let floats: Vec<f64> = numbers.iter().map(|number| number.as_float()).collect();
         match self {
-            Aggregate::Sum => finite(decimal::sum(&floats.collect::<Vec<_>>())),
-            Aggregate::Product => finite(decimal::product(&floats.collect::<Vec<_>>())),
+            Aggregate::Sum => computed(decimal::sum(&floats), &floats),
+            Aggregate::Product => computed(decimal::product(&floats), &floats),
             // A NaN is "not a numerical value", which makes the result NULL
             // (QTI 3.0.1 information model, sections 2.11.3.13 and
             // 2.11.3.14; interpretation INT-084), where `f64::min` and
             // `f64::max` would drop it.
-            Aggregate::Min | Aggregate::Max
-                if numbers.iter().any(|number| number.as_float().is_nan()) =>
-            {
+            Aggregate::Min | Aggregate::Max if floats.iter().any(|number| number.is_nan()) => {
                 VariableValue::Null
             }
-            Aggregate::Min => floats.reduce(f64::min).map_or(VariableValue::Null, float),
-            Aggregate::Max => floats.reduce(f64::max).map_or(VariableValue::Null, float),
+            Aggregate::Min => {
+                let least = floats.into_iter().reduce(f64::min);
+                least.map_or(VariableValue::Null, float)
+            }
+            Aggregate::Max => {
+                let greatest = floats.into_iter().reduce(f64::max);
+                greatest.map_or(VariableValue::Null, float)
+            }
         }
     }
 }
@@ -109,9 +113,8 @@ pub(crate) enum Arithmetic {
 impl Arithmetic {
     /// The operator applied to `first` and `second` (sections 2.11.3.19,
     /// 2.11.3.24, 2.11.3.25, 2.11.3.30, and 2.11.3.31): NULL when either is
-    /// NULL or not a single number, or when the result is not a finite
-    /// number or an integer of the runtime's range (interpretation
-    /// INT-033).
+    /// NULL or not a single number, or when the result is outside the
+    /// runtime's integers or the floats (interpretation INT-033).
     pub(crate) fn apply(self, first: &VariableValue, second: &VariableValue) -> VariableValue {
         let (Some(x), Some(y)) = (Number::of(first), Number::of(second)) else {
             return VariableValue::Null;
@@ -119,7 +122,8 @@ impl Arithmetic {
         let result = match (self, x, y) {
             (Arithmetic::Subtract, Number::Integer(x), Number::Integer(y)) => x.checked_sub(y),
             (Arithmetic::Subtract, x, y) => {
-                return finite(decimal::difference(x.as_float(), y.as_float()));
+                let (x, y) = (x.as_float(), y.as_float());
+                return computed(decimal::difference(x, y), &[x, y]);
             }
             (Arithmetic::Divide, x, y) => {
                 return finite(decimal::quotient(x.as_float(), y.as_float()));
@@ -188,8 +192,7 @@ pub(crate) fn math(function: MathFunction, operands: &[VariableValue]) -> Variab
     let one = |apply: fn(f64) -> f64| {
         let apply = |x: f64| decimal::settled(apply(x));
         match numbers.as_slice() {
-            [x] if x.is_infinite() && apply(*x).is_infinite() => float(apply(*x)),
-            [x] => finite(apply(*x)),
+            [x] => computed(apply(*x), &numbers),
             _ => VariableValue::Null,
         }
     };
@@ -387,20 +390,10 @@ fn gcd(a: u64, b: u64) -> u64 {
     if b == 0 { a } else { gcd(b, a % b) }
 }
 
-/// `value`, or NULL when it is not finite (sections 2.11.3.19 and
-/// 2.11.3.30, and interpretation INT-033).
-fn finite(value: f64) -> VariableValue {
-    if value.is_finite() {
-        float(value)
-    } else {
-        VariableValue::Null
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use provatia_qti::expression::RoundingMode;
-    use provatia_qti::{Identifier, Single};
+    use provatia_qti::{Canonical, Identifier, Single};
 
     use super::*;
 
@@ -456,6 +449,22 @@ mod tests {
             (Aggregate::Min, vec![i(4), NULL], NULL),
             (Aggregate::Sum, vec![f(f64::MAX), f(f64::MAX)], NULL),
             (Aggregate::Product, vec![f(f64::MAX), i(2)], NULL),
+            (
+                Aggregate::Sum,
+                vec![i(50), f(f64::INFINITY)],
+                f(f64::INFINITY),
+            ),
+            (
+                Aggregate::Sum,
+                vec![f(f64::INFINITY), f(f64::NEG_INFINITY)],
+                NULL,
+            ),
+            (
+                Aggregate::Product,
+                vec![i(-10), f(f64::INFINITY)],
+                f(f64::NEG_INFINITY),
+            ),
+            (Aggregate::Product, vec![i(0), f(f64::INFINITY)], NULL),
         ];
         for (aggregate, operands, result) in cases {
             assert_eq!(
@@ -524,6 +533,19 @@ mod tests {
             (Arithmetic::Divide, i(7), i(0), NULL),
             (Arithmetic::Divide, i(7), NULL, NULL),
             (Arithmetic::Subtract, f(f64::MAX), f(-f64::MAX), NULL),
+            (
+                Arithmetic::Subtract,
+                i(1),
+                f(f64::INFINITY),
+                f(f64::NEG_INFINITY),
+            ),
+            (
+                Arithmetic::Subtract,
+                f(f64::INFINITY),
+                f(f64::INFINITY),
+                NULL,
+            ),
+            (Arithmetic::Divide, f(f64::INFINITY), i(10), NULL),
             (Arithmetic::Power, i(2), i(10), f(1024.0)),
             (Arithmetic::Power, i(0), i(-1), NULL),
             (Arithmetic::Power, f(10.0), f(400.0), NULL),
@@ -724,6 +746,17 @@ mod tests {
         ];
         for (name, operand, result) in cases {
             assert_eq!(statistic(name, &operand), result, "{name} {operand:?}");
+        }
+    }
+
+    /// The test of interpretation INT-119 of the conformance suite.
+    #[test]
+    fn a_zero_that_an_operator_gives_has_no_sign() {
+        let whole = Rounding::new(RoundingMode::DecimalPlaces, 0);
+        let least = [f(1e-320), f(-1e-320)];
+        for zero in [round_to(whole, &f(-0.4)), Aggregate::Product.apply(&least)] {
+            let written: Vec<_> = zero.singles().map(Single::canonical).collect();
+            assert_eq!(written, ["0"]);
         }
     }
 

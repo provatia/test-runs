@@ -242,7 +242,6 @@ pub(crate) struct DisclosureFilter {
         (status = 200, description = "A page of access codes", body = Page<DisclosedAccessCode>),
         (status = 403, description = "the staff session or the platform credential lacks `entries:write`, or, to limit the codes to a reference, `candidates:read`: `missing_scope`"),
         (status = 409, description = "The examination is a draft, whose entries have no access code: `examination_not_published`"),
-        (status = 422, description = "The reference holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["entries:write"]), ("platform_credential" = ["entries:write"])),
 )]

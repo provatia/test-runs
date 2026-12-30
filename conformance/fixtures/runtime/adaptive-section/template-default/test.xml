@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="adaptive-section-template-default" title="Template defaults of a stage">
+  <qti-outcome-declaration identifier="THETA" cardinality="single" base-type="float" external-scored="externalMachine"/>
+  <qti-outcome-declaration identifier="SCALED" cardinality="single" base-type="float"/>
+  <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="individual">
+    <qti-assessment-section identifier="A" title="Adaptive" visible="true">
+      <qti-adaptive-selection>
+        <qti-adaptive-engine-ref identifier="engine" href="https://cat.example.org/engines/template-default"/>
+      </qti-adaptive-selection>
+      <qti-assessment-item-ref identifier="Q1" href="item.xml">
+        <qti-template-default template-identifier="START">
+          <qti-variable identifier="SCALED"/>
+        </qti-template-default>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="Q2" href="item.xml">
+        <qti-template-default template-identifier="START">
+          <qti-variable identifier="Q2.EXPOSURE"/>
+        </qti-template-default>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="SCALED">
+      <qti-sum><qti-variable identifier="THETA"/><qti-base-value base-type="float">10</qti-base-value></qti-sum>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

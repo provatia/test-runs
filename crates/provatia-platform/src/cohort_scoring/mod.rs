@@ -29,7 +29,7 @@ use std::collections::{BTreeMap, HashMap};
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
-    AttemptId, AttemptResult, Client, DeliveryId, OutcomeScore, QtiValue, ResultQuery, ScoredItem,
+    AttemptId, AttemptResult, Client, DeliveryId, QtiValue, ResultQuery, ScoredItem, SuppliedScore,
     TestId,
 };
 use serde_json::json;
@@ -534,19 +534,14 @@ async fn supply(
     let Some(first) = written.first() else {
         return Ok(());
     };
-    let values: Vec<QtiValue> = written
+    let scores: Vec<SuppliedScore> = written
         .iter()
-        .map(|written| {
-            QtiValue(json!({ "base": written.value.map(|value| json!({ "float": value })) }))
-        })
-        .collect();
-    let scores: Vec<OutcomeScore<'_>> = written
-        .iter()
-        .zip(&values)
-        .map(|(written, value)| OutcomeScore {
+        .map(|written| SuppliedScore {
             key: None,
-            outcome: written.outcome,
-            value,
+            outcome: written.outcome.to_owned().into(),
+            value: QtiValue(
+                json!({ "base": written.value.map(|value| json!({ "float": value })) }),
+            ),
         })
         .collect();
     let revision = first.revision.to_be_bytes();

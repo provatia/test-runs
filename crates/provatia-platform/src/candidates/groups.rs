@@ -625,7 +625,6 @@ pub(crate) async fn delete_group(
     params(PageQuery),
     responses(
         (status = 200, description = "A page of groups", body = Page<Group>),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["candidates:read"]), ("platform_credential" = ["candidates:read"])),
 )]

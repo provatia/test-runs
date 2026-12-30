@@ -5,8 +5,8 @@
 -- arrives, so each nonce is accepted once.
 --
 -- storage_target: the frame of the learning platform's page whose
--- postMessage storage keeps the state in the browser, as the login
--- initiation named it; null when a cookie keeps it.
+-- postMessage storage keeps the state beside the cookie, as the login
+-- initiation named it; null when it named none.
 CREATE TABLE pending_logins (
     state           text        PRIMARY KEY,
     nonce           text        NOT NULL,

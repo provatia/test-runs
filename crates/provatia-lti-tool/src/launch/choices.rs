@@ -46,7 +46,7 @@ pub(crate) async fn delete_expired(pool: &PgPool) -> Result<(), sqlx::Error> {
 }
 
 /// Stores under `id` that the learner of `launch` is asked in `locale` after
-/// `attempt`, unless its candidate was erased meanwhile.
+/// `attempt`, unless it was deleted meanwhile.
 ///
 /// # Errors
 ///
@@ -61,13 +61,12 @@ pub(super) async fn insert(
     let mut transaction = registration_transaction(pool, launch.registration_id).await?;
     sqlx::query(
         "INSERT INTO launch_choices
-             (choice_id, registration_id, attempt_id, delivery_id, attempt_limit, deployment_id, line_item, locale)
-         SELECT $1, $2, attempt_id, $4, $5, $6, $7, $8 FROM attempts WHERE attempt_id = $3",
+             (choice_id, registration_id, attempt_id, attempt_limit, deployment_id, line_item, locale)
+         SELECT $1, $2, attempt_id, $4, $5, $6, $7 FROM attempts WHERE attempt_id = $3",
     )
     .bind(id)
     .bind(launch.registration_id.0)
     .bind(attempt.as_str())
-    .bind(launch.binding.delivery.as_str())
     .bind(launch.binding.stored_attempt_limit()?)
     .bind(&launch.launched.deployment_id)
     .bind(launch.launched.line_item.as_ref().map(Url::as_str))
@@ -99,7 +98,7 @@ pub(super) async fn load(pool: &PgPool, id: &str) -> Result<Option<Choice>, sqlx
     };
     let mut transaction = registration_transaction(pool, RegistrationId(registration)).await?;
     let row: Option<ChoiceRow> = sqlx::query_as(
-        "SELECT c.registration_id, c.attempt_id, c.delivery_id, c.attempt_limit, c.deployment_id,
+        "SELECT c.registration_id, c.attempt_id, a.delivery_id, c.attempt_limit, c.deployment_id,
                 a.subject, c.line_item, c.locale, c.started_attempt_id
          FROM launch_choices c JOIN attempts a USING (attempt_id) WHERE c.choice_id = $1",
     )
@@ -177,8 +176,8 @@ mod tests {
         let pool = &tool.database.pool;
         tool.register_platform("pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_0000000000000000000000000000000000000000000000000000000000000000").await;
         sqlx::query(
-            "INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-             SELECT attempt, registration_id, 'learner-1', now()
+            "INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+             SELECT attempt, registration_id, 'dlv_1', 'learner-1', now()
              FROM registrations, unnest(ARRAY['att_1', 'att_2']) AS attempt",
         )
         .execute(pool)

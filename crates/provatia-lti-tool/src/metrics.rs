@@ -21,13 +21,12 @@ use crate::database::directory_transaction;
 /// carries a value at most this old; the kernel reads its gauges as often.
 const GAUGE_READ_INTERVAL: Duration = Duration::from_secs(5);
 
-/// The launches and deep linking requests whose ID token the tool
-/// validated, by outcome.
+/// The launches and deep linking requests, by outcome.
 static LAUNCHES: LazyLock<Counter<u64>> = LazyLock::new(|| {
     global::meter(SCOPE)
         .u64_counter("provatia.lti.launches")
         .with_unit("{launch}")
-        .with_description("Launches and deep linking requests validated, by outcome")
+        .with_description("Launches and deep linking requests, by outcome")
         .build()
 });
 
@@ -92,13 +91,9 @@ pub fn start_gauge(pool: PgPool) -> Background {
     Background::start(keep_reading(pool, read))
 }
 
-/// Counts a validated launch or deep linking request whose validation
-/// gave `validated`.
-pub(crate) fn record_launch<T>(validated: &Result<T, LaunchError>) {
-    let outcome = match validated {
-        Ok(_) => "accepted",
-        Err(error) => launch_failure(error),
-    };
+/// Counts a launch or deep linking request with `outcome`: `accepted`, or
+/// what refused it.
+pub(crate) fn record_launch(outcome: &'static str) {
     LAUNCHES.add(1, &[KeyValue::new("provatia.lti.launch.outcome", outcome)]);
 }
 
@@ -148,7 +143,7 @@ async fn read_oldest_age(pool: &PgPool) -> Result<f64, sqlx::Error> {
 }
 
 /// The value of `provatia.lti.launch.outcome` for `failure`.
-fn launch_failure(failure: &LaunchError) -> &'static str {
+pub(crate) fn launch_failure(failure: &LaunchError) -> &'static str {
     match failure {
         LaunchError::StateMismatch => "state_mismatch",
         LaunchError::ErrorResponse { .. } => "error_response",

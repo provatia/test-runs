@@ -1,7 +1,6 @@
 import { CHECK } from "@provatia/tokens/parts/check";
 import { FRAME } from "@provatia/tokens/parts/frame";
 import { css, html, nothing, type PropertyValues } from "lit";
-import { ref } from "lit/directives/ref.js";
 
 import type { RenderContext } from "../content/registry.js";
 
@@ -17,6 +16,7 @@ import {
   InteractionElement,
 } from "./interaction-element.js";
 import { LABEL_STYLES } from "./label-styles.js";
+import { onRender } from "./on-render.js";
 import { slottedContent } from "./slotted.js";
 import { VERTICAL_WRITING_STYLES } from "./vertical-writing-styles.js";
 import { numberedClass } from "./vocabulary.js";
@@ -414,10 +414,8 @@ class ProvatiaChoiceInteraction extends InteractionElement {
               : nothing
           }
           aria-readonly=${this.readOnly && !isOneOf ? "true" : nothing}
-          ${ref((input) => {
-            if (input !== undefined) {
-              exposeAria(choice.element, input, this, states);
-            }
+          ${onRender((input) => {
+            exposeAria(choice.element, input, this, states);
           })}
           @click=${(event: Event) => {
             // A cancelled click leaves the control as it was, whether the

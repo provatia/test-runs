@@ -7,7 +7,7 @@ use axum::extract::{Path, Query, State};
 use provatia_api::{
     EntityTag, IfMatch, InvalidField, MergePatch, Page, PageQuery, RequestError, Tagged, member,
 };
-use provatia_kernel_client::{Cursor, ListQuery, ProblemCode, ResourceId};
+use provatia_kernel_client::{ContentId, Cursor, ListQuery, ProblemCode};
 use serde::Serialize;
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -132,7 +132,7 @@ pub(crate) async fn update(
 
 /// The answer to a change of `content` the kernel refused: as [`missing`],
 /// or that another changed it after it was read.
-fn refusal(error: &provatia_kernel_client::RequestError, content: &ResourceId) -> ApiError {
+fn refusal(error: &provatia_kernel_client::RequestError, content: &ContentId) -> ApiError {
     if error.is_refused_with(&ProblemCode::PreconditionFailed) {
         RequestError::PreconditionFailed.into()
     } else {
@@ -158,7 +158,6 @@ pub(crate) struct Topic {
     params(PageQuery),
     responses(
         (status = 200, description = "A page of the topics", body = Page<Topic>),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),

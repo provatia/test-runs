@@ -21,11 +21,11 @@ The kernel SHALL store binary content in either an S3-compatible object store or
 - **THEN** assets, packages, and candidate files are stored and retrieved through the API exactly as with an S3-compatible store
 
 ### Requirement: Object store collection
-The kernel SHALL write each object under a key of its own, and commit the row that names it within 15 minutes of starting to write it, or commit nothing and refuse with 503 and `temporarily_unavailable`. The first collection to begin 45 minutes or more after an object's last write SHALL remove it when no stored row names it, and never one a request writes meanwhile; the 30 minutes past the 15, chosen, cover a late commit and clock skew.
+The kernel SHALL write each object under a key of its own, and commit the row that names it within 15 minutes of starting to write it, or 32 for a candidate file, or commit nothing and refuse with 503 and `temporarily_unavailable`. The first collection to begin 1 hour or more after an object's last write SHALL remove it when no stored row names it, and never one a request writes meanwhile; the 28 minutes past the 32, chosen, cover a late commit and clock skew.
 
 #### Scenario: Import whose commit failed
 - **WHEN** an import stores the bytes of a new asset and its transaction fails to commit
-- **THEN** a collection that begins within 45 minutes of the write leaves the object, one that begins later removes it, and the objects of stored assets stay
+- **THEN** a collection that begins within 1 hour of the write leaves the object, one that begins later removes it, and the objects of stored assets stay
 
 #### Scenario: Same bytes stored again during collection
 - **WHEN** an import stores bytes identical to those of an object that no row names while the kernel removes that object
@@ -33,13 +33,13 @@ The kernel SHALL write each object under a key of its own, and commit the row th
 
 #### Scenario: Abandoned staged upload
 - **WHEN** a kernel instance stops after it has staged an asset's body and before it keeps or removes the staged bytes
-- **THEN** the first collection that begins 45 minutes or more after they were last written removes the staged bytes
+- **THEN** the first collection that begins 1 hour or more after they were last written removes the staged bytes
 
 ### Requirement: Collection across tenants and instances
 A tenant whose objects cannot be collected SHALL NOT keep the objects of other tenants from being removed, and the installation SHALL collect the object store once a day whatever its number of instances.
 
 #### Scenario: Collection past a tenant whose database fails
-- **WHEN** the objects of one tenant cannot be collected, as when the directory places it on a database that is not configured, and another tenant holds an object no row names, last written 45 minutes ago
+- **WHEN** the objects of one tenant cannot be collected, as when the directory places it on a database that is not configured, and another tenant holds an object no row names, last written 1 hour ago
 - **THEN** the other tenant's object is removed
 
 #### Scenario: Collection by several instances
@@ -91,11 +91,11 @@ A database server that is gone without closing its connections SHALL hold up the
 - **THEN** the instance applies the deadline within 1 minute
 
 ### Requirement: Unfinished uploads
-The parts of an upload that was never completed, as when the instance receiving it stopped, SHALL be removed: by the first collection that begins 45 minutes or more after their last write, in a filesystem object store, and by the bucket's lifecycle rule, which an installation configures to abort a multipart upload not completed within 1 day, in an S3-compatible one.
+The parts of an upload that was never completed, as when the instance receiving it stopped, SHALL be removed: by the first collection that begins 1 hour or more after their last write, in a filesystem object store, and by the bucket's lifecycle rule, which an installation configures to abort a multipart upload not completed within 1 day, in an S3-compatible one.
 
 #### Scenario: Upload part left in a directory
 - **WHEN** a kernel instance stops while it receives an asset's body into a filesystem object store, leaving a part of the upload
-- **THEN** the first collection that begins 45 minutes or more after it was last written removes the part
+- **THEN** the first collection that begins 1 hour or more after it was last written removes the part
 
 ### Requirement: Stateless instances
 Any number of kernel instances SHALL run against the same databases and object store, each able to serve any request. With a filesystem object store, every instance SHALL use the same directory.
