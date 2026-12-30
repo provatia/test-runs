@@ -481,8 +481,9 @@ fn any_parts() -> impl Strategy<Value = (Option<Points>, Answers)> {
 
 fn any_marked() -> impl Strategy<Value = (Option<Points>, Answers)> {
     let guide = option::of(any_blocks());
-    (any_points(), guide, option::of(1u32..500), any::<bool>()).prop_map(
-        |(points, guide, words, is_essay)| {
+    let words = option::of(1u32..500);
+    (any_points(), guide, words, any::<bool>(), any::<bool>()).prop_map(
+        |(points, guide, words, is_essay, is_free)| {
             let answers = if is_essay {
                 Answers::Essay(Essay {
                     least_words: words,
@@ -493,6 +494,8 @@ fn any_marked() -> impl Strategy<Value = (Option<Points>, Answers)> {
                 Answers::Spoken(Spoken {
                     prepare_seconds: 0,
                     speak_seconds: 45,
+                    begin_early: is_free,
+                    playback: is_free,
                     guide,
                 })
             };

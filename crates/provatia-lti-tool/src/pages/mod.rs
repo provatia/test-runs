@@ -264,7 +264,7 @@ impl<'a> Pages<'a> {
         let kernel = kernel.origin().ascii_serialization();
         let policy = format!(
             "default-src 'none'; script-src 'self' {} {assets}; connect-src {kernel}; \
-             img-src {kernel} data:; media-src {kernel}; font-src {kernel}; \
+             img-src {kernel} data:; media-src blob: {kernel}; font-src {kernel}; \
              style-src 'self' 'unsafe-inline' {kernel}; base-uri {kernel}; form-action 'none'",
             frame_scripts.sources()
         );
