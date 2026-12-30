@@ -2,7 +2,7 @@
  * The screens that assemble a test of items of the item bank, and change a
  * test, whose next version it then is.
  */
-import type { AssembledTest, ListedContent } from "@provatia/platform-client";
+import type { AssembledTest } from "@provatia/platform-client";
 import { type ReactNode, useMemo } from "react";
 
 import { useLoaded } from "../../../api/loading.ts";
@@ -13,7 +13,7 @@ import { itemBankStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { useQuery } from "../../../navigation/routing.tsx";
 import { ExchangedQuestions } from "../exchange.tsx";
-import { contentsOf, useListed } from "../listed.ts";
+import { type Contents, contentsOf, useListed } from "../listed.ts";
 import { type Draft, newDraft, sectionOf, sectionOfSet } from "./draft.ts";
 import { AssemblyEditor } from "./editor.tsx";
 import { draftOf } from "./request.ts";
@@ -21,53 +21,52 @@ import { draftOf } from "./request.ts";
 /** The key under which a new test is kept while it is not sent. */
 const NEW = "assembly";
 
-/** The editor of a new test, which starts with `content`, if with any. */
+const NOTHING: Contents = new Map();
+
+/** The editor of a new test, which starts with `contents`, if with any. */
 function NewTestEditor({
   draftKey,
-  content,
+  contents = NOTHING,
 }: {
   readonly draftKey: string;
-  /** An item, or a question set in the place of the section. */
-  readonly content?: ListedContent;
+  /** Items in their order, or a question set in the place of the section. */
+  readonly contents?: Contents;
 }): ReactNode {
   const { assembly: words } = itemBankStrings.useStrings();
-  const initial = useMemo<Draft>(
-    () =>
-      newDraft(words.proposed, [
-        content?.kind === "section"
-          ? sectionOfSet({ id: content.id, version: undefined }, content.title)
-          : sectionOf(content === undefined ? [] : [content.id]),
-      ]),
-    [words.proposed, content],
-  );
+  const initial = useMemo<Draft>(() => {
+    const [first] = contents.values();
+    return newDraft(words.proposed, [
+      first?.kind === "section"
+        ? sectionOfSet({ id: first.id, version: undefined }, first.title)
+        : sectionOf([...contents.keys()]),
+    ]);
+  }, [words.proposed, contents]);
   return (
     <Restorable draftKey={draftKey}>
       <AssemblyEditor
         draftKey={draftKey}
         initial={initial}
-        known={new Map(content && [[content.id, content]])}
+        known={contents}
         submitLabel={words.submitNew}
       />
     </Restorable>
   );
 }
 
-/** The editor of a new test that holds the content object `id`. */
-function NewTestOf({ id }: { readonly id: string }): ReactNode {
-  const { value: content, refusal } = useLoaded<ListedContent>(
-    `/v1/content/${id}`,
-  );
-  // A test begun without it, or with another, stays as it is.
-  return content === undefined ? (
+/** The editor of a new test that holds the content objects `ids`. */
+function NewTestOf({ ids }: { readonly ids: string }): ReactNode {
+  const { value: contents, refusal } = useListed(ids.split(","));
+  // A test begun without them, or with others, stays as it is.
+  return contents === undefined ? (
     <RefusalNotice refusal={refusal} />
   ) : (
-    <NewTestEditor draftKey={`${NEW} ${id}`} content={content} />
+    <NewTestEditor draftKey={`${NEW} ${ids}`} contents={contents} />
   );
 }
 
 /**
- * The screen that assembles a new test, whose address may name an item or a
- * question set for it to start with.
+ * The screen that assembles a new test, whose address may name items, commas
+ * between them, or a question set for it to start with.
  */
 export function NewAssembly(): ReactNode {
   const strings = useStrings();
@@ -83,7 +82,7 @@ export function NewAssembly(): ReactNode {
       {held === null ? (
         <NewTestEditor draftKey={NEW} />
       ) : (
-        <NewTestOf key={held} id={held} />
+        <NewTestOf key={held} ids={held} />
       )}
     </Page>
   );

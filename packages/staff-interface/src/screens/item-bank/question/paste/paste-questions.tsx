@@ -15,7 +15,7 @@ import {
 } from "react";
 
 import { RefusalNotice } from "../../../../api/refusal.tsx";
-import { Notice, Row, TextField } from "../../../../components/index.ts";
+import { Notice, Row, Table, TextField } from "../../../../components/index.ts";
 import { useDrafts } from "../../../../forms/draft-store.tsx";
 import { Restorable, useDraft } from "../../../../forms/drafts.tsx";
 import { useRefusalFocus } from "../../../../forms/form.tsx";
@@ -35,7 +35,7 @@ import { LanguageField, useFirstLanguage } from "../language-field.tsx";
 import { isPoints, pointsOf } from "../answers/asked.ts";
 import { FilesOf, useStoring } from "../files.tsx";
 import { useNamedPassage } from "../named-passage.ts";
-import { pastedFrom } from "./clipboard.ts";
+import { pastedFrom } from "./clipboard/clipboard.ts";
 import {
   answersOf,
   type Found,
@@ -51,7 +51,7 @@ import {
   type PastedPictures,
   PICTURE,
 } from "./plain-question.ts";
-import { blocksOf, MAX_BLOCKS } from "./reading.ts";
+import { blocksOf, MAX_BLOCKS } from "./reading/reading.ts";
 import { type Pasted, Saving } from "./saving.tsx";
 
 /** The lines shown of the text. */
@@ -75,8 +75,8 @@ function chosenOf({ name, question, points, item = "" }: Found): Chosen {
 }
 
 /**
- * The questions that were saved whole, each a link to it, and the way on: to
- * the section they are chosen for, the passage they are about, or all questions.
+ * The way on: to the section the questions are chosen for, the passage they are
+ * about, or a new test of them; and those saved whole, each a link to it.
  */
 function Saved({
   draftKey,
@@ -94,6 +94,11 @@ function Saved({
   }, [drafts, draftKey]);
   return (
     <>
+      <div>
+        <ActionLink to={next.to} variant="primary">
+          {next.title}
+        </ActionLink>
+      </div>
       {found.length === 0 ? null : (
         <ul className="provatia-rows">
           {found.map((each) => (
@@ -108,11 +113,6 @@ function Saved({
           ))}
         </ul>
       )}
-      <div>
-        <ActionLink to={next.to} variant="primary">
-          {next.title}
-        </ActionLink>
-      </div>
     </>
   );
 }
@@ -210,6 +210,29 @@ function PastedText({
   );
 }
 
+/** The example of the page, as a document has it: with a table, not with tabs. */
+function Example(): ReactNode {
+  const { before, heads, rows, behind } =
+    questionStrings.useStrings().paste.example;
+  return (
+    <div className="staff-question-written">
+      <p>{before}</p>
+      <Table
+        label={heads.join(", ")}
+        columns={heads.map((name, column) => ({
+          id: name,
+          name,
+          isRowHeader: column === 0,
+          cell: (row: readonly string[]) => row[column],
+        }))}
+        rows={rows}
+        rowKey={([statement = ""]) => statement}
+      />
+      <p>{behind}</p>
+    </div>
+  );
+}
+
 /** The text, and what was read of it. */
 function PasteForm({
   draftKey,
@@ -281,7 +304,7 @@ function PasteForm({
   const unread = read.filter((block) => block.kind === "unread");
   const others = found.filter(({ item }) => item === undefined);
   const [twins] = others.flatMap(({ number, question }) =>
-    twinsOf(question).map((each) => ({ number, ...each })),
+    twinsOf(question, editor.statement).map((each) => ({ number, ...each })),
   );
   const change = (changed: Partial<Pasted>) => {
     setPasted((before) => ({ ...before, ...changed }));
@@ -309,7 +332,7 @@ function PasteForm({
   };
 
   return (
-    <div ref={form} className="staff-section">
+    <div ref={form} className="staff-question-pasted">
       <div className="staff-form" inert={isSaving}>
         <FilesOf
           root={root}
@@ -324,7 +347,7 @@ function PasteForm({
             isStoring={isStoring}
             fault={
               isChecked && twins !== undefined
-                ? words.twinRule(twins.number, twins.twin, twins.id)
+                ? words.twinRule(twins.number, twins.twin, twins.name)
                 : undefined
             }
             onChange={(entered) => change({ text: entered })}
@@ -344,58 +367,25 @@ function PasteForm({
             {words.ownPoints(asked.least, asked.most)} {words.exampleOfPoints}
           </Notice>
         )}
-        <div className="staff-question-points">
-          <TextField
-            label={words.points}
-            inputMode="decimal"
-            autoComplete="off"
-            value={points}
-            onChange={(typed) => change({ points: typed })}
-            {...(isChecked && !isPoints(points)
-              ? { errorMessage: rules.points }
-              : {})}
-          />
-          {wrongCosts === undefined ? null : (
-            <TextField
-              label={editor.wrongCosts}
-              description={editor.emptyForNone}
-              inputMode="decimal"
-              autoComplete="off"
-              value={wrongCosts}
-              onChange={(typed) => change({ wrongCosts: typed })}
-              {...(isChecked && costRefused
-                ? { errorMessage: rules.wrongCosts }
-                : {})}
-            />
-          )}
-        </div>
-        <TopicField
-          value={topic}
-          errorMessage={
-            isChecked && isTooLong(topic)
-              ? itemBank.topicRules["/topic"]
-              : undefined
-          }
-          onChange={(entered) => change({ topic: entered })}
-        />
-        <LanguageField
-          value={language}
-          onChange={(chosen) => change({ language: chosen })}
-        />
       </div>
       <span role="status" className="provatia-visually-hidden">
-        {text === "" ? null : words.found(found.length)}
+        {text === ""
+          ? null
+          : unread.length === 0
+            ? words.found(found.length)
+            : `${words.found(found.length)}. ${words.unreadOf(unread.length)}.`}
       </span>
       {text === "" ? (
         <section className="staff-section">
           <h2>{words.exampleTitle}</h2>
-          <p className="staff-question-written">{words.example}</p>
-          <p>{words.fromSpreadsheet}</p>
+          <Example />
+          <p>{words.exampleOfStatements}</p>
           <p>{words.exampleOfSeveral}</p>
           <p>{words.exampleOfExplanation}</p>
           <p>{words.exampleOfKeys}</p>
           <p>{words.exampleOfPoints}</p>
           <p>{words.exampleOfEssay}</p>
+          <p>{words.fromSpreadsheet}</p>
         </section>
       ) : null}
       {found.length === 0 ? null : (
@@ -432,7 +422,7 @@ function PasteForm({
           <p>{words.unreadPurpose}</p>
           <ul className="provatia-rows">
             {unread.map(({ start }, index) => (
-              <Row key={index} title={`${start} \u2026`} />
+              <Row key={index} title={start} />
             ))}
           </ul>
         </section>
@@ -441,20 +431,62 @@ function PasteForm({
         <Notice>{words.tooMany(MAX_BLOCKS)}</Notice>
       ) : null}
       {found.length === 0 ? null : (
-        <Saving
-          draftKey={draftKey}
-          pasted={pasted}
-          found={found}
-          passage={passage}
-          isReady={isRead && !isStoring}
-          onBegin={begin}
-          onEnd={(saved) => {
-            const kept = { ...pasted, saved };
-            setIsSaving(false);
-            setPasted(kept);
-            onEnd(foundOf(read, kept));
-          }}
-        />
+        <div className="staff-section">
+          <div className="staff-form" inert={isSaving}>
+            <div className="staff-question-points">
+              <TextField
+                label={words.points}
+                inputMode="decimal"
+                autoComplete="off"
+                value={points}
+                onChange={(typed) => change({ points: typed })}
+                {...(isChecked && !isPoints(points)
+                  ? { errorMessage: rules.points }
+                  : {})}
+              />
+              {wrongCosts === undefined ? null : (
+                <TextField
+                  label={editor.wrongCosts}
+                  description={editor.emptyForNone}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={wrongCosts}
+                  onChange={(typed) => change({ wrongCosts: typed })}
+                  {...(isChecked && costRefused
+                    ? { errorMessage: rules.wrongCosts }
+                    : {})}
+                />
+              )}
+            </div>
+            <TopicField
+              value={topic}
+              errorMessage={
+                isChecked && isTooLong(topic)
+                  ? itemBank.topicRules["/topic"]
+                  : undefined
+              }
+              onChange={(entered) => change({ topic: entered })}
+            />
+            <LanguageField
+              value={language}
+              onChange={(chosen) => change({ language: chosen })}
+            />
+          </div>
+          <Saving
+            draftKey={draftKey}
+            pasted={pasted}
+            found={found}
+            passage={passage}
+            isReady={isRead && !isStoring}
+            onBegin={begin}
+            onEnd={(saved) => {
+              const kept = { ...pasted, saved };
+              setIsSaving(false);
+              setPasted(kept);
+              onEnd(foundOf(read, kept));
+            }}
+          />
+        </div>
       )}
     </div>
   );
@@ -463,6 +495,7 @@ function PasteForm({
 /** The page of pasted questions, and then of those saved. */
 export function PasteQuestions(): ReactNode {
   const { paste: words } = questionStrings.useStrings();
+  const { itemBank } = itemBankStrings.useStrings();
   const { section: ofSection } = newTestStrings.useStrings();
   const { passage, about, ...namedPassage } = useNamedPassage();
   const { section, choose, ...namedSection } = useNamedSection();
@@ -473,12 +506,16 @@ export function PasteQuestions(): ReactNode {
   const [losses, setLosses] = useState(() => lossesIn(drafts));
   const whole = saved?.filter(({ block }) => block.leftOut.length === 0);
   const { parent } = section === undefined ? namedPassage : namedSection;
+  const items = saved?.map(({ item }) => item) ?? [];
   const next =
     section !== undefined
       ? parent
-      : passage === undefined
-        ? { to: parent.to, title: words.toList }
-        : { to: parent.to, title: words.toPassage };
+      : passage !== undefined
+        ? { to: parent.to, title: words.toPassage }
+        : {
+            to: `/item-bank/assembly?item=${items.join(",")}`,
+            title: itemBank.putInNewTest(items.length),
+          };
   return namedPassage.isUnread || namedSection.isUnread ? (
     <UnreadPage
       title={words.title}

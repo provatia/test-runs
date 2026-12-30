@@ -284,6 +284,14 @@ Teachers have them in documents and spreadsheets, and the page shows each as it 
 
 *Alternative: a template to fill and upload.* It moves the work into a file whose headings must not change, and shows a fault by the number of its row.
 
+#### What is pasted is read from its HTML, and named where it is not certain
+
+A paste becomes a text that its author can change, and that text alone is read. It is made from the HTML, which holds rows and cells whatever program wrote it: the plain text differs between programs, and loses powers.
+
+A table is one of statements by its shape, in any language, and a sheet is read by its headings. Anything more in a table, a letter that may be an initial, and a tick beside an option are named, not read.
+
+*Alternative: take the likelier reading.* Fewer lines to mend, and now and then a wrong key that looks like a right one.
+
 #### A question that will not work is imported, and its author is told
 
 QTI lets a key name an option that the question does not have, and an item ask for a calculator that the candidate interface does not show. The answer to an import names each such item.
