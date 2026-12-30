@@ -72,7 +72,7 @@ Where the kernel moves the attempt on because an item's time ran out, the player
 - **THEN** the player shows the question after it, and passes over no other
 
 ### Requirement: Suspended and waiting states
-The player SHALL show a suspended state, accepting no input, while the kernel reports the attempt as suspended, and a waiting state while the kernel reports that the next item is not yet available, and SHALL continue from the same position when the state ends.
+The player SHALL show a suspended state, accepting no input, while the kernel reports the attempt as suspended, and a waiting state while the kernel reports that the next item is not yet available, and SHALL continue from the same position when the state ends. While the next item is awaited, it SHALL say that the time stands still, where a time limit does, and after a minute whom to tell.
 
 #### Scenario: Suspended attempt
 - **WHEN** the kernel reports the attempt as suspended, the candidate clicks a choice, and the kernel later reports the attempt as in progress
@@ -81,6 +81,10 @@ The player SHALL show a suspended state, accepting no input, while the kernel re
 #### Scenario: Slow CAT engine
 - **WHEN** the kernel reports that the next item of an adaptive section is not yet available
 - **THEN** the player shows a waiting state and presents the item once the kernel provides it
+
+#### Scenario: CAT engine that is away
+- **WHEN** a candidate has 600 seconds for a section, and its CAT engine answers nothing for a minute
+- **THEN** the player shows the 600 seconds throughout, says that the time stands still, and after the minute that the candidate leaves the page open and tells whoever gave them the test
 
 ### Requirement: Control for a break
 The player SHALL offer, on every item of an attempt whose candidate the kernel grants breaks, a control that starts a break, and SHALL offer it to no other candidate. It SHALL need no confirmation, except "Break during a recording" of `specs/player/rendering`. Once the time of breaks is used up it SHALL say so in the place of the control.

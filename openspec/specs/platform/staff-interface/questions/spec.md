@@ -767,6 +767,10 @@ The page of pasted questions SHALL read as the answer of a question a line after
 - **WHEN** an author pastes four questions of the options A and B, whose last lines are "Jawab: B", "Key: B", "Ans: B", and "Jawaban yang benar adalah B"
 - **THEN** B is right in each of them, and reads as it was written
 
+#### Scenario: Answer without a colon
+- **WHEN** the options A and B of a pasted question are followed by "Jawaban B. Mars", which repeats the option B, and by "Pembahasan: Berkarat."
+- **THEN** B is right, its last option reads as it was written, and "Berkarat." is its explanation
+
 #### Scenario: Letter alone behind the options
 - **WHEN** the line behind the options A and B of a pasted question reads "B"
 - **THEN** B is right, and its last option reads as it was written
@@ -787,7 +791,7 @@ Letters with a comma, a semicolon, "&", "+", "and", or "dan" between them SHALL 
 - **THEN** the page says beside it that A and C are right, shows both chosen, and saves a question with several answers, of which these two are right
 
 #### Scenario: Answer that leaves open which option it names
-- **WHEN** the answer of a pasted question reads "Answer: A or C", "Answer: A/C", or "Answer: A. Mars, C. Venus"
+- **WHEN** the answer of a pasted question reads "Answer: A or C", "Answer: A/C", or "Answer: C. Mars" where Mars is the option A
 - **THEN** the page says beside it that this answer is not clear, and saves the question once its right option is chosen
 
 #### Scenario: Answers of several questions in one line
