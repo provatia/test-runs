@@ -271,6 +271,106 @@ test("a room's page says when its last candidate finishes, and which slips are o
   );
 });
 
+/** A test of one hour, and a candidate of "Siang" who has twice the time. */
+const TWICE: ExaminationInFull = {
+  ...MARS,
+  maximum_seconds: 3_600,
+  longer_times: [{ room: "Siang", maximum_seconds: 7_200 }],
+  rooms: [
+    roomWith("Pagi", 20, { opens_at: at(8), closes_at: at(10) }),
+    roomWith("Siang", 20, { opens_at: at(13), closes_at: at(15) }),
+  ],
+};
+
+/** platform/staff-interface/examinations#Session of a candidate with twice the time */
+test("a room in which somebody may take longer says until when, and no other does", async () => {
+  runAt(7);
+  answerFor(TWICE, []);
+  const longer = WORDS.takesLonger("17:00");
+  const { host, show } = showScreen(
+    <RoomsScreen id="exm_1" me={ADMINISTRATOR} />,
+  );
+  await expect
+    .poll(() => rows(host)[1])
+    .toContain(`${WORDS.unwatched}${longer}`);
+  expect(host.textContent.split(longer)).toHaveLength(2);
+
+  show(<RoomScreen id="exm_1" name="Siang" me={ADMINISTRATOR} />);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(`${WORDS.takes("1 hour")} ${longer} ${WORDS.asExamination}`);
+  expect(host.querySelector("mark")).toBeNull();
+});
+
+/** platform/staff-interface/examinations#End for everyone before the longer time is over */
+test("a room in which somebody may take longer says that everyone stops before, until its hours leave them their time", async () => {
+  runAt(7);
+  answerFor({ ...TWICE, ends_at: at(16, 30) }, []);
+  const stops = EXAMINATIONS.examinations.everyoneStops("at 16:30");
+  const { host, show } = showScreen(
+    <RoomsScreen id="exm_1" me={ADMINISTRATOR} />,
+  );
+  const marked = () =>
+    [...host.querySelectorAll("mark")].map((mark) => mark.textContent);
+  await expect
+    .poll(() => rows(host)[1])
+    .toContain(`${WORDS.takesLonger("17:00")} ${stops}`);
+  expect(marked()).toContain(stops);
+
+  show(<RoomScreen id="exm_1" name="Siang" me={ADMINISTRATOR} />);
+  await expect.poll(marked).toEqual([stops]);
+  await enterTime(WORDS.closes, "14", "30");
+  expect(host.textContent).toContain(
+    `${WORDS.takesLonger("16:30")} ${WORDS.asExamination}`,
+  );
+});
+
+const STOPS = EXAMINATIONS.examinations.everyoneStops("at 10:30");
+
+/** platform/staff-interface/examinations#Room of parts on the clock */
+test.each<[string, ExaminationInFull, readonly string[]]>([
+  [
+    "nothing limits somebody in it",
+    { ...TWICE, longer_times: [{ room: "Pagi" }] },
+    [WORDS.takes("1 hour"), WORDS.takesAnyTime],
+  ],
+  [
+    "everyone stops before the test is over",
+    { ...TWICE, ends_at: at(10, 30) },
+    [WORDS.takes("1 hour"), STOPS],
+  ],
+  [
+    "only the end for everyone limits the test",
+    { ...DRAFT, rooms: TWICE.rooms, ends_at: at(10, 30) },
+    [STOPS],
+  ],
+  [
+    "a schedule ends the parts of the test",
+    {
+      ...TWICE,
+      part_schedule: [{ test_part: "P1", opens_at: at(8), closes_at: at(9) }],
+    },
+    [],
+  ],
+])(
+  "the page of a room says when its last candidate finishes where %s",
+  async (_, examination, said) => {
+    runAt(7);
+    answerFor(examination, []);
+    const { host } = showScreen(
+      <RoomScreen id="exm_1" name="Pagi" me={ADMINISTRATOR} />,
+    );
+    await expect
+      .poll(
+        () =>
+          [...host.querySelectorAll("p")].find((each) =>
+            each.textContent.endsWith(WORDS.asExamination),
+          )?.textContent,
+      )
+      .toBe([...said, WORDS.asExamination].join(" "));
+  },
+);
+
 /** platform/staff-interface/examinations#Invigilator assigned on the page of a room */
 test("whoever is ticked on a room's page is assigned to it, and keeps every other assignment", async () => {
   const joko: StaffMember = {

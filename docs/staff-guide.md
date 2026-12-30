@@ -518,7 +518,7 @@ If the test cannot be shown to candidates, the screen lists why. Where it lets a
 
 ### Make another like it
 
-On an examination's page, **More** › **Make another like this** opens a new one with the same settings, as for a make-up examination, the next of a series, or one published with a wrong setting. Its candidates, codes, and times are not copied. [Standardised scores](#settings) of the two do not compare: to rank those of a make-up with the rest, give its candidates a [room with later hours](#hold-it-in-several-rooms) in the first examination instead, before it closes.
+On an examination's page, **More** › **Make another like this** opens a new one with the same settings, as for a make-up examination, the next of a series, or one published with a wrong setting. Its candidates, rooms, codes, and times are not copied. [Standardised scores](#settings) of the two do not compare: to rank those of a make-up with the rest, give its candidates a [room with later hours](#hold-it-in-several-rooms) in the first examination instead, before it closes.
 
 ### Sell one place after another
 
@@ -535,7 +535,7 @@ One examination holds every room, place, and session, with one rank, one score b
 
 1. Enter the **Name of the room**, such as "Lab 1", or "Bandung, session 1" where it needs both, and press **Add a room**. Go on with the next. The rooms that your list of candidates names are there already.
 2. Press **Divide … candidates**. Each room has a number, filled in evenly, and takes that many in the order of the list. Where a room has fewer seats, type how many: the others share the rest. Below them stands who stays without a room, or how many are too many. **Divide … candidates** there places everyone at once.
-3. Open a room that has times of its own, and enter when it **Opens** and **Nobody starts after**, within the examination's. A room without times has the examination's.
+3. Open a room that has times of its own, and enter when it **Opens** and **Nobody starts after**, within the examination's. A room without times has the examination's. Where somebody in a room may take longer by their access needs, the list says until when: let the next session begin there after that. Where everyone stops before, choose an earlier **Nobody starts after** for the room, or a later **Everyone stops at** in **Settings**.
 4. Tick its **Invigilators**. They act in every room they are ticked in, and in no other. A room with candidates and no invigilator of its own stands out in the list.
 5. Print the slips under [Access codes](#access-codes). Each says when its candidate comes, and until when they may start.
 

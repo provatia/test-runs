@@ -518,7 +518,7 @@ Bila tesnya tidak bisa ditampilkan kepada peserta, layar menyebut sebabnya. Bila
 
 ### Membuat ujian lain seperti ini
 
-Di halaman ujian, **Lainnya** › **Buat ujian lain seperti ini** membuka ujian baru dengan pengaturan yang sama, misalnya untuk ujian susulan, ujian berikutnya dalam satu seri, atau pengganti ujian yang terbit dengan pengaturan keliru. Peserta, kode, dan jadwalnya tidak ikut disalin. [Skor terstandar](#pengaturan-ujian) kedua ujian itu tidak bisa dibandingkan: agar peserta susulan diperingkat bersama yang lain, beri mereka [ruang dengan jam yang lebih akhir](#menyelenggarakannya-di-beberapa-ruang) di ujian pertama, sebelum ujian itu ditutup.
+Di halaman ujian, **Lainnya** › **Buat ujian lain seperti ini** membuka ujian baru dengan pengaturan yang sama, misalnya untuk ujian susulan, ujian berikutnya dalam satu seri, atau pengganti ujian yang terbit dengan pengaturan keliru. Peserta, ruang, kode, dan jadwalnya tidak ikut disalin. [Skor terstandar](#pengaturan-ujian) kedua ujian itu tidak bisa dibandingkan: agar peserta susulan diperingkat bersama yang lain, beri mereka [ruang dengan jam yang lebih akhir](#menyelenggarakannya-di-beberapa-ruang) di ujian pertama, sebelum ujian itu ditutup.
 
 ### Menjual tes satu per satu
 
@@ -535,7 +535,7 @@ Satu ujian memuat semua ruang, tempat, dan sesi, dengan satu peringkat, satu pap
 
 1. Ketik **Nama ruang**, misalnya "Lab 1", atau "Bandung, sesi 1" bila perlu keduanya, lalu tekan **Tambah ruang**. Lanjutkan dengan yang berikutnya. Ruang yang disebut di daftar peserta Anda sudah ada di sana.
 2. Tekan **Bagi … peserta**. Setiap ruang punya angka yang sudah terisi merata, dan mendapat peserta sebanyak itu menurut urutan di daftarnya. Bila kursi sebuah ruang lebih sedikit, ketik jumlahnya: sisanya terbagi ke ruang yang lain. Di bawahnya tertulis berapa yang tetap tanpa ruang, atau berapa kelebihannya. **Bagi … peserta** di sana memberi semuanya ruang sekaligus.
-3. Buka ruang yang punya jam sendiri, lalu pilih kapan **Dibuka**, dan **Tidak ada yang mulai setelah** pukul berapa, di dalam waktu ujiannya. Ruang tanpa jam memakai jam ujiannya.
+3. Buka ruang yang punya jam sendiri, lalu pilih kapan **Dibuka**, dan **Tidak ada yang mulai setelah** pukul berapa, di dalam waktu ujiannya. Ruang tanpa jam memakai jam ujiannya. Bila kebutuhan khusus seorang peserta memberinya waktu lebih lama, daftar ruang menulis sampai kapan: mulai sesi berikutnya di sana setelah itu. Bila semua berhenti sebelum itu, majukan **Tidak ada yang mulai setelah** ruang itu, atau undurkan **Semua berhenti** di **Pengaturan**.
 4. Centang **Pengawas**-nya. Mereka menangani setiap ruang tempat mereka dicentang, dan tidak menangani ruang lain. Ruang berisi peserta yang belum punya pengawas sendiri menonjol di daftar.
 5. Cetak kartunya di [Kode akses](#kode-akses). Setiap kartu menulis kapan pesertanya datang, dan paling lambat mulai pukul berapa.
 

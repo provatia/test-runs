@@ -271,7 +271,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "Bagi peserta yang tidak bisa mendengarnya. Peserta lain tidak melihatnya.",
     testsListening: "Soal ini menguji kemampuan mendengar",
     testsListeningDescription:
-      "Jadi tidak ada pengganti suaranya, dan staf yang mengatur kebutuhan khusus diberi tahu.",
+      "Jadi tidak ada pengganti suaranya, juga bagi peserta yang tidak bisa mendengarnya. Beri tahu staf yang mengatur kebutuhan khusus.",
     playing: "Peserta boleh memutarnya",
     plays: "Berapa kali",
     asOften: "Sesering yang mereka mau",
