@@ -23,6 +23,7 @@ impl Queue for Deadlines {
     const TABLE: QueueTable = QueueTable {
         name: "attempt_deadlines",
         id: "attempt_id",
+        logged: |row| ("attempt", json!(AttemptId::from(row))),
     };
 
     /// Applies the time limits of the claimed attempt that have elapsed, in

@@ -8,7 +8,7 @@ use std::time::Duration;
 use provatia_kernel_client::{
     AttemptId, Client, DeliveryId, HttpClient, ProblemCode, QtiValue, RequestError, ResultStatus,
 };
-use provatia_lti::{GradingProgress, Points, Score, ScoreError, publish_score};
+use provatia_lti::{AccessTokenError, GradingProgress, Points, Score, ScoreError, publish_score};
 use provatia_service::log;
 use provatia_service::transactions::unless_server_gone;
 use reqwest::StatusCode;
@@ -102,7 +102,8 @@ pub(super) async fn publish_pending(
 
 /// What a publication found of its learning platform.
 enum Tried {
-    /// It answered, or the publication failed for a cause of its one score.
+    /// It answered, or the publication failed for a cause of its one score or
+    /// deployment.
     Answered,
     /// The scores of the learning platform are held together.
     Held,
@@ -130,9 +131,9 @@ type Maximum = Arc<OnceCell<Option<f64>>>;
 impl Publisher {
     /// Publishes `claimed`. A score published or refused for good is
     /// deleted; one whose publication failed otherwise is retried on
-    /// [`RETRIES`], alone or, when every score of the learning platform
-    /// fails for the same cause, with them all, and deleted once its period
-    /// ends. While the tenant is suspended, none fails.
+    /// [`RETRIES`], alone or, when every score of its deployment or of the
+    /// learning platform fails for the same cause, with them, and deleted
+    /// once its period ends. While the tenant is suspended, none fails.
     async fn try_to_publish(&self, claimed: &ClaimedScore) -> Result<Tried, sqlx::Error> {
         let pool = &self.state.pool;
         let published = self.publish(claimed).await;
@@ -141,13 +142,22 @@ impl Publisher {
                 queue::update_suspended(pool, self.registration_id, claimed).await?;
                 return Ok(Tried::Suspended);
             }
+            if error.is_of_deployment() {
+                let message =
+                    "the scores of a deployment cannot be published now; they are retried";
+                self.hold(claimed, Some(&claimed.deployment_id), message, error)
+                    .await?;
+                return Ok(Tried::Answered);
+            }
             if error.is_shared() {
-                self.hold(claimed, error).await?;
+                let message =
+                    "the scores of a learning platform cannot be published now; they are retried";
+                self.hold(claimed, None, message, error).await?;
                 return Ok(Tried::Held);
             }
         }
         if claimed.after_hold {
-            queue::delete_hold(pool, self.registration_id).await?;
+            queue::delete_holds(pool, claimed).await?;
         }
         match published {
             Ok(published) => {
@@ -183,22 +193,20 @@ impl Publisher {
         Ok(Tried::Answered)
     }
 
-    /// Holds the scores of the learning platform together, since the
-    /// publication of `claimed` failed with `error`, which they share.
+    /// Holds the scores of `deployment`, or of the learning platform for
+    /// `None`, together, as `message` states, since the publication of
+    /// `claimed` failed with `error`, which they share.
     async fn hold(
         &self,
         claimed: &ClaimedScore,
+        deployment: Option<&str>,
+        message: &str,
         error: &PublicationError,
     ) -> Result<(), sqlx::Error> {
-        let pool = &self.state.pool;
-        let expired = queue::update_hold(pool, self.registration_id, claimed, &RETRIES).await?;
+        let expired = queue::update_hold(&self.state.pool, claimed, deployment, &RETRIES).await?;
         match expired {
             Some(expired) => {
-                self.log_retried(
-                    "the scores of a learning platform cannot be published now; they are retried",
-                    claimed,
-                    error,
-                );
+                self.log_retried(message, claimed, error);
                 for attempt in &expired {
                     self.log_expired(attempt, error);
                 }
@@ -212,7 +220,9 @@ impl Publisher {
     /// Records that `claimed` is retried after `error`, as `message` states.
     fn log_retried(&self, message: &str, claimed: &ClaimedScore, error: &PublicationError) {
         metrics::record_publication(PublicationOutcome::Retried);
-        log::warning(message, self.fields(&claimed.score.attempt, error));
+        let deployment = [("deployment", json!(claimed.deployment_id))];
+        let fields = self.fields(&claimed.score.attempt, error);
+        log::warning(message, fields.into_iter().chain(deployment));
     }
 
     /// Records that the score of `attempt` is given up, its publication
@@ -245,9 +255,11 @@ impl Publisher {
     /// Publishes the score of `claimed` when the test declares a maximum
     /// above 0 for [`SCORE_OUTCOME`]: the outcome's value, or 0 for a
     /// negative one, which Assignment and Grade Services, section 3.4.4, does
-    /// not allow, and while the tool still holds its attempt, which an
-    /// erasure of its candidate may delete while the score is being
-    /// published. Returns whether it published one.
+    /// not allow. A score without points, which by that section clears the one
+    /// before, follows one sent when the test declares no such maximum. None
+    /// is published once the tool no longer holds the attempt, which an
+    /// erasure of its candidate may delete meanwhile. Returns whether it
+    /// published one.
     async fn publish(&self, claimed: &ClaimedScore) -> Result<bool, PublicationError> {
         let result = self
             .kernel
@@ -262,26 +274,31 @@ impl Publisher {
         let maximum = self
             .maximum(&result.delivery, result.scored_test_version)
             .await?;
-        let Some(maximum) = maximum else {
-            return Ok(false);
-        };
         let signing_key = self
             .state
             .signing_key()
             .await
             .map_err(PublicationError::SigningKey)?;
-        let timestamp = timestamps::update(&self.state.pool, self.registration_id, claimed).await?;
+        let timestamp = timestamps::update(
+            &self.state.pool,
+            self.registration_id,
+            claimed,
+            maximum.is_some(),
+        )
+        .await?;
         let Some(timestamp) = timestamp else {
             return Ok(false);
         };
         let score = Score {
             user_id: claimed.subject.clone(),
             timestamp,
+            submitted_at: result.completed_at,
             points: result
                 .test_outcomes
                 .get(SCORE_OUTCOME)
                 .and_then(QtiValue::number)
-                .and_then(|given| Points::new(given.max(0.0), maximum)),
+                .zip(maximum)
+                .and_then(|(given, maximum)| Points::new(given.max(0.0), maximum)),
             grading_progress: grading_progress(result.status),
         };
         publish_score(
@@ -322,13 +339,11 @@ impl Publisher {
 }
 
 /// The grading progress of a score of a result in `status`: final, or
-/// awaiting a score that a person gives. A status the client of the kernel
-/// gains later is a grade still pending until this function names it.
+/// awaiting a score that a person gives.
 fn grading_progress(status: ResultStatus) -> GradingProgress {
     match status {
         ResultStatus::Final => GradingProgress::FullyGraded,
         ResultStatus::PendingExternalScoring => GradingProgress::PendingManual,
-        _ => GradingProgress::Pending,
     }
 }
 
@@ -356,18 +371,13 @@ enum PublicationError {
 
 impl PublicationError {
     /// Whether retrying cannot succeed: the kernel has no result of the
-    /// attempt, or the score service refused the score with a client error
-    /// that is neither a timeout nor a rate limit (RFC 9110, section 15.5)
-    /// nor a refusal of the access token, which the learning platform's
-    /// administrator can end.
+    /// attempt, or the score service refused the score, and not its access
+    /// token, a refusal that the learning platform's administrator can end.
     fn is_permanent(&self) -> bool {
         match self {
             PublicationError::NoResult => true,
             PublicationError::Score(ScoreError::Refused(status)) => {
-                status.is_client_error()
-                    && !refuses_access(*status)
-                    && *status != StatusCode::REQUEST_TIMEOUT
-                    && *status != StatusCode::TOO_MANY_REQUESTS
+                is_refusal(*status) && !refuses_access(*status)
             }
             _ => false,
         }
@@ -378,12 +388,21 @@ impl PublicationError {
         matches!(self, PublicationError::Kernel(error) if error.is_suspension())
     }
 
+    /// Whether every score of the deployment fails for the same cause: the
+    /// token endpoint refused it an access token.
+    fn is_of_deployment(&self) -> bool {
+        matches!(
+            self,
+            PublicationError::Score(ScoreError::AccessToken(AccessTokenError::Refused { status, .. }))
+                if is_refusal(*status)
+        )
+    }
+
     /// Whether every score of the learning platform fails for the same
-    /// cause, so that they are held together: the learning platform or the
-    /// kernel does not answer, the token endpoint grants no access token, the
-    /// client assertion cannot be signed, or the kernel refuses the API
-    /// credential. An answer of the score service, or another one of the
-    /// kernel, concerns the one score.
+    /// cause: the learning platform or the kernel does not answer, the token
+    /// endpoint fails, the client assertion cannot be signed, or the kernel
+    /// refuses the API credential. An answer of the score service, or another
+    /// one of the kernel, concerns the one score.
     fn is_shared(&self) -> bool {
         match self {
             PublicationError::SigningKey(_)
@@ -397,6 +416,14 @@ impl PublicationError {
             _ => false,
         }
     }
+}
+
+/// Whether `status` refuses a request until something else changes: a client
+/// error that is neither a timeout nor a rate limit (RFC 9110, section 15.5).
+fn is_refusal(status: StatusCode) -> bool {
+    status.is_client_error()
+        && status != StatusCode::REQUEST_TIMEOUT
+        && status != StatusCode::TOO_MANY_REQUESTS
 }
 
 /// Whether `status` refuses the credential of a request rather than what it

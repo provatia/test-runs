@@ -63,6 +63,8 @@ export const ENGLISH = {
     /** Why a press of Start did not start the attempt, by its reason. */
     notStarted:
       "It could not start. Tell your invigilator, then press Start again.",
+    nothingPresented:
+      "No part of this examination is open for you. Tell your invigilator, then press Start again.",
     suspended: "The examination is paused. Press Start once it goes on.",
     startCodeWrong:
       "This start code is not the one announced. Check it, or ask your invigilator.",
@@ -76,6 +78,8 @@ export const ENGLISH = {
         `${name}, ${reference}. Not you? Press nothing, and tell whoever gave you the code.`,
       notStarted:
         "It could not start. Tell whoever gave you the code, then press Start again.",
+      nothingPresented:
+        "No part of this examination is open for you. Tell whoever gave you the code, then press Start again.",
     },
   },
   deviceCheck: {

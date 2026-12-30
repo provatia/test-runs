@@ -143,6 +143,7 @@ fn imported<I: fmt::Display>(
         companion_materials: imported
             .companion_materials
             .into_iter()
+            .flatten()
             .map(CompanionMaterialKind::from)
             .collect(),
     })
@@ -160,7 +161,7 @@ fn imported<I: fmt::Display>(
     request_body(content = Vec<u8>, content_type = "application/zip", description = "The package, at most 128 MiB"),
     responses(
         (status = 201, description = "The content objects the import stored", body = ImportedPackage),
-        (status = 413, description = "The package is longer than 128 MiB: `body_too_large`"),
+        (status = 413, description = "The package is longer than 128 MiB: `body_too_large`; or has not arrived within 10 minutes: `body_too_slow`"),
         (status = 415, description = "The body is not `application/zip`: `unsupported_media_type`"),
         (status = 422, description = "The kernel refused the package: `invalid_content`"),
         KernelProblems,
@@ -305,13 +306,17 @@ impl ExportRequest {
     }
 
     /// The content the kernel exports for the request.
-    fn content(&self) -> ExportContent<'_> {
+    fn content(&self) -> ExportContent {
         match self {
-            Self::TestVersion(test, version) => ExportContent::TestVersion {
-                test,
-                test_version: *version,
+            Self::TestVersion(test, version) => ExportContent {
+                test: Some(test.to_string()),
+                test_version: Some(*version),
+                items: None,
             },
-            Self::ItemVersions(items) => ExportContent::ItemVersions { items },
+            Self::ItemVersions(items) => ExportContent {
+                items: Some(items.clone()),
+                ..ExportContent::default()
+            },
         }
     }
 

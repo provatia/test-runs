@@ -527,7 +527,10 @@ test("an answer that cannot be read takes the place of none, and the candidate a
     await componentOf(item).updateComplete;
     expect(given).toEqual([]);
     expect(failures).toEqual(["UnreadableResponseError"]);
-    expect(messageOf(item)).toBe(ENGLISH.strings.portableCustom.unreadable);
+    expect(
+      componentOf(item).querySelector('[slot="messages"]')?.textContent,
+    ).toBe(ENGLISH.strings.portableCustom.unreadable);
+    expect(item.hasUnsaved).toBe(true);
     item.remove();
   }
 });

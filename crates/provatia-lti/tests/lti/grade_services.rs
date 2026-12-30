@@ -1,5 +1,6 @@
 //! Publishing scores to the test learning platform's score service.
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use provatia_lti::{
@@ -49,19 +50,27 @@ fn score() -> Score {
     Score {
         user_id: "learner-1".to_owned(),
         timestamp: datetime!(2026-12-05 10:00:00.250 UTC),
+        submitted_at: datetime!(2026-12-05 09:40:00 UTC),
         points: Points::new(8.0, 10.0),
         grading_progress: GradingProgress::FullyGraded,
     }
 }
 
-/// Publishes [`score`] to `line_item` of `platform`, with an access token that
-/// `tokens` keeps or that is granted for an assertion signed with `key`.
+/// Publishes [`score`], of another learner each time, to `line_item` of
+/// `platform`, with an access token that `tokens` keeps or that is granted for
+/// an assertion signed with `key`.
 async fn publish(
     tokens: &AccessTokenCache,
     platform: &Platform,
     key: &SigningKey,
     line_item: &Url,
 ) -> Result<(), ScoreError> {
+    static LEARNERS: AtomicU32 = AtomicU32::new(1);
+    let learner = LEARNERS.fetch_add(1, Ordering::Relaxed);
+    let score = Score {
+        user_id: format!("learner-{learner}"),
+        ..score()
+    };
     publish_score(
         &http_client(),
         tokens,
@@ -69,7 +78,7 @@ async fn publish(
         "deployment-1",
         key,
         line_item,
-        &score(),
+        &score,
     )
     .await
 }
@@ -94,11 +103,13 @@ async fn a_score_published_to_a_line_item_is_recorded_with_its_points_and_progre
     publish(&AccessTokenCache::new(), &platform, key, &line_item)
         .await
         .expect("a published score");
+    let recorded = test_learning_platform.scores("link-1");
     assert_eq!(
-        test_learning_platform.scores("link-1"),
+        recorded,
         [json!({
-            "userId": "learner-1",
+            "userId": recorded[0]["userId"],
             "timestamp": "2026-12-05T10:00:00.250Z",
+            "submission": { "submittedAt": "2026-12-05T09:40:00.000Z" },
             "scoreGiven": 8.0,
             "scoreMaximum": 10.0,
             "activityProgress": "Completed",
@@ -375,6 +386,46 @@ async fn an_access_token_is_used_until_a_minute_before_its_stated_expiry() {
         };
         assert_eq!(answering.requests(), expected, "granted for {expires_in}");
     }
+}
+
+/// The stand-in answers the token endpoint and the score service alike, and
+/// states no lifetime for the token of the first deployment.
+#[tokio::test]
+async fn an_answer_that_serves_no_further_score_is_not_kept() {
+    let [key, _] = &*KEYS;
+    let server = key_set_server(&[key]).await;
+    let (_test_learning_platform, mut platform) = platform(&server).await;
+    let tokens = AccessTokenCache::new();
+    for (deployment, expires_in) in [
+        ("deployment-1", Value::Null),
+        ("deployment-2", json!(3600)),
+        ("deployment-3", json!(3600)),
+    ] {
+        let granted = json!({
+            "access_token": "a".repeat(32),
+            "token_type": "bearer",
+            "expires_in": expires_in,
+        });
+        let answering =
+            StandIn::start(StatusCode::OK, "application/json", granted.to_string()).await;
+        platform.token_url = answering.url().join("token").expect("a URL");
+        let line_item = answering.url().join("lineitems/7").expect("a URL");
+        let http = http_client();
+        publish_score(
+            &http,
+            &tokens,
+            &platform,
+            deployment,
+            key,
+            &line_item,
+            &score(),
+        )
+        .await
+        .expect("a published score");
+    }
+    let kept = format!("{tokens:?}");
+    let is_kept = ["deployment-1", "deployment-2", "deployment-3"].map(|name| kept.contains(name));
+    assert_eq!(is_kept, [false, true, true], "{kept}");
 }
 
 /// lti/score-publication#Token endpoint that fails while several scores need a token

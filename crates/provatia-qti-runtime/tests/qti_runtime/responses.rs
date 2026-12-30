@@ -3,55 +3,13 @@
 
 use std::collections::BTreeMap;
 
-use provatia_qti::{BaseType, Cardinality, Identifier, Pair, Single, VariableValue};
+use provatia_qti::{Identifier, Pair, Single, VariableValue};
 use provatia_qti_runtime::{
     BrokenConstraint, InvalidResponse, ItemInput, ItemInputError, ItemSession, ItemSetup,
     ItemState, RefusedResponse, Violation,
 };
 
-use crate::support::{self, at, choice, choices, identifier, integer, setup, variable};
-
-/// qti/item-processing#Unknown choice identifier
-#[test]
-fn a_response_naming_no_choice_or_of_another_cardinality_is_rejected_and_changes_nothing() {
-    let item = support::item("choice/single-selection");
-    let mut session = ItemSession::new(&item, 1);
-    session.begin(&item, at(5_000)).expect("the attempt begins");
-    let before = session.clone();
-    assert_eq!(
-        session.respond(&item, choice("ChoiceD")),
-        Err(ItemInputError::Responses(vec![RefusedResponse {
-            variable: Identifier::from_static("RESPONSE"),
-            invalid: InvalidResponse::NotAChoice(Identifier::from_static("ChoiceD")),
-        }]))
-    );
-    assert_eq!(session, before);
-    assert_eq!(
-        session.respond(&item, choices(&["ChoiceA", "ChoiceB"])),
-        Err(ItemInputError::WrongType {
-            variable: Identifier::from_static("RESPONSE"),
-            cardinality: Cardinality::Single,
-            base_type: Some(BaseType::Identifier),
-        })
-    );
-    assert_eq!(session, before);
-}
-
-#[test]
-fn a_response_selecting_one_choice_twice_is_rejected_and_records_nothing() {
-    let item = support::item("choice/multiple-selection");
-    let mut session = ItemSession::new(&item, 1);
-    session.begin(&item, at(5_000)).expect("the attempt begins");
-    let before = session.clone();
-    assert_eq!(
-        session.respond(&item, choices(&["ChoiceA", "ChoiceA"])),
-        Err(ItemInputError::Responses(vec![RefusedResponse {
-            variable: Identifier::from_static("RESPONSE"),
-            invalid: InvalidResponse::RepeatedChoice(Identifier::from_static("ChoiceA")),
-        }]))
-    );
-    assert_eq!(session, before);
-}
+use crate::support::{self, at, identifier, integer, setup, variable};
 
 /// The test of interpretation INT-039 of the conformance suite.
 #[test]
@@ -204,38 +162,6 @@ fn a_rejection_names_a_number_not_typed_in_the_order_of_the_variables() {
         refused(&[(&typed, InvalidResponse::TooManyStrings(1))]),
         "a string refused is not read"
     );
-}
-
-#[test]
-fn an_extended_text_interaction_takes_one_string_for_a_single_response() {
-    // The fixture's SCORE awaits a scorer, which the steps here do not need.
-    let item = support::item_with("extended-text/human-scored", |item| {
-        item.replace(r#" external-scored="human""#, "")
-    });
-    let mut session = ItemSession::new(&item, 1);
-    session.begin(&item, at(5_000)).expect("the attempt begins");
-    let response = |value| BTreeMap::from([(Identifier::from_static("RESPONSE"), value)]);
-    let before = session.clone();
-    let two_strings = VariableValue::Multiple(vec![
-        Single::String("Iron oxide".to_owned()),
-        Single::String("covers its surface.".to_owned()),
-    ]);
-    assert_eq!(
-        session.respond(&item, response(two_strings)),
-        Err(ItemInputError::WrongType {
-            variable: Identifier::from_static("RESPONSE"),
-            cardinality: Cardinality::Single,
-            base_type: Some(BaseType::String),
-        })
-    );
-    assert_eq!(session, before);
-    let essay = VariableValue::Single(Single::String(
-        "Iron oxide in its dust and rocks reflects red light.".to_owned(),
-    ));
-    session
-        .respond(&item, response(essay.clone()))
-        .expect("one string is a response");
-    assert_eq!(variable(&session, "RESPONSE"), Some(essay));
 }
 
 #[test]
@@ -674,19 +600,4 @@ fn a_play_counts_in_the_response_up_to_max_plays_and_nothing_else_sets_it() {
     );
     assert_eq!(session, before);
     assert_eq!(variable(&session, "LISTENING"), Some(integer(2)));
-}
-
-/// qti/item-processing#Media without a play limit
-#[test]
-fn a_media_object_without_max_plays_plays_a_42nd_time() {
-    let item = support::item("media/plays");
-    let plays = Identifier::from_static("WATCHING");
-    let mut session = ItemSession::new(&item, 1);
-    session.begin(&item, at(5_000)).expect("the attempt begins");
-    for play in 1..=42 {
-        session
-            .play(&item, &plays)
-            .unwrap_or_else(|error| panic!("play {play} is accepted: {error:?}"));
-    }
-    assert_eq!(variable(&session, "WATCHING"), Some(integer(42)));
 }

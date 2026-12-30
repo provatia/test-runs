@@ -38,9 +38,10 @@ pub(super) async fn write(
 /// sessions are re-evaluated against the replacements of rescorings recorded
 /// since it started, the attempt record and the sessions of the items that hold
 /// one are written, as that of an item the candidate was never at follows from
-/// its seed; the completion is appended to the trail, `attempt.completed` is
-/// recorded, and the result is created, recording the items at the plan indexes
-/// `presented` marks, those presented before the test ended.
+/// its seed, once what could not be read of them is kept beside; the completion
+/// is appended to the trail, `attempt.completed` is recorded, and the result is
+/// created, recording the items at the plan indexes `presented` marks, those
+/// presented before the test ended.
 pub(super) async fn complete(
     transaction: &mut Transaction,
     attempt: &mut AttemptSession,
@@ -50,6 +51,7 @@ pub(super) async fn complete(
     reevaluation::reevaluate(transaction, attempt).await?;
     attempt.record.state = AttemptState::Completed;
     attempt.record.breaks.end(attempt.record.now);
+    attempt.keep_unreadable(transaction).await?;
     attempt.update_record(transaction).await?;
     let ended: Vec<ItemWrite> = attempt
         .session

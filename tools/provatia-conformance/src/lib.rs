@@ -3,9 +3,11 @@
 //! profile's XSD declare, and it runs the fixtures against an implementation.
 //! Run from the repository root; `conformance/README.md` describes each
 //! command. Beside the command line, the library runs scripts in the form of
-//! a runtime fixture, as `provatia-programmes` does.
+//! a runtime fixture, as `provatia-programmes` does, and finds the features
+//! that a document uses, as the tests of `provatia-platform` do.
 
 mod certification;
+mod constructs;
 mod coverage;
 mod files;
 mod fixtures;
@@ -23,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use provatia_qti::xml;
+use provatia_qti::{DocumentError, xml};
 
 use crate::fixtures::provenance::PublicDocuments;
 use crate::fixtures::{Fixture, features, schema};
@@ -88,6 +90,17 @@ enum Command {
         /// The file of the verdicts.
         verdicts: PathBuf,
     },
+}
+
+/// The identifiers of the features of the Conformance Certification Guide
+/// that the QTI or PNP document `text` uses.
+///
+/// # Errors
+///
+/// Fails when the document does not read.
+pub fn used_features(text: &str) -> Result<Vec<String>, DocumentError> {
+    let used = features::features(text)?;
+    Ok(used.iter().map(ToString::to_string).collect())
 }
 
 /// Runs the command its command line names, as `src/main.rs` does.

@@ -18,9 +18,10 @@ use crate::id::RegistrationId;
 /// `registration_id` when that time is earlier. It is recorded before the
 /// score is sent, so that a score the learning platform accepted is never
 /// sent again with the same timestamp. Returns `None`, recording nothing,
-/// when the tool no longer holds the score's attempt, whose line item the
-/// statement locks, so that an erasure either precedes it or deletes what it
-/// recorded.
+/// when the score has no points, unless `has_points`, and none was sent
+/// before that it would clear, or when the tool no longer holds the score's
+/// attempt, whose line item the statement locks, so that an erasure either
+/// precedes it or deletes what it recorded.
 ///
 /// # Errors
 ///
@@ -29,6 +30,7 @@ pub(super) async fn update(
     pool: &PgPool,
     registration_id: RegistrationId,
     claimed: &ClaimedScore,
+    has_points: bool,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     let mut transaction = registration_transaction(pool, registration_id).await?;
     let sent_at = sqlx::query_scalar(
@@ -41,7 +43,7 @@ pub(super) async fn update(
          SET sent_at = greatest(date_trunc('milliseconds', $5), latest.next,
                                 attempt_line_items.sent_at + interval '1 second')
          FROM latest
-         WHERE attempt_id = $4 AND line_item = $2
+         WHERE attempt_id = $4 AND line_item = $2 AND ($6 OR latest.next IS NOT NULL)
          RETURNING sent_at",
     )
     .bind(registration_id.0)
@@ -49,6 +51,7 @@ pub(super) async fn update(
     .bind(&claimed.subject)
     .bind(claimed.score.attempt.as_str())
     .bind(claimed.score.occurred_at)
+    .bind(has_points)
     .fetch_optional(&mut *transaction)
     .await?;
     transaction.commit().await?;

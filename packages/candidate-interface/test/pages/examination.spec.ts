@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { activated, pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import type { StartCode } from "@provatia/platform-client";
 import { asStaff } from "@provatia/platform-testing/staff-session";
 
@@ -11,6 +12,7 @@ import {
   entryOf,
   pressStart,
   publishedExamination,
+  startAttempt,
   test,
 } from "./support.ts";
 
@@ -53,6 +55,20 @@ test("a waiting candidate who is admitted is shown the start page, and no attemp
   await expect(page.getByText("1 of 4", { exact: true })).toBeVisible();
   expect(asked).toContainEqual(expect.stringMatching(/choice-interaction-/));
   expect(asked.toSorted()).toEqual([...new Set(asked)].toSorted());
+});
+
+/** player/accessibility#High-contrast theme */
+test("a candidate whose record asks for high contrast reads the questions in its colours", async ({
+  page,
+}) => {
+  const examination = await publishedExamination("nothing", {
+    pnp_document: pnpDocument(activated("high-contrast")),
+  });
+  await startAttempt(page, examination);
+  await expect(page.locator("provatia-player")).toHaveCSS(
+    "color",
+    "rgb(0, 0, 0)",
+  );
 });
 
 /**

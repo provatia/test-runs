@@ -7,14 +7,13 @@ The kernel's HTTP API, for clients: launch tools, authoring tools, proctoring to
 | [Conventions](conventions.md) | Paths, secrets and scopes, identifiers, representation, pagination, idempotency, errors, and the OpenAPI description |
 | [Content](content.md) | Roots, documents and their versions, assets, packages, exports, descriptions, deletion |
 | [Assets](assets.md) | Asset URLs that candidates' browsers load |
-| [Deliveries](deliveries.md) | Making a test version available to candidates, rescoring it, and what was corrected since |
-| [Attempts](attempts.md) | Starting, observing, suspending, resuming, and terminating attempts, granting time, limiting a candidate's attempts, candidate session tokens, the review policy of one attempt, the activity trail, erasing a candidate |
 | [Accommodations](accommodations.md) | Starting an attempt with a candidate's PNP document: additional testing time, the supports and catalog cards the candidate is given, and the document returned |
 | [Candidate endpoints](candidate.md) | What a candidate's player does during an attempt |
-| [Results](results.md) | The results of completed attempts: listing them, an item in a role's view, external scores, and revisions |
+| [Adaptive tests](adaptive-tests.md) | Delivering a test whose sections a CAT engine selects, an attempt of it, and the engine's credentials given anew |
+| [Scoring essays](scoring.md) | A tool that finds the results awaiting a score, shows each essay with its rubric, and supplies and corrects its score |
 | [Events](events.md) | The ordered log of what changed |
 
-The OpenAPI description, [`openapi.json`](openapi.json), lists every endpoint, parameter, and response.
+The reference for every operation, its members, and its refusals is the OpenAPI description, [`openapi.json`](openapi.json), which Swagger UI shows at `http://127.0.0.1:8000` while `docker run --rm --publish 127.0.0.1:8000:8080 --env SWAGGER_JSON=/api/openapi.json --volume "$PWD/docs/kernel-api:/api:ro" swaggerapi/swagger-ui` runs at the root of the repository.
 
 ## An attempt from import to result
 

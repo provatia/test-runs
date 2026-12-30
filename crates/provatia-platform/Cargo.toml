@@ -55,6 +55,7 @@ hayro-syntax.workspace = true
 opentelemetry-proto.workspace = true
 peak_alloc.workspace = true
 proptest.workspace = true
+provatia-conformance.workspace = true
 provatia-kernel-testing.workspace = true
 provatia-qti-runtime.workspace = true
 provatia-service-testing.workspace = true

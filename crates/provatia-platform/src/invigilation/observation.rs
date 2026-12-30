@@ -251,9 +251,6 @@ impl ObservationFilter {
     }
 }
 
-/// Why the query of a [`RoomFilter`] is refused, in the API description.
-pub(super) const ROOM_INVALID: &str = "`room` holds the character U+0000: `invalid_request`";
-
 /// The room whose entries an observation counts, or a report is of.
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -320,7 +317,6 @@ async fn list_waiting(
     params(("examination" = ExaminationId, Path, description = "The examination"), ObservationFilter, PageQuery),
     responses(
         (status = 200, description = "A page of entries", body = Page<ObservedEntry>),
-        (status = 422, description = "The standing is unknown, `room` or `starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),
@@ -508,7 +504,6 @@ pub(crate) struct ObservationCounts {
     params(("examination" = ExaminationId, Path, description = "The examination"), RoomFilter),
     responses(
         (status = 200, description = "The counts", body = ObservationCounts),
-        (status = 422, description = ROOM_INVALID),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),

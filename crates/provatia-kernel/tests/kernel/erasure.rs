@@ -276,7 +276,7 @@ async fn a_start_repeated_after_its_candidate_was_erased_is_not_found_until_the_
         .as_str()
         .map(attempt_uuid)
         .expect("the attempt has an identifier");
-    // The removal deletes the attempt's plan rows, so it waits for this
+    // The removal deletes the attempt's plan, so it waits for this
     // transaction, and the repeat below comes before the data is removed.
     let mut held = tenant
         .database()
@@ -287,7 +287,7 @@ async fn a_start_repeated_after_its_candidate_was_erased_is_not_found_until_the_
         .bind(attempt)
         .execute(&mut *held)
         .await
-        .expect("the plan rows are locked");
+        .expect("the plan is locked");
     let erasure = erase(client, CANDIDATE, Some("erase-7f3a")).await;
     assert_eq!(
         erase(client, CANDIDATE, Some("erase-7f3a")).await,

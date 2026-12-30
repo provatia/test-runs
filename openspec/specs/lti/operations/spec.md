@@ -38,8 +38,8 @@ Beside its database, an instance of the tool SHALL be ready ("Health reporting" 
 The tool SHALL export its launches and score publications by outcome, and the age of the oldest score waiting to be published, 0 when none waits, which it SHALL read only while it exports.
 
 #### Scenario: Telemetry exported
-- **WHEN** the tool exports to a collector, a learner's launch is validated, and a waiting score's publication fails
-- **THEN** the collector receives the launch counted as accepted, the publication counted as retried, the duration of the request to `/launch`, and the age of the score waiting
+- **WHEN** the tool exports to a collector, a learner's launch is validated, another is posted by a browser that does not hold the state of its login, and a waiting score's publication fails
+- **THEN** the collector receives the first launch counted as `accepted` and the second as `state_mismatch`, the publication counted as retried, the duration of the request to `/launch`, and the age of the score waiting
 
 #### Scenario: Tool without a collector
 - **WHEN** the tool runs with no OpenTelemetry endpoint configured

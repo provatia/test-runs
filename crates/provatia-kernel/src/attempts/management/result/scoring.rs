@@ -1,8 +1,9 @@
 //! External scoring: a client with `results:score` supplies the values of
 //! outcomes that items of a result, or its test, declare externally scored,
 //! by a person (`human`) or another program (`externalMachine`), with the
-//! opaque identifier of who scored them; the test's outcomes are processed
-//! again, and the result gains one revision, or none when a score is refused.
+//! opaque identifier of who scored them; the responses of each item scored
+//! and the test's outcomes are processed again, and the result gains one
+//! revision, or none when a score is refused.
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -19,7 +20,7 @@ use utoipa::ToSchema;
 
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid};
 use crate::attempts::AttemptState;
 use crate::attempts::result::{
     AttemptResult, RevisedBy, StoredScore, load, load_entity_tag, not_found, revise,
@@ -51,7 +52,8 @@ struct SupplyScores {
     /// Why, in the words of who gave them, of 1 to 2,000 characters.
     #[schema(required = false, nullable = false, min_length = 1, max_length = 2_000)]
     explanation: Option<String>,
-    /// The scores, no two of one outcome.
+    /// The scores, no two of one outcome. Those of a further request make a
+    /// further revision.
     #[schema(min_items = 1, max_items = 100)]
     scores: Vec<SuppliedScore>,
 }
@@ -110,11 +112,12 @@ impl SupplyScores {
     description = "Takes the scores a person or another program gave outcomes that items of the result, or its \
                    test where a score names no item, declare externally scored, `human` or `externalMachine`, \
                    with who gave them and, where the request says it, why, all or none; NULL settles an outcome of \
-                   the test with no value. The test's outcomes are processed again, and the result gains one \
-                   revision, `external_score`, or `external_score_corrected` when one of the outcomes had a score \
-                   supplied before; the revision that supplies the last missing score makes the result final. With \
-                   `If-Match`, they are taken only on the revision its client read, so that they replace no score \
-                   it has not seen.",
+                   the test with no value. The responses of each item scored are processed again, unless it is \
+                   adaptive, and then the test's outcomes: a rule that adds up what a scorer gives counts it, and \
+                   none changes it. The result gains one revision, `external_score`, or `external_score_corrected` \
+                   when one of the outcomes had a score supplied before; the revision that supplies the last missing \
+                   score makes the result final. With `If-Match`, they are taken only on the revision its client \
+                   read, so that they replace no score it has not seen.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request act on nothing; see the API conventions"),
@@ -125,12 +128,9 @@ impl SupplyScores {
         (status = 200, description = "The result, as of the revision recording the scores, or as it is for a repeated request", body = AttemptResult, headers(
             ("ETag" = String, description = "The entity tag of the result's revision, on which scores are supplied"),
         )),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, an identifier of another type, or an attempt not completed: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 412, description = "The result has gained a revision since it was read, as `If-Match` names it, and no score is taken: `precondition_failed`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A member of the body or the idempotency key is invalid, and no score is taken: a key names no item of the result, an outcome is not externally scored or is named twice, or a value is not of its type, is NULL for an item's outcome, or lies outside its range: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such attempt, an identifier of another type, or an attempt not completed: `not_found`"),
+        (status = 412, description = "The result has gained a revision since it was read, as `If-Match` names it, and no score is taken: `precondition_failed`"),
+        (status = 422, description = "A member of the body is invalid, and no score is taken: a key names no item of the result, an outcome is not externally scored or is named twice, or a value is not of its type, is NULL for an item's outcome, or lies outside its range: `invalid_request`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["results:score"])),

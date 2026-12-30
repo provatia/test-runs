@@ -36,6 +36,7 @@ Fixtures, written from public 1EdTech documents only, against which any QTI 3.0.
 | `fixtures/rendering/` | [Rendering fixtures](#rendering-fixtures) |
 | `fixtures/package/` | [Package fixtures](#package-fixtures) |
 | `schemas/` | The JSON Schemas of the fixture formats |
+| `feature-constructs.tsv` | The [constructs](#feature-constructs) by which a document uses a feature |
 | `coverage-exclusions.tsv` | The [coverage exclusions](#coverage-exclusions) |
 | `corpus-exclusions.tsv` | The [corpus exclusions](#corpus-exclusions) |
 | `interpretations.md` | Each ambiguity of a public document, and the reading taken |
@@ -156,6 +157,7 @@ Provatia also answers otherwise, in these cases, than an engine or a player that
 | Takes a letter and its accent, typed as two characters, for the one character that looks the same | Finds two strings that differ | `runtime/text-entry/composed-letters` | INT-122 |
 | Leaves out the white space around the text typed into a text entry | Keeps it, so that a right answer with a space after it is wrong | `rendering/text-entry/white-space-around` | INT-121 |
 | Shows no feedback that rests on a score still awaited | Shows the feedback that the initial value of the outcome gives | `runtime/feedback/awaited-score`, `runtime/test-feedback/awaited-score` | INT-044, INT-151 |
+| Awaits a score for an outcome that a CAT engine reports outside its declared range | Takes what the engine reports as the score | `runtime/adaptive-section/estimate-outside-range` | INT-155 |
 | Processes the responses of an item never attempted when its session closes | Leaves the outcomes at their defaults | `runtime/completion/never-attempted` | INT-108 |
 | Takes a drawing as a PNG file whatever its canvas is | Takes the format of the canvas alone | `runtime/drawing/png-from-any-canvas`, `rendering/drawing/svg-canvas` | INT-035 |
 
@@ -230,7 +232,7 @@ What may be expected of a test session (`test`):
 
 | Member | Contents |
 |---|---|
-| `state` | `initial`, `interacting`, `suspended`, `awaitingStage`, `awaitingOpening` while a test part of `partSchedule` has not opened, or `closed` |
+| `state` | `interacting`, `suspended`, `awaitingStage`, `awaitingOpening` while a test part of `partSchedule` has not opened, or `closed` |
 | `position` | `testPart` and `item` (an item key), or `null` once the session has ended |
 | `moves` | `next`, `previous`, `endTestPart`, `endTest` (each a boolean), and `items`, the item keys a candidate may navigate to |
 | `variables` | Test-level values by variable identifier |
@@ -480,6 +482,18 @@ CI writes both reports of Provatia's own, and fails unless every fixture passed.
 `S-0`, which the Basic level requires, counts at the Advanced one, since a section document reaches a session through a reference, `S-9`. `P-7`, which the Advanced level requires, counts at none, since the fields of its metadata are elective, `M-1` to `M-10`.
 
 No fixture asks for what the information model leaves open: the direction of a slider whose `reverse` is true, "a hint to rendering systems" (5.134.6); the refusal of a file that an upload interaction does not name among "The expected set of mime-types" (5.165.1); and that a section draws its items at random, of which `select`, "The number of child elements to be selected" (5.129.1), says nothing. Nor for what the best practices guide leaves open: that a test whose draw a vendor's algorithm makes is refused, where "A delivery engine [...] should ignore the qti-selection entirely" (4.5.1, INT-132); and the words of the "clue to the student" that time counts (4.3).
+
+## Feature constructs
+
+`feature-constructs.tsv` gives, in the order of the certification guide's Appendix A, each `feature` that a document can use, and its `constructs`, with a comma between them. A document uses a feature by holding any one of them (INT-024). They are written much as CSS writes a selector:
+
+| Written | Stands for |
+|---|---|
+| `a`, `a > b`, `a b`, `a > b ~ c` | An element `a`, a `b` that an `a` holds, a `b` at any depth in an `a`, and a `c` that an `a` holds after a `b`. The document's root stands in `:root`, a card stands for the support that it serves too, and after `~` a reference to a section stands for the section |
+| `[b]`, `a[b]`, `a[b=value]`, `a[b]:empty` | An attribute `b` that is not empty: of any element, of an `a`, of that value, and of an `a` that holds no element. `[aria-*]` is each attribute of ARIA that the file does not name |
+| `.b`, `.qti-*` | A class `b`, and one that begins with `qti-` |
+| `a=text` | An `a` that holds that text alone |
+| `interaction`, `html`, `mathml`, `ssml`, `xinclude` | An interaction, and an element of that vocabulary. A `.qti-*` or an attribute after `interaction` stands on it or in it, and one without it in none |
 
 ## Coverage exclusions
 
