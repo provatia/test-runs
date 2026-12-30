@@ -36,7 +36,7 @@ use tokio::net::TcpStream;
 use tokio::sync::{Notify, Semaphore};
 use uuid::Uuid;
 
-use crate::following::Followed;
+use crate::following::{Followed, applied};
 use crate::instance::results::{final_results, kernel_with_results};
 use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked};
 use crate::support::{published_entries, published_on, rank_by_scores, staff_member_id};
@@ -260,9 +260,10 @@ async fn an_admission_while_the_kernel_accepts_no_connection_is_made_and_its_sta
 }
 
 /// The results of a completed attempt as staff read them, of the
-/// examination and of the attempt, and their export, from a kernel that says
-/// it cut short `sections`.
-async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
+/// examination and of the attempt, their export, the report of the closed
+/// examination, and the results its candidate reads once they are released,
+/// from a kernel that says it cut short `sections`.
+async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer, [Value; 2]) {
     let result = answer(
         "AttemptResult",
         json!({
@@ -299,8 +300,13 @@ async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
             "/v1/content/{content}/versions/{version}",
             get(async || String::new()),
         );
-    let followed = Followed::new(app, &[("attempt.completed", ATTEMPT)]).await;
-    followed.complete(1).await;
+    let events = &[
+        ("attempt.completed", ATTEMPT),
+        ("delivery.closed", DELIVERY),
+    ];
+    let followed = Followed::new(app, events).await;
+    followed.complete(2).await;
+    applied(&followed.instance, "2").await;
     let instance = followed.instance;
     let (organization, examination): (OrganizationId, ExaminationId) =
         sqlx::query_as("SELECT organization_id, examination_id FROM examinations")
@@ -321,21 +327,40 @@ async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
         listed["data"][0]["attempts"][0].take(),
         read(format!("/v1/attempts/{ATTEMPT}/result")).await.json(),
     ];
-    (results, read(format!("{path}/export")).await)
+    let export = read(format!("{path}/export")).await;
+    let report = read(format!("/v1/examinations/{examination}/report")).await;
+    sqlx::query("UPDATE entries SET released_at = now(), released_by = 'assessment_platform'")
+        .execute(&instance.database.pool)
+        .await
+        .expect("the results released");
+    let released = instance
+        .request(Method::GET, "/v1/entry/results")
+        .bearer_auth(&followed.token)
+        .send_checked()
+        .await;
+    (results, export, [report.json(), released.json()])
 }
 
 /// platform/results#Engine down during one candidate's section
 /// platform/results#Export of a section cut short
+/// platform/invigilation#Engine down in a room
+/// platform/candidate-interface#Engine that failed during a section
 #[tokio::test]
-async fn results_name_the_sections_a_cat_engine_s_failure_cut_short() {
+async fn staff_read_which_sections_a_cat_engine_s_failure_cut_short_and_the_candidate_that_one_was()
+{
     for (sections, exported) in [(&["S1", "S2"][..], "S1 S2"), (&[], "")] {
-        let (results, export) = read_with_cut_short(sections).await;
+        let (results, export, [report, released]) = read_with_cut_short(sections).await;
         let rows = export.columns(["sections_cut_short"]);
         assert_eq!(rows, [[exported]]);
         for result in results {
             assert_eq!(result["status"], "final", "{result}");
             assert_eq!(result["sections_cut_short"], json!(sections), "{result}");
         }
+        let named = report["attendance"][0]["attempts"][0].get("sections_cut_short");
+        let expected = (!sections.is_empty()).then(|| json!(sections));
+        assert_eq!(named, expected.as_ref(), "{report}");
+        let told = &released["results"][0]["cut_short"];
+        assert_eq!(*told, !sections.is_empty(), "{released}");
     }
 }
 
@@ -566,7 +591,7 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
     let result = async || {
         let essay = json!({
             "key": "ESSAY", "item": ITEM,
-            "awaiting_scores": ["SCORE"], "unsettled_outcomes": ["SCORE"],
+            "awaiting_scores": ["SCORE"], "unsettled_outcomes": ["SCORE"], "outdated_outcomes": [],
             "responses": { "RESPONSE": { "base": { "string": "x".repeat(4 * 1024 * 1024) } } },
         });
         Json(answer(

@@ -45,7 +45,7 @@ async fn create(instance: &Instance, session: &str, marking: &Value) -> Answer {
 /// of its own of `entry`, gives them `states`, in order, the others
 /// awaiting a first mark, and returns them. Responses come from attempts in
 /// a kernel, which this suite runs without.
-async fn essays(
+pub(crate) async fn essays(
     instance: &Instance,
     entry: EntryId,
     count: usize,
@@ -102,7 +102,7 @@ async fn essays(
 /// Gives each of `responses` a mark of the staff member `marker`, named by
 /// their identifier. A mark is recorded once a kernel, which this suite runs
 /// without, gives the item.
-async fn give_marks(instance: &Instance, marker: &str, responses: &[ResponseToMarkId]) {
+pub(crate) async fn give_marks(instance: &Instance, marker: &str, responses: &[ResponseToMarkId]) {
     let values: OutcomeValues = [(
         "SCORE".to_owned(),
         QtiValue(json!({ "base": { "float": 4.0 } })),
@@ -122,6 +122,7 @@ async fn give_marks(instance: &Instance, marker: &str, responses: &[ResponseToMa
                 comment: None,
                 comment_shown: false,
                 marked_at,
+                replaced_at: None,
                 refusal: None,
             },
         )
@@ -133,14 +134,14 @@ async fn give_marks(instance: &Instance, marker: &str, responses: &[ResponseToMa
 
 /// The counts of the responses of an item as a marker reads them: those they
 /// can give a first mark, a second, and an adjudication, those that await
-/// another, and those settled.
-fn counts([first, second, adjudication, others, settled]: [u32; 5]) -> Value {
+/// another's mark, and those marked.
+pub(crate) fn counts([first, second, adjudication, others, marked]: [u32; 5]) -> Value {
     json!({
         "awaiting_first_mark": first,
         "awaiting_second_mark": second,
         "awaiting_adjudication": adjudication,
         "awaiting_others": others,
-        "settled": settled,
+        "marked": marked,
     })
 }
 
@@ -263,8 +264,8 @@ async fn a_marker_is_counted_the_responses_that_they_have_not_marked() {
         .execute(&instance.database.pool)
         .await
         .expect("the state changed");
-    assert_eq!(progress(&ani).await, counts([0, 0, 0, 4, 0]));
-    assert_eq!(progress(&budi).await, counts([0, 3, 0, 1, 0]));
+    assert_eq!(progress(&ani).await, counts([0, 0, 0, 3, 1]));
+    assert_eq!(progress(&budi).await, counts([0, 3, 0, 0, 1]));
     assert_eq!(progress(&citra).await, counts([0, 3, 1, 0, 0]));
 }
 
@@ -312,6 +313,50 @@ async fn the_progress_of_an_item_counts_its_responses_by_where_they_stand() {
     assert_eq!(half_done, progress(counts([18, 0, 0, 0, 12])));
     assert_eq!(of_two_markers, progress(counts([0, 8, 10, 0, 12])));
     assert_eq!(once_settled, json!({ "data": [] }));
+}
+
+/// platform/marking#Candidate moved with an essay written
+#[tokio::test]
+async fn an_essay_awaits_a_mark_only_while_its_result_is_not_given_up() {
+    let (instance, organization, examination, entered) = published_entries(KERNEL, 1).await;
+    let administrator = instance
+        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
+        .await;
+    essays(&instance, entered[0].0, 1, &[]).await;
+    let examination = format!("/v1/examinations/{examination}");
+    let next = format!("{examination}/items/ESSAY/next-response");
+    let progress = format!("{examination}/marking-progress");
+    let mut told = Vec::new();
+    for statement in [
+        // The attempt, which a kernel would have made.
+        "INSERT INTO entry_attempts
+             (organization_id, attempt_id, entry_id, started_at, completed_at)
+         SELECT organization_id, attempt_id, entry_id, now(), now() FROM responses",
+        "UPDATE entries SET state = 'withdrawn'",
+        "UPDATE entries SET state = 'completed'",
+        "UPDATE entry_attempts SET chosen = 'cancelled'",
+    ] {
+        sqlx::query(statement)
+            .execute(&instance.database.pool)
+            .await
+            .expect("the change");
+        let taken = instance.post(&next, &administrator, None).await.status();
+        let mut counted = Vec::new();
+        for (path, list) in [
+            ("/v1/examinations-to-mark", "data"),
+            (progress.as_str(), "items"),
+        ] {
+            let read = instance.read(path, &administrator).await;
+            counted.push(read[list].as_array().expect("a list").len());
+        }
+        let awaited = instance.read(&examination, &administrator).await;
+        told.push((taken, counted, awaited["responses_to_mark"].clone()));
+    }
+
+    // The kernel, which this suite runs without, would give the item taken.
+    let awaits = (StatusCode::SERVICE_UNAVAILABLE, vec![1, 1], json!(1));
+    let given_up = (StatusCode::CONFLICT, vec![0, 0], json!(0));
+    assert_eq!(told, [awaits.clone(), given_up.clone(), awaits, given_up]);
 }
 
 #[tokio::test]

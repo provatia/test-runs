@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use provatia_platform::access::Role;
 use provatia_platform::id::{EntryId, ExaminationId, OrganizationId, StaffMemberId};
-use reqwest::header::{CONTENT_TYPE, IF_MATCH};
+use reqwest::header::{CONTENT_TYPE, IF_MATCH, LOCATION};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -524,6 +524,89 @@ async fn a_room_s_invigilator_lists_the_incidents_of_her_room_alone() {
     assert_eq!(entries, [json!(lab_2)]);
     assert_eq!(of_lab_3.status(), StatusCode::FORBIDDEN);
     assert_eq!(of_lab_3.json::<Value>()["code"], "not_assigned");
+}
+
+/// platform/invigilation#Power cut in one room
+/// platform/invigilation#Fire alarm in every room
+/// platform/invigilation#Whole examination from one room
+/// platform/invigilation#Incident of an unknown room
+/// platform/invigilation#Room renamed after its incident
+#[tokio::test]
+async fn an_incident_of_a_room_is_recorded_once_for_everybody_there() {
+    let rooms = Rooms::open().await;
+    let examination = format!("/v1/examinations/{}", rooms.examination);
+    let path = format!("{examination}/incidents");
+    let record =
+        async |session: &str, incident: Value| rooms.instance.post(&path, session, &incident).await;
+    let of = |text: &str, room: Option<&str>| match room {
+        Some(room) => json!({ "text": text, "room": room }),
+        None => json!({ "text": text }),
+    };
+
+    let (cut, alarm, water) = ("Power cut", "Fire alarm", "Water on the floor");
+    let recorded = record(&rooms.sari, of(cut, Some("Lab 2"))).await;
+    for (session, text, room) in [
+        (&rooms.administrator, alarm, None),
+        (&rooms.administrator, water, Some("Lab 3")),
+    ] {
+        let recorded = record(session, of(text, room)).await;
+        assert_eq!(recorded.status(), StatusCode::CREATED, "{text}");
+    }
+
+    assert_eq!(recorded.headers()[LOCATION], path.as_str());
+    let recorded = recorded.json_with(StatusCode::CREATED);
+    assert_eq!(recorded["room"], "Lab 2");
+    assert_eq!(recorded.get("entry"), None);
+    for elsewhere in [None, Some("Lab 3")] {
+        let refused = record(&rooms.sari, of(cut, elsewhere)).await;
+        let refused = refused.json_with(StatusCode::FORBIDDEN);
+        assert_eq!(refused["code"], "not_assigned", "{elsewhere:?}");
+    }
+    let unknown = record(&rooms.administrator, of(cut, Some("Lab 9"))).await;
+    let unknown = unknown.json_with(StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(unknown["errors"][0]["field"], "/room", "{unknown}");
+    let told = async |session: &str, path: &str, member: &str| -> Vec<Value> {
+        let read = rooms.read(session, path).await;
+        (read[member].as_array().expect("a list").iter())
+            .map(|told| told.get("incident").unwrap_or(told)["text"].clone())
+            .collect()
+    };
+    assert_eq!(told(&rooms.sari, &path, "data").await, [cut, alarm]);
+    assert_eq!(
+        told(&rooms.administrator, &path, "data").await,
+        [cut, alarm, water]
+    );
+    for (place, texts) in [(0, [cut, alarm]), (20, [alarm, water])] {
+        let record = format!("{examination}/entries/{}/record", rooms.entries[place].0);
+        let told = told(&rooms.administrator, &record, "happenings").await;
+        assert_eq!(told, texts, "{place}");
+    }
+    let states: Vec<Value> = sqlx::query_scalar(
+        "SELECT state::jsonb - 'examination' FROM events
+         WHERE type = 'incident.recorded' ORDER BY sequence",
+    )
+    .fetch_all(&rooms.instance.database.pool)
+    .await
+    .expect("the events are read");
+    assert_eq!(
+        states,
+        [
+            json!({ "room": "Lab 2" }),
+            json!({}),
+            json!({ "room": "Lab 3" })
+        ]
+    );
+
+    let renamed = json!([{ "name": "Lab 2A", "renamed_from": "Lab 2" }]);
+    rooms.name_rooms(&renamed).await;
+
+    let listed = rooms.read(&rooms.administrator, &path).await;
+    let rooms_named = ["Lab 2A", "Lab 3"].map(|room| json!(room));
+    assert_eq!(
+        [&listed["data"][0]["room"], &listed["data"][2]["room"]],
+        [&rooms_named[0], &rooms_named[1]]
+    );
+    assert_eq!(told(&rooms.sari, &path, "data").await, [cut, alarm]);
 }
 
 /// platform/assignments#Every waiting entry admitted from one room
@@ -1069,6 +1152,24 @@ async fn the_lists_of_a_room_s_invigilator_hold_its_entries_alone() {
             .filter(|record| **record != without_entry)
             .all(|record| of_lab_2.contains(record))
     );
+    let count = async |filter: &str| {
+        let path = format!("/v1/candidate-records?{filter}&limit=100");
+        let listed = rooms.read(&rooms.sari, &path).await;
+        listed["data"].as_array().map(Vec::len)
+    };
+    assert_eq!(count("lacks_photo=true").await, Some(20));
+    for (room, found) in [("Lab%202", 1), ("Lab%203", 0)] {
+        let path = format!("/v1/examinations/{examination}/entries?room={room}&limit=1");
+        let of_room = rooms.read(&rooms.administrator, &path).await;
+        let reference = of_room["data"][0]["reference"]
+            .as_str()
+            .expect("a reference");
+        assert_eq!(
+            count(&format!("reference={reference}")).await,
+            Some(found),
+            "{room}"
+        );
+    }
 
     // Once no entry has a room, the examination binds no one.
     for (entry, _) in &rooms.entries {
@@ -1911,17 +2012,20 @@ async fn a_room_that_is_over_is_signed_by_its_staff_whatever_happens_in_another(
             .sign_report(rooms.examination, session, Some(room))
             .await
     };
-    let incident_in = async |place: usize| {
-        let entry = rooms.entries[place].0;
+    let record = async |of: &str, incident: Value| {
         let recorded = rooms
             .instance
             .post(
-                &format!("{examination}/entries/{entry}/incidents"),
+                &format!("{examination}{of}/incidents"),
                 &rooms.administrator,
-                &json!({ "text": "A phone found under a desk" }),
+                &incident,
             )
             .await;
         assert_eq!(recorded.status(), StatusCode::CREATED);
+    };
+    let incident_in = async |place: usize| {
+        let phone = json!({ "text": "A phone found under a desk" });
+        record(&format!("/entries/{}", rooms.entries[place].0), phone).await;
     };
     // While its candidates may still start, and while one of them waits.
     let lab_2 = format!("{report}?room=Lab%202");
@@ -1946,6 +2050,7 @@ async fn a_room_that_is_over_is_signed_by_its_staff_whatever_happens_in_another(
     let refusal = format!("{examination}/entries/{}/refusal", rooms.entries[0].0);
     let turned_away = rooms.instance.post(&refusal, &rooms.sari, None).await;
     assert_eq!(turned_away.status(), StatusCode::OK);
+    record("", json!({ "text": "Fire alarm" })).await;
 
     let signed = sign(&rooms.sari, "Lab 2").await;
 
@@ -1953,8 +2058,9 @@ async fn a_room_that_is_over_is_signed_by_its_staff_whatever_happens_in_another(
     let signed: Value = signed.json();
     assert_eq!(signed["room"], "Lab 2");
     assert_eq!(signed["attendance"].as_array().map(Vec::len), Some(20));
-    assert_eq!(signed["happenings"].as_array().map(Vec::len), Some(1));
+    assert_eq!(signed["happenings"].as_array().map(Vec::len), Some(2));
     assert_eq!(signed["happenings"][0]["type"], "entry.refused");
+    assert_eq!(signed["happenings"][1]["incident"]["text"], "Fire alarm");
     assert_eq!(signed["signatures"][0]["room"], "Lab 2");
     for path in [format!("{report}?room=Lab%203"), report.clone()] {
         assert_eq!(refused(&read(&rooms.sari, &path).await), "not_assigned");
@@ -1970,6 +2076,7 @@ async fn a_room_that_is_over_is_signed_by_its_staff_whatever_happens_in_another(
     );
 
     incident_in(20).await;
+    record("", json!({ "text": "Power cut", "room": "Lab 3" })).await;
     sqlx::query("UPDATE examinations SET state = 'closed', closed_at = now()")
         .execute(&rooms.instance.database.pool)
         .await
@@ -2026,6 +2133,7 @@ const REACHES: [(Reach, &[(&str, &str)]); 6] = [
             ("POST", "/publication"),
             ("POST", "/close"),
             ("POST", "/room-change"),
+            ("POST", "/incidents"),
             ("GET", "/report"),
             ("POST", "/report/signatures"),
         ],
@@ -2082,6 +2190,8 @@ const REACHES: [(Reach, &[(&str, &str)]); 6] = [
             ("GET", ""),
             ("GET", "/safe-exam-browser-configuration"),
             ("GET", "/marking-progress"),
+            ("GET", "/markers"),
+            ("PUT", "/markers"),
             ("POST", "/items/{item_key}/next-response"),
             ("POST", "/items/{item_key}/next-adjudication"),
         ],
