@@ -1,10 +1,11 @@
 //! The conformance suite's checks and runner: it checks what `conformance/`
 //! holds, and that `provatia-qti` models what the QTI XSD and the PNP
-//! profile's XSD declare, and it runs the fixtures against an implementation.
+//! profile's XSD declare, and it runs the fixtures on `provatia-qti-runtime`.
 //! Run from the repository root; `conformance/README.md` describes each
 //! command. Beside the command line, the library runs scripts in the form of
-//! a runtime fixture, as `provatia-programmes` does, and finds the features
-//! that a document uses, as the tests of `provatia-platform` do.
+//! a runtime fixture, whole or input by input, as `provatia-programmes` does,
+//! scores the items that the tests of `provatia-authoring` write, and finds
+//! the features that a document uses, as the tests of `provatia-platform` do.
 
 mod certification;
 mod constructs;
@@ -15,6 +16,7 @@ mod information_model;
 mod interpretations;
 mod model;
 mod runner;
+mod runtime;
 #[cfg(test)]
 mod test_material;
 mod xsd;
@@ -30,11 +32,14 @@ use provatia_qti::{DocumentError, xml};
 use crate::fixtures::provenance::PublicDocuments;
 use crate::fixtures::{Fixture, features, schema};
 use crate::information_model::InformationModel;
-use crate::runner::adapter;
+use crate::runtime::Runtime;
 use crate::xsd::Schema;
 
 pub use crate::runner::report::Verdict;
-pub use crate::runner::run_scripts;
+pub use crate::runner::run_script;
+pub use crate::runtime::{
+    OpenSession, Refusal, apply, assert_scores_are_read_as_run, open, parse_timestamp, score_by,
+};
 
 /// The tool reports every error as text and exits, so errors stay untyped.
 type Result<T, E = Box<dyn Error>> = std::result::Result<T, E>;
@@ -73,15 +78,9 @@ enum Command {
     /// model of `provatia-qti` reads every element and attribute of that XSD
     /// and of the PNP profile's. Exits with status 1 when one of these fails.
     Check,
-    /// Run every runtime fixture against an implementation through its
-    /// adapter, a program given after `--` that speaks the adapter protocol,
-    /// and write the conformance report. Exits with status 1 unless every
-    /// fixture passed.
-    Run {
-        /// The adapter program and its arguments.
-        #[arg(last = true, required = true)]
-        adapter: Vec<String>,
-    },
+    /// Run every runtime fixture on `provatia-qti-runtime`, and write the
+    /// conformance report. Exits with status 1 unless every fixture passed.
+    Run,
     /// Write the conformance report of a player from the verdicts its driver
     /// gave the rendering fixtures: a file with a line for each, in the form
     /// the report gives a fixture's verdict. Exits with status 1 unless every
@@ -118,10 +117,7 @@ fn run(command: Command) -> Result<ExitCode> {
     let fixtures = fixtures::discover(Path::new(FIXTURES))?;
     let report = match command {
         Command::Check => return check(&fixtures),
-        Command::Run { adapter } => {
-            let mut adapter = adapter::Process::spawn(&adapter, adapter::DEADLINE)?;
-            runner::run(&fixtures, &mut adapter)?
-        }
+        Command::Run => runner::run(&fixtures, &mut Runtime::default()),
         Command::Report { verdicts } => {
             runner::report::Report::of_rendering(&fixtures, &read(&verdicts)?)?
         }
@@ -148,8 +144,7 @@ fn check(fixtures: &[Fixture]) -> Result<ExitCode> {
     }
     problems.extend(fixtures::shared_identifiers(fixtures)?);
     problems.extend(features::unshown(fixtures));
-    let named_in =
-        files::repository_files(Path::new("."), &["*.json", "*.md", "*.rs", "*.ts", "*.tsv"])?;
+    let named_in = files::repository_files(Path::new("."), &["*.json", "*.rs", "*.ts", "*.tsv"])?;
     problems.extend(interpretations::problems(
         &record,
         fixtures,
