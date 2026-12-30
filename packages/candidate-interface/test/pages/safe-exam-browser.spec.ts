@@ -61,7 +61,7 @@ async function configKeyOf({
 /**
  * Has `page` be read in Safe Exam Browser, open with the configuration whose
  * Config Key is `configKey`, which computes `browserExamKey`. It gives the
- * hashes of both for the entry page, at `loaded`.
+ * hashes of both for the entry page, at `loaded`, 300 ms after a page began.
  */
 async function readInSafeExamBrowser(
   page: Page,
@@ -70,8 +70,10 @@ async function readInSafeExamBrowser(
   browserExamKey: string,
 ): Promise<void> {
   await page.addInitScript(
-    (security) => {
+    (hashes) => {
+      const security = { configKey: "", browserExamKey: "" };
       Object.assign(globalThis, { SafeExamBrowser: { security } });
+      setTimeout(() => Object.assign(security, hashes), 300);
     },
     {
       configKey: hash(loaded, configKey),
@@ -135,11 +137,12 @@ test("a Safe Exam Browser of a version that is not listed says so, offers no lin
 
 /**
  * kernel/safe-exam-browser#Browser on macOS without headers
+ * platform/safe-exam-browser#Page loaded again on macOS
  * platform/safe-exam-browser#Browser left at the end
  * platform/safe-exam-browser#Browser left from the result
  * platform/safe-exam-browser#Pages of an attempt read for links
  */
-test("a candidate in Safe Exam Browser for macOS enters, waits, answers, ends, reviews, and is offered to leave the browser, through pages whose links stay in the candidate interface", async ({
+test("a candidate in Safe Exam Browser for macOS enters, waits, answers, loads the page again, ends, reviews, and is offered to leave the browser, through pages whose links stay in the candidate interface", async ({
   page,
   baseURL,
   waysOut,
@@ -161,6 +164,8 @@ test("a candidate in Safe Exam Browser for macOS enters, waits, answers, ends, r
   );
   await page.getByRole("radio").first().check();
   expect((await saved).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByRole("radio").first()).toBeChecked();
   await endTest(page);
 
   await expectPage(page, ENGLISH.end.allSaved(ENGLISH.end.ended));

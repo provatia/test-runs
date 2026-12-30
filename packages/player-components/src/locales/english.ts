@@ -117,6 +117,8 @@ export const ENGLISH_STRINGS = {
       "Paused. Your answers are kept, and you can go on here as soon as the pause is over.",
   },
   item: {
+    /** Names the region of the question, which its number begins. */
+    region: "Question",
     /** Names the region of what several questions are about. */
     stimuli: "Passage",
     timeCounts: "The time you spend on this question counts towards its score.",

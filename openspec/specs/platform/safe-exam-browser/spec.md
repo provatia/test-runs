@@ -161,6 +161,10 @@ In an examination that requires Safe Exam Browser, from `opens_at` until the ent
 - **WHEN** a candidate in Safe Exam Browser, opened with the examination's configuration, enters the access code
 - **THEN** the entry is `waiting`
 
+#### Scenario: Page loaded again on macOS
+- **WHEN** a candidate in Safe Exam Browser for macOS, whose JavaScript API gives a page its hashes 300 ms after the page began, loads the page again during the attempt
+- **THEN** the attempt goes on, with the responses saved before
+
 #### Scenario: Browser of another version
 - **WHEN** a candidate whose Safe Exam Browser computes a Browser Exam Key the examination does not list enters the access code
 - **THEN** the assessment platform refuses with 403 and the code `safe_exam_browser_required`, and the entry is still `absent`

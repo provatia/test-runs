@@ -167,9 +167,9 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
 
   // The personal introduction, a part of its own, and then Speaking: two
   // sentences to repeat, each recorded, and the rest left unanswered.
-  await expect(
-    ani.locator('provatia-player [part="item"]'),
-  ).toHaveAccessibleName("Perkenalan diri");
+  await expect(ani.locator("provatia-player #item-label")).toHaveText(
+    "Perkenalan diri",
+  );
   await endPart(ani);
   await expectPlace(ani, 1, 35);
   await through(ani, question(ani, 7));

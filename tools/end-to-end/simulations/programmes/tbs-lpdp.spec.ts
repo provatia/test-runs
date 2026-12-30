@@ -168,9 +168,9 @@ test("a candidate of TBS LPDP takes the three subtests in turn, each held for it
   const next = ani.locator('provatia-navigation [part="next"]');
   await expect(instructions).toBeVisible();
   await runs.run("instructions before the next subtest", async () => {
-    await expect(
-      ani.locator('provatia-player [part="item"]'),
-    ).toHaveAccessibleName("Petunjuk");
+    await expect(ani.locator("provatia-player #item-label")).toHaveText(
+      "Petunjuk",
+    );
     await expect(timeLeft).toHaveCount(0);
     await next.click();
     await expect(
