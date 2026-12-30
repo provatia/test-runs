@@ -1,32 +1,47 @@
 {
-  "title": "Nine right answers of Listening give 50 on its scale, ten of Reading 55 on its own, a wrong one nothing, and the total is their sum, 105; Speaking and Writing, not taken, have no score",
+  "title": "58 right answers of Listening and 62 of Reading give 275 each, 550 together, and B1 each time, a wrong one nothing; the first question on a conversation of 43 seconds has 13 more, and each other 13; Speaking and Writing, not taken, have no score",
   "scenarios": ["programmes/coverage#Part not chosen"],
   "session": {
-    "at": "2026-12-12T09:00:00+07:00",
+    "at": "2027-04-10T09:00:00+07:00",
     "seed": 1,
     "context": {
       "variables": {
-        "CHOSEN_PARTS": {
-          "list": {
-            "identifier": ["listening", "reading"]
-          }
-        }
+        "CHOSEN_PARTS": { "list": { "identifier": ["listening", "reading"] } }
       }
     }
   },
   "steps": [
     {
-      "at": "2026-12-12T09:02:25+07:00",
+      "at": "2027-04-10T09:00:05+07:00",
       "answers": {
         "PHOTOGRAPHS": "ABCDAB",
-        "QUESTION_RESPONSE": "ABCC....................."
+        "QUESTION_RESPONSE": "ABCABCABCABCABCABCABCABCA",
+        "CONVERSATIONS": "ABCDABCDABCDABCDABCDABCDABCAB.........."
       }
     },
     {
-      "at": "2026-12-12T09:02:30+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "at": "2027-04-10T09:00:06+07:00",
+      "input": { "type": "navigate", "target": "next" },
+      "expect": {
+        "test": {
+          "position": { "testPart": "listening", "item": "CONVERSATIONS-30" },
+          "remaining": { "CONVERSATIONS-30": 13 }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:07+07:00",
+      "input": { "type": "navigate", "target": "next" },
+      "expect": {
+        "test": {
+          "position": { "testPart": "listening", "item": "CONVERSATIONS-31" },
+          "remaining": { "CONVERSATIONS-31": 56 }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:10+07:00",
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "position": {
@@ -37,77 +52,35 @@
       }
     },
     {
-      "at": "2026-12-12T09:03:55+07:00",
+      "at": "2027-04-10T09:00:15+07:00",
       "answers": {
-        "INCOMPLETE_SENTENCES": "ABCDA.........................",
-        "TEXT_COMPLETION": ".B.............."
+        "INCOMPLETE_SENTENCES": "ABCDABCDABCDABCDABCDABCDABCDAB",
+        "TEXT_COMPLETION": "ABCDABCDABCDABCD",
+        "SINGLE_PASSAGES": "ABCDABCDABCDABCA.............",
+        "MULTIPLE_PASSAGES": "AA......................."
       }
     },
     {
-      "at": "2026-12-12T09:04:40+07:00",
-      "answers": {
-        "INCOMPLETE_SENTENCES": "......CD......................",
-        "MULTIPLE_PASSAGES": "A........................"
-      }
-    },
-    {
-      "at": "2026-12-12T09:04:55+07:00",
-      "answers": {
-        "SINGLE_PASSAGES": ".B..........................."
-      }
-    },
-    {
-      "at": "2026-12-12T09:05:10+07:00",
-      "answers": {
-        "INCOMPLETE_SENTENCES": "..........A..................."
-      }
-    },
-    {
-      "at": "2026-12-12T09:05:15+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "at": "2027-04-10T09:00:20+07:00",
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "state": "closed",
           "variables": {
-            "LISTENING": {
-              "base": {
-                "float": 9
-              }
-            },
-            "LISTENING_SCALED": {
-              "base": {
-                "float": 50
-              }
-            },
-            "READING": {
-              "base": {
-                "float": 10
-              }
-            },
-            "READING_SCALED": {
-              "base": {
-                "float": 55
-              }
-            },
-            "SCORE": {
-              "base": {
-                "float": 105
-              }
-            },
-            "SPEAKING": {
-              "base": null
-            },
-            "SPEAKING_SCALED": {
-              "base": null
-            },
-            "WRITING": {
-              "base": null
-            },
-            "WRITING_SCALED": {
-              "base": null
-            }
+            "LISTENING": { "base": { "float": 58 } },
+            "LISTENING_SCALED": { "base": { "float": 275 } },
+            "LISTENING_SCALED_LEVEL": { "base": { "string": "B1" } },
+            "READING": { "base": { "float": 62 } },
+            "READING_SCALED": { "base": { "float": 275 } },
+            "READING_SCALED_LEVEL": { "base": { "string": "B1" } },
+            "SCORE": { "base": { "float": 550 } },
+            "SCORE_LEVEL": { "base": { "string": "B1" } },
+            "SPEAKING": { "base": null },
+            "SPEAKING_SCALED": { "base": null },
+            "SPEAKING_SCALED_LEVEL": { "base": null },
+            "WRITING": { "base": null },
+            "WRITING_SCALED": { "base": null },
+            "WRITING_SCALED_LEVEL": { "base": null }
           }
         }
       }
