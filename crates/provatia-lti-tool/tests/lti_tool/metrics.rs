@@ -105,8 +105,9 @@ async fn launches_publications_requests_and_waiting_scores_are_exported() {
     // A launch needs a kernel and the player's bundle, which this suite runs without.
     sqlx::query(
         "WITH launched AS (
-             INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-             SELECT 'att_01m92qk88xekcvsskd1yrmwf1d', registration_id, 'learner-1', now() FROM registrations
+             INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+             SELECT 'att_01m92qk88xekcvsskd1yrmwf1d', registration_id, 'dlv_1', 'learner-1', now()
+             FROM registrations
              RETURNING *
          )
          INSERT INTO pending_scores
@@ -131,13 +132,18 @@ async fn launches_publications_requests_and_waiting_scores_are_exported() {
             "a.b.c".clone_into(value);
         }
     }
-    let page = browser.submit(&forged).await.expect("a page");
-    assert_eq!(page.status, StatusCode::UNAUTHORIZED, "{}", page.body);
+    // First from a browser that kept no cookie of the login, and last from the
+    // page loaded again.
+    for browser in [&Browser::new(), &browser, &browser] {
+        let page = browser.submit(&forged).await.expect("a page");
+        assert_eq!(page.status, StatusCode::UNAUTHORIZED, "{}", page.body);
+    }
 
     let launches = "provatia.lti.launches";
     let outcome = "provatia.lti.launch.outcome";
-    until(async || exported(&collector, launches, outcome, "accepted")).await;
-    until(async || exported(&collector, launches, outcome, "invalid_token")).await;
+    for counted in ["accepted", "state_mismatch", "invalid_token", "no_login"] {
+        until(async || exported(&collector, launches, outcome, counted)).await;
+    }
     // The kernel cannot be reached, so the waiting score's publication is
     // retried.
     let publications = "provatia.lti.score.publications";

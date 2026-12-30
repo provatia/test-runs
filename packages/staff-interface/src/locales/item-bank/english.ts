@@ -99,9 +99,9 @@ export const ENGLISH = {
           remedy: "Correct each mark in the results.",
         },
         no_highest_score: {
-          title: "This question does not say how many points it is worth",
+          title: "It is not clear how many points this question is worth",
           remedy:
-            "Change it so that it does, and rescore the examination with that version. Then everyone can get its points.",
+            "Its scoring must give the points and no other number, and say how many it gives at most. Change it so, and rescore the examination with that version. Then everyone can get its points.",
         },
       },
       toResults: "Open the results",

@@ -87,7 +87,9 @@ async fn the_score_of_an_attempt_is_published_to_the_line_item_deep_linking_crea
         panic!("one score, not {recorded:?}");
     };
     let mut score = score.clone();
-    score.as_object_mut().expect("a score").remove("timestamp");
+    for time in ["timestamp", "submission"] {
+        score.as_object_mut().expect("a score").remove(time);
+    }
     assert_eq!(
         score,
         json!({
@@ -156,6 +158,7 @@ async fn a_result_a_rescoring_revises_is_published_again() {
             (&json!(0.0), &json!("FullyGraded"))
         ]
     );
+    assert_eq!(recorded[0]["submission"], recorded[1]["submission"]);
     publishing.abort();
 }
 
@@ -274,7 +277,9 @@ async fn the_learning_platform_records_the_score_of_a_completed_attempt_once_acr
         "{score}"
     );
     let mut score = score.clone();
-    score.as_object_mut().expect("a score").remove("timestamp");
+    for time in ["timestamp", "submission"] {
+        score.as_object_mut().expect("a score").remove(time);
+    }
     assert_eq!(
         score,
         json!({

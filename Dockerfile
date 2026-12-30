@@ -13,6 +13,7 @@ WORKDIR /src
 # of an interface compiles no crate again.
 COPY Cargo.toml Cargo.lock LICENSE ./
 COPY crates crates
+COPY docs/kernel-api/openapi.json docs/kernel-api/openapi.json
 COPY packages/tokens/src/parts packages/tokens/src/parts
 COPY tools tools
 # jq writes the bills below. The fonts of the documents of score reports are

@@ -123,7 +123,6 @@ fn grouped<K: Ord>(
     params(PageQuery),
     responses(
         (status = 200, description = "A page of the examinations to mark", body = Page<ExaminationToMark>),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["marks:write"]), ("platform_credential" = ["marks:write"])),
 )]

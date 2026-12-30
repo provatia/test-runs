@@ -33,7 +33,7 @@
       "quote": "The default outcome value to be used when no matching table entry is found."
     }
   ],
-  "interpretations": ["INT-019", "INT-135"],
+  "interpretations": ["INT-135"],
   "subject": { "item": "item.xml" },
   "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [

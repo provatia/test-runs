@@ -1,7 +1,6 @@
 import { MARK } from "@provatia/tokens/parts/mark";
 import { PICK } from "@provatia/tokens/parts/pick";
 import { css, html, nothing } from "lit";
-import { ref } from "lit/directives/ref.js";
 
 import { CHOICE_STATES, exposeAria, SELECTION_STATES } from "./aria.js";
 import { arrowed } from "./arrow-keys.js";
@@ -11,6 +10,7 @@ import {
   INTERACTION_STYLES,
   InteractionElement,
 } from "./interaction-element.js";
+import { onRender } from "./on-render.js";
 import { Room } from "./room.js";
 import { slotted, slottedContent } from "./slotted.js";
 
@@ -344,10 +344,8 @@ class ProvatiaMatchInteraction extends InteractionElement {
                 source.element.hasAttribute("aria-label") ? nothing : label
               }
               aria-readonly=${isOneOf && this.readOnly ? "true" : nothing}
-              ${ref((group) => {
-                if (group !== undefined) {
-                  exposeAria(source.element, group, this, statesOfRow);
-                }
+              ${onRender((group) => {
+                exposeAria(source.element, group, this, statesOfRow);
               })}
             >
               <div
@@ -390,15 +388,8 @@ class ProvatiaMatchInteraction extends InteractionElement {
                           ? "-1"
                           : nothing
                       }
-                      ${ref((button) => {
-                        if (button !== undefined) {
-                          exposeAria(
-                            target.element,
-                            button,
-                            this,
-                            CHOICE_STATES,
-                          );
-                        }
+                      ${onRender((button) => {
+                        exposeAria(target.element, button, this, CHOICE_STATES);
                       })}
                       @click=${() => this.#press(source, target)}
                       @keydown=${(event: KeyboardEvent) => {

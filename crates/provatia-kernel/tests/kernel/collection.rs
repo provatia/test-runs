@@ -71,7 +71,7 @@ async fn import_failing_to_commit(tenant: &Tenant, files: &[(String, Vec<u8>)]) 
 /// services/api-conventions#Database too busy for a while
 #[tokio::test]
 async fn the_objects_of_an_import_whose_commit_failed_are_removed_once_old_enough() {
-    assert_eq!(COLLECTION_AGE, Duration::from_mins(45));
+    assert_eq!(COLLECTION_AGE, Duration::from_mins(60));
     for backend in BACKENDS {
         let tenant = Tenant::on_backend(backend, &CONTENT_SCOPES).await;
         let imported = tenant

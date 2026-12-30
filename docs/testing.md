@@ -171,6 +171,7 @@ saLTIre does not show whether the fields that the guide names for [Moodle](lti-t
 2. As the teacher, make a quiz of the test "Planets" with 2 attempts through the picker.
 3. As the learner, open it, answer the three items, and end: the gradebook of the teacher and the learner shows 3 of 3.
 4. As the learner, open the quiz again: the tool asks before a further attempt, and the gradebook keeps the score.
+5. In Canvas, do steps 2 and 3 with an assignment of one attempt that is due before the next step. Then correct the key of an item and rescore the delivery, as [the guide](lti-tool.md#an-organisation-that-has-the-assessment-platform-too) says: the gradebook shows the new score, of one submission that is not late.
 
 ### Lists in Excel
 

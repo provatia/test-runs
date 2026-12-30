@@ -32,7 +32,7 @@ use super::{
 };
 use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, TenantId, TestId};
 use crate::storage::Storage;
@@ -80,12 +80,11 @@ impl Default for DocumentTurns {
             body = ContentObject,
             headers(("Location" = String, description = "The path of the content object"))
         ),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "The content object the first request with the idempotency key created was deleted since: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The path is in use, or the QTI identifier by another content object of the kind: `path_in_use`, `qti_identifier_in_use`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/xml`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The root, path, idempotency key, or document is invalid, or a reference of a test resolves to nothing: `invalid_request`, `invalid_content`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "The content object the first request with the idempotency key created was deleted since: `not_found`"),
+        (status = 409, description = "The path is in use, or the QTI identifier by another content object of the kind: `path_in_use`, `qti_identifier_in_use`"),
+        (status = 413, description = "The document is longer than 2 MiB: `body_too_large`"),
+        (status = 415, description = "The body is not `application/xml`: `unsupported_media_type`"),
+        (status = 422, description = "The root, the path, or the document is invalid, or a reference of a test resolves to nothing: `invalid_request`, `invalid_content`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:write"])),
@@ -139,12 +138,10 @@ pub(crate) struct FollowsQuery {
             body = ContentObject,
             headers(("Location" = String, description = "The path of the content object"))
         ),
-        (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such content object, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The path holds another content object or an asset: `path_in_use`; or the content object has a later version than the one `follows` names: `stale_version`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/xml`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The root, path, `follows`, idempotency key, or document is invalid, the document is of another kind or declares another QTI identifier, or a reference of a test resolves to nothing: `invalid_request`, `invalid_content`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The path holds another content object or an asset: `path_in_use`; or the content object has a later version than the one `follows` names: `stale_version`"),
+        (status = 413, description = "The document is longer than 2 MiB: `body_too_large`"),
+        (status = 415, description = "The body is not `application/xml`: `unsupported_media_type`"),
+        (status = 422, description = "The root, the path, `follows`, or the document is invalid, the document is of another kind or declares another QTI identifier, or a reference of a test resolves to nothing: `invalid_request`, `invalid_content`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:write"])),
@@ -449,7 +446,7 @@ async fn insert(
     {
         return Err(ApiError::new(
             Code::StaleVersion,
-            format!("the latest version of the {} is {latest}", id.kind.noun()),
+            format!("the latest version of the {} is {latest}", id.kind.name()),
         ));
     }
     Ok(version)
@@ -478,8 +475,8 @@ async fn require_object(
         Code::InvalidContent,
         format!(
             "the document is of the {} {declared}, and {id} is the {} {held}",
-            kind.noun(),
-            id.kind.noun()
+            kind.name(),
+            id.kind.name()
         ),
     ))
 }

@@ -3,6 +3,8 @@
 //! allocator of this process, which therefore runs one test. The clients run
 //! in the process too, and their requests count with it.
 
+use std::time::Duration;
+
 use axum::Json;
 use axum::body::Body;
 use axum::routing::{get, post};
@@ -41,6 +43,7 @@ const SECTION_FILES: [(&str, &str); 3] = [
 /// kernel/content-repository#Many descriptions at once
 /// kernel/content-repository#Package of large assets
 /// kernel/candidate-session#End of an attempt of long responses
+/// kernel/candidate-session#Files over slow lines
 /// kernel/adaptive-delivery#Adaptive deliveries created at once
 /// kernel/content-repository#Items of many imports
 /// kernel/content-repository#Metadata that takes too much memory
@@ -151,6 +154,7 @@ async fn an_instance_takes_no_more_memory_than_the_guide_states() {
     assert!(peak < 72 * MIB, "three assets took {} MiB", peak / MIB);
 
     ends_of_long_responses_take_no_more().await;
+    files_over_slow_lines_take_no_more().await;
     adaptive_deliveries_created_at_once_take_no_more().await;
     exports_of_many_imports_take_no_more().await;
     an_item_behind_many_sections_takes_no_more().await;
@@ -324,6 +328,41 @@ async fn ends_of_long_responses_take_no_more() {
         .await;
         assert!(peak < 32 * MIB, "ending took {} MiB", peak / MIB);
     }
+}
+
+/// Eight candidates' files of 2 MB at once, which arrive in packets of 1,448
+/// bytes, as many as a packet of Ethernet carries over TCP.
+async fn files_over_slow_lines_take_no_more() {
+    let file = vec![0; 2_000_000];
+    let first = CandidateAttempt::presenting(
+        r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>"#,
+        r#"<qti-upload-interaction response-identifier="RESPONSE"/>"#,
+    )
+    .await;
+    let database = first.tenant.database();
+    let begun = (0..8).map(async |number| {
+        let attempt = first.start_for(&format!("candidate-{number}")).await;
+        attempt.view().await;
+        let named = ("scan.pdf", "application/pdf");
+        attempt
+            .begin_upload(&database, "I1", ("upload-1", 0), named, b"a")
+            .await
+    });
+    let mut uploads = join_all(begun).await;
+    let peak = peak_of(async {
+        for packet in file.chunks(1_448) {
+            for upload in &mut uploads {
+                upload.send(packet).await;
+            }
+            // The kernel reads each before the next arrives.
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        for answer in join_all(uploads.into_iter().map(|upload| upload.finish(b"a"))).await {
+            assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+        }
+    })
+    .await;
+    assert!(peak < 24 * MIB, "eight files took {} MiB", peak / MIB);
 }
 
 /// Four deliveries at once, each sending the CAT engine the three files of a

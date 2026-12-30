@@ -33,8 +33,8 @@ test(
     await expect.poll(() => held(element)).toContain(PASSAGE);
     const { notices } = ENGLISH.strings;
     expect(textOf(element, '[part="time"]')).toMatch(/^Question 1 00:0\d$/);
-    expect(noticesOf(element)).toContain(
-      notices.minutesLeftFor(1, "question 1"),
+    expect(noticesOf(element).join(" ")).toMatch(
+      /\b[1-5] seconds? left for question 1\./,
     );
     expect(held(element)).not.toContain(ANSWER);
     await expect
