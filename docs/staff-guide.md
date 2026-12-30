@@ -598,6 +598,8 @@ Press their name, from **Look at each of these** or from **Everyone**, which fin
 
 **Whole room** holds **Pause all …**, **Resume all … who are paused**, and **More time for everyone**, as for a fire alarm. Where something was not done for a candidate, "It was not done for these:" names them.
 
+**Write down what happened**, there and under **What was written down**, keeps once what happened to everybody, such as the alarm: choose the room, or **The whole examination**, under **To whom it happened**. The report and the record of each of them tell it. What concerns one candidate alone, write down at that candidate.
+
 Once every room is paused, nobody can start either, also after you resumed each candidate by themselves: the screen says "Nobody can start until it is resumed for everyone." **Resume for everyone** ends that. An administrator, or whoever is assigned to every room, has it.
 
 Where the examination states **Everyone stops at**, neither a pause nor more time moves it: the screen says "Everyone stops at …, paused or given more time or not." To give everyone more, whoever may change the settings of the whole examination presses **Change when everyone stops** beside it, and enters a later time.

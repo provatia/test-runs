@@ -699,7 +699,7 @@ async fn a_close_wakes_the_browser_of_an_absent_entry_that_entered_after_the_adm
         .await
         .expect("a transaction");
 
-    let closed = closing::record(&mut transaction, room.examination)
+    let closed = closing::record(&mut transaction, room.organization, room.examination)
         .await
         .expect("the close")
         .expect("the examination closed");
@@ -737,7 +737,7 @@ async fn a_close_does_not_answer_the_request_that_waits_for_the_end_of_an_open_a
         let mut transaction = organization_transaction(pool, room.organization)
             .await
             .expect("a transaction");
-        closing::record(&mut transaction, room.examination)
+        closing::record(&mut transaction, room.organization, room.examination)
             .await
             .expect("the close")
             .expect("the examination closed");
@@ -770,7 +770,7 @@ async fn an_attempt_that_starts_as_the_examination_closes_keeps_its_entry_admitt
         let mut transaction = organization_transaction(pool, room.organization)
             .await
             .expect("a transaction");
-        closing::record(&mut transaction, room.examination)
+        closing::record(&mut transaction, room.organization, room.examination)
             .await
             .expect("the close");
         transaction.commit().await.expect("the close");
