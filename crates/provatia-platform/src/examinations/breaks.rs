@@ -3,6 +3,8 @@
 //! (`specs/platform/attempt-settings` "Time that does not fit before the
 //! end").
 
+use std::time::Duration;
+
 use serde::Serialize;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -73,12 +75,21 @@ fn latest_finish(
     } else {
         times.last_close(&settings.part_schedule, terms)?
     };
-    let breaks = if terms.breaks {
-        settings.break_minutes?
+    Some(later(finish, longest_breaks(settings, terms)?))
+}
+
+/// How long the breaks of an attempt with `terms` last at most, together, in
+/// the examination of `settings`; `None` where nothing limits them.
+pub(super) fn longest_breaks(
+    settings: &ExaminationSettings,
+    terms: &TimeTerms,
+) -> Option<Duration> {
+    if terms.breaks {
+        let minutes = settings.break_minutes?;
+        Some(Duration::from_mins(minutes.unsigned_abs().into()))
     } else {
-        0
-    };
-    Some(finish.saturating_add(time::Duration::minutes(breaks.into())))
+        Some(Duration::ZERO)
+    }
 }
 
 #[cfg(test)]

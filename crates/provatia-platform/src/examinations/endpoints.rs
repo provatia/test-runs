@@ -24,7 +24,7 @@ use super::breaks::UnfitBreaks;
 use super::changes;
 use super::context::ContextValues;
 use super::entries::{self, RoomEntries};
-use super::entry_times;
+use super::entry_times::{self, LongerTime, Told};
 use super::held;
 use super::needs::CandidateNeeds;
 use super::part_schedule::{self, ScheduledPart};
@@ -1039,6 +1039,14 @@ pub(crate) struct ExaminationInFull {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, minimum = 0)]
     maximum_seconds: Option<u64>,
+    /// The rooms in which somebody may take longer than that, by the
+    /// additional time or the breaks of a candidate, in order of their names,
+    /// for a request with `candidates:read`: those that `rooms` names, for a
+    /// staff member who is not an administrator. Absent when the kernel does
+    /// not describe the test within 1 second.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    longer_times: Option<Vec<LongerTime>>,
     /// When its first result was released, after which what its candidates
     /// read, its cohort scores, and its rank do not change; absent before.
     #[serde(
@@ -1191,6 +1199,46 @@ impl Progress {
     }
 }
 
+/// What an examination says only by the description of its test, each member as
+/// [`ExaminationInFull`] has it: nothing where the kernel does not give it.
+#[derive(Default)]
+struct OfTest {
+    shared_items: Option<Vec<SharedItems>>,
+    maximum_seconds: Option<u64>,
+    unfit_breaks: Option<UnfitBreaks>,
+    longer_times: Option<Vec<LongerTime>>,
+    candidate_needs: Option<CandidateNeeds>,
+}
+
+impl OfTest {
+    /// That of `examination`, whose test version is `described`, for a request
+    /// with the scopes `held`, which reads the rooms of `rooms`, or none.
+    async fn load(
+        transaction: &mut PgConnection,
+        held: &[Scope],
+        (examination, rooms): (&Examination, Option<&Coverage>),
+        described: &ContentDescription,
+    ) -> Result<Self, sqlx::Error> {
+        let reads_content = held.contains(&Scope::ContentRead);
+        let shared = shared_items::list(transaction, examination, described, reads_content).await?;
+        let reads_candidates = held.contains(&Scope::CandidatesRead);
+        let rooms = rooms.filter(|_| reads_candidates);
+        let Told {
+            maximum_seconds,
+            unfit_breaks,
+            longer_times,
+        } = entry_times::tell(transaction, examination, described, rooms).await?;
+        let needs = CandidateNeeds::in_examination(transaction, examination, described).await?;
+        Ok(Self {
+            shared_items: Some(shared),
+            maximum_seconds,
+            unfit_breaks,
+            longer_times: reads_candidates.then_some(longer_times),
+            candidate_needs: Some(needs),
+        })
+    }
+}
+
 #[utoipa::path(
     get,
     path = "/examinations/{examination}",
@@ -1199,7 +1247,8 @@ impl Progress {
     summary = "Retrieve an examination",
     description = "The examination, with the number of its entries, when its first result \
                    was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the \
-                   progress of a rescoring while one runs, the last two as the kernel holds them, and the other \
+                   progress of a rescoring while one runs, the last two as the kernel holds them, the rooms in \
+                   which somebody may take longer than the test gives everyone, and the other \
                    examinations that can present items of its test version; of a draft, also how many of its \
                    entries may not finish before its end with their additional time or breaks, and what \
                    their papers are worth where that differs.",
@@ -1267,18 +1316,16 @@ pub(crate) async fn get(
     let client = client.as_ref();
     let described = test_description(&state, client, organization, &found).await;
     let last_rescoring = load_ended((&state, client), organization, &held, &found).await?;
-    let reads_content = held.contains(&Scope::ContentRead);
-    let (shared_items, maximum_seconds, unfit_breaks, candidate_needs) = match &described {
+    let of_test = match &described {
         Some(described) => {
             let mut transaction = organization_transaction(state.pool(), organization).await?;
-            let shared =
-                shared_items::list(&mut transaction, &found, described, reads_content).await?;
-            let (longest, unfit) = entry_times::tell(&mut transaction, &found, described).await?;
-            let needs = CandidateNeeds::in_examination(&mut transaction, &found, described).await?;
+            // Where no candidate has a room, none may take longer in one.
+            let rooms = (counted.keys().any(Option::is_some)).then_some(&covered);
+            let read = OfTest::load(&mut transaction, &held, (&found, rooms), described).await?;
             transaction.commit().await?;
-            (Some(shared), longest, unfit, Some(needs))
+            read
         }
-        None => (None, None, None, None),
+        None => OfTest::default(),
     };
     Ok(Tagged::new(
         tag,
@@ -1294,7 +1341,8 @@ pub(crate) async fn get(
             entries,
             covers_every_entry: covered == Coverage::Every,
             entries_not_taken,
-            maximum_seconds,
+            maximum_seconds: of_test.maximum_seconds,
+            longer_times: of_test.longer_times,
             first_released_at,
             deletes_at,
             score_reports_issued,
@@ -1302,10 +1350,10 @@ pub(crate) async fn get(
             cohort_scoring,
             counting_right_answers,
             last_rescoring,
-            shared_items,
-            unfit_breaks,
+            shared_items: of_test.shared_items,
+            unfit_breaks: of_test.unfit_breaks,
             paper_points,
-            candidate_needs,
+            candidate_needs: of_test.candidate_needs,
         },
     ))
 }
