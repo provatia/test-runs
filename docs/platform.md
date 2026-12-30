@@ -315,7 +315,7 @@ The bounds that no spec states.
 | The answer to an import, and a description of content | 151 MB and 300 MB, more than the kernel writes for the 65,535 files of a package and a document of 100 MB |
 | Answers of the kernel of more than 1 MiB that an instance holds while it reads them | 64 MiB together; another waits for room within the 30 seconds of its request |
 | Descriptions of content, and the numbers of the items of tests, that an instance keeps | 16 MiB, and 4 MiB |
-| A connection, a lock, a statement | 10, 10, and 30 seconds; then the request fails and may be repeated. The statement that removes an organisation has no limit: it takes 9 seconds at 100,000 entries, and 59 at 400,000 |
+| A connection, a lock, a statement | 10, 10, and 30 seconds; then the request fails and may be repeated. A connection is waited for less long while an instance is [asked for more than it serves](kernel.md#limits). The statement that removes an organisation has no limit: it takes 9 seconds at 100,000 entries, and 59 at 400,000 |
 | A request that holds a transaction and hears nothing, its database server gone without closing the connection | 50 seconds, more than a lock and a statement may take; then it is answered with 503 and `temporarily_unavailable`, its transaction rolled back. The server ends a transaction whose client is gone after as long |
 | A JSON body | 2 MiB, and 30,000 values, as for the [kernel](kernel-api/conventions.md#representation); 16 KiB for signing in, a sign-in link, and the candidate endpoints, an access code and the document of a score report among them, which take one from anybody |
 | A connection that lay idle | 500 milliseconds to answer, before another is opened in its place |

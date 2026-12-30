@@ -108,9 +108,9 @@ pub fn is_database_unavailable(error: &sqlx::Error) -> bool {
     }
 }
 
-/// The options of a pool that waits at most `DATABASE_CONNECT_TIMEOUT` for a
-/// connection, of which `IDLE_ANSWER` for one it kept, so that time is left
-/// to open another in the place of one whose server is gone.
+/// The options of a pool that takes at most `DATABASE_CONNECT_TIMEOUT` to hand
+/// out a connection, of which `IDLE_ANSWER` for one it kept, so that time is
+/// left to open another in the place of one whose server is gone.
 #[must_use]
 pub fn pool_options() -> PgPoolOptions {
     PgPoolOptions::new()

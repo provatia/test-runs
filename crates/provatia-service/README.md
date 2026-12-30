@@ -71,7 +71,7 @@ fn main() -> ExitCode {
 | `telemetry`, `log` | Spans, the request histogram, and their export over OTLP; the records on standard output, and an error with its causes |
 | `open_pool`, `connect_options`, `pool_options`, `within`, `is_database_unavailable` | A pool of connections to the database, the bounds on connecting to it, on a statement, and on a lock, and whether an error says that it does not answer |
 | `pool_attributes` | The attributes that name a pool of connections in a metric |
-| `transactions` | Connections and transactions given back within a limit, the layer that answers a request whose server is gone, after 50 seconds, and the same bound on work beside the requests, and on work that goes on without the request that began it |
+| `transactions` | Connections and transactions, waited for in turn and given back within a limit, the layer that answers a request whose server is gone, after 50 seconds, and the same bound on work beside the requests, and on work that goes on without the request that began it |
 | `Background` | A task that goes on beside the requests until it is dropped |
 | `LONGEST_RETRY_WAIT` | The longest wait before queued work that keeps failing is tried again |
 | `notifications` | Waking the requests of every instance that wait for a change committed on a database |
