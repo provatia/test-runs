@@ -2,8 +2,9 @@
 //! a call, answers it with what the kernel cannot take, or does what the
 //! call asks and loses the answer, while the candidate and a client go on.
 //! The candidate is presented each item once, the engine is told the results
-//! of each stage in the same words each time, and no call and no session it
-//! could end is left behind.
+//! of each stage in the same words each time, the one an attempt was
+//! terminated after included, and no call and no session it could end is left
+//! behind.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -51,7 +52,8 @@ enum Fault {
     Refused,
     /// The engine does it, and the answer is lost.
     Lost,
-    /// The answer names an item outside the pool.
+    /// The answer names an item outside the pool, which only a last report
+    /// takes, with the outcomes of any other answer.
     OutsidePool,
 }
 
@@ -61,7 +63,11 @@ impl Fault {
             Self::Refused => Injection::Status(StatusCode::SERVICE_UNAVAILABLE),
             Self::Lost => Injection::Lost(LOST),
             Self::OutsidePool => {
-                Injection::Answer(json!({ "nextItems": { "itemIdentifiers": ["Q9"] } }))
+                let outcomes = two_stages(&["Q9"]).outcomes;
+                Injection::Answer(json!({
+                    "nextItems": { "itemIdentifiers": ["Q9"] },
+                    "assessmentResult": { "testResult": { "outcomeVariables": outcomes } },
+                }))
             }
         }
     }
@@ -255,6 +261,7 @@ impl<'t> Adaptive<'t> {
                 let received = self.engine.received_until(operation, asked + 1).await;
                 prop_assert!(received.len() > asked, "the engine is not asked");
                 intervene("termination").await?;
+                self.engine.hold_no_more(operation);
                 self.engine.release(operation);
             }
         }
@@ -424,11 +431,16 @@ impl<'t> Adaptive<'t> {
             .map(|call| &call.body)
             .collect();
         told.dedup();
-        let is_whole = presented.len() == drawn.answers.len();
-        if is_whole {
-            prop_assert_eq!(told.len(), STAGES.len(), "{:#?}", told);
-            prop_assert_eq!(&result["test_outcomes"]["THETA"], &float(0.4));
-        }
+        let begun = STAGES.iter().filter(|stage| presented.contains(&stage[0]));
+        let begun = begun.count();
+        prop_assert_eq!(told.len(), begun, "{:#?}", told);
+        let (status, theta) = if begun == 0 {
+            ("pending_external_scoring", 0.0)
+        } else {
+            ("final", 0.4)
+        };
+        prop_assert_eq!(&result["status"], status);
+        prop_assert_eq!(&result["test_outcomes"]["THETA"], &float(theta));
         for (stage, results) in STAGES.iter().zip(&told) {
             let items: Vec<&str> = results["assessmentResult"]["itemResult"]
                 .as_array()
@@ -439,6 +451,7 @@ impl<'t> Adaptive<'t> {
             prop_assert_eq!(items, *stage);
         }
 
+        let is_whole = presented.len() == drawn.answers.len();
         let trail = attempt.trail(100).await;
         let entries = |kind: &str| trail.iter().filter(|entry| entry["kind"] == kind).count();
         let calls = received

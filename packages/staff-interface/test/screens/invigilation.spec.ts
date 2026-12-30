@@ -25,6 +25,7 @@ import {
 
 /** What is written down of a candidate. */
 const INCIDENT = "A telephone rings,\ntwice";
+const INCIDENT_OF_ALL = "Fire alarm";
 
 /** The time left, as the screens show it, in seconds. */
 function secondsOf(shown: string): number {
@@ -68,6 +69,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       }
       const hands = handsOn(page, strings, [
         INCIDENT,
+        INCIDENT_OF_ALL,
         ...[0, 1, 2, 3, 4].flatMap((count) => [
           ...words.needYou(count),
           words.needYou(count).join(" "),
@@ -216,6 +218,15 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
         .getByRole("listitem");
       await expect(written).toHaveCount(1);
       await expect(written).toContainText(first?.name ?? "");
+      // What happened to everybody is written down once.
+      await hands.follow(incidents.recordHeading);
+      await hands.type(incidents.text, INCIDENT_OF_ALL);
+      await check();
+      await press(incidents.record);
+      await expectSaid(incidents.recorded);
+      await expect(
+        written.filter({ hasText: incidents.wholeExamination }),
+      ).toContainText(INCIDENT_OF_ALL);
       await press(words.filters.completed(1));
       await expect(everyone).toHaveCount(1);
       await press(words.filters.completed(1));

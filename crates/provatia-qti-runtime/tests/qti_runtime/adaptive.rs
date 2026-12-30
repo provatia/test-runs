@@ -5,13 +5,16 @@
 use std::collections::BTreeMap;
 
 use provatia_qti::{Identifier, Single, VariableValue};
-use provatia_qti_runtime::{Move, Restored, StageOutcomes, TestInputError, TestSession, TestState};
+use provatia_qti_runtime::{
+    ItemInput, ItemInputError, ItemState, Move, Restored, StageOutcomes, TestInputError,
+    TestSession, TestState,
+};
 
 use serde_json::json;
 
 use crate::support::{
-    adaptive_section, adaptive_subtests, at, by_reference, constant, identifiers, item_ref, key,
-    points, rule, section, standing, test, test_part, test_with,
+    adaptive_section, adaptive_subtests, at, by_reference, choice, constant, identifiers, item_ref,
+    key, points, rule, section, standing, test, test_part, test_with,
 };
 
 #[test]
@@ -327,6 +330,74 @@ fn a_section_cut_short_that_ends_its_part_ends_the_test_and_one_not_awaited_is_r
     assert_eq!(session.stage_request(&content), None);
 }
 
+/// The candidate answers `q1`, passes `q2`, and comes back to both once the
+/// engine has ended the section, which has a minute, or no stage has come.
+///
+/// qti/test-processing#Items of an ended adaptive section
+#[test]
+fn the_items_of_an_adaptive_section_of_a_nonlinear_part_close_as_it_ends() {
+    let content = test_with("adaptive-section/two-stages", |test| {
+        test.replace(r#""linear""#, r#""nonlinear""#).replace(
+            "<qti-adaptive-selection>",
+            r#"<qti-time-limits max-time="60"/><qti-adaptive-selection>"#,
+        )
+    });
+    let s1 = Identifier::from_static("S1");
+    let stage = |session: &mut TestSession, items: &[&'static str]| {
+        let items = identifiers(items);
+        session
+            .stage(&content, at(0), &s1, &items, StageOutcomes::default())
+            .expect("the session awaits a stage of S1");
+    };
+    let mut ended = TestSession::new(&content, at(0), 1);
+    stage(&mut ended, &["q1", "q2"]);
+    ended.begin(&content, at(0)).expect("q1 begins");
+    ended
+        .respond(&content, at(0), &key("q1"), choice("B"))
+        .expect("q1 takes a response");
+    for left in ["q1", "q2"] {
+        ended
+            .navigate(&content, at(0), Move::Next)
+            .unwrap_or_else(|error| panic!("{left}: {error}"));
+    }
+    let mut cut_short = ended.clone();
+    stage(&mut ended, &[]);
+    cut_short
+        .no_stage(&content, at(0), &s1)
+        .expect("the session awaits a stage of S1");
+    for mut session in [ended, cut_short] {
+        assert_eq!(standing(&session, &content).as_deref(), Some("z1"));
+        for item in ["q1", "q2"] {
+            session
+                .navigate(&content, at(0), Move::To(key(item)))
+                .expect("the candidate may look at the item");
+            let closed = |input| {
+                Err(TestInputError::Item(ItemInputError::WrongState {
+                    input,
+                    state: ItemState::Closed,
+                }))
+            };
+            assert_eq!(session.begin(&content, at(0)), closed(ItemInput::Begin));
+            assert_eq!(
+                session.respond(&content, at(0), &key(item), choice("A")),
+                closed(ItemInput::Respond)
+            );
+        }
+        let q1 = session.item_session(&content, &key("q1"));
+        let score = Identifier::from_static("SCORE");
+        assert_eq!(
+            q1.and_then(|q1| q1.variable(&score)),
+            Some(VariableValue::Single(Single::Float(1.0)))
+        );
+        let timed = session.timed_units(&content, at(0));
+        assert!(timed.iter().all(|unit| unit.identifier != s1), "{timed:?}");
+        assert_eq!(session.next_expiry(&content), None);
+        let restored = TestSession::restore(&content, &session.save(), Restored::All)
+            .expect("the session restores");
+        assert_eq!(restored, session);
+    }
+}
+
 #[test]
 fn a_session_terminated_while_awaiting_a_stage_that_ends_its_part_restores() {
     let linear = ["linear", "individual"];
@@ -457,8 +528,8 @@ fn a_section_ended_while_suspended_is_moved_past_once_the_session_resumes() {
     assert_eq!(session.state(), TestState::Suspended);
     assert_eq!(session.stage_request(&content), None);
     assert_eq!(
-        session.running_adaptive_sections(),
-        Vec::<Identifier>::new()
+        session.finished_adaptive_sections(),
+        std::slice::from_ref(&section)
     );
     assert_eq!(
         session.no_stage(&content, at(3_000), &section),
@@ -499,7 +570,6 @@ fn an_adaptive_section_whose_maximum_time_elapsed_asks_for_no_further_stage() {
             .expect("q1 is in the pool");
         session.begin(&content, at(1_000)).expect("q1 begins");
         assert_eq!(session.end_elapsed(&content, at(10_000)), Ok(vec![s1]));
-        assert!(session.running_adaptive_sections().is_empty(), "{mode}");
         if mode == "nonlinear" {
             session
                 .navigate(&content, at(11_000), Move::Next)

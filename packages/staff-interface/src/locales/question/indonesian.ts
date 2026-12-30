@@ -189,6 +189,8 @@ export const INDONESIAN: typeof ENGLISH = {
   guideDescription: "Isi jawaban yang baik. Hanya penilai yang membacanya.",
   prepareSeconds: "Detik untuk bersiap",
   speakSeconds: "Detik untuk berbicara",
+  beginEarly: "Peserta boleh mulai merekam sebelum waktu bersiap habis",
+  playback: "Peserta boleh menghentikan rekaman dan mendengarkannya",
   points: "Poin",
   pointsFor: "Poin diberikan untuk",
   forAll: "Seluruh jawaban",

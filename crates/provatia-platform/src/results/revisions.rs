@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
     AttemptId, AttemptResult, Client, ContentDescription, ItemId, QtiIdentifier, QtiValue,
-    RequestError, RevisionChange, RevisionReason,
+    RequestError, RevisionChange,
 };
 use serde::Serialize;
 use serde::de::IgnoredAny;
@@ -38,6 +38,8 @@ provatia_api::named_values! {
         CohortScores = "cohort_scores",
         /// A rescoring changed an outcome.
         Rescored = "rescored",
+        /// The CAT engine of an adaptive section counted the last answers.
+        LastReport = "last_report",
     }
 }
 
@@ -179,6 +181,7 @@ fn revision<Items>(
             };
         }
         Some(RevisionChange::Rescoring { .. }) => revision.kind = RevisionKind::Rescored,
+        Some(RevisionChange::LastReport { .. }) => revision.kind = RevisionKind::LastReport,
         Some(RevisionChange::ExternalScore {
             scorer,
             explanation,
@@ -192,7 +195,7 @@ fn revision<Items>(
                 revision.given_by = Some(scorer.clone());
                 revision.reason.clone_from(explanation);
                 RevisionKind::OutcomeGiven
-            } else if result.reason == RevisionReason::ExternalScoreCorrected {
+            } else if explanation.is_some() {
                 RevisionKind::Correction
             } else {
                 RevisionKind::Mark

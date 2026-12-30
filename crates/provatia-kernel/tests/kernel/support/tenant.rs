@@ -48,6 +48,14 @@ impl Tenant {
         Self::serving(installation, server, scopes).await
     }
 
+    /// [`Self::with_variables`], of an [`Installation::with_clock_off`] whose
+    /// clock the test moves.
+    pub(crate) async fn with_own_clock(scopes: &[&str], variables: &[(&str, &str)]) -> Self {
+        let installation = Installation::with_clock_off("0 s").await;
+        let server = installation.serve_with(variables).await;
+        Self::serving(installation, server, scopes).await
+    }
+
     /// [`Self::new`], with the kernel configured by `variables` besides the
     /// installation's own.
     pub(crate) async fn with_variables(scopes: &[&str], variables: &[(&str, &str)]) -> Self {

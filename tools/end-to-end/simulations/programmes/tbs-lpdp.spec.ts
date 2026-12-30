@@ -16,6 +16,7 @@ import {
   publishExamination,
   waitOut,
 } from "../../steps/simulation.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   answeredRuns,
   detailsRun,
@@ -251,3 +252,5 @@ test("a candidate of TBS LPDP who hid the time is warned with a minute left, and
     );
   });
 });
+
+takenByEachHand({ programme: "tbs-lpdp", test: "TBS LPDP" });

@@ -2,15 +2,14 @@ import type { RemainingTime, SaveId } from "@provatia/kernel-client";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Countdown } from "../src/countdown.ts";
+import { still, warmUp } from "./scripted-kernel.ts";
 
 /** The save identifier of the request that started a break. */
 const BREAK = "b7b2a2f0-2c4c-4c0a-9a35-0d8a4f6f5a11" as SaveId;
 
-/** The time left in a section and an item, in seconds. */
+/** The time left in a section and an item, in seconds, which runs. */
 function timers(section: number, item?: number): RemainingTime[] {
-  const left: RemainingTime[] = [
-    { unit: "section", identifier: "S1", title: "Warm-up", seconds: section },
-  ];
+  const left = warmUp(section);
   return item === undefined
     ? left
     : [
@@ -20,6 +19,7 @@ function timers(section: number, item?: number): RemainingTime[] {
           identifier: "I1",
           title: "Nearest planet",
           seconds: item,
+          running: true,
         },
       ];
 }
@@ -28,14 +28,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-test("a running countdown tells each time a timer reaches a whole second, and stops telling once every timer reaches zero", () => {
+test("a countdown tells each time a timer reaches a whole second, and stops telling once every timer reaches zero", () => {
   vi.useFakeTimers();
   const told: (readonly RemainingTime[])[] = [];
   const countdown: Countdown = new Countdown(() => {
     told.push(countdown.timers);
   });
   countdown.report({ remaining_times: timers(2.5, 1) }, false);
-  countdown.run(true);
   vi.advanceTimersByTime(4000);
   expect(told).toEqual([
     timers(2, 0.5),
@@ -45,32 +44,34 @@ test("a running countdown tells each time a timer reaches a whole second, and st
   ]);
 });
 
-test("a stopped countdown keeps the seconds its timers had left, and counts on from them once it runs again", () => {
+test("a time that the kernel reports as standing still keeps its seconds, beside one that runs", () => {
   vi.useFakeTimers();
-  const countdown = new Countdown(() => undefined);
-  countdown.report({ remaining_times: timers(60) }, false);
-  countdown.run(true);
-  vi.advanceTimersByTime(10_000);
-  countdown.run(false);
+  let told = 0;
+  const countdown = new Countdown(() => {
+    told += 1;
+  });
+  const reported = [...timers(60), ...still(timers(60, 20).slice(1))];
+  countdown.report({ remaining_times: reported }, false);
   vi.advanceTimersByTime(30_000);
-  expect(countdown.timers).toEqual(timers(50));
-  countdown.run(true);
-  vi.advanceTimersByTime(5000);
-  expect(countdown.timers).toEqual(timers(45));
+  expect(countdown.timers.map(({ seconds }) => seconds)).toEqual([30, 20]);
+  countdown.report({ remaining_times: still(timers(30, 20)) }, false);
+  vi.advanceTimersByTime(30_000);
+  expect(countdown.timers).toEqual(still(timers(30, 20)));
+  expect(told).toBe(30);
 });
 
-test("the time until the delivery's end counts down while the timers stand still, until the countdown stops", () => {
+test("the time until the delivery's end counts down while the timers stand still, and is told until the countdown stops", () => {
   vi.useFakeTimers();
   const told: (number | undefined)[] = [];
   const countdown: Countdown = new Countdown(() => {
     told.push(countdown.untilDeliveryEnd);
   });
   countdown.report(
-    { remaining_times: timers(60), seconds_until_delivery_end: 1200 },
+    { remaining_times: still(timers(60)), seconds_until_delivery_end: 1200 },
     false,
   );
   vi.advanceTimersByTime(2000);
-  expect(countdown.timers).toEqual(timers(60));
+  expect(countdown.timers).toEqual(still(timers(60)));
   expect(countdown.untilDeliveryEnd).toBe(1198);
   expect(told).toEqual([1199, 1198]);
   countdown.stop();
@@ -86,7 +87,6 @@ test("the seconds left are those until the first of its times ends, to the milli
     { remaining_times: timers(60, 45), seconds_until_delivery_end: 50 },
     false,
   );
-  countdown.run(true);
   vi.advanceTimersByTime(400);
   expect(countdown.secondsLeft).toBe(44.6);
   countdown.report(
@@ -108,7 +108,6 @@ test("of two answers under one version of the attempt, each time takes the lesse
     breaks: { current: BREAK, seconds_left: breaks },
   });
   countdown.report(reported(60, 300), false);
-  countdown.run(true);
   vi.advanceTimersByTime(10_000);
   countdown.report(reported(58, 298), true);
   expect(countdown.timers).toEqual(timers(50));

@@ -12,7 +12,7 @@ use time::OffsetDateTime;
 use crate::large_tests::start_beside;
 use crate::results::supply;
 use crate::support::adaptive::{
-    adaptive_attempt, adaptive_section, answer_and_move, presented, two_stages,
+    adaptive_attempt, adaptive_section, answer_and_move, first_score_told, presented, two_stages,
 };
 use crate::support::documents::{
     ESSAY, ITEM_TYPE, QTI, TEST_TYPE, item, item_of, item_ref, package, processed_item_of,
@@ -1002,6 +1002,7 @@ async fn an_attempt_that_cannot_be_re_evaluated_is_skipped_and_the_rescoring_end
 }
 
 /// kernel/results#Question of a CAT engine rescored
+/// kernel/results#Ability that a corrected key outdates
 #[tokio::test]
 async fn a_rescored_item_of_an_adaptive_section_leaves_what_the_engine_chose_and_gave() {
     let engine = TestCatEngine::start().await;
@@ -1043,12 +1044,13 @@ async fn a_rescored_item_of_an_adaptive_section_leaves_what_the_engine_chose_and
             scores,
             result["items"][0]["outcomes"]["EXPOSURE"]["base"]["float"],
             result["test_outcomes"]["THETA"]["base"]["float"],
+            result["outdated_outcomes"],
         ])
     };
     take(&attempt).await;
     assert_eq!(
         read(&attempt).await,
-        json!([[["Q1", 1.0], ["Q2", 1.0], ["Q3", 1.0]], 0.2, 0.4])
+        json!([[["Q1", 1.0], ["Q2", 1.0], ["Q3", 1.0]], 0.2, 0.4, []])
     );
     let reported = engine.received_for(Operation::SubmitResults).len();
 
@@ -1063,28 +1065,41 @@ async fn a_rescored_item_of_an_adaptive_section_leaves_what_the_engine_chose_and
         events[0]["state"],
         json!({ "attempts_skipped": 0, "skipped": [] })
     );
-    let corrected = json!([[["Q1", 0.0], ["Q2", 1.0], ["Q3", 1.0]], 0.2, 0.4]);
-    assert_eq!(read(&attempt).await, corrected);
+    let corrected = |outdated: Value| {
+        let scores = json!([["Q1", 0.0], ["Q2", 1.0], ["Q3", 1.0]]);
+        json!([scores, 0.2, 0.4, outdated])
+    };
+    assert_eq!(read(&attempt).await, corrected(json!(["THETA"])));
     assert_eq!(
         engine.received_for(Operation::SubmitResults).len(),
         reported,
         "the engine is told of no attempt that has ended"
     );
 
+    let given = json!({
+        "scorer": "engine",
+        "scores": [{ "outcome": "THETA", "value": float(0.4) }],
+    });
+    let path = format!("/v1/attempts/{}/result/scores", attempt.id);
+    let scorer = attempt.tenant.client_with(&["results:score"]).await;
+    let given = scorer.post_json(&path, &given, None).await;
+    assert_eq!(given.status, StatusCode::OK, "{}", given.text());
+    assert_eq!(
+        read(&attempt).await,
+        corrected(json!([])),
+        "the engine's owner computed the same again"
+    );
+
     let later = attempt.start_for(CANDIDATES[1]).await;
     take(&later).await;
-    assert_eq!(read(&later).await, corrected, "with the same answers");
-    let told = &engine.received_for(Operation::SubmitResults)[reported].body["assessmentResult"]["itemResult"]
-        [0]["outcomeVariables"];
-    let score = told
-        .as_array()
-        .expect("the outcomes the engine is told")
-        .iter()
-        .find(|outcome| outcome["identifier"] == "SCORE")
-        .map(|outcome| &outcome["value"]);
     assert_eq!(
-        score,
-        Some(&json!([{ "value": "0" }])),
+        read(&later).await,
+        corrected(json!([])),
+        "with the same answers"
+    );
+    assert_eq!(
+        first_score_told(&engine.received_for(Operation::SubmitResults)[reported]),
+        "0",
         "the engine chooses for who starts afterwards by the corrected key"
     );
 }

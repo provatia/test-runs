@@ -140,7 +140,14 @@ export function Rescoring({
     <Page
       title={words.rescore}
       parent={parent}
-      lead={<p>{words.rescoreConsequences}</p>}
+      lead={
+        <>
+          <p>{words.rescoreConsequences}</p>
+          {corrected.rows.some((content) => content.leaves_engine_score) ? (
+            <p>{words.leavesEngineScore}</p>
+          ) : null}
+        </>
+      }
     >
       <RefusalNotice refusal={rescoring.refusal} rules={rules} isOfRows />
       <section className="staff-section">

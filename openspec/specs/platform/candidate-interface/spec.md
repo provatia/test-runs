@@ -367,6 +367,14 @@ When the attempt is completed, the candidate interface SHALL say that every answ
 - **WHEN** a candidate ends an attempt of an examination whose candidates read `nothing`
 - **THEN** the page says that the result is not shown here and who tells it
 
+#### Scenario: Test that its CAT engine ends
+- **WHEN** the CAT engine of the last section gives no more items, with 29 minutes of the test left
+- **THEN** the page says that the candidate is done, and not that their time is up
+
+#### Scenario: CAT engine that failed to the end
+- **WHEN** the CAT engine of the last section fails for 10 minutes, which ends the attempt
+- **THEN** the page says that a failure ended the examination early, and whom to ask what follows
+
 #### Scenario: Attempt terminated by the close
 - **WHEN** an examination closes while a candidate's attempt is in progress
 - **THEN** the page says that the examination is over and that the responses saved are kept
@@ -422,6 +430,13 @@ Where the examination's candidates may cancel a result, the end page SHALL show 
 #### Scenario: Cancel not confirmed
 - **WHEN** a candidate presses Cancel the result and then goes back from the confirmation
 - **THEN** the result is neither kept nor cancelled, and both controls are offered again
+
+### Requirement: Result of a section cut short
+Beside a result of which a failure of a CAT engine cut a section short, the candidate interface SHALL say that a part of the examination ended early because of a failure, and whom to ask what that means for the result.
+
+#### Scenario: Engine that failed during a section
+- **WHEN** a CAT engine fails for 10 minutes during the second of three sections, and the candidate reads the released result
+- **THEN** the page shows the score, and beside it that a part of the examination ended early because of a failure
 
 ### Requirement: Released result
 For an access code of a released entry, whose candidates read anything but `nothing`, the candidate interface SHALL show what `specs/platform/results-release` "What a candidate reads" gives, with the candidate's name: each outcome with its label, value, and declared maximum, and the rank and number ranked where given (`specs/platform/ranks`). It SHALL say that a result awaiting a mark may still change, and offer the review the examination allows, in the player.

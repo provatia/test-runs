@@ -16,8 +16,11 @@ use serde_json::{Value, json};
 use crate::instance::Answer;
 use crate::publications::{Draft, credentials};
 use crate::release_at_completion::{answer, started};
+use crate::rescoring::rescore;
 use crate::result_of_attempt::score;
-use crate::support::{Published, adaptive_package, end, the_attempt, within, work_due};
+use crate::support::{
+    Published, adaptive_package, end, import_package, the_attempt, within, work_due,
+};
 
 /// The adaptive package of `engine`, which reports no outcome, with the
 /// test outcomes `declared`, as QTI, in place of its own, and the outcome
@@ -50,6 +53,9 @@ fn package(engine: &TestCatEngine, declared: &str, processing: &str) -> Vec<(Str
 /// The declaration of `THETA`, from -4 to 4, which a CAT engine sets, and of
 /// `SCORE`.
 const ABILITY: &str = r#"<qti-outcome-declaration identifier="THETA" cardinality="single" base-type="float" external-scored="externalMachine" interpretation="Ability" normal-minimum="-4" normal-maximum="4"/><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>"#;
+
+/// The item of the adaptive sample that a candidate is given first.
+const FIRST_ITEM: &str = "items/nearest.xml";
 
 /// The declaration of a level in words, which a CAT engine sets.
 const LEVEL: &str = r#"<qti-outcome-declaration identifier="LEVEL" cardinality="single" base-type="identifier" external-scored="externalMachine"/>"#;
@@ -118,7 +124,7 @@ async fn awaiting_a_mark_through(kernel_url: &str) -> Published {
 
 /// Returns once the candidate of `attempt`, who holds `token`, is at the
 /// question `item`, for which the attempt waits until the engine names it.
-async fn presented(token: &str, attempt: &str, item: &str) {
+pub(crate) async fn presented(token: &str, attempt: &str, item: &str) {
     let path = ["v1", "attempts", attempt, "state"];
     within(Duration::from_secs(30), async || {
         send_as_candidate(token, Method::GET, &path, None).await["position"] == item
@@ -147,7 +153,7 @@ async fn send(published: &Published, session: &str, outcome: &str, body: &Value)
     let path = format!("{result}/outcomes/{outcome}");
     published
         .instance
-        .replace_score((Method::PUT, &path), session, tag.as_deref(), body)
+        .replace((Method::PUT, &path), session, tag.as_deref(), body)
         .await
 }
 
@@ -173,7 +179,7 @@ async fn an_ability_the_engine_left_out_holds_the_release_back_until_staff_give_
     assert_eq!(
         left_out["engine_outcomes"],
         json!([{ "identifier": "THETA", "label": "Ability", "number_type": "float",
-                 "minimum": -4.0, "maximum": 4.0, "awaited": true }])
+                 "minimum": -4.0, "maximum": 4.0, "awaited": true, "outdated": false }])
     );
     let released: Value = published.release(&administrator, None).await.json();
     assert_eq!(
@@ -225,7 +231,7 @@ async fn of_two_abilities_given_at_once_one_is_taken_and_the_other_refused() {
         let (request, body) = ((Method::PUT, path.as_str()), json!({ "value": value }));
         published
             .instance
-            .replace_score(request, session, tag.as_deref(), &body)
+            .replace(request, session, tag.as_deref(), &body)
             .await
     };
 
@@ -380,14 +386,13 @@ async fn a_score_changed_after_the_release_is_a_revision_that_says_who_why_and_w
     assert_eq!(finals, [None, Some(28.455), Some(28.455), Some(35.727)]);
 }
 
-/// The adaptive sample as an author copies it: its engine sets the ability
-/// the test declares, and nothing is left for staff to give.
-#[tokio::test]
-async fn an_ability_the_engine_sets_makes_the_result_final() {
-    let engine = TestCatEngine::start().await;
-    let draft = Draft::of(&adaptive_package(&engine)).await;
+/// An examination of the adaptive sample as an author copies it, whose engine
+/// `engine` set the ability of the one attempt by the answer `ChoiceA` to the
+/// first question; and the session of an administrator.
+async fn with_an_ability_of(engine: &TestCatEngine) -> (Published, String) {
+    let draft = Draft::of(&adaptive_package(engine)).await;
     let published = draft
-        .published_with(&credentials(&engine, CLIENT_SECRET))
+        .published_with(&credentials(engine, CLIENT_SECRET))
         .await;
     let (_, token, attempt) = started(&published, 0).await;
     let send = async |method: Method, path: &[&str], body: Option<Value>| {
@@ -407,6 +412,14 @@ async fn an_ability_the_engine_sets_makes_the_result_final() {
     let administrator = published
         .staff_session("ani@example.org", &[Role::Administrator])
         .await;
+    (published, administrator)
+}
+
+/// Nothing is left for staff to give.
+#[tokio::test]
+async fn an_ability_the_engine_sets_makes_the_result_final() {
+    let engine = TestCatEngine::start().await;
+    let (published, administrator) = with_an_ability_of(&engine).await;
 
     let result = result(&published, &administrator).await;
 
@@ -422,6 +435,67 @@ async fn an_ability_the_engine_sets_makes_the_result_final() {
     assert_eq!(ability, Some(&json!({ "base": { "float": 0.4 } })));
 }
 
+/// platform/rescoring#Key corrected in an adaptive test
+#[tokio::test]
+async fn an_ability_by_an_answer_scored_otherwise_since_is_outdated_until_it_is_given() {
+    let engine = TestCatEngine::start().await;
+    let (published, administrator) = with_an_ability_of(&engine).await;
+    let instance = &published.instance;
+    let examination = format!("/v1/examinations/{}", published.examination);
+    // Whether the result says that its ability is outdated, whether the list
+    // does of the attempt, and how many results the release counts so.
+    let told = async || {
+        let read = async |path: &str| {
+            let path = format!("{examination}/{path}");
+            instance.read(&path, &administrator).await
+        };
+        let result = result(&published, &administrator).await;
+        let ability = &result["engine_outcomes"][0];
+        assert_eq!(result["status"], "final", "{result}");
+        json!([
+            ability["outdated"],
+            read("results").await["data"][0]["attempts"][0]["not_rescored"],
+            read("release").await["not_rescored"],
+        ])
+    };
+    assert_eq!(told().await, json!([false, false, 0]));
+
+    let corrected: Vec<(String, Vec<u8>)> = adaptive_package(&engine)
+        .into_iter()
+        .map(|(path, bytes)| {
+            if path != FIRST_ITEM {
+                return (path, bytes);
+            }
+            let item = String::from_utf8(bytes).expect("the item is UTF-8");
+            let [right, wrong] =
+                ["A", "B"].map(|key| format!("<qti-value>Choice{key}</qti-value>"));
+            assert!(item.contains(&right), "{item}");
+            (path, item.replace(&right, &wrong).into_bytes())
+        })
+        .collect();
+    let imported = import_package(instance, &published.session, &corrected).await;
+    assert_eq!(imported.status(), StatusCode::CREATED);
+    let path = format!("{examination}/corrected-content");
+    let listed = instance.read(&path, &administrator).await;
+    let item = &listed["data"][0];
+    assert_eq!(item["leaves_engine_score"], true, "{listed}");
+    let id = item["id"].as_str().expect("an item");
+    let path = format!("{examination}/annulments/{id}");
+    let annulment = instance.read(&path, &administrator).await;
+    assert_eq!(annulment["leaves_engine_score"], true, "{annulment}");
+
+    let version = json!({ "item": id, "version": item["version"] });
+    rescore(&published, &administrator, &version).await;
+    assert_eq!(told().await, json!([true, true, 1]));
+
+    let same = give(&published, &administrator, "THETA", &json!(0.4)).await;
+    assert_eq!(same.status(), StatusCode::OK, "{}", same.text());
+    within(Duration::from_secs(30), || async {
+        told().await == json!([false, false, 0])
+    })
+    .await;
+}
+
 /// platform/audit#Outcome whose answer was lost
 #[tokio::test]
 async fn an_outcome_the_kernel_took_whose_commit_was_lost_is_in_the_audit_trail() {
@@ -433,7 +507,7 @@ async fn an_outcome_the_kernel_took_whose_commit_was_lost_is_in_the_audit_trail(
     let database = &instance.database;
     database.fail_commits_writing("audit_records").await;
     let failed = instance
-        .replace_score(
+        .replace(
             (Method::PUT, &request),
             &administrator,
             tag.as_deref(),

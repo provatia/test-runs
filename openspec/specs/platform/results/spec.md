@@ -79,6 +79,13 @@ The results of an examination and of a candidate record and the result of an att
 - **WHEN** an administrator reads the result of an attempt whose essay has as `SCORE` the sum of `CONTENT` and `LANGUAGE`, its document, and the essay alone, before and after a marker gives 2 and 1
 - **THEN** each gives the essay no `SCORE` before, and 3 after
 
+### Requirement: Result whose marks no longer agree
+While a response that was settled awaits a mark again (`specs/platform/marking` "Mark changed by its marker"), its result SHALL be `awaiting_marking` to staff, in an export, and in a QTI document, SHALL have no rank, and SHALL have every outcome of the test and of that item rest on a score still awaited, although the kernel holds the score of before.
+
+#### Scenario: Marks that no longer agree
+- **WHEN** two marks of 4 have settled an essay of a ranked examination with a tolerance of 1, and one of the two markers changes theirs to 1
+- **THEN** the list of results, the result of the attempt, the export, and the QTI document give the result as awaiting a mark, without a score, and the entry has no rank; and once a third marker gives the 4 of before, each gives 4 as final
+
 ### Requirement: What a revision changed
 Each revision of a result after the first SHALL name each test outcome that was given from outside the test, and each other outcome candidates read whose value it changed, with the value before and after, without a value that rests on a score still awaited. One of an outcome staff gave SHALL also name who gave it and why, as they wrote it. The first revision with an annulled item SHALL name who annulled it, when, and why (`specs/platform/rescoring` "Annulling a question").
 
@@ -142,7 +149,7 @@ When an entry's results were released, by whom, its rank, and the termination, c
 - **THEN** that answer shows neither of them, and the answer to a later request shows them
 
 ### Requirement: Outcome a CAT engine left out
-A completed result that awaits a test outcome declared `externalMachine` that no cohort score targets, as when the CAT engine that would set it failed, SHALL have the status `awaiting_outcome`, and a release by staff SHALL leave its entry out. The result of an attempt SHALL name each outcome declared so that the entry does not hold (`specs/platform/entries` "Score from elsewhere"), with its label, its base type, its declared range, and whether the result awaits it.
+A completed result that awaits a test outcome declared `externalMachine` that no cohort score targets, as when its CAT engine failed or has yet to count the last answers, SHALL have the status `awaiting_outcome`, and a release by staff SHALL leave its entry out. The result of an attempt SHALL name each outcome declared so that the entry does not hold (`specs/platform/entries` "Score from elsewhere"), with its label, its base type, its declared range, and whether the result awaits it.
 
 #### Scenario: Engine that reports no ability
 - **WHEN** a candidate completes an adaptive test that declares the test outcome `THETA` `externalMachine`, and its CAT engine has reported no `THETA`
@@ -156,7 +163,7 @@ The results of an examination, those of a candidate record, and the result of an
 - **THEN** the results of the examination name `S1` for the first candidate's attempt and no section for the second's
 
 ### Requirement: Giving an outcome a CAT engine left out
-A request with `results:write` SHALL give an outcome that a result names so ("Outcome a CAT engine left out") a number of its base type within its declared range, or NULL, by which the result goes without it, whether the result awaits it or holds a value. The value SHALL replace the earlier one, and the same value again SHALL change nothing. A change of a released result SHALL state its reason, of at most 2,000 characters.
+A request with `results:write` SHALL give an outcome that a result names so ("Outcome a CAT engine left out") a number of its base type within its declared range, or NULL, by which the result goes without it, whether the result awaits it or holds a value. The value SHALL replace the earlier one, and the same value again SHALL change nothing, unless a rescoring has outdated the outcome. A change of a released result SHALL state its reason, of at most 2,000 characters.
 
 #### Scenario: Ability given by an administrator
 - **WHEN** an administrator gives `THETA` of a result that awaits it the value 0.7

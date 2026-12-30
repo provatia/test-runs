@@ -385,6 +385,16 @@ A room that entries alone state is answered after those named, for as long as on
 
 *Alternative: a table of rooms, to which entries refer.* A list would be refused for a room that nobody named before, or would leave each one typed wrongly behind.
 
+#### An incident is of one entry, of a room, or of the whole examination
+
+A fire alarm or a power cut happens to everybody at once. Written at one candidate, the report ties it to a person it does not concern.
+
+An incident therefore names an entry, or a room, or neither, and is one row whichever it is; the report and the record of each entry read those that concern it. The close of an examination is likewise one event with who asked for it, and each attempt it cut off is told by it, while an end for misconduct stays an end of its own.
+
+An incident of a room is erased with its examination alone. What staff write in it about one candidate outlives that candidate's record, so that the form asks for such words at the candidate.
+
+*Alternative: one press that writes the same incident at each entry of the room.* The report would tell a power cut thirty times, and a word to correct it would need thirty more.
+
 #### Access codes are read by the reference, and no answer to a list holds them
 
 A shop enters each buyer by a reference of its own, and reads the code by it. Both requests may be repeated, so it keeps no code. Whoever was withdrawn stays so: a list cannot tell a returning buyer from one withdrawn for fraud.
@@ -403,6 +413,12 @@ The player calls the kernel itself, so the kernel checks its requests as the ass
 
 *Alternative: one configuration of the browser for all examinations of an organisation.* What it allows differs between them, such as the microphone or the choice of a file, and so does the password that leaves it. The Browser Exam Keys are computed from it, and those of a past examination would admit to the next.
 
+#### The photos of a class are stored one by one, made small first
+
+The browser names each file by the reference it is called, makes a copy of 400 pixels, and sends that with the operation that stores one photo. What fails is told for each, and sending all again changes nothing. A class whose photos have 4 MB each would take an hour on a line of 3 Mbit/s.
+
+*Alternative: an archive in one request.* A lost connection would begin a gigabyte again, and its faults would need a report of their own.
+
 ### Marking and results
 
 #### Marking is blind, by item, with one or two marks
@@ -411,11 +427,41 @@ A marker receives a response chosen at random, which names no candidate. An exam
 
 *Alternative: every difference to a third marker.* On a scale of 0 to 10, marks a point apart would send much of an examination there.
 
+#### What was decided on a mark fixes it
+
+Until then its marker changes it: the new mark is a row of its own, and the one it replaces stays and counts no more, so that a contested score is explained by what was given, and when. A mark stands once somebody may have acted on it: a candidate, by a result it adds to; an administrator, by a correction; a third marker, who has seen both marks.
+
+*Alternative: a time limit, such as ten minutes.* A marker who sees after forty essays that they began too strictly would need an administrator for each.
+
+#### No answer tells a marker whether two marks agree
+
+A marker who learned it could try one value after another until theirs does. A mark is therefore answered without where its response stands, and one that awaits an adjudicator counts as marked to those who gave its two marks.
+
+*Alternative: say the state once the response is settled.* That it is not said would tell the same.
+
+#### A response may await adjudication again after it was settled
+
+Where a changed mark leaves two that give no score, the kernel still holds the score of before and calls the result final. The response keeps in `scored` that it does, and wherever the platform reads such a result, it takes it for one that awaits marking.
+
+*Alternative: refuse such a change.* It would tell the marker how their colleague marked.
+
+#### The markers of an examination are asked for at each request
+
+An administrator chooses staff members and platform credentials, and while there is none, every marker marks. A choice acts at once, also on whoever is marking, and what somebody holds who marks no more is free for the others. Who leaves stays chosen, so that the examination does not open to everybody unseen, and administrators can always mark.
+
+*Alternative: `staff_assignments`.* Its rows name a room, and none means nobody, while here none means everybody.
+
 #### A result may be released when the attempt ends
 
 An examination states whether its results wait for staff or are released as each attempt ends, as a practice test needs. A release changes the kernel first, by calls that a repeat does not double, and records the release last, so no candidate reads a result that is not recorded as released.
 
 *Alternative: the score in the test's feedback at its end.* QTI allows it. The assessment platform could not hold it back, rank it, or show it again later.
+
+#### A CAT engine's score waits for the last answers, and outlives a corrected key
+
+An engine hears of a stage once all of it is answered, so an attempt that ends within one would keep the ability from before it. Its result waits instead, up to 7 days, for the engine to answer [a last report](../../../../docs/kernel-api/adaptive-tests.md#the-last-report). Once its session has ended, CAT 1.0 has no call that takes a corrected answer. A rescoring therefore leaves the engine's score, and the result calls it outdated until someone gives it.
+
+*Alternative: a new session with the engine.* It would choose questions anew, and the candidate has answered others.
 
 #### An ability counts every question given, by the parameters the items state
 

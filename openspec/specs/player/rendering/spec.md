@@ -1140,6 +1140,40 @@ The recording interaction SHALL show each countdown, SHALL say as each starts an
 - **WHEN** a candidate whose recording was saved returns to the item
 - **THEN** the interaction says that the answer is recorded, and neither counts down nor records again
 
+### Requirement: Recording begun by the candidate
+Where the `data-begin-early` of a recording interaction is true, it SHALL offer a control during the preparation that starts the recording at once. Where a control goes that has the focus, the focus SHALL move to what the interaction says. For half a second after the preparation has ended by itself, a press SHALL not end the recording, as it was meant to start it.
+
+#### Scenario: Recording begun early
+- **WHEN** a candidate 10 seconds into a preparation of 420 seconds, whose interaction has a `data-begin-early` of `true`, presses "Start recording now" by the keyboard
+- **THEN** the interaction records at once, a screen reader announces it, and the focus is on what it says
+
+#### Scenario: Preparation that ends by itself
+- **WHEN** the preparation ends while the focus is on that control
+- **THEN** the control goes, and the focus is on what the interaction says
+
+#### Scenario: Press as the preparation ends
+- **WHEN** a candidate presses "Start recording now" just after the preparation has ended, where "Stop recording" now stands
+- **THEN** the recording goes on
+
+### Requirement: Recording heard by the candidate
+Where the `data-playback` of a recording interaction is true, it SHALL offer a control that ends the recording, and, once the answer is recorded, one that plays the recording and stops it, with its volume, as often as the candidate likes. Where the recording cannot be played, it SHALL say so, and that the answer is recorded all the same. An interaction that states neither attribute SHALL offer none of these controls.
+
+#### Scenario: Recording ended and heard by its candidate
+- **WHEN** a candidate ends a recording by the keyboard, plays it, and stops it as it plays
+- **THEN** a screen reader announces that the answer is recorded, the recording is heard until then, and the interaction offers to play it again and records no other
+
+#### Scenario: Recorded answer heard on return
+- **WHEN** a candidate returns to an item whose recording the kernel holds, plays it, and moves to another item as it plays
+- **THEN** the recording is heard, and falls silent as they move
+
+#### Scenario: Recorded answer that cannot be played
+- **WHEN** a candidate without a connection plays a recording that the kernel alone holds
+- **THEN** the interaction says that it could not be played and that the answer is recorded all the same, and offers to play it again
+
+#### Scenario: Recording that states neither
+- **WHEN** a candidate prepares and records an answer to an interaction with neither attribute
+- **THEN** no control starts, ends, or plays the recording
+
 ### Requirement: Microphone refused
 Where the browser refuses the microphone or finds none, or the microphone is gone during the preparation, the recording interaction SHALL say so, counting nothing down, with what the candidate can do, and a control that asks for it again, and SHALL start the preparation once the microphone is granted.
 

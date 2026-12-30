@@ -20,6 +20,7 @@ What each term of Provatia means, in the order a reader meets them. A term is wr
 | portable custom interaction | An interaction whose code the content carries, which runs in a sandbox | PCI (except in `qtiCustomInteractionContext` and similar identifiers) |
 | PNP document | A candidate's access needs and preferences, in the form of the 1EdTech standard | PNP, profile |
 | CAT engine | A service outside Provatia that chooses the items of an adaptive section | adaptive engine, external engine |
+| last report | What the kernel tells a CAT engine of an adaptive section that an attempt left before the engine ended it: the answers that the engine has yet to count | — |
 | learning platform | The service from which a learner launches the LTI tool, such as a course site | LMS, platform (alone) |
 | assessment platform | The service in which an institution holds its examinations; a client of the kernel | platform (alone, which leaves "learning platform" ambiguous), administration service |
 | organisation | One customer of the assessment platform, bound to one tenant of the kernel | institution, customer (for the thing the assessment platform stores) |

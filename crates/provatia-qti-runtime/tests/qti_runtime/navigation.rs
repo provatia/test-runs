@@ -369,10 +369,7 @@ fn an_adaptive_section_entered_asks_for_its_next_stage_whatever_its_pre_conditio
                 StageOutcomes::default(),
             )
             .unwrap_or_else(|error| panic!("{reference}: {error}"));
-        assert_eq!(
-            session.running_adaptive_sections(),
-            std::slice::from_ref(&section)
-        );
+        assert_eq!(session.finished_adaptive_sections(), []);
         assert!(!session.awaits_stage(), "{reference} is presented");
         session.begin(&content, at(1_000)).expect("the item begins");
         session

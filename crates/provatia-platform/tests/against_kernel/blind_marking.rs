@@ -17,7 +17,8 @@ use crate::support::{
     the_attempt, within, written_and_drawn,
 };
 
-/// The answer to a request of `marker` to `path`, with `body` if any.
+/// The answer to a request of `marker` to `path`, with `body` if any, made on
+/// whatever it changes.
 async fn ask(
     published: &Published,
     marker: &str,
@@ -25,6 +26,7 @@ async fn ask(
     body: Option<&Value>,
 ) -> Answer {
     let request = published.instance.with_session(method, path, marker);
+    let request = request.header("If-Match", "*");
     match body {
         Some(body) => request.json(body),
         None => request,
@@ -128,7 +130,19 @@ async fn no_answer_to_a_marker_names_the_candidate_the_entry_the_attempt_or_the_
             None,
             409,
         ),
-        (Method::GET, format!("/v1/responses/{written}"), None, 404),
+        (Method::GET, format!("/v1/responses/{written}"), None, 200),
+        (
+            Method::PUT,
+            format!("/v1/responses/{written}/own-mark"),
+            Some(json!({ "values": { "SCORE": 3 } })),
+            200,
+        ),
+        (
+            Method::GET,
+            format!("/v1/examinations/{examination}/marking-progress"),
+            None,
+            200,
+        ),
         (
             Method::DELETE,
             format!("/v1/responses/{drawn}/reservation"),
@@ -173,7 +187,14 @@ async fn a_file_of_a_taken_response_is_downloaded_by_its_marker_alone() {
     );
 
     let downloaded = ask(&published, &first, (Method::GET, &path), None).await;
+    let marks = format!("/v1/responses/{}/marks", identifier(&taken["id"]));
+    let values = json!({ "values": { "SCORE": 4 } });
+    let marked = ask(&published, &first, (Method::POST, &marks), Some(&values)).await;
+    // To change their mark, they see again what they marked.
+    let again = ask(&published, &first, (Method::GET, &path), None).await;
 
+    assert_eq!(marked.status(), StatusCode::CREATED, "{}", marked.text());
+    assert_eq!(again.body(), downloaded.body());
     assert_eq!(file["mime"], "image/png");
     assert_eq!(file["extension"], "png");
     assert_eq!(downloaded.status(), StatusCode::OK);

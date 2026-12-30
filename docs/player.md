@@ -102,13 +102,13 @@ stateDiagram-v2
   Break --> Paused: a client suspends the attempt
   Item --> Waiting: the next stage is being chosen
   Waiting --> Item: the CAT engine answers
+  Waiting --> Review: the CAT engine gives no more items or fails for 10 minutes,<br/>or a client or the end of the delivery ends the attempt
   [*] --> Scheduled: the first test part is not open
   Item --> Scheduled: a test part ends before the next opens
   Scheduled --> Item: the part opens
   Item --> Review: ended by the candidate, a client,<br/>or the end of the time or the delivery
   Paused --> Review
   Break --> Review
-  Waiting --> Review
   Scheduled --> Review
 ```
 
@@ -537,7 +537,7 @@ A page whose content security policy restricts these allows them, as a `srcdoc` 
 
 ### The recording interaction
 
-QTI has no interaction that records sound, so a package states one as a portable custom interaction of the type identifier `urn:provatia:interaction:recording`, bound to a single `file` response, with `data-preparation-seconds` and `data-response-seconds`. The player runs it with a component of its own, loaded when an item first uses it, and loads nothing of the module the package names for it, which serves another player:
+QTI has no interaction that records sound, so a package states one as a portable custom interaction of the type identifier `urn:provatia:interaction:recording`, bound to a single `file` response, with `data-preparation-seconds` and `data-response-seconds`, and, where the candidate goes at a pace of their own, `data-begin-early` and `data-playback`. The player runs it with a component of its own, loaded when an item first uses it, and loads nothing of the module the package names for it, which serves another player:
 
 ```mermaid
 stateDiagram-v2
@@ -548,12 +548,12 @@ stateDiagram-v2
   listening --> preparing: heard, or still for 20 seconds
   listening --> refused: microphone unplugged
   asking --> preparing: granted
-  preparing --> recording: preparation ends
+  preparing --> recording: preparation ends,<br/>or the candidate starts
   preparing --> refused: microphone unplugged
   preparing --> empty: the recorder does not start
   preparing --> unrecorded: no time is left to record
   unrecorded --> recording: time is granted
-  recording --> recorded: response time ends, a time limit nears,<br/>the item is left, the test ends, a break is confirmed,<br/>or the microphone is unplugged
+  recording --> recorded: response time ends, the candidate stops it,<br/>a time limit nears,<br/>the item is left, the test ends, a break is confirmed,<br/>or the microphone is unplugged
   recording --> empty: ends by itself, or the candidate ends it,<br/>with nothing recorded
   recording --> asking: a time limit, a break, or a suspension<br/>stops it with nothing recorded
   empty --> asking: Ask again
@@ -566,6 +566,8 @@ stateDiagram-v2
 | The microphone | Asked for through a frame of the page's origin that holds no content and runs no script, to which `allow="microphone"` delegates it. A frame of the content has an opaque origin, to which no browser grants a microphone. A page that sets a permissions policy allows `microphone=(self)` |
 | What is heard first | Where a media interaction of the item starts by itself, the preparation starts once it has played to its end, with the plays that `loop` adds up to `max-plays`; or once it has stood still for 20 seconds, as where it does not load or is paused, so that no candidate waits for ever. The time limits run on meanwhile |
 | The times | Multiplied by the `time-multiplier` of the PNP document's additional testing time; additional minutes leave them as stated |
+| `data-begin-early` of `true` | Gives the candidate a control, while they prepare, that starts the recording at once. Without it the preparation runs to its end |
+| `data-playback` of `true` | Gives the candidate a control that ends the recording, and once it is recorded one that plays it and stops it, with the volume, as often as they like. It records no other. The bytes are those just recorded, or come from the kernel; a page whose content security policy restricts `media-src` allows `blob:` for it |
 | A time limit that ends first | Ends the recording as early as the kernel needs to have it in time: 3 seconds, and as long as an upload of 750 kbit/s takes, which is 5 seconds before for 45 seconds of speech and 21 for 7 minutes. The interaction says and counts the seconds that are left to speak. A time limit that leaves the whole response time is that much longer than the preparation and the response |
 | What is said | Each phase once, as it starts, through a status; the time left shows in a timer, which a screen reader reads when asked |
 | The recording | AAC in MP4 where the browser records it, otherwise Opus in WebM, at 32 kbit/s; in memory alone while it is made, since one kept on the device would forbid a second try, and leave the voice of its candidate on a shared computer. A reload, which the browser asks to confirm, loses it, after which the interaction says so and starts again; once it has ended, it is held on the device as any answer until the kernel has it. One that holds nothing, as where its recorder was stopped within its first 0.1 seconds, is no answer |

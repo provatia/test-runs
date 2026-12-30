@@ -18,9 +18,8 @@ use axum::response::{IntoResponse, Response};
 use provatia_api::{
     InvalidField, MAX_BODY_READ_TIME, RequestError, held_length, read_limited, require_media_type,
 };
-use provatia_service::sealing::OpenError;
 use provatia_service::sealing::SealingKeys;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, Postgres, QueryBuilder};
 use time::OffsetDateTime;
 
 use super::endpoints::{CandidateRecordView, found};
@@ -170,15 +169,28 @@ pub(crate) async fn delete(
     Ok(deleted.rows_affected() > 0)
 }
 
+/// Erases the photos of the organisation `transaction` acts for that none of
+/// `keys` opens, and returns how many.
+pub(crate) async fn delete_unreadable(
+    transaction: &mut PgConnection,
+    keys: &SealingKeys,
+) -> Result<u64, sqlx::Error> {
+    let readable: Vec<_> = keys.each().map(|key| key.id().to_vec()).collect();
+    let deleted =
+        sqlx::query("DELETE FROM candidate_photos WHERE substring(photo FROM 1 FOR 8) <> ALL ($1)")
+            .bind(readable)
+            .execute(transaction)
+            .await?;
+    Ok(deleted.rows_affected())
+}
+
 /// The photo of the candidate record `record`, of the organisation
 /// `organization` that `transaction` acts for, opened with `key`; `None`
-/// when it holds none, or one sealed under a key that was lost, which is
-/// shown again once it is stored again.
+/// when it holds none.
 ///
 /// # Errors
 ///
-/// Returns the database's error, a decoding error when a photo sealed under
-/// `key` does not open.
+/// Returns the database's error, a decoding error when a photo does not open.
 pub async fn load(
     transaction: &mut PgConnection,
     key: &SealingKeys,
@@ -190,14 +202,11 @@ pub async fn load(
             .bind(record)
             .fetch_optional(transaction)
             .await?;
-    let Some(sealed) = sealed else {
-        return Ok(None);
-    };
-    match key.open(&sealed, &sealing_context(organization, record)) {
-        Ok(photo) => Ok(Some(photo)),
-        Err(OpenError::OtherKey) => Ok(None),
-        Err(error) => Err(sqlx::Error::Decode(Box::new(error))),
-    }
+    let context = sealing_context(organization, record);
+    sealed
+        .map(|sealed| key.open(&sealed, &context))
+        .transpose()
+        .map_err(|error| sqlx::Error::Decode(Box::new(error)))
 }
 
 /// Those of `records`, of the organisation `transaction` acts for, that hold
@@ -213,6 +222,33 @@ pub(crate) async fn list_held(
     .fetch_all(transaction)
     .await?;
     Ok(held.into_iter().collect())
+}
+
+/// The condition, after `AND`, that the candidate record `column` names
+/// lacks a photo, or, without `lacking`, that it does not. It lacks one when
+/// it holds none and has an entry, not withdrawn, in an examination that is
+/// not closed, a draft counting as closed at its `closes_at`, as at the
+/// retention ([`erase_due`]).
+pub(super) fn push_lacking(
+    statement: &mut QueryBuilder<Postgres>,
+    column: &'static str,
+    lacking: bool,
+) {
+    statement
+        .push(if lacking { " AND (" } else { " AND NOT (" })
+        .push("NOT EXISTS (SELECT FROM candidate_photos WHERE candidate_record_id = ")
+        .push(column)
+        .push(
+            ") AND EXISTS (
+                 SELECT FROM entries AS awaited
+                 JOIN examinations AS awaiting USING (organization_id, examination_id)
+                 WHERE awaited.state <> 'withdrawn'
+                   AND (awaiting.state = 'published'
+                        OR awaiting.state = 'draft' AND awaiting.closes_at > now())
+                   AND awaited.candidate_record_id = ",
+        )
+        .push(column)
+        .push("))");
 }
 
 /// Those of `records`, as [`list_held`] gives them, when the scopes `scopes`

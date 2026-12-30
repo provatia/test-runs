@@ -1,5 +1,5 @@
 /** The lines of a text, and what the first words of each say it is. */
-import { ANSWER, EXPLAINED, EXPLANATION, LETTER_ALONE } from "./answers.ts";
+import { ANSWER, behindOptions, EXPLAINED, EXPLANATION } from "./answers.ts";
 import { headsAnswers, KEY, keyedOf, keyOf, type Keys } from "./keys.ts";
 import { LOST_TABLE } from "./marks.ts";
 import {
@@ -164,7 +164,7 @@ function kindOf(line: Line, before: string, count: number): Row["kind"] {
   }
   if (
     answer !== undefined ||
-    LETTER_ALONE.test(words) ||
+    behindOptions(words) !== undefined ||
     namesExplanation(line)
   ) {
     return "closing";

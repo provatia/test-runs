@@ -400,6 +400,21 @@ pub(crate) struct EngineCallError {
     pub(crate) failure: EngineCallFailure,
 }
 
+impl EngineCallError {
+    /// Whether the engine refuses the request itself, and would again: as a
+    /// bad one, with 400, or of a session that it has ended, with 404 (CAT 1.0
+    /// REST binding, section 2.4).
+    pub(crate) fn is_refusal(&self) -> bool {
+        matches!(
+            self,
+            Self {
+                party: Party::Engine,
+                failure: EngineCallFailure::Status(StatusCode::BAD_REQUEST | StatusCode::NOT_FOUND),
+            }
+        )
+    }
+}
+
 /// Why a call to a CAT engine or its token endpoint failed.
 #[derive(Debug)]
 pub(crate) enum EngineCallFailure {

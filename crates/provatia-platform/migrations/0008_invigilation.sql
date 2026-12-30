@@ -51,14 +51,16 @@ CALL provatia_isolate('interventions');
 GRANT SELECT, INSERT, UPDATE (asked_at, recorded_at), DELETE ON interventions
     TO provatia_platform_organization;
 
--- What an invigilator or a proctoring service records of an entry,
--- which no statement of the assessment platform changes, and which goes with
--- its entry.
+-- What an invigilator or a proctoring service records of an entry, or, with
+-- none, of a room, or, with neither, of a whole examination. Nothing changes
+-- it but the renaming of its room, and it goes with its entry or its
+-- examination.
 CREATE TABLE incidents (
     organization_id uuid             NOT NULL,
     incident_id     uuid             NOT NULL,
     examination_id  uuid             NOT NULL,
-    entry_id        uuid             NOT NULL,
+    entry_id        uuid,
+    room            text,
     attempt_id      text,
     text            text             NOT NULL,
     severity        double precision CHECK (severity BETWEEN 0 AND 1),
@@ -68,19 +70,24 @@ CREATE TABLE incidents (
     occurred_at     timestamptz      NOT NULL,
     recorded_at     timestamptz      NOT NULL,
     PRIMARY KEY (organization_id, incident_id),
+    CHECK (entry_id IS NULL OR room IS NULL),
+    CHECK (entry_id IS NOT NULL OR attempt_id IS NULL),
     FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE,
     FOREIGN KEY (organization_id, entry_id) REFERENCES entries ON DELETE CASCADE
 );
 
--- The incidents of an examination, and those of an entry, in the order of
--- the times they occurred.
+-- The incidents of an examination, those of an entry, and those of no entry,
+-- in the order of the times they occurred.
 CREATE INDEX incidents_of_examination
     ON incidents (organization_id, examination_id, occurred_at, incident_id);
 CREATE INDEX incidents_of_entry ON incidents (organization_id, entry_id, occurred_at, incident_id);
+CREATE INDEX incidents_of_rooms
+    ON incidents (organization_id, examination_id, occurred_at, incident_id)
+    WHERE entry_id IS NULL;
 
 CALL provatia_isolate('incidents');
 
-GRANT SELECT, INSERT ON incidents TO provatia_platform_organization;
+GRANT SELECT, INSERT, UPDATE (room) ON incidents TO provatia_platform_organization;
 
 -- A break the candidate of an entry took from its attempt, as the kernel's
 -- activity trail holds it once the attempt is completed, with what ended

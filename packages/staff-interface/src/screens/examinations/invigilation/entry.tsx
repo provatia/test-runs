@@ -37,6 +37,7 @@ import { TimeChoice } from "./give-time.tsx";
 import { IncidentForm } from "./incident-form.tsx";
 import {
   isOnBreak,
+  minutesWithoutEngine,
   nameOf,
   OBSERVED_AFTER_MILLISECONDS,
   referenceOf,
@@ -58,6 +59,7 @@ function Standing({
   const left = attempt?.seconds_left;
   const waited = since === undefined ? 0 : minutesSince(since);
   const taken = isOnBreak(entry) ? attempt?.break : undefined;
+  const withoutEngine = minutesWithoutEngine(entry);
   const standing =
     state === "waiting"
       ? waited === 0
@@ -73,7 +75,9 @@ function Standing({
           ? attempt.suspension_reason === "safe_exam_browser_required"
             ? words.isPausedOutsideSafeExamBrowser
             : words.isPaused
-          : words.standings[standingName(entry)];
+          : withoutEngine === undefined
+            ? words.standings[standingName(entry)]
+            : words.awaitsEngine(shownMinutes(withoutEngine, language));
   return (
     <>
       <p>
@@ -92,6 +96,7 @@ function Standing({
       {taken?.seconds_left === undefined ? null : (
         <p>{words.breaksLeft(shownRemaining(taken.seconds_left))}</p>
       )}
+      {withoutEngine === undefined ? null : <p>{words.engineFails}</p>}
       {state === "waiting" && attempt !== undefined ? (
         <p>{words.isMoving}</p>
       ) : null}
@@ -366,7 +371,10 @@ export function InvigilatedEntry({
       {scopes.includes("invigilation:write") &&
       state !== undefined &&
       state !== "draft" ? (
-        <IncidentForm path={path} onRecorded={record.reload} />
+        <section className="staff-section">
+          <h2>{areaStrings.incidents.recordHeading}</h2>
+          <IncidentForm path={path} onRecorded={record.reload} />
+        </section>
       ) : null}
       <EntryRecordSection loaded={record} unitName={unitName} />
     </Page>

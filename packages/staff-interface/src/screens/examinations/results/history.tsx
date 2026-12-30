@@ -19,6 +19,7 @@ import {
 import { Link } from "../../../navigation/routing.tsx";
 import { shownMoment } from "../../../time/shown.ts";
 import { questionName } from "../question.ts";
+import { whyUncounted } from "./marks.tsx";
 import { shownValue } from "./values.tsx";
 
 /** Something that made the result what it is. */
@@ -116,8 +117,10 @@ function stepsOf(
 ): readonly Step[] {
   const words = strings.results;
   const number = new Intl.NumberFormat(language);
-  const refusal = ({ refused }: { readonly refused?: string }) =>
-    refused === undefined ? [] : [words.doesNotCount, words.outsideRange];
+  const uncounted = (given: Parameters<typeof whyUncounted>[0]) => {
+    const why = whyUncounted(given, words);
+    return why === undefined ? [] : [words.doesNotCount, why];
+  };
   return [
     ...result.revisions.flatMap((revision) =>
       stepsOfRevision(revision, result, strings, language),
@@ -135,7 +138,7 @@ function stepsOf(
             question,
           ),
           actor: mark.marked_by,
-          changes: refusal(mark),
+          changes: uncounted(mark),
         })),
         ...(item.marks?.corrections ?? []).map((correction) => ({
           id: correction.id,
@@ -143,7 +146,7 @@ function stepsOf(
           title: words.correctedTo(number.format(correction.value), question),
           actor: correction.corrected_by,
           reason: correction.reason,
-          changes: refusal(correction),
+          changes: uncounted(correction),
         })),
       ];
     }),

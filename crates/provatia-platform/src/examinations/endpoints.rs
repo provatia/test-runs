@@ -20,9 +20,9 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::awaited::{self, Awaited, Awaiting};
-use super::breaks::UnfitBreaks;
 use super::changes;
 use super::context::ContextValues;
+use super::cut_short::CutShort;
 use super::entries::{self, RoomEntries};
 use super::entry_times::{self, LongerTime, Told};
 use super::held;
@@ -824,13 +824,14 @@ pub(crate) async fn list(
     let (mut transaction, held) =
         authorized(state.pool(), organization, actor, Scope::ExaminationsRead).await?;
     let bound = assignments::bound_staff_member(&mut transaction, actor).await?;
+    let reader = (authenticated.staff_actor(), held.as_slice());
     let rows = super::list(
         &mut transaction,
         &ExaminationQuery {
             state: asked.state,
             awaiting: asked
                 .awaiting
-                .map(|something| Awaiting::of(&held, bound, something)),
+                .map(|something| Awaiting::of(reader, bound, something)),
             test: asked.test,
             page: Some(page),
             order: asked.order,
@@ -840,7 +841,7 @@ pub(crate) async fn list(
     .await?;
     let page = page.page(rows, |examination| examination.id.uuid().as_u128());
     let listed: Vec<_> = page.data.iter().map(|examination| examination.id).collect();
-    let awaited = awaited::count(&mut transaction, &held, bound, &listed).await?;
+    let awaited = awaited::count(&mut transaction, reader, bound, &listed).await?;
     let versions: Vec<_> = (page.data.iter())
         .map(|examination| examination.settings.tested())
         .collect();
@@ -1103,7 +1104,7 @@ pub(crate) struct ExaminationInFull {
     /// version within 1 second.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    unfit_breaks: Option<UnfitBreaks>,
+    cut_short: Option<CutShort>,
     /// Of a draft, what the papers of its candidates are worth, where its test
     /// is scored in points and gives them items worth different points.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1205,7 +1206,7 @@ impl Progress {
 struct OfTest {
     shared_items: Option<Vec<SharedItems>>,
     maximum_seconds: Option<u64>,
-    unfit_breaks: Option<UnfitBreaks>,
+    cut_short: Option<CutShort>,
     longer_times: Option<Vec<LongerTime>>,
     candidate_needs: Option<CandidateNeeds>,
 }
@@ -1225,14 +1226,14 @@ impl OfTest {
         let rooms = rooms.filter(|_| reads_candidates);
         let Told {
             maximum_seconds,
-            unfit_breaks,
+            cut_short,
             longer_times,
         } = entry_times::tell(transaction, examination, described, rooms).await?;
         let needs = CandidateNeeds::in_examination(transaction, examination, described).await?;
         Ok(Self {
             shared_items: Some(shared),
             maximum_seconds,
-            unfit_breaks,
+            cut_short,
             longer_times: reads_candidates.then_some(longer_times),
             candidate_needs: Some(needs),
         })
@@ -1248,7 +1249,7 @@ impl OfTest {
     description = "The examination, with the number of its entries, when its first result \
                    was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the \
                    progress of a rescoring while one runs, the last two as the kernel holds them, the rooms in \
-                   which somebody may take longer than the test gives everyone, and the other \
+                   which additional time or breaks let somebody take longer, and the other \
                    examinations that can present items of its test version; of a draft, also how many of its \
                    entries may not finish before its end with their additional time or breaks, and what \
                    their papers are worth where that differs.",
@@ -1293,7 +1294,8 @@ pub(crate) async fn get(
     let entries = counted.values().map(|counted| counted.entries).sum();
     (found.settings).retain_rooms(|room| covered.covers(Some(room)));
     let bound = covered.bound(actor);
-    let awaited = awaited::count(&mut transaction, &held, bound, &[examination]).await?;
+    let reader = (authenticated.staff_actor(), held.as_slice());
+    let awaited = awaited::count(&mut transaction, reader, bound, &[examination]).await?;
     let cohort_scoring = if held.contains(&Scope::ResultsRead) {
         cohort_endpoints::view(&mut transaction, &found).await?
     } else {
@@ -1351,7 +1353,7 @@ pub(crate) async fn get(
             counting_right_answers,
             last_rescoring,
             shared_items: of_test.shared_items,
-            unfit_breaks: of_test.unfit_breaks,
+            cut_short: of_test.cut_short,
             paper_points,
             candidate_needs: of_test.candidate_needs,
         },

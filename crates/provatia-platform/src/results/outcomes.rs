@@ -29,10 +29,10 @@ use crate::api::kernel;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::cohort_scoring;
 use crate::content::outcome_labels::label_of;
-use crate::examinations;
 use crate::examinations::entries;
 use crate::examinations::needs;
-use crate::id::{AttemptId, ExaminationId};
+use crate::examinations::{self, Examination};
+use crate::id::{AttemptId, ExaminationId, OrganizationId};
 use crate::marking::corrections;
 use crate::records::{AuditRecord, unconfirmed};
 use crate::state::ApiState;
@@ -89,6 +89,9 @@ pub(super) struct EngineOutcome {
     /// Whether the result awaits it, since the engine left it out and no one
     /// has given it.
     awaited: bool,
+    /// Whether it counts an answer by a score that a rescoring has changed
+    /// since. A value given takes its place, the same one included.
+    outdated: bool,
 }
 
 impl EngineOutcome {
@@ -104,30 +107,25 @@ impl EngineOutcome {
             .iter()
             .filter(|outcome| is_given_by_staff(description, outcome, scores))
             .map(|outcome| {
-                Self::new(
-                    outcome,
-                    result.awaiting_scores.contains(&outcome.identifier),
-                )
+                let identifier = &outcome.identifier;
+                Self {
+                    identifier: identifier.as_str().to_owned(),
+                    label: label_of(outcome),
+                    number_type: NumberType::of(outcome),
+                    minimum: outcome.minimum,
+                    maximum: outcome.maximum,
+                    awaited: result.awaiting_scores.contains(identifier),
+                    outdated: result.outdated_outcomes.contains(identifier),
+                }
             })
             .collect()
-    }
-
-    fn new(outcome: &OutcomeDescription, awaited: bool) -> Self {
-        Self {
-            identifier: outcome.identifier.as_str().to_owned(),
-            label: label_of(outcome),
-            number_type: NumberType::of(outcome),
-            minimum: outcome.minimum,
-            maximum: outcome.maximum,
-            awaited,
-        }
     }
 }
 
 /// The entity tag of `result`, of the test `description` describes, on which
 /// staff give one of its outcomes in an examination that states `scores`: of
-/// the value of each that staff may give, or that it is awaited, and not of
-/// what marks and other scores change.
+/// the value of each that staff may give, or that it is awaited or outdated,
+/// and not of what marks and other scores change.
 pub(super) fn entity_tag<Items>(
     result: &AttemptResult<Items>,
     description: &ContentDescription,
@@ -138,11 +136,31 @@ pub(super) fn entity_tag<Items>(
         .map(|outcome| &outcome.identifier)
         .map(|outcome| {
             let is_awaited = result.awaiting_scores.contains(outcome);
+            let is_outdated = result.outdated_outcomes.contains(outcome);
             let held = result.test_outcomes.get(outcome).map(|held| &held.0);
-            (outcome.as_str(), is_awaited, held)
+            (outcome.as_str(), is_awaited, is_outdated, held)
         })
         .collect();
     EntityTag::of_value(&given)
+}
+
+/// Whether a CAT engine computes a score of the test of `examination`, of
+/// `organization`: one that a rescoring leaves as it was.
+pub(super) async fn are_from_an_engine(
+    state: &ApiState,
+    client: &Client,
+    organization: OrganizationId,
+    examination: &Examination,
+) -> Result<bool, ApiError> {
+    let (test, version) = examination.settings.tested();
+    let description = (state.descriptions)
+        .of_test(client, organization, (&test, version))
+        .await
+        .map_err(|error| kernel::failure(&error))?;
+    let scores = &examination.settings.cohort_scores;
+    Ok(!description.adaptive_sections.is_empty()
+        && (description.outcomes.iter())
+            .any(|outcome| is_given_by_staff(&description, outcome, scores)))
 }
 
 /// Whether staff may give `outcome`, of the test `description` describes, for
@@ -197,7 +215,7 @@ fn value_of(outcome: &OutcomeDescription, given: &Value) -> Result<QtiValue, Api
 const READINGS: usize = 3;
 
 /// Whether `result` holds `value` for `outcome` already, or no value where
-/// `value` is NULL.
+/// `value` is NULL. One that a rescoring outdated is given anew.
 fn is_held<Items>(
     result: &AttemptResult<Items>,
     outcome: &OutcomeDescription,
@@ -207,7 +225,10 @@ fn is_held<Items>(
         held == value || (held.number().is_some() && held.number() == value.number())
     };
     let held = result.test_outcomes.get(&outcome.identifier);
-    !result.awaiting_scores.contains(&outcome.identifier) && held.map_or(value.is_null(), is_value)
+    ![&result.awaiting_scores, &result.outdated_outcomes]
+        .iter()
+        .any(|unsettled| unsettled.contains(&outcome.identifier))
+        && held.map_or(value.is_null(), is_value)
 }
 
 /// A value of an outcome, as staff give it for one attempt.
@@ -286,8 +307,9 @@ fn refused(member: &str, detail: String) -> ApiError {
                    `engine_outcomes`. One with the status `awaiting_outcome` is final once it awaits no score, one \
                    from elsewhere that its entry holds included, and no mark. A value given again replaces the \
                    earlier one, or the one the CAT engine set, which takes a `reason` once the entry's results are \
-                   released, and the same value again changes nothing. The result's `revisions` hold each, with who \
-                   gave it and why. It is given on the result as it was read, by its entity tag.",
+                   released. The same value again changes nothing, unless the outcome is `outdated`. The \
+                   result's `revisions` hold each, with who gave it and why. It is given on the result as it was \
+                   read, by its entity tag.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt, completed"),
         ("outcome" = String, Path, description = "The outcome's identifier, as `engine_outcomes` lists it, such as `THETA`"),

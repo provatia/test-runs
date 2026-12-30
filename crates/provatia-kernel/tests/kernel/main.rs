@@ -5,6 +5,7 @@ mod adaptive_credentials;
 mod adaptive_delivery;
 mod adaptive_endings;
 mod adaptive_failures;
+mod adaptive_last_reports;
 mod adaptive_restarts;
 mod adaptive_sections;
 mod adaptive_sequences;

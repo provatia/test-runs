@@ -30,8 +30,9 @@ import { useNavigate } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
 import { AccessNeedsSection } from "./access-needs.tsx";
 import { CandidateResults } from "./results.tsx";
+import { smallPhoto } from "./small-photo.ts";
 
-/** The scopes that together read everything about a candidate. */
+/** The scopes that together read everything about a candidate, a photo included. */
 const COPY_SCOPES: readonly Scope[] = [
   "candidates:read",
   "audit:read",
@@ -40,6 +41,7 @@ const COPY_SCOPES: readonly Scope[] = [
   "results:read",
   "content:read",
   "marks:read",
+  "admission:write",
 ];
 
 /** The form that corrects the name and the reference of `record`. */
@@ -110,9 +112,6 @@ function DetailsSection({
   );
 }
 
-/** The field that names the photo in a refusal of it. */
-const PHOTO = "photo";
-
 /**
  * Whether `record` holds a photo, and, for a staff member who may change
  * it, the photo chosen, shown before it is stored, and its removal
@@ -134,22 +133,18 @@ function PhotoSection({
   const saving = useOperation();
   const [file, setFile] = useState<File>();
   const preview = useImageAddress(file);
-  const rules = { [PHOTO]: words.photoRule, "/file": words.photoRule };
+  const rules = { "/file": words.photoRule };
 
   const store = async () => {
-    if (file === undefined) {
+    const copy = file === undefined ? undefined : await smallPhoto(file);
+    if (copy === undefined) {
       saving.refuse("/file");
       return;
     }
     const stored = await saving.send<CandidateRecord>(
       "PUT",
       `/v1/candidate-records/${record.id}/photo`,
-      {
-        file: {
-          content: file,
-          mediaType: file.type === "image/png" ? "image/png" : "image/jpeg",
-        },
-      },
+      { file: { content: copy, mediaType: "image/jpeg" } },
     );
     if (stored !== undefined) {
       setFile(onceSent<File | undefined>(file, undefined));
@@ -185,7 +180,6 @@ function PhotoSection({
               acceptedFileTypes={["image/jpeg", "image/png"]}
               {...(file === undefined ? {} : { fileName: file.name })}
               {...errorAt(saving.refusal, rules, "/file")}
-              {...errorAt(saving.refusal, rules, PHOTO)}
               onSelect={setFile}
             />
             {preview === undefined ? null : (

@@ -34,7 +34,9 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
 pub use self::attempts::{AttemptQuery, EarlierTokens};
 pub use self::content::{ContentQuery, TestQuery};
 pub use self::deliveries::DeliveryQuery;
-pub use self::events::{Event, EventPage, EventQuery, EventResource, EventState, EventWait};
+pub use self::events::{
+    AttemptEnd, Event, EventPage, EventQuery, EventResource, EventState, EventWait,
+};
 use self::repeats::Repeats;
 pub use self::results::{Choice, ChosenItem, HeldFile, QtiValue, ResultQuery};
 use crate::connection::{ApiCredential, KernelUrl};

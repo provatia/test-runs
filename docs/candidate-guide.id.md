@@ -105,6 +105,8 @@ Bila Anda tidak bisa kembali, **Akhiri ujian** muncul setelah soal terakhir. Bil
 
 Saat waktu habis, Anda tidak perlu menekan apa pun: "Waktu Anda habis." Semua jawaban yang tersimpan sebelumnya tetap ada. Di Safe Exam Browser, tekan **Keluar dari Safe Exam Browser** di akhir.
 
+Pada sebagian tes, jawaban Anda menentukan soal berikutnya. Selama tertulis "Soal berikutnya sedang dipilih", jangan tutup halamannya: "Waktu tes Anda tidak berkurang." Bila lebih lama dari biasanya, beri tahu pemberi tes. Bila pemilihan soalnya gagal seterusnya, halamannya menulis bahwa ujian Anda, atau sebagiannya, berakhir lebih awal karena gangguan: tanyakan kelanjutannya kepada pemberi kode Anda.
+
 ### Mempertahankan atau membatalkan hasil
 
 Sebagian ujian menampilkan hasil Anda begitu Anda selesai, dan membiarkan Anda memilih.

@@ -36,7 +36,7 @@ import {
   stageOf,
 } from "./stage.ts";
 import { UnequalPapersNotice } from "./unequal-papers.tsx";
-import { UnfitBreaksNotice } from "./unfit-breaks.tsx";
+import { CutShortNotice } from "./cut-short.tsx";
 
 /** Whether `me` may close or delete `examination`. */
 function endsExamination(examination: ExaminationInFull, me: Reach): boolean {
@@ -422,7 +422,7 @@ export function ExaminationScreen({
       {state === "draft" ? (
         <>
           <SharedNotice examination={value} />
-          <UnfitBreaksNotice
+          <CutShortNotice
             examination={value}
             read={{ tag, renew }}
             moving={changing}

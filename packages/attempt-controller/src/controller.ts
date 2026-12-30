@@ -904,6 +904,9 @@ export class AttemptController {
         throw error;
       }
       const { problem } = error;
+      if (problem.code === "item_not_open") {
+        this.#giveUpFiles((held) => held === item);
+      }
       await this.#saves.refuse(answer, sent, OVERTAKEN.has(problem.code));
       const { refusals, brokenConstraints: broken } = this.#snapshot;
       const { value, order } = sent.save;
@@ -1045,16 +1048,16 @@ export class AttemptController {
   }
 
   /**
-   * Gives up the files held for other items than `open`, which take no answer
-   * any more: of each remains the identifier of its save, by which the kernel
-   * tells whether it took it.
+   * Gives up the files held for the items that `isClosed` names, which take no
+   * answer any more: of each remains the identifier of its save, by which the
+   * kernel tells whether it took it.
    */
-  #giveUpFiles(open: readonly ItemKey[]): void {
-    if (this.#upload !== undefined && !open.includes(this.#upload.item)) {
+  #giveUpFiles(isClosed: (item: ItemKey) => boolean): void {
+    if (this.#upload !== undefined && isClosed(this.#upload.item)) {
       this.#delivery?.ending.abort();
     }
     for (const version of this.#saves.files) {
-      if (!open.includes(version.save.item)) {
+      if (isClosed(version.save.item)) {
         version.save = emptied(version.save);
       }
     }
@@ -1402,7 +1405,7 @@ export class AttemptController {
     }
     this.#scheduleRenewal(view);
     if (isClosed || view.position_change === "time_limit_elapsed") {
-      this.#giveUpFiles(open);
+      this.#giveUpFiles((item) => !open.includes(item));
     }
   }
 
@@ -1428,7 +1431,7 @@ export class AttemptController {
     });
     this.#highlights = [];
     this.#retrieveNone();
-    this.#giveUpFiles([]);
+    this.#giveUpFiles(() => true);
     // Both report their failures in the snapshot.
     void this.#saves.clear();
     // A device that keeps a highlight it cannot remove removes it as the
@@ -1547,7 +1550,6 @@ export class AttemptController {
    */
   #update(change: Partial<Snapshot> = {}): void {
     const next = { ...this.#snapshot, ...change };
-    this.#countdown.run(next.state === "in_progress" && !this.#isClosed());
     this.#snapshot = {
       ...next,
       ...this.#saves.shown(next.item?.item),

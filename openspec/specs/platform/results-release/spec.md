@@ -244,7 +244,7 @@ From the acceptance of their access code on, the entry SHALL tell a candidate wh
 - **THEN** the entry says that they read the score as the attempt ends
 
 ### Requirement: What a candidate reads
-An access code of a released entry, where candidates read anything but `nothing`, SHALL be accepted after the close, and SHALL give, for each completed attempt not cancelled, the examination's title, the completion time, the result's status, and the outcomes its candidates read ("Outcomes candidates read") with labels and maxima, as the kernel's result holds them then. Where candidates read `nothing`, an access code SHALL give no part of a result, released or not.
+An access code of a released entry, where candidates read anything but `nothing`, SHALL be accepted after the close, and SHALL give, for each completed attempt not cancelled, the examination's title, the completion time, the result's status, whether a CAT engine's failure cut a section short, and the outcomes of "Outcomes candidates read" with labels and maxima, as the kernel's result holds them. Where candidates read `nothing`, an access code SHALL give no part of a result, released or not.
 
 #### Scenario: Released result
 - **WHEN** a candidate whose attempt scored 32 of a declared maximum of 40 enters the access code after the release, of a test that declares no outcome for candidates

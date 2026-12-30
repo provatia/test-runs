@@ -51,7 +51,7 @@ import {
 } from "./observation.ts";
 import { isUnreleased, StartCodePanel, useStartCode } from "./start-code.tsx";
 import { useUnitNames } from "./units.ts";
-import { WrittenDown } from "./written-down.tsx";
+import { incidentPath, WrittenDown } from "./written-down.tsx";
 
 /** No entry left out. */
 const NOBODY: readonly EntryRefusal[] = [];
@@ -121,6 +121,7 @@ function Room({
   readonly onChanged: () => void;
 }): ReactNode {
   const {
+    incidents,
     invigilation: words,
     moves,
     quitPassword,
@@ -143,10 +144,11 @@ function Room({
     isShowingPhotos:
       isOpen && arePhotosHeld && scopes.includes("admission:write"),
   };
-  const { counts, waiting, suspended } = observed;
+  const { counts, waiting, suspended, withoutEngine } = observed;
   const {
     writing,
     on_break: onBreak,
+    awaiting_engine: held,
     suspended: paused,
     not_started: notStarted,
     still_to_come: toCome,
@@ -155,11 +157,14 @@ function Room({
   } = counts;
   const unitName = useUnitNames(examination, counts.timed_units.length > 1);
   // Pausing everyone holds those on a break too, until they are resumed.
-  const pausable = writing + onBreak;
+  const pausable = writing + onBreak + held;
   const areAllPaused = areEveryonePaused(counts);
-  const needing = counts.waiting + (areAllPaused ? 0 : paused);
+  const needing = counts.waiting + held + (areAllPaused ? 0 : paused);
   const total = everyoneIn(counts);
-  const needs = useMemo(() => [...suspended, ...waiting], [suspended, waiting]);
+  const needs = useMemo(
+    () => [...withoutEngine, ...suspended, ...waiting],
+    [withoutEngine, suspended, waiting],
+  );
   const asksForCode = isOpen && examination.start_code_minutes !== undefined;
   const startCode = useStartCode(id, asksForCode);
   const mayRelease = scopes.includes("coordination:write");
@@ -411,6 +416,9 @@ function Room({
                 />
               </>
             )}
+            <ActionLink variant="text" to={incidentPath(id, room)}>
+              {incidents.recordHeading}
+            </ActionLink>
             {scopes.includes("entries:write") ? (
               <ActionLink
                 to={`/examinations/${id}/invigilation/move${
@@ -465,13 +473,16 @@ function Room({
       ) : null}
       {isOpen ? (
         <div className="staff-section" inert={isAwaited}>
-          {areAllPaused &&
-          abilities.isIntervening &&
-          !(isPaused && mayResumeWhole) ? (
-            <div>
-              <Button variant="primary" onPress={resumeEveryone}>
-                {words.resumeEveryone(paused)}
-              </Button>
+          {areAllPaused && abilities.isIntervening ? (
+            <div className="staff-actions">
+              {isPaused && mayResumeWhole ? null : (
+                <Button variant="primary" onPress={resumeEveryone}>
+                  {words.resumeEveryone(paused)}
+                </Button>
+              )}
+              <ActionLink to={incidentPath(id, room)}>
+                {incidents.recordHeading}
+              </ActionLink>
             </div>
           ) : null}
           <Needs
@@ -499,7 +510,17 @@ function Room({
           <QuitPassword id={id} />
         </section>
       ) : null}
-      <WrittenDown id={id} isBehind={unread !== undefined} />
+      <WrittenDown
+        id={id}
+        isBehind={unread !== undefined}
+        record={
+          examination.state !== "draft" &&
+          scopes.includes("invigilation:write") &&
+          !isUnassigned(me, examination)
+            ? incidentPath(id, room)
+            : undefined
+        }
+      />
     </Page>
   );
 }

@@ -9,7 +9,9 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use provatia_kernel::configuration;
-use provatia_test_cat_engine::{CLIENT_ID, CLIENT_SECRET, SectionSettings, TestCatEngine};
+use provatia_test_cat_engine::{
+    CLIENT_ID, CLIENT_SECRET, Received, SectionSettings, TestCatEngine,
+};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -416,4 +418,14 @@ pub(crate) async fn presented<S: Clone + Deref<Target: Starter>>(
         },
     )
     .await
+}
+
+/// The `SCORE` of the first item whose results `report` tells an engine.
+pub(crate) fn first_score_told(report: &Received) -> &str {
+    let item = &report.body["assessmentResult"]["itemResult"][0];
+    let mut outcomes = item["outcomeVariables"].as_array().into_iter().flatten();
+    outcomes
+        .find(|outcome| outcome["identifier"] == "SCORE")
+        .and_then(|score| score["value"][0]["value"].as_str())
+        .expect("the engine is told a score")
 }

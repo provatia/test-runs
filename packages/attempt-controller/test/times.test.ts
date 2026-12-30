@@ -10,7 +10,9 @@ import {
   FIRST_ITEM,
   RESPONSE,
   ScriptedKernel,
+  SECOND_ITEM,
   stateRequests,
+  still,
   warmUp,
 } from "./scripted-kernel.ts";
 
@@ -130,24 +132,39 @@ test("a delivery without an end exposes no time until one", async () => {
   }
 });
 
-test("the timers stand still while the attempt is suspended", async () => {
+/** player/attempt-controller#Time while a stage is awaited */
+test("the timers stand still while the attempt is suspended or awaits a stage, and run on with its question", async () => {
   vi.useFakeTimers();
   const kernel = new ScriptedKernel();
   kernel.remainingTimes = warmUp(120);
-  const controller = await kernel.open(storeForEnvironment("timers-suspended"));
+  const controller = await kernel.open(storeForEnvironment("timers-still"));
   try {
     await vi.waitFor(() => expect(kernel.waitingRequests).toBe(1), {
       timeout: MAX_WAIT_MILLISECONDS,
     });
-    await pass(10_000);
     kernel.suspend();
     await firstSnapshot(
       controller,
       (snapshot) => snapshot.state === "suspended",
     );
-    expect(controller.snapshot.timers).toEqual(warmUp(120));
     await pass(60_000);
-    expect(controller.snapshot.timers).toEqual(warmUp(120));
+    expect(controller.snapshot.timers).toEqual(still(warmUp(120)));
+    kernel.resume();
+    await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.state === "in_progress",
+    );
+    kernel.awaitStage();
+    await firstSnapshot(controller, (snapshot) => snapshot.isAwaitingStage);
+    await pass(60_000);
+    expect(controller.snapshot.timers).toEqual(still(warmUp(120)));
+    kernel.presentStage(SECOND_ITEM);
+    await firstSnapshot(
+      controller,
+      (snapshot) => snapshot.item?.item === SECOND_ITEM,
+    );
+    await pass(60_000);
+    expect(controller.snapshot.timers).toEqual(warmUp(60));
   } finally {
     controller.close();
   }

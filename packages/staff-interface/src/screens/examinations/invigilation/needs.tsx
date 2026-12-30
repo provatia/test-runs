@@ -1,7 +1,8 @@
 /**
- * Those who need the invigilator, each with the button for it: whose attempt is
- * paused or goes on at another computer, and who waits to start, the longest
- * first, beside their photo where the organisation holds photos
+ * Those who need the invigilator, each with the button for it where there is
+ * one: who waits for a CAT engine that fails, whose attempt is paused or goes
+ * on at another computer, and who waits to start, the longest first, beside
+ * their photo where the organisation holds photos
  * (`specs/platform/staff-interface/invigilation` "Photo beside the waiting
  * entry").
  */
@@ -26,7 +27,7 @@ import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Link } from "../../../navigation/routing.tsx";
 import { minutesSince, shownMinutes } from "../../../time/shown.ts";
-import { nameOf, referenceOf } from "./observation.ts";
+import { minutesWithoutEngine, nameOf, referenceOf } from "./observation.ts";
 import { Photo } from "./photo.tsx";
 import { useQueue } from "./queue.ts";
 
@@ -79,7 +80,10 @@ const Need = memo(function Need({
   /** The examination. */
   readonly id: string;
   readonly entry: ObservedEntry;
-  /** How long it has waited, which goes on while nothing else of it does. */
+  /**
+   * How long it has waited, for its admission or for an engine, which goes on
+   * while nothing else of it does.
+   */
   readonly minutes: number;
   /** Whether it needs nobody any more, and so is read no more. */
   readonly isServed: boolean;
@@ -101,6 +105,7 @@ const Need = memo(function Need({
   const reference = referenceOf(entry);
   const isOpen = !isServed && served?.entry !== entry;
   const isWaiting = entry.state === "waiting";
+  const isWithoutEngine = minutesWithoutEngine(entry) !== undefined;
 
   const serve = async (service: Service) => {
     const done = await serving.send(
@@ -156,7 +161,9 @@ const Need = memo(function Need({
             </>
           )
         ) : (
-          isIntervening && button("resumption", words.resume)
+          !isWithoutEngine &&
+          isIntervening &&
+          button("resumption", words.resume)
         )
       }
     >
@@ -167,11 +174,13 @@ const Need = memo(function Need({
       {!isOpen
         ? null
         : `, ${
-            !isWaiting
-              ? words.isPaused
-              : minutes === 0
-                ? words.justCame
-                : words.waits(shownMinutes(minutes, language))
+            isWithoutEngine
+              ? words.awaitsEngine(shownMinutes(minutes, language))
+              : !isWaiting
+                ? words.isPaused
+                : minutes === 0
+                  ? words.justCame
+                  : words.waits(shownMinutes(minutes, language))
           }`}
       {!isOpen ? null : isWaiting && entry.attempt !== undefined ? (
         <p>{words.isMoving}</p>
@@ -277,7 +286,7 @@ export function Needs({
         entry={entry}
         minutes={
           entry.waiting_began_at === undefined
-            ? 0
+            ? (minutesWithoutEngine(entry) ?? 0)
             : minutesSince(entry.waiting_began_at)
         }
         isServed={gone.has(entry.id)}
@@ -295,6 +304,9 @@ export function Needs({
       <>
         {/* Those who wait to start need no name while they are alone. */}
         {looked.length === 0 ? null : <h2>{label}</h2>}
+        {rows.some((entry) => minutesWithoutEngine(entry) !== undefined) ? (
+          <p>{words.engineFails}</p>
+        ) : null}
         <Rows label={label} rows={rows} rowKey={({ id }) => id}>
           {row}
         </Rows>

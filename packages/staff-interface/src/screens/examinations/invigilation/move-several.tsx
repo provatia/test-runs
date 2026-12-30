@@ -61,6 +61,9 @@ export function MoveCandidatesScreen({
   const room = useQuery().get("room") ?? undefined;
   const paused = useEvery<ObservedEntry>(standingPath(id, "suspended", room));
   const onBreak = useEvery<ObservedEntry>(standingPath(id, "on_break", room));
+  const withoutEngine = useEvery<ObservedEntry>(
+    standingPath(id, "awaiting_engine", room),
+  );
   const writing = useEvery<ObservedEntry>(standingPath(id, "writing", room));
   const waiting = useEvery<ObservedEntry>(standingPath(id, "waiting", room));
   const moving = useOperation();
@@ -80,7 +83,7 @@ export function MoveCandidatesScreen({
     to: `/examinations/${id}/invigilation`,
     title: invigilation.title,
   };
-  const lists = [paused, onBreak, writing, waiting];
+  const lists = [paused, onBreak, withoutEngine, writing, waiting];
   const unread = lists.find(({ refusal }) => refusal !== undefined);
   if (unread !== undefined || lists.some(({ isRead }) => !isRead)) {
     return (
@@ -94,7 +97,7 @@ export function MoveCandidatesScreen({
   // Whoever is paused between two readings is in both lists.
   const open = [
     ...new Map(
-      [paused, onBreak, writing].flatMap(({ entries }) =>
+      [paused, onBreak, withoutEngine, writing].flatMap(({ entries }) =>
         entries.map((entry) => [entry.id, entry]),
       ),
     ).values(),

@@ -6,6 +6,7 @@ import {
   publishExamination,
 } from "../../steps/simulation.ts";
 import { deliveryRuns } from "../steps/delivery.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import { detailsRun } from "../steps/question-screen.ts";
 import {
   printedReportsRun,
@@ -74,3 +75,5 @@ test("a candidate of TKA at SD/MI or SMP/MTs practises, takes the two subjects a
   await printedReportsRun(runs, administrator, id, [ANI.name]);
   await deliveryRuns(runs, administrator, id, ["report of the examination"]);
 });
+
+takenByEachHand({ programme: "tka-sd-smp", test: "TKA SD/MI and SMP/MTs" });

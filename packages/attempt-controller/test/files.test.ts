@@ -12,6 +12,7 @@ import { takeWholePauses } from "./retries.ts";
 import {
   FILE,
   FIRST_ITEM,
+  ITEM_NOT_OPEN,
   itemRetrievals,
   RESPONSE,
   ScriptedKernel,
@@ -301,6 +302,28 @@ test("files that wait behind an answer as the time of their question ends are no
         { response: SECOND_REPORT, problem: { code: "item_not_open" } },
       ],
     });
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Files that wait as the time ends */
+test("a file behind an answer that is refused as its question has closed is not sent, though the page has not learned of a move", async () => {
+  const kernel = new ScriptedKernel([RESPONSE, REPORT]);
+  const controller = await kernel.open(storeForEnvironment("files-refused"));
+  try {
+    kernel.refusal = ITEM_NOT_OPEN;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF);
+    const { refusals } = await firstSnapshot(
+      controller,
+      ({ isHolding }) => !isHolding,
+    );
+    expect(refusals.map(({ response }) => response)).toEqual([
+      RESPONSE,
+      REPORT,
+    ]);
+    expect(kernel.uploads).toEqual([]);
   } finally {
     controller.close();
   }
