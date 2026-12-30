@@ -1,25 +1,21 @@
 //! A page of a list whose filters and order a request gives, beside
 //! `provatia_api::PageQuery`, which gives its size and place.
 
-use provatia_api::member;
-use serde::{Deserialize, Serialize};
 use sqlx::Postgres;
 use sqlx::postgres::PgArguments;
 use sqlx::query::QueryAs;
-use utoipa::ToSchema;
 
-/// Which entry of a list leads.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum ListOrder {
-    /// The one created first leads.
-    #[default]
-    OldestFirst,
-    /// The one created last leads.
-    NewestFirst,
+provatia_api::named_values! {
+    /// Which entry of a list leads.
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+    pub(crate) enum ListOrder("an order of a list", "Which entry of a list leads.") {
+        /// The one created first leads.
+        #[default]
+        OldestFirst = "oldest_first",
+        /// The one created last leads.
+        NewestFirst = "newest_first",
+    }
 }
-
-impl member::Enumeration for ListOrder {}
 
 /// `query`, a list's query whose conditions depend on the filters a
 /// request gives, prepared for this execution alone, so that PostgreSQL

@@ -3,64 +3,69 @@
 
 use provatia_qti::Identifier;
 use provatia_qti_runtime::ItemKey;
-use serde::Serialize;
 use time::OffsetDateTime;
-use utoipa::ToSchema;
 
 use crate::database::Transaction;
 use crate::events::EventActor;
 use crate::id::{AttemptId, TenantId};
 
-/// What an entry of the trail records.
-#[derive(Debug, Clone, Copy, Serialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-pub(crate) enum TrailKind {
-    /// The candidate retrieved an item.
-    ItemViewed,
-    /// A save of responses to an item, a play of its media, a file, or a
-    /// comment was applied.
-    ResponseSaved,
-    /// An item was submitted.
-    ItemSubmitted,
-    /// The candidate moved to another item, or the end of their item's time
-    /// moved them on.
-    Navigated,
-    /// A client suspended the attempt, or the kernel, for a request from
-    /// outside Safe Exam Browser, or its candidate, for a break.
-    Suspended,
-    /// A client resumed the attempt, or its candidate returned from a break,
-    /// or the kernel ended one at its limit.
-    Resumed,
-    /// A client granted time to a timed unit.
-    TimeGranted,
-    /// The maximum time of a timed unit elapsed, which ended the unit.
-    TimeLimitElapsed,
-    /// A CAT engine's stage of an adaptive section was received.
-    AdaptiveStageReceived,
-    /// A call to the CAT engine of an adaptive section brought no stage the
-    /// attempt can take, and is to be sent again.
-    CatEngineFailure,
-    /// A client terminated the attempt.
-    Terminated,
-    /// The delivery's end completed the attempt.
-    DeliveryEnded,
-    /// The attempt was completed.
-    AttemptCompleted,
+provatia_api::named_values! {
+    /// What an entry of the trail records.
+    #[derive(Debug, Clone, Copy)]
+    pub(crate) enum TrailKind("a kind of trail entry", "What an entry of the trail records.") {
+        /// The candidate retrieved an item, or moved to one.
+        ItemViewed = "item_viewed",
+        /// A save of responses to an item, a play of its media, a file, or a
+        /// comment was applied. One repeated is not recorded again.
+        ResponseSaved = "response_saved",
+        /// An item was submitted: by the candidate, by their move to the next
+        /// item, or by an answer that is final once chosen, whose `revision` is
+        /// that of its save.
+        ItemSubmitted = "item_submitted",
+        /// The candidate moved to `item`, or the end of the time of the one
+        /// they were at moved them on, the actor then being the kernel.
+        Navigated = "navigated",
+        /// A client suspended the attempt, the kernel did for a request from
+        /// outside Safe Exam Browser, or the candidate did, for a break at
+        /// `item`. Where a client suspends an attempt on a break, this one
+        /// entry ends the break too.
+        Suspended = "suspended",
+        /// A client resumed the attempt. With the `reason` `break`, a break
+        /// ended: the candidate returned from it, a client resumed the attempt,
+        /// or the kernel did at the limit of the breaks.
+        Resumed = "resumed",
+        /// A client granted `seconds` to the timed unit `unit`.
+        TimeGranted = "time_granted",
+        /// The maximum time of the timed unit `unit` elapsed, which ended it.
+        TimeLimitElapsed = "time_limit_elapsed",
+        /// A CAT engine's stage of the adaptive section `unit` arrived.
+        AdaptiveStageReceived = "adaptive_stage_received",
+        /// A call to the CAT engine of the adaptive section `unit` failed, or
+        /// brought a stage the section cannot take, and is to be sent again.
+        CatEngineFailure = "cat_engine_failure",
+        /// A client terminated the attempt.
+        Terminated = "terminated",
+        /// The delivery's end completed the attempt.
+        DeliveryEnded = "delivery_ended",
+        /// The attempt was completed: by the candidate, by the client that
+        /// terminated it, or by the kernel, when the time of the test elapsed
+        /// or the delivery ended.
+        AttemptCompleted = "attempt_completed",
+    }
 }
 
-/// Why an attempt was suspended, where a reason was given.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-pub(crate) enum SuspensionReason {
-    /// A request of the candidate came from outside Safe Exam Browser
-    /// (`specs/kernel/safe-exam-browser` "Attempt suspended on a failed
-    /// check").
-    SafeExamBrowserRequired,
-    /// Its candidate takes a break (`specs/kernel/breaks` "Break of a
-    /// candidate").
-    Break,
+provatia_api::named_values! {
+    /// Why an attempt was suspended, where a reason was given.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum SuspensionReason(
+        "a reason of a suspension",
+        "Why an attempt was suspended, where a reason was given."
+    ) {
+        /// A request of the candidate came from outside Safe Exam Browser.
+        SafeExamBrowserRequired = "safe_exam_browser_required",
+        /// The candidate takes a break.
+        Break = "break",
+    }
 }
 
 /// An action to append to an attempt's trail.

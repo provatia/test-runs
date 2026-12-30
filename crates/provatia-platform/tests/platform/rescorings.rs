@@ -10,6 +10,7 @@ use std::time::Duration;
 use axum::extract::{Path, RawQuery, State};
 use axum::routing::get;
 use axum::{Json, Router};
+use provatia_kernel_testing::answer;
 use provatia_platform::access::Role;
 use provatia_platform::database::organization_transaction;
 use provatia_platform::id::{ExaminationId, OrganizationId, StaffMemberId, TestId};
@@ -56,14 +57,14 @@ async fn result(rescored: State<RescoredAttempts>, Path(attempt): Path<String>) 
 
 /// The description of the version `version` of the test.
 async fn description(Path((_, version)): Path<(String, u32)>) -> Json<Value> {
-    Json(json!({
-        "title": "Mars", "qti_identifier": "mars", "root": "rot_01m92px12qfcma3avvey6jgs5a",
-        "path": "test.xml",
-        "outcomes": [{ "identifier": "SCORE", "cardinality": "single", "base_type": "float",
-                       "view": ["candidate"], "interpretation": "Skor", "maximum": 2 * version }],
-        "interactions": [], "context_variables": [], "adaptive_sections": [], "features": [],
-        "vendor_extensions": [], "plays_sound": false, "items": [],
-    }))
+    let score = json!({
+        "identifier": "SCORE", "cardinality": "single", "base_type": "float",
+        "view": ["candidate"], "interpretation": "Skor", "maximum": 2 * version,
+    });
+    Json(answer(
+        "ContentDescription",
+        json!({ "title": "Mars", "qti_identifier": "mars", "outcomes": [score] }),
+    ))
 }
 
 /// A closed examination of two released entries, whose rescoring goes on.

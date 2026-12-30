@@ -1748,7 +1748,7 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
             ("examination", 18, 0),
             ("entry record", 16, 1),
             ("annulment", 8, 1),
-            ("close", 36, 4),
+            ("close", 37, 4),
         ],
         "{sent:#?}"
     );
@@ -1757,7 +1757,8 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
 /// What two markers send for one response, of whom the second settles it,
 /// and an administrator who then corrects its score. Each request asks the
 /// kernel for the result and the delivery, since a rescoring may have changed
-/// the range of the score, and one that gives the score for the result again.
+/// the range of the score, and one that gives the score for the result again,
+/// as the follower of the kernel's events does once the result has changed.
 #[tokio::test]
 async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
     let mut members = open_window();
@@ -1787,8 +1788,12 @@ async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
     sent.push(("first mark", mark.await.1));
     let take = counted.count_of(published.take(&second));
     sent.push(("take by the second", take.await.1));
-    let mark = counted.count_of(published.mark(&second, response, &four));
-    sent.push(("second mark", mark.await.1));
+    let settled = async {
+        let marked = published.mark(&second, response, &four).await;
+        published.result_read(2).await;
+        marked
+    };
+    sent.push(("second mark", counted.count_of(settled).await.1));
     let correction = json!({ "outcome": "SCORE", "value": 5, "reason": "Appeal upheld" });
     let response = format!("/v1/responses/{response}");
     let instance = &published.instance;
@@ -1797,7 +1802,13 @@ async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
         .await;
     let path = format!("{response}/corrections");
     let request = (Method::POST, path.as_str());
-    let corrected = instance.replace_score(request, &administrator, read.as_deref(), &correction);
+    let corrected = async {
+        let corrected = instance
+            .replace_score(request, &administrator, read.as_deref(), &correction)
+            .await;
+        published.result_read(3).await;
+        corrected
+    };
     sent.push(("correction", counted.count_of(corrected).await.1));
 
     let counts: Vec<(&str, usize, usize)> = sent

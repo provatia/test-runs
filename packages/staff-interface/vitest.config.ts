@@ -11,10 +11,11 @@ export default defineConfig({
     // of 17 to 31 on 10 cores, of which some 40 ms grows with the load, and
     // over the default second under a heavier one. The code of a large part
     // came after more than 3 s at load averages of 28 to 36: a test whose
-    // screen needs one imports it in `beforeAll`. The slowest test took
-    // 3.7 s at a load average of 23, half of what one may take.
+    // screen needs one imports it in `beforeAll`.
     expect: { poll: { timeout: 3_000 } },
-    testTimeout: 7_500,
+    // Ends a test that hangs. The slowest, which makes and undoes each choice
+    // in the settings of an examination, took 8.6 s on a machine of CI.
+    testTimeout: 30_000,
     projects: [
       {
         test: {

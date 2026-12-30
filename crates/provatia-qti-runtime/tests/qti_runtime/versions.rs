@@ -7,7 +7,7 @@ use std::sync::Arc;
 use provatia_qti::{AssessmentTest, Identifier, Single, VariableValue};
 use provatia_qti_runtime::{
     AnnulmentError, ItemKey, ItemVersionError, Move, RestoreError, Restored, StoppedProcessing,
-    TestContent, TestInputError, TestSession,
+    TestContent, TestInputError, TestSession, TestState,
 };
 
 use crate::support::{
@@ -20,6 +20,8 @@ const ITEM: &str = include_str!(
     "../../../../conformance/fixtures/runtime/outcome-processing/total-score/item.xml"
 );
 
+const LINEAR: [&str; 2] = ["linear", "individual"];
+
 /// A test that presents the item `I1`, which `item` writes, and then `I2`,
 /// the same with nothing changed: `rules` stands in the reference of the
 /// first, `condition` in that of the second, and the outcome `TOTAL` is the
@@ -27,25 +29,30 @@ const ITEM: &str = include_str!(
 fn content_of(item: &str, [rules, condition, total]: [&str; 3]) -> TestContent {
     let sections =
         section("S1", &item_ref("I1", rules)) + &section("S2", &item_ref("I2", condition));
-    let part = test_part("P", ["linear", "individual"], &sections);
+    content_in(&test_part("P", LINEAR, &sections), [item, ITEM], total)
+}
+
+/// A test of the parts `parts`, which present the items `I1` and `I2`, which
+/// `items` write, its outcome `TOTAL` the value of `total`.
+fn content_in(parts: &str, items: [&str; 2], total: &str) -> TestContent {
     let test = format!(
         r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="T" title="T">
              <qti-outcome-declaration identifier="TOTAL" cardinality="single" base-type="float"/>
-             {part}
+             {parts}
              <qti-outcome-processing>
                <qti-set-outcome-value identifier="TOTAL">{total}</qti-set-outcome-value>
              </qti-outcome-processing>
            </qti-assessment-test>"#
     );
-    let items = [("I1", item), ("I2", ITEM)].map(|(reference, item)| {
-        (
-            Identifier::from_static(reference),
-            Arc::new(item_from(item)),
-        )
-    });
+    let references = ["I1", "I2"].map(Identifier::from_static);
+    let items = items.map(|item| Arc::new(item_from(item)));
     let test = AssessmentTest::read(&test).expect("the test reads");
-    TestContent::with_items(test, &BTreeMap::new(), items.into())
-        .expect("the runtime runs the test")
+    TestContent::with_items(
+        test,
+        &BTreeMap::new(),
+        references.into_iter().zip(items).collect(),
+    )
+    .expect("the runtime runs the test")
 }
 
 /// The candidate answers `A` to `I1` alone.
@@ -205,6 +212,86 @@ fn an_annulled_item_has_its_points_for_each_candidate_it_was_given_to() {
     }
 }
 
+/// Three candidates give no answer: one goes on from `I1`, one ends the test
+/// there, and one before they open it. A gate stands before `I2`, which is
+/// annulled: the rule of the last item of a test part, or a pre-condition
+/// that reads what `I1` gives whoever leaves it as it is.
+///
+/// qti/test-processing#Annulled item behind a gate
+#[test]
+fn an_annulled_item_gives_its_points_to_nobody_a_gate_would_have_kept_from_it() {
+    let total = |comparison: &str, points: &str| {
+        let points = constant("float", points);
+        format!(r#"<{comparison}><qti-variable identifier="TOTAL"/>{points}</{comparison}>"#)
+    };
+    let bounded = r#"base-type="float" normal-maximum="5"/>"#;
+    let worth_5 = ITEM.replace(r#"base-type="float"/>"#, bounded);
+    let leaving = rule(
+        "qti-branch-rule",
+        r#"target="EXIT_TEST""#,
+        &total("qti-lt", "1"),
+    );
+    let of_part = test_part("P1", LINEAR, &section("S1", &item_ref("I1", &leaving)))
+        + &test_part("P2", LINEAR, &section("S2", &item_ref("I2", "")));
+    let entered_from = |points: &str| {
+        let condition = rule("qti-pre-condition", "", &total("qti-gte", points));
+        let items = item_ref("I1", "") + &item_ref("I2", &condition);
+        test_part("P", LINEAR, &section("S", &items))
+    };
+    let costing = ITEM.replace(
+        r#"<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>"#,
+        r#"<qti-response-processing><qti-response-condition><qti-response-if>
+             <qti-is-null><qti-variable identifier="RESPONSE"/></qti-is-null>
+             <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">-1</qti-base-value></qti-set-outcome-value>
+           </qti-response-if></qti-response-condition></qti-response-processing>"#,
+    );
+    let answered = ITEM.replace(
+        "<qti-correct-response>",
+        "<qti-default-value><qti-value>B</qti-value></qti-default-value><qti-correct-response>",
+    );
+    let sum = r#"<qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum>"#;
+    let second = key("I2");
+    for (gate, parts, item, given) in [
+        ("the rule of the last item", of_part, ITEM, false),
+        ("an item left empty", entered_from("0"), &costing, false),
+        ("a default response", entered_from("1"), &answered, true),
+    ] {
+        let content = content_in(&parts, [item, &worth_5], sum);
+        let item = Arc::new(item_from(&worth_5));
+        let annulled = item
+            .annulled(&item)
+            .expect("its score has a greatest value");
+        for (opens, goes_on) in [(true, true), (true, false), (false, false)] {
+            let mut session = TestSession::new(&content, at(0), 7);
+            if opens {
+                session.begin(&content, at(0)).expect("I1 begins");
+            }
+            if goes_on {
+                session
+                    .navigate(&content, at(0), Move::Next)
+                    .expect("I1 may be left empty");
+            }
+            if session.state() != TestState::Closed {
+                session.end_test(&content, at(0)).expect("the test ends");
+            }
+            session
+                .reevaluate(&content, at(0), &second, &annulled)
+                .expect("the item is annulled");
+            let carrying = content
+                .with_item_version(&second.reference, annulled.clone())
+                .expect("the test runs with the item");
+            let has_points = session.annulled_items(&carrying).next().is_some();
+            assert_eq!(has_points, given, "{gate}, {opens}, {goes_on}");
+            let score = session
+                .item_session(&carrying, &second)
+                .and_then(|item| item.variable(&Identifier::from_static("SCORE")));
+            let points = if given { 5.0 } else { 0.0 };
+            let points = VariableValue::Single(Single::Float(points));
+            assert_eq!(score, Some(points), "{gate}, {opens}, {goes_on}");
+        }
+    }
+}
+
 /// The points of an annulled item rest on none of its processing, and those
 /// of a version that takes its place do again.
 ///
@@ -273,6 +360,18 @@ fn an_item_without_a_greatest_score_or_scored_by_a_person_is_not_annulled() {
         let declared = format!(r#"base-type="float" normal-maximum="5"{more}/>"#);
         ITEM.replace(r#"base-type="float"/>"#, &declared)
     };
+    let penalty = r#"/><qti-outcome-declaration identifier="PENALTY" cardinality="single" base-type="float" normal-maximum="1""#;
+    let penalized = bounded(penalty).replace(
+        r#"<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>"#,
+        &format!(
+            r#"<qti-response-processing>
+                 <qti-set-outcome-value identifier="SCORE">{}</qti-set-outcome-value>
+                 <qti-set-outcome-value identifier="PENALTY">{}</qti-set-outcome-value>
+               </qti-response-processing>"#,
+            constant("float", "0"),
+            constant("float", "1")
+        ),
+    );
     let unscored = ITEM
         .replace(
             r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>"#,
@@ -290,6 +389,10 @@ fn an_item_without_a_greatest_score_or_scored_by_a_person_is_not_annulled() {
         (
             bounded(r#" external-scored="human""#),
             AnnulmentError::ScoredExternally(score),
+        ),
+        (
+            penalized,
+            AnnulmentError::NoHighestScore(Identifier::from_static("PENALTY")),
         ),
         (unscored, AnnulmentError::NoScore),
     ] {

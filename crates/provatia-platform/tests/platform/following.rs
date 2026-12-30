@@ -12,6 +12,7 @@ use axum::extract::{Path, Query};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get};
 use axum::{Json, Router};
+use provatia_kernel_testing::answer;
 use provatia_platform::access::Role;
 use provatia_platform::database::organization_transaction;
 use provatia_platform::examinations::closing;
@@ -144,12 +145,7 @@ impl Followed {
 
 /// [`DELIVERY`] as the kernel holds it while no rescoring runs.
 async fn delivery() -> Json<Value> {
-    Json(json!({
-        "id": DELIVERY, "title": "Planets, January", "test": "tst_1", "test_version": 1,
-        "state": "open", "review_policy": "none", "created_at": "2027-01-11T08:00:00Z",
-        "end_waits_for_answers": false, "answers_final_when_chosen": false,
-        "time_warning_minutes": 5, "replacements": [], "accepted_rescorings": [],
-    }))
+    Json(answer("Delivery", json!({ "id": DELIVERY })))
 }
 
 /// The types of the events that `instance` recorded in its own name, in order.
@@ -569,12 +565,13 @@ async fn what_is_read_again_and_fails_half_way_is_read_to_its_end() {
         StatusCode::NO_CONTENT.into_response()
     };
     let result = async |Path(attempt): Path<String>| {
-        Json(json!({
-            "attempt": attempt, "delivery": DELIVERY, "scored_test_version": 1,
-            "status": "final", "revision": 1,
-            "reason": "completion", "revised_at": "2027-01-11T09:41:07Z",
-            "completed_at": "2027-01-11T09:41:07Z", "test_outcomes": {}, "items": [],
-        }))
+        Json(answer(
+            "AttemptResult",
+            json!({
+                "attempt": attempt, "delivery": DELIVERY, "status": "final", "items": [],
+                "revised_at": "2027-01-11T09:41:07Z", "completed_at": "2027-01-11T09:41:07Z",
+            }),
+        ))
     };
     let none = async || Json(json!({ "data": [], "next_cursor": null }));
     let app = Router::new()

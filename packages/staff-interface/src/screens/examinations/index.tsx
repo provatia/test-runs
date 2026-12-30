@@ -29,6 +29,7 @@ import { ExaminationResults } from "./results/examination-results.tsx";
 import { Rescoring } from "./results/rescoring.tsx";
 import { RescoringChanges } from "./results/rescoring-changes.tsx";
 import { WithdrawalScreen } from "./results/withdrawal.tsx";
+import { RoomDivision } from "./rooms/division.tsx";
 import { RoomsScreen } from "./rooms/list.tsx";
 import { RoomScreen } from "./rooms/room.tsx";
 
@@ -121,11 +122,11 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
     ) : undefined,
   "/examinations/:examination/rooms/:room": ({ examination, room }, me) =>
     me.scopes.includes("examinations:write") ? (
-      <RoomScreen id={examination} name={room} me={me} />
+      <RoomScreen key={room} id={examination} name={room} me={me} />
     ) : undefined,
-  "/examinations/:examination/new-room": ({ examination }, me) =>
-    me.scopes.includes("examinations:write") ? (
-      <RoomScreen id={examination} me={me} />
+  "/examinations/:examination/room-division": ({ examination }, { scopes }) =>
+    scopes.includes("entries:write") ? (
+      <RoomDivision id={examination} />
     ) : undefined,
   "/examinations/:examination/access-codes": ({ examination }, me) =>
     me.scopes.includes("entries:write") ? (

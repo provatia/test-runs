@@ -24,6 +24,7 @@ import {
   drawn,
   keptDrafts,
   press,
+  shownButton,
   showScreen,
 } from "../../../../../support.tsx";
 import { CIVIL_SERVICE } from "../../../../../test-templates.ts";
@@ -940,7 +941,7 @@ test("the points and the topic entered once are those of every question", async 
   paste(field, text.join("\n"));
   await userEvent.fill(fieldOf(host, words.points), "5");
   await userEvent.fill(fieldOf(host, COMMON.content.topic), "Sejarah");
-  press(buttonOf(host, words.save(30)));
+  press(await shownButton(host, words.save(30)));
   await expect
     .poll(() => host.querySelector("h1")?.textContent)
     .toBe(words.done(30));

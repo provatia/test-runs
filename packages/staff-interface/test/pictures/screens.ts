@@ -6,6 +6,7 @@
 import { expect, type Page } from "@playwright/test";
 import type {
   ContentDescription,
+  ExaminationInFull,
   ImportedPackage,
   ObservationCounts,
   ResultOfOneAttempt,
@@ -269,6 +270,19 @@ export function screens(
         title,
       ),
     );
+  /** What an invigilator assigned to "Lab 2" of `examination` alone reads. */
+  const toTheStaffOfLab2 = (examination: ExaminationInFull): Answers => ({
+    "GET /v1/me": {
+      ...INVIGILATOR,
+      assignments: [{ examination: examination.id, room: "Lab 2" }],
+    },
+    [`GET /v1/examinations/${examination.id}`]: {
+      ...examination,
+      covers_every_entry: false,
+      rooms: [{ name: "Lab 2", entries: 5, without_attempt: 4 }],
+      without_room: { entries: 0, without_attempt: 0 },
+    },
+  });
   /**
    * The move of who is paused in the open examination, where `then` is done
    * and the test of the other leaves out what `leftOut` says.
@@ -423,7 +437,7 @@ export function screens(
       },
       "examination, open, to an invigilator": {
         at: AT.open,
-        answers: { "GET /v1/me": INVIGILATOR },
+        answers: toTheStaffOfLab2(OPEN),
       },
       "examination, entered alone": { at: AT.practice },
       "examination, a draft": { at: AT.draft },
@@ -445,12 +459,7 @@ export function screens(
       },
       "examination, a draft to the staff of one room": {
         at: AT.draft,
-        answers: {
-          "GET /v1/me": {
-            ...INVIGILATOR,
-            assignments: [{ examination: DRAFT.id, room: "Lab 2" }],
-          },
-        },
+        answers: toTheStaffOfLab2(DRAFT),
       },
       "examination, closed": { at: AT.closed },
       "examination, unread": {
@@ -495,14 +504,15 @@ export function screens(
         answers: {
           [`GET /v1/examinations/${DRAFT.id}`]: {
             ...DRAFT,
-            rooms: OPEN.rooms,
-            room_hours: [
-              {
-                room: "Lab 3",
-                opens_at: "2027-01-12T03:00:00Z",
-                closes_at: "2027-01-12T03:30:00Z",
-              },
-            ],
+            rooms: OPEN.rooms.map((room) =>
+              room.opens_at === undefined
+                ? room
+                : {
+                    ...room,
+                    opens_at: "2027-01-12T03:00:00Z",
+                    closes_at: "2027-01-12T03:30:00Z",
+                  },
+            ),
           },
         },
       },
@@ -522,8 +532,24 @@ export function screens(
     "/examinations/:examination/rooms/:room": {
       room: { at: `${AT.open}/rooms/Lab%203` },
     },
-    "/examinations/:examination/new-room": {
-      "new room": { at: `${AT.open}/new-room` },
+    "/examinations/:examination/room-division": {
+      "candidates divided among rooms": {
+        at: `${AT.draft}/room-division`,
+        answers: {
+          [`GET /v1/examinations/${DRAFT.id}`]: {
+            ...DRAFT,
+            entries: 60,
+            rooms: ["Lab 1", "Lab 2", "Lab 3"].map((name) => ({
+              name,
+              entries: 0,
+              without_attempt: 0,
+            })),
+            without_room: { entries: 60, without_attempt: 60 },
+          } satisfies ExaminationInFull,
+        },
+        // Lab 2 has 15 seats.
+        then: fill(strings.rooms.shareOf("Lab 2"), "15"),
+      },
     },
     "/examinations/:examination/access-codes": {
       "access codes": { at: `${AT.open}/access-codes` },
@@ -533,6 +559,12 @@ export function screens(
       "invigilation, of nobody": {
         at: `${AT.practice}/invigilation`,
         answers: {
+          "GET /v1/me": INVIGILATOR,
+          [`GET /v1${AT.practice}`]: {
+            ...PRACTICE,
+            entries: 0,
+            covers_every_entry: false,
+          },
           [`GET /v1${AT.practice}/observation`]: EMPTY,
           [`GET /v1${AT.practice}/observation/counts`]: {
             waiting: 0,
@@ -541,6 +573,7 @@ export function screens(
             on_break: 0,
             not_started: 0,
             completed: 0,
+            may_start_again: 0,
             absent: 0,
             still_to_come: 0,
             refused: 0,

@@ -211,7 +211,7 @@ has_volumes() {
 
 # Builds the images of the services named, or of every one.
 build() {
-  echo "Building the images, which takes some minutes."
+  echo "Building the images, which takes 4 processors half an hour."
   build_images "$@" </dev/null
 }
 

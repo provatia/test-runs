@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use provatia_authoring::questions::texts::Text;
 use provatia_authoring::references::item_ref;
 use provatia_authoring::templates::AnswerPoints;
-use provatia_kernel_client::{PlacedItem, ResourceId};
+use provatia_kernel_client::{ContentId, PlacedItem};
 use provatia_qti::Identifier;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
@@ -253,7 +253,7 @@ fn columns<V: Copy + Into<Option<u32>>>(versions: &[(String, V)]) -> (Vec<&str>,
 /// longer holds.
 pub(crate) async fn delete(
     transaction: &mut PgConnection,
-    section: &ResourceId,
+    section: &ContentId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM question_sets WHERE section_id = $1")
         .bind(section.as_str())

@@ -149,6 +149,15 @@ async fn a_time_limit_is_applied_beside_those_of_another_tenant_that_keep_failin
         (&json!("warning"), &json!(9)),
         "{logged}"
     );
+    let named = logged["attempt"]
+        .as_str()
+        .expect("the record names the attempt");
+    let read = failing
+        .tenant
+        .client
+        .get(&format!("/v1/attempts/{named}"))
+        .await;
+    assert_eq!(read.status, StatusCode::OK, "{logged}");
 }
 
 /// As when an instance stood still for longer than its claim held, and
@@ -174,7 +183,7 @@ async fn a_worker_whose_claim_was_lost_changes_nothing_of_the_row() {
     let log = LogCapture::start();
     lock.commit().await.expect("the attempt is let go");
     let logged = log
-        .record(|record| record["queue"] == "attempt_deadlines" && record["row"] == json!(row))
+        .record(|record| record["queue"] == "attempt_deadlines" && record["attempt"] == attempt.id)
         .await;
 
     let kept: (Option<OffsetDateTime>, i32) = sqlx::query_as(

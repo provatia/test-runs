@@ -25,6 +25,7 @@ import {
   shownButton,
   showScreen,
 } from "../../support.tsx";
+import { roomWith } from "./examinations/support.ts";
 
 /** Ani, who prepares the examination `exm_1`. */
 const MEMBER = {
@@ -225,10 +226,7 @@ test("a room of an assignment is chosen among those of the examination, and anot
           id: "exm_1",
           title: "Mars",
           opens_at: "2027-01-11T02:00:00Z",
-          rooms: [
-            { name: "Lab 2", entries: 20 },
-            { name: "Lab 3", entries: 20 },
-          ],
+          rooms: [roomWith("Lab 2", 20), roomWith("Lab 3", 20)],
         }
       : path.includes("/examinations")
         ? {
@@ -348,7 +346,7 @@ test("a preview started again with its options and refused gives the focus to th
         ? refused(422, "content_not_deliverable")
         : { id: "prv_1", kernel_url: window.location.origin },
   );
-  const host = showMain(<PreviewScreen id="tst_1" version={1} />);
+  const host = showMain(<PreviewScreen id="itm_1" version={1} />);
   const player = () => host.querySelector(".staff-player");
   await expect.poll(player).not.toBeNull();
   press(buttonOf(host, words.previewOptions));
