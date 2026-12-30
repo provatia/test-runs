@@ -8,6 +8,7 @@ use axum::extract::{Path, RawQuery};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use provatia_kernel_testing::answer;
 use provatia_platform::access::Role;
 use provatia_platform::database::organization_transaction;
 use provatia_platform::examinations::closing;
@@ -214,29 +215,25 @@ fn result(attempt: &str, kept: &Kept) -> Value {
             };
             json!({
                 "key": format!("q{}", at + 1), "item": item(at + 1),
-                "scored_version": 1,
                 "outcomes": { "SCORE": { "base": { "float": score } } },
                 "unsettled_outcomes": if asked.is_unsettled { json!(["SCORE"]) } else { json!([]) },
                 "responses": responses,
             })
         })
         .collect();
-    json!({
-        "attempt": attempt, "delivery": "dlv_1", "scored_test_version": 1, "status": "final",
-        "revision": 1, "reason": "completion", "revised_at": "2027-01-11T09:41:07Z",
-        "completed_at": "2027-01-11T09:41:07Z", "test_outcomes": {}, "items": items,
-        "annulled_items": kept.annulled.map(item).into_iter().collect::<Vec<_>>(),
-    })
+    let annulled: Vec<String> = kept.annulled.map(item).into_iter().collect();
+    answer(
+        "AttemptResult",
+        json!({
+            "attempt": attempt, "status": "final", "revised_at": "2027-01-11T09:41:07Z",
+            "completed_at": "2027-01-11T09:41:07Z", "items": items, "annulled_items": annulled,
+        }),
+    )
 }
 
 /// The description of `content`, the test or an item of what is `asked`.
 fn description(content: &str, asked: &[Asked]) -> Value {
-    let mut described = json!({
-        "title": "Planets", "qti_identifier": "planets", "root": "rot_1", "path": "test.xml",
-        "outcomes": [], "interactions": [], "context_variables": [], "adaptive_sections": [],
-        "features": [], "vendor_extensions": [], "plays_sound": false,
-        "items": [],
-    });
+    let mut described = answer("ContentDescription", json!({ "title": "Planets" }));
     if content.starts_with("tst_") {
         let questions: BTreeMap<String, u32> = asked
             .iter()

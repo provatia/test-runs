@@ -101,6 +101,7 @@ fn assessment_test_documents_round_trip() {
 /// qti/content-model#Address that is not a URI
 /// qti/content-model#Prefix of a role that nothing declares
 /// qti/content-model#Name of letters that XML admits since its fifth edition
+/// qti/content-model#Number in a match table
 #[test]
 fn what_reading_leaves_to_a_validator_is_written_as_read() {
     const TEST: &str = r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="t" title="t"><qti-test-part identifier="p" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="s" title="s" visible="true"><qti-selection select="1" xmlns:v="urn:example:vendor" v:seed="4"/><qti-assessment-item-ref identifier="i" href="i.xml"/></qti-assessment-section></qti-test-part></qti-assessment-test>"#;
@@ -114,6 +115,11 @@ fn what_reading_leaves_to_a_validator_is_written_as_read() {
         (
             "the vendor's element",
             r#"<qti-companion-materials-info><qti-physical-material>A globe of Mars</qti-physical-material><v:notes xmlns:v="urn:example:vendor"/></qti-companion-materials-info>"#,
+            "<p>Mars</p>",
+        ),
+        (
+            "the number",
+            r#"<qti-outcome-declaration identifier="SCALED" cardinality="single" base-type="float"><qti-match-table><qti-match-table-entry source-value="1" target-value="0.5"/></qti-match-table></qti-outcome-declaration>"#,
             "<p>Mars</p>",
         ),
         (

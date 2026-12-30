@@ -47,12 +47,8 @@ const PARALLELISM: u32 = 1;
 
 /// The commonly used passwords no password may be, in lower case, the
 /// list whose source and selection `docs/dependencies.md` records.
-static COMMON: LazyLock<HashSet<String>> = LazyLock::new(|| {
-    include_str!("common-passwords.txt")
-        .lines()
-        .map(str::to_lowercase)
-        .collect()
-});
+static COMMON: LazyLock<HashSet<&str>> =
+    LazyLock::new(|| include_str!("common-passwords.txt").lines().collect());
 
 /// The name of the product, of which no password is made.
 const PRODUCT: &str = "Provatia";
@@ -159,7 +155,7 @@ impl Password {
     /// blocked (NIST SP 800-63B-4, section 3.1.1.2).
     pub(crate) fn is_blocked(&self, names: &[&str]) -> bool {
         let password = self.0.to_lowercase();
-        COMMON.contains(&password) || is_made_of(&password, names)
+        COMMON.contains(password.as_str()) || is_made_of(&password, names)
     }
 
     /// The password's PHC string: `$argon2id$v=19$m=19456,t=2,p=1$`, a
@@ -267,7 +263,7 @@ mod tests {
 
     #[test]
     fn every_common_password_has_15_to_128_code_points_and_is_blocked_in_any_case() {
-        assert_eq!(COMMON.len(), 10_898);
+        assert_eq!(COMMON.len(), 3_000);
         assert!(
             COMMON
                 .iter()

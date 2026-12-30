@@ -88,7 +88,7 @@ A staff member holds one or more roles, and each role gives scopes, each of whic
 | Marker | `marks:write` |
 | Results | `examinations:read`, `marks:read`, `results:read`, `results:release` |
 
-The OpenAPI description names the scope of each operation in its security requirements, under `staff_session` and `platform_credential`, such as `"security": [{ "staff_session": ["candidates:write"] }, { "platform_credential": ["candidates:write"] }]` for creating a candidate record, and again in the description of its 403 response. A staff operation that refuses every platform credential, as an administrator's, a staff member's own, and the signature of a [report](invigilation.md#report-of-an-examination) do, names `staff_session` alone. An operation that needs several scopes names them together, and one that takes either of two names each as an alternative.
+The OpenAPI description names the scope of each operation in its security requirements, under `staff_session` and `platform_credential`, such as `"security": [{ "staff_session": ["candidates:write"] }, { "platform_credential": ["candidates:write"] }]` for creating a candidate record, and again in the description of its 403 response. A staff operation that refuses every platform credential, as an administrator's, a staff member's own, and the signature of a report do, names `staff_session` alone. An operation that needs several scopes names them together, and one that takes either of two names each as an alternative.
 
 An adapter of the [1EdTech Proctoring Services Specification 1.0](https://www.imsglobal.org/spec/proctoring/v1p0) needs a platform credential with `examinations:read`, `admission:write`, `invigilation:read`, and `invigilation:write` alone: it admits an entry, suspends, resumes, and terminates its attempt, grants it time, and records what the service flags as an incident.
 
@@ -219,7 +219,7 @@ jq '{status, code, errors}' <<<"$refused"
 
 | Status | Code | Means |
 |---|---|---|
-| 400 | `malformed_request` | The body is not JSON of the request's form, or the path or query cannot be read |
+| 400 | `malformed_request` | The path or the query cannot be decoded, or the body cannot be received whole, is not JSON within its [bounds](../platform.md#limits), or, as a list to import, is not UTF-8 |
 | 401 | `unauthenticated` | The request's secret is missing, unknown, or ended |
 | 401 | `sign_in_failed` | A sign-in is not accepted, whatever was wrong |
 | 403 | `missing_scope` | The staff session's roles, or the platform credential's scopes, lack the operation's scope, named in `detail` |
@@ -227,16 +227,17 @@ jq '{status, code, errors}' <<<"$refused"
 | 403 | `confirmation_required` | The operation needs a confirmation, `POST /v1/me/confirmation`, within the last 10 minutes; nothing is changed, and the request may be repeated after one, with the same `Idempotency-Key` |
 | 403 | `administrator_required` | The operation is an administrator's, and the request is no staff session of a staff member who holds the administrator role |
 | 403 | `not_assigned` | An operation on an entry, or a read of what it holds, in an examination with [rooms](examinations.md#rooms), that no assignment of the staff member covers; a room that they are not assigned to, for an entry without one; a release or read of its start code, or a read or signature of its report, that no assignment covers an entry for; a change, publication, closing, or deletion of the examination, or a removal of its last room, by a staff member assigned to rooms alone; or a read or change of a candidate record each of whose entries is in such an examination and covered by none, or its entry, by its identifier or its group, in any examination |
-| 403 | `staff_member_required` | A signature of a [report](invigilation.md#report-of-an-examination) by a platform credential |
+| 403 | `staff_member_required` | A signature of a report by a platform credential |
 | 403 | `cross_origin_request` | A staff request that changes something comes from [another origin](#requests-from-another-origin) |
 | 403 | `safe_exam_browser_required` | A candidate request of an examination taken in [Safe Exam Browser](#safe-exam-browser) does not carry the hashes of its keys; for an access code, `configuration` gives where the browser reads the examination's configuration |
 | 403 | `organization_suspended` | Any operation that needs the kernel, while the operator [suspends the organisation](../operating.md#suspending-an-organisation); once they reinstate it, the request may be repeated |
 | 404 | `not_found` | No resource of the organisation, or no endpoint, has the path |
 | 405 | `method_not_allowed` | No endpoint at the path takes the method; `Allow` names those that one takes |
+| 408 | `request_timeout` | Nothing of the body arrived for 1 minute, or a JSON body, a QTI document, or a list was not whole within 1 minute; the request may be sent again |
 | 409 | `password_not_set` | An enrolment before the sign-in link set a password |
 | 409 | `enrollment_not_started` | A confirmation before the enrolment |
 | 409 | `email_address_in_use` | Another staff member of the installation has the email address, compared without regard to case |
-| 409 | `last_administrator` | A change of staff members that would leave the organisation without an active administrator |
+| 409 | `last_administrator` | A change of staff members that would leave the organisation without an active administrator who has enrolled |
 | 409 | `staff_member_active` | A removal of the name of a staff member who is active |
 | 409 | `former_staff_member` | A change, a reset, or an activation of a staff member whose name is removed |
 | 409 | `reference_in_use` | A candidate record whose reference another record of the organisation has |
@@ -248,8 +249,8 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `admission_closed` | A publication after the examination's `closes_at`, or an admission of an entry with no open attempt or a start of an attempt after it or during a close |
 | 409 | `examination_changed` | A publication of a draft that was changed while the kernel was asked for its delivery, a first release while what the candidates read was changed, a withdrawal or reinstatement of an entry while the examination was closed, or a move or an addition while what an entry takes along, or the test that takes it, was changed; repeated, it acts on the examination as changed |
 | 409 | `examination_not_published` | An operation of a published examination on a draft |
-| 409 | `examination_not_closed` | A release, a computation of cohort scores, or a read or a signature of the [report](invigilation.md#report-of-an-examination), before the close |
-| 409 | `room_not_finished` | A read or a signature of the [report](invigilation.md#report-of-an-examination) of a room whose hours are not over, or in which someone has not finished |
+| 409 | `examination_not_closed` | A release, a computation of cohort scores, or a read or a signature of the report, before the close |
+| 409 | `room_not_finished` | A read or a signature of the report of a room whose hours are not over, or in which someone has not finished |
 | 409 | `result_not_final` | A release that names entries without a final result, each named in `errors`; the `reason` of each entry a release that names none leaves out; and a [computation of cohort scores](results.md#cohort-scores) asked for while attempts await a mark, which `attempts` names |
 | 409 | `cohort_scoring_in_progress` | A computation of cohort scores asked for while one of the examination is at work |
 | 409 | `no_cohort_scores` | A computation of cohort scores asked for an examination that states none |
@@ -264,7 +265,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `configuration_not_served` | A download of the configuration of [Safe Exam Browser](examinations.md#safe-exam-browser) of an examination not taken in it, or after the close; or, without `examinations:write`, of a draft, or more than 30 minutes before the opening |
 | 409 | `no_quit_password` | A read of the [quit password](examinations.md#quit-password) of an examination not taken in Safe Exam Browser, or of a published one whose password was sealed under a [lost key](../operating.md#losing-a-key) |
 | 409 | `attempt_limit_reached` | An access code of an entry that has made as many attempts as its examination allows, and has no result to read or to [choose](results.md#cancelling-a-result) |
-| 409 | `attempt_terminated` | An access code of an entry whose last attempt staff [terminated](invigilation.md#terminating-an-attempt), which makes no other and has no result to read or to choose |
+| 409 | `attempt_terminated` | An access code of an entry whose last attempt staff terminated, which makes no other and has no result to read or to choose |
 | 409 | `entry_not_waiting` | An admission or a refusal of an entry that is not waiting |
 | 409 | `entry_waiting` | A withdrawal of an entry that is waiting |
 | 409 | `attempt_open` | A withdrawal of an entry whose attempt is open, or such an entry left waiting by an admission of every waiting entry |
@@ -279,6 +280,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `attempt_not_started` | A candidate session token for an admitted entry whose candidate has not started the attempt |
 | 409 | `examination_suspended` | A start of an attempt while every attempt of the examination is suspended |
 | 409 | `examination_settings_refused` | A start of an attempt the kernel refuses for the settings of the examination or of the entry |
+| 409 | `nothing_presented` | A start of an attempt, or of a [preview](item-bank.md#previewing-content), to which the test would present no question: its candidate has chosen none of its [parts](examinations.md#context-of-the-attempts), or those they chose have closed |
 | 409 | `entry_moved` | The access code or the reinstatement of an entry [moved](examinations.md#moving-an-entry) to another examination, whose `examination_title` and `opens_at` the refusal of the code gives |
 | 409 | `entry_withdrawn` | The access code of an entry [withdrawn](examinations.md#withdrawal) |
 | 409 | `entry_exists` | A move into an examination in which the candidate record has an entry |
@@ -297,8 +299,9 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `question_not_editable` | A version of an item [read as a question](item-bank.md#questions) that holds what a question does not |
 | 409 | `content_in_use` | A deletion of content that an examination, a test version, or a delivery references, as `referenced_by` states |
 | 410 | `position_expired` | A read of the [event log](events.md#how-long-events-are-kept) after a position whose next events are deleted; `position` is the one to go on after |
-| 412 | `precondition_failed` | A [change](#changes) of a resource or of a score, or a signature of a [report](invigilation.md#report-of-an-examination), changed since its `ETag` was read; read it again |
+| 412 | `precondition_failed` | A [change](#changes) of a resource or of a score, or a signature of a report, changed since its `ETag` was read; read it again |
 | 413 | `body_too_large` | A body over the [limit](../platform.md#limits) of its endpoint |
+| 413 | `body_too_slow` | A package, a photo, or a file of a question not whole within 10 minutes, so that it is too long for the connection |
 | 415 | `unsupported_media_type` | A body of another media type than the endpoint takes |
 | 422 | `invalid_request` | A member, parameter, or identifier is not valid, or none that the endpoint takes, as `errors` names |
 | 422 | `too_many_rows` | An import of a file of more than 10,000 rows |

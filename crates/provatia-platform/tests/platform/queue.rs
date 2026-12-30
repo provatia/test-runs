@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use provatia_kernel_client::{AttemptId, CandidateId, ResourceId};
+use provatia_kernel_client::{AttemptId, CandidateId, ContentId};
 use provatia_platform::access::Role;
 use provatia_platform::admission::entry_tokens::{self, Standing};
 use provatia_platform::api::idempotency;
@@ -118,7 +118,7 @@ async fn ask_the_kernel(
     content::deletion::insert_deletion(
         transaction,
         organization,
-        &ResourceId::from("itm_01m92px12tetsrnqd61a3davm3".to_owned()),
+        &ContentId::from("itm_01m92px12tetsrnqd61a3davm3".to_owned()),
         asker,
     )
     .await

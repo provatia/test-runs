@@ -5,7 +5,8 @@
 -- An attempt launched, with nothing about the user but the subject claim,
 -- which its scores name. An attempt is the kernel's, of the tenant tenant_id:
 -- a launch through another registration of the tenant takes it over, and the
--- follower of either deletes it when its candidate is erased.
+-- follower of either deletes it when its candidate is erased, or the delivery
+-- delivery_id deleted, which the kernel names without its attempts.
 --
 -- created_at: when the kernel started it, by which the latest of a learner's
 -- attempts is told.
@@ -13,6 +14,7 @@ CREATE TABLE attempts (
     attempt_id      text        PRIMARY KEY,
     registration_id bigint      NOT NULL REFERENCES registrations (registration_id) ON DELETE CASCADE,
     tenant_id       text        NOT NULL,
+    delivery_id     text        NOT NULL,
     subject         text        NOT NULL,
     created_at      timestamptz NOT NULL
 );
@@ -42,10 +44,12 @@ CREATE INDEX attempts_subject ON attempts (tenant_id, subject);
 -- The removal of a registration deletes its attempts, and a read of its
 -- attempts lists them.
 CREATE INDEX attempts_registration ON attempts (registration_id);
+-- The deletion of a delivery deletes its attempts.
+CREATE INDEX attempts_delivery ON attempts (delivery_id);
 
 -- The line items that an attempt was launched with, each with the
 -- registration and the deployment of the latest launch that declared it,
--- through which its scores go. Erasing the attempt leaves none of them.
+-- through which its scores go. Deleting the attempt leaves none of them.
 --
 -- scored_revision, scored_at: the latest revision of the attempt's result
 -- whose score for the line item was added to pending_scores, or passed over
@@ -91,9 +95,9 @@ CREATE INDEX attempt_line_items_registration ON attempt_line_items (registration
 --
 -- started_at: when the latest began.
 --
--- erasures: how many reads of the event log have found attempts erased since
--- the row was stored, any of which may be the one a launch is about to
--- record.
+-- deletions: how many reads of the event log have found attempts that the
+-- kernel holds no more since the row was stored, any of which may be the one
+-- a launch is about to record.
 CREATE TABLE launch_starts (
     launch_start_id bigint  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     registration_id bigint  NOT NULL REFERENCES registrations (registration_id) ON DELETE CASCADE,
@@ -104,22 +108,22 @@ CREATE TABLE launch_starts (
     line_item       text,
     launches        integer NOT NULL,
     started_at      timestamptz NOT NULL DEFAULT now(),
-    erasures        integer NOT NULL DEFAULT 0,
+    deletions       integer NOT NULL DEFAULT 0,
     CONSTRAINT launch_starts_learner UNIQUE (registration_id, candidate, delivery_id)
 );
 
 CALL provatia_lti_isolate('launch_starts');
 
 GRANT SELECT, INSERT, DELETE,
-    UPDATE (deployment_id, line_item, launches, started_at, erasures)
+    UPDATE (deployment_id, line_item, launches, started_at, deletions)
     ON launch_starts TO provatia_lti_registration;
 
 -- What a launch asks a learner who has completed an attempt, under the random
 -- identifier its page posts to: whether to take the assessment again, or to
 -- see the answers of attempt_id, the latest they completed, whose row holds
--- their subject claim; with what the start of another attempt needs, as
--- launch_starts holds it, and the language of the page. The tool deletes the
--- expired rows once a minute.
+-- the delivery and their subject claim; with what else the start of another
+-- attempt needs, as launch_starts holds it, and the language of the page. The
+-- tool deletes the expired rows once a minute.
 --
 -- started_attempt_id: the attempt that the choice started, which it shows
 -- when it is posted again.
@@ -127,7 +131,6 @@ CREATE TABLE launch_choices (
     choice_id          text        PRIMARY KEY,
     registration_id    bigint      NOT NULL REFERENCES registrations (registration_id) ON DELETE CASCADE,
     attempt_id         text        NOT NULL REFERENCES attempts (attempt_id) ON DELETE CASCADE,
-    delivery_id        text        NOT NULL,
     attempt_limit      integer     CHECK (attempt_limit >= 1),
     deployment_id      text        NOT NULL,
     line_item          text,
@@ -168,7 +171,7 @@ GRANT SELECT, INSERT, UPDATE (position) ON event_positions TO provatia_lti_regis
 -- a result read from the event log whose score is unpublished. A row
 -- is added, or given a later change, in the transaction that moves the
 -- position past its event, and deleted once its score is published or
--- refused, its retry period has passed, or its attempt is erased.
+-- refused, its retry period has passed, or its attempt is deleted.
 --
 -- claimed_until: an instance sets it before publishing the score, and no
 -- other instance publishes a score of the row before then. An instance that
@@ -196,7 +199,7 @@ CREATE TABLE pending_scores (
 -- A claim finds the score of a registration held back the least long, those
 -- that never failed first.
 CREATE INDEX pending_scores_due ON pending_scores (registration_id, retry_at, pending_score_id);
--- An attempt erased takes its score along.
+-- An attempt deleted takes its score along.
 CREATE INDEX pending_scores_attempt ON pending_scores (attempt_id);
 
 CALL provatia_lti_isolate('pending_scores');
@@ -211,16 +214,19 @@ GRANT SELECT, INSERT, DELETE,
             first_failed_at)
     ON pending_scores TO provatia_lti_registration;
 
--- The learning platforms none of whose scores is published until
--- held_until, since a publication failed for a cause every score shares, as
--- when the learning platform does not answer: one score is tried then, and
--- the row is deleted once a publication is answered.
+-- The scores of a learning platform that none is published of until
+-- held_until, since a publication failed for a cause they share: one score is
+-- tried then, and the row is deleted once a publication is answered.
 --
 -- failures: the waits in a row, after which the next is longer.
+-- deployment_id: the deployment whose access token was refused, or null for
+-- every score of the learning platform, as when it does not answer.
 CREATE TABLE publication_holds (
-    registration_id bigint      PRIMARY KEY REFERENCES registrations (registration_id) ON DELETE CASCADE,
+    registration_id bigint      NOT NULL REFERENCES registrations (registration_id) ON DELETE CASCADE,
     held_until      timestamptz NOT NULL,
-    failures        integer     NOT NULL CHECK (failures > 0)
+    failures        integer     NOT NULL CHECK (failures > 0),
+    deployment_id   text,
+    CONSTRAINT publication_holds_scores UNIQUE NULLS NOT DISTINCT (registration_id, deployment_id)
 );
 
 CALL provatia_lti_isolate('publication_holds');

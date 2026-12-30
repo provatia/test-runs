@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use provatia_qti::{
-    AssessmentItem, AssessmentTest, BaseType, Cardinality, Identifier, Single, VariableValue,
+    AssessmentItem, AssessmentTest, BaseType, Canonical, Cardinality, Identifier, Single,
+    VariableValue,
 };
 use provatia_qti_runtime::{
     ItemContent, ItemInputError, ItemSession, ItemSetup, Restored, TestContent, TestContentError,
@@ -275,9 +276,10 @@ fn setting_a_pattern_takes_the_work_of_compiling_it() {
     }
 }
 
-/// A test of one item whose template variable `A` is declared with the
-/// default 3, its reference holding the template defaults `defaults`.
-fn defaulted_test(defaults: &str) -> Result<TestContent, TestContentError> {
+/// A test of one item whose template variable `A` is declared with the base
+/// type `base_type` and the default 3, its reference holding the template
+/// defaults `defaults`.
+fn defaulted_test(base_type: &str, defaults: &str) -> Result<TestContent, TestContentError> {
     let test = AssessmentTest::read(&format!(
         r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="defaults" title="Defaults">
              <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
@@ -288,13 +290,13 @@ fn defaulted_test(defaults: &str) -> Result<TestContent, TestContentError> {
            </qti-assessment-test>"#
     ))
     .expect("the test reads");
-    let item = AssessmentItem::read(
+    let item = AssessmentItem::read(&format!(
         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="sum" title="Sum" time-dependent="false">
-             <qti-template-declaration identifier="A" cardinality="single" base-type="integer">
+             <qti-template-declaration identifier="A" cardinality="single" base-type="{base_type}">
                <qti-default-value><qti-value>3</qti-value></qti-default-value>
              </qti-template-declaration>
-           </qti-assessment-item>"#,
-    )
+           </qti-assessment-item>"#
+    ))
     .expect("the item reads");
     TestContent::new(
         test,
@@ -330,6 +332,7 @@ fn a_in_test(content: &TestContent) -> VariableValue {
 #[test]
 fn a_template_default_of_the_item_reference_replaces_the_declared_default() {
     let five = defaulted_test(
+        "integer",
         r#"<qti-template-default template-identifier="A">
              <qti-base-value base-type="integer">5</qti-base-value>
            </qti-template-default>"#,
@@ -337,6 +340,7 @@ fn a_template_default_of_the_item_reference_replaces_the_declared_default() {
     .expect("the runtime runs the test");
     assert_eq!(a_in_test(&five), integer(5));
     let mistyped = defaulted_test(
+        "integer",
         r#"<qti-template-default template-identifier="A">
              <qti-base-value base-type="string">five</qti-base-value>
            </qti-template-default>"#,
@@ -349,6 +353,7 @@ fn a_template_default_of_the_item_reference_replaces_the_declared_default() {
     );
     assert_eq!(
         defaulted_test(
+            "integer",
             r#"<qti-template-default template-identifier="B">
                  <qti-base-value base-type="integer">5</qti-base-value>
                </qti-template-default>"#,
@@ -358,5 +363,22 @@ fn a_template_default_of_the_item_reference_replaces_the_declared_default() {
             reference: Identifier::from_static("I1"),
             template: Identifier::from_static("B"),
         })
+    );
+}
+
+/// The test of interpretation INT-119 of the conformance suite.
+#[test]
+fn a_template_default_of_the_item_reference_is_a_zero_without_its_sign() {
+    let zero = defaulted_test(
+        "float",
+        r#"<qti-template-default template-identifier="A">
+             <qti-base-value base-type="float">-0</qti-base-value>
+           </qti-template-default>"#,
+    )
+    .expect("the runtime runs the test");
+    let value = a_in_test(&zero);
+    assert_eq!(
+        value.singles().map(Single::canonical).collect::<Vec<_>>(),
+        ["0"]
     );
 }

@@ -13,7 +13,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::nfc;
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::database::locks::{self, LockKey, LockMode};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::TenantId;
@@ -41,8 +41,6 @@ pub(crate) struct Topic {
     params(PageQuery),
     responses(
         (status = 200, description = "A page of the topics", body = Page<Topic>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The limit or cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:read"])),

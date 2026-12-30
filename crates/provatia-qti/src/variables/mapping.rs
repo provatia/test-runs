@@ -2,7 +2,6 @@
 //! mapping turn its values into a float, and how an outcome variable's
 //! lookup table turns a number into its value.
 
-use super::BaseType;
 use crate::element::{attribute_group, element, elements};
 use crate::simple_types::{Coords, Lexical, Shape};
 
@@ -109,9 +108,9 @@ element!(MatchTable = "qti-match-table" [default_value] { #[non_empty] entries }
 pub struct MatchTableEntry {
     /// The integer the entry matches.
     pub source_value: Lexical<i32>,
-    /// The value set when it matches, the name of a base type
-    /// (interpretation INT-019 of the conformance suite).
-    pub target_value: BaseType,
+    /// The value set when it matches (interpretation INT-019 of the
+    /// conformance suite).
+    pub target_value: String,
 }
 
 element!(MatchTableEntry = "qti-match-table-entry" [source_value, target_value] {});
@@ -181,16 +180,14 @@ mod tests {
         );
     }
 
-    /// The test of interpretation INT-019 of the conformance suite.
     #[test]
-    fn table_entries_are_read_in_the_types_of_the_xsd() {
+    fn a_match_table_entry_matches_an_integer_of_32_bits() {
         assert_eq!(
             diagnostics(
-                "<qti-outcome-declaration identifier=\"O\" cardinality=\"single\" base-type=\"integer\"><qti-match-table><qti-match-table-entry source-value=\"2147483648\" target-value=\"A\"/></qti-match-table></qti-outcome-declaration>"
+                "<qti-outcome-declaration identifier=\"O\" cardinality=\"single\" base-type=\"integer\"><qti-match-table><qti-match-table-entry source-value=\"2147483648\" target-value=\"1\"/></qti-match-table></qti-outcome-declaration>"
             ),
             [
-                "2:122: attribute source-value of qti-match-table-entry is \"2147483648\"; expected an integer from -2147483648 to 2147483647",
-                "2:148: attribute target-value of qti-match-table-entry is \"A\"; expected one of boolean, directedPair, duration, file, float, identifier, integer, pair, point, string, or uri",
+                "2:122: attribute source-value of qti-match-table-entry is \"2147483648\"; expected an integer from -2147483648 to 2147483647"
             ]
         );
     }

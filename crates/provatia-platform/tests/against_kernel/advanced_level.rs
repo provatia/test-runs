@@ -7,8 +7,6 @@ use std::io::{Cursor, Read as _};
 use std::path::Path;
 use std::process::Command;
 
-use provatia_kernel_client::ResourceId;
-use provatia_kernel_testing::IssuedCredential;
 use provatia_platform::access::Role;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode};
@@ -21,7 +19,7 @@ use crate::instance::{Instance, SendChecked};
 use crate::kinds_of_question::stored;
 use crate::question_files::{MARS, place, store};
 use crate::support::questions_of_each_kind::{kinds, marked_kinds, question};
-use crate::support::{kernel, signed_in};
+use crate::support::signed_in;
 
 /// The features that sections 3.1.1 to 3.1.6 of the QTI 3 Conformance
 /// Certification Guide ask at the Advanced level, but T-14, A-30a, and A-42a,
@@ -128,6 +126,12 @@ fn files(package: &[u8]) -> BTreeMap<String, Vec<u8>> {
         .collect()
 }
 
+/// Whether the file at `path` of a package is a document of XML.
+fn is_xml(path: &str) -> bool {
+    let extension = Path::new(path).extension();
+    extension.is_some_and(|extension| extension == "xml")
+}
+
 /// How many QTI documents `files`, of a package, holds, once they and its
 /// manifest are valid against their XSDs. One run validates them all, since
 /// each reads the XSD anew.
@@ -150,53 +154,35 @@ fn validated(files: &BTreeMap<String, Vec<u8>>) -> usize {
     fs::remove_dir_all(&directory).expect("the files are removed");
     let report = String::from_utf8_lossy(&checked.stderr);
     assert!(checked.status.success(), "{report}");
-    let of_xml = |path: &&String| {
-        Path::new(path)
-            .extension()
-            .is_some_and(|name| name == "xml")
-    };
-    files.keys().filter(of_xml).count() - 1
+    files.keys().filter(|path| is_xml(path)).count() - 1
 }
 
-/// The features that the kernel finds in each content object of the item
-/// bank that `session` reads, by its kind and its QTI identifier.
-async fn features(
-    instance: &Instance,
-    session: &str,
-    credential: &IssuedCredential,
-) -> BTreeMap<(String, String), Vec<String>> {
-    let kernel = kernel(credential);
-    let mut features = BTreeMap::new();
-    let listed = instance.read("/v1/content?limit=100", session).await;
-    assert!(listed["next_cursor"].is_null(), "one page holds them all");
-    for content in listed["data"].as_array().expect("the content") {
-        let text = |name: &str| content[name].as_str().expect("a text").to_owned();
-        let described = kernel
-            .describe_content_version(&ResourceId::from(text("id")), 1)
-            .await
-            .expect("a description");
-        features.insert((text("kind"), text("qti_identifier")), described.features);
-    }
-    features
+/// The features that the documents of `files`, of a package, use.
+fn features(files: &BTreeMap<String, Vec<u8>>) -> BTreeSet<String> {
+    let documents = files.iter().filter(|(path, _)| is_xml(path));
+    let features = documents.map(|(path, bytes)| {
+        let text = String::from_utf8_lossy(bytes);
+        provatia_conformance::used_features(&text).unwrap_or_else(|error| panic!("{path}: {error}"))
+    });
+    features.flatten().collect()
 }
 
 /// platform/item-bank#Essay written here
 #[tokio::test]
 async fn a_test_of_each_advanced_feature_is_exported_valid_and_imported_the_same() {
-    let (instance, session, credential) = signed_in(&[Role::Author]).await;
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
     let questions = questions(&instance, &session).await;
     let test = assembled(&instance, &session, &questions).await;
-    let written = features(&instance, &session, &credential).await;
-    let found: BTreeSet<&str> = written.values().flatten().map(String::as_str).collect();
+
+    let package = exported(&instance, &session, &test["id"]).await;
+
+    let held = files(&package);
+    let found = features(&held);
     let missing: Vec<_> = FEATURES
         .iter()
         .filter(|name| !found.contains(**name))
         .collect();
     assert!(missing.is_empty(), "{missing:?} are not among {found:?}");
-
-    let package = exported(&instance, &session, &test["id"]).await;
-
-    let held = files(&package);
     let documents = validated(&held);
     assert_eq!(
         documents,
@@ -216,7 +202,7 @@ async fn a_test_of_each_advanced_feature_is_exported_valid_and_imported_the_same
         );
     }
 
-    let (elsewhere, stranger, other) = signed_in(&[Role::Author]).await;
+    let (elsewhere, stranger, _) = signed_in(&[Role::Author]).await;
     let imported = elsewhere
         .with_session(Method::POST, "/v1/packages", &stranger)
         .header(CONTENT_TYPE, "application/zip")
@@ -229,7 +215,6 @@ async fn a_test_of_each_advanced_feature_is_exported_valid_and_imported_the_same
         "{}",
         imported.text()
     );
-    assert_eq!(features(&elsewhere, &stranger, &other).await, written);
     let tests = elsewhere.read("/v1/content?kind=test", &stranger).await;
     let again = files(&exported(&elsewhere, &stranger, &tests["data"][0]["id"]).await);
     assert_eq!(

@@ -19,10 +19,10 @@ use utoipa::ToSchema;
 
 use super::authentication::Candidate;
 use super::portable::{self, PortableInteraction};
-use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Problem};
+use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code};
 use crate::asset_urls::{self, AssetUrls};
 use crate::attempts::accommodations::read_stored;
-use crate::attempts::plan::DeliveredItem;
+use crate::attempts::plan::PlannedItem;
 use crate::attempts::presentation::{
     self, AssetGrant, CardDocument, CatalogCard, Catalogs, PresentedStimulus, last_number,
 };
@@ -148,9 +148,8 @@ struct ReviewedItem {
     params(("attempt" = AttemptId, Path, description = "The attempt the candidate session token is for")),
     responses(
         (status = 200, description = "The review", body = AttemptReview),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The attempt is not completed: `attempt_not_completed`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, or an identifier of another type: `not_found`"),
+        (status = 409, description = "The attempt is not completed: `attempt_not_completed`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),
@@ -312,7 +311,7 @@ impl Reviewed<'_> {
     /// it selects in it.
     fn markup(
         &self,
-        planned: &DeliveredItem,
+        planned: &PlannedItem,
         delivered: &CachedItem,
         catalogs: &mut Catalogs<'_>,
     ) -> Result<String, ApiError> {
@@ -339,7 +338,7 @@ impl Reviewed<'_> {
     /// with the cards `catalogs` collected in its documents.
     fn item(
         &self,
-        (numbers, planned): (RangeInclusive<usize>, &DeliveredItem),
+        (numbers, planned): (RangeInclusive<usize>, &PlannedItem),
         control: ItemControl,
         markup: String,
         (stimuli, portable_custom_interactions): (Vec<PresentedStimulus>, Vec<PortableInteraction>),

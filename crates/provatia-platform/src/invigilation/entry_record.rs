@@ -6,7 +6,7 @@ use axum::Json;
 use axum::extract::State;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
-    AttemptId, QtiIdentifier, SuspensionReason, TrailActor, TrailEntry, TrailKind,
+    AttemptId, EventActor, QtiIdentifier, SuspensionReason, TrailEntry, TrailKind,
 };
 use serde::Serialize;
 use time::OffsetDateTime;
@@ -37,7 +37,8 @@ use crate::state::ApiState;
 #[derive(Debug, Serialize, ToSchema)]
 struct Happening {
     /// When, by the clock of the assessment platform, or of the kernel for
-    /// what its activity trail records.
+    /// what its activity trail records: two that are less apart than the
+    /// clocks are may stand in either order.
     #[serde(with = "time::serde::rfc3339")]
     occurred_at: OffsetDateTime,
     /// What: `entry.waiting` for an access code that made the entry wait,
@@ -46,9 +47,11 @@ struct Happening {
     /// kernel's activity trail, such as `item_viewed`.
     #[serde(rename = "type")]
     kind: String,
-    /// Who: the identifier of a staff member or of a platform credential,
-    /// `candidate`, `assessment_platform`, or `kernel`, as when a time limit
-    /// elapses.
+    /// Who: the identifier of a staff member or of a platform credential;
+    /// `candidate`, also for the admission in an examination that admits
+    /// automatically; `assessment_platform` for what it did by itself, such
+    /// as a refusal at the end of admission or a termination by the close; or
+    /// `kernel`, as when a time limit elapses.
     actor: String,
     /// The attempt it concerns, in the kernel, if one.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -115,9 +118,9 @@ impl Happening {
     /// for `asked_by`, or for nobody it recorded.
     fn of_trail(attempt: &AttemptId, entry: TrailEntry, asked_by: Option<Actor>) -> Self {
         let actor = match entry.actor {
-            TrailActor::Candidate => Actor::Candidate.to_string(),
-            TrailActor::Kernel => "kernel".to_owned(),
-            TrailActor::Credential { .. } => {
+            EventActor::Candidate => Actor::Candidate.to_string(),
+            EventActor::Kernel => "kernel".to_owned(),
+            EventActor::Credential { .. } => {
                 asked_by.unwrap_or(Actor::AssessmentPlatform).to_string()
             }
         };

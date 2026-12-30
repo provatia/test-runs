@@ -4,9 +4,10 @@ use std::sync::Arc;
 
 use provatia_qti::{Identifier, Single, VariableValue};
 use provatia_qti_runtime::ItemState;
+use provatia_service_testing::LogCapture;
 use provatia_test_cat_engine::TestCatEngine;
 use reqwest::StatusCode;
-use serde_json::json;
+use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
@@ -619,9 +620,8 @@ async fn an_end_of_a_delivery_that_states_nothing_completes_with_an_item_unanswe
 
 /// An attempt of a delivery with an end, at a test whose first part shuffles
 /// `I1` and `I2` and whose second holds `I3`. The candidate has answered both
-/// items of the first part right, and submitted neither; the order stored of
-/// the three is then reversed, which no selection and ordering gives.
-async fn out_of_order() -> CandidateAttempt {
+/// items of the first part right, and submitted neither.
+async fn both_right() -> CandidateAttempt {
     let attempt = CandidateAttempt::start_of_package_delivered_with(
         &provatia_service_testing::content::edited(
             "test.xml",
@@ -649,10 +649,20 @@ async fn out_of_order() -> CandidateAttempt {
             attempt.move_from(item, "next").await;
         }
     }
-    // Past the indexes in use first, since each row is checked alone.
+    attempt
+}
+
+/// The attempt of [`both_right`], the order stored of whose three items is
+/// reversed, which no selection and ordering gives.
+async fn out_of_order() -> CandidateAttempt {
+    let attempt = both_right().await;
     for statement in [
-        "UPDATE attempt_plans SET plan_index = plan_index + 3",
-        "UPDATE attempt_plans SET plan_index = 5 - plan_index",
+        "UPDATE attempt_plans SET (item_keys, item_ids, item_versions, instances) = (
+             SELECT array_agg(key ORDER BY place DESC), array_agg(id ORDER BY place DESC),
+                    array_agg(version ORDER BY place DESC), array_agg(instance ORDER BY place DESC)
+             FROM unnest(item_keys, item_ids, item_versions, instances)
+                  WITH ORDINALITY AS planned (key, id, version, instance, place))",
+        // Past the places in use first, since each row is checked alone.
         "UPDATE item_sessions SET plan_index = plan_index + 3",
         "UPDATE item_sessions SET plan_index = 5 - plan_index",
     ] {
@@ -716,6 +726,13 @@ async fn an_attempt_whose_stored_order_is_wrong_is_read_and_terminated_with_its_
 #[tokio::test]
 async fn an_attempt_whose_stored_order_is_wrong_is_completed_at_its_deliverys_end() {
     let attempt = out_of_order().await;
+    assert_completed_with_delivery(&attempt).await;
+    assert_both_scored(&attempt).await;
+}
+
+/// Asserts that the end of its delivery completes `attempt`, the only one,
+/// which nobody asks for.
+async fn assert_completed_with_delivery(attempt: &CandidateAttempt) {
     let database = attempt.tenant.database();
     end_now(&database, &attempt.delivery).await;
     // The state is read from the database, as a request for the attempt
@@ -731,5 +748,132 @@ async fn an_attempt_whose_stored_order_is_wrong_is_completed_at_its_deliverys_en
     )
     .await;
     assert_eq!(state, "completed");
-    assert_both_scored(&attempt).await;
+}
+
+/// The attempt of [`both_right`] with the session of its first item in a form
+/// that no kernel writes.
+async fn with_an_unreadable_item() -> CandidateAttempt {
+    let attempt = both_right().await;
+    sqlx::query("UPDATE item_sessions SET session = '{\"version\": 0}' WHERE plan_index = 0")
+        .execute(&attempt.tenant.database())
+        .await
+        .expect("the item session is spoilt");
+    attempt
+}
+
+/// Asserts that `attempt`, of [`with_an_unreadable_item`] and completed,
+/// scores the second item, awaits the score of the first, and keeps what was
+/// stored of it.
+async fn assert_second_scored(attempt: &CandidateAttempt) {
+    let result = attempt
+        .tenant
+        .client
+        .get(&format!("/v1/attempts/{}/result", attempt.id))
+        .await;
+    let read = result.json();
+    assert_eq!(
+        (
+            result.status,
+            &read["status"],
+            &read["test_outcomes"]["SCORE"],
+            &read["unsettled_outcomes"],
+        ),
+        (
+            StatusCode::OK,
+            &json!("pending_external_scoring"),
+            &float(1.0),
+            &json!(["SCORE"])
+        ),
+        "{read}"
+    );
+    let item = |index: usize| {
+        let item = &read["items"][index];
+        (&item["stopped_processing"], &item["outcomes"]["SCORE"])
+    };
+    assert_eq!(
+        [item(0), item(1)],
+        [
+            (&json!("response"), &float(0.0)),
+            (&Value::Null, &float(1.0))
+        ],
+        "{read}"
+    );
+    let kept: Vec<Value> = sqlx::query_scalar(
+        "SELECT unreadable -> 'session' FROM item_sessions WHERE unreadable IS NOT NULL",
+    )
+    .fetch_all(&attempt.tenant.database())
+    .await
+    .expect("what was kept is read");
+    assert_eq!(kept, [json!({ "version": 0 })]);
+}
+
+/// kernel/attempts#Termination of an attempt with an item that cannot be read
+#[tokio::test]
+async fn an_attempt_with_an_item_that_cannot_be_read_is_terminated_with_the_others_answers() {
+    let attempt = with_an_unreadable_item().await;
+    let client = &attempt.tenant.client;
+    let log = LogCapture::start();
+    let terminated = intervene(client, &attempt.id, "termination", None).await;
+    assert_eq!(
+        (terminated.status, &terminated.json()["state"]),
+        (StatusCode::OK, &json!("completed")),
+        "{}",
+        terminated.text()
+    );
+    let logged = log.record(|record| record["attempt"] == attempt.id).await;
+    assert_eq!(
+        (&logged["message"], &logged["level"]),
+        (&json!("stored attempt cannot be used"), &json!("error")),
+        "{logged}"
+    );
+    assert!(["I1", "I2"].map(|key| json!(key)).contains(&logged["item"]));
+    assert_second_scored(&attempt).await;
+}
+
+/// kernel/attempts#End of a delivery with an item that cannot be read
+#[tokio::test]
+async fn an_attempt_with_an_item_that_cannot_be_read_is_completed_at_its_deliverys_end() {
+    let attempt = with_an_unreadable_item().await;
+    assert_completed_with_delivery(&attempt).await;
+    assert_second_scored(&attempt).await;
+}
+
+/// kernel/attempts#End of a delivery with a test session that cannot be read
+#[tokio::test]
+async fn an_attempt_whose_test_level_part_cannot_be_read_is_completed_with_its_items_scores() {
+    let attempt = both_right().await;
+    let database = attempt.tenant.database();
+    sqlx::query("UPDATE attempts SET test_session = '{}'")
+        .execute(&database)
+        .await
+        .expect("the test-level part is spoilt");
+    assert_completed_with_delivery(&attempt).await;
+    let result = attempt
+        .tenant
+        .client
+        .get(&format!("/v1/attempts/{}/result", attempt.id))
+        .await;
+    let read = result.json();
+    assert_eq!(
+        (
+            result.status,
+            &read["status"],
+            &read["outcome_processing_stopped"],
+            &read["items"][0]["outcomes"]["SCORE"],
+            &read["items"][1]["outcomes"]["SCORE"],
+        ),
+        (
+            StatusCode::OK,
+            &json!("pending_external_scoring"),
+            &json!(true),
+            &float(1.0),
+            &float(1.0),
+        ),
+        "{read}"
+    );
+    let kept: Value = sqlx::query_scalar("SELECT unreadable FROM attempts")
+        .fetch_one(&database)
+        .await
+        .expect("what was kept is read");
+    assert_eq!(kept, json!({}));
 }

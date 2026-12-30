@@ -5,7 +5,7 @@ use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use provatia_api::{InvalidField, Members, RequestError};
 use provatia_authoring::questions::passage::{Passage, PassageReference};
-use provatia_kernel_client::{Client, ProblemCode, ResourceId, RootId as KernelRootId};
+use provatia_kernel_client::{Client, ContentId, ProblemCode, RootId as KernelRootId};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -168,7 +168,6 @@ pub(crate) async fn change(
         (status = 200, description = "The version, as a passage", body = StoredPassage),
         (status = 404, description = "No stimulus of the item bank has the identifier, or it has no such version: `not_found`"),
         (status = 409, description = "The version holds what a passage does not, which `errors` names: `question_not_editable`"),
-        (status = 422, description = "The version is no whole number from 1: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -221,7 +220,7 @@ pub(crate) async fn place(
     let Some(passage) = asked.passage else {
         return Ok((root, None));
     };
-    let passage = ResourceId::from(passage.to_string());
+    let passage = ContentId::from(passage.to_string());
     let held = client.get_content(&passage).await.map_err(|error| {
         if error.is_refused_with(&ProblemCode::NotFound) {
             refused("passage", "is no passage of the item bank")

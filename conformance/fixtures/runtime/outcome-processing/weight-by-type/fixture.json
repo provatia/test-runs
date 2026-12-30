@@ -1,5 +1,5 @@
 {
-  "title": "Of the two weights of an item reference an expression takes the one it names, and 1.0 where it names neither; a weight makes a float of an integer, and leaves a value that is no number as it is",
+  "title": "Of the two weights of an item reference an expression takes the one it names, and 1.0 where it names neither; a weight makes a float of an integer, and leaves a value that is no number as it is, and a product beyond the floats is NULL",
   "features": ["T-9"],
   "sources": [
     {
@@ -11,8 +11,14 @@
       "document": "QTI 3.0.1 information model",
       "section": "7.47.2 \"weight-identifier\" Characteristic Description",
       "quote": "When applying a weight to the value of a variable with base-type integer the value is subject to type promotion and the result of the expression has base-type float."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.30 Power Expression",
+      "quote": "If the resulting value is outside the value set defined by float (not including positive and negative infinity) then the operator shall result in NULL."
     }
   ],
+  "interpretations": ["INT-033"],
   "subject": {
     "test": "test.xml"
   },
@@ -67,6 +73,15 @@
               "base": {
                 "identifier": "B"
               }
+            },
+            "TOO_LARGE": {
+              "base": null
+            },
+            "ONE_TOO_LARGE": {
+              "list": null
+            },
+            "MAXIMUM_TOO_LARGE": {
+              "list": null
             }
           }
         }
