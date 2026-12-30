@@ -63,6 +63,8 @@ export function Choice({
 export interface ChoiceGroupProps<Value extends string> {
   /** The label of the whole group, its accessible name. */
   readonly label: string;
+  /** The language of the label, where that is not the interface's. */
+  readonly language?: string;
   /**
    * Whether the label is announced and not shown, for a group whose place
    * says what it is of, such as an entry of a list.
@@ -90,6 +92,7 @@ export interface ChoiceGroupProps<Value extends string> {
 export function ChoiceGroup<Value extends string>({
   type,
   label,
+  language,
   isLabelHidden = false,
   isRow = false,
   options,
@@ -120,6 +123,7 @@ export function ChoiceGroup<Value extends string>({
         className={
           isLabelHidden ? "provatia-visually-hidden" : "provatia-field-label"
         }
+        {...spokenIn(language)}
       >
         {label}
       </span>

@@ -57,8 +57,10 @@ import { type CandidateList, CandidatesImport } from "./candidates-import.tsx";
 import { GROUP, isGroupOfOtherRooms, ROOM, standingOf } from "./entering.ts";
 import { useFiltered } from "./filtered.ts";
 import { calledOf, chosenParts, EachNeeds, useScores } from "./needs.tsx";
-import { ownRoom, type Reach } from "./reach.ts";
+import { isUnassigned, ownRoom, type Reach } from "./reach.ts";
 import { RoomField, roomIn } from "./rooms/room-field.tsx";
+import { isDivisible } from "./rooms/rooms.ts";
+import { WithoutRoom } from "./rooms/without-room.tsx";
 import { GroupChoice } from "./sentence.tsx";
 
 /** What an entry is found by: its candidate, and its room. */
@@ -177,14 +179,18 @@ function Entered({
   readonly list: CandidateList;
   readonly onChanged: () => void;
 }): ReactNode {
-  const words = examinationsStrings.useStrings().examinations;
+  const { examinations: words, invigilation } =
+    examinationsStrings.useStrings();
   const say = useToast();
   const { written } = useScores();
   const { scopes } = me;
   const { candidate_needs: needs } = examination;
   const { entries, refusal: unread, reload } = listed;
+  const seesNobody = isUnassigned(me, examination);
   const isOpen =
-    examination.state !== "closed" && scopes.includes("entries:write");
+    examination.state !== "closed" &&
+    scopes.includes("entries:write") &&
+    !seesNobody;
   // What stands above the first candidate added stays, so that the next one
   // to add does not move from under the pointer.
   const [beganEmpty] = useState(examination.entries === 0);
@@ -230,7 +236,12 @@ function Entered({
       { body: given === null ? body : { ...body, room: given } },
     );
     if (added !== undefined) {
-      say(words.entered(added.value.added.length));
+      const { added: come, withdrawn } = added.value;
+      say(
+        withdrawn > 0
+          ? `${words.entered(come.length)} ${words.list.stayWithdrawn(withdrawn)}`
+          : words.entered(come.length),
+      );
       // The button pressed goes with the row of the candidate.
       focusAfter({ preventScroll: true });
       reload();
@@ -317,7 +328,7 @@ function Entered({
       }}
       lead={
         beganEmpty && !isOpen ? (
-          <p>{words.nobodyEntered}</p>
+          <p>{seesNobody ? invigilation.askForRoom : words.nobodyEntered}</p>
         ) : (
           <EachNeeds needs={needs} />
         )
@@ -384,6 +395,9 @@ function Entered({
       (isOpen && isSought && found.length === 0) ? null : (
         <SteadySection>
           <h2>{words.enteredCount(found.length)}</h2>
+          {isOpen && isDivisible(examination) ? (
+            <WithoutRoom examination={examination} variant="text" />
+          ) : null}
           {lacked.map((each) => (
             <p key={each.key}>
               <Highlight>{each.say(each.entries.length)}</Highlight>{" "}
