@@ -206,6 +206,15 @@ impl Configuration {
             // JavaScript API gives them ("Config Key").
             ("sendBrowserExamKey".to_owned(), Setting::Boolean(true)),
             ("browserWindowWebView".to_owned(), Setting::Integer(3)),
+            // The kiosk mode in which the browser for Windows stays on the usual
+            // desktop, ends its shell, and hides the windows of other programs
+            // (`SecurityDataMapper.cs` and `ApplicationMonitor.cs` of
+            // `SafeExamBrowser/seb-win-refactoring`). By its default, a desktop
+            // of its own, a screen reader that runs already says nothing of
+            // the pages. Of the two keys the browser for macOS reads neither
+            // outside its preferences window.
+            ("createNewDesktop".to_owned(), Setting::Boolean(false)),
+            ("killExplorerShell".to_owned(), Setting::Boolean(true)),
             ("URLFilterEnable".to_owned(), Setting::Boolean(true)),
             (
                 "URLFilterRules".to_owned(),
@@ -472,6 +481,15 @@ mod tests {
     fn a_configuration_leaves_candidates_the_clipboard() {
         let json = written(Needs::default()).0.seb_json();
         assert!(json.contains(r#""clipboardPolicy":0"#), "{json}");
+    }
+
+    /// platform/safe-exam-browser#Screen reader started before the browser
+    #[test]
+    fn a_configuration_stays_on_the_desktop_where_a_screen_reader_speaks() {
+        let json = written(Needs::default()).0.seb_json();
+        for setting in [r#""createNewDesktop":false"#, r#""killExplorerShell":true"#] {
+            assert!(json.contains(setting), "{setting}: {json}");
+        }
     }
 
     /// platform/safe-exam-browser#Keys of another examination

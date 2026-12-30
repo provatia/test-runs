@@ -315,7 +315,8 @@ pub(crate) async fn get(
                    staff member of the organisation, and returns the staff member; a patch with none of them changes \
                    nothing. Another email address ends their staff sessions and deletes any sign-in link of theirs, \
                    and leaves their password and two-step verification secret: they sign in with the new one, or, \
-                   not enrolled yet, through the link of a reset.",
+                   not enrolled yet, through the link of a reset. A patch that gives neither another email address \
+                   nor other roles needs no confirmation.",
     params(("staff_member" = StaffMemberId, Path, description = "The staff member"), IfMatch),
     request_body(content = UpdateStaffMember, content_type = "application/merge-patch+json"),
     responses(
@@ -493,7 +494,8 @@ pub(crate) async fn deactivate(
     tag = "staff-members",
     summary = "Activate a staff member",
     description = "Activates a deactivated staff member of the organisation again, who then signs in as before, \
-                   with their password and two-step verification. Activating one who is active changes nothing.",
+                   with their password and two-step verification. Activating one who is active changes nothing, and \
+                   needs no confirmation.",
     params(("staff_member" = StaffMemberId, Path, description = "The staff member"), IdempotencyKey),
     responses(
         (status = 200, description = "The staff member, active", body = StaffMember),

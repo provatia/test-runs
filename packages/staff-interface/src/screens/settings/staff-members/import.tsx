@@ -1,8 +1,8 @@
 /**
  * Entering staff members from a list, and the file of the invitation links it
  * gave, which is saved at once and, until the screen is left, as often as it
- * is asked for (`specs/platform/staff-interface/settings` "File of invitation
- * links").
+ * is asked for, with new links for whoever was given one before
+ * (`specs/platform/staff-interface/settings` "File of invitation links").
  */
 import type { Answer, Role } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
@@ -10,7 +10,7 @@ import { type ReactNode, useState } from "react";
 import { renewActorNames } from "../../../api/actor-names.tsx";
 import { useOperation } from "../../../api/operation.ts";
 import { RefusalNotice } from "../../../api/refusal.tsx";
-import { Button, Checkbox, Notice } from "../../../components/index.ts";
+import { Button, Notice } from "../../../components/index.ts";
 import { saveFile } from "../../../forms/file-button.tsx";
 import {
   asSeparatedValues,
@@ -18,6 +18,7 @@ import {
   ListSteps,
   type PreviewedList,
 } from "../../../forms/list-entry.tsx";
+import { headingAfter } from "../../../heading.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import {
   listEntryStrings,
@@ -25,53 +26,39 @@ import {
 } from "../../../locales/part-strings.ts";
 import { Page, type Parent } from "../../../navigation/page.tsx";
 import { ActionLink } from "../../../navigation/routing.tsx";
-import type { ListColumn } from "../../../spreadsheets/lists.ts";
+import type { ListColumn, ListRow } from "../../../spreadsheets/lists.ts";
 import { readSeparatedValues } from "../../../spreadsheets/separated-values.ts";
 import { writeWorkbook } from "../../../spreadsheets/workbook.ts";
 import { shownMoment } from "../../../time/shown.ts";
 
-/** The invitation links that an import gave. */
-interface Links {
-  /** The workbook that holds each with whose it is. */
-  readonly content: Blob;
-  /** How many staff members have one. */
-  readonly count: number;
-  /** When they expire, unless there is none. */
-  readonly expiresAt: string | undefined;
+/** A row of a list whose staff member has not set up their sign-in. */
+interface InvitedRow extends ListRow {
+  /** The invitation link that was given here, or nothing. */
+  readonly link: string;
+  /** When their link expires, or nothing if they have none that works. */
+  readonly expiresAt: string;
 }
 
-/** The place of the link in a row of the API's answer, and of its expiry. */
-const LINK = 5;
-const EXPIRY = 6;
+/** The rows of `text`, the answer to an import of rows of `columns`. */
+function invitedRows(
+  text: string,
+  columns: readonly ListColumn[],
+): readonly InvitedRow[] {
+  const [, ...rows] = readSeparatedValues(text);
+  return rows.map(({ number, cells }) => ({
+    number,
+    cells: Object.fromEntries(
+      columns.map(({ id }, place) => [id, cells[place] ?? ""]),
+    ),
+    link: cells[columns.length] ?? "",
+    expiresAt: cells[columns.length + 1] ?? "",
+  }));
+}
 
-/** What an import gave: its links, or that there was none to give. */
-function Imported({ links }: { readonly links: Links }): ReactNode {
-  const { staffImport: words } = settingsStrings.useStrings();
-  const language = useLanguage();
-  return (
-    <section className="staff-section">
-      {links.expiresAt === undefined ? (
-        <Notice>{words.noLinks}</Notice>
-      ) : (
-        <>
-          <Notice>
-            {words.links(links.count, shownMoment(links.expiresAt, language))}
-          </Notice>
-          <p>{words.handOut}</p>
-        </>
-      )}
-      <div className="staff-actions">
-        {links.expiresAt === undefined ? null : (
-          <Button
-            onPress={() => saveFile(links.content, `${words.linksFile}.xlsx`)}
-          >
-            {words.saveAgain}
-          </Button>
-        )}
-        <ActionLink to="/settings/staff-members">{words.toList}</ActionLink>
-      </div>
-    </section>
-  );
+/** How many staff members `rows` name, by their addresses. */
+function peopleIn(rows: readonly ListRow[]): number {
+  const addresses = rows.map(({ cells }) => cells["email_address"]);
+  return new Set(addresses.map((address) => address?.toLowerCase())).size;
 }
 
 /** The screen of what `list` would do, and then of the links it gave. */
@@ -90,66 +77,101 @@ function ToEnter({
 }): ReactNode {
   const strings = useStrings();
   const { staffImport: words } = settingsStrings.useStrings();
+  const language = useLanguage();
   const entering = useOperation();
-  const [isNewLinks, setIsNewLinks] = useState(false);
-  const [links, setLinks] = useState<Links>();
+  const [invited, setInvited] = useState<readonly InvitedRow[]>();
+  const linked = (invited ?? []).filter(({ link }) => link !== "");
+  const waiting = (invited ?? []).filter(({ link }) => link === "");
 
-  const enter = async () => {
-    const answer = await entering.sendForFile(
-      "POST",
-      `/v1/staff-members/import${isNewLinks ? "?new_links=true" : ""}`,
-      { file: asSeparatedValues(columns, rows), act: words.confirmTitle },
-    );
-    onAnswer(answer);
-    if (answer?.ok !== true) {
-      return;
-    }
-    renewActorNames();
-    const [, ...linked] = readSeparatedValues(await answer.value.text());
-    const expiresAt = linked[0]?.cells[EXPIRY];
+  const save = async (given: readonly InvitedRow[]) => {
     const content = await writeWorkbook(
       [
         ...columns.map(({ headings: [heading] }) => heading),
         ...words.linkColumns,
       ],
-      linked.map(({ cells }) => [
-        ...cells.slice(0, EXPIRY),
-        new Date(cells[EXPIRY] ?? ""),
+      given.map(({ cells, link, expiresAt }) => [
+        ...columns.map(({ id }) => cells[id] ?? ""),
+        link,
+        new Date(expiresAt),
       ]),
     );
-    if (expiresAt !== undefined) {
-      saveFile(content, `${words.linksFile}.xlsx`);
+    saveFile(content, `${words.linksFile}.xlsx`);
+  };
+  /** Enters `entered`, and shows the links it gave after those shown. */
+  const enter = async (entered: readonly ListRow[], query = "") => {
+    const answer = await entering.sendForFile(
+      "POST",
+      `/v1/staff-members/import${query}`,
+      { file: asSeparatedValues(columns, entered), act: words.confirmTitle },
+    );
+    if (answer?.ok === true) {
+      renewActorNames();
+      const answered = invitedRows(await answer.value.text(), columns);
+      const given = answered.filter(({ link }) => link !== "");
+      if (given.length > 0) {
+        await save([...linked, ...given]);
+      }
+      setInvited([...linked, ...answered]);
     }
-    const count = new Set(linked.map(({ cells }) => cells[LINK])).size;
-    setLinks({ content, count, expiresAt });
+    return answer;
+  };
+  const giveNewLinks = async () => {
+    const focusAfter = headingAfter();
+    await enter(waiting, "?new_links=true");
+    focusAfter();
   };
   return (
     <Page
-      title={links === undefined ? words.toImport(rows.length) : words.title}
+      title={invited === undefined ? words.toImport(rows.length) : words.title}
       parent={{ ...parent, onFollow: onLeave }}
-      lead={links === undefined ? <p>{words.notYet(file)}</p> : undefined}
+      lead={invited === undefined ? <p>{words.notYet(file)}</p> : undefined}
     >
-      {links === undefined ? (
-        <div className="staff-section">
-          <RefusalNotice refusal={entering.refusal} />
-          <Checkbox
-            label={words.newLinks}
-            description={words.newLinksDescription}
-            isSelected={isNewLinks}
-            onChange={setIsNewLinks}
-          />
+      <div className="staff-section">
+        <RefusalNotice refusal={entering.refusal} />
+        {invited === undefined ? (
           <div className="staff-actions">
-            <Button variant="primary" onPress={enter}>
+            <Button
+              variant="primary"
+              onPress={async () => {
+                onAnswer(await enter(rows));
+              }}
+            >
               {words.import(rows.length)}
             </Button>
             <Button variant="text" onPress={onLeave}>
               {strings.cancel}
             </Button>
           </div>
-        </div>
-      ) : (
-        <Imported links={links} />
-      )}
+        ) : (
+          <>
+            <Notice>
+              {linked[0] !== undefined
+                ? words.links(
+                    peopleIn(linked),
+                    shownMoment(linked[0].expiresAt, language),
+                  )
+                : waiting.length > 0
+                  ? words.entered
+                  : words.noLinks}
+            </Notice>
+            {linked.length === 0 ? null : (
+              <>
+                <p>{words.handOut}</p>
+                <Button onPress={() => save(linked)}>{words.saveAgain}</Button>
+              </>
+            )}
+            {waiting.length === 0 ? null : (
+              <>
+                <p>{words.waiting(peopleIn(waiting))}</p>
+                <Button onPress={giveNewLinks}>
+                  {words.newLinks(peopleIn(waiting))}
+                </Button>
+              </>
+            )}
+            <ActionLink to="/settings/staff-members">{words.toList}</ActionLink>
+          </>
+        )}
+      </div>
     </Page>
   );
 }

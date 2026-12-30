@@ -255,6 +255,7 @@ export function MoveEntryScreen({
             ? words.standing.notBegun
             : words.standing.ended}
       </p>
+      {isOpen ? null : <p>{words.takeBack}</p>}
       <MoveForm
         id={id}
         records={[held.value.candidate_record]}

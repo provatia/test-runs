@@ -199,8 +199,11 @@ async fn what_shows_a_test_is_read_without_it_1_second_after_a_silent_kernel_is_
         asks.notify_one();
         std::future::pending::<Response>().await
     });
-    let path = "/v1/content/{test}/versions/{version}/description";
-    let app = Router::new().route(path, silent);
+    // An answer to the request for the document would end the wait as well.
+    let version = "/v1/content/{test}/versions/{version}";
+    let app = Router::new()
+        .route(&format!("{version}/description"), silent)
+        .route(version, get(std::future::pending::<Response>));
     let kernel = LocalServer::start(std::future::ready(app)).await;
     let instance = Instance::start_with_test_clock(kernel.url().as_str()).await;
     let (instance, organization, examination, entries) = published_on(instance, 1).await;

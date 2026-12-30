@@ -31,6 +31,7 @@ import {
   ITEM,
   ITEM_DESCRIPTION,
   KEYS_TO_CHECK,
+  listing,
   MARKER,
   MEMBERS,
   NOT_EXCHANGEABLE,
@@ -66,7 +67,11 @@ export interface Shown {
   readonly then?: Step;
 }
 
-/** The states of a screen, by the names of their screenshots. */
+/**
+ * The states of a screen, by the names of their screenshots. The first is
+ * taken on a phone too, so it is one that shows what a phone lays out
+ * otherwise.
+ */
 type States = Readonly<Record<string, Shown>>;
 
 const press =
@@ -245,11 +250,11 @@ export function screens(
     ),
     (page) => page.getByLabel(question.isRight(2), { exact: true }).check(),
   );
-  /** The absent of the closed examination, on whose screen `then` is done. */
+  /** Who did not take the closed examination, on whose screen `then` is done. */
   const ofAbsent = (...then: readonly Step[]): Shown => ({
     at: `${AT.closed}/absent`,
     answers: {
-      [`GET /v1${AT.closed}/entries`]: pageOf(ABSENT),
+      [`GET /v1${AT.closed}/entries`]: listing(ABSENT),
       [`POST /v1${AT.practice}/entries`]: {
         added: ABSENT.map(addedAnew),
         left_out: [],
@@ -537,6 +542,7 @@ export function screens(
             not_started: 0,
             completed: 0,
             absent: 0,
+            still_to_come: 0,
             refused: 0,
             withdrawn: 0,
             examination_suspended: false,
@@ -1251,6 +1257,7 @@ export function screens(
       },
     },
     "/item-bank/:content/revision": {
+      "assembly, of a test": { at: `${AT.test}/revision` },
       "questions, exchanged": {
         at: `${AT.test}/revision`,
         answers: IMPORTED,
@@ -1359,7 +1366,6 @@ export function screens(
       },
       "passage, changed": { at: `${AT.passage}/revision` },
       "question set, changed": { at: `${AT.questionSet}/revision` },
-      "assembly, of a test": { at: `${AT.test}/revision` },
       "assembly, its settings": {
         at: `${AT.test}/revision`,
         answers: {

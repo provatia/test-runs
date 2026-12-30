@@ -181,13 +181,13 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum NotRescoredReason(
         "a reason an item was not rescored",
-        "Why an item of a result could not be scored again: the candidate tried an adaptive item \
-         more than once, whose score builds on every try, and only the last answer is kept; or the \
-         version would have shown the candidate the item otherwise, such as with another number."
+        "Why an item of a result could not be scored again."
     ) {
-        /// The candidate tried an adaptive item more than once.
+        /// The candidate tried an adaptive item more than once: its score
+        /// builds on every try, and only the last answer is kept.
         TriedMoreThanOnce = "tried_more_than_once",
-        /// The version would have shown the candidate the item otherwise.
+        /// The version would have shown the candidate the item otherwise, such
+        /// as with another number.
         ShownOtherwise = "shown_otherwise",
     }
 }

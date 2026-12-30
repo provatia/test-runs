@@ -7,7 +7,7 @@ Defines what a candidate may see of a completed attempt: the delivery's review p
 ## Requirements
 
 ### Requirement: Review policy
-A delivery SHALL carry a review policy, `none` (the default), `responses`, or `responses_and_solutions`, that bounds what a candidate may see of a completed attempt. A change of policy SHALL apply to all completed attempts from the moment it is made.
+A delivery SHALL carry a review policy, `none` (the default), `responses`, or `responses_and_solutions`, that bounds what a candidate may see of a completed attempt. A change of policy SHALL apply, from the moment it is made, to every completed attempt without a policy of its own.
 
 #### Scenario: Default policy
 - **WHEN** a client creates a delivery without stating a review policy

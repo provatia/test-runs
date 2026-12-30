@@ -25,12 +25,7 @@ use crate::kernel::REQUESTS_AT_ONCE;
 provatia_api::named_values! {
     /// What made a revision of a result.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum RevisionKind(
-        "a kind of revision",
-        "What made a revision of a result: the attempt completed, the marks of a response settled \
-         it, an administrator corrected a score of one, a score from outside the test was given, \
-         the cohort scores were computed, or a rescoring changed an outcome."
-    ) {
+    pub(crate) enum RevisionKind("a kind of revision", "What made a revision of a result.") {
         /// The attempt completed.
         Completion = "completion",
         /// The marks of a response settled it.

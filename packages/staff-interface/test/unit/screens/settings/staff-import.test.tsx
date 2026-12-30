@@ -1,5 +1,5 @@
 /** Entering staff members from a list, and the links it gives. */
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { ENGLISH as SETTINGS } from "../../../../src/locales/settings/english.ts";
@@ -8,12 +8,18 @@ import { ImportStaffMembers } from "../../../../src/screens/settings/staff-membe
 import {
   answerRequests,
   buttonOf,
+  cellsOf,
   giveList,
+  savedFiles,
   shownButton,
   showScreen,
 } from "../../../support.tsx";
 
 const WORDS = SETTINGS.staffImport;
+
+/** The first row of an answer to an import. */
+const COLUMNS =
+  "name,email_address,roles,examination,room,invitation_link,expires_at";
 
 /** The screen, once a list of one person is chosen on it. */
 async function withList() {
@@ -32,25 +38,74 @@ async function withList() {
   return host;
 }
 
-test("roles are taken by their names, new links are asked for, and an import that gives none saves no file", async () => {
-  const saving = vi.spyOn(HTMLAnchorElement.prototype, "click");
-  onTestFinished(() => saving.mockRestore());
-  const requests = answerRequests(
-    () =>
-      new Response(
-        "name,email_address,roles,examination,room,invitation_link,expires_at\r\n",
-      ),
-  );
+test("roles are taken by their names, and a list whose people have all set up their sign-in gives no file", async () => {
+  const saved = savedFiles();
+  const requests = answerRequests(() => new Response(`${COLUMNS}\r\n`));
   const host = await withList();
-  host.querySelector<HTMLInputElement>("[type=checkbox]")?.click();
   await userEvent.click(buttonOf(host, WORDS.import(1)));
   await expect.poll(() => host.textContent).toContain(WORDS.noLinks);
-  expect(saving).not.toHaveBeenCalled();
+  expect(saved).toEqual([]);
   const sent = vi.mocked(window).fetch.mock.calls[0]?.[1]?.body as Blob;
   expect(await sent.text()).toBe(
     "name,email_address,roles,examination,room\r\nBudi Santoso,budi@example.org,marker;author,,\r\n",
   );
-  expect(requests()).toEqual(["/v1/staff-members/import?new_links=true"]);
+  expect(requests()).toEqual(["/v1/staff-members/import"]);
+});
+
+/** platform/staff-interface/settings#Links given before */
+test("whoever was given a link before is counted once, and given another without the links given here losing their use", async () => {
+  const saved = savedFiles();
+  const until = "2027-01-14T08:00:00Z";
+  const ani = "Ani,ani@example.org,invigilator,Final 2027";
+  const requests = answerRequests((path) => {
+    const link = (secret: string) =>
+      `https://provatia.example/invitation#${secret},${until}`;
+    return new Response(
+      [
+        COLUMNS,
+        ...(path.includes("new_links")
+          ? [`${ani},Lab 1,${link("ani")}`, `${ani},Lab 2,${link("ani")}`]
+          : [
+              `${ani},Lab 1,,${until}`,
+              `${ani},Lab 2,,${until}`,
+              `Budi Santoso,budi@example.org,marker;author,,,${link("budi")}`,
+              "Citra,citra@example.org,marker,,,,",
+            ]),
+        ...(path.includes("new_links")
+          ? [`Citra,citra@example.org,marker,,,${link("citra")}`]
+          : []),
+      ]
+        .map((row) => `${row}\r\n`)
+        .join(""),
+    );
+  });
+  const linksIn = async (file: Blob | undefined) =>
+    (await cellsOf(file)).slice(1).map((cells) => cells[5]?.split("#")[1]);
+
+  const host = await withList();
+  await userEvent.click(buttonOf(host, WORDS.import(1)));
+  await expect.poll(() => host.textContent).toContain(WORDS.waiting(2));
+  expect(await linksIn(saved[0])).toEqual(["budi"]);
+
+  await userEvent.click(buttonOf(host, WORDS.newLinks(2)));
+  await expect.poll(() => host.textContent).not.toContain(WORDS.waiting(2));
+  expect(await linksIn(saved[1])).toEqual(["budi", "ani", "ani", "citra"]);
+  expect(saved).toHaveLength(2);
+  expect(document.activeElement?.tagName).toBe("H1");
+  expect(requests()).toEqual([
+    "/v1/staff-members/import",
+    "/v1/staff-members/import?new_links=true",
+  ]);
+  const sent = vi.mocked(window).fetch.mock.calls[1]?.[1]?.body as Blob;
+  expect(await sent.text()).toBe(
+    [
+      "name,email_address,roles,examination,room",
+      `${ani},Lab 1`,
+      `${ani},Lab 2`,
+      "Citra,citra@example.org,marker,,",
+      "",
+    ].join("\r\n"),
+  );
 });
 
 test("an import that asks who enters the list says what for", async () => {

@@ -8,7 +8,7 @@ use provatia_platform::database::organization_transaction;
 use provatia_platform::id::OrganizationId;
 use provatia_service_testing::LoggedStatement;
 use sqlx::postgres::PgRow;
-use sqlx::{AssertSqlSafe, Row};
+use sqlx::{AssertSqlSafe, PgConnection, Row};
 use time::OffsetDateTime;
 use time::macros::datetime;
 
@@ -175,6 +175,43 @@ impl PlatformDatabase {
             })
             .sum();
         (returned, read)
+    }
+
+    /// The rows that `statement`, sent in `transaction` of an organisation,
+    /// reads, and those that the triggers it fires read, as their plans count
+    /// them.
+    pub(crate) async fn rows_read_with_triggers(
+        &self,
+        transaction: &mut PgConnection,
+        statement: &'static str,
+    ) -> u64 {
+        let mut send = async |sql: &'static str| {
+            sqlx::raw_sql(sql)
+                .execute(&mut *transaction)
+                .await
+                .unwrap_or_else(|error| panic!("{sql}: {error}"));
+        };
+        // The organisation's role may not load the module.
+        send(
+            "RESET ROLE;
+             LOAD 'auto_explain';
+             SET LOCAL auto_explain.log_min_duration = 0;
+             SET LOCAL auto_explain.log_nested_statements = on;
+             SET LOCAL auto_explain.log_analyze = on;
+             SET LOCAL auto_explain.log_timing = off;
+             SET LOCAL auto_explain.log_format = json;
+             SET LOCAL ROLE provatia_platform_organization",
+        )
+        .await;
+        let ((), logged) = self.logged_by(send(statement)).await;
+        logged
+            .iter()
+            .filter_map(|logged| logged.message.split_once("plan:"))
+            .map(|(_, plan)| {
+                let plan: serde_json::Value = serde_json::from_str(plan).expect("a plan as JSON");
+                scanned(&plan["Plan"])
+            })
+            .sum()
     }
 
     /// What `operation` returns, and the answer of `EXPLAIN {options}` to

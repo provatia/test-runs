@@ -20,7 +20,7 @@ use serde_json::Value;
 use sqlx::postgres::PgRow;
 use sqlx::{FromRow, PgConnection, PgPool, QueryBuilder, Row};
 use thiserror::Error;
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 use utoipa::ToSchema;
 use uuid::{ContextV7, Timestamp, Uuid};
 
@@ -268,6 +268,12 @@ const OF_ADMISSION: [EventType; 3] = [
 /// briefly. Chosen, not measured.
 const MAX_DELETED_AT_ONCE: i64 = 1000;
 
+/// How long an audit record stands for what its actor repeats, where the
+/// trail says that it was done and not how often: a page asks for a question
+/// twice, a marker takes many responses to one, and a client asks again and
+/// again for what its scopes do not give.
+const STANDS_FOR: Duration = Duration::HOUR;
+
 /// What a read of the event log found.
 #[derive(Debug)]
 pub(crate) struct ReadLog {
@@ -484,18 +490,20 @@ pub(crate) async fn list(
         .await
 }
 
-/// Whether the trail of the organisation `transaction` acts for holds `record`
-/// of `actor` from `since` or later.
+/// Whether the trail of the organisation `transaction` acts for holds a record
+/// like `record`, of `actor` and not older than [`STANDS_FOR`], which stands
+/// for it. Of two requests at the same moment neither sees the record of the
+/// other, and each leaves its own.
 ///
 /// # Errors
 ///
 /// Returns the database's error.
-pub async fn is_recorded_since(
+pub async fn is_recorded_already(
     transaction: &mut PgConnection,
     actor: Actor,
     record: &AuditRecord,
-    since: OffsetDateTime,
 ) -> Result<bool, sqlx::Error> {
+    let since = read_time(&mut *transaction).await? - STANDS_FOR;
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM audit_records
                         WHERE resource = $1 AND audit_record_id >= $2
@@ -705,7 +713,7 @@ fn generated_at(id: Uuid) -> OffsetDateTime {
         i64::try_from(seconds).expect("a UUIDv7's seconds fit an i64"),
     )
     .expect("a UUIDv7's time is one OffsetDateTime holds")
-        + time::Duration::nanoseconds(i64::from(nanoseconds))
+        + Duration::nanoseconds(i64::from(nanoseconds))
 }
 
 /// The first identifier a UUIDv7 generated at `time` or later has: every

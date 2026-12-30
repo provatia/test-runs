@@ -159,7 +159,8 @@ struct UpdateCandidateRecord {
     pnp_document: Option<member::Change<PnpDocumentText>>,
     /// The access needs that change, which are written into the PNP
     /// document; not beside a `pnp_document`. A `more_time` of another
-    /// `kind` takes the place of the one held.
+    /// `kind` takes the place of the one held, and one without a `kind`
+    /// changes the number of the kind held.
     #[schema(nullable = false, required = false)]
     access_needs: Option<UpdateAccessNeeds>,
 }
