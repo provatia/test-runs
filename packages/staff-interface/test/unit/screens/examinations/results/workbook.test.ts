@@ -14,7 +14,7 @@ async function rowsOf(...exported: readonly string[]) {
     WORDS.results,
     LIST,
   );
-  return (await readWorkbook(workbook)).map(({ cells }) => cells);
+  return (await readWorkbook(workbook)).rows.map(({ cells }) => cells);
 }
 
 /** `moment` as a spreadsheet counts a date by the clock here. */

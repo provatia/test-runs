@@ -11,6 +11,7 @@ import type {
   ImportedPackage,
   ObservationCounts,
   ResultOfOneAttempt,
+  TakenList,
 } from "@provatia/platform-client";
 import { selectWords } from "@provatia/platform-testing/staff-screens";
 import { type Answers, refusal } from "@provatia/platform-testing/stand-in";
@@ -330,11 +331,13 @@ export function screens(
         mimeType: "text/csv",
         buffer: Buffer.from(rows.join("\n")),
       });
+  const { headings } = listEntry;
   const chooseStaff = chooseList(
-    "name;email_address;roles",
-    "Sari;sari@example.org;invigilator",
-    "Budi;budi@example.org;invigilator",
-    "Citra;citra@example.org;invigilator",
+    [headings.name, headings.email_address, headings.roles].join(";"),
+    ...["Sari", "Budi", "Citra"].map(
+      (name) =>
+        `${name};${name.toLowerCase()}@example.org;${strings.roleNames.invigilator}`,
+    ),
   );
   const written = each(
     fill(question.text, "Which planet is known as the red planet?"),
@@ -588,6 +591,34 @@ export function screens(
           [`GET /v1/examinations/${DRAFT.id}`]: { ...DRAFT, entries: 0 },
           [`GET /v1/examinations/${DRAFT.id}/entries`]: EMPTY,
         },
+      },
+      "entries, a list to enter": {
+        at: `${AT.draft}/candidates`,
+        answers: {
+          [`POST /v1/examinations/${DRAFT.id}/entries/import`]: {
+            entered: 1,
+            registered: 1,
+            unchanged: 1,
+            withdrawn: 0,
+            released: 0,
+            changes: [402, 336].map((score, index) => ({
+              reference: `2027-004${String(index + 2)}`,
+              room: null,
+              context_values: {},
+              outcomes: { FIRST_STAGE: score },
+            })),
+          } satisfies TakenList,
+        },
+        then: each(
+          chooseList(
+            "No;NIS;Nama Siswa;First stage;L/P",
+            "1;2027-0041;Ani Wulandari;398;P",
+            "2;2027-0042;Budi Santoso;412;L",
+            "3;2027-0043;Citra Kusumawardhani Suryaningrat Hadiwinoto;366;P",
+            "4;2027-0060;Dian Hartono;377;L",
+          ),
+          see(examinations.list.enterAndChange(1, 2)),
+        ),
       },
     },
     "/examinations/:examination/candidates/:entry": {
@@ -1627,8 +1658,8 @@ export function screens(
         },
         then: each(
           chooseList(
-            "reference;name;groups",
-            "2027-0041;Ani Wijaya;Year 12",
+            "NIS;Nama Siswa;Kelas",
+            "2027-0041;Ani Wulandari;Year 12",
             "2027-0042;Budi Santoso;Year 12",
             "2027-0043;=Citra;Year 12",
             "2027-0041;Dewi Lestari;Year 12",
@@ -1640,11 +1671,11 @@ export function screens(
         at: "/candidates/import",
         answers: {
           "POST /v1/candidate-records/import": {
-            created: 1,
+            created: 2,
             changed: 2,
             unchanged: 0,
             renamed: [
-              { reference: "2027-0041", name: "Ani Wijaya" },
+              { reference: "2027-0041", name: "Ani Wulandari" },
               { reference: "2027-0042", name: "Budi Santoso" },
             ],
             score_reports: 2,
@@ -1652,12 +1683,14 @@ export function screens(
         },
         then: each(
           chooseList(
-            "reference;name;groups",
-            "2027-0041;Dewi Lestari;Year 12",
-            "2027-0042;Eka Putri;Year 12",
-            "2027-0043;Fajar Nugroho;Year 12",
+            "DAFTAR SISWA KELAS XII;;;;",
+            "No;NIS;Nama Siswa;Kelas;L/P",
+            "1;2027-0041;Dewi Lestari;Year 12;P",
+            "2;2027-0042;Eka Putri;Year 12;P",
+            "3;2027-0061;Fajar Nugroho;Year 12;L",
+            "4;2027-0062;Gita Pertiwi;Year 12;P",
           ),
-          see(candidates.import(3)),
+          see(candidates.import(4)),
         ),
       },
     },

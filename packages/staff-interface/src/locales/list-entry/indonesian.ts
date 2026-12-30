@@ -10,6 +10,7 @@ export const INDONESIAN: typeof ENGLISH = {
   downloadEmpty: "Unduh daftar kosong",
   filled: "2. Masukkan yang sudah diisi",
   filledNote: "Excel atau CSV.",
+  own: "Daftar yang sudah ada juga bisa dipakai, dengan kolom seperti “NIS” dan “Nama Siswa”.",
   enter: "Masukkan daftar",
   reading: "Daftar sedang dibaca.",
   unreadable:
@@ -26,9 +27,18 @@ export const INDONESIAN: typeof ENGLISH = {
   others: (count) => `Dan ${shown(count)} lagi.`,
   chooseCorrected: "Pilih berkas yang sudah dibetulkan",
   missing: "Berkas harus punya kolom ini",
+  once: "Hanya satu kolom yang bisa memakai judul ini",
   alsoAt: (row) => `Nomor ini juga ada di baris ${shown(row)}`,
   quote:
     'Teks yang berisi " disimpan di antara dua tanda itu, seperti di berkas Excel',
+  firstLines: "Baris pertama daftar",
+  named: (name, heading) => `${name} (${heading})`,
+  notRead: (parts) => `Tidak dibaca: ${parts}.`,
+  unread: {
+    heading: (name) => `“${name}”`,
+    column: (letters) => `kolom ${letters}`,
+    sheet: (name) => `lembar “${name}”`,
+  },
   headings: {
     reference: "Nomor",
     name: "Nama",
