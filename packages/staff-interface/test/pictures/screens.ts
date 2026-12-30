@@ -111,30 +111,25 @@ const fill =
   (page) =>
     page.getByLabel(label, { exact: true }).first().fill(value);
 
-/** Pastes `text`, copied beside `html`, into the field `label`. */
+/** Pastes `html`, as a document is copied, into the field `label`. */
 const paste =
-  (label: string, text: string, html: string): Step =>
+  (label: string, html: string): Step =>
   (page) =>
     page
       .getByLabel(label, { exact: true })
       .first()
-      .evaluate(
-        (field, copied) => {
-          const clipboardData = new DataTransfer();
-          for (const [type, data] of Object.entries(copied)) {
-            clipboardData.setData(type, data);
-          }
-          field.focus();
-          field.dispatchEvent(
-            new ClipboardEvent("paste", {
-              clipboardData,
-              bubbles: true,
-              cancelable: true,
-            }),
-          );
-        },
-        { "text/plain": text, "text/html": html },
-      );
+      .evaluate((field, copied) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/html", copied);
+        field.focus();
+        field.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }, html);
 
 const select =
   (label: string, option: string): Step =>
@@ -1144,32 +1139,31 @@ export function screens(
         then: each(
           paste(
             question.paste.field,
-            [
-              "Science, year 7",
-              "",
-              "1. Which planet is known as the red planet?",
-              "A. Venus",
-              "B. Mars",
-              "C. Jupiter",
-              "Answer: B",
-              "Explanation: The rust in its soil is red.",
-              "2. Which planet is this?",
-              "A. Saturn",
-              "B. Neptune",
-              "Answer: A",
-              "3. Which planet is nearest the Sun?",
-              "A. Mercury",
-              "B. Earth",
-              "4. How would you find out how far it is?",
-              "A. By its light",
-              "B. By a guess",
-              "C. By a book",
-              "Answer: A5 C3",
-            ].join("\n"),
             // The stand-in answers with a picture, whatever these bytes are.
-            `<p>2. Which planet is this?</p><p><img src="data:image/png;base64,AAAA"></p><p>A. Saturn</p>`,
+            `<p>Science, year 7</p>
+            <p>1. Which planet is known as the red planet?</p>
+            <p>A. Venus</p><p>B. Mars</p><p>C. Jupiter</p>
+            <p>Answer: B</p>
+            <p>Explanation: The rust in its soil is red.</p>
+            <p>2. Which planet is this?</p>
+            <p><img src="data:image/png;base64,AAAA"></p>
+            <p>A. Saturn</p><p>B. Neptune</p>
+            <p>Answer: A</p>
+            <p>3. Which planet is nearest the Sun?</p>
+            <p>A. Mercury</p><p>B. Earth</p>
+            <p>4. How would you find out how far it is?</p>
+            <p>A. By its light</p><p>B. By a guess</p><p>C. By a book</p>
+            <p>Answer: A5 C3</p>
+            <p>5. Judge each statement.</p>
+            <table>
+              <tr><td>Statement</td><td>True</td><td>False</td></tr>
+              <tr><td>Mars has two moons.</td><td></td><td></td></tr>
+              <tr><td>Venus has a moon.</td><td></td><td></td></tr>
+              <tr><td>Venus is hotter than Mercury.</td><td></td><td></td></tr>
+            </table>
+            <p>Answer: True, False</p>`,
           ),
-          press(question.paste.save(4)),
+          press(question.paste.save(5)),
         ),
       },
       "questions to paste, about a passage": {
