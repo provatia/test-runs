@@ -13,6 +13,7 @@ import {
   publishExamination,
 } from "../../steps/simulation.ts";
 import { deliveryRuns } from "../steps/delivery.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   reportRuns,
   resultLaterRun,
@@ -152,3 +153,5 @@ test("a candidate of UTBK SNBT practises, takes the seven subtests in order, end
     rank: ["SCORE"],
   });
 });
+
+takenByEachHand({ programme: "utbk-snbt", test: "UTBK SNBT" });

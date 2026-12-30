@@ -7,7 +7,7 @@ Defines the ordered log of events through which clients learn what changed in th
 ## Requirements
 
 ### Requirement: Event log
-The kernel SHALL record an immutable event for every change of state that has an event type, carrying its type, time, its actor (an API credential, named by its identifier; the candidate; or the kernel), the identifier and state of the resource concerned, and whether it concerns a preview attempt. The `result.created` and `result.finalized` events of a completed attempt SHALL follow its `attempt.completed` event.
+The kernel SHALL record an immutable event for every change of state that has an event type, carrying its type, time, its actor (an API credential, named by its identifier; the candidate; or the kernel), the identifier and state of the resource concerned, and whether it concerns a preview attempt. The `result.created` and `result.finalized` events of a completed attempt SHALL follow its `attempt.completed` event, which SHALL give the reason that the candidate's state gives for the end.
 
 #### Scenario: Attempt completes
 - **WHEN** a fully machine-scored attempt is completed
@@ -24,6 +24,10 @@ The kernel SHALL record an immutable event for every change of state that has an
 #### Scenario: Completion by the candidate
 - **WHEN** a candidate ends an attempt
 - **THEN** the `attempt.completed` event names the candidate as its actor and carries no candidate identifier
+
+#### Scenario: What ended an attempt
+- **WHEN** attempts are completed by their candidate, by a client, by their time, and with their delivery
+- **THEN** the `attempt.completed` events give the reasons `ended`, `terminated`, `time_limit_elapsed`, and `delivery_ended`
 
 #### Scenario: Preview attempt completes
 - **WHEN** a preview attempt is completed

@@ -404,6 +404,7 @@ async fn an_attempt_resumed_before_the_stage_arrives_awaits_it_again() {
 }
 
 /// The test of interpretation INT-069 of the conformance suite.
+/// kernel/candidate-session#Last section of a test ended by its engine, or cut short
 ///
 /// The test outcomes the engine returns with its last stage are those of
 /// the attempt's result, and the engine, having ended the session, is sent
@@ -424,7 +425,10 @@ async fn the_result_of_a_completed_attempt_holds_the_outcomes_the_engine_returne
         |state| state["state"] == "completed",
     )
     .await;
-    assert_eq!(completed["state"], "completed", "the engine ended the test");
+    assert_eq!(
+        (&completed["state"], &completed["position_change"]),
+        (&json!("completed"), &json!("section_ended"))
+    );
     // End Session would have been queued with the completion.
     assert_eq!(queued_end_sessions(&attempt.tenant.database()).await, 0);
     let result = attempt

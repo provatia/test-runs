@@ -10,6 +10,7 @@ import {
   deliveryRuns,
   noQuestionBeforeStart,
 } from "../steps/delivery.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import { answerEach, detailsRun, optionOf } from "../steps/question-screen.ts";
 import {
   openScoreBoard,
@@ -229,3 +230,5 @@ test("three times the places of SKD CPNS pass its cut, and every entry tied at i
     end: endTest,
   });
 });
+
+takenByEachHand({ programme: "skd-cpns", test: "SKD CPNS" });

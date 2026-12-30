@@ -8,9 +8,9 @@ mod lists;
 mod messages;
 
 pub use client::{
-    ANY_TAG, AttemptQuery, Choice, ChosenItem, Client, ContentQuery, DeliveryQuery, Download,
-    EarlierTokens, Event, EventPage, EventQuery, EventResource, EventState, EventWait, HeldFile,
-    HttpClient, QtiValue, ResultQuery, Tagged, TestQuery,
+    ANY_TAG, AttemptEnd, AttemptQuery, Choice, ChosenItem, Client, ContentQuery, DeliveryQuery,
+    Download, EarlierTokens, Event, EventPage, EventQuery, EventResource, EventState, EventWait,
+    HeldFile, HttpClient, QtiValue, ResultQuery, Tagged, TestQuery,
 };
 pub use connection::{ApiCredential, ApiCredentialError, KernelUrl, KernelUrlError};
 pub use error::{Problem, RequestError};

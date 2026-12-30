@@ -297,7 +297,13 @@ async fn an_outage_shows_a_waiting_state_and_its_time_is_excluded_from_the_secti
     );
     let (attempt, moved) = awaiting_second_stage(&engine, section).await;
     let left = seconds_left(&moved, "S1");
-    failed_call(&attempt, 3).await.expect("the call failed");
+    let (.., failed_at) = failed_call(&attempt, 3).await.expect("the call failed");
+    let listed = async || {
+        let path = format!("/v1/deliveries/{}/attempts", attempt.delivery);
+        attempt.tenant.client.get(&path).await.json()["data"][0].clone()
+    };
+    let failed_at = failed_at.format(&Rfc3339).expect("the time is written");
+    assert_eq!(listed().await["cat_engine_failed_at"], json!(failed_at));
     let waiting = attempt.follow(None, 0).await;
     assert_eq!(
         (
@@ -316,6 +322,7 @@ async fn an_outage_shows_a_waiting_state_and_its_time_is_excluded_from_the_secti
     let next = attempt.follow(Some(version), WAIT_SECONDS).await;
     let read_at = OffsetDateTime::now_utc();
     assert_eq!(next["position"], "Q2");
+    assert_eq!(listed().await.get("cat_engine_failed_at"), None);
     let passed = left - seconds_left(&next, "S1");
     let calls = engine.received_for(Operation::SubmitResults);
     let answered = calls.last().expect("a call was answered").received_at;
@@ -401,7 +408,8 @@ async fn an_engine_down_for_the_whole_retry_period_cuts_its_section_short_and_th
 
     let next = presented(&attempt, Some("Q1")).await;
     assert_eq!(
-        next["position"], "R1",
+        (&next["position"], &next["position_change"]),
+        (&json!("R1"), &json!("section_cut_short")),
         "the attempt goes on past the section"
     );
     assert_eq!(attempt.item().await.status, StatusCode::OK);

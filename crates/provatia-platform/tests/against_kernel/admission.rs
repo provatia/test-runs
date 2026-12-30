@@ -8,9 +8,11 @@ use std::time::{Duration, Instant};
 
 use provatia_kernel_client::{AttemptId, AttemptState, CandidateId};
 use provatia_kernel_testing::recording::RecordingProxy;
+use provatia_kernel_testing::send_as_candidate;
 use provatia_platform::access::Role;
 use provatia_platform::id::EntryId;
 use provatia_service_testing::database_now;
+use provatia_test_cat_engine::{CLIENT_SECRET, TestCatEngine};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -18,8 +20,12 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::instance::wait_for_locks;
 use crate::instance::waiting::told_of;
+use crate::left_out_outcomes::presented;
+use crate::publications::{Draft, credentials};
+use crate::release_at_completion::started;
 use crate::support::{
-    Published, end, from_now, open_window, pass, taken_attempt, timed_package, within,
+    Published, adaptive_package, end, from_now, open_window, pass, taken_attempt, timed_package,
+    within,
 };
 
 /// platform/admission#Time of a candidate with additional time
@@ -189,6 +195,25 @@ async fn an_entry_token_reads_whether_the_candidate_staff_or_the_time_ended_the_
         published.attempt_end(&tokens[2]).await,
         "time_limit_elapsed"
     );
+}
+
+/// platform/admission#Test that its CAT engine ends
+#[tokio::test]
+async fn an_entry_token_reads_that_the_engine_ended_the_attempt() {
+    let engine = TestCatEngine::start().await;
+    let published = Draft::of(&adaptive_package(&engine))
+        .await
+        .published_with(&credentials(&engine, CLIENT_SECRET))
+        .await;
+    let (entry_token, token, attempt) = started(&published, 0).await;
+    for item in ["A1", "A2", "A3"] {
+        presented(&token, &attempt, item).await;
+        let next = json!({ "save": format!("after-{item}"), "from": item, "move": "next" });
+        let path = ["v1", "attempts", attempt.as_str(), "moves"];
+        send_as_candidate(&token, Method::POST, &path, Some(next)).await;
+    }
+
+    assert_eq!(published.attempt_end(&entry_token).await, "section_ended");
 }
 
 /// platform/admission#Start of an examination

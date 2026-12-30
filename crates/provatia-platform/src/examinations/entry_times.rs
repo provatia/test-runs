@@ -13,8 +13,8 @@ use serde::Serialize;
 use sqlx::PgConnection;
 use utoipa::ToSchema;
 
-use super::breaks::{self, UnfitBreaks};
 use super::context::ContextValues;
+use super::cut_short::{self, CutShort};
 use super::test_times::{TestTimes, TimeTerms, shown_seconds};
 use super::{Examination, ExaminationSettings, ExaminationState};
 use crate::staff::assignments::Coverage;
@@ -42,7 +42,7 @@ struct GroupRow {
     entries: i64,
 }
 
-/// A room in which somebody may take longer than the test gives everyone.
+/// A room in which additional time or breaks let somebody take longer.
 #[derive(Debug, PartialEq, Eq, Serialize, ToSchema)]
 pub(crate) struct LongerTime {
     /// The room, as staff name it.
@@ -60,9 +60,9 @@ pub(crate) struct Told {
     /// The longest that an attempt runs without additional time, in seconds.
     pub(crate) maximum_seconds: Option<u64>,
     /// Of a draft, those that may not finish before its end.
-    pub(crate) unfit_breaks: Option<UnfitBreaks>,
-    /// The rooms in which somebody may take longer than that, in order of
-    /// their names, of those asked for.
+    pub(crate) cut_short: Option<CutShort>,
+    /// The rooms in which additional time or breaks let somebody take longer,
+    /// in order of their names, of those asked for.
     pub(crate) longer_times: Vec<LongerTime>,
 }
 
@@ -89,23 +89,21 @@ pub(crate) async fn tell(
     } else {
         Vec::new()
     };
-    let longest = longest_usual(settings, &times, &groups);
     Ok(Told {
-        maximum_seconds: shown_seconds(longest),
-        unfit_breaks: is_draft.then(|| breaks::count_unfit(settings, &times, &groups)),
-        longer_times: (rooms.zip(longest)).map_or_else(Vec::new, |(covered, longest)| {
-            longer_times(settings, &times, longest, &groups, covered)
+        maximum_seconds: shown_seconds(longest_usual(settings, &times, &groups)),
+        cut_short: is_draft.then(|| cut_short::count(settings, &times, &groups)),
+        longer_times: rooms.map_or_else(Vec::new, |covered| {
+            longer_times(settings, &times, &groups, covered)
         }),
     })
 }
 
 /// The rooms that `covered` covers in which an attempt of one of `groups`, the
 /// entries of the examination of `settings`, whose test has `times`, may last
-/// longer than `longest` with its additional time and its breaks.
+/// longer than it would without its additional time and its breaks.
 fn longer_times(
     settings: &ExaminationSettings,
     times: &TestTimes,
-    longest: Duration,
     groups: &[EntryGroup],
     covered: &Coverage,
 ) -> Vec<LongerTime> {
@@ -114,10 +112,13 @@ fn longer_times(
         let Some(room) = room.as_deref().filter(|room| covered.covers(Some(room))) else {
             continue;
         };
+        let Some(usual) = times.maximum(&terms.usual()) else {
+            continue;
+        };
         let lasts = (times.maximum(terms))
-            .zip(breaks::longest_breaks(settings, terms))
+            .zip(longest_breaks(settings, terms))
             .map(|(time, breaks)| time.saturating_add(breaks));
-        if lasts.is_none_or(|lasts| lasts > longest) {
+        if lasts.is_none_or(|lasts| lasts > usual) {
             (of_rooms.entry(room))
                 .and_modify(|held| *held = held.zip(lasts).map(|(held, lasts)| held.max(lasts)))
                 .or_insert(lasts);
@@ -129,6 +130,20 @@ fn longer_times(
             maximum_seconds: lasts.map(|lasts| lasts.as_secs()),
         })
         .collect()
+}
+
+/// How long the breaks of an attempt with `terms` last at most, together, in
+/// the examination of `settings`; `None` where nothing limits them.
+pub(super) fn longest_breaks(
+    settings: &ExaminationSettings,
+    terms: &TimeTerms,
+) -> Option<Duration> {
+    if terms.breaks {
+        let minutes = settings.break_minutes?;
+        Some(Duration::from_mins(minutes.unsigned_abs().into()))
+    } else {
+        Some(Duration::ZERO)
+    }
 }
 
 /// The entries of `examination` that are not withdrawn, whose test has
@@ -217,7 +232,7 @@ mod tests {
 
     /// platform/attempt-settings#More time for the shorter subject
     #[test]
-    fn a_room_is_told_where_somebody_takes_longer_than_the_longest_choice_gives() {
+    fn a_room_is_told_where_somebody_takes_longer_than_their_own_choice_gives() {
         let part = |part: &str, seconds: u32| {
             json!({
                 "identifier": part,
@@ -254,25 +269,26 @@ mod tests {
             }
         };
         let groups = [
-            group("Lab 1", "art", 1_800),
+            group("Lab 1", "art", 900),
+            group("Lab 1", "math", 0),
             group("Lab 2", "math", 900),
             group("Lab 2", "math", 600),
             group("Lab 3", "math", 0),
         ];
 
-        let longest = longest_usual(&settings, &times, &groups).expect("a time");
+        let told = |covered: &Coverage| longer_times(&settings, &times, &groups, covered);
 
-        assert_eq!(longest, Duration::from_hours(1));
-        let of_lab_2 = LongerTime {
-            room: "Lab 2".to_owned(),
-            maximum_seconds: Some(4_500),
+        let longest = longest_usual(&settings, &times, &groups);
+        assert_eq!(longest, Some(Duration::from_hours(1)));
+        let lasting = |room: &str, seconds: u64| LongerTime {
+            room: room.to_owned(),
+            maximum_seconds: Some(seconds),
         };
-        let told = longer_times(&settings, &times, longest, &groups, &Coverage::Every);
-        assert_eq!(told, [of_lab_2]);
-        let lab_1 = Coverage::Rooms(vec!["Lab 1".to_owned()]);
+        let of_lab_1 = Coverage::Rooms(vec!["Lab 1".to_owned()]);
+        assert_eq!(told(&of_lab_1), [lasting("Lab 1", 2_700)]);
         assert_eq!(
-            longer_times(&settings, &times, longest, &groups, &lab_1),
-            []
+            told(&Coverage::Every),
+            [lasting("Lab 1", 2_700), lasting("Lab 2", 4_500)]
         );
     }
 }

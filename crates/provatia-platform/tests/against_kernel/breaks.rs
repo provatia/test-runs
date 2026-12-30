@@ -97,12 +97,12 @@ async fn the_limit_of_breaks_of_an_examination_is_that_of_its_delivery() {
 async fn a_draft_tells_how_many_may_not_finish_before_its_end_with_their_breaks() {
     let (instance, session, _) = signed_in(&[Role::Administrator]).await;
     let (path, records) = draft(&instance, &session, &timed_package(1..=1, 7_200), 30).await;
-    let unfit = async || instance.read(&path, &session).await["unfit_breaks"].clone();
-    assert_eq!(unfit().await, json!({ "entries": 0 }));
+    let cut_short = async || instance.read(&path, &session).await["cut_short"].clone();
+    assert_eq!(cut_short().await, json!({ "entries": 0 }));
 
     give(&instance, &session, &records[0], &granting_breaks("")).await;
     assert_eq!(
-        unfit().await,
+        cut_short().await,
         json!({ "entries": 1, "finishes_at": "2047-01-11T11:15:00Z" })
     );
 
@@ -115,7 +115,7 @@ async fn a_draft_tells_how_many_may_not_finish_before_its_end_with_their_breaks(
         { "name": "Lab 2", "opens_at": "2047-01-11T08:00:00Z", "closes_at": "2047-01-11T08:45:00Z" },
     ]);
     change(&instance, &session, &path, &json!({ "rooms": hours })).await;
-    assert_eq!(unfit().await, json!({ "entries": 0 }));
+    assert_eq!(cut_short().await, json!({ "entries": 0 }));
     change(&instance, &session, &path, &json!({ "rooms": [] })).await;
 
     // A candidate with more time finishes last, and one whose document
@@ -126,7 +126,7 @@ async fn a_draft_tells_how_many_may_not_finish_before_its_end_with_their_breaks(
     let refusing = granting_breaks("").replace("true", "false");
     give(&instance, &session, &records[2], &refusing).await;
     assert_eq!(
-        unfit().await,
+        cut_short().await,
         json!({ "entries": 2, "finishes_at": "2047-01-11T11:45:00Z" })
     );
 
@@ -137,11 +137,11 @@ async fn a_draft_tells_how_many_may_not_finish_before_its_end_with_their_breaks(
         &json!({ "break_minutes": null }),
     )
     .await;
-    assert_eq!(unfit().await, json!({ "entries": 2 }));
+    assert_eq!(cut_short().await, json!({ "entries": 2 }));
 
     let later = json!({ "break_minutes": 15, "ends_at": "2047-01-11T11:45:00Z" });
     change(&instance, &session, &path, &later).await;
-    assert_eq!(unfit().await, json!({ "entries": 0 }));
+    assert_eq!(cut_short().await, json!({ "entries": 0 }));
 
     change(
         &instance,
@@ -150,7 +150,7 @@ async fn a_draft_tells_how_many_may_not_finish_before_its_end_with_their_breaks(
         &json!({ "ends_at": null, "break_minutes": null }),
     )
     .await;
-    assert_eq!(unfit().await, json!({ "entries": 0 }));
+    assert_eq!(cut_short().await, json!({ "entries": 0 }));
 }
 
 /// A PNP document that multiplies every maximum time by `factor`.
@@ -168,7 +168,7 @@ async fn a_draft_counts_a_candidate_who_loses_additional_time_at_its_end() {
     give(&instance, &session, &records[0], &multiplying(2.0)).await;
 
     assert_eq!(
-        instance.read(&path, &session).await["unfit_breaks"],
+        instance.read(&path, &session).await["cut_short"],
         json!({ "entries": 1, "finishes_at": "2047-01-11T13:00:00Z" })
     );
 }
@@ -208,10 +208,10 @@ async fn a_draft_counts_additional_time_by_the_test_parts_each_candidate_takes()
     let without = instance.read(&path, &session).await;
 
     assert_eq!(
-        read["unfit_breaks"],
+        read["cut_short"],
         json!({ "entries": 1, "finishes_at": "2047-01-11T11:20:00Z" })
     );
-    assert_eq!(without["unfit_breaks"], json!({ "entries": 0 }));
+    assert_eq!(without["cut_short"], json!({ "entries": 0 }));
 }
 
 /// The time an entry is given takes the place of its candidate's
@@ -235,7 +235,7 @@ async fn the_times_of_the_test_parts_together_are_the_time_of_a_test_without_its
 
     let read_first = instance.read(&path, &session).await;
     assert_eq!(
-        read_first["unfit_breaks"],
+        read_first["cut_short"],
         json!({ "entries": 1, "finishes_at": "2047-01-11T11:15:00Z" })
     );
 
@@ -250,7 +250,7 @@ async fn the_times_of_the_test_parts_together_are_the_time_of_a_test_without_its
     )
     .await;
     assert_eq!(
-        instance.read(&path, &session).await["unfit_breaks"]["finishes_at"],
+        instance.read(&path, &session).await["cut_short"]["finishes_at"],
         "2047-01-11T11:25:00Z"
     );
 
@@ -261,7 +261,7 @@ async fn the_times_of_the_test_parts_together_are_the_time_of_a_test_without_its
         .get(&path, &session)
         .await
         .json_with(StatusCode::OK);
-    assert_eq!(published.get("unfit_breaks"), None);
+    assert_eq!(published.get("cut_short"), None);
 }
 
 /// platform/attempt-settings#Twice the time in one room

@@ -548,7 +548,8 @@ impl RescoreExamination {
                    gains a revision, and a released one is read as changed. A mark stands, unless its score lies \
                    outside the range that the version gives the outcome: the response then awaits a mark again. An \
                    item that the version cannot score \
-                   keeps its score, and the result of the attempt says why with `not_rescored`. The \
+                   keeps its score, and the result of the attempt says why with `not_rescored`. A score that a CAT \
+                   engine computed stays too, and its `engine_outcomes` say that it is `outdated`. The \
                    examination reports the progress and what it was rescored with, and the event \
                    `examination.rescored` says when the rescoring has ended. An attempt started afterwards presents \
                    the version of the item; of a test it takes the scoring alone.",

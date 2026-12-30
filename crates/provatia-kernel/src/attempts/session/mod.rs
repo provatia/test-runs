@@ -51,16 +51,28 @@ use crate::id::{AttemptId, DeliveryId, ItemId, TenantId, TestId};
 use crate::timestamps::{moment, timestamp};
 
 /// What an attempt whose session knows its plan follows of the session's
-/// adaptive sections.
+/// adaptive sections, as of when it was restored or its record was last
+/// written: the next write tells the CAT engines what differs since.
+#[derive(Default)]
 pub(super) struct Stages {
-    /// The stage the session awaited when it was restored, or last asked a
-    /// CAT engine for: a write of the record that finds the session awaiting
-    /// another queues the call for it.
+    /// The stage the session awaits.
     awaited: Option<StageRequest>,
-    /// The adaptive sections the session ran when it was restored, or when
-    /// the record was last written: a write that finds one no longer
-    /// running ends the attempt's engine session in it.
-    running: Vec<Identifier>,
+    /// The sections whose engines it owes a last report.
+    owed: Vec<Identifier>,
+    /// The sections whose engines it asks and tells nothing more.
+    finished: Vec<Identifier>,
+}
+
+impl Stages {
+    /// Those of `session`, a session of `content`.
+    fn of(session: &TestSession, content: &TestContent) -> Self {
+        let owed = session.last_reports(content).into_iter();
+        Self {
+            awaited: session.stage_request(content),
+            owed: owed.map(|report| report.section).collect(),
+            finished: session.finished_adaptive_sections(),
+        }
+    }
 }
 
 /// What an attempt follows of the adaptive sections of its session, by what
@@ -135,7 +147,7 @@ pub(super) struct AttemptRecord {
     /// for.
     limits_changed: bool,
     /// Why the stored position last changed.
-    position_change: PositionChange,
+    pub(super) position_change: PositionChange,
     /// Why the position changes if the next write of the record changes
     /// it: a time limit elapsing, unless the request moves the candidate or
     /// ends the attempt, or a stage or its absence ends a wait, and sets it
@@ -215,6 +227,14 @@ impl AttemptRecord {
     /// ends.
     pub(super) const fn end_wait(&mut self) {
         self.change = self.position_change;
+    }
+
+    /// Makes `change`, what ended the adaptive section that the attempt awaited
+    /// a stage of, the reason of its next position, or of its end, which a
+    /// suspended attempt reaches once it is resumed.
+    pub(super) const fn end_section(&mut self, change: PositionChange) {
+        self.position_change = change;
+        self.end_wait();
     }
 }
 
@@ -331,9 +351,13 @@ impl AttemptSession {
             RestoredItems::for_change(transaction, &stored, restore, now).await?;
         // A session restored as ended has no break left to end.
         let limit = limit.filter(|_| restored.session.state() != TestState::Closed);
-        let stages = Stages {
-            awaited: restored.session.stage_request(&stored.content),
-            running: restored.session.running_adaptive_sections(),
+        let is_open = stored.record.state != AttemptState::Completed;
+        let stages = if is_open && restored.session.state() == TestState::Closed {
+            // A session restored as ended does not tell what it had asked of
+            // its engines, so that everything it leaves differs.
+            Stages::default()
+        } else {
+            Stages::of(&restored.session, &stored.content)
         };
         let mut attempt = Self::restored(stored, restored, stages, limit.unwrap_or(now))?;
         if limit.is_some() {

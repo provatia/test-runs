@@ -9,13 +9,13 @@
     "allowImportingTsExtensions": true
   },
   "include": [
-    "access",
     "attempts",
     "examination",
     "launch",
     "local-start",
     "screen-reader",
     "simulations",
-    "steps"
+    "steps",
+    "test"
   ]
 }

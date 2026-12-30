@@ -56,7 +56,7 @@ struct Attempted {
     /// and have a result that is not cancelled.
     results: usize,
     /// How many such results, those of withdrawn entries among them, a
-    /// rescoring could not score again, or an item of them.
+    /// rescoring left whole or with an earlier score.
     not_rescored: usize,
 }
 
@@ -518,9 +518,8 @@ pub(crate) struct ReleaseCounts {
     /// documents holds.
     #[schema(minimum = 0)]
     results: usize,
-    /// The results, but those cancelled, that a rescoring could not score
-    /// again, or an item of them, which the list of results names with
-    /// `not_rescored`.
+    /// The results, but those cancelled, that a rescoring left whole or with
+    /// an earlier score, which the list of results names with `not_rescored`.
     #[schema(minimum = 0)]
     not_rescored: usize,
     /// The questions of the closed examination answered right least often, the

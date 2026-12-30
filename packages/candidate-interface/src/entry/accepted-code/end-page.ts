@@ -138,6 +138,12 @@ function endContent(
     <div class="explanation" id="explanation">
       ${allSaved || end === undefined ? nothing : paragraph(words.savedKept)}
       ${end === "terminated" ? paragraph(words.askWhy) : nothing}
+      ${
+        // The result says so itself.
+        end === "cutShort" && last === undefined
+          ? paragraph(words.askWhatFollows)
+          : nothing
+      }
       ${chosen && paragraph(strings.choice[chosen])}
       ${last && resultOf(last, language, strings.result)}
       ${released && rankOf(released.read, language, strings.result)}

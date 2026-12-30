@@ -900,6 +900,7 @@ const COUNTS: ObservationCounts = {
   writing: 1,
   suspended: 0,
   on_break: 0,
+  awaiting_engine: 0,
   not_started: 1,
   completed: 1,
   may_start_again: 0,
@@ -958,6 +959,12 @@ const REPORT: Report = {
           ],
   })),
   happenings: [
+    ...ENTRIES.slice(0, 4).map(({ id }, index) => ({
+      type: "attempt.suspended",
+      actor: MEMBERS[1]?.id ?? "",
+      entry: id,
+      occurred_at: `2027-01-08T02:41:0${String(index)}Z`,
+    })),
     {
       type: "attempt.time_granted",
       actor: MEMBERS[1]?.id ?? "",
@@ -966,6 +973,7 @@ const REPORT: Report = {
       occurred_at: "2027-01-08T03:02:00Z",
     },
   ],
+  staff: [{ id: MEMBERS[1]?.id ?? "", name: "Fajar Nugroho" }],
   signatures: [
     {
       staff_member: MEMBERS[1]?.id ?? "",
@@ -1324,6 +1332,7 @@ export const CORRECTED: readonly CorrectedContent[] = [
     scoring: ["conversion_table", "pass_mark"],
     items: 1,
     marks_out_of_range: 12,
+    leaves_engine_score: false,
     differences: [],
   },
   {
@@ -1333,6 +1342,7 @@ export const CORRECTED: readonly CorrectedContent[] = [
     version: 2,
     corrected_at: "2027-01-09T06:05:00Z",
     corrected_by: "Fajar Nugroho",
+    leaves_engine_score: false,
     differences: [],
   },
 ];

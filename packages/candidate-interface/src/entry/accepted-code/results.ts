@@ -223,8 +223,8 @@ function commentOf(
 }
 
 /**
- * A result: its outcomes, and that it may still change while a mark is
- * awaited.
+ * A result: its outcomes, that it may still change while a mark is awaited,
+ * and that a failure ended a part of it early.
  */
 export function resultOf(
   result: CandidateResult,
@@ -235,6 +235,11 @@ export function resultOf(
   ${
     result.status === "awaiting_marking"
       ? html`<p class="provatia-notice">${strings.awaitingMarks}</p>`
+      : nothing
+  }
+  ${
+    result.cut_short
+      ? html`<p class="provatia-notice">${strings.cutShort}</p>`
       : nothing
   }
   ${(result.marker_comments ?? []).map((comment) => commentOf(comment, language))}`;

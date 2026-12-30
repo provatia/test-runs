@@ -85,7 +85,8 @@ async fn a_close_is_recorded_as_the_follower_applies_it_with_a_completion() {
     page.release();
     wait_for_locks(&published.instance.database.pool, 1).await;
     let examination: ExaminationId = published.examination.parse().expect("an identifier");
-    let closed = closing::record(&mut closing, examination).await;
+    let organization = published.organization().await;
+    let closed = closing::record(&mut closing, organization, examination).await;
 
     assert!(closed.expect("the close is recorded").is_some());
     closing.commit().await.expect("the close commits");

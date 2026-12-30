@@ -181,7 +181,7 @@ pub struct Moves {
 /// The session of the item the candidate leaves is suspended, its time
 /// standing still, and resumes when the candidate returns (QTI 3.0.1
 /// information model, sections 2.2.1 and 2.8.2); in a nonlinear part, an
-/// input that names a left item, as from another window, reaches it in a
+/// answer to a left item, as from another window, reaches it in a
 /// candidate session of no duration. In a part that submits its items
 /// simultaneously, no item is submitted: each passes between the
 /// interacting and suspended states only, and the responses of all are
@@ -690,7 +690,7 @@ impl<P: Plan> TestSession<P> {
         (position, instance): (usize, &ItemInstance),
     ) -> ItemSession {
         let session = instance.initial_session(content, place, self.context.as_ref());
-        if self.has_ended(place) {
+        if self.has_ended(content, place) {
             session.closed_unattempted(place.item.scoring(self.given.holds(position)))
         } else {
             session
@@ -699,12 +699,11 @@ impl<P: Plan> TestSession<P> {
 
     /// Whether the test, or the test part or a section that holds the item
     /// of `place`, has ended.
-    fn has_ended(&self, place: &Place) -> bool {
+    fn has_ended(&self, content: &TestContent, place: &Place) -> bool {
         self.phase == Phase::Closed
             || self.parts_ended.contains(&place.test_part)
-            || place
-                .sections
-                .iter()
-                .any(|section| self.ended.contains(section))
+            || place.sections.iter().any(|section| {
+                self.ended.contains(section) || self.has_closed_early(content, section)
+            })
     }
 }

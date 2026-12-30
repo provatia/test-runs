@@ -84,6 +84,9 @@ const LAST_SECONDS = 5;
  */
 const QUICK_MILLISECONDS = 1_000;
 
+/** How long the candidate waits for a stage before they are told whom to tell. */
+const LATE_STAGE_MILLISECONDS = 60_000;
+
 /** How long after code that the candidate waits for did not load it is asked for again. */
 const AGAIN_MILLISECONDS = 5_000;
 
@@ -166,6 +169,9 @@ export class ProvatiaPlayer extends LitElement {
    * long enough for it to be told.
    */
   #opening: "quick" | "slow" | undefined;
+  /** Counts how long the candidate has waited for a stage, while they do. */
+  #stageWait: ReturnType<typeof setTimeout> | undefined;
+  #isStageLate = false;
   /** The navigation operation asked for that is in progress, if any. */
   #asked: "move" | "end" | undefined;
   /** Whether the kernel refused to go on until the item on screen is answered. */
@@ -661,6 +667,7 @@ export class ProvatiaPlayer extends LitElement {
     this.#closing.abort();
     this.#closing = new AbortController();
     this.#opening = undefined;
+    this.#followStage(false);
     this.#controller = undefined;
     this.#unsubscribe = undefined;
     this.#snapshot = undefined;
@@ -751,6 +758,7 @@ export class ProvatiaPlayer extends LitElement {
     // It never rejects.
     void this.#loadSupports(snapshot);
     this.#followBreak(previous, snapshot);
+    this.#followStage(snapshot.isAwaitingStage);
     if (
       previous === undefined ||
       snapshot.item?.markup !== previous.item?.markup
@@ -850,6 +858,20 @@ export class ProvatiaPlayer extends LitElement {
       // Once the controller holds the response, so that a page about to
       // be left as it is reported is still left only once confirmed.
       this.#noteReported(event);
+    }
+  }
+
+  /** Counts the wait for a stage while one `isAwaited`. */
+  #followStage(isAwaited: boolean): void {
+    if (!isAwaited) {
+      clearTimeout(this.#stageWait);
+      this.#stageWait = undefined;
+      this.#isStageLate = false;
+    } else {
+      this.#stageWait ??= setTimeout(() => {
+        this.#isStageLate = true;
+        this.requestUpdate();
+      }, LATE_STAGE_MILLISECONDS);
     }
   }
 
@@ -1405,18 +1427,24 @@ export class ProvatiaPlayer extends LitElement {
    * one that may not be reviewed.
    */
   #state(snapshot: Snapshot | undefined, locale: Locale) {
-    const { noAttempt, opening, awaitingStage, handedIn } =
-      locale.strings.player;
+    const { player } = locale.strings;
     if (!this.baseUrl || !this.token) {
-      return noAttempt;
+      return player.noAttempt;
     }
     if (this.#opening === "slow") {
-      return opening;
+      return player.opening;
     }
     if (snapshot?.isAwaitingStage === true) {
-      return awaitingStage;
+      const { timers } = snapshot;
+      const rests =
+        timers.length > 0 && timers.every(({ running }) => !running);
+      return [
+        player.awaitingStage,
+        ...(rests ? [player.timeRests] : []),
+        ...(this.#isStageLate ? [player.lateStage] : []),
+      ].join(" ");
     }
-    return isHandedIn(snapshot) && !this.#isAway ? handedIn : nothing;
+    return isHandedIn(snapshot) && !this.#isAway ? player.handedIn : nothing;
   }
 
   /**

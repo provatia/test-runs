@@ -50,6 +50,8 @@ function endOf(change: PositionChange): End {
       return "terminated";
     case "delivery_ended":
       return "over";
+    case "section_cut_short":
+      return "cutShort";
     default:
       return "ended";
   }

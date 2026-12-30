@@ -49,6 +49,27 @@ test("a marker's comment stands as it was typed under its question, and says whe
   await expect(commentOn("4")).toContainText(correctedSince);
 });
 
+/** platform/candidate-interface#Engine that failed during a section */
+test("beside the score of an examination that a failure cut short stands that it did, and whom to ask", async ({
+  page,
+}) => {
+  await answerWith(page, released([{ ...RESULT, cut_short: true }]));
+  await page.goto(WITH_CODE);
+  await expect(page.locator(".score")).toContainText("412");
+  await expect(page.getByText(ENGLISH.result.cutShort)).toBeVisible();
+});
+
+/** platform/candidate-interface#CAT engine that failed to the end */
+test("an attempt that a failure ended says so and whom to ask, and not that its time is up", async ({
+  page,
+}) => {
+  await answerWith(page, { ...admitted(), ...endedBy("section_cut_short") });
+  await page.goto(WITH_CODE);
+  await buttonOf(page, ENGLISH.start.start).click();
+  await expectPage(page, ENGLISH.end.allSaved(ENGLISH.end.cutShort));
+  await expect(page.getByText(ENGLISH.end.askWhatFollows)).toBeVisible();
+});
+
 /** platform/candidate-interface#Second of three results */
 test("each of several results is headed by its time, and beside it stand the rank and the review of its attempt alone", async ({
   page,

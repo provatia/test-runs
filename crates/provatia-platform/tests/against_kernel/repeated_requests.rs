@@ -206,6 +206,43 @@ async fn ask_of_people(repeated: &mut Repeated, by: (&Instance, &str)) {
         .await;
 }
 
+/// Creates an examination of `test` with the candidate `record`, whom it moves
+/// to another room, tells an incident of that room, publishes it, and
+/// releases its start code; gives its identifier.
+async fn ask_of_a_draft(
+    repeated: &mut Repeated,
+    by: (&Instance, &str),
+    (test, record): (&Value, &Value),
+) -> String {
+    let mut members = examination_members(test, &open_window());
+    members["title"] = json!("Resit");
+    members["start_code_minutes"] = json!(15);
+    let created = repeated
+        .twice(by, ("/v1/examinations", &[]), Some(members))
+        .await;
+    let examination = id_of(&created);
+    for (act, body) in [
+        (
+            "entries",
+            Some(json!({ "candidate_records": [record], "room": "Lab 2" })),
+        ),
+        (
+            "room-change",
+            Some(json!({ "from": "Lab 2", "to": [{ "room": "Lab 3", "entries": 1 }] })),
+        ),
+        (
+            "incidents",
+            Some(json!({ "text": "Power cut", "room": "Lab 3" })),
+        ),
+        ("publication", None),
+        ("start-code", None),
+    ] {
+        let path = format!("/v1/examinations/{{examination}}/{act}");
+        repeated.twice(by, (&path, &[examination]), body).await;
+    }
+    examination.to_owned()
+}
+
 /// Conducts an examination of five entries, and prepares a second one.
 async fn ask_of_an_examination(repeated: &mut Repeated) {
     let kernel_url = provatia_kernel_testing::kernel_url();
@@ -225,27 +262,9 @@ async fn ask_of_an_examination(repeated: &mut Repeated) {
 
     let held = published.read().await;
     let test = json!({ "id": held["test"], "version": held["test_version"] });
-    let mut members = examination_members(&test, &open_window());
-    members["title"] = json!("Resit");
-    members["start_code_minutes"] = json!(15);
-    let resit = repeated
-        .twice(by, ("/v1/examinations", &[]), Some(members))
-        .await;
-    let resit = id_of(&resit);
-    let every = |act: &str| format!("/v1/examinations/{{examination}}/{act}");
-    let entered = json!({ "candidate_records": [waiting["candidate_record"]], "room": "Lab 2" });
-    for (act, body) in [
-        ("entries", Some(entered)),
-        (
-            "room-change",
-            Some(json!({ "from": "Lab 2", "to": [{ "room": "Lab 3", "entries": 1 }] })),
-        ),
-        ("publication", None),
-        ("start-code", None),
-    ] {
-        repeated.twice(by, (&every(act), &[resit]), body).await;
-    }
+    let resit = ask_of_a_draft(repeated, by, (&test, &waiting["candidate_record"])).await;
 
+    let every = |act: &str| format!("/v1/examinations/{{examination}}/{act}");
     let of_entry = |act: &str| format!("/v1/examinations/{{examination}}/entries/{{entry}}/{act}");
     let ill = id_of(ill);
     for (act, body) in [

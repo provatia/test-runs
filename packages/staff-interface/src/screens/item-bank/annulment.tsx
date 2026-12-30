@@ -35,7 +35,12 @@ interface Asked {
 function Asking({
   question,
   examination: { id, title, released },
-  reached: { candidates, still_writing: writing, maximum },
+  reached: {
+    candidates,
+    still_writing: writing,
+    maximum,
+    leaves_engine_score: leavesEngineScore,
+  },
   isLatest,
   onClose,
   onAnnulled,
@@ -58,6 +63,7 @@ function Asking({
     ...(released > 0 ? [words.released] : []),
     ...(writing > 0 ? [words.stillWriting(writing)] : []),
     ...(isLatest ? [words.keepsQuestion] : []),
+    ...(leavesEngineScore ? [words.leavesEngineScore] : []),
   ];
   const annul = async () => {
     const answer = await annulling.answerTo<RescoredExamination>(

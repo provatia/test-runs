@@ -12,6 +12,7 @@ import {
   newPage,
   publishExamination,
 } from "../../steps/simulation.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   checkDevices,
   deviceCheckRun,
@@ -158,4 +159,10 @@ test("a candidate of UKBI Adaptif of Paket 1 meets one more testlet after the fi
         .filter({ hasText: "SCORE_COHORT" }),
     ).toHaveText(/272\.53 of 800$/);
   });
+});
+
+takenByEachHand({
+  programme: "ukbi-adaptif",
+  test: "UKBI Adaptif",
+  entries: [{}, { needed: { parts: ["Menulis", "Berbicara"] } }],
 });
