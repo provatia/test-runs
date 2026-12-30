@@ -8,7 +8,7 @@ import type { ListedExamination } from "@provatia/platform-client";
 
 import type { Language } from "../../locales/locale.ts";
 import type { ExaminationsStrings } from "../../locales/part-strings.ts";
-import { shownEnd } from "../../time/shown.ts";
+import { shownEnd, shownWindow } from "../../time/shown.ts";
 
 /** How long where one stands is shown before it is read again. */
 export const FOLLOWED_AFTER_MILLISECONDS = 10_000;
@@ -74,6 +74,25 @@ export function needsNobody({
   entries_waiting: waiting,
 }: Pick<ListedExamination, "admitted_by" | "entries_waiting">): boolean {
   return admittedBy === "automatic" && waiting === 0;
+}
+
+/**
+ * From when to when candidates start `examination`, or did: a close before the
+ * time stated ended it.
+ */
+export function shownOpenTimes(
+  {
+    opens_at: opens,
+    closes_at: closes,
+    closed_at: closed = closes,
+  }: Pick<ListedExamination, "opens_at" | "closes_at" | "closed_at">,
+  { examinations: words }: ExaminationsStrings,
+  language: Language,
+): string {
+  const end = Date.parse(closed) < Date.parse(closes) ? closed : closes;
+  return Date.parse(end) <= Date.parse(opens)
+    ? words.neverOpened
+    : shownWindow(opens, end, language);
 }
 
 /** Until `closes`, or no longer, candidates start one that is running. */
