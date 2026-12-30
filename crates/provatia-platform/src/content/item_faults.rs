@@ -9,14 +9,11 @@ use utoipa::ToSchema;
 provatia_api::named_values! {
     /// What is wrong with the key of an item.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum KeyFault(
-        "what is wrong with a key",
-        "What is wrong with the key of an item: no response to the item scores, or its key holds \
-         an answer that no candidate can give, and may still give points for another."
-    ) {
+    pub(crate) enum KeyFault("what is wrong with a key", "What is wrong with the key of an item.") {
         /// No response to the item scores.
         ScoresNobody = "scores_nobody",
-        /// Its key holds an answer that no candidate can give.
+        /// Its key holds an answer that no candidate can give, and may still
+        /// give points for another.
         UnmatchedKey = "unmatched_key",
     }
 }
@@ -35,8 +32,7 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum CompanionMaterialKind(
         "a kind of companion material",
-        "A kind of companion material that an item declares, which Provatia does not show to \
-         candidates: a calculator, a ruler, a protractor, a file, or a thing to hand out."
+        "A kind of companion material that an item declares, which Provatia does not show to candidates."
     ) {
         /// A calculator.
         Calculator = "calculator",

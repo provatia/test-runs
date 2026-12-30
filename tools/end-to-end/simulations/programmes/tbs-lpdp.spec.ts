@@ -212,7 +212,8 @@ test("a candidate of TBS LPDP takes the three subtests in turn, each held for it
 /**
  * No candidate waits here for the end of a subtest, 20 minutes at the least:
  * the examination is made to end a while after the start, and the player
- * counts the time until then as it counts that of a subtest.
+ * counts the time until then as it counts that of a subtest. It learns of
+ * the end with the answer to its waiting request, within 55 seconds.
  */
 test("a candidate of TBS LPDP who hid the time is warned with a minute left, and sees each second of it", async ({
   browser,
@@ -231,7 +232,7 @@ test("a candidate of TBS LPDP who hid the time is warned with a minute left, and
   await budi.getByRole("button", { name: /^Time left: / }).click();
   const hidden = budi.getByRole("button", { name: "Show the time" });
   await expect(hidden).toBeVisible();
-  const end = new Date(Date.now() + 90_000).toISOString();
+  const end = new Date(Date.now() + 120_000).toISOString();
   const moved = await changeThrough(
     administrator.request,
     new URL(administrator.url()).origin,

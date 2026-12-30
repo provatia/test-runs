@@ -1,7 +1,6 @@
 import { ICON } from "@provatia/tokens/parts/icon";
 import { PICK } from "@provatia/tokens/parts/pick";
 import { css, html, nothing, type PropertyValues } from "lit";
-import { ref } from "lit/directives/ref.js";
 
 import { CHOICE_STATES, exposeAria } from "./aria.js";
 import { associable, type Associable } from "./associations.js";
@@ -9,6 +8,7 @@ import {
   INTERACTION_STYLES,
   InteractionElement,
 } from "./interaction-element.js";
+import { onRender } from "./on-render.js";
 import { Pairing, PAIRING_STYLES } from "./pairing.js";
 import { slotted, slottedContent } from "./slotted.js";
 
@@ -112,10 +112,8 @@ class ProvatiaAssociateInteraction extends InteractionElement {
                   ? "true"
                   : nothing
               }
-              ${ref((button) => {
-                if (button !== undefined) {
-                  exposeAria(choice.element, button, this, CHOICE_STATES);
-                }
+              ${onRender((button) => {
+                exposeAria(choice.element, button, this, CHOICE_STATES);
               })}
               @click=${() => this.#pairing.press(choice)}
             >

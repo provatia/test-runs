@@ -310,7 +310,8 @@ pub(crate) async fn list_used(
 
 /// How many entries the examination `examination`, of the organisation
 /// `transaction` acts for, has that are not withdrawn, and how many of them,
-/// in `rooms` alone when given, are of candidates who are absent.
+/// in `rooms` alone when given, are of candidates who are absent or were
+/// refused.
 pub(crate) async fn count(
     transaction: &mut PgConnection,
     examination: ExaminationId,
@@ -318,7 +319,7 @@ pub(crate) async fn count(
 ) -> Result<(i64, i64), sqlx::Error> {
     sqlx::query_as(
         "SELECT count(*),
-                count(*) FILTER (WHERE state = 'absent'
+                count(*) FILTER (WHERE state IN ('absent', 'refused')
                                    AND ($2::text[] IS NULL OR room = ANY($2)))
          FROM entries WHERE examination_id = $1 AND state <> 'withdrawn'",
     )

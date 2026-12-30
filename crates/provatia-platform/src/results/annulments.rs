@@ -83,15 +83,16 @@ provatia_api::named_values! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum AnnulmentRefusal(
         "a reason a question cannot be annulled",
-        "Why a question cannot be annulled: it is annulled already; a person gives its score, which \
-         is corrected in each result; or it does not say how many points it gives at most, as a \
-         corrected version of it can, with which the examination is rescored first."
+        "Why a question cannot be annulled."
     ) {
         /// It is annulled already.
         Annulled = "annulled",
-        /// A person gives its score.
+        /// A person gives its score, which is corrected in each result.
         Marked = "marked",
-        /// It does not say how many points it gives at most.
+        /// It does not say how many points it gives at most, or gives another
+        /// number beside them, such as a penalty. Rescore the examination
+        /// with a version that sets no number but `SCORE` and declares its
+        /// `normal-maximum`, and then annul the question.
         NoHighestScore = "no_highest_score",
     }
 }
@@ -106,7 +107,7 @@ pub(crate) struct AnnulmentOfQuestion {
     #[schema(minimum = 0)]
     still_writing: u64,
     /// The points each of them has then; absent where the question cannot be
-    /// annulled, and for one that gives other outcomes than a score.
+    /// annulled.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     maximum: Option<f64>,
@@ -165,7 +166,7 @@ pub(crate) async fn get(
         refusal: annulment.refusal.map(|refusal| match refusal {
             kernel_client::AnnulmentRefusal::Annulled => AnnulmentRefusal::Annulled,
             kernel_client::AnnulmentRefusal::ScoredExternally => AnnulmentRefusal::Marked,
-            _ => AnnulmentRefusal::NoHighestScore,
+            kernel_client::AnnulmentRefusal::NoHighestScore => AnnulmentRefusal::NoHighestScore,
         }),
     }))
 }

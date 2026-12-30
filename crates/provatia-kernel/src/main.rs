@@ -213,7 +213,8 @@ async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
         key_replacement::check(&directory, configuration.cat_credential_keys.as_ref())
             .await
             .map_err(key_failure)?;
-        let storage = Storage::open(&configuration.object_store).await?;
+        let main = directory.databases().main().pool();
+        let storage = Storage::open(&configuration.object_store, main).await?;
         let instance = Instance::new(directory, storage, &configuration).await?;
         Ok((instance, fields))
     };
@@ -276,7 +277,8 @@ async fn delete_tenant(
     configuration: StoresConfiguration,
 ) -> Result<(), Box<dyn Error>> {
     let directory = directory(&configuration.databases).await?;
-    let storage = Storage::open(&configuration.object_store).await?;
+    let main = directory.databases().main().pool();
+    let storage = Storage::open(&configuration.object_store, main).await?;
     tenant_deletion::delete(&directory, &storage, tenant, even_if_open)
         .await
         .map_err(|error| refused_if(TenantDeletionError::is_refusal, error))

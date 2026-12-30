@@ -180,6 +180,38 @@ async fn a_list_that_changes_nothing_writes_no_entry() {
     assert_eq!(writes().await, 0);
 }
 
+/// Each list has looked for the candidate record before either creates it.
+///
+/// platform/entries#New candidate in two lists at once
+#[tokio::test]
+async fn two_lists_that_name_a_new_candidate_at_once_are_both_taken() {
+    let (instance, session) = signed_in(&[Role::Invigilator]).await;
+    let one = draft(&instance, &session).await;
+    let other = draft(&instance, &session).await;
+    let list = json!({ "candidates": [{ "reference": "2027-0042", "name": "Budi Santoso" }] });
+    let give = async |examination: &str| {
+        let path = format!("/v1/examinations/{examination}/entries/import");
+        let taken = instance.post(&path, &session, &list).await;
+        let taken = taken.json_with(StatusCode::OK);
+        ["entered", "registered"].map(|count| taken[count].as_i64())
+    };
+    let pool = &instance.database.pool;
+    let mut held = pool.begin().await.expect("a transaction");
+    sqlx::query("LOCK TABLE audit_records IN EXCLUSIVE MODE")
+        .execute(&mut *held)
+        .await
+        .expect("the audit trail held");
+
+    let (one, other, ()) = tokio::join!(give(&one), give(&other), async {
+        wait_for_locks(pool, 2).await;
+        held.commit().await.expect("the audit trail is let go");
+    });
+
+    let mut taken = [one, other];
+    taken.sort_unstable();
+    assert_eq!(taken, [[Some(1), Some(0)], [Some(1), Some(1)]]);
+}
+
 /// platform/entries#Candidate added on the day
 /// platform/entries#Link of a new code
 #[tokio::test]

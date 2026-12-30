@@ -25,6 +25,18 @@ export function clock(seconds: number, separator: string): string {
   );
 }
 
+/** The duration of `minutes` and `seconds` in the words of `language`. */
+export function duration(
+  language: string,
+  minutes: number,
+  seconds: number,
+): string {
+  return new Intl.DurationFormat(language, { style: "long" }).format({
+    minutes,
+    seconds,
+  });
+}
+
 /**
  * Whether `seconds` left in a time limit are within the delivery's
  * `warningMinutes`, from which the candidate is told of it and shown it

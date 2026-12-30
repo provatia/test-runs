@@ -578,7 +578,7 @@ test.describe("the connection is slow or lost meanwhile", () => {
     const words = EXAMINATIONS.invigilation;
     const { id } = await publishedExamination(await importMarkedPackage(), 1);
     await page.goto(`/examinations/${id}/invigilation`);
-    await expect(headingOf(page)).toHaveText(words.allIsWell);
+    await expect(headingOf(page)).toHaveText(words.stillToCome(1));
     await page.route("**/v1/**", (route) => route.abort());
     const behind = page.getByRole("alert").filter({ hasText: words.isBehind });
     await expect(behind).toBeVisible();

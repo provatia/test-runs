@@ -33,7 +33,7 @@ api "$PROVATIA_URL/v1/assets?root=$root&path=images/practice.png" \
 { "id": "ast_01m92q2gjbe1hs7n0zcrf5wy3k", "root": "rot_01m92q11dze3f9qng39zqa6e48", "path": "images/practice.png", "media_type": "image/png", "size": 6900, "created_at": "2026-12-05T09:02:52.104377Z" }
 ```
 
-An asset is at most 100 MB, the limit of one file of a content package, and a longer one is refused with `body_too_large`, as "Assets" in `specs/kernel/content-repository` requires. A body without a media type is refused with `unsupported_media_type`.
+An asset is at most 100 MB, the limit of one file of a content package, and a longer one is refused with `body_too_large`, as "Assets" in `specs/kernel/content-repository` requires; one that is not whole within 10 minutes is refused with `body_too_slow`. A body without a media type is refused with `unsupported_media_type`.
 
 ## Documents
 
@@ -113,7 +113,7 @@ A refusal names what is at fault:
 | A test that is invalid with the documents it refers to | `invalid_content` ([Tests](#tests)) |
 | A test whose adaptive section names a file that is no asset of its root, or is larger than 16 MiB | `invalid_content` ([Tests](#tests)) |
 
-A delivery would not run the last four, so that creating one refuses only what [Creating a delivery](deliveries.md#creating-a-delivery) lists.
+A delivery would not run the last four, so that creating one refuses only what `POST /v1/deliveries` lists for `content_not_deliverable`.
 
 ## Versions
 
@@ -277,7 +277,7 @@ api "$PROVATIA_URL/v1/content/$practice_id/references" --header "Authorization: 
 { "data": [ { "id": "tst_01m92q2x7gf6pvd3m1c0rhz8sa", "kind": "test", "qti_identifier": "practice-planets", "title": "Planets, practice", "version": 1, "referenced_versions": [ 2 ] } ] }
 ```
 
-`GET /v1/content/{item}/deliveries`, with `deliveries:read`, lists the deliveries whose test version pins a version of an item, the latest first, each with the `versions` of the item that score its attempts: the one its last [rescoring](deliveries.md#rescoring-a-delivery) with the item put in place, or else those the test version pins, and whether the item is [`annulled`](deliveries.md#annulling-an-item) there.
+`GET /v1/content/{item}/deliveries`, with `deliveries:read`, lists the deliveries whose test version pins a version of an item, the latest first, each with the `versions` of the item that score its attempts: the one its last rescoring with the item put in place, or else those the test version pins, and whether the item is `annulled` there.
 
 ### Items and sections of other roots
 
@@ -338,6 +338,7 @@ The manifest is kept as the package holds it, so that an [export](#exports) decl
 | Package | Refused with |
 |---|---|
 | Longer than 128 MiB | `body_too_large` |
+| Not whole within 10 minutes | `body_too_slow` |
 | Expanding past 500 MB, or holding a file past 100 MB | `invalid_content` |
 | Whose tests lead to more than 100,000 items, section documents, and stimuli together, each counted for every test, reference, and path that leads to it | `invalid_content`: send fewer tests at once |
 | Whose documents, read, take more than 256 MiB of memory less the package's length | `invalid_content`, naming the document that passed the limit: split the package. It takes [5,000 items and more](../kernel.md#limits) |
@@ -364,7 +365,7 @@ A set of item versions is exported as `{ "items": [ { "item": "itm_01m92q1x32e5a
 
 | In the package | Where, and how |
 |---|---|
-| A document | At its path, once, byte for byte as stored, but for a reference to what the test's root has in several directories, which names the first |
+| A document | At its path, once, byte for byte as stored, but for a reference to what the test's root has in several directories, which names the shortest, and the first of those as short |
 | The parts and assets of its root | At their paths |
 | An [item or a section of another root](#items-and-sections-of-other-roots), with the files of that root | Under the directory the test's root has it in, with what the section refers to; its modules and resolution files also at their paths in that root, since a module location starts at the top of a package |
 | The declaration of a file of an imported root | As the imported package declared it, with its type, metadata, dependencies, and variants; a version of a document stored later has a declaration of its own |
@@ -402,7 +403,7 @@ api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
 ```
 
 ```json
-{ "kind": "test", "qti_identifier": "planets", "title": "Planets", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "answer_scores": [], "unmatched_keys": [], "companion_materials": [], "outcomes": [ { "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 3.0 } ], "interactions": ["qti-choice-interaction"], "context_variables": [], "plays_sound": false, "adaptive_sections": [], "features": ["T-1", "T-4", "T-7", "T-9", "S-7"], "vendor_extensions": [], "structure": { "time_limits": {}, "shows_solutions": false, "parts": [ { "identifier": "P1", "navigation_mode": "nonlinear", "submission_mode": "individual", "time_limits": {}, "sections": [ { "depth": 0, "identifier": "S1", "title": "Planets", "time_limits": {}, "item_references": ["I1", "I2", "I3"] } ] } ] }, "items": [ { "qti_identifier": "largest-planet", "title": "Largest planet" }, { "qti_identifier": "morning-star", "title": "Morning star" }, { "qti_identifier": "red-planet", "title": "Red planet" } ] }
+{ "kind": "test", "qti_identifier": "planets", "title": "Planets", "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml", "answer_scores": [], "unmatched_keys": [], "companion_materials": [], "outcomes": [ { "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 3.0 } ], "interactions": ["qti-choice-interaction"], "context_variables": [], "plays_sound": false, "adaptive_sections": [], "vendor_extensions": [], "structure": { "time_limits": {}, "shows_solutions": false, "parts": [ { "identifier": "P1", "navigation_mode": "nonlinear", "submission_mode": "individual", "time_limits": {}, "sections": [ { "depth": 0, "identifier": "S1", "title": "Planets", "time_limits": {}, "item_references": ["I1", "I2", "I3"] } ] } ] }, "items": [ { "qti_identifier": "largest-planet", "title": "Largest planet" }, { "qti_identifier": "morning-star", "title": "Morning star" }, { "qti_identifier": "red-planet", "title": "Red planet" } ] }
 ```
 
 | Member | Holds |
@@ -414,7 +415,6 @@ api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
 | `context_variables` | Its context variables, in order of first declaration, each by `identifier` with its cardinality and its base type unless it is a record: an item's own, a test's own and then those of the items its version pins, and a section document's those of the items its references name now. A variable declared with another cardinality or base type elsewhere is listed with each |
 | `plays_sound` | Whether its content plays a sound: an `audio`, a `video`, or an `object` whose media type is of either. A test's counts the items, the section documents, and the shared stimuli its version pins, and a section document's the items and section documents its references name now; an item's leaves its shared stimuli to theirs. What a portable custom interaction plays does not count, since its document does not say |
 | `adaptive_sections` | Each section whose items a CAT engine chooses, by `identifier`, with the `engine` its `qti-adaptive-engine-ref` names, those of the section documents a test version pins, or a section document's references name, included |
-| `features` | The identifiers of the features of the QTI 3 Conformance Certification Guide the version's own document uses |
 | `vendor_extensions` | Each element of the version's own document whose behaviour a vendor defines, and then the first of each item and section document that a test version pins, or that a section document's references name now, in the order of their paths: by `kind`, at its `line` and `column` in the document whose `path` within the root and whose `title` it gives. Such an element is a `qti-custom-interaction`, a `qti-custom-operator`, or a `qti-selection` or `qti-ordering` with an attribute or an element of a vendor's namespace, and no test that leads to one is delivered |
 | `key_fault` | As [above](#documents), of an item |
 | `answer_scores` | What one answer to an item gives, as in [the list](#listing-content); empty for content of another kind |
@@ -426,7 +426,7 @@ api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
 
 ## Deletion
 
-`DELETE /v1/content/<id>` deletes a content object and every version of it, permanently, and answers `204 No Content`. Content that a delivery or a test version references, or to which the latest version of other content refers, as an item does to the stimulus it presents, is refused with `content_in_use`, whose `referenced_by` lists up to 100 deliveries, 100 test versions, and 100 other contents, each with the number of its latest version, `detail` counting the rest. A [deleted delivery](deliveries.md#deleting-a-delivery) references the content until `delivery.removed` is recorded. It is not listed: when only such deliveries are left, `referenced_by` is empty and `detail` says that their removal is in progress:
+`DELETE /v1/content/<id>` deletes a content object and every version of it, permanently, and answers `204 No Content`. Content that a delivery or a test version references, or to which the latest version of other content refers, as an item does to the stimulus it presents, is refused with `content_in_use`, whose `referenced_by` lists up to 100 deliveries, 100 test versions, and 100 other contents, each with the number of its latest version, `detail` counting the rest. A deleted delivery references the content until `delivery.removed` is recorded. It is not listed: when only such deliveries are left, `referenced_by` is empty and `detail` says that their removal is in progress:
 
 ```json
 { "type": "about:blank", "title": "Conflict", "status": 409, "code": "content_in_use", "detail": "the item itm_01m92px12tetsrnqd61a3davm3 is referenced by the deliveries, test versions, and content referenced_by lists, so it stays", "referenced_by": { "deliveries": ["dlv_01m92q79rwft48nwwxbdjt2j29"], "test_versions": [ { "test": "tst_01m92px12yf8qvgv88322cfnjs", "version": 1 } ], "content": [] } }

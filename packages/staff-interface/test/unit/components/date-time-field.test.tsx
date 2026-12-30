@@ -119,6 +119,17 @@ test.each([
   },
 );
 
+/** platform/staff-interface/accessibility#Hour typed over another */
+test("what is typed into a part that was pressed takes the place of what it held", async () => {
+  const { host, form } = showForm("2027-01-11T01:00:00Z");
+  expect(shown(host)).toEqual(["11", "01", "2027", "08", "00"]);
+  await userEvent.click(part(host, "Hour"));
+  await userEvent.keyboard("20");
+  await userEvent.click(part(host, "Minute"));
+  await userEvent.keyboard("49");
+  expect(form.value).toBe("2027-01-11T13:49:00Z");
+});
+
 test("a day typed over digit by digit stays as it is typed", async () => {
   const { host, form } = showForm("2027-01-12T08:00:00Z");
   const day = part(host, "Day");

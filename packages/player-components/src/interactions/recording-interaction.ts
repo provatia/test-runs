@@ -40,6 +40,8 @@ type Phase =
   | "recording"
   /** The recorder did not start, or handed nothing over. */
   | "empty"
+  /** The time left holds no recording, or the item takes no answer. */
+  | "unrecorded"
   | "recorded";
 
 /** A recording under way. */
@@ -63,11 +65,20 @@ const RECORDED_TYPES = [
 ];
 
 /**
- * The bits a second of a recording: 45 seconds of an answer are 1.4 Mbit,
- * which the 750 kbit/s upload of `specs/player/performance` "Reference
- * device" sends in 2 seconds.
+ * The bits a second of a recording, and those that the upload of
+ * `specs/player/performance` "Reference device" sends: 45 seconds of an answer
+ * go in 2.
  */
 const AUDIO_BITS_PER_SECOND = 32_000;
+const UPLOAD_BITS_PER_SECOND = 750_000;
+
+/**
+ * The seconds between the end of a recording and a time limit, besides those
+ * in which that upload sends it: the recorder stops, the device holds the
+ * recording, and the kernel is reached and stores it, which takes a desktop 1
+ * on that line, and a slower device longer.
+ */
+const GIVING_SECONDS = 3;
 
 /** How often the recorder hands over what it has recorded, in milliseconds. */
 const SLICE_MILLISECONDS = 1000;
@@ -124,7 +135,9 @@ function fileName(type: string): string {
  * seconds of its `data-preparation-seconds`, then records for those of its
  * `data-response-seconds`, each multiplied by the time multiplier of the
  * candidate's PNP document, and reports the recording as its response, a
- * file, with the state `recorded`. It records once: a response that holds a
+ * file, with the state `recorded`. Before a time limit it ends as early as
+ * the kernel needs to have the recording in time, and it begins none that
+ * could not take a second. It records once: a response that holds a
  * file is shown as recorded. While it records, its state is `recording`, so
  * that it says, where the page was reloaded before the recording was saved,
  * that the recording was lost, and starts again.
@@ -151,6 +164,7 @@ class ProvatiaRecordingInteraction
   static override properties = {
     ...InteractionElement.properties,
     portable: { attribute: false },
+    secondsLeft: { attribute: false },
     state: { attribute: false },
     status: { attribute: false },
   };
@@ -200,6 +214,8 @@ class ProvatiaRecordingInteraction
   declare portable:
     ItemView["portable_custom_interactions"][number] | undefined;
 
+  declare secondsLeft: () => number;
+
   declare state: string | undefined;
 
   declare status: ItemStatus;
@@ -216,7 +232,8 @@ class ProvatiaRecordingInteraction
   #phase: Phase = "asking";
   /** Whether an earlier recording was lost, with its page or as it began. */
   #isLost = false;
-  /** The seconds left of the phase counted down. */
+  /** The seconds of the phase counted down, as it began and as are left. */
+  #counted = 0;
   #left = 0;
   /** Looks at the time of the phase, or at the media it waits for. */
   #ticks: ReturnType<typeof setInterval> | undefined;
@@ -236,6 +253,7 @@ class ProvatiaRecordingInteraction
   constructor() {
     super();
     this.portable = undefined;
+    this.secondsLeft = () => Infinity;
     this.state = undefined;
     this.status = "interacting";
   }
@@ -509,13 +527,25 @@ class ProvatiaRecordingInteraction
     this.#ticks = setInterval(look, TICK_MILLISECONDS);
   }
 
-  /** Shows `phase`, and counts it down for `seconds` before `next`. */
-  #countDown(phase: Phase, seconds: number, next: () => void): void {
-    const endsAt = performance.now() + seconds * 1000;
-    this.#left = seconds;
+  /**
+   * Shows `phase`, and counts down the seconds that `left` gives once some
+   * have passed, before `next`.
+   */
+  #countDown(
+    phase: Phase,
+    left: (passed: number) => number,
+    next: () => void,
+  ): void {
+    const startedAt = performance.now();
+    const count = () => {
+      const passed = (performance.now() - startedAt) / 1000;
+      this.#left = Math.max(0, Math.ceil(left(passed)));
+    };
+    count();
+    this.#counted = this.#left;
     this.#show(phase);
     this.#tick(() => {
-      this.#left = Math.max(0, Math.ceil((endsAt - performance.now()) / 1000));
+      count();
       this.requestUpdate();
       if (this.#left === 0) {
         next();
@@ -529,16 +559,38 @@ class ProvatiaRecordingInteraction
     if (seconds === 0) {
       this.#record(stream);
     } else {
-      this.#countDown("preparing", seconds, () => this.#record(stream));
+      this.#countDown(
+        "preparing",
+        (passed) => seconds - passed,
+        () => this.#record(stream),
+      );
     }
   }
 
   /**
-   * Records `stream` for the response time, and reports that it does. Where
-   * the recorder does not start, as with a microphone just gone, it says that
+   * The seconds for which a recording that has taken `spoken` may go on: until
+   * its response time ends, or as long before a time limit as giving it takes.
+   */
+  #recordable(spoken: number): number {
+    const sending = AUDIO_BITS_PER_SECOND / UPLOAD_BITS_PER_SECOND;
+    return Math.min(
+      this.#seconds("data-response-seconds") - spoken,
+      (this.secondsLeft() - GIVING_SECONDS - spoken * sending) / (1 + sending),
+    );
+  }
+
+  /**
+   * Records `stream` for the response time, and reports that it does, or, with
+   * less than a second for it, waits until time is granted. Where the
+   * recorder does not start, as with a microphone just gone, it says that
    * nothing was recorded.
    */
   #record(stream: MediaStream): void {
+    if (this.#recordable(0) < 1) {
+      this.#show("unrecorded");
+      this.#tick(() => this.#record(stream));
+      return;
+    }
     const mimeType = RECORDED_TYPES.find((type) =>
       MediaRecorder.isTypeSupported(type),
     );
@@ -567,11 +619,14 @@ class ProvatiaRecordingInteraction
         this.#stop("empty");
       }
     });
-    this.#countDown("recording", this.#seconds("data-response-seconds"), () =>
-      this.#stop("empty"),
+    this.#countDown(
+      "recording",
+      (spoken) => this.#recordable(spoken),
+      () => this.#stop("empty"),
     );
     this.state = RECORDING_STATE;
     this.report({ base: null }, RECORDING_STATE);
+    this.dispatchEvent(new ResponseDelayedEvent());
   }
 
   /**
@@ -594,7 +649,6 @@ class ProvatiaRecordingInteraction
         stopped,
         new Promise((resolve) => setTimeout(resolve, STOP_MILLISECONDS)),
       ]).then(() => this.#give(recording));
-      this.dispatchEvent(new ResponseDelayedEvent());
     } else if (this.#given === undefined && this.#phase !== "recorded") {
       this.#end(next);
     }
@@ -622,12 +676,11 @@ class ProvatiaRecordingInteraction
   }
 
   /** What the status says of `phase`. */
-  #said(phase: Phase | "unrecorded", strings: RecordingStrings): string {
+  #said(phase: Phase, strings: RecordingStrings): string {
     switch (phase) {
       case "preparing":
-        return strings.preparing(this.#seconds("data-preparation-seconds"));
       case "recording":
-        return strings.recording(this.#seconds("data-response-seconds"));
+        return strings[phase](this.#counted);
       default:
         return strings[phase];
     }

@@ -48,19 +48,16 @@ provatia_api::named_values! {
 provatia_api::named_values! {
     /// How an entry token ended.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum EntryTokenEnd(
-        "an end of an entry token",
-        "How an entry token ended: its entry was refused, or its admission ended or it was \
-         withdrawn before its candidate started an attempt; or the entry's attempt was completed, \
-         while the entry token waited to be admitted to it or by a move to another examination, or \
-         the entry was withdrawn afterwards; or the access code entered again, a readmission, or a \
-         new access code of the entry replaced it."
-    ) {
-        /// The entry was refused, or not started in time.
+    pub(crate) enum EntryTokenEnd("an end of an entry token", "How an entry token ended.") {
+        /// Its entry was refused, or its admission ended or it was withdrawn
+        /// before its candidate started an attempt.
         Refused = "refused",
-        /// The entry's attempt was completed.
+        /// The entry's attempt was completed, while the entry token waited to
+        /// be admitted to it or by a move to another examination, or the entry
+        /// was withdrawn afterwards.
         Completed = "completed",
-        /// The entry goes on in another browser, or with another access code.
+        /// The access code entered again, a readmission, or a new access code
+        /// of the entry replaced it.
         Replaced = "replaced",
     }
 }

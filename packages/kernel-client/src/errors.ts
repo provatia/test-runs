@@ -41,7 +41,7 @@ export function asksForLater(status: number): boolean {
 }
 
 /**
- * A response that is neither the answer the operation describes nor a
+ * A response that is neither the answer the operation describes, whole, nor a
  * problem document of the kernel's, such as an intermediary sends when it
  * cannot reach the kernel or takes no more requests for now.
  */
@@ -73,9 +73,12 @@ export class UnexpectedResponseError extends Error {
     this.retryAfterSeconds = retryAfterSeconds;
   }
 
-  /** Whether the same request may be answered later. */
+  /**
+   * Whether the same request may be answered later: a success that is not the
+   * kernel's is the page of a captive portal, or an answer cut short.
+   */
   get isTemporary(): boolean {
-    return this.status >= 500 || asksForLater(this.status);
+    return this.status < 400 || this.status >= 500 || asksForLater(this.status);
   }
 }
 

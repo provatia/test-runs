@@ -257,16 +257,16 @@ const TWO_REGISTRATIONS: &str = "
     INSERT INTO links (registration_id, deployment_id, resource_link_id, delivery_id)
         SELECT registration_id, 'deployment-1', 'link-a', 'dlv-a'
         FROM registrations WHERE client_id = 'a';
-    INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-        SELECT 'att-a', registration_id, 'learner-a', now() FROM registrations WHERE client_id = 'a';
+    INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+        SELECT 'att-a', registration_id, 'dlv-a', 'learner-a', now() FROM registrations WHERE client_id = 'a';
     INSERT INTO attempt_line_items (attempt_id, line_item, registration_id, deployment_id)
         SELECT attempt_id, 'https://platform.example/lineitems/a', registration_id, 'deployment-1'
         FROM attempts;
     INSERT INTO launch_starts (registration_id, candidate, delivery_id, deployment_id, subject, launches)
         SELECT registration_id, 'candidate-a', 'delivery-1', 'deployment-1', 'learner-a', 1
         FROM registrations WHERE client_id = 'a';
-    INSERT INTO launch_choices (choice_id, registration_id, attempt_id, delivery_id, deployment_id, locale)
-        SELECT 'choice-a', registration_id, attempt_id, 'delivery-1', 'deployment-1', 'en' FROM attempts;
+    INSERT INTO launch_choices (choice_id, registration_id, attempt_id, deployment_id, locale)
+        SELECT 'choice-a', registration_id, attempt_id, 'deployment-1', 'en' FROM attempts;
     INSERT INTO event_positions SELECT registration_id, '1' FROM registrations WHERE client_id = 'a';
     INSERT INTO pending_scores (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at)
         SELECT registration_id, 'deployment-1', 'https://platform.example/lineitems/a', subject, attempt_id, now()

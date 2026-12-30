@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 provatia-kernel-client.workspace = true
+provatia-kernel-testing.workspace = true
 provatia-lti.workspace = true
 provatia-lti-tool.workspace = true
 provatia-service.workspace = true

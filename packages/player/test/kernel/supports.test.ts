@@ -6,6 +6,7 @@ import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { activated, pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import type { ProvatiaItem } from "@provatia/player-components";
+import { SEMANTIC_TOKENS } from "@provatia/tokens";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -248,21 +249,6 @@ test("a player whose PNP document offers reading aloud by the computer offers it
   await expect.poll(() => spoken.length).toBeGreaterThan(0);
 });
 
-/**
- * The names of the tokens the stylesheet of the tokens gives the variant
- * `variant`, in the rule of the elements that name it.
- */
-function tokensOfVariant(variant: string): string[] {
-  const rule = [...document.styleSheets]
-    .flatMap((sheet) => [...sheet.cssRules])
-    .find(
-      (candidate): candidate is CSSStyleRule =>
-        candidate instanceof CSSStyleRule &&
-        candidate.selectorText === `[data-provatia-variant="${variant}"]`,
-    );
-  return [...(rule?.style ?? [])].filter((name) => name.startsWith("--"));
-}
-
 /** player/accessibility#High-contrast theme */
 test("the first question is in the high-contrast variant from the first frame that shows it", async () => {
   const element = await openPlayer(PLANETS, {
@@ -281,34 +267,47 @@ test("the first question is in the high-contrast variant from the first frame th
 });
 
 /** player/accessibility#High-contrast theme */
-test("a player whose PNP document activates high contrast renders every component with the high-contrast variant's token values", async () => {
-  const { element } = await firstItemShown(activated("high-contrast"));
-  await expect
-    .poll(() => element.getAttribute("data-provatia-variant"))
-    .toBe("high-contrast");
-  const probe = document.createElement("div");
-  probe.setAttribute("data-provatia-variant", "high-contrast");
-  document.body.append(probe);
-  onTestFinished(() => probe.remove());
-  const tokens = tokensOfVariant("high-contrast");
-  const valuesAt = (at: Element) =>
-    tokens.map((name) => getComputedStyle(at).getPropertyValue(name));
-  expect(tokens).not.toEqual([]);
-  await whenShown(element, '[part="next"]');
-  const components = [
-    element,
-    ...allThroughShadowRoots(element.shadowRoot ?? element, "*").filter(
-      (shown) => shown.localName.startsWith("provatia-"),
-    ),
-  ];
-  expect(components.length).toBeGreaterThan(5);
-  for (const component of components) {
-    expect([component.localName, valuesAt(component)]).toEqual([
-      component.localName,
-      valuesAt(probe),
-    ]);
-  }
-});
+test.each(["the page", "a shadow root of the page"])(
+  "a player in %s whose PNP document activates high contrast renders every component with the high-contrast variant's token values",
+  async (place) => {
+    const holder = document.createElement("div");
+    const probe = document.createElement("div");
+    probe.setAttribute("data-provatia-variant", "high-contrast");
+    document.body.append(holder, probe);
+    onTestFinished(() => {
+      holder.remove();
+      probe.remove();
+    });
+    const { candidateSessionToken } = await startAttemptOf(PLANETS, {
+      pnpDocument: pnpDocument(activated("high-contrast")),
+    });
+    const element = placePlayer(
+      candidateSessionToken,
+      place === "the page" ? holder : holder.attachShadow({ mode: "open" }),
+    );
+    await whenShown(element, "[data-choice-identifier]");
+    await whenShown(element, '[part="next"]');
+    const components = [
+      element,
+      ...allThroughShadowRoots(element.shadowRoot ?? element, "*").filter(
+        (shown) => shown.localName.startsWith("provatia-"),
+      ),
+    ];
+    expect(components.length).toBeGreaterThan(5);
+    const valuesAt = (at: Element) =>
+      SEMANTIC_TOKENS.map((name) =>
+        getComputedStyle(at).getPropertyValue(name),
+      );
+    const ofVariant = valuesAt(probe);
+    expect(ofVariant).not.toEqual(valuesAt(document.body));
+    for (const component of components) {
+      expect([component.localName, valuesAt(component)]).toEqual([
+        component.localName,
+        ofVariant,
+      ]);
+    }
+  },
+);
 
 /** player/accessibility#Attempt without a PNP document */
 test("an attempt without a PNP document turns on and offers no support, but highlighting", async () => {

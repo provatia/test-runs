@@ -21,11 +21,11 @@ The kernel SHALL store binary content in either an S3-compatible object store or
 - **THEN** assets, packages, and candidate files are stored and retrieved through the API exactly as with an S3-compatible store
 
 ### Requirement: Object store collection
-The kernel SHALL write each object under a key of its own, and commit the row that names it within 15 minutes of starting to write it, or commit nothing and refuse with 503 and `temporarily_unavailable`. The first collection to begin 45 minutes or more after an object's last write SHALL remove it when no stored row names it, and never one a request writes meanwhile; the 30 minutes past the 15, chosen, cover a late commit and clock skew.
+The kernel SHALL write each object under a key of its own, and commit the row that names it within 15 minutes of starting to write it, or 32 for a candidate file, or commit nothing and refuse with 503 and `temporarily_unavailable`. The first collection to begin 1 hour or more after an object's last write SHALL remove it when no stored row names it, and never one a request writes meanwhile; the 28 minutes past the 32, chosen, cover a late commit and clock skew.
 
 #### Scenario: Import whose commit failed
 - **WHEN** an import stores the bytes of a new asset and its transaction fails to commit
-- **THEN** a collection that begins within 45 minutes of the write leaves the object, one that begins later removes it, and the objects of stored assets stay
+- **THEN** a collection that begins within 1 hour of the write leaves the object, one that begins later removes it, and the objects of stored assets stay
 
 #### Scenario: Same bytes stored again during collection
 - **WHEN** an import stores bytes identical to those of an object that no row names while the kernel removes that object
@@ -33,13 +33,13 @@ The kernel SHALL write each object under a key of its own, and commit the row th
 
 #### Scenario: Abandoned staged upload
 - **WHEN** a kernel instance stops after it has staged an asset's body and before it keeps or removes the staged bytes
-- **THEN** the first collection that begins 45 minutes or more after they were last written removes the staged bytes
+- **THEN** the first collection that begins 1 hour or more after they were last written removes the staged bytes
 
 ### Requirement: Collection across tenants and instances
 A tenant whose objects cannot be collected SHALL NOT keep the objects of other tenants from being removed, and the installation SHALL collect the object store once a day whatever its number of instances.
 
 #### Scenario: Collection past a tenant whose database fails
-- **WHEN** the objects of one tenant cannot be collected, as when the directory places it on a database that is not configured, and another tenant holds an object no row names, last written 45 minutes ago
+- **WHEN** the objects of one tenant cannot be collected, as when the directory places it on a database that is not configured, and another tenant holds an object no row names, last written 1 hour ago
 - **THEN** the other tenant's object is removed
 
 #### Scenario: Collection by several instances
@@ -91,11 +91,11 @@ A database server that is gone without closing its connections SHALL hold up the
 - **THEN** the instance applies the deadline within 1 minute
 
 ### Requirement: Unfinished uploads
-The parts of an upload that was never completed, as when the instance receiving it stopped, SHALL be removed: by the first collection that begins 45 minutes or more after their last write, in a filesystem object store, and by the bucket's lifecycle rule, which an installation configures to abort a multipart upload not completed within 1 day, in an S3-compatible one.
+The parts of an upload that was never completed, as when the instance receiving it stopped, SHALL be removed: by the first collection that begins 1 hour or more after their last write, in a filesystem object store, and by the bucket's lifecycle rule, which an installation configures to abort a multipart upload not completed within 1 day, in an S3-compatible one.
 
 #### Scenario: Upload part left in a directory
 - **WHEN** a kernel instance stops while it receives an asset's body into a filesystem object store, leaving a part of the upload
-- **THEN** the first collection that begins 45 minutes or more after it was last written removes the part
+- **THEN** the first collection that begins 1 hour or more after it was last written removes the part
 
 ### Requirement: Stateless instances
 Any number of kernel instances SHALL run against the same databases and object store, each able to serve any request. With a filesystem object store, every instance SHALL use the same directory.
@@ -146,7 +146,7 @@ Instances of two consecutive releases SHALL serve the same attempts interchangea
 - **THEN** the command removes it, the earlier kernel serves, and the candidates go on answering
 
 ### Requirement: Readiness of the kernel
-An instance SHALL serve only once each of its databases and its object store has answered it, and SHALL end and say why when one does not, so that an upgrade to an instance with a wrong address leaves the earlier ones serving.
+An instance SHALL serve only once each of its databases has answered it, and its object store holds the object named after the installation, which the first instance stored and a copy of the store brings along. It SHALL end and say why otherwise, so that an instance with a wrong address, or on a host where the shared directory is not mounted, leaves the others serving. One that serves SHALL write nothing to a directory that has lost that object.
 
 #### Scenario: Object store unreachable
 - **WHEN** an instance starts, and nothing answers at the address of its object store
@@ -159,6 +159,18 @@ An instance SHALL serve only once each of its databases and its object store has
 #### Scenario: Database missing
 - **WHEN** an instance starts, and the server of its database answers and has no database of the configured name
 - **THEN** it ends with status 1 and names the database
+
+#### Scenario: Directory not mounted
+- **WHEN** an instance starts on a second host, whose directory for the object store is there, and empty, since nothing is mounted on it
+- **THEN** it ends with status 1, names the directory and the object that it lacks, and stores nothing there
+
+#### Scenario: Directory no longer mounted
+- **WHEN** the directory of the object store is unmounted while an instance serves, and a client reads one asset and uploads another
+- **THEN** both are answered 503 with `temporarily_unavailable`, and nothing is stored under the mount point; once the directory is mounted again, the instance serves the one and stores the other
+
+#### Scenario: First instances of an installation
+- **WHEN** three instances of a new installation start at once, with one object store
+- **THEN** each serves, and the store holds one object named after the installation
 
 ### Requirement: Loss of the object store
 The loss of the object store SHALL take no instance out of service ("Health reporting" in `specs/services/operations`), and a candidate SHALL go on answering. A request that reads or stores an asset or a file SHALL be refused with 503 and `temporarily_unavailable`: within 10 seconds when the store does not begin to answer a read, within 11 minutes when it falls silent as it takes a candidate's file, and within 3 minutes otherwise, so that an import soon leaves its turn to the next.
@@ -174,6 +186,10 @@ The loss of the object store SHALL take no instance out of service ("Health repo
 #### Scenario: Import while the object store is silent
 - **WHEN** an import stores an asset, and the object store takes the request and does not answer it
 - **THEN** the kernel gives the request up after 2 minutes, and answers 503 with `temporarily_unavailable`
+
+#### Scenario: Adaptive delivery without the object store
+- **WHEN** the directory of the object store is unmounted, and a client creates a delivery of a test with one adaptive section
+- **THEN** the request is answered 503 with `temporarily_unavailable`, and no section is created on the CAT engine; once the directory is mounted again, the same request creates the delivery
 
 ### Requirement: Logs and telemetry contents
 Logs, metrics, and traces SHALL NOT contain a request's path, which can hold a signed grant; an API credential's secret; a candidate session token; CAT engine credentials; a candidate identifier; a candidate's responses, comments, or files; a PNP document; or content bodies.
@@ -195,7 +211,7 @@ The kernel SHALL report request rate, errors, and latency per operation; attempt
 
 #### Scenario: Request metrics
 - **WHEN** a candidate makes 10 saves and 2 of them are refused
-- **THEN** the metrics of the save operation count 10 requests and 2 errors, and its latency histogram holds 10 values
+- **THEN** the metrics of the save operation count 10 requests and 2 errors, and its latency histogram holds 10 values, in buckets from 5 ms to 10 s
 
 #### Scenario: Attempts in progress
 - **WHEN** 1,000 attempts are in progress

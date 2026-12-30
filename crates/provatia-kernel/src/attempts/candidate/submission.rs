@@ -8,7 +8,7 @@ use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use provatia_api::{QtiValue, member};
-use provatia_qti::Identifier;
+use provatia_qti::{Identifier, SubmissionMode};
 use provatia_qti_runtime::{ItemContent, ItemKey};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -17,9 +17,9 @@ use utoipa::ToSchema;
 
 use super::authentication::Candidate;
 use super::changes::{ItemPath, applies};
-use super::view::{ItemSessionState, SubmissionMode, submission_mode};
+use super::view::{ItemSessionState, submission_mode};
 use crate::api::body::{self, Members};
-use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Problem};
+use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code};
 use crate::asset_urls::AssetUrls;
 use crate::attempts::presentation::{
     AssetGrant, CardDocument, Catalogs, presented_item, visible_test_feedback,
@@ -116,12 +116,9 @@ pub(crate) struct SubmittedItem {
     request_body(content = SubmitItem, content_type = "application/json"),
     responses(
         (status = 200, description = "The item after its submission", body = SubmittedItem),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The revision is not current, the item is not presented or is closed, as when its attempts are exhausted, its answer is final, the test part submits its items together, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `answer_final`, `simultaneous_submission`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid, or the responses do not end the attempt: a response breaks a constraint of its interaction where responses are validated, an item that may not be skipped has none, or `interaction` names no end-attempt interaction: `invalid_request`, `invalid_response`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Not the attempt of the candidate session token, an identifier of another type, or no item the attempt presents: `not_found`"),
+        (status = 409, description = "The revision is not current, the item is not presented or is closed, as when its attempts are exhausted, its answer is final, the test part submits its items together, or the attempt is suspended or completed, or the attempt awaits a stage of an adaptive section or the opening of a test part: `stale_revision`, `item_not_open`, `answer_final`, `simultaneous_submission`, `attempt_suspended`, `attempt_not_in_progress`, `awaiting_stage`, `awaiting_opening`"),
+        (status = 422, description = "The body is invalid, or the responses do not end the attempt: a response breaks a constraint of its interaction where responses are validated, an item that may not be skipped has none, or `interaction` names no end-attempt interaction: `invalid_request`, `invalid_response`"),
         CandidateSessionTokenProblems,
     ),
     security(("candidate_session_token" = [])),

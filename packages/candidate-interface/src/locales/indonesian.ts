@@ -57,6 +57,8 @@ export const INDONESIAN: Strings = {
     start: "Mulai ujian",
     notStarted:
       "Ujian belum bisa dimulai. Beri tahu pengawas, lalu tekan Mulai ujian lagi.",
+    nothingPresented:
+      "Belum ada bagian ujian yang terbuka untuk Anda. Beri tahu pengawas, lalu tekan Mulai ujian lagi.",
     suspended:
       "Ujian sedang dijeda. Tekan Mulai ujian setelah ujian dilanjutkan.",
     startCodeWrong:
@@ -70,6 +72,8 @@ export const INDONESIAN: Strings = {
         `${name}, ${reference}. Bukan Anda? Jangan tekan apa pun, dan beri tahu pemberi kode ini.`,
       notStarted:
         "Ujian belum bisa dimulai. Beri tahu pemberi kode ini, lalu tekan Mulai ujian lagi.",
+      nothingPresented:
+        "Belum ada bagian ujian yang terbuka untuk Anda. Beri tahu pemberi kode ini, lalu tekan Mulai ujian lagi.",
     },
   },
   deviceCheck: {

@@ -40,12 +40,7 @@ use crate::turns::{SharedTurn, SharedTurns, TURN_WAIT};
 provatia_api::named_values! {
     /// Where an attempt's result stands.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum Standing(
-        "a status of a result",
-        "Where an attempt's result stands: the attempt in progress, the result awaiting a mark, \
-         awaiting only the cohort scores of its examination, awaiting another score from outside \
-         the test, final, or cancelled by its candidate."
-    ) {
+    pub enum Standing("a status of a result", "Where an attempt's result stands.") {
         /// The attempt is not completed.
         InProgress = "in_progress",
         /// The result awaits a mark.
@@ -381,6 +376,7 @@ mod tests {
     use axum::routing::get;
     use axum::{Json, Router};
     use provatia_kernel_client::{ApiCredential, KernelUrl};
+    use provatia_kernel_testing::answer;
     use provatia_service_testing::LocalServer;
     use serde_json::{Value, json};
 
@@ -395,22 +391,8 @@ mod tests {
             } else {
                 ("att_1", Some("next"))
             };
-            Json(json!({
-                "data": [{
-                    "id": "res_1",
-                    "attempt": attempt,
-                    "delivery": "dlv_1",
-                    "candidate": "learner",
-                    "status": "final",
-                    "revision": 1,
-                    "reason": "completion",
-                    "revised_at": "2026-12-05T10:00:00Z",
-                    "completed_at": "2026-12-05T10:00:00Z",
-                    "scored_test_version": 1,
-                    "test_outcomes": {},
-                }],
-                "next_cursor": next,
-            }))
+            let result = answer("AttemptResult", json!({ "attempt": attempt }));
+            Json(json!({ "data": [result], "next_cursor": next }))
         };
         let app = Router::new().route("/v1/deliveries/{delivery}/results", get(page));
         let kernel = LocalServer::start(future::ready(app)).await;

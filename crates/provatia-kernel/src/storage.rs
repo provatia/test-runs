@@ -13,8 +13,14 @@
 //! candidate file is written as it arrives under its attempt, at
 //! `tenants/<tenant>/attempts/<attempt>/files/<file>`, so that every object
 //! of an attempt lies under its prefix.
+//!
+//! The first instance of an installation stores an empty object at
+//! `installations/<UUIDv7>`, and the database `main` records that identifier.
+//! A directory that is not mounted, and the bucket of another installation,
+//! answer as this one's do, and lack that object.
 
 use std::ops::Range;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 use std::{fmt, fs, io};
@@ -25,38 +31,29 @@ use object_store::aws::{AmazonS3, AmazonS3Builder};
 use object_store::local::LocalFileSystem;
 use object_store::path::Path;
 use object_store::{
-    BackoffConfig, ClientOptions, GetOptions, ObjectMeta, ObjectStore as Store, ObjectStoreExt,
-    PutPayload, RetryConfig, WriteMultipart,
+    BackoffConfig, ClientOptions, GetOptions, GetResult, ObjectMeta, ObjectStore as Store,
+    ObjectStoreExt, PutPayload, RetryConfig, WriteMultipart,
 };
+use sqlx::PgPool;
 use thiserror::Error;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::configuration::{ObjectStore, S3Bucket};
+use crate::configuration::{OBJECT_STORE_URL, ObjectStore, S3Bucket};
 use crate::id::{AttemptId, FileId, TenantId};
 
 /// The size of the parts an upload is staged in, in bytes: 5 MiB, the least
 /// a part but the last of an S3 multipart upload may hold (Amazon S3 User
-/// Guide, "Amazon S3 multipart upload limits").
+/// Guide, "Amazon S3 multipart upload limits"). An upload holds one at most,
+/// since it begins to fill the next once that is stored.
 pub(crate) const UPLOAD_PART_BYTES: usize = 5 * 1024 * 1024;
-/// The parts of an upload sent to the object store at once, beyond which
-/// the upload reads no more of its body, so that an upload holds at most
-/// one more part in memory.
-const UPLOAD_PARTS_IN_FLIGHT: usize = 2;
-/// The most bytes an upload holds in memory: the part being filled, and
-/// those being sent.
-pub(crate) const MAX_UPLOAD_BYTES: usize = (UPLOAD_PARTS_IN_FLIGHT + 1) * UPLOAD_PART_BYTES;
-/// The prefix whose listing shows that the service of a bucket answers and
-/// has the bucket. No object is under it, since every object lies under
-/// `tenants/`.
-const PROBE: &str = "probe";
 /// The longest a request to an S3-compatible service takes to connect, and a
 /// read, a removal, or the beginning of an upload to be answered: as long as
 /// a request waits for a connection to a database.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
 /// The longest an S3-compatible service takes to store an asset or a part of
 /// one, to copy one, or to send one that the kernel holds whole: 2 minutes, in
-/// which the 16 parts of 5 MiB that an import sends at once need 5.6 Mbit/s,
+/// which the 8 parts of 5 MiB that an import sends at once need 2.8 Mbit/s,
 /// so that one held up by a silent service soon leaves its turn to the next.
 /// The parts of candidates' files, which thousands may send at once, have
 /// [`TOTAL_TIMEOUT`].
@@ -77,14 +74,9 @@ const REPEATS: RetryConfig = RetryConfig {
 /// reference device of `specs/player/performance` at its 1.6 Mbit/s, since
 /// an asset is read from the store as the candidate's browser receives it.
 pub(crate) const TOTAL_TIMEOUT: Duration = Duration::from_secs(600);
-/// How long a request has, from starting to write an object, to commit the row
-/// that names it: 10 minutes for the write, as long as receiving an upload's
-/// body may take (`provatia_api::MAX_BODY_READ_TIME`) and as one request to an
-/// S3-compatible service may ([`TOTAL_TIMEOUT`]), and 5 minutes, chosen, for
-/// the transaction. A request past it commits nothing, so that an object last
-/// written longer ago that no row names will never be named
-/// (`specs/kernel/operations` "Object store collection").
-pub(crate) const NAMING_DEADLINE: Duration = Duration::from_mins(15);
+/// How long a request has to commit the row that names an object, beyond the
+/// time it may take to write it: 5 minutes. Chosen, not measured.
+const NAMING_TIME: Duration = Duration::from_mins(5);
 
 /// Where the object store holds an asset's bytes: their SHA-256 digest, and
 /// the object of the write that stored them, as the columns `digest` and
@@ -108,15 +100,18 @@ impl AssetObject {
     }
 }
 
-/// The deadline of the transaction that names what a request wrote,
-/// [`NAMING_DEADLINE`] after the request began to write.
+/// The deadline of the transaction that names what a request wrote. A request
+/// past it commits nothing, so that an object that no row names, last written
+/// longer ago, will never be named (`specs/kernel/operations` "Object store
+/// collection").
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Naming(tokio::time::Instant);
 
 impl Naming {
-    /// The deadline of a request that begins to write now.
-    pub(crate) fn begin() -> Self {
-        Self(tokio::time::Instant::now() + NAMING_DEADLINE)
+    /// The deadline of a request that begins to write now and may take
+    /// `writing` to do so: [`NAMING_TIME`] after that.
+    pub(crate) fn begin(writing: Duration) -> Self {
+        Self(tokio::time::Instant::now() + writing + NAMING_TIME)
     }
 
     /// The result of `naming`, the transaction that names what the request
@@ -168,53 +163,107 @@ pub(crate) enum WrittenKind {
 #[derive(Clone)]
 pub struct Storage {
     store: Arc<dyn Store>,
-    /// The directory of a filesystem object store, which is reachable while
-    /// the directory exists, or `None` for a bucket.
-    directory: Option<Arc<std::path::Path>>,
+    /// The directory of a filesystem object store, or `None` for a bucket.
+    directory: Option<Arc<Directory>>,
+}
+
+/// The directory of a filesystem object store.
+struct Directory {
+    path: PathBuf,
+    /// The key of the object named after the installation.
+    installation: Path,
 }
 
 impl Storage {
-    /// Opens the configured object store, once it has answered.
+    /// Opens the configured object store, once it has answered and is found
+    /// to be that of the installation whose database `main` is.
     ///
     /// # Errors
     ///
     /// Returns why it cannot be opened, as when its directory does not
-    /// exist, or its service does not answer or has no such bucket.
-    pub async fn open(store: &ObjectStore) -> Result<Self, StorageOpenError> {
-        match store {
-            ObjectStore::Filesystem(directory) => LocalFileSystem::new_with_prefix(directory)
-                .map(|store| Self {
-                    store: Arc::new(store),
-                    directory: Some(directory.as_path().into()),
-                })
-                .map_err(|error| StorageOpenError {
-                    location: directory.display().to_string(),
-                    error,
-                }),
-            ObjectStore::S3(bucket) => {
-                Self::open_bucket(bucket)
-                    .await
-                    .map_err(|error| StorageOpenError {
-                        location: format!("{}/{}", bucket.endpoint, bucket.bucket),
-                        error,
-                    })
-            }
-        }
+    /// exist, its service does not answer or has no such bucket, or it is
+    /// another than the installation's.
+    pub async fn open(store: &ObjectStore, main: &PgPool) -> Result<Self, StorageOpenError> {
+        let (opened, location) = match store {
+            ObjectStore::Filesystem(directory) => (
+                Self::open_directory(directory, main).await,
+                directory.display().to_string(),
+            ),
+            ObjectStore::S3(bucket) => (
+                Self::open_bucket(bucket, main).await,
+                format!("{}/{}", bucket.endpoint, bucket.bucket),
+            ),
+        };
+        opened.map_err(|fault| StorageOpenError { location, fault })
+    }
+
+    /// Opens `directory`.
+    async fn open_directory(
+        directory: &std::path::Path,
+        main: &PgPool,
+    ) -> Result<Self, StorageFault> {
+        let store = LocalFileSystem::new_with_prefix(directory)?;
+        let installation = check_installation(&store, main).await?;
+        Ok(Self {
+            store: Arc::new(store),
+            directory: Some(Arc::new(Directory {
+                path: directory.to_owned(),
+                installation,
+            })),
+        })
     }
 
     /// Opens `bucket` once its service has listed it, since a service without
-    /// the bucket answers a read as it does for an absent object.
-    async fn open_bucket(bucket: &S3Bucket) -> Result<Self, object_store::Error> {
+    /// the bucket answers a read as it does for an absent object, and may
+    /// answer a write as it does for a credential without the right.
+    async fn open_bucket(bucket: &S3Bucket, main: &PgPool) -> Result<Self, StorageFault> {
         let store = s3(bucket)?;
         within(
             ANSWER_TIMEOUT,
-            store.list_with_delimiter(Some(&Path::from(PROBE))),
+            store.list_with_delimiter(Some(&Path::from(INSTALLATIONS))),
         )
         .await?;
+        check_installation(&store, main).await?;
         Ok(Self {
             store: Arc::new(store),
             directory: None,
         })
+    }
+
+    /// Fails where the directory is no longer mounted, and so lacks the object
+    /// named after the installation: a write would make the directories of its
+    /// key on the disk under the mount point, and a removal would find nothing
+    /// there and pass for done.
+    async fn check_mounted(&self) -> Result<(), object_store::Error> {
+        let Some(directory) = &self.directory else {
+            return Ok(());
+        };
+        match within(ANSWER_TIMEOUT, self.store.head(&directory.installation)).await {
+            Ok(_) => Ok(()),
+            // The store is missing, and no object that a request names.
+            Err(error @ object_store::Error::NotFound { .. }) => {
+                Err(object_store::Error::Generic {
+                    store: "LocalFileSystem",
+                    source: error.into(),
+                })
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// What the store begins to answer for the object at `path`, which a row
+    /// names. A directory that is no longer mounted lacks every object, and is
+    /// answered as a store that is lost.
+    async fn get(
+        &self,
+        path: &Path,
+        options: GetOptions,
+    ) -> Result<GetResult, object_store::Error> {
+        let answered = within(ANSWER_TIMEOUT, self.store.get_opts(path, options)).await;
+        if let Err(object_store::Error::NotFound { .. }) = answered {
+            self.check_mounted().await?;
+        }
+        answered
     }
 
     /// Stores the bytes of an asset of `tenant` as `object`.
@@ -228,6 +277,7 @@ impl Storage {
         object: &AssetObject,
         bytes: Bytes,
     ) -> Result<(), object_store::Error> {
+        self.check_mounted().await?;
         let path = object_path(tenant, object);
         let stored = self.store.put(&path, PutPayload::from(bytes));
         within(TRANSFER_TIMEOUT, stored).await.map(|_| ())
@@ -333,6 +383,7 @@ impl Storage {
         tenant: TenantId,
         attempt: AttemptId,
     ) -> Result<(), object_store::Error> {
+        self.check_mounted().await?;
         let path = files_path(tenant, attempt);
         let listed = self.store.list_with_delimiter(Some(&path));
         let listed = match within(ANSWER_TIMEOUT, listed).await {
@@ -361,11 +412,8 @@ impl Storage {
         attempt: AttemptId,
         file: FileId,
     ) -> Result<StoredAsset, object_store::Error> {
-        let object = within(
-            ANSWER_TIMEOUT,
-            self.store.get(&file_path(tenant, attempt, file)),
-        )
-        .await?;
+        let path = file_path(tenant, attempt, file);
+        let object = self.get(&path, GetOptions::new()).await?;
         Ok(StoredAsset {
             size: object.meta.size,
             body: Body::from_stream(object.into_stream()),
@@ -383,7 +431,7 @@ impl Storage {
         object: &AssetObject,
     ) -> Result<Bytes, object_store::Error> {
         let path = object_path(tenant, object);
-        let object = within(ANSWER_TIMEOUT, self.store.get(&path)).await?;
+        let object = self.get(&path, GetOptions::new()).await?;
         within(TRANSFER_TIMEOUT, object.bytes()).await
     }
 
@@ -400,7 +448,8 @@ impl Storage {
         tenant: TenantId,
         object: &AssetObject,
     ) -> Result<StoredAsset, object_store::Error> {
-        let object = within(ANSWER_TIMEOUT, self.store.get(&object_path(tenant, object))).await?;
+        let path = object_path(tenant, object);
+        let object = self.get(&path, GetOptions::new()).await?;
         Ok(StoredAsset {
             size: object.meta.size,
             body: Body::from_stream(object.into_stream()),
@@ -422,7 +471,7 @@ impl Storage {
     ) -> Result<StoredAsset, object_store::Error> {
         let options = GetOptions::new().with_range(Some(range));
         let path = object_path(tenant, object);
-        let object = within(ANSWER_TIMEOUT, self.store.get_opts(&path, options)).await?;
+        let object = self.get(&path, options).await?;
         Ok(StoredAsset {
             size: object.range.end - object.range.start,
             body: Body::from_stream(object.into_stream()),
@@ -514,7 +563,7 @@ impl Storage {
             }
         }
         if let Some(directory) = &self.directory {
-            let tenant = directory.join(prefix.as_ref());
+            let tenant = directory.path.join(prefix.as_ref());
             tokio::task::spawn_blocking(move || match fs::remove_dir_all(&tenant) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => {
                     Err(object_store::Error::Generic {
@@ -551,7 +600,7 @@ impl Storage {
         let Some(directory) = &self.directory else {
             return Ok(0);
         };
-        let tenant = directory.join(tenant_path(tenant).as_ref());
+        let tenant = directory.path.join(tenant_path(tenant).as_ref());
         tokio::task::spawn_blocking(move || remove_unfinished_under(&tenant, before))
             .await
             .map_err(io::Error::other)?
@@ -560,12 +609,24 @@ impl Storage {
     /// Begins a multipart upload of the object at `path`, each part of which
     /// is stored within `limit`.
     async fn begin(&self, path: &Path, limit: Duration) -> Result<Upload, object_store::Error> {
+        self.check_mounted().await?;
         let upload = within(ANSWER_TIMEOUT, self.store.put_multipart(path)).await?;
         Ok(Upload {
             path: path.clone(),
             writer: WriteMultipart::new_with_chunk_size(upload, UPLOAD_PART_BYTES),
             limit,
         })
+    }
+}
+
+#[cfg(test)]
+impl Storage {
+    /// An object store in the memory of the process.
+    pub(crate) fn in_memory() -> Self {
+        Self {
+            store: Arc::new(object_store::memory::InMemory::new()),
+            directory: None,
+        }
     }
 }
 
@@ -584,16 +645,16 @@ pub(crate) struct Upload {
 }
 
 impl Upload {
-    /// Adds `bytes` to the upload, waiting, once [`UPLOAD_PARTS_IN_FLIGHT`]
-    /// parts are being sent, until one is sent.
+    /// Adds a copy of `bytes` to the upload, waiting, once they fill a part,
+    /// until it is stored. They are copied since a slice of what a connection
+    /// read, however short, keeps all of the buffer that it was read into.
     ///
     /// # Errors
     ///
-    /// Returns the object store's error of a part sent.
-    pub(crate) async fn write(&mut self, bytes: Bytes) -> Result<(), object_store::Error> {
-        self.writer.put(bytes);
-        let sent = self.writer.wait_for_capacity(UPLOAD_PARTS_IN_FLIGHT);
-        within(self.limit, sent).await
+    /// Returns the object store's error of the part.
+    pub(crate) async fn write(&mut self, bytes: &[u8]) -> Result<(), object_store::Error> {
+        self.writer.write(bytes);
+        within(self.limit, self.writer.wait_for_capacity(0)).await
     }
 
     /// Completes the upload, whose object then holds every byte written.
@@ -651,9 +712,65 @@ impl From<Bytes> for StoredAsset {
 pub struct StorageOpenError {
     /// Where the object store is.
     pub location: String,
-    /// The object store's error.
+    /// What keeps it closed.
     #[source]
-    pub error: object_store::Error,
+    pub fault: StorageFault,
+}
+
+/// What keeps an object store closed.
+#[derive(Debug, Error)]
+pub enum StorageFault {
+    /// The object store's error.
+    #[error(transparent)]
+    Store(#[from] object_store::Error),
+    /// It lacks the object named after the installation, whose key this is.
+    #[error(
+        "it lacks {}, by which this installation knows its object store; \
+         mount that store there, or give its address in {}",
+        .0, OBJECT_STORE_URL
+    )]
+    Another(Path),
+    /// The database that records the installation's identifier failed.
+    #[error("the database failed")]
+    Database(#[from] sqlx::Error),
+}
+
+/// Reads the installation's identifier from the database `main`.
+const INSTALLATION: &str = "SELECT id FROM installation";
+
+/// The key of the object named after the installation, once `store` is found to
+/// hold it.
+async fn check_installation(store: &dyn Store, main: &PgPool) -> Result<Path, StorageFault> {
+    let recorded = sqlx::query_scalar(INSTALLATION).fetch_optional(main);
+    let id = match recorded.await? {
+        Some(id) => id,
+        None => name_installation(store, main).await?,
+    };
+    let path = installation_path(id);
+    match within(ANSWER_TIMEOUT, store.head(&path)).await {
+        Ok(_) => Ok(path),
+        Err(object_store::Error::NotFound { .. }) => Err(StorageFault::Another(path)),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// Gives a new installation its identifier: stores the object named after one,
+/// which is written before the row that names it, as every object is, and
+/// records it in the database `main`. Where another instance was first, its
+/// identifier is the installation's.
+async fn name_installation(store: &dyn Store, main: &PgPool) -> Result<Uuid, StorageFault> {
+    let own = Uuid::now_v7();
+    let path = installation_path(own);
+    within(ANSWER_TIMEOUT, store.put(&path, PutPayload::new())).await?;
+    sqlx::query("INSERT INTO installation (id) VALUES ($1) ON CONFLICT DO NOTHING")
+        .bind(own)
+        .execute(main)
+        .await?;
+    let first = sqlx::query_scalar(INSTALLATION).fetch_one(main).await?;
+    if first != own {
+        within(ANSWER_TIMEOUT, store.delete(&path)).await?;
+    }
+    Ok(first)
 }
 
 /// What `asked` of the object store comes to within `limit`, or the error
@@ -691,6 +808,14 @@ fn s3(bucket: &S3Bucket) -> Result<AmazonS3, object_store::Error> {
         None => builder,
     }
     .build()
+}
+
+/// The first part of the key of the object named after an installation.
+const INSTALLATIONS: &str = "installations";
+
+/// The path of the object named after the installation `id`.
+fn installation_path(id: Uuid) -> Path {
+    Path::from(INSTALLATIONS).join(id.to_string())
 }
 
 /// The first part of the key of every object of a tenant.
@@ -809,17 +934,15 @@ mod tests {
     /// answered.
     #[tokio::test(start_paused = true)]
     async fn a_transaction_that_has_not_committed_by_the_deadline_is_late() {
-        let naming = Naming::begin();
-        let in_time = naming.within(async { Ok::<_, NamingLate>(()) }).await;
-        assert!(in_time.is_ok());
-        let naming = Naming::begin();
-        let late = naming
-            .within(async {
-                tokio::time::sleep(NAMING_DEADLINE + Duration::from_secs(1)).await;
+        let writing = Duration::from_mins(10);
+        for (seconds, in_time) in [(15 * 60 - 1, true), (15 * 60 + 1, false)] {
+            let naming = Naming::begin(writing);
+            let named = naming.within(async {
+                tokio::time::sleep(Duration::from_secs(seconds)).await;
                 Ok::<_, NamingLate>(())
-            })
-            .await;
-        assert!(late.is_err());
+            });
+            assert_eq!(named.await.is_ok(), in_time, "{seconds} s");
+        }
     }
 
     /// The bucket `assets` of the service at `address`.
@@ -839,7 +962,9 @@ mod tests {
         let closed = TcpListener::bind("127.0.0.1:0").await.expect("a port");
         let address = closed.local_addr().expect("an address");
         drop(closed);
-        let refused = Storage::open(&ObjectStore::S3(bucket(address))).await;
+        // No database is asked before the store has answered.
+        let main = PgPool::connect_lazy("postgres://unasked").expect("a pool");
+        let refused = Storage::open(&ObjectStore::S3(bucket(address)), &main).await;
         assert_eq!(
             refused.expect_err("no store").to_string(),
             format!("cannot open the object store at http://{address}/assets")
@@ -905,11 +1030,11 @@ mod tests {
 
         let stored = storage.insert(tenant, &object, bytes.clone());
         assert_eq!(failed_after(stored).await, limit);
-        let parts = vec![0; UPLOAD_PARTS_IN_FLIGHT * UPLOAD_PART_BYTES];
+        let part = vec![0; UPLOAD_PART_BYTES];
         let mut upload = begin().await;
-        assert_eq!(failed_after(upload.write(parts.into())).await, limit);
+        assert_eq!(failed_after(upload.write(&part)).await, limit);
         let mut upload = begin().await;
-        upload.write(bytes).await.expect("less than a part waits");
+        upload.write(&bytes).await.expect("less than a part waits");
         assert_eq!(failed_after(upload.finish()).await, limit);
         let staged = Staged(object_path(tenant, &object));
         let kept = storage.keep(tenant, &staged, &object);

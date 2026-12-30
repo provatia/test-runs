@@ -1,5 +1,5 @@
 {
-  "title": "The outcomes a CAT engine reports for an item, with a stage or with the end of the section, join those of the item, but for one the item declares without external-scored, and hold through a later attempt, whose response processing reads them",
+  "title": "The outcomes a CAT engine reports for an item, with a stage or with the end of the section, join those of the item, but for one the item declares without external-scored, and hold through a later attempt, whose response processing reads them; outcome processing reads them at once, and does not run on a stage that brings none",
   "sources": [
     {
       "document": "CAT 1.0 implementation guide",
@@ -18,7 +18,10 @@
     }
   ],
   "interpretations": ["INT-043", "INT-059"],
-  "scenarios": ["qti/test-processing#Outcome of an item"],
+  "scenarios": [
+    "qti/test-processing#Outcome of an item",
+    "qti/test-processing#Stage without outcome variables"
+  ],
   "subject": {
     "test": "test.xml"
   },
@@ -33,6 +36,17 @@
         "type": "stage",
         "section": "A",
         "items": ["Q1"]
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "WEIGHT_OF_Q1": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
       }
     },
     {
@@ -61,6 +75,13 @@
       },
       "expect": {
         "test": {
+          "variables": {
+            "WEIGHT_OF_Q1": {
+              "base": {
+                "float": 0
+              }
+            }
+          },
           "items": {
             "Q1": {
               "variables": {
@@ -128,6 +149,13 @@
           "position": {
             "testPart": "P1",
             "item": "Q2"
+          },
+          "variables": {
+            "WEIGHT_OF_Q1": {
+              "base": {
+                "float": 2.5
+              }
+            }
           },
           "items": {
             "Q1": {

@@ -5,7 +5,7 @@
 //! changes or deletes a record.
 
 use provatia_platform::access::Role;
-use provatia_platform::id::{ExaminationId, StaffMemberId};
+use provatia_platform::id::ExaminationId;
 use provatia_service_testing::http_client;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -64,6 +64,29 @@ pub(crate) async fn records_of(instance: &Instance, action: &str) -> Vec<(String
         .filter(|(_, recorded, _)| recorded == action)
         .map(|(actor, _, resource)| (actor, resource))
         .collect()
+}
+
+/// Makes the records of `action` in the audit trail of `instance` `minutes`
+/// older.
+async fn make_older(instance: &Instance, action: &str, minutes: u32) {
+    let pool = &instance.database.pool;
+    let records: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT audit_record_id FROM audit_records WHERE action = $1 ORDER BY audit_record_id",
+    )
+    .bind(action)
+    .fetch_all(pool)
+    .await
+    .expect("the audit trail");
+    for record in records {
+        // A UUIDv7 begins with its time in milliseconds, of 48 bits.
+        let older = record.as_u128() - ((u128::from(minutes) * 60_000) << 80);
+        sqlx::query("UPDATE audit_records SET audit_record_id = $1 WHERE audit_record_id = $2")
+            .bind(Uuid::from_u128(older))
+            .bind(record)
+            .execute(pool)
+            .await
+            .expect("an older record");
+    }
 }
 
 /// platform/audit#Failure while recording
@@ -290,32 +313,47 @@ async fn sign_ins_during_a_refusal_leave_one_record_for_each_period() {
 
 /// platform/audit#Refused for a missing scope
 #[tokio::test]
-async fn a_request_refused_for_a_missing_scope_is_recorded_naming_the_scope() {
+async fn refusals_for_a_missing_scope_are_recorded_once_an_hour_for_each_actor_and_scope() {
     let instance = Instance::start(KERNEL).await;
     let organization = instance.database.store_organization("Northfield").await;
-    let session = instance
-        .staff_session(organization, "ani@example.org", &[Role::Marker])
-        .await;
-    let ani = staff_member_id(&instance, "ani@example.org").await;
-
-    let refused = instance
-        .get(
-            &format!("/v1/examinations/{}/results", ExaminationId::generate()),
-            &session,
-        )
-        .await;
-
-    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-    assert_eq!(
-        records_of(&instance, "access.refused").await,
-        [("staff_member".to_owned(), "results:read".to_owned())]
-    );
-    let actor: Uuid =
-        sqlx::query_scalar("SELECT actor_id FROM audit_records WHERE action = 'access.refused'")
-            .fetch_one(&instance.database.pool)
+    let session_of = async |email_address: &str, role: Role| {
+        instance
+            .staff_session(organization, email_address, &[role])
             .await
-            .expect("the record");
-    assert_eq!(StaffMemberId::from(actor).to_string(), ani);
+    };
+    let ani_session = session_of("ani@example.org", Role::Marker).await;
+    let budi_session = session_of("budi@example.org", Role::Marker).await;
+    let rina_session = session_of("rina@example.org", Role::Administrator).await;
+    let results = format!("/v1/examinations/{}/results", ExaminationId::generate());
+
+    for (session, path, minutes_until_the_next) in [
+        (&ani_session, results.as_str(), 20),
+        (&ani_session, &results, 0),
+        (&ani_session, "/v1/candidate-records", 0),
+        (&budi_session, &results, 100),
+        (&ani_session, &results, 0),
+    ] {
+        let refused = instance.get(path, session).await;
+        assert_eq!(refused.status(), StatusCode::FORBIDDEN, "{path}");
+        make_older(&instance, "access.refused", minutes_until_the_next).await;
+    }
+
+    let recorded: Vec<Value> = trail(&instance, &rina_session, "?action=access.refused")
+        .await
+        .iter()
+        .map(|record| json!([record["actor"], record["resource"]]))
+        .collect();
+    let ani = staff_member_id(&instance, "ani@example.org").await;
+    let budi = staff_member_id(&instance, "budi@example.org").await;
+    assert_eq!(
+        recorded,
+        [
+            json!([ani, "results:read"]),
+            json!([ani, "candidates:read"]),
+            json!([budi, "results:read"]),
+            json!([ani, "results:read"]),
+        ]
+    );
 }
 
 #[tokio::test]
@@ -366,24 +404,7 @@ impl Author {
     /// `minutes` older.
     async fn reads(&self, path: &str, minutes: u32) -> StatusCode {
         let answer = self.instance.get(path, &self.session).await;
-        let pool = &self.instance.database.pool;
-        let records: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT audit_record_id FROM audit_records WHERE action = 'content.read'
-             ORDER BY audit_record_id",
-        )
-        .fetch_all(pool)
-        .await
-        .expect("the audit trail");
-        for record in records {
-            // A UUIDv7 begins with its time in milliseconds, of 48 bits.
-            let older = record.as_u128() - ((u128::from(minutes) * 60_000) << 80);
-            sqlx::query("UPDATE audit_records SET audit_record_id = $1 WHERE audit_record_id = $2")
-                .bind(Uuid::from_u128(older))
-                .bind(record)
-                .execute(pool)
-                .await
-                .expect("an older record");
-        }
+        make_older(&self.instance, "content.read", minutes).await;
         answer.status()
     }
 }

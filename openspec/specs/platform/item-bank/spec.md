@@ -169,6 +169,10 @@ The assessment platform SHALL let a request with `content:read` take a test vers
 - **WHEN** an author previews a test whose item prints the context variable `COHORT`, stating `"B2"` for it
 - **THEN** the item the author sees shows `B2`
 
+#### Scenario: Preview of a test whose parts are chosen
+- **WHEN** a client previews a test whose parts `physics`, `chemistry`, and `biology` are each chosen by `SUBJECTS`, first without a value for it, and then with `chemistry`
+- **THEN** the platform refuses the first with 409 and `nothing_presented`, and the second begins at the item of `chemistry`
+
 ### Requirement: Preview of an unsaved question
 The assessment platform SHALL let a request with `content:write` preview a question it carries and has not saved, as "Preview" states for an item version, SHALL refuse one it would refuse to save, and SHALL list the item of the preview nowhere.
 
@@ -250,15 +254,23 @@ A preview SHALL keep nothing from being deleted. A deletion that only previews h
 - **THEN** the refusal names "Planets" alone, and the preview goes on
 
 ### Requirement: Structure of a test
-The assessment platform SHALL return with a test version the structure that `specs/qti/content-inspection` "Structure of a test" describes, and the staff interface SHALL show it with each time limit in minutes and seconds, so that a staff member compares an imported test with the format of a testing programme before an examination offers it.
+The assessment platform SHALL return with a test version the structure that `specs/qti/content-inspection` "Structure of a test" describes, with how many questions each test part and section holds in the place of its item references, an item counting as the questions it states. It SHALL say how many of them a candidate is given whom no rule leads past one, unless a CAT engine chooses the items or a selection draws among unequal ones, so that some may be given more than others.
 
 #### Scenario: Structure returned
 - **WHEN** an author reads an imported test version of one `nonlinear` test part of the sections `TWK` of 30 items, `TIU` of 35, and `TKP` of 45
-- **THEN** the test version is returned with that test part and its three sections in that order, with 30, 35, and 45 items
+- **THEN** the test version is returned with that test part, which holds and gives 110 questions, and its three sections in that order, with 30, 35, and 45
 
-#### Scenario: Test parts timed apart
-- **WHEN** an author reads in the staff interface an imported test whose second test part, "Penalaran Matematika", is `linear` with a time limit of 2,550 seconds
-- **THEN** the staff interface shows that test part second, as `linear`, with a time limit of 42 minutes 30 seconds
+#### Scenario: Text of ten gaps and a page of instructions
+- **WHEN** an author reads a test whose section holds a page of instructions, a question, and a text that states 10 questions
+- **THEN** the section holds 11 questions, and gives 11
+
+#### Scenario: One question of each pair
+- **WHEN** an author reads a test with a section that holds two sections, each of which presents one of its 2 items
+- **THEN** the section holds 4 questions and gives 2, and each of the two holds 2 and gives 1
+
+#### Scenario: Question or text of ten gaps
+- **WHEN** an author reads a test whose section presents one of two items, a question and a text that states 10
+- **THEN** the section holds 11 questions, and the description does not say how many it gives
 
 ### Requirement: Questions of a test
 A request with `content:read` SHALL read which questions of the latest version of a test can be exchanged: its test parts and sections in order, and of each place the identifier of its item reference, the question the version holds there with its title and its kinds, the points that it and one answer to it give, where its document shows them, and whether it can be exchanged. A question of a question set SHALL be one that cannot, since the set stands whole in its version.

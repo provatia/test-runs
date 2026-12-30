@@ -74,11 +74,11 @@ export class ResponseChangedEvent extends Event {
 
 /**
  * The candidate began to change a response whose component reports it once
- * the change pauses, as a field of text does: dispatched by the component
- * with the first change it has not reported, it bubbles out of the item
- * renderer to the host, and a {@link ResponseChangedEvent} for the
- * component's response follows it, or a {@link ResponseKeptEvent} where
- * the change does not come.
+ * the change pauses, as a field of text does, or ends, as a recording does:
+ * dispatched by the component with the first change it has not reported, it
+ * bubbles out of the item renderer to the host, and a
+ * {@link ResponseChangedEvent} for the component's response follows it, or a
+ * {@link ResponseKeptEvent} where the change does not come.
  */
 export class ResponseDelayedEvent extends Event {
   static readonly type = "provatia-response-delayed";

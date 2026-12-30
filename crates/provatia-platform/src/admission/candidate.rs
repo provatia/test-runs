@@ -27,7 +27,7 @@ use super::bearer::{
 };
 use super::endpoints::admission_closed;
 use super::entry_tokens::{self, EntryToken, Standing};
-use super::{Candidacy, EntryError, Followed, FollowedEntry, Taking, start_codes};
+use super::{Candidacy, EntryError, Followed, FollowedEntry, Offer, Taking, start_codes};
 use crate::api::change::{Access, Changed, change};
 use crate::api::kernel;
 use crate::api::problem::{ApiError, Code, KernelProblems};
@@ -36,7 +36,7 @@ use crate::examinations::entries::{self, EntryState, StartedAttempt};
 use crate::examinations::{self, ExaminationState};
 use crate::id::{self, EntryId, OrganizationId};
 use crate::invigilation::interventions::{self, Cause, Intervention};
-use crate::kernel::Tenant;
+use crate::kernel::{Tenant, unless_empty};
 use crate::notifications::Subject;
 use crate::records::event_type::EventType;
 use crate::records::{Actor, Event};
@@ -93,8 +93,8 @@ pub(crate) struct Entered {
     /// The entry token, which the candidate's browser sends as a bearer
     /// token; it expires 12 hours after it is issued.
     entry_token: String,
-    /// The entry: waiting in a published examination, and as it was in a
-    /// closed one or, with no open attempt, after its `closes_at`.
+    /// The entry as the access code leaves it: waiting or admitted, or as it
+    /// was.
     candidate_entry: Followed,
 }
 
@@ -115,15 +115,18 @@ impl fmt::Debug for Entered {
     description = "In a published examination, makes the entry of the access code wait for admission, when its \
                    attempt is open or, from `opens_at` to `closes_at`, it has attempts left; the entry token it \
                    waited with before ends. In an examination that admits automatically, the entry is admitted at \
-                   once instead, and the entry token it was admitted with before ends. In a closed examination, or \
-                   with no open attempt after its `closes_at`, leaves the entry as it is. Returns an entry token \
-                   with which the candidate's browser follows the entry, starts or takes its attempt once \
-                   admitted, and reads its results once they are released.",
+                   once instead, and the entry token it was admitted with before ends. In a closed examination, \
+                   leaves the entry as it is, and in a published one too where no attempt of it is open: after \
+                   its `closes_at`; while the result of its last attempt is its candidate's to keep or cancel; \
+                   and, where results are released at completion, once it has no attempt left, or staff \
+                   terminated the last, and its candidate has a result to read. Returns an entry token with \
+                   which the candidate's browser follows the entry, starts or takes its attempt once admitted, \
+                   and reads its results once they are released.",
     request_body(content = EnterWithCode, content_type = "application/json"),
     responses(
-        (status = 201, description = "The entry, waiting or as it was, and its entry token", body = Entered),
-        (status = 403, description = "the examination is taken in Safe Exam Browser, whose configuration is at the `configuration` of the problem, and the code was entered in another browser: `safe_exam_browser_required`"),
-        (status = 409, description = "The examination opens later, at the `opens_at` of the problem: `examination_not_open`; or the entry has made as many attempts as the examination allows: `attempt_limit_reached`; or staff terminated its last attempt: `attempt_terminated`; or the entry is withdrawn: `entry_withdrawn`; or it was moved to another examination, whose `examination_title` and `opens_at` the problem gives: `entry_moved`"),
+        (status = 201, description = "The entry as the access code leaves it, and its entry token", body = Entered),
+        (status = 403, description = "the examination is taken in Safe Exam Browser, whose configuration is at the `configuration` of the problem, and the code, which would admit the entry or make it wait, was entered in another browser, which suspends no attempt: `safe_exam_browser_required`"),
+        (status = 409, description = "The examination opens later, at the `opens_at` of the problem: `examination_not_open`; or the entry has made as many attempts as the examination allows, and has no result to read or to choose: `attempt_limit_reached`; or staff terminated its last attempt, and it has no such result: `attempt_terminated`; or the entry is withdrawn: `entry_withdrawn`; or it was moved to another examination, whose `examination_title` and `opens_at` the problem gives: `entry_moved`"),
         (status = 422, description = "The access code is missing or not a string: `invalid_request`; or no entry of a published or closed examination has it: `unknown_access_code`"),
     ),
 )]
@@ -276,7 +279,6 @@ impl FollowQuery {
     params(FollowQuery),
     responses(
         (status = 200, description = "The entry, or how the entry token ended", body = FollowedEntry),
-        (status = 422, description = "`seen` or `wait` is invalid: `invalid_request`"),
     ),
     security(("entry_token" = [])),
 )]
@@ -381,7 +383,7 @@ fn grants_breaks(document: &str) -> bool {
     request_body(content = Option<StartWithCode>, content_type = "application/json"),
     responses(
         (status = 200, description = "The kernel, the attempt, and a candidate session token", body = AttemptAccess),
-        (status = 409, description = "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the entry may start later, at the `opens_at` of the problem: `examination_not_open`; its `closes_at` has passed, or the examination is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; or the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`"),
+        (status = 409, description = "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the entry may start later, at the `opens_at` of the problem: `examination_not_open`; its `closes_at` has passed, or the examination is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`; or the test has no part for the entry, whose candidate has chosen none or whose chosen parts have closed, which leaves it admitted as well until staff give it one: `nothing_presented`"),
         (status = 422, description = "The body is invalid: `invalid_request`; or the start code is neither the current one nor the one before: `start_code_wrong`"),
         KernelProblems,
     ),
@@ -404,38 +406,12 @@ pub(crate) async fn start(
     let entry = token.entry;
     let code = request.start_code.as_deref();
     let (starting, tenant) = hold(&state, transaction, (organization, token), code).await?;
-    let Candidacy {
-        offer,
-        candidate,
-        pnp_document,
-        additional_seconds,
-        room,
-    } = match starting {
+    let (offer, asked) = match starting {
         Starting::Open(open) => return take(&state, &tenant, &secret, open).await,
-        Starting::Held(candidacy) => *candidacy,
-    };
-    let pnp_document = match &offer.offered_supports {
-        Some(offered) => Some(offered.added_to(pnp_document.as_deref())),
-        None => pnp_document,
+        Starting::Held(candidacy) => asked_of_kernel(*candidacy),
     };
     let client = tenant.client().await?;
-    let started = client
-        .start_attempt(
-            &offer.delivery,
-            &StartAttempt {
-                environment_identifier: room.as_deref(),
-                context_values: offer.context_values.by_variable(),
-                pnp_document: pnp_document.as_deref(),
-                // `specs/platform/entries` "Additional time of an entry".
-                additional_seconds: additional_seconds
-                    .iter()
-                    .map(|(unit, seconds)| (unit.as_str(), *seconds))
-                    .collect(),
-                ..StartAttempt::of(&candidate)
-            },
-        )
-        .await;
-    let started = match started {
+    let started = match client.start_attempt(&offer.delivery, &asked).await {
         Ok(started) => started,
         Err(error) => {
             let_go(&state, organization, entry, &error).await;
@@ -463,7 +439,7 @@ pub(crate) async fn start(
                 StartedAttempt {
                     id: &attempt,
                     started_at: started.attempt.created_at,
-                    grants_breaks: pnp_document.as_deref().is_some_and(grants_breaks),
+                    grants_breaks: asked.pnp_document.as_deref().is_some_and(grants_breaks),
                 },
             )
             .await?
@@ -494,8 +470,37 @@ pub(crate) async fn start(
     Ok(Json(AttemptAccess {
         kernel_url: state.kernel.url().as_url().to_string(),
         attempt,
-        candidate_session_token: started.candidate_session_token.token,
+        candidate_session_token: started.candidate_session_token.token.0,
     }))
+}
+
+/// What the attempt of `candidacy` is started with, beside what the
+/// examination offers it.
+fn asked_of_kernel(candidacy: Candidacy) -> (Offer, StartAttempt) {
+    let Candidacy {
+        offer,
+        candidate,
+        pnp_document,
+        additional_seconds,
+        room,
+    } = candidacy;
+    let context_values = offer.context_values.by_variable().into_iter();
+    let asked = StartAttempt {
+        environment_identifier: room,
+        context_values: unless_empty(
+            context_values.map(|(variable, value)| (variable.to_owned().into(), value.clone())),
+        ),
+        pnp_document: match &offer.offered_supports {
+            Some(offered) => Some(offered.added_to(pnp_document.as_deref())),
+            None => pnp_document,
+        },
+        // `specs/platform/entries` "Additional time of an entry".
+        additional_seconds: unless_empty(
+            (additional_seconds.into_iter()).map(|(unit, seconds)| (unit.into(), seconds)),
+        ),
+        ..StartAttempt::of(&candidate)
+    };
+    (offer, asked)
 }
 
 /// What a start goes on with.
@@ -641,6 +646,15 @@ fn start_refused(entry: EntryId, error: &KernelRequestError) -> ApiError {
             )
             .with_errors(kernel::invalid_fields(problem).into_iter().map(Into::into))
         }
+        KernelRequestError::Problem(problem) if problem.code == ProblemCode::NothingPresented => {
+            ApiError::new(
+                Code::NothingPresented,
+                format!(
+                    "the test has no part for the entry {entry}, whose candidate has chosen none, \
+                     or whose chosen parts have closed"
+                ),
+            )
+        }
         _ => kernel::refusal(error),
     }
 }
@@ -769,7 +783,7 @@ async fn issue_token(
         .issue_candidate_session_token(attempt, EarlierTokens::Revoked)
         .await?;
     if client.get_attempt(attempt).await?.state != AttemptState::Completed {
-        return Ok(Some(issued.token));
+        return Ok(Some(issued.token.0));
     }
     // An attempt completed before the token was issued has had its tokens
     // revoked already, by the follower of the kernel's events; this one is

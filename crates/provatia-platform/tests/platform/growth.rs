@@ -877,6 +877,56 @@ async fn an_addition_to_a_draft_reads_none_of_the_entries_it_holds() {
     assert_eq!(read_of_fewer, read_of_more);
 }
 
+/// The rows read to give `others` entries of an examination more time, and
+/// then a room, by each statement and by what it sets off, in a session that
+/// gave them to another entry first.
+async fn read_to_change(others: i64) -> [u64; 2] {
+    let instance = Instance::on(PlatformDatabase::create_logged().await, KERNEL).await;
+    let (instance, organization, examination, _) = published_on(instance, 1).await;
+    enter_others(&instance, organization, examination, others, None).await;
+    let database = &instance.database;
+    let mut transaction = organization_transaction(&database.pool, organization)
+        .await
+        .expect("a transaction of the organisation");
+    let mut read = [0; 2];
+    // The published entry alone has a number.
+    for (read, [of_one, of_others]) in read.iter_mut().zip([
+        [
+            r#"UPDATE entries SET additional_seconds = '{"P1": 600}' WHERE number IS NOT NULL"#,
+            r#"UPDATE entries SET additional_seconds = '{"P1": 600}' WHERE number IS NULL"#,
+        ],
+        [
+            "UPDATE entries SET room = 'Lab 2' WHERE number IS NOT NULL",
+            "UPDATE entries SET room = 'Lab 2' WHERE number IS NULL",
+        ],
+    ]) {
+        sqlx::raw_sql(of_one)
+            .execute(&mut *transaction)
+            .await
+            .expect("the change of one entry");
+        *read = database
+            .rows_read_with_triggers(&mut transaction, of_others)
+            .await;
+    }
+    read
+}
+
+/// A session keeps the plans of a trigger's statements as it made them for
+/// the first rows, those of one entry where a candidate arrived.
+#[tokio::test]
+async fn a_change_of_many_entries_reads_each_as_often_after_one_of_a_single_entry() {
+    let of_some = read_to_change(1_000).await;
+    let of_twice_as_many = read_to_change(2_000).await;
+
+    for (some, twice_as_many) in of_some.into_iter().zip(of_twice_as_many) {
+        assert!(some >= 1_000, "{some} rows read of 1,000 entries");
+        assert!(
+            twice_as_many <= 2 * some,
+            "{some} rows read of 1,000 entries, and {twice_as_many} of 2,000"
+        );
+    }
+}
+
 /// Whom the document of the score reports of the room "Lab 3", of 20 entries,
 /// lists, in an examination of `others` more in rooms of 40, and the rows of
 /// entries its statements read.

@@ -100,37 +100,58 @@ test("a draft says before its publication who has no score yet and how many part
     .toContain(`/v1/examinations/${DRAFT.id}/publication`);
 });
 
-/** platform/staff-interface/examinations#Practice test published while it is open */
-test("an open examination whose candidates enter alone leads to its codes until one of them has entered", async () => {
-  const open = {
+/** platform/staff-interface/examinations#Two candidates without a part */
+test("a draft says before its publication how many have no part of a test that has no other", async () => {
+  const { host } = pageOf({
     ...DRAFT,
-    state: "published",
-    opens_at: "2026-01-11T08:00:00Z",
-    closes_at: "2099-01-11T10:00:00Z",
-    entries: 30,
-  } as const;
-  const { host, filled } = pageOf(open);
-  await expect
-    .poll(filled)
-    .toEqual([
-      [
-        WORDS.shareCodes,
-        expect.stringContaining(`/examinations/${DRAFT.id}/access-codes`),
+    entries: 3,
+    candidate_needs: {
+      scores: [],
+      parts: [{ identifier: "PSI", title: "Psikotes", variable: "CHOSEN" }],
+      every_part_chosen: true,
+      parts_taken: [
+        { parts: 1, entries: 1 },
+        { parts: 0, entries: 2 },
       ],
-    ]);
-  expect(host.textContent).toContain(WORDS.codesUnused(30));
-
-  const entered = pageOf({ ...open, codes_used: true });
+    },
+  });
   await expect
-    .poll(entered.filled)
-    .toEqual([
-      [
-        WORDS.results,
-        expect.stringContaining(`/examinations/${DRAFT.id}/results`),
-      ],
-    ]);
-  expect(entered.host.textContent).toContain(WORDS.enterAlone);
+    .poll(() => host.querySelector("mark")?.textContent)
+    .toBe(WORDS.withoutPart(2));
+  expect(host.textContent).toContain(
+    `${WORDS.chosenParts}: ${WORDS.taking(1, 1)}.`,
+  );
 });
+
+/**
+ * platform/staff-interface/examinations#Practice test published while it is open
+ * platform/staff-interface/examinations#Examination published for now
+ */
+test.for([
+  ["automatic", "results", WORDS.results, WORDS.enterAlone],
+  ["invigilator", "invigilation", WORDS.openInvigilation, WORDS.nobodyWaits],
+] as const)(
+  "an open examination whose candidates are admitted by %s leads to its codes until one of them has entered, and then to its %s",
+  async ([admittedBy, path, button, said]) => {
+    const open = {
+      ...DRAFT,
+      state: "published",
+      opens_at: "2026-01-11T08:00:00Z",
+      closes_at: "2099-01-11T10:00:00Z",
+      admitted_by: admittedBy,
+      entries: 30,
+    } as const;
+    const of = (place: string) =>
+      expect.stringContaining(`/examinations/${DRAFT.id}/${place}`) as unknown;
+    const { host, filled } = pageOf(open);
+    await expect.poll(filled).toEqual([[WORDS.shareCodes, of("access-codes")]]);
+    expect(host.textContent).toContain(WORDS.codesUnused(30));
+
+    const entered = pageOf({ ...open, codes_used: true });
+    await expect.poll(entered.filled).toEqual([[button, of(path)]]);
+    expect(entered.host.textContent).toContain(said);
+  },
+);
 
 /** platform/staff-interface/examinations#Open examination without a candidate */
 test.for([
