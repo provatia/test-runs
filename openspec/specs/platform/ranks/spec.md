@@ -109,7 +109,7 @@ Each change of what the ranks of an examination depend on SHALL show in them wit
 - **THEN** the entry has no rank
 
 ### Requirement: Rank beside its result
-A rank, and its place as to the cut, SHALL be returned only beside the result it was computed from. Where the result returned with it holds another value of an outcome the rank compares, or of the cut's `eligible`, the entry SHALL be returned without a rank until its rank is computed again: to staff, to its candidate, and in an export.
+A rank, and its place as to the cut, SHALL be returned only beside the result it was computed from. Where the result returned with it is not `final`, or holds another value of an outcome the rank compares, or of the cut's `eligible`, the entry SHALL be returned without a rank until its rank is computed again: to staff, to its candidate, and in an export.
 
 #### Scenario: Corrected mark read before the next computation
 - **WHEN** an examination ranks by `SCORE` with a cut of 1 place, its ranks give the entry of 3 the first and that of 2 the second, and a second after the mark of 2 is corrected to 4 its candidate and staff read the results
@@ -124,7 +124,7 @@ A rank, and its place as to the cut, SHALL be returned only beside the result it
 - **THEN** the entry is returned without a rank, and not as outside the cut
 
 ### Requirement: No rank while a rescoring goes on
-While a rescoring of its examination goes on ("Progress of a rescoring" of `specs/platform/rescoring`), no entry SHALL be returned with a rank or its place as to the cut: to staff, to its candidate, who reads that it is still to come, and in an export. Until then some scores are those of the corrected version and others are not.
+While a rescoring of its examination goes on, in which no result counts (`specs/platform/rescoring` "Results while a rescoring goes on"), no entry SHALL be returned with a rank or its place as to the cut, to staff or to its candidate, who SHALL read that it is still to come.
 
 #### Scenario: Ranks read while a rescoring goes on
 - **WHEN** of two entries with every answer right, a rescoring that doubles their points has revised the first alone, and staff read the results, and again once it has ended

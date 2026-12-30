@@ -23,8 +23,10 @@ import { shownAt, shownDate } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
 import { type Closing, StillTaking, useClose } from "./closing.tsx";
 import { nameOf } from "./invigilation/observation.ts";
+import { OutagesNotice } from "./outages.tsx";
 import { Publication } from "./publication.tsx";
 import { changesWhole, isUnassigned, type Reach } from "./reach.ts";
+import { PrintedBefore } from "./rooms/printed-before.tsx";
 import { filled, hoursOf, isDivisible, reportOf } from "./rooms/rooms.ts";
 import { WithoutRoom } from "./rooms/without-room.tsx";
 import { SharedNotice } from "./shared-items.tsx";
@@ -33,6 +35,7 @@ import {
   needsNobody,
   shownOpening,
   shownOpenTimes,
+  shownResults,
   stageOf,
 } from "./stage.ts";
 import { UnequalPapersNotice } from "./unequal-papers.tsx";
@@ -63,7 +66,6 @@ function NextStep({
     entries,
     entries_waiting: waiting,
     responses_to_mark: toMark = 0,
-    entries_unreleased: unreleased = 0,
   } = examination;
   const path = `/examinations/${id}`;
   const { scopes } = me;
@@ -156,9 +158,13 @@ function NextStep({
     }
     case "releasing":
       return step(
-        words.toRelease(unreleased),
+        shownResults(examination, areaStrings),
         "/results",
         words.lookAndRelease,
+      );
+    case "awaiting":
+      return (
+        <p className="staff-said">{shownResults(examination, areaStrings)}</p>
       );
     case "done":
       return null;
@@ -419,6 +425,8 @@ export function ExaminationScreen({
     >
       <RefusalNotice refusal={refusal} />
       <RefusalNotice refusal={changing.refusal} />
+      <OutagesNotice examination={value} />
+      <PrintedBefore to={`${path}/access-codes`} count={entries} />
       {state === "draft" ? (
         <>
           <SharedNotice examination={value} />

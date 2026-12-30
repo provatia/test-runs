@@ -1,12 +1,6 @@
 //! Markup of other namespaces that the model keeps without interpreting it:
 //! elements that a QTI element or a PNP document admits without its schema
-//! declaring them, kept as written, and inclusions of XInclude 1.0, kept
-//! unresolved.
-
-mod include;
-
-pub(crate) use include::is_include;
-pub use include::{Fallback, FallbackNode, Include, IncludeNode, IncludeParse};
+//! declaring them, kept as written.
 
 use std::sync::Arc;
 
@@ -76,7 +70,8 @@ impl ExtensionElement {
     /// The attributes of `element`, kept as written, after reporting the
     /// element and each attribute that content kept as written excludes.
     fn checked_attributes(reporter: &mut Reporter, element: &Element) -> Vec<ExtensionAttribute> {
-        if let Some(diagnostic) = unsafe_markup::element_rejection(element) {
+        let rejection = element.inclusion_rejection();
+        if let Some(diagnostic) = rejection.or_else(|| unsafe_markup::element_rejection(element)) {
             reporter.add(diagnostic);
         }
         Attributes::new(element).finish_as_written(reporter)

@@ -240,10 +240,6 @@ test("photos are stored once however often the button is pressed, and no more of
   );
   const storeAll = async () => {
     giveFiles(page.host, ...photosFor(candidates));
-    // A loaded machine takes seconds to read them.
-    await expect
-      .poll(page.heading, { timeout: 10_000 })
-      .toBe(words.toStore(candidates.length));
     const button = await shownButton(page.host, words.store(candidates.length));
     press(button);
     await drawn();

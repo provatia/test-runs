@@ -15,9 +15,8 @@ use std::pin::pin;
 
 use futures_util::{StreamExt, stream};
 use provatia_kernel_client::{
-    Attempt, AttemptId, AttemptResult, Client, DeliveryId, ErasureId, Event, EventType,
-    ProblemCode, QtiIdentifier, RequestError, ResultStatus, ReviewPolicy, RevisionReason,
-    ScoredItem,
+    Attempt, AttemptId, AttemptResult, Client, DeliveryId, ErasureId, Event, EventActor, EventType,
+    ProblemCode, RequestError, ReviewPolicy, RevisionReason, ScoredItem,
 };
 use time::OffsetDateTime;
 
@@ -26,29 +25,35 @@ use crate::admission;
 use crate::cohort_scoring;
 use crate::examinations::entries::{self, AttemptEnd, Entry, ReadOutcomes, given_scores};
 use crate::examinations::{self, CandidatesRead, Delivered, ResultsReleased, SolutionsShown};
-use crate::id::{EntryId, ExaminationId};
+use crate::id::ExaminationId;
 use crate::invigilation::breaks::{self, Break};
 use crate::kernel::descriptions::Descriptions;
 use crate::kernel::numbering::Numberings;
 use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held};
 use crate::marking::{self, Rescorable};
+use crate::outages::KernelOutage;
 use crate::records::{self, Actor};
 use crate::results::rescorings::{self, Rescored};
-use crate::results::{ranks, releases, rescoring_changes};
+use crate::results::{releases, rescoring_changes};
 
 /// What an event of the kernel's does to an organisation.
 pub(super) enum Effect {
     /// The attempt of an entry is completed.
     Completion(Completion),
-    /// The result of the attempt of an entry is final.
-    Finalization(Revision),
-    /// The result of the attempt of an entry has a revision that leaves it
-    /// awaiting scores, or changes it once final.
+    /// The result of the attempt of an entry has another revision.
     Revision(Revision),
-    /// The kernel has closed the delivery, at its end or on request.
-    Close(DeliveryId),
+    /// The kernel has closed the delivery, at its end or on request, or
+    /// another client has deleted it there, with every result of it.
+    Close {
+        delivery: DeliveryId,
+        is_deleted: bool,
+    },
     /// The rescoring of an examination's delivery has ended.
     Rescoring(Rescoring),
+    /// The kernel has moved the end of the delivery of an examination.
+    MovedEnd(ExaminationId),
+    /// An outage of the kernel has ended.
+    Outage(KernelOutage),
     /// The data of an erased candidate is removed.
     Removal(ErasureId),
     /// Nothing: the attempt is no entry's, or the delivery no
@@ -57,13 +62,18 @@ pub(super) enum Effect {
 }
 
 impl Effect {
-    /// The entry whose result it changes, if any.
-    pub(super) fn entry(&self) -> Option<EntryId> {
+    /// The entry whose result it changes, with what is kept of that, unless
+    /// the kernel holds it no more.
+    pub(super) fn result(&self) -> Option<(&Entry, Option<&ReadOutcomes>)> {
         match self {
-            Self::Completion(Completion { entry, .. })
-            | Self::Finalization(Revision { entry, .. })
-            | Self::Revision(Revision { entry, .. }) => Some(entry.id),
-            Self::Close(_) | Self::Rescoring(_) | Self::Removal(_) | Self::None => None,
+            Self::Completion(Completion { entry, read, .. })
+            | Self::Revision(Revision { entry, read, .. }) => Some((entry, read.as_ref())),
+            Self::Close { .. }
+            | Self::Rescoring(_)
+            | Self::MovedEnd(_)
+            | Self::Outage(_)
+            | Self::Removal(_)
+            | Self::None => None,
         }
     }
 }
@@ -116,30 +126,6 @@ pub(super) struct Rescoring {
     pub(super) scores: Vec<String>,
     /// The attempts it skipped.
     pub(super) skipped: Vec<AttemptId>,
-}
-
-impl From<&AttemptResult<Vec<ScoredItem>>> for ReadOutcomes {
-    fn from(result: &AttemptResult<Vec<ScoredItem>>) -> Self {
-        Self {
-            revision: result.revision,
-            is_final: result.status == ResultStatus::Final,
-            numeric: ranks::numeric_outcomes(&result.test_outcomes),
-            awaiting: names(&result.awaiting_scores),
-            processing_stopped: result.outcome_processing_stopped
-                || (result.items.iter()).any(|item| item.stopped_processing.is_some()),
-            scores_left: !result.outdated_outcomes.is_empty()
-                || result.items.iter().any(|item| item.left_out.is_some()),
-            sections_cut_short: names(&result.sections_cut_short),
-        }
-    }
-}
-
-/// `identifiers`, as text.
-fn names(identifiers: &[QtiIdentifier]) -> Vec<String> {
-    identifiers
-        .iter()
-        .map(|identifier| identifier.as_str().to_owned())
-        .collect()
 }
 
 /// The effects of `events` on `tenant`, in order, up to the first that
@@ -282,6 +268,7 @@ async fn load_named(tenant: &Tenant, events: &[Event]) -> Result<Named, sqlx::Er
         .filter_map(|event| {
             rescored_delivery(event)
                 .or_else(|| closed_delivery(event))
+                .or_else(|| postponed_delivery(event))
                 .or_else(|| event.state.delivery.clone())
         })
         .collect();
@@ -332,6 +319,23 @@ fn rescored_delivery(event: &Event) -> Option<DeliveryId> {
     named_by(event, EventType::DeliveryRescored).map(DeliveryId::from)
 }
 
+/// The delivery whose end `event` says that the kernel moved, if it says so:
+/// the kernel changes nothing else of one by itself.
+fn postponed_delivery(event: &Event) -> Option<DeliveryId> {
+    matches!(event.actor, Some(EventActor::Kernel))
+        .then(|| named_by(event, EventType::DeliveryUpdated))?
+        .map(DeliveryId::from)
+}
+
+/// The outage of the kernel `event` tells of, if it tells of one.
+fn outage(event: &Event) -> Option<KernelOutage> {
+    if event.event_type != EventType::OutageEnded.as_str() {
+        return None;
+    }
+    let (began_at, ended_at) = event.state.began_at.zip(event.state.ended_at)?;
+    Some(KernelOutage { began_at, ended_at })
+}
+
 /// The identifier of the resource `event` concerns, when it is of the type
 /// `kind`.
 fn named_by(event: &Event, kind: EventType) -> Option<String> {
@@ -353,10 +357,24 @@ async fn effect(asking: &Asking<'_>, named: &Named, event: &Event) -> Result<Eff
         return Ok(Effect::Removal(erasure.clone()));
     }
     if let Some(delivery) = closed_delivery(event) {
-        return closing(asking, named, delivery).await;
+        show_solutions(asking, named, &delivery).await?;
+        let is_deleted = event.event_type == EventType::DeliveryDeleted.to_string();
+        return Ok(Effect::Close {
+            delivery,
+            is_deleted,
+        });
     }
     if let Some(delivery) = rescored_delivery(event) {
         return rescoring(asking, named, delivery, event.state.skipped.clone()).await;
+    }
+    if let Some(delivery) = postponed_delivery(event) {
+        let delivered = named.examinations.get(&delivery);
+        return Ok(delivered.map_or(Effect::None, |delivered| {
+            Effect::MovedEnd(delivered.examination)
+        }));
+    }
+    if let Some(outage) = outage(event) {
+        return Ok(Effect::Outage(outage));
     }
     if let Some(attempt) = completed_attempt(event) {
         return completion(asking, named, (event, attempt)).await;
@@ -373,27 +391,24 @@ async fn completion(
     let Some(entry) = named.entries.get(&attempt).cloned() else {
         return Ok(Effect::None);
     };
-    let releasing = event
+    let at_completion = event
         .state
         .delivery
         .as_ref()
         .and_then(|delivery| Some((delivery, named.examinations.get(delivery)?)))
-        .filter(|(_, delivered)| {
-            delivered.results_released == ResultsReleased::AtCompletion
-                && !delivered.candidates_may_cancel
-        });
+        .filter(|(_, delivered)| delivered.results_released == ResultsReleased::AtCompletion);
     let mut completion = Completion {
         entry,
         attempt,
         end: event.state.reason.and_then(AttemptEnd::of_kernel),
         completed_at: event.state.completed_at,
-        releases: releasing.is_some(),
+        releases: at_completion.is_some_and(|(_, delivered)| !delivered.candidates_may_cancel),
         opened: None,
         awaiting: Vec::new(),
         read: None,
         breaks: Vec::new(),
     };
-    match ask_of_completed(asking, named, releasing, &mut completion).await {
+    match ask_of_completed(asking, named, at_completion, &mut completion).await {
         // Erased in the kernel since, by another client: nothing of it is
         // left to mark, and its event must not hold up the later ones.
         Err(TenantError::Kernel(error)) if error.is_refused_with(&ProblemCode::NotFound) => {}
@@ -403,20 +418,23 @@ async fn completion(
 }
 
 /// Has the kernel revoke the candidate session tokens of the attempt of
-/// `completion`, show what its release, in the examination `releasing`, lets
-/// its candidate read, and take the scores from elsewhere that its entry
-/// holds, and then fills `completion` with what is kept of its result and with
-/// the breaks its candidate took.
+/// `completion`, show what its release, where it releases its entry, lets its
+/// candidate read, and take the scores from elsewhere that its entry holds and
+/// its abilities, where its examination releases results `at_completion`, and
+/// then fills `completion` with what is kept of its result and with the breaks
+/// its candidate took.
 async fn ask_of_completed(
     asking: &Asking<'_>,
     named: &Named,
-    releasing: Option<(&DeliveryId, &Delivered)>,
+    at_completion: Option<(&DeliveryId, &Delivered)>,
     completion: &mut Completion,
 ) -> Result<(), TenantError> {
     let client = asking.client;
     let (entry, attempt) = (&completion.entry, &completion.attempt);
     client.revoke_candidate_session_tokens(attempt).await?;
-    if let Some((delivery, delivered)) = releasing {
+    if completion.releases
+        && let Some((delivery, delivered)) = at_completion
+    {
         // The first release opens the reviews its candidates read
         // (`specs/platform/results-release` "Review policy at the release").
         if !delivered.released {
@@ -431,41 +449,45 @@ async fn ask_of_completed(
                 .await?;
         }
     }
-    given_scores::supply(client, attempt, &entry.outcomes).await?;
-    let (awaiting, read) = items_awaiting_scores(asking, named, attempt).await?;
-    // An ability before the release, where no response awaits a mark
-    // (`specs/platform/cohort-scoring` "Abilities at completion").
-    if let Some((delivery, delivered)) = releasing
-        && awaiting.is_empty()
+    let Some(mut result) = given_scores::supply(client, attempt, &entry.outcomes).await? else {
+        return Ok(());
+    };
+    completion.awaiting = items_awaiting_scores(asking, named, &result).await?;
+    // An ability before the release or the choice, where no response awaits a
+    // mark (`specs/platform/cohort-scoring` "Abilities at completion").
+    if let Some((delivery, delivered)) = at_completion
+        && completion.awaiting.is_empty()
+        && let Some(with_abilities) =
+            cohort_scoring::write_abilities(client, delivered, delivery, (attempt, entry.id))
+                .await?
     {
-        cohort_scoring::write_abilities(client, delivered, delivery, (attempt, entry.id)).await?;
+        result = with_abilities;
     }
     if named.granting_breaks.contains(attempt) {
         completion.breaks = breaks::read(asking.tenant, (entry.id, attempt)).await?;
     }
-    completion.awaiting = awaiting;
-    completion.read = Some(read);
+    completion.read = Some(ReadOutcomes::from(&result));
     Ok(())
 }
 
-/// The effect of the close of `delivery`, whose solutions are shown from it on
-/// where a release has opened its reviews: the kernel says whether one has,
-/// since the release may not be recorded yet.
-async fn closing(
+/// Shows the solutions of `delivery`, which is closed, where a release has
+/// opened its reviews: the kernel says whether one has, since the release may
+/// not be recorded yet.
+async fn show_solutions(
     asking: &Asking<'_>,
     named: &Named,
-    delivery: DeliveryId,
-) -> Result<Effect, TenantError> {
-    if let Some(delivered) = named.examinations.get(&delivery)
+    delivery: &DeliveryId,
+) -> Result<(), TenantError> {
+    if let Some(delivered) = named.examinations.get(delivery)
         && delivered.results_released == ResultsReleased::AtCompletion
         && delivered.candidates_read == CandidatesRead::ScoreResponsesAndSolutions
         // One deleted since has no attempt left to show.
-        && let Some(held) = if_held(asking.client.get_delivery(&delivery).await)?
+        && let Some(held) = if_held(asking.client.get_delivery(delivery).await)?
         && held.review_policy != ReviewPolicy::None
     {
-        releases::open_review_policy(asking.tenant, (delivered.examination, &delivery)).await?;
+        releases::open_review_policy(asking.tenant, (delivered.examination, delivery)).await?;
     }
-    Ok(Effect::Close(delivery))
+    Ok(())
 }
 
 /// The effect of the end of a rescoring of `delivery` that skipped `skipped`:
@@ -484,7 +506,8 @@ async fn rescoring(
     let (client, descriptions) = (asking.client, asking.descriptions);
     let organization = asking.tenant.organization;
     let rescored = rescorings::load_rescored(client, descriptions, organization, &delivery).await;
-    // One deleted since took its results with it.
+    // One deleted since took its results with it, and its own event ends the
+    // rescoring.
     let Some(rescored) = if_held(rescored)? else {
         return Ok(Effect::None);
     };
@@ -523,17 +546,16 @@ async fn revision(
     let result = if named.completed.contains(&attempt) {
         None
     } else {
-        match if_held(asking.client.get_result_scores(&attempt).await)? {
-            // What a rescoring changed is compared with its abilities.
-            Some(result)
-                if revised_abilities(asking, named, (&entry, &attempt), &result).await? =>
-            {
-                Some(asking.client.get_result_scores(&attempt).await?)
-            }
-            result => result,
-        }
+        if_held(asking.client.get_result_scores(&attempt).await)?
     };
-    let read = result.as_ref().map(ReadOutcomes::from);
+    let with_abilities = match &result {
+        Some(result) => revised_abilities(asking, named, &entry, result).await?,
+        None => None,
+    };
+    let read = with_abilities
+        .as_ref()
+        .or(result.as_ref())
+        .map(ReadOutcomes::from);
     // The kernel held what settled a response before it was asked.
     let responses = named.rescorable.get(&attempt);
     let is_rescoring =
@@ -545,19 +567,12 @@ async fn revision(
         })
         .map(|item| item.key)
         .collect();
-    let revision = Revision {
+    Ok(Effect::Revision(Revision {
         entry,
         attempt,
         read,
         rescored,
-    };
-    Ok(
-        if event.event_type == EventType::ResultFinalized.to_string() {
-            Effect::Finalization(revision)
-        } else {
-            Effect::Revision(revision)
-        },
-    )
+    }))
 }
 
 /// Writes the abilities of the attempt of `entry` whose result is `result`,
@@ -565,28 +580,28 @@ async fn revision(
 /// completed, once the last of its responses to mark is marked, and after
 /// each change of its scores since (`specs/platform/cohort-scoring`
 /// "Abilities at completion", "Abilities after a changed score"), and returns
-/// whether it wrote any. The revision that an ability itself makes finds the
-/// result holding it, and writes none.
+/// the result with them, where it wrote any. The revision that an ability
+/// itself makes finds the result holding it, and writes none.
 async fn revised_abilities(
     asking: &Asking<'_>,
     named: &Named,
-    (entry, attempt): (&Entry, &AttemptId),
+    entry: &Entry,
     result: &AttemptResult<Vec<ScoredItem>>,
-) -> Result<bool, RequestError> {
+) -> Result<Option<AttemptResult<Vec<ScoredItem>>>, RequestError> {
     let Some(delivered) = named.examinations.get(&result.delivery) else {
-        return Ok(false);
+        return Ok(None);
     };
     if delivered.results_released != ResultsReleased::AtCompletion
         || delivered.cohort_scores.is_empty()
         || (result.items.iter()).any(|item| !item.awaiting_scores.is_empty())
     {
-        return Ok(false);
+        return Ok(None);
     }
     cohort_scoring::write_abilities(
         asking.client,
         delivered,
         &result.delivery,
-        (attempt, entry.id),
+        (&result.attempt, entry.id),
     )
     .await
 }
@@ -603,16 +618,14 @@ pub(super) struct Awaiting {
     pub(super) outcomes: Vec<String>,
 }
 
-/// Each item of the result of `attempt` with outcomes that await their
-/// scores, each of which its version declares externally scored, and what
-/// is kept of the result.
+/// Each item of `result` with outcomes that await their scores, each of which
+/// its version declares externally scored.
 async fn items_awaiting_scores(
     asking: &Asking<'_>,
     named: &Named,
-    attempt: &AttemptId,
-) -> Result<(Vec<Awaiting>, ReadOutcomes), RequestError> {
+    result: &AttemptResult<Vec<ScoredItem>>,
+) -> Result<Vec<Awaiting>, RequestError> {
     let client = asking.client;
-    let result = client.get_result_scores(attempt).await?;
     let mut awaiting = Vec::new();
     for item in &result.items {
         if item.awaiting_scores.is_empty() {
@@ -627,7 +640,9 @@ async fn items_awaiting_scores(
             key: item.key.clone(),
             title: described.title.clone(),
             number: None,
-            outcomes: names(&item.awaiting_scores),
+            outcomes: (item.awaiting_scores.iter())
+                .map(|outcome| outcome.as_str().to_owned())
+                .collect(),
         });
     }
     if !awaiting.is_empty()
@@ -647,5 +662,5 @@ async fn items_awaiting_scores(
             item.number = numbering.get(&item.key);
         }
     }
-    Ok((awaiting, ReadOutcomes::from(&result)))
+    Ok(awaiting)
 }

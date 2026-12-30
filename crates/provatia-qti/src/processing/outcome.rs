@@ -8,7 +8,6 @@ use crate::element::read::{self, Attributes, Read, Reporter};
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::element::{Child, ElementType, element};
 use crate::expression::Expression;
-use crate::extension::{Include, is_include};
 use crate::xml::{Element, Name};
 
 /// `qti-outcome-processing`: the rules that compute a test's outcomes.

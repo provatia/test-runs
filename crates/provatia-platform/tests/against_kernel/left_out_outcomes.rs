@@ -384,6 +384,13 @@ async fn a_score_changed_after_the_release_is_a_revision_that_says_who_why_and_w
         ])
     );
     assert_eq!(finals, [None, Some(28.455), Some(28.455), Some(35.727)]);
+    assert_eq!(
+        published.told_of_results().await,
+        [
+            json!(["result.finalized", 1, 2]),
+            json!(["result.revised", 1, 3])
+        ]
+    );
 }
 
 /// An examination of the adaptive sample as an author copies it, whose engine

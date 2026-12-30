@@ -16,7 +16,8 @@
 
 use provatia_api::EntityTag;
 use provatia_kernel_client::{
-    Client, ContentDescription, ProblemCode, QtiValue, RequestError, SuppliedScore,
+    AttemptResult, Client, ContentDescription, ProblemCode, QtiValue, RequestError, ScoredItem,
+    SuppliedScore,
 };
 use provatia_qti::decimal;
 use provatia_service::log;
@@ -31,14 +32,14 @@ use super::settings::{MarkingSettings, Resolution};
 use super::{HeldResponse, ResponseState};
 use crate::cohort_scoring;
 use crate::decimals::settled;
-use crate::examinations;
+use crate::examinations::entries::{self, ReadOutcomes};
+use crate::examinations::{self, HeldBack};
 use crate::id::{CorrectionId, MarkId, OrganizationId, ResponseToMarkId};
 use crate::kernel::{Tenant, TenantError, if_held, supply_scores};
 use crate::queue::Kind;
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor};
-use crate::results::ranks;
-use crate::score_reports;
+use crate::results;
 use crate::state::ApiState;
 
 /// Where a response stands that `marks`, those that count, in the order they
@@ -234,7 +235,8 @@ pub(crate) async fn send_at_once(
 /// settling, and settles it, in the name of who gave the last mark or
 /// correction. Where the kernel refuses them, nothing that the response was
 /// given counts any more, and it awaits a first mark; but where it refuses a
-/// correction and holds the score before, the correction alone counts no more.
+/// correction and holds the score before, the correction alone counts no more,
+/// unless a rescoring goes on, which may yet widen the range: it is sent again.
 ///
 /// # Errors
 ///
@@ -256,32 +258,39 @@ pub async fn send(tenant: &Tenant, response: &ResponseToMarkId) -> Result<(), Te
     let given = Given::load(&mut transaction, held.id).await?;
     let client = tenant.client_in(&mut transaction).await?;
     transaction.commit().await?;
+    let was_held_back = examination.held_back;
     let scores = given.scores(examination.settings.marking);
     let mark = given.marks.last().expect("a settling response is marked");
     let why = given.corrections.last().map(|given| given.reason.as_str());
-    let refusal = supply(client, &held, &scores, why).await?;
-    // Read after the refusal: a rescoring may let go what was held before.
-    let awaits = match &refusal {
-        Some(_) => if_held(super::scored_item(client, &held).await)?
-            .is_some_and(|(_, item)| super::awaits(&item, &held.outcomes)),
-        None => false,
+    let (result, refusal) = supply(client, &held, &scores, why).await?;
+    let awaits = match (&refusal, &result) {
+        (Some(_), Some(result)) => {
+            super::awaits(super::item_of(result, &held.key)?, &held.outcomes)
+        }
+        _ => false,
     };
     let mut transaction = tenant.begin().await?;
-    cohort_scoring::lock_scored(&mut transaction, held.examination).await?;
+    let Some(examination) = examinations::lock_shared(&mut transaction, held.examination).await?
+    else {
+        return Ok(());
+    };
+    entries::lock_each(&mut transaction, &[held.entry]).await?;
     if super::lock(&mut transaction, held.id).await?.as_ref() != Some(&held) {
         return Ok(());
     }
+    let is_rescored = [was_held_back, examination.held_back].contains(&Some(HeldBack::Rescoring));
     let mut state = ResponseState::Settled;
     let mut event = None;
     match (given.corrections.last(), refusal) {
         (None, None) => {
             let settled = held.event(EventType::ResponseSettled, state);
-            event = Some((mark.marked_by, settled));
+            event = Some((Actor::from_staff(mark.marked_by), settled));
         }
         (Some(correction), None) => {
             let corrected = held.event(EventType::ScoreCorrected, state);
-            event = Some((correction.corrected_by, corrected));
+            event = Some((Actor::from_staff(correction.corrected_by), corrected));
         }
+        (Some(_), Some(_)) if !awaits && is_rescored => state = ResponseState::Settling,
         (Some(correction), Some(refusal)) if !awaits => {
             // It never gave the score, and no version has it do so.
             let refusal = Refusal {
@@ -296,20 +305,22 @@ pub async fn send(tenant: &Tenant, response: &ResponseToMarkId) -> Result<(), Te
                 super::update_let_go(&mut transaction, held.id).await?;
             }
             state = ResponseState::AwaitingFirst;
+            let reopened = held.event(EventType::ResponseReopened, state);
+            event = Some((Actor::AssessmentPlatform, reopened));
         }
     }
     super::update_state(&mut transaction, held.id, state).await?;
-    cohort_scoring::make_due_after_settlement(&mut transaction, held.examination).await?;
-    if held.scored {
-        // Of scores that it held already, the kernel makes no revision that
-        // the follower would hear of.
-        score_reports::queue(&mut transaction, &[held.entry]).await?;
-        ranks::make_due(&mut transaction, &[held.examination]).await?;
+    let read = result.as_ref().map(ReadOutcomes::from);
+    entries::update_outcomes(&mut transaction, read.as_ref().as_slice()).await?;
+    if !examination.settings.cohort_scores.is_empty() {
+        cohort_scoring::make_due(&mut transaction, &[held.examination]).await?;
     }
-    if let Some((by, event)) = event {
-        let actor = Actor::from_staff(by);
+    if let Some((actor, event)) = event {
         records::write(&mut transaction, tenant.organization, actor, &[], &[event]).await?;
     }
+    // Of scores that it held already, the kernel makes no revision that the
+    // follower would hear of.
+    results::propagate(&mut transaction, &[(held.examination, held.entry)]).await?;
     transaction.commit().await?;
     Ok(())
 }
@@ -317,8 +328,9 @@ pub async fn send(tenant: &Tenant, response: &ResponseToMarkId) -> Result<(), Te
 /// Has the kernel take each of `scores`, those of `response`, which is
 /// settling, that its result does not hold, with the response's identifier as
 /// their scorer identifier, and `why` they were corrected, where they were, by
-/// which its revisions tell a correction from a mark; and returns why it
-/// refuses them, if it does. An attempt erased in the kernel since has none.
+/// which its revisions tell a correction from a mark. Returns the result as the
+/// kernel then holds it, `None` of an attempt erased there since, and why it
+/// refuses the scores, if it does.
 ///
 /// # Errors
 ///
@@ -328,10 +340,11 @@ async fn supply(
     response: &HeldResponse,
     scores: &OutcomeValues,
     why: Option<&str>,
-) -> Result<Option<Refusal>, RequestError> {
-    let Some((_, item)) = if_held(super::scored_item(client, response).await)? else {
-        return Ok(None);
+) -> Result<(Option<AttemptResult<Vec<ScoredItem>>>, Option<Refusal>), RequestError> {
+    let Some(result) = if_held(client.get_result_scores(&response.attempt).await)? else {
+        return Ok((None, None));
     };
+    let item = super::item_of(&result, &response.key)?;
     let is_held = |outcome: &str, score: &QtiValue| {
         (item.outcomes.iter())
             .find(|(identifier, _)| identifier.as_str() == outcome)
@@ -358,12 +371,16 @@ async fn supply(
     match supply_scores(client, attempt, cause.as_bytes(), by, &missing).await {
         Err(RequestError::Problem(problem)) if problem.code == ProblemCode::InvalidRequest => {
             let faults: Vec<String> = problem.errors.into_iter().map(|one| one.detail).collect();
-            Ok(Some(Refusal {
+            let refusal = Refusal {
                 why: faults.join("; "),
                 version: Some(item.scored_version.into()),
-            }))
+            };
+            // A rescoring may have let go what was held before.
+            let result = if_held(client.get_result_scores(attempt).await)?;
+            Ok((result, Some(refusal)))
         }
-        supplied => supplied.map(|()| None),
+        // It takes none where it holds them all.
+        supplied => Ok((supplied?.or(Some(result)), None)),
     }
 }
 

@@ -39,6 +39,32 @@ test("a board asks for nothing while hidden and again once shown, and says when 
   await expect(page.getByRole("table")).toHaveCount(0);
 });
 
+test("a board that is not read says so beside what it showed, and is read again", async ({
+  page,
+}) => {
+  let readings = 0;
+  await answerWith(page, {
+    "GET /v1/score-boards/exm_1": () => {
+      readings += 1;
+      return readings === 2
+        ? refusal(503, "temporarily_unavailable")
+        : board(4);
+    },
+  });
+  await page.clock.install();
+  await page.goto(`${PAGES}board.html#exm_1`);
+  const unavailable = page.getByText(BOARD_STRINGS.en.unavailable);
+  await expect(page.getByRole("rowheader")).toHaveCount(4);
+  await page.clock.runFor(10_000);
+  await expect(unavailable).toBeVisible();
+  await expect(page.getByRole("rowheader")).toHaveCount(4);
+
+  await page.clock.runFor(10_000);
+
+  await expect(unavailable).toHaveCount(0);
+  expect(readings).toBe(3);
+});
+
 test("an address corrected in the tab of the board shows the board that it names now", async ({
   page,
 }) => {

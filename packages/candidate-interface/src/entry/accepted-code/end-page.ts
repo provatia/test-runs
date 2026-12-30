@@ -129,6 +129,8 @@ function endContent(
       : allSaved
         ? words.allSaved(words[end])
         : words[end];
+  const mayChoose =
+    choice !== undefined && choice.status !== "awaiting_rescoring";
   const isAwaited = view.result === "awaited";
   const released = view.result === "awaited" ? undefined : view.result;
   // The result of the attempt that ended, after those of earlier ones.
@@ -145,6 +147,11 @@ function endContent(
           : nothing
       }
       ${chosen && paragraph(strings.choice[chosen])}
+      ${
+        mayChoose && view.unsaved
+          ? html`<p class="provatia-notice">${strings.choice[view.unsaved]}</p>`
+          : nothing
+      }
       ${last && resultOf(last, language, strings.result)}
       ${released && rankOf(released.read, language, strings.result)}
       ${
@@ -155,7 +162,7 @@ function endContent(
             : nothing
       }
     </div>
-    ${choice && choiceOf(strings.choice, actions.onChoose)}
+    ${mayChoose ? choiceOf(strings.choice, actions.onChoose) : nothing}
     ${
       released && last
         ? reviewButton(

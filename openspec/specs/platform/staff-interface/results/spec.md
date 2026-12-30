@@ -123,6 +123,17 @@ The results of an examination SHALL say how many are to release, how many are no
 - **WHEN** an administrator opens the results of an open examination that releases each result as its candidate ends, 3 of which are released
 - **THEN** the screen says that 3 are released, and nothing of a release once the examination is closed
 
+### Requirement: Holding results back
+While results are to release, the staff interface SHALL say beside each whether an incident is recorded of its candidate, and SHALL say of how many before it releases them. It SHALL let a staff member release only some, SHALL begin that choice with every result to release, and SHALL let them take all out of it at once. Where a release of those chosen is cut off, the choice SHALL stay, so that the next press releases the rest of them and nobody else.
+
+#### Scenario: Candidate under investigation held back
+- **WHEN** an administrator releases the results of three candidates, of one of whom an invigilator recorded an incident
+- **THEN** the row of that candidate says that something was written down, and so does the question whether to release three; who then releases only some unticks that one, and the other two are released
+
+#### Scenario: Release cut off half-way
+- **WHEN** an administrator unticks one of 1,002 results, and the request that releases the last of the others is refused after 1,000 are released
+- **THEN** the button releases 1 result, that last one, and the result held back is still unticked
+
 ### Requirement: Keys are checked before a release
 While an examination has results to release, the staff interface SHALL show above its results the questions least often answered right (`specs/platform/results-release` "Questions least often answered right"), and say that their keys be checked before the release. Each SHALL hold its number and its title, its share right in whole per cent, and how many chose the right option and how many the wrong one chosen most, and SHALL lead to the question. While they are counted, it SHALL say so.
 
@@ -167,6 +178,10 @@ The result of an attempt SHALL list each question under the number the candidate
 #### Scenario: Points that add up
 - **WHEN** an administrator opens the result of a candidate who answered the first of three questions, worth 5 points each, right, chose B in the second, where C is right, and never opened the third
 - **THEN** "1 of 3 right. 1 was never opened, worth 5 points." stands above "5 of 5", "Answered B. C is right." with "0 of 5", and "Never opened." with "0 of 5"
+
+#### Scenario: Pairs that a candidate left out
+- **WHEN** an administrator opens the result of a candidate who opened a question of pairs worth 5 points, and answered nothing
+- **THEN** its row says "Not answered." with "0 of 5", and not that it is not right
 
 #### Scenario: Annulled question in a result
 - **WHEN** an administrator opens the result of a candidate who answered an annulled question worth 5 points wrong
@@ -282,22 +297,33 @@ As soon as a rescoring of an examination has ended, its results SHALL say how ma
 - **THEN** its results say that the cohort scores are being computed, and once they are, without being loaded again, how many scores and ranks changed
 
 ### Requirement: Rows of what a rescoring changed
-Each row of what a rescoring changed SHALL hold the candidate, the total before and after, or the one that stayed, both ranks, and each other score that changed, and SHALL lead to the result. The page SHALL offer the whole list as a workbook.
+Each row of what a rescoring changed SHALL hold the candidate, the total before and after, or the one that stayed, both ranks, and each other score that changed, SHALL say where the candidate cancelled the result, and SHALL lead to it. The page SHALL offer the whole list as a workbook.
 
 #### Scenario: Scores and ranks after a corrected key
 - **WHEN** an administrator opens what a rescoring changed that Citra Dewi asked for with version 3 of "Public policy cycle", and that moved one candidate from 3 to 4 points and from rank 2 to 1, and another, whose 3 points stayed, from rank 2 to 3
 - **THEN** the page is headed "1 score and 2 ranks changed", names the question, the version, and Citra Dewi with the time, and lists the first with "3 to 4" and "rank 2 to 1", and the second with "Still 3" and "rank 2 to 3"
 
+#### Scenario: Cancelled result among those that changed
+- **WHEN** a rescoring gives a point to a candidate who had read 3 points at the end of the attempt and cancelled the result
+- **THEN** the row of the candidate has "3 to 4" and "Cancelled by the candidate", and no rank
+
 #### Scenario: Changes as a workbook
 - **WHEN** an administrator saves the changes of 250 candidates
-- **THEN** the workbook has a row for each, with the number, the name, both scores, and both ranks as numbers
+- **THEN** the workbook has a row for each, with the number, the name, whether the result is cancelled, both scores, and both ranks as numbers
 
 ### Requirement: Rescoring that goes on is said
-While an examination is rescored, its results and the result of each attempt SHALL say how far that is, since what they show may change and no rank is computed meanwhile, and SHALL show what it changed once it has ended, without a reload.
+While an examination is rescored, its results and the result of each attempt SHALL say how far that is, and that until it has ended none has a score and none can be released (`specs/platform/rescoring` "Results while a rescoring goes on"), and SHALL show what it changed once it has ended, without a reload.
 
 #### Scenario: Result opened while its examination is rescored
 - **WHEN** an administrator opens the result of an attempt while a rescoring of its examination has done 1 of 2 attempts, and leaves it open
-- **THEN** the result says so above the scores, and once the rescoring has ended shows the new score and the rank, and says nothing of it any more
+- **THEN** the result says so in the place of the score, and once the rescoring has ended shows the new score and the rank, and says nothing of it any more
+
+### Requirement: Results that wait for cohort scores
+While every result of a closed examination awaits its cohort scores and none is being computed (`specs/platform/cohort-scoring` "Cohort scores that count no more"), its results and the result of each attempt SHALL say so and SHALL lead to its cohort scores, which SHALL say what they wait for, or why the last computation was refused and what mends it, with a link to the result of the attempt that the refusal names.
+
+#### Scenario: Computation refused
+- **WHEN** an administrator opens the results of a closed examination whose last cohort score computation was refused with `score_out_of_range`, and from there its cohort scores
+- **THEN** the results say that every one of them waits for the cohort scores, and these that one lies beyond the maximum its outcome declares, and that the test or its questions are to be corrected and the examination rescored, or other scores used until its first release
 
 ### Requirement: Scores a rescoring left are said
 Where a rescoring left the score of a question as it was (`specs/platform/rescoring` "Scores a rescoring left"), the result of the attempt SHALL say, with the question, which version it was not scored with and why, and what can be done, and SHALL lead a staff member with `results:write` to the question, to correct it once more.
@@ -381,7 +407,7 @@ The table that the results of an examination offer for download SHALL be an Exce
 
 #### Scenario: Results opened in a spreadsheet
 - **WHEN** an administrator downloads in Indonesian the results of an examination in which the candidate `0042`, in the room "Lab 1", has 32.0909 in the outcome labelled "Nilai akhir", on a computer in the time zone `Asia/Jayapura`
-- **THEN** the workbook has the columns "Nomor", "Ruang", "Mulai (Asia/Jayapura)", and "Nilai akhir" among others, and in the candidate's row the text 0042, "Lab 1", the state "Final", and the number 32.0909
+- **THEN** the workbook has the columns "Nomor", "Ruang", "Mulai (WIT)", and "Nilai akhir" among others, and in the candidate's row the text 0042, "Lab 1", the state "Final", and the number 32.0909
 
 ### Requirement: Standardised scores compare within one examination
 The page that sets the cohort scores of an examination, and, where one of them is `standardised`, its settings and the control that downloads its results, SHALL say that a standardised score compares the candidates of that examination alone, and that sessions to be compared belong in one examination, each in a room with hours of its own.

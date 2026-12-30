@@ -14,7 +14,7 @@ use provatia_api::{
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
     AttemptResult, BaseType, Cardinality, Client, ContentDescription, ExternalScored,
-    OutcomeDescription, ProblemCode, QtiValue, SuppliedScore, SupplyScores, Tagged,
+    OutcomeDescription, ProblemCode, QtiValue, ScoredItem, SuppliedScore, SupplyScores, Tagged,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -29,9 +29,8 @@ use crate::api::kernel;
 use crate::api::problem::{ApiError, KernelProblems};
 use crate::cohort_scoring;
 use crate::content::outcome_labels::label_of;
-use crate::examinations::entries;
-use crate::examinations::needs;
-use crate::examinations::{self, Examination};
+use crate::examinations::entries::{self, ReadOutcomes};
+use crate::examinations::{self, Examination, needs};
 use crate::id::{AttemptId, ExaminationId, OrganizationId};
 use crate::marking::corrections;
 use crate::records::{AuditRecord, unconfirmed};
@@ -243,8 +242,8 @@ struct GivenOutcome<'a> {
 
 /// Has the kernel take `given`, from `authenticated`, on the result as it was
 /// read, and returns the key under which it is on record as `resource` until
-/// the change is made, or `None`, with nothing taken, where the result has
-/// gained a revision since.
+/// the change is made, with the result that it leaves; or `None`, with nothing
+/// taken, where the result has gained a revision since.
 ///
 /// # Errors
 ///
@@ -255,7 +254,7 @@ async fn have_taken(
     authenticated: &Authenticated,
     resource: &str,
     given: &GivenOutcome<'_>,
-) -> Result<Option<String>, ApiError> {
+) -> Result<Option<(String, AttemptResult<Vec<ScoredItem>>)>, ApiError> {
     let supplied = SupplyScores {
         scorer: authenticated.staff_actor().to_string(),
         explanation: given.reason.map(str::to_owned),
@@ -284,7 +283,7 @@ async fn have_taken(
     )
     .await?;
     match taken {
-        Ok(_) => Ok(Some(key)),
+        Ok(result) => Ok(Some((key, result))),
         Err(error) if error.is_refused_with(&ProblemCode::PreconditionFailed) => Ok(None),
         Err(error) => Err(kernel::failure(&error)),
     }
@@ -404,10 +403,15 @@ pub(crate) async fn give(
             actor,
             Access::Scope(Scope::ResultsWrite),
             async |transaction| {
-                if let Some(asked) = &asked {
+                if let Some((asked, result)) = &asked {
+                    let (examination, entry) = (examination.id, entry.id);
+                    examinations::lock_shared(transaction, examination).await?;
+                    entries::lock_each(transaction, &[entry]).await?;
                     unconfirmed::delete(transaction, asked).await?;
-                    entries::remove_awaiting_outcome(transaction, &attempt, &identifier).await?;
-                    cohort_scoring::make_due(transaction, &[examination.id]).await?;
+                    let read = ReadOutcomes::from(result);
+                    entries::update_outcomes(transaction, &[&read]).await?;
+                    cohort_scoring::make_due(transaction, &[examination]).await?;
+                    super::propagate(transaction, &[(examination, entry)]).await?;
                 }
                 Ok(Changed::recorded_if(
                     changes,

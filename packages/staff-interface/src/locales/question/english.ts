@@ -481,7 +481,7 @@ export const ENGLISH = {
   preview: "Preview",
   previewPurpose: "This is what candidates will see.",
   back: "Back to the question",
-  notWhole: "The question is not whole yet. Go back to it, and finish it.",
+  notWhole: "There is no finished question here to preview. Go back to it.",
   paste: {
     title: "Paste questions",
     about: (passage: string) =>

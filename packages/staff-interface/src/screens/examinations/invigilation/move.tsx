@@ -20,6 +20,7 @@ import { errorAt, RefusalNotice } from "../../../api/refusal.tsx";
 import { Button, Select, TextField } from "../../../components/index.ts";
 import { Form } from "../../../forms/form.tsx";
 import { focusHeading } from "../../../heading.ts";
+import { sentenceCase } from "../../../language/sentence-case.ts";
 import { examinationChoice } from "../../../lists/examination-choice.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
@@ -182,9 +183,12 @@ export function Appointment({
   const language = useLanguage();
   return (
     <p>
-      {[shownMoment(hoursOf(examination, room).opens_at, language), room]
-        .filter((part) => part !== null)
-        .join(", ")}
+      {sentenceCase(
+        [shownMoment(hoursOf(examination, room).opens_at, language), room]
+          .filter((part) => part !== null)
+          .join(", "),
+        language,
+      )}
       {children}
     </p>
   );

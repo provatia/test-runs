@@ -144,6 +144,10 @@ export const INDONESIAN: Strings = {
     kept: "Anda mempertahankan hasil ini.",
     cancelled:
       "Anda membatalkan hasil ini. Hasil ini tidak akan pernah dirilis.",
+    changed:
+      "Hasil ini berubah setelah Anda membacanya, jadi pilihan Anda tidak disimpan. Silakan pilih lagi.",
+    scoredAgain:
+      "Skor ujian ini dihitung ulang, jadi pilihan Anda tidak disimpan. Baca lagi hasil Anda, lalu pilih.",
   },
   result: {
     ...SCORE_STRINGS.id,
@@ -153,6 +157,12 @@ export const INDONESIAN: Strings = {
     awaitsMark: "Menunggu penilaian",
     awaitingMarks:
       "Sebagian jawaban masih dinilai, jadi hasil ini bisa berubah. Kode yang sama menampilkannya nanti.",
+    stillToCome: "Menyusul",
+    awaitingScore:
+      "Salah satu skor Anda menyusul, jadi hasil ini bisa berubah. Kode yang sama menampilkannya nanti.",
+    beingComputed: "Sedang dihitung",
+    computedAgain:
+      "Skor ujian ini sedang dihitung ulang. Kode yang sama menampilkan skor Anda nanti.",
     cutShort:
       "Sebagian ujian ini berakhir lebih awal karena gangguan. Tanyakan pengaruhnya pada hasil ini kepada pemberi kode Anda.",
     rank: (rank, ranked) => `Peringkat ${rank} dari ${ranked}`,

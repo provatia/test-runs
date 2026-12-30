@@ -23,6 +23,7 @@ import {
 } from "../../components/index.ts";
 import { CommittedField } from "../../forms/committed-field.tsx";
 import { byName } from "../../language/by-name.ts";
+import { sentenceCase } from "../../language/sentence-case.ts";
 import { SearchField } from "../../lists/search-field.tsx";
 import { useSteady } from "../../lists/steady.tsx";
 import { useLanguage } from "../../locales/localization.tsx";
@@ -455,11 +456,11 @@ export function Sentence({
       </Popover>
     ),
     day: (
-      <Popover look="blank" label={shownDay(opensAt, language, false)}>
+      <Popover look="blank" label={shownDay(opensAt, language)}>
         <Options
           options={days.map((day) => ({
             value: day,
-            label: shownDay(at(dayOf(day)), language),
+            label: sentenceCase(shownDay(at(dayOf(day)), language), language),
           }))}
           isChosen={(day) => day === dateOf(clock)}
           onChoose={(day) => {

@@ -19,7 +19,8 @@ const TRANSCRIPT: &str = "transcript";
 const TESTS_LISTENING: &str = "ext:tests-listening";
 
 /// A sound of a text, and what stands for it: a transcript, or that the
-/// question tests listening.
+/// question tests listening. A request has to state one of them; only an
+/// imported document may lack both.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Sound {
     /// The `src` of its `audio` in the text.

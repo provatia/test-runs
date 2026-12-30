@@ -31,6 +31,7 @@ import { Form } from "../../../forms/form.tsx";
 import { onceSent } from "../../../forms/once-sent.ts";
 import { headingAfter } from "../../../heading.ts";
 import { byName } from "../../../language/by-name.ts";
+import { sentenceCase } from "../../../language/sentence-case.ts";
 import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
@@ -158,8 +159,11 @@ export function RoomsScreen({
       parent={parent}
       lead={
         <p>
-          {shownWindow(examination.opens_at, examination.closes_at, language)}.{" "}
-          {words.sameTest}
+          {sentenceCase(
+            shownWindow(examination.opens_at, examination.closes_at, language),
+            language,
+          )}
+          . {words.sameTest}
         </p>
       }
     >
@@ -208,7 +212,10 @@ export function RoomsScreen({
                     {room.name}
                   </Link>
                 }
-                value={shownHours(room, examination, language)}
+                value={sentenceCase(
+                  shownHours(room, examination, language),
+                  language,
+                )}
                 actions={
                   isOpen && room.candidates === 0 ? (
                     <Button

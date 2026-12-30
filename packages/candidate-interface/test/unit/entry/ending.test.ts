@@ -1,5 +1,9 @@
 /** How an attempt ends, and the result it may show at once. */
-import type { CandidateEntry } from "@provatia/platform-client";
+import type {
+  Answer,
+  CandidateEntry,
+  CandidateResult,
+} from "@provatia/platform-client";
 import { expect, test, vi } from "vitest";
 
 import {
@@ -220,6 +224,14 @@ test("an attempt whose result would be released as it ends, and that the close t
   expect(endOf(held)).toEqual(["over", true]);
 });
 
+/** The entity tag of the result that {@link offered} offers. */
+const READ = '"read"';
+
+/** The answer that reads `result` with the entity tag `tag`. */
+function tagged(result: CandidateResult, tag: string): Answer<CandidateResult> {
+  return { ok: true, value: result, tag };
+}
+
 /**
  * A tab whose candidate ended an attempt of an examination whose results
  * are released `released`, and is offered its result to keep or cancel.
@@ -235,7 +247,7 @@ async function offered(released: CandidateEntry["results_released"]) {
       result_choice: "open",
     }),
   );
-  held.endpoints.choice.mockResolvedValueOnce(ok(RESULT));
+  held.endpoints.choice.mockResolvedValueOnce(tagged(RESULT, READ));
   await held.flow.complete("ended", true);
   return held;
 }
@@ -283,7 +295,7 @@ test("a result cancelled at the end leaves the page with its outcomes, and the t
   const held = await offered("at_completion");
   expect(held.views.slice(-2)).toEqual([
     { ...ENDED, result: "awaited" },
-    OFFERED,
+    { ...OFFERED, tag: READ },
   ]);
   expect(held.token()).toBe("ent_secret");
 
@@ -294,7 +306,7 @@ test("a result cancelled at the end leaves the page with its outcomes, and the t
 
   expect(held.endpoints.choose).toHaveBeenCalledWith(
     "ent_secret",
-    ["att_1", "cancelled"],
+    ["att_1", "cancelled", READ],
     expect.anything(),
   );
   expect(held.views.at(-1)).toEqual({ ...ENDED, chosen: "cancelled" });
@@ -323,6 +335,62 @@ test("a result kept at the end is shown released where results are released at c
   await later.flow.choose("kept");
   expect(later.views.at(-1)).toEqual({ ...ENDED, chosen: "kept" });
   expect(later.endpoints.results).not.toHaveBeenCalled();
+});
+
+/** platform/candidate-interface#Rescoring that leaves a score alone */
+test("a choice refused while the scores are given again leads to the result as it awaits them, asked for until it holds them, and nobody says that it changed", async () => {
+  const held = await offered("by_staff");
+  held.endpoints.choose.mockResolvedValueOnce(
+    refused(409, "rescoring_in_progress"),
+  );
+  const awaiting = { ...RESULT, status: "awaiting_rescoring" } as const;
+  held.endpoints.choice
+    .mockResolvedValueOnce(ok(awaiting))
+    .mockResolvedValueOnce(ok(awaiting))
+    .mockResolvedValueOnce(ok(RESULT));
+
+  void held.flow.choose("cancelled");
+  await vi.advanceTimersByTimeAsync(60_000);
+
+  expect(
+    held.views.flatMap((view) => (view.page === "end" ? [view.choice] : [])),
+  ).toEqual([undefined, RESULT, undefined, awaiting, awaiting, RESULT]);
+  // The scores are there, so nothing is asked for any more.
+  expect(held.endpoints.choice).toHaveBeenCalledTimes(4);
+  expect(held.views.at(-1)).toMatchObject({ unsaved: "scoredAgain" });
+  expect(held.token()).toBe("ent_secret");
+});
+
+/** platform/candidate-interface#Score corrected while the page is open */
+test("a choice made on a score that has changed since leads to the new score, on which the next choice is made", async () => {
+  const held = await offered("by_staff");
+  held.endpoints.choose.mockResolvedValueOnce(
+    refused(412, "precondition_failed"),
+  );
+  const corrected = {
+    ...RESULT,
+    outcomes: [{ identifier: "SCORE", value: { base: { float: 33 } } }],
+  };
+  held.endpoints.choice.mockResolvedValueOnce(tagged(corrected, '"now"'));
+
+  await held.flow.choose("cancelled");
+
+  expect(held.views.at(-1)).toEqual({
+    ...OFFERED,
+    choice: corrected,
+    tag: '"now"',
+    unsaved: "changed",
+  });
+  held.endpoints.choose.mockResolvedValueOnce(
+    ok({ attempt: "att_1", choice: "kept" }),
+  );
+  await held.flow.choose("kept");
+  expect(held.endpoints.choose).toHaveBeenLastCalledWith(
+    "ent_secret",
+    ["att_1", "kept", '"now"'],
+    expect.anything(),
+  );
+  expect(held.views.at(-1)).toMatchObject({ chosen: "kept" });
 });
 
 test("a choice that is not answered says so and keeps the entry token, so that the page loaded again offers the result again", async () => {

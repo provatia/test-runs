@@ -31,7 +31,7 @@ export const INDONESIAN: Strings = {
     notFound: "Tidak ada halaman Anda di alamat ini.",
     notLoadedTitle: "Halaman ini tidak dapat dimuat",
     toStart: "Ke halaman awal",
-    timeZone: (zone) => `Waktu yang ditampilkan adalah waktu ${zone}.`,
+    timeZone: (zone) => `Semua waktu dalam ${zone}.`,
   },
   signIn: {
     title: "Masuk",
@@ -96,6 +96,7 @@ export const INDONESIAN: Strings = {
   tooManyRequests:
     "Terlalu banyak permintaan dari jaringan ini. Coba lagi setelah satu menit.",
   fileChanged: "Berkas ini berubah setelah dipilih. Pilih lagi.",
+  underWay: "Masih diproses.",
   changedMeanwhile: (now) =>
     `Ini ${now === undefined ? "diubah" : now === "" ? "dikosongkan" : `diubah menjadi “${now}”`} setelah Anda membukanya. Menyimpan akan menggantinya dengan isian Anda.`,
   problems: {
@@ -103,10 +104,11 @@ export const INDONESIAN: Strings = {
       "Hanya administrator yang boleh. Mungkin peran Anda berubah: muat ulang halaman ini.",
     admission_closed:
       "Waktunya sudah lewat, jadi tidak ada yang bisa mulai. Pilih waktu yang lebih akhir dulu.",
-    attempt_not_suspended: "Mereka tidak sedang dijeda.",
-    attempt_open: "Mereka sedang mengerjakan, atau pindah dari komputer lain.",
+    attempt_not_suspended: "Peserta ini tidak sedang dijeda.",
+    attempt_open:
+      "Peserta ini sedang mengerjakan, atau pindah dari komputer lain.",
     attempt_started: "Sudah ada yang mulai, jadi ini tetap seperti semula.",
-    attempt_suspended: "Mereka sudah dijeda.",
+    attempt_suspended: "Peserta ini sudah dijeda.",
     body_too_large: "Ini terlalu besar.",
     body_too_slow:
       "Pengiriman ini terlalu lama. Kirim berkas yang lebih kecil, atau pakai koneksi yang lebih cepat.",
@@ -114,8 +116,7 @@ export const INDONESIAN: Strings = {
       "Mesin CAT tidak menjawab atau menolak. Periksa alamat dan kredensialnya, lalu coba lagi.",
     cat_engine_refused:
       "Mesin CAT di alamat ini tidak boleh dihubungi. Tanyakan kepada pengelola instalasi ini.",
-    cohort_scoring_in_progress:
-      "Skor kohort sedang dihitung. Lihat lagi sebentar lagi.",
+    cohort_scoring_in_progress: "Skor kohort sedang dihitung. Coba lagi nanti.",
     content_in_use: "Ini sedang dipakai, jadi tidak dihapus.",
     content_not_deliverable: "Tes ini tidak bisa ditampilkan kepada peserta.",
     cross_origin_request:
@@ -123,15 +124,15 @@ export const INDONESIAN: Strings = {
     email_address_in_use: "Alamat email ini milik orang lain.",
     entry_exists: "Peserta ini sudah ada di ujian itu. Pilih ujian lain.",
     entry_moved: "Peserta ini sudah dipindahkan ke ujian lain.",
-    entry_not_waiting: "Mereka tidak menunggu lagi.",
-    entry_waiting: "Mereka sedang menunggu diterima.",
+    entry_not_waiting: "Peserta ini tidak menunggu lagi.",
+    entry_waiting: "Peserta ini sedang menunggu diterima.",
     examination_changed:
       "Ujian ini berubah pada saat yang sama. Lihat lagi, lalu ulangi.",
     examination_closed: "Ujian sudah ditutup, jadi ini tidak bisa dilakukan.",
     examination_not_closed: "Ujian masih dibuka. Tutup dulu.",
+    rescoring_in_progress: "Ujian ini sedang dihitung ulang. Coba lagi nanti.",
     report_not_printable:
       "Ada huruf di laporan ini yang tidak bisa dicetak. Tulis nama atau judulnya dengan huruf Latin, lalu laporan baru terbit.",
-    reports_off: "Ujian ini tidak menerbitkan laporan skor.",
     request_timeout: "Koneksi terputus. Coba lagi.",
     examination_not_published:
       "Ujian belum diterbitkan, jadi ini tidak bisa dilakukan.",
@@ -153,7 +154,7 @@ export const INDONESIAN: Strings = {
       "Belum ada administrator lain yang bisa masuk. Jadikan orang lain administrator, lalu tunggu sampai orang itu menyiapkan akunnya.",
     missing_scope:
       "Peran Anda tidak mengizinkan ini. Mungkin peran Anda berubah: muat ulang halaman ini.",
-    no_open_attempt: "Mereka tidak mengerjakan lagi.",
+    no_open_attempt: "Peserta ini tidak mengerjakan lagi.",
     no_response_to_mark:
       "Tidak ada lagi bagian Anda di sini: sisanya ada pada penilai lain, atau sudah Anda nilai.",
     no_time_limit: "Bagian ini tanpa batas waktu, jadi tidak perlu tambahan.",
@@ -189,11 +190,9 @@ export const INDONESIAN: Strings = {
     test_not_assembled:
       "Tes ini tidak disusun di sini. Hanya soalnya yang bisa ditukar.",
     timed_unit_ended:
-      "Waktu mereka di bagian ini sudah habis, jadi tidak bisa ditambah.",
+      "Waktu peserta ini di bagian ini sudah habis, jadi tidak bisa ditambah.",
     too_many_entries:
       "Satu ujian menampung paling banyak 999.999 peserta. Buat ujian lain untuk sisanya.",
-    too_many_reports:
-      "Satu berkas memuat paling banyak 10.000 laporan skor. Jika ujiannya memakai ruang, unduh per ruang, satu demi satu.",
     too_many_rows:
       "Daftar ini lebih dari 10.000 baris. Bagi dulu, lalu masukkan tiap bagiannya.",
     unauthenticated: "Anda sudah keluar, jadi ini belum dilakukan. Ulangi.",

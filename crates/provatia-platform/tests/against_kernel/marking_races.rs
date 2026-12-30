@@ -9,15 +9,18 @@ use std::time::Duration;
 use provatia_kernel_client::{ItemResult, ResultStatus};
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
+use provatia_platform::database::organization_transaction;
+use provatia_platform::results;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::instance::Answer;
+use crate::following::attempt_of_no_entry;
+use crate::instance::{Answer, wait_for_locks};
 use crate::marking::essay_scored_for;
 use crate::rescoring::{rescore, rescore_essay, rescore_with};
 use crate::support::{
-    Published, essay_package, essay_worth, essays_written, essays_written_through, marked_by_one,
-    the_attempt, with_test, within,
+    Published, essay_package, essay_worth, essays_written, essays_written_through, hold_next_page,
+    marked_by_one, the_attempt, with_test, within,
 };
 use crate::two_markers::{
     marks_held, recorded, result, send_due, state, take_adjudication, take_and_mark,
@@ -130,6 +133,64 @@ async fn scores_that_a_request_and_the_queue_send_at_once_are_taken_once() {
     assert_eq!(
         recorded(&published).await,
         (vec!["ani@example.org".to_owned()], 1, 0)
+    );
+}
+
+/// The later of the two finds what the earlier did, and the log says that the
+/// result is final. The follower, which would wait for the same lock, reads no
+/// event meanwhile.
+#[tokio::test]
+async fn the_log_tells_of_a_result_that_is_marked_as_a_rescoring_ends() {
+    let proxy = RecordingProxy::start().await;
+    let published = essay_through(&proxy, &json!({ "markers": 1 })).await;
+    let pool = &published.instance.database.pool;
+    let ani = marker(&published, "ani@example.org").await;
+    let response = taken(&published, &ani).await;
+    sqlx::query(
+        "INSERT INTO rescorings (organization_id, rescoring_id, examination_id, content_id, version,
+                                 actor, actor_id, kernel_key, asked_at)
+         SELECT organization_id, gen_random_uuid(), examination_id, 'itm_1', 2, 'staff_member',
+                gen_random_uuid(), 'rescoring', now()
+         FROM examinations",
+    )
+    .execute(pool)
+    .await
+    .expect("a rescoring");
+    let page = hold_next_page(&proxy).await;
+    // Ends the read that waits, so that the next is held back.
+    attempt_of_no_entry(&published).await;
+    page.arrived().await;
+    let answer = proxy.hold_answer(SCORES);
+
+    let values = json!({ "SCORE": 4 });
+    let (marked, ()) = tokio::join!(published.mark(&ani, &response, &values), async {
+        answer.arrived().await;
+        let organization = published.organization().await;
+        let mut ending = organization_transaction(pool, organization)
+            .await
+            .expect("a transaction");
+        for statement in [
+            "SELECT FROM examinations FOR NO KEY UPDATE",
+            "DELETE FROM rescorings",
+        ] {
+            sqlx::query(statement)
+                .execute(&mut *ending)
+                .await
+                .expect(statement);
+        }
+        answer.release();
+        wait_for_locks(pool, 1).await;
+        let examination = published.examination.parse().expect("an identifier");
+        results::resume(&mut ending, examination)
+            .await
+            .expect("what waited goes on");
+        ending.commit().await.expect("the rescoring ends");
+    });
+
+    assert_eq!(marked.status(), StatusCode::CREATED, "{}", marked.text());
+    assert_eq!(
+        published.told_of_results().await,
+        [json!(["result.finalized", 1, 2])]
     );
 }
 
@@ -431,7 +492,7 @@ async fn a_mark_counts_again_though_its_refusal_is_stored_as_a_version_that_allo
     rescore_with(&published, &dewi, &essay_alone(4), "examination-essay").await;
     waits_in("UPDATE marks SET refusal").await;
     tokio::join!(put_back(&published, &dewi), async {
-        waits_in("AS item (attempt_id, item_key)").await;
+        waits_in("WHERE examination_id = ANY($1) OR delivery_id = ANY($2)").await;
         held.commit().await.expect("the mark is free");
     });
 

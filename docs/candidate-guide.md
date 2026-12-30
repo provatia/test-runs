@@ -87,8 +87,6 @@ flowchart TB
 
 In some examinations you cannot go back. The first question says so: "Once you go on from a question, you cannot come back to it." **Next** on a question you have not answered asks once more, with **Go on without an answer**.
 
-Where the first answer you confirm is final, choose an option, then press **Confirm “…” as your final answer**.
-
 When the network fails, keep answering. Your answers are kept on this device and sent when the network is back. Leave the page open.
 
 When your invigilator pauses the examination, your time stands still: "Paused. Your answers are kept, and you can go on here as soon as the pause is over."
@@ -116,13 +114,13 @@ Some examinations show your result as you end, and let you choose.
 | **Keep the result** | It stands, and is released to you |
 | **Cancel the result**, then **Cancel the result for good** | It is never released, nor ranked. This cannot be undone. **Go back** leaves it open |
 
-You can choose until the examination closes. If you closed the page first, enter the same code again.
+You can choose until the examination closes. If you closed the page first, enter the same code again. While the scores of the examination are computed again, the page says so, and offers the choice once yours is there. If your score changed after you read it, or was computed again as you chose, the page says that your choice was not saved, and shows the score to choose on.
 
 ## Your result
 
 Enter the same code again once your result is released. Until then: "The results are not released yet. Enter the same code again later." Where results are not shown here, whoever gave you the code tells you yours.
 
-**Your result** shows your score as "… of …", and, where the examination shows it, "Rank … of …": before its close the rank so far, which may take half a minute to appear and may change until the close. Where you may take it several times, the page says whether everyone's first or last attempt ranks them, and how many you have left. Where some answers wait for a marker, it says that this result may change. Where the examination shows it, **The marker's comment** says why a marker gave the score. With attempts left, the page with **Start** shows the results before it, with your answers and reports.
+**Your result** shows your score as "… of …", and, where the examination shows it, "Rank … of …": before its close the rank so far, which may take half a minute to appear and may change until the close. Where you may take it several times, the page says whether everyone's first or last attempt ranks them, and how many you have left. Where some answers wait for a marker, or a score is still to come, it says that this result may change. While the scores of the examination are computed again, it says so, and the same code shows yours later. Where the examination shows it, **The marker's comment** says why a marker gave the score. With attempts left, the page with **Start** shows the results before it, with your answers and reports.
 
 | To | Press |
 |---|---|

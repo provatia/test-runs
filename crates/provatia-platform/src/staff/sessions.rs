@@ -102,10 +102,9 @@ pub struct SignedIn {
 
 /// A staff member who gave their password and a one-time password, as
 /// [`reauthenticate`] found: the time step of the code, which a change
-/// records as used, the password hash and the sealed secret they were
-/// checked against, which a change requires to be the stored ones still, and
-/// the count that the failures before added to. Its `Debug` form names the
-/// staff member alone.
+/// records as used, the password hash that the password was checked against,
+/// which a change requires to be the stored one still, and the count that the
+/// failures before added to. Its `Debug` form names the staff member alone.
 pub struct Reauthenticated {
     staff_member: StaffMemberId,
     count: device_cookies::Count,

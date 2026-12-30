@@ -16,6 +16,7 @@ use tokio::sync::Semaphore;
 
 use crate::configuration::Configuration;
 use crate::database::Database;
+use crate::examinations::offered_test::MAX_READS_GOING_ON;
 use crate::following::{Following, follow_every_organization};
 use crate::id::OrganizationId;
 use crate::kernel::descriptions::Descriptions;
@@ -28,7 +29,7 @@ use crate::score_reports::document::ReportFonts;
 use crate::staff::passwords::Hashing;
 use crate::turns::SharedTurns;
 use crate::worker::process_due;
-use crate::{pictures, results};
+use crate::{outages, pictures, results};
 
 /// What the endpoints share: the database and its outbox; the requests
 /// waiting for its changes; what goes on beside the requests until the last
@@ -55,6 +56,8 @@ pub struct Shared {
     pub(crate) kernel: Kernel,
     pub(crate) descriptions: Arc<Descriptions>,
     pub(crate) numberings: Arc<Numberings>,
+    /// The reads of tests that go on without the requests that began them.
+    pub(crate) reads_going_on: Arc<Semaphore>,
     pub(crate) readings: Readings,
     /// The pages of score boards the instance keeps.
     pub(crate) boards: crate::score_board::Boards,
@@ -119,8 +122,11 @@ impl ApiState {
             numberings: Arc::clone(&numberings),
             lags: lags.clone(),
         };
+        // Before whatever judges by an hour.
+        let noting = outages::keep_noting(database.pool().clone()).await?;
         let background = vec![
             listening,
+            noting,
             Background::start(follow_every_organization(following)),
             Background::start(process_due(database.clone(), kernel.clone())),
         ];
@@ -136,6 +142,7 @@ impl ApiState {
             kernel,
             descriptions,
             numberings,
+            reads_going_on: Arc::new(Semaphore::new(MAX_READS_GOING_ON)),
             readings: Readings::default(),
             boards: crate::score_board::Boards::default(),
             held_package_bytes: Semaphore::new(MAX_PACKAGE_BYTES),

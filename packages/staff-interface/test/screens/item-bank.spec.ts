@@ -29,8 +29,12 @@ async function importFile(
   await page
     .getByRole("button", { name: "Import", exact: true })
     .press("Enter");
+  // The organisation may hold the package from an earlier run.
+  const { storedHeading, unchanged } = ITEM_BANK.itemBank;
   await expect(
-    page.getByRole("heading", { name: ITEM_BANK.itemBank.storedHeading }),
+    page
+      .getByRole("heading", { name: storedHeading })
+      .or(page.getByRole("heading", { name: unchanged })),
   ).toBeVisible();
 }
 

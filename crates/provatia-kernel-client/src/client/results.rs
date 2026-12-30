@@ -228,16 +228,16 @@ impl Client {
     }
 
     /// Supplies `scores` to the result of `attempt`, all or none, and
-    /// returns the result they revise, once for all of them, without its
-    /// items. A request repeated with the same `idempotency_key` within 24
-    /// hours supplies nothing and returns the result as it is. Needs the
-    /// scope `results:score`.
+    /// returns the result they revise, once for all of them, with the scores
+    /// of its items and without their responses. A request repeated with the
+    /// same `idempotency_key` within 24 hours supplies nothing and returns the
+    /// result as it is. Needs the scope `results:score`.
     pub async fn supply_external_scores(
         &self,
         attempt: &AttemptId,
         scores: &SupplyScores,
         idempotency_key: &str,
-    ) -> Result<AttemptResult<IgnoredAny>, RequestError> {
+    ) -> Result<AttemptResult<Vec<ScoredItem>>, RequestError> {
         self.send_passing_over(self.scores(attempt, scores, idempotency_key))
             .await
     }
@@ -256,7 +256,7 @@ impl Client {
         scores: &SupplyScores,
         idempotency_key: &str,
         if_match: &str,
-    ) -> Result<AttemptResult<IgnoredAny>, RequestError> {
+    ) -> Result<AttemptResult<Vec<ScoredItem>>, RequestError> {
         let request = self.scores(attempt, scores, idempotency_key);
         self.send_passing_over(request.header(IF_MATCH, if_match))
             .await

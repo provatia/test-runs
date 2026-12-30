@@ -13,6 +13,7 @@ import {
   ADMITTED,
   admitted,
   answerWith,
+  CHOICE,
   COMMENTED,
   COMPLETED,
   endedBy,
@@ -196,6 +197,40 @@ test("a candidate whose attempt ends reads the result, goes back from the confir
   await expect(heading).toBeFocused();
   await expect(page.locator(".score")).toHaveCount(0);
   await expect(buttonOf(page, words.keep)).toHaveCount(0);
+});
+
+/** platform/candidate-interface#Cancel confirmed as a rescoring begins */
+test("a candidate who cancels a result as its examination is rescored reads that the scores are computed again, and then the new score with both controls, without a press", async ({
+  page,
+}) => {
+  const words = ENGLISH.choice;
+  const total = { identifier: "SCORE", maximum: 550 };
+  const offer = (result: Partial<typeof RESULT>) =>
+    answerWith(page, {
+      ...OFFERED,
+      "GET /v1/entry": COMPLETED,
+      "GET /v1/entry/choice": { ...RESULT, ...result },
+      [CHOICE]: refusal(409, "rescoring_in_progress"),
+    });
+  await page.clock.install();
+  await offer({});
+  await page.goto(WITH_CODE);
+  await buttonOf(page, words.cancel).click();
+  await offer({ status: "awaiting_rescoring", outcomes: [total] });
+  await buttonOf(page, words.confirm).click();
+  await expect(page.locator(".provatia-notice")).toHaveText(
+    ENGLISH.result.computedAgain,
+  );
+  await expect(page.locator(".score")).toHaveCount(0);
+  await expect(buttonOf(page, words.keep)).toHaveCount(0);
+  await expect(buttonOf(page, words.cancel)).toHaveCount(0);
+
+  await offer({ outcomes: [{ ...total, value: { base: { float: 417 } } }] });
+  await page.clock.runFor(4_000);
+  await expect(page.locator(".score")).toContainText("417");
+  await expect(page.locator(".provatia-notice")).toHaveText(words.scoredAgain);
+  await expect(buttonOf(page, words.keep)).toBeVisible();
+  await expect(buttonOf(page, words.cancel)).toBeVisible();
 });
 
 /**

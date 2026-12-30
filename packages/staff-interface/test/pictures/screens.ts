@@ -7,9 +7,11 @@ import { expect, type Page } from "@playwright/test";
 import type {
   ContentDescription,
   ExaminationInFull,
+  ImportedContent,
   ImportedPackage,
   ObservationCounts,
   ResultOfOneAttempt,
+  TakenList,
 } from "@provatia/platform-client";
 import { selectWords } from "@provatia/platform-testing/staff-screens";
 import { type Answers, refusal } from "@provatia/platform-testing/stand-in";
@@ -173,25 +175,37 @@ function describedWith(described: Partial<ContentDescription>): Answers {
   };
 }
 
-/** What the import of a test and its three questions stored, two faulty. */
-const IMPORTED_PACKAGE: ImportedPackage = {
-  content: (
-    [
-      ["tst_ipa", "test", "Ulangan IPA", {}],
-      ["itm_1", "item", "Fotosintesis", { key_fault: "scores_nobody" }],
-      ["itm_2", "item", "Massa atom", { companion_materials: ["calculator"] }],
-      ["itm_3", "item", "Rantai makanan", {}],
-    ] as const
-  ).map(([id, kind, title, faults]) => ({
-    id,
-    kind,
-    title,
-    qti_identifier: id,
-    version: 1,
-    companion_materials: [],
-    ...faults,
-  })),
-};
+/** What an import answers of a test and its three questions, each so. */
+function importOf(
+  ...states: readonly Partial<ImportedContent>[]
+): ImportedPackage {
+  const content = [
+    ["tst_ipa", "test", "Ulangan IPA"],
+    ["itm_1", "item", "Fotosintesis"],
+    ["itm_2", "item", "Massa atom"],
+    ["itm_3", "item", "Rantai makanan"],
+  ] as const;
+  return {
+    content: content.map(([id, kind, title], index) => ({
+      id,
+      kind,
+      title,
+      qti_identifier: id,
+      version: 1,
+      companion_materials: [],
+      unchanged: false,
+      ...states[index],
+    })),
+  };
+}
+
+/** Chooses the package to import. */
+const chooseImport: Step = (page) =>
+  page.locator("input[type=file]").setInputFiles({
+    name: "mars.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from("package"),
+  });
 
 /** The refusal of a request that names the member at `pointer`. */
 function refusedAt(...pointers: readonly string[]): object {
@@ -317,11 +331,13 @@ export function screens(
         mimeType: "text/csv",
         buffer: Buffer.from(rows.join("\n")),
       });
+  const { headings } = listEntry;
   const chooseStaff = chooseList(
-    "name;email_address;roles",
-    "Sari;sari@example.org;invigilator",
-    "Budi;budi@example.org;invigilator",
-    "Citra;citra@example.org;invigilator",
+    [headings.name, headings.email_address, headings.roles].join(";"),
+    ...["Sari", "Budi", "Citra"].map(
+      (name) =>
+        `${name};${name.toLowerCase()}@example.org;${strings.roleNames.invigilator}`,
+    ),
   );
   const written = each(
     fill(question.text, "Which planet is known as the red planet?"),
@@ -576,6 +592,34 @@ export function screens(
           [`GET /v1/examinations/${DRAFT.id}/entries`]: EMPTY,
         },
       },
+      "entries, a list to enter": {
+        at: `${AT.draft}/candidates`,
+        answers: {
+          [`POST /v1/examinations/${DRAFT.id}/entries/import`]: {
+            entered: 1,
+            registered: 1,
+            unchanged: 1,
+            withdrawn: 0,
+            released: 0,
+            changes: [402, 336].map((score, index) => ({
+              reference: `2027-004${String(index + 2)}`,
+              room: null,
+              context_values: {},
+              outcomes: { FIRST_STAGE: score },
+            })),
+          } satisfies TakenList,
+        },
+        then: each(
+          chooseList(
+            "No;NIS;Nama Siswa;First stage;L/P",
+            "1;2027-0041;Ani Wulandari;398;P",
+            "2;2027-0042;Budi Santoso;412;L",
+            "3;2027-0043;Citra Kusumawardhani Suryaningrat Hadiwinoto;366;P",
+            "4;2027-0060;Dian Hartono;377;L",
+          ),
+          see(examinations.list.enterAndChange(1, 2)),
+        ),
+      },
     },
     "/examinations/:examination/candidates/:entry": {
       "candidate of an examination": {
@@ -775,6 +819,7 @@ export function screens(
             not_final: 0,
             releasable: 0,
             releasable_entries: [],
+            releasable_with_incidents: [],
             released: 0,
             results: 0,
             not_rescored: 0,
@@ -804,6 +849,21 @@ export function screens(
       "results, being rescored": {
         at: `${AT.closed}/results`,
         answers: {
+          [`GET /v1${AT.closed}/results`]: pageOf(
+            RESULTS.map((entry) => ({
+              ...entry,
+              attempts: entry.attempts.map((attempt) => ({
+                ...attempt,
+                status: "awaiting_rescoring",
+              })),
+            })),
+          ),
+          [`GET /v1${AT.closed}/release`]: {
+            ...RELEASE,
+            releasable: 0,
+            releasable_entries: [],
+            not_final: RESULTS.length,
+          },
           [`GET /v1${AT.closed}`]: {
             ...CLOSED,
             scored_test_version: 4,
@@ -1017,16 +1077,33 @@ export function screens(
       "package to import": { at: "/item-bank/import" },
       "package imported, two to check": {
         at: "/item-bank/import",
-        answers: { "POST /v1/packages": IMPORTED_PACKAGE },
+        answers: {
+          "POST /v1/packages": importOf(
+            {},
+            { key_fault: "scores_nobody" },
+            { companion_materials: ["calculator"] },
+          ),
+        },
         then: each(
-          (page) =>
-            page.locator("input[type=file]").setInputFiles({
-              name: "mars.zip",
-              mimeType: "application/zip",
-              buffer: Buffer.from("package"),
-            }),
+          chooseImport,
           press(strings.files.import),
           see(itemBank.toCheck(2)),
+        ),
+      },
+      "older package imported": {
+        at: "/item-bank/import",
+        answers: {
+          "POST /v1/packages": importOf(
+            { version: 3 },
+            { version: 3, restored_version: 1 },
+            { version: 2 },
+            { unchanged: true },
+          ),
+        },
+        then: each(
+          chooseImport,
+          press(strings.files.import),
+          see(itemBank.broughtBack(1)),
         ),
       },
     },
@@ -1597,8 +1674,8 @@ export function screens(
         },
         then: each(
           chooseList(
-            "reference;name;groups",
-            "2027-0041;Ani Wijaya;Year 12",
+            "NIS;Nama Siswa;Kelas",
+            "2027-0041;Ani Wulandari;Year 12",
             "2027-0042;Budi Santoso;Year 12",
             "2027-0043;=Citra;Year 12",
             "2027-0041;Dewi Lestari;Year 12",
@@ -1610,11 +1687,11 @@ export function screens(
         at: "/candidates/import",
         answers: {
           "POST /v1/candidate-records/import": {
-            created: 1,
+            created: 2,
             changed: 2,
             unchanged: 0,
             renamed: [
-              { reference: "2027-0041", name: "Ani Wijaya" },
+              { reference: "2027-0041", name: "Ani Wulandari" },
               { reference: "2027-0042", name: "Budi Santoso" },
             ],
             score_reports: 2,
@@ -1622,12 +1699,14 @@ export function screens(
         },
         then: each(
           chooseList(
-            "reference;name;groups",
-            "2027-0041;Dewi Lestari;Year 12",
-            "2027-0042;Eka Putri;Year 12",
-            "2027-0043;Fajar Nugroho;Year 12",
+            "DAFTAR SISWA KELAS XII;;;;",
+            "No;NIS;Nama Siswa;Kelas;L/P",
+            "1;2027-0041;Dewi Lestari;Year 12;P",
+            "2;2027-0042;Eka Putri;Year 12;P",
+            "3;2027-0061;Fajar Nugroho;Year 12;L",
+            "4;2027-0062;Gita Pertiwi;Year 12;P",
           ),
-          see(candidates.import(3)),
+          see(candidates.import(4)),
         ),
       },
     },

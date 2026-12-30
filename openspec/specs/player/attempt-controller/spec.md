@@ -635,7 +635,7 @@ The attempt controller SHALL expose whether the kernel lacks the response last g
 - **THEN** the attempt controller exposes that the kernel lacks a response, and the item as one that takes it again, until it is saved, and no longer
 
 #### Scenario: Response that cannot be given again
-- **WHEN** the kernel refuses a response because its item has closed, its answer is final, or the attempt awaits a test part or a stage, or the candidate leaves for good the item of a refused one
+- **WHEN** the kernel refuses a response because its item has closed, or the attempt awaits a test part or a stage, or the candidate leaves for good the item of a refused one
 - **THEN** the attempt controller exposes that the kernel lacks a response, and no item that takes it again
 
 #### Scenario: Attempt that ends past a response no longer sent

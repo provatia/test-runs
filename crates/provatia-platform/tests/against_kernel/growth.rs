@@ -19,6 +19,7 @@ use crate::cohort_scores::{
 };
 use crate::corrected_scoring::KEYS;
 use crate::exchanged_questions::exchange;
+use crate::following::attempt_of_no_entry;
 use crate::instance::{Answer, PlatformDatabase, SendChecked, Served};
 use crate::pass_marks::scored_package;
 use crate::result_of_attempt::score;
@@ -307,14 +308,9 @@ async fn chosen_requests(entries: usize) -> Vec<(&'static str, usize, Vec<String
     .await;
     let mut sent = Vec::new();
     let to_choose = candidate(Method::GET, "/v1/entry/choice");
-    sent.push(("result to choose", counted.count_of(to_choose).await.1));
-    let chosen = format!("/v1/entry/attempts/{attempt}/choice");
-    let kept = published
-        .instance
-        .request(Method::POST, &chosen)
-        .bearer_auth(&token)
-        .json(&json!({ "choice": "kept" }))
-        .send_checked();
+    let (offered, cost) = counted.count_of(to_choose).await;
+    sent.push(("result to choose", cost));
+    let kept = published.choose_tagged((&token, &attempt), offered.tag(), "kept");
     sent.push(("choice", counted.count_of(kept).await.1));
     // The queue issues the report, and a count puts the queue off.
     let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
@@ -409,7 +405,7 @@ async fn a_candidates_requests_send_as_many_statements_for_a_hundred_entries_as_
             ("session token", 10, 2),
             ("end page", 8, 0),
             ("result to choose", 8, 1),
-            ("choice", 25, 2),
+            ("choice", 25, 3),
             ("results", 9, 1),
             ("review", 8, 1),
             ("report's document", 5, 0),
@@ -549,8 +545,6 @@ async fn reports_checked(counted: &Counted, entries: usize) -> Cost {
     cost
 }
 
-/// Only the release asks the kernel more for more entries: it revokes the
-/// tokens of each attempt, which the kernel takes one a request.
 #[tokio::test]
 async fn the_course_of_an_examination_sends_the_same_for_one_entry_as_for_a_hundred() {
     const RESULTS: &str = "GET /v1/deliveries/dlv/results";
@@ -558,20 +552,21 @@ async fn the_course_of_an_examination_sends_the_same_for_one_entry_as_for_a_hund
     for ((step, one), (_, many)) in one.iter().zip(&many) {
         assert_eq!(one.statements, many.statements, "{step}");
     }
-    for (entries, sent) in [(1, one), (MANY, many)] {
+    for sent in [one, many] {
         let requests: Vec<(&str, Vec<String>)> = sent
             .into_iter()
             .map(|(step, cost)| (step, cost.requests))
             .collect();
-        let mut of_release = vec!["DELETE /v1/attempts/att/candidate-session-tokens"; entries];
-        of_release.extend(["GET /v1/deliveries/dlv", "PATCH /v1/deliveries/dlv"]);
         let expected = [
             // One reading of the attempts in progress and of those suspended
             // answers all three.
             ("observation", vec!["GET /v1/deliveries/dlv/attempts"; 2]),
             ("results", vec![RESULTS]),
             ("export", vec![RESULTS]),
-            ("release", of_release),
+            (
+                "release",
+                vec!["GET /v1/deliveries/dlv", "PATCH /v1/deliveries/dlv"],
+            ),
             (
                 "score reports",
                 vec!["GET /v1/content/tst/versions/1/description", RESULTS],
@@ -579,7 +574,6 @@ async fn the_course_of_an_examination_sends_the_same_for_one_entry_as_for_a_hund
             (
                 "publication",
                 vec![
-                    "GET /v1/content/tst",
                     "GET /v1/content/tst/versions/1/description",
                     "POST /v1/deliveries",
                 ],
@@ -1720,8 +1714,8 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
 /// then changes their mark, and an administrator who corrects its score. Each
 /// request asks the kernel for the result and the delivery, since a rescoring
 /// may have changed the range of the score, and one that gives the score for the
-/// result again, as the follower of the kernel's events does once the result
-/// has changed.
+/// result again. The follower of the kernel's events, which reads the result too,
+/// is held back.
 #[tokio::test]
 async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
     let mut members = open_window();
@@ -1740,6 +1734,10 @@ async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
     let first = session("ani@example.org", Role::Marker).await;
     let second = session("budi@example.org", Role::Marker).await;
     let administrator = session("dewi@example.org", Role::Administrator).await;
+    let page = hold_next_page(&counted.proxy).await;
+    // Ends the read that waits, so that the next is held back.
+    attempt_of_no_entry(published).await;
+    page.arrived().await;
 
     let [three, four] = [3, 4].map(|score| json!({ "SCORE": score }));
     let mut sent = Vec::new();
@@ -1751,12 +1749,8 @@ async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
     sent.push(("first mark", mark.await.1));
     let take = counted.count_of(published.take(&second));
     sent.push(("take by the second", take.await.1));
-    let settled = async {
-        let marked = published.mark(&second, response, &four).await;
-        published.result_read(2).await;
-        marked
-    };
-    sent.push(("second mark", counted.count_of(settled).await.1));
+    let settled = counted.count_of(published.mark(&second, response, &four));
+    sent.push(("second mark", settled.await.1));
     let correction = json!({ "outcome": "SCORE", "value": 5, "reason": "Appeal upheld" });
     let path = format!("/v1/responses/{response}");
     let instance = &published.instance;
@@ -1769,13 +1763,7 @@ async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
         .await;
     let path = format!("{response}/corrections");
     let request = (Method::POST, path.as_str());
-    let corrected = async {
-        let corrected = instance
-            .replace(request, &administrator, read.as_deref(), &correction)
-            .await;
-        published.result_read(4).await;
-        corrected
-    };
+    let corrected = instance.replace(request, &administrator, read.as_deref(), &correction);
     sent.push(("correction", counted.count_of(corrected).await.1));
 
     let counts: Vec<(&str, usize, usize)> = sent
@@ -1788,9 +1776,9 @@ async fn a_response_is_taken_marked_and_corrected_with_so_many_statements() {
             ("take", 24, 3),
             ("first mark", 25, 2),
             ("take by the second", 24, 3),
-            ("second mark", 37, 5),
-            ("change of a mark", 46, 5),
-            ("correction", 43, 5),
+            ("second mark", 43, 4),
+            ("change of a mark", 51, 4),
+            ("correction", 46, 4),
         ],
         "{sent:#?}"
     );

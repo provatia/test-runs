@@ -24,7 +24,11 @@ import {
 } from "../../components/index.ts";
 import { saveFile } from "../../forms/file-button.tsx";
 import { Form } from "../../forms/form.tsx";
-import { ListEntry, type PreviewedList } from "../../forms/list-entry.tsx";
+import {
+  AsRead,
+  ListEntry,
+  type PreviewedList,
+} from "../../forms/list-entry.tsx";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import {
   candidatesStrings,
@@ -171,7 +175,7 @@ function ofWhole(
 
 /** The screen of what `list` would do. */
 function ToTake({
-  list: { file, rows, preview },
+  list: read,
   newRooms,
   usualRoom,
   nameOf,
@@ -210,6 +214,7 @@ function ToTake({
   const say = useToast();
   const taking = useOperation();
   const [reason, setReason] = useState("");
+  const { file, rows, preview } = read;
   const { entered, registered, unchanged, withdrawn, released, changes } =
     preview;
   const { list } = words;
@@ -283,6 +288,7 @@ function ToTake({
       }
     >
       <Form operation={taking} rules={rules} layout="section" onSubmit={take}>
+        <AsRead list={read} />
         {newRooms.length === 0 ? null : (
           <p>
             <Highlight>
@@ -292,31 +298,34 @@ function ToTake({
         )}
         {usualRoom === undefined ? null : <p>{list.usualRoom(usualRoom)}</p>}
         {changed.length === 0 ? null : (
-          <Rows
-            label={list.wouldChange(changed.length)}
-            rows={changed.slice(0, CHANGES_SHOWN)}
-            rowKey={({ reference }) => reference}
-          >
-            {(each) => (
-              <Row
-                title={nameOf(each.reference)}
-                value={each.differences.map(({ label: of, from, to }) => (
-                  <div key={of}>
-                    <span
-                      className={
-                        isOneScore ? "provatia-visually-hidden" : undefined
-                      }
-                    >
-                      <span lang="">{of}</span>:{" "}
-                    </span>
-                    {becomes(from || list.nothing, to || list.nothing)}
-                  </div>
-                ))}
-              >
-                {each.reference}
-              </Row>
-            )}
-          </Rows>
+          <>
+            <h2>{list.changes}</h2>
+            <Rows
+              label={list.changes}
+              rows={changed.slice(0, CHANGES_SHOWN)}
+              rowKey={({ reference }) => reference}
+            >
+              {(each) => (
+                <Row
+                  title={nameOf(each.reference)}
+                  value={each.differences.map(({ label: of, from, to }) => (
+                    <div key={of}>
+                      <span
+                        className={
+                          isOneScore ? "provatia-visually-hidden" : undefined
+                        }
+                      >
+                        <span lang="">{of}</span>:{" "}
+                      </span>
+                      {becomes(from || list.nothing, to || list.nothing)}
+                    </div>
+                  ))}
+                >
+                  {each.reference}
+                </Row>
+              )}
+            </Rows>
+          </>
         )}
         {changed.length > CHANGES_SHOWN ? (
           <p>{others(changed.length - CHANGES_SHOWN)}</p>
@@ -522,7 +531,7 @@ export function CandidatesImport({
         chosenParts(needs, entry, examination).map(partName).join("; "),
       ]),
     );
-    saveFile(workbook, `${words.list.fileName}.xlsx`);
+    saveFile(workbook, `${words.list.fileName} ${examination.title}.xlsx`);
   };
   const rooms = roomsOf(examination, [], language).map(({ name }) => name);
   const newRoomsOf = (rows: readonly ListRow[]) =>
@@ -540,7 +549,7 @@ export function CandidatesImport({
       parent={parent}
       columns={columns}
       rowKey="reference"
-      check={(checking, rows) => send(checking, rows, { preview: true })}
+      check={(checking, { rows }) => send(checking, rows, { preview: true })}
       confirm={(list, leave, answered) => (
         <ToTake
           list={list}

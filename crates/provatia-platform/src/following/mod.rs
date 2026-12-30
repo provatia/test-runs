@@ -50,12 +50,14 @@ const MIN_RETRY_DELAY: Duration = Duration::from_secs(1);
 const MAX_RETRY_DELAY: Duration = Duration::from_secs(30);
 
 /// The event types the assessment platform acts on.
-const FOLLOWED: [EventType; 7] = [
+const FOLLOWED: [EventType; 9] = [
     EventType::AttemptCompleted,
     EventType::CandidateRemoved,
     EventType::DeliveryClosed,
     EventType::DeliveryDeleted,
     EventType::DeliveryRescored,
+    EventType::DeliveryUpdated,
+    EventType::OutageEnded,
     EventType::ResultFinalized,
     EventType::ResultRevised,
 ];

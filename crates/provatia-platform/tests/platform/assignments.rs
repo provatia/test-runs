@@ -999,7 +999,7 @@ async fn an_invigilator_takes_nothing_along_from_an_entry_of_another_room() {
     let rooms = Rooms::open().await;
     let pool = &rooms.instance.database.pool;
     // Two more examinations of the same test: in the first the candidate of
-    // the 21st entry, who sat in "Lab 3", sits in Sari's room.
+    // the 21st entry, who sat in "Lab 3", is the only one in Sari's room.
     let [seen, make_up] = [8, 9].map(|place| ExaminationId::from(Uuid::from_u128(place)));
     for examination in [seen, make_up] {
         sqlx::query(
@@ -1015,14 +1015,15 @@ async fn an_invigilator_takes_nothing_along_from_an_entry_of_another_room() {
     }
     sqlx::query(
         "INSERT INTO entries (organization_id, entry_id, examination_id, candidate_record_id, room)
-         SELECT organization_id, gen_random_uuid(), $1, candidate_record_id, 'Lab 2'
-         FROM entries WHERE entry_id = $2",
+         SELECT organization_id, gen_random_uuid(), $1, candidate_record_id,
+                CASE entry_id WHEN $2 THEN 'Lab 2' ELSE 'Lab 3' END
+         FROM entries",
     )
     .bind(seen.uuid())
     .bind(rooms.entries[20].0.uuid())
     .execute(pool)
     .await
-    .expect("the entry in the room of the invigilator");
+    .expect("the entries, one in the room of the invigilator");
     let assigned = [rooms.examination, seen, make_up]
         .map(|examination| json!({ "examination": examination, "room": "Lab 2" }));
     let assigned = rooms.assign("sari@example.org", &json!(assigned)).await;

@@ -83,7 +83,8 @@ struct Happening {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<String>, required = false, nullable = false)]
     reason: Option<SuspensionReason>,
-    /// Why the entry was withdrawn or reinstated, if the request said so.
+    /// Why the entry was withdrawn or reinstated, if the request said so, or
+    /// its attempt terminated.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     stated_reason: Option<String>,
@@ -346,14 +347,18 @@ fn of_attempt(
     trail
         .into_iter()
         .map(|entry| {
-            let asked_by = made.get(&entry.sequence).map(|made| made.actor);
+            let asked = made.get(&entry.sequence);
+            let asked_by = asked.map(|asked| asked.actor);
             if asked_by.is_none() && entry.kind == TrailKind::Terminated {
                 Happening {
                     kind: EventType::ExaminationClosed.to_string(),
                     ..Happening::of_trail(attempt, entry, closed_by)
                 }
             } else {
-                Happening::of_trail(attempt, entry, asked_by)
+                Happening {
+                    stated_reason: asked.and_then(|asked| asked.stated_reason.clone()),
+                    ..Happening::of_trail(attempt, entry, asked_by)
+                }
             }
         })
         .collect()

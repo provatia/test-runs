@@ -22,6 +22,7 @@ use serde_json::json;
 use utoipa::ToSchema;
 
 use super::endpoints::{missing, read_failure, version};
+use super::outlines::title_of;
 use super::placing::{GivenPoints, MAX_ITEMS, ToPlace, answer_points, in_words, item_points};
 use super::questions::places::Place;
 use super::questions::storing::{self, Target, Written};
@@ -56,10 +57,8 @@ pub(crate) struct QuestionsOfTest {
 struct QuestionsOfPart {
     /// The QTI identifier of the test part.
     identifier: String,
-    /// Its title, when it declares one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
-    title: Option<String>,
+    /// Its title, or those of its sections where it declares none.
+    title: String,
     /// Its sections in document order, those that another holds after it.
     sections: Vec<QuestionsOfSection>,
 }
@@ -149,7 +148,7 @@ pub(crate) struct ExchangedTest {
     summary = "List the questions of a test that can be exchanged",
     description = "The questions that the latest version of an imported test, or of one made from a template, holds in \
                    each of its places, by test part and section, with their points, in the version the test holds: \
-                   what an exchange of questions names.",
+                   what an exchange of questions names. A page of instructions is no question, and is left out.",
     params(("test" = TestId, Path, description = "The test's identifier in the kernel")),
     responses(
         (status = 200, description = "The questions", body = QuestionsOfTest),
@@ -202,7 +201,7 @@ pub(crate) async fn list(
             });
             QuestionsOfPart {
                 identifier: part.identifier.to_string(),
-                title: part.title.clone(),
+                title: title_of(part),
                 sections: sections.collect(),
             }
         });

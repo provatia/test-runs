@@ -7,7 +7,7 @@ Defines how staff read the results of an examination and of a candidate, how a s
 ## Requirements
 
 ### Requirement: Results of an examination
-The assessment platform SHALL return to a request with `results:read`, for each attempt of an examination, the candidate's name and reference, the attempt's number, when it started and completed, its status, `in_progress`, `awaiting_marking`, `awaiting_cohort_scores` while only cohort scores are missing, `awaiting_outcome`, `final`, or `cancelled`, the test's outcomes with their declared maxima, whether and when the entry's results were released, and the entry's rank (`specs/platform/ranks`).
+The assessment platform SHALL return to a request with `results:read`, for each attempt of an examination, the candidate's name and reference, the attempt's number, when it started and completed, its status, `in_progress`, `awaiting_rescoring`, `awaiting_marking`, `awaiting_cohort_scores` while it awaits cohort scores alone, `awaiting_outcome`, `final`, or `cancelled`, the test's outcomes with their maxima, when the entry's results were released, and the entry's rank (`specs/platform/ranks`).
 
 #### Scenario: One essay not marked
 - **WHEN** an examination has 30 completed attempts of which 29 are fully scored and 1 awaits a mark
@@ -292,6 +292,21 @@ The assessment platform SHALL read, write, and send an export 100 entries at a t
 #### Scenario: Release, ranks, and what takes them away during an export
 - **WHEN** an administrator exports the results of an examination of 101 ranked entries, and while the kernel is asked for the first 100 results, all are released and withdrawn, their ranks change, and their attempts are terminated and their results cancelled
 - **THEN** every row holds the rank its entry had when the export began, and no release, withdrawal, termination, or cancellation
+
+### Requirement: Scores of one state in a file
+An export of the results of an examination, as a table or as QTI documents, and the document of its score reports SHALL hold the scores of one state of it. Each, and the QTI document of one result, SHALL be refused with 409 while the examination is rescored, with `rescoring_in_progress`, or its cohort scores are computed, with `cohort_scoring_in_progress`; and an answer during which either begins or ends SHALL end before its last chunk, so that nobody takes it for whole.
+
+#### Scenario: Export while a rescoring goes on
+- **WHEN** an administrator exports the results of an examination, as a table and as QTI documents, and asks for the document of its score reports, before a rescoring of it has ended
+- **THEN** each is refused with 409 and `rescoring_in_progress`
+
+#### Scenario: Export while cohort scores are computed
+- **WHEN** an administrator asks for the same while the cohort scores of the examination are computed
+- **THEN** each is refused with 409 and `cohort_scoring_in_progress`
+
+#### Scenario: Rescoring begun during an export
+- **WHEN** an administrator exports the results of an examination of 101 completed attempts, and rescores it while the kernel is asked for the first 100
+- **THEN** the answer ends before its last chunk
 
 ### Requirement: Turns of reading results
 An instance SHALL answer at most 2 readings of one organisation's results at once, and 4 of all organisations': the lists of an examination's results and of a candidate record's, the exports, and the document of an examination's score reports, each to its last byte. Another SHALL wait for its turn before it reads anything, for up to 10 seconds, and SHALL then be refused with 503, `temporarily_unavailable`, and `Retry-After`. No other request SHALL wait for one of these turns.

@@ -223,7 +223,7 @@ test("a merge patch requires no member, of an object within it either", () => {
 });
 
 /** services/api-conventions#Null for a member that stays */
-test("a member of a merge patch that takes null says what null does", () => {
+test("a member of a request that takes null says what null does", () => {
   const taken = { type: ["string", "null"] };
   const removed = "The room, or `null` for none.";
   expect(
@@ -239,4 +239,10 @@ test("a member of a merge patch that takes null says what null does", () => {
       },
     }),
   ).toEqual(["PATCH /v1/me /email", "PATCH /v1/me /rank"]);
+  const schema = { properties: { comment: taken } };
+  const requestBody = { content: { "application/json": { schema } } };
+  const paths = { "/v1/marks": { post: { requestBody } } };
+  expect(conventionFindings({ paths }).map(({ place }) => place)).toContain(
+    "POST /v1/marks /comment",
+  );
 });

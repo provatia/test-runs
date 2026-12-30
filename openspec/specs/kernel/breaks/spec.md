@@ -55,7 +55,7 @@ The kernel SHALL resume an attempt suspended for a break at the request of its c
 - **THEN** the kernel refuses with 409 and the code `attempt_suspended`, and the attempt stays suspended
 
 ### Requirement: Limit of breaks
-In a delivery that states `break_seconds`, the kernel SHALL resume an attempt on a break within 10 seconds of the moment its breaks add up to that time, whether or not the candidate is connected, and SHALL refuse a further break with 409 and the code `breaks_used_up`. The attempt's time SHALL run from that moment.
+In a delivery that states `break_seconds`, the kernel SHALL resume an attempt on a break within 10 seconds of the moment its breaks add up to that time, whether or not the candidate is connected, and SHALL refuse a further break with 409 and the code `breaks_used_up`. The attempt's time SHALL run from that moment, or from the end of the outage it falls within (`specs/kernel/outages`).
 
 #### Scenario: Limit reached while away
 - **WHEN** a candidate with 20 minutes left takes a break in an attempt that has 60 seconds of breaks left, closes the browser, and returns 3 minutes later

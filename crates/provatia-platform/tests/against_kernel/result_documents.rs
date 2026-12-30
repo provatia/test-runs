@@ -514,16 +514,7 @@ async fn an_archive_holds_the_document_of_each_result_but_a_cancelled_one() {
         .completed(i64::try_from(ENTRIES).expect("a count"))
         .await;
     let (entry_token, cancelled) = &attempts[7];
-    let chosen = published
-        .instance
-        .request(
-            Method::POST,
-            &format!("/v1/entry/attempts/{cancelled}/choice"),
-        )
-        .bearer_auth(entry_token)
-        .json(&json!({ "choice": "cancelled" }))
-        .send_checked()
-        .await;
+    let chosen = published.choose(entry_token, cancelled, "cancelled").await;
     assert_eq!(chosen.status(), StatusCode::OK, "{}", chosen.text());
     let session = administrator(&published).await;
 

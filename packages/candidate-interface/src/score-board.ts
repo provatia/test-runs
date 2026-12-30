@@ -188,11 +188,11 @@ class ProvatiaScoreBoard extends LitElement {
           : nothing
       }
       ${
-        board.awaiting_marking === 0
+        board.awaiting_score === 0
           ? nothing
           : html`<p>
-              ${words.awaitingMarks(
-                new Intl.NumberFormat(language).format(board.awaiting_marking),
+              ${words.awaitingScores(
+                new Intl.NumberFormat(language).format(board.awaiting_score),
               )}
             </p>`
       }

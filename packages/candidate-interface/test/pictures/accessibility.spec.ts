@@ -14,10 +14,10 @@ import {
 } from "@provatia/player-components/locales";
 
 import {
+  AWAITING_INTERVIEW,
   COMMENTED,
   CUT_LABEL,
   MOVED_TO,
-  OUTCOMES,
   REPORT,
   WAITING,
 } from "./stand-in.ts";
@@ -31,7 +31,7 @@ const WRITTEN = [
   MOVED_TO,
   CUT_LABEL,
   REPORT.organization_name,
-  ...OUTCOMES.map(({ label = "" }) => label),
+  ...AWAITING_INTERVIEW.outcomes.map(({ label = "" }) => label),
   ...(COMMENTED.marker_comments ?? []).map(({ comment }) => comment),
 ];
 

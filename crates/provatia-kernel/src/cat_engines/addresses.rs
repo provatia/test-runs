@@ -249,7 +249,6 @@ fn embedded_v4(v6: Ipv6Addr) -> Option<Ipv4Addr> {
 mod tests {
     use super::*;
 
-    use std::net::{Ipv4Addr, Ipv6Addr};
     use std::time::Duration;
 
     /// kernel/adaptive-delivery#Name server that does not answer
@@ -265,56 +264,59 @@ mod tests {
     /// kernel/adaptive-delivery#Engine on a benchmarking address
     #[test]
     fn internal_addresses_are_refused_and_public_ones_called() {
+        // Of a block, its first and its last address.
         let refused = [
-            IpAddr::V4(Ipv4Addr::new(10, 0, 0, 5)),
-            IpAddr::V4(Ipv4Addr::new(172, 16, 4, 1)),
-            IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20)),
-            IpAddr::V4(Ipv4Addr::LOCALHOST),
-            IpAddr::V4(Ipv4Addr::new(169, 254, 169, 254)),
-            IpAddr::V4(Ipv4Addr::UNSPECIFIED),
-            IpAddr::V6(Ipv6Addr::LOCALHOST),
-            IpAddr::V6(Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0, 1)),
-            IpAddr::V6(Ipv6Addr::new(0xfd12, 0x3456, 0, 0, 0, 0, 0, 1)),
-            IpAddr::V6(Ipv4Addr::new(10, 0, 0, 5).to_ipv6_mapped()),
-            IpAddr::V6(Ipv4Addr::new(93, 184, 215, 14).to_ipv6_mapped()),
-            IpAddr::V4(Ipv4Addr::new(100, 64, 0, 1)),
-            IpAddr::V4(Ipv4Addr::new(100, 127, 255, 254)),
-            IpAddr::V4(Ipv4Addr::new(0, 1, 2, 3)),
-            IpAddr::V6(Ipv4Addr::new(10, 0, 0, 5).to_ipv6_compatible()),
-            IpAddr::V6(Ipv6Addr::new(0x64, 0xff9b, 0, 0, 0, 0, 0x7f00, 1)),
-            IpAddr::V6(Ipv6Addr::new(0x2002, 0xc0a8, 0x0114, 0, 0, 0, 0, 1)),
-            IpAddr::V4(Ipv4Addr::new(198, 18, 0, 10)),
-            IpAddr::V4(Ipv4Addr::new(192, 0, 0, 8)),
-            IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1)),
-            IpAddr::V4(Ipv4Addr::new(240, 0, 0, 1)),
-            IpAddr::V4(Ipv4Addr::BROADCAST),
-            IpAddr::V4(Ipv4Addr::new(224, 0, 0, 1)),
-            IpAddr::V6(Ipv6Addr::new(0xff02, 0, 0, 0, 0, 0, 0, 1)),
-            IpAddr::V6(Ipv6Addr::new(
-                0x2001, 0, 0x4136, 0xe378, 0x8000, 0x63bf, 0x3fff, 0xfdd2,
-            )),
-            IpAddr::V6(Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 1)),
-            IpAddr::V6(Ipv6Addr::new(0x2001, 2, 0, 0, 0, 0, 0, 1)),
-            IpAddr::V6(Ipv6Addr::new(0x3fff, 0, 0, 0, 0, 0, 0, 1)),
-            IpAddr::V6(Ipv6Addr::new(0x5f00, 0, 0, 0, 0, 0, 0, 1)),
-            IpAddr::V6(Ipv6Addr::new(0x100, 0, 0, 0, 0, 0, 0, 1)),
+            ["0.0.0.0", "0.255.255.255"],
+            ["10.0.0.0", "10.255.255.255"],
+            ["100.64.0.0", "100.127.255.255"],
+            ["127.0.0.0", "127.255.255.255"],
+            ["169.254.0.0", "169.254.255.255"],
+            ["172.16.0.0", "172.31.255.255"],
+            ["192.0.0.0", "192.0.0.255"],
+            ["192.0.0.8", "192.0.0.11"],
+            ["192.0.2.0", "192.0.2.255"],
+            ["192.168.0.0", "192.168.255.255"],
+            ["198.18.0.0", "198.19.255.255"],
+            ["198.51.100.0", "198.51.100.255"],
+            ["203.0.113.0", "203.0.113.255"],
+            ["224.0.0.0", "255.255.255.255"],
+            ["::", "::1"],
+            ["::10.0.0.5", "64:ff9b::127.0.0.1"],
+            ["::ffff:10.0.0.5", "::ffff:93.184.215.14"],
+            ["64:ff9b:1::", "64:ff9b:1:ffff:ffff:ffff:ffff:ffff"],
+            ["100::", "100::1:ffff:ffff:ffff:ffff"],
+            ["2001::", "2001:2:0:ffff:ffff:ffff:ffff:ffff"],
+            ["2001:db8::", "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff"],
+            ["2002:c0a8:114::1", "2002:ac1f:ffff::1"],
+            ["3fff::", "3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff"],
+            ["5f00::", "5f00:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+            ["fc00::", "fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+            ["fe80::", "febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
+            ["ff00::", "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"],
         ];
-        for address in refused {
-            assert!(refuse_internal(address).is_err(), "{address}");
+        for address in refused.as_flattened() {
+            let refusal = refuse_internal(address.parse().expect("an address"));
+            assert_eq!(refusal, Err(AddressCheckError::Internal), "{address}");
         }
+        // The neighbours of blocks, and what lies open within one.
         let called = [
-            IpAddr::V4(Ipv4Addr::new(93, 184, 215, 14)),
-            IpAddr::V4(Ipv4Addr::new(100, 128, 0, 1)),
-            IpAddr::V6(Ipv6Addr::new(
-                0x2606, 0x2800, 0x21f, 0xcb07, 0x6820, 0x80da, 0xaf6b, 0x8b2c,
-            )),
-            IpAddr::V6(Ipv6Addr::new(0x2002, 0x5db8, 0xd70e, 0, 0, 0, 0, 1)),
-            IpAddr::V6(Ipv6Addr::new(0x64, 0xff9b, 0, 0, 0, 0, 0x5db8, 0xd70e)),
-            IpAddr::V4(Ipv4Addr::new(192, 0, 0, 9)),
-            IpAddr::V6(Ipv6Addr::new(0x2001, 0x20, 0, 0, 0, 0, 0, 1)),
+            ["1.0.0.0", "9.255.255.255"],
+            ["11.0.0.0", "100.63.255.255"],
+            ["100.128.0.0", "126.255.255.255"],
+            ["128.0.0.0", "169.253.255.255"],
+            ["169.255.0.0", "172.15.255.255"],
+            ["172.32.0.0", "191.255.255.255"],
+            ["192.0.0.9", "192.0.0.10"],
+            ["192.167.255.255", "192.169.0.0"],
+            ["198.17.255.255", "198.20.0.0"],
+            ["198.51.101.0", "223.255.255.255"],
+            ["64:ff9b::93.184.215.14", "2002:5db8:d70e::1"],
+            ["2001:20::1", "2001:3f:ffff:ffff:ffff:ffff:ffff:ffff"],
+            ["2001:200::", "2606:2800:21f:cb07:6820:80da:af6b:8b2c"],
         ];
-        for address in called {
-            assert_eq!(refuse_internal(address), Ok(()), "{address}");
+        for address in called.as_flattened() {
+            let refusal = refuse_internal(address.parse().expect("an address"));
+            assert_eq!(refusal, Ok(()), "{address}");
         }
     }
 

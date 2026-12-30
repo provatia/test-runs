@@ -26,7 +26,7 @@ use crate::examinations::endpoints::{found, published};
 use crate::examinations::entries::endpoints::{EntryView, no_entry};
 use crate::examinations::entries::{self, Entry, EntryQuery};
 use crate::examinations::offered_test::described;
-use crate::examinations::{self, Examination};
+use crate::examinations::{self, Examination, withdrawals};
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::kernel::{REQUESTS_AT_ONCE, open_attempts};
 use crate::records::Actor;
@@ -97,12 +97,30 @@ impl GrantTimeToEvery {
     }
 }
 
-/// What a request asks for: an act, or time for a unit that may be left to
-/// the test.
+/// A request to terminate an attempt.
+#[derive(Debug, ToSchema)]
+struct Termination {
+    /// Why, in 1 to 500 characters, none a control character: what the
+    /// candidate did.
+    #[schema(min_length = 1, max_length = 500)]
+    reason: String,
+}
+
+impl Termination {
+    /// The request `members` hold.
+    fn read(mut members: Members<ApiError>) -> Result<Self, ApiError> {
+        let reason = members.required("reason", withdrawals::reason);
+        members.finish(reason.map(|reason| Self { reason }))
+    }
+}
+
+/// What a request asks for: an act, time for a unit that may be left to the
+/// test, or a termination with its reason.
 #[derive(Debug)]
 enum Requested {
     Act(Act),
     GrantTime(GrantTime),
+    Terminate(Termination),
 }
 
 impl Requested {
@@ -124,6 +142,9 @@ impl Requested {
                 ]
                 .concat(),
             ),
+            Self::Terminate(Termination { reason }) => {
+                fingerprint("terminate", &[target, &[reason.as_bytes()]].concat())
+            }
         }
     }
 
@@ -131,18 +152,19 @@ impl Requested {
     /// read with `client`, is the unit time is granted to when the request
     /// names none.
     async fn act(
-        self,
+        &self,
         state: &ApiState,
         client: &Client,
         organization: OrganizationId,
         examination: &Examination,
     ) -> Result<Act, ApiError> {
         let GrantTime { seconds, unit } = match self {
-            Self::Act(act) => return Ok(act),
+            Self::Act(act) => return Ok(act.clone()),
+            Self::Terminate(_) => return Ok(Act::Terminate),
             Self::GrantTime(grant) => grant,
         };
         let unit = match unit {
-            Some(unit) => unit,
+            Some(unit) => unit.clone(),
             None => described(state, client, organization, examination)
                 .await
                 .map_err(|error| kernel::failure(&error))?
@@ -150,7 +172,10 @@ impl Requested {
                 .as_str()
                 .to_owned(),
         };
-        Ok(Act::GrantTime { unit, seconds })
+        Ok(Act::GrantTime {
+            unit,
+            seconds: *seconds,
+        })
     }
 }
 
@@ -236,13 +261,13 @@ struct Intervening<'a> {
 
 impl Intervening<'_> {
     /// Has the kernel carry out `act` on the open attempt of `entry`, and
-    /// records it, once for the request `recorded_once`. Who asks is stored
-    /// before the kernel is asked, so that an act whose answer is lost is
-    /// recorded by the queue's worker.
+    /// records it, with `reason` where it has one, once for the request
+    /// `recorded_once`. Who asks is stored before the kernel is asked, so that
+    /// an act whose answer is lost is recorded by the queue's worker.
     async fn act(
         &self,
         entry: &Entry,
-        act: &Act,
+        (act, reason): (&Act, Option<&str>),
         recorded_once: &Once,
     ) -> Result<Attempt, ApiError> {
         let Some(attempt) = entry.attempt.as_ref().filter(|_| entry.open_attempt) else {
@@ -261,7 +286,7 @@ impl Intervening<'_> {
             &mut transaction,
             self.organization,
             (entry.id, attempt),
-            act,
+            (act, reason),
             self.actor,
             &kernel_key,
         )
@@ -348,7 +373,13 @@ async fn intervene(
             examination: held_in,
             once,
         };
-        intervening.act(&entry, &act, &intervening.once).await?;
+        let reason = match &requested {
+            Requested::Terminate(Termination { reason }) => Some(reason.as_str()),
+            Requested::Act(_) | Requested::GrantTime(_) => None,
+        };
+        intervening
+            .act(&entry, (&act, reason), &intervening.once)
+            .await?;
     }
     Ok(Json(EntryView::new(entry, None)))
 }
@@ -455,7 +486,7 @@ async fn act_on_each(
             if let Some((code, detail)) = stopped.get() {
                 return (entry.id, Err(ApiError::new(*code, detail.clone())));
             }
-            (entry.id, intervening.act(&entry, act, &each).await)
+            (entry.id, intervening.act(&entry, (act, None), &each).await)
         })
         .buffered(REQUESTS_AT_ONCE)
         .inspect(|(_, outcome)| {
@@ -619,13 +650,15 @@ pub(crate) async fn grant_time(
     description = "Completes the entry's open attempt with the responses saved so far. The entry is \
                    `completed` once the assessment platform has followed the kernel's event of it. This is the \
                    measure for misconduct: the attempt has no score report, and the entry no rank and no further \
-                   attempt. An entry whose candidate cannot go on for another cause, as one taken ill, is moved \
-                   to another examination instead.",
+                   attempt. The report of the examination and the record of the entry hold the reason. An entry \
+                   whose candidate cannot go on for another cause, as one taken ill, is moved to another \
+                   examination instead.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
         IdempotencyKey,
     ),
+    request_body(content = Termination, content_type = "application/json"),
     responses(
         (status = 200, description = "The entry, whose attempt stays `attempt_open` until the assessment platform follows the kernel's event of its completion", body = EntryView),
         (status = 403, description = ENTRY_NOT_ASSIGNED),
@@ -638,15 +671,18 @@ pub(crate) async fn terminate(
     State(state): State<ApiState>,
     authenticated: Authenticated,
     key: IdempotencyKey,
-    PathIds(examination, entry): PathIds<ExaminationId, EntryId>,
+    named: Result<PathIds<ExaminationId, EntryId>, ApiError>,
+    members: Members<ApiError>,
 ) -> Result<Json<EntryView>, ApiError> {
+    let PathIds(examination, entry) = named?;
     let target = (examination, entry);
+    let termination = Termination::read(members)?;
     intervene(
         &state,
         &authenticated,
         key,
         target,
-        Requested::Act(Act::Terminate),
+        Requested::Terminate(termination),
     )
     .await
 }

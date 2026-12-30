@@ -38,10 +38,11 @@ use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, KernelProblems, ROOMS_NOT_ASSIGNED};
 use crate::cohort_scoring;
-use crate::database::{organization_transaction, read_time};
+use crate::database::organization_transaction;
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::kernel::{REQUESTS_AT_ONCE, Tenant, TenantError, if_held, open_attempts};
 use crate::notifications::Subject;
+use crate::outages;
 use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor, AuditQuery, AuditRecord, Event, RecordedAudit};
@@ -199,7 +200,7 @@ async fn end_admission_of(
 pub async fn close_due(tenant: &Tenant) -> Result<(), TenantError> {
     let (ended_by, ended) = tenant
         .read(async |transaction| {
-            let ended_by = read_time(&mut *transaction).await? - ADMISSION_AT_WORK;
+            let ended_by = outages::read_time(&mut *transaction).await? - ADMISSION_AT_WORK;
             let ended = super::storage::list_ending_by(transaction, ended_by).await?;
             Ok((ended_by, ended))
         })

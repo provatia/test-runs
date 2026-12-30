@@ -56,7 +56,25 @@ Once an administrator leaves a marker out of the choice, a response reserved to 
 - **THEN** all three are chosen, and once "Dewi" is left out, naming "Dewi" again is refused with 422
 
 ### Requirement: Responses to mark
-A response to mark SHALL be one item of the result of one attempt of an examination, other than a preview attempt, that has an externally scored outcome awaiting its score. It SHALL exist from the completion of its attempt.
+A response to mark SHALL be one item of the result of one attempt of an examination, other than a preview attempt, that has an externally scored outcome awaiting its score. It SHALL exist from the completion of its attempt, and SHALL change its state only as shown:
+
+```mermaid
+stateDiagram-v2
+  state "awaiting first mark" as first
+  state "awaiting second mark" as second
+  state "awaiting adjudication" as adjudication
+  [*] --> first: the kernel completes the attempt, an outcome awaiting a score
+  first --> settling: marked, with one marker
+  first --> second: marked, with two
+  second --> settling: marked, and the two resolved
+  second --> adjudication: marked, and the two too far apart
+  adjudication --> settling: marked by a third, or one of the two marks changed, and they are resolved
+  settling --> settled: the kernel holds the scores
+  settling --> first: the kernel refuses the scores
+  settled --> settling: a mark changed, or a score corrected, or let go by a rescoring
+  settled --> adjudication: one of two marks changed, and they are too far apart
+  first --> settling: a rescoring allows again what was refused
+```
 
 #### Scenario: Essay in a completed attempt
 - **WHEN** 30 attempts of an examination whose test has one essay item and nineteen machine-scored items are completed
@@ -397,11 +415,15 @@ Where a rescoring narrows the range of an outcome, so that the kernel lets go th
 - **THEN** the marks and the correction are returned with the reason `5 exceeds the declared maximum 4`, and the response awaits a first mark
 
 ### Requirement: Correction that the kernel refuses
-A correction that the kernel refuses for its range while it holds another score of the outcome SHALL be returned with the reason, as `refused`, and SHALL count as none under every later version too, and the outcome SHALL keep the score it has.
+A correction that the kernel refuses for its range while it holds another score of the outcome SHALL be returned with the reason, as `refused`, and SHALL count as none under every later version too, and the outcome SHALL keep the score it has. One refused while a rescoring goes on, which may widen the range, SHALL be supplied again until it has ended.
 
 #### Scenario: Correction that a rescoring has put outside the range
 - **WHEN** the kernel stops answering as a correction of the score 3 to 5 is recorded, and answers again once a rescoring has lowered the maximum of the outcome to 4
 - **THEN** the correction is returned with the reason `5 exceeds the declared maximum 4`, and the outcome still has the score 3
+
+#### Scenario: Correction sent before a rescoring widens the range
+- **WHEN** an administrator corrects a score to 5 once a rescoring that raises the maximum from 4 to 5 is accepted, and the kernel, which has not yet scored the attempt by it, refuses the 5
+- **THEN** the correction is returned without a refusal, and once the rescoring has ended the outcome has the score 5
 
 #### Scenario: Refused correction that a later version allows
 - **WHEN** a response has 3 in `SCORE` and in `STYLE`, its correction of `SCORE` to 5 is refused so, `STYLE` is then corrected to 1, a further rescoring lets go the 3, since its version allows 2, and another puts in place a version that allows 5

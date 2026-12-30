@@ -198,7 +198,6 @@ fn add_hrefs<'s>(section: &'s AssessmentSection, items: &mut Hrefs<'s>, sections
             SectionMember::SectionRef(section_ref) => {
                 sections.insert(&section_ref.identifier, &section_ref.href);
             }
-            SectionMember::Include(_) => panic!("a section read from a package holds no inclusion"),
         }
     }
 }

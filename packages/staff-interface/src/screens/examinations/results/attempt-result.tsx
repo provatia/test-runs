@@ -79,9 +79,11 @@ export function AttemptResult({
                 ? []
                 : [`${words.statuses[result.status]}.`]),
               words.completed(shownMoment(result.completed_at, language)),
-              result.released_at === undefined
-                ? words.notReleased
-                : words.releasedAt(shownMoment(result.released_at, language)),
+              result.status === "cancelled"
+                ? words.neverReleased
+                : result.released_at === undefined
+                  ? words.notReleased
+                  : words.releasedAt(shownMoment(result.released_at, language)),
             ].join(" ")}
           </p>
           <CutShort result={result} scopes={scopes} />

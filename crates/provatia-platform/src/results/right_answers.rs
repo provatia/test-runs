@@ -155,7 +155,8 @@ pub(crate) struct RightAnswers {
     /// The candidates who opened it.
     #[schema(minimum = 30)]
     opened: u32,
-    /// Those of them who answered it right.
+    /// Those of them who answered it right, which is with the greatest score
+    /// it gives.
     #[schema(minimum = 0)]
     right: u32,
     /// The question, for a request with `content:read` as well.

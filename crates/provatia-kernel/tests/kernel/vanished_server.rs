@@ -77,6 +77,18 @@ impl ThroughProxy {
     async fn send(&self, request: RequestBuilder) -> Checked {
         self.client.api.send(request.timeout(ANSWER_TIMEOUT)).await
     }
+
+    /// Waits until the instance answers what `ask` asks with success, which it
+    /// does once it has noted that it serves.
+    async fn serves_again(&self, ask: impl Fn() -> RequestBuilder) {
+        let status = poll_within(
+            ANSWER_TIMEOUT,
+            async || self.send(ask()).await.status,
+            |status| *status == StatusCode::OK,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "the instance serves again");
+    }
 }
 
 /// Checks that `answer`, to a request made at `asked`, says within a minute
@@ -126,13 +138,7 @@ async fn requests_whose_server_is_gone_are_answered_and_the_instance_serves_the_
     for answer in [first, second, third, fourth] {
         assert_given_up(&answer, asked);
     }
-    let status = poll_within(
-        ANSWER_TIMEOUT,
-        async || kernel.send(read()).await.status,
-        |status| *status == StatusCode::OK,
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK, "the instance reads again");
+    kernel.serves_again(read).await;
     let after = replaced.elapsed();
     assert!(after < Duration::from_mins(1), "read again after {after:?}");
     assert_eq!(
@@ -170,14 +176,14 @@ async fn a_waiting_request_whose_server_is_gone_as_it_reads_is_answered() {
     let follow = |query: &str| {
         let path = format!("/v1/attempts/{attempt}/state?{query}");
         let request = kernel.client.api.get(&path, &token);
-        kernel.send(request.header("origin", ORIGIN))
+        request.header("origin", ORIGIN)
     };
-    let seen = follow("wait=0").await.json()["version"].clone();
+    let seen = kernel.send(follow("wait=0")).await.json()["version"].clone();
 
     let waited = Duration::from_secs(3);
     let asked = Instant::now();
     let (answer, ()) = tokio::join!(
-        follow(&format!("seen={seen}&wait={}", waited.as_secs())),
+        kernel.send(follow(&format!("seen={seen}&wait={}", waited.as_secs()))),
         async {
             tokio::time::sleep(waited / 2).await;
             let holder = kernel.lock("deliveries").await;
@@ -187,5 +193,5 @@ async fn a_waiting_request_whose_server_is_gone_as_it_reads_is_answered() {
 
     assert_given_up(&answer, asked + waited);
     assert_eq!(answer.header("access-control-allow-origin"), "*");
-    assert_eq!(follow("wait=0").await.status, StatusCode::OK);
+    kernel.serves_again(|| follow("wait=0")).await;
 }

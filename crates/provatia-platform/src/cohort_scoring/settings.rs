@@ -161,7 +161,6 @@ impl Structure {
                     self.parts.insert(nested.identifier.to_string(), None);
                     None
                 }
-                SectionMember::Include(_) => None,
             };
             match (&mut items, held) {
                 (Some(items), Some(held)) => items.extend(held),

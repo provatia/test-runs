@@ -27,7 +27,12 @@ import {
 const { itemBank: words } = ITEM_BANK;
 
 /** What a refused deletion states when nothing references the content. */
-const UNREFERENCED = { examinations: 0, test_versions: [], deliveries: [] };
+const UNREFERENCED = {
+  examinations: 0,
+  test_versions: [],
+  content: [],
+  deliveries: [],
+};
 
 /** The refusal of a deletion of content that `referencedBy` keeps. */
 async function inUse(referencedBy: object): Promise<Response> {
@@ -94,13 +99,14 @@ async function deleting(
   return { host, requests };
 }
 
-test("a refused deletion names the tests that hold a question, and asks for none of them", async () => {
+test("a refused deletion names the tests and the question sets that hold a question, and asks for none of them", async () => {
   const { host, requests } = await deleting("itm_1", () =>
     inUse({
       test_versions: [
         { test: "tst_1", title: "Planets", version: 1 },
         { test: "tst_1", title: "Planets", version: 2 },
       ],
+      content: [{ content: "sec_1", title: "Inner planets", version: 3 }],
     }),
   );
   await expect
@@ -113,8 +119,9 @@ test("a refused deletion names the tests that hold a question, and asks for none
     .toEqual([
       ["Planets version 1", "/item-bank/tst_1/versions/1"],
       ["Planets version 2", "/item-bank/tst_1/versions/2"],
+      ["Inner planets", "/item-bank/sec_1"],
     ]);
-  expect(requests().filter((path) => path.includes("tst_1"))).toEqual([]);
+  expect(requests().filter((path) => /tst_1|sec_1/.test(path))).toEqual([]);
 });
 
 test.for<[string, readonly Scope[], string]>([

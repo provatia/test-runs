@@ -419,8 +419,8 @@ async function showReleased(
 
 /**
  * Shows `end` with the result of the entry's last attempt and the choice to
- * keep or cancel it. The tab keeps the entry token, so that a page loaded
- * again offers it again.
+ * keep or cancel it, and asks for it again while its scores are given again.
+ * The tab keeps the entry token, so that a page loaded again offers it again.
  */
 async function offer(
   way: Way,
@@ -428,15 +428,22 @@ async function offer(
   end: EndView,
   signal: AbortSignal,
 ): Promise<void> {
-  const offered = await way.options.endpoints.choice(entryToken, signal);
-  if (signal.aborted) {
-    return;
-  }
-  if (offered.ok) {
-    const { value: choice } = offered;
-    show(way, { ...end, endedAt: choice.completed_at, choice });
-  } else {
-    await goOnFrom(way, entryToken, offered, signal);
+  for (let asked = 0; ; asked += 1) {
+    const offered = await way.options.endpoints.choice(entryToken, signal);
+    if (signal.aborted) {
+      return;
+    }
+    if (!offered.ok) {
+      await goOnFrom(way, entryToken, offered, signal);
+      return;
+    }
+    const { value: choice, tag } = offered;
+    show(way, { ...end, endedAt: choice.completed_at, choice, tag });
+    if (choice.status !== "awaiting_rescoring") {
+      return;
+    }
+    // From 2 to 30 seconds, each about twice the one before.
+    await pause(way, signal, pauseBeforeRetry(asked + 3));
   }
 }
 
@@ -674,7 +681,8 @@ export async function complete(
 
 /**
  * Keeps or cancels the result offered, as `chosen` says, and then says
- * which, with the result where it is kept and released at once.
+ * which, with the result where it is kept and released at once; or offers it
+ * again where it is another than the one shown, or about to be.
  */
 export async function choose(way: Way, chosen: Choice): Promise<void> {
   const entryToken = entryTokenOf(way);
@@ -689,11 +697,11 @@ export async function choose(way: Way, chosen: Choice): Promise<void> {
     return;
   }
   const signal = begin(way);
-  const { choice: offered, ...end } = view;
+  const { choice: offered, tag, ...end } = view;
   show(way, { ...end, result: "awaited" });
   const made = await way.options.endpoints.choose(
     entryToken,
-    [offered.attempt, chosen],
+    [offered.attempt, chosen, tag],
     signal,
   );
   if (signal.aborted) {
@@ -710,6 +718,12 @@ export async function choose(way: Way, chosen: Choice): Promise<void> {
     } else {
       leave(way, told);
     }
+  } else if (
+    made.status === 412 ||
+    made.problem?.code === "rescoring_in_progress"
+  ) {
+    const unsaved = made.status === 412 ? "changed" : "scoredAgain";
+    await offer(way, entryToken, { ...end, unsaved }, signal);
   } else {
     // Chosen in another browser, closed, or not answered.
     await goOnFrom(way, entryToken, made, signal);

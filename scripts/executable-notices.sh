@@ -26,6 +26,8 @@
 #
 # A POSIX shell runs it, the one of the image that builds the executables.
 set -eu
+# Every computer sorts alike, so that each writes the same.
+export LC_ALL=C
 cd "$(dirname "$0")/.."
 service=$1
 directory=$2
@@ -57,10 +59,10 @@ awk -F '|' '{
   gsub("/", " OR ", $2)
   url = crate[3] == "" ? "pkg:cargo/" crate[1] "@" version : ""
   print crate[1] "|" version "|" $2 "|" url "|"
-}' "$work/tree" | LC_ALL=C sort -u >"$work/parts"
+}' "$work/tree" | sort -u >"$work/parts"
 
 # Prints each comment that grants a licence, such as that of a file taken from
-# elsewhere, and once where only its years differ.
+# elsewhere, and once, as the first source has it, where only its years differ.
 # shellcheck disable=SC2016 # The fields are awk's.
 licences_in_comments='
   function end() {
@@ -104,7 +106,7 @@ while IFS='|' read -r name version licence url _; do
     carry "$name" "$version" "$licence" "$file"
   done <"$work/files"
   find "$sources"/*/"$name-$version" -type f \( -name '*.rs' -o -name '*.[chS]' \) \
-    -exec awk "$licences_in_comments" {} + >"$work/comments"
+    -print0 | sort -z | xargs -0 awk "$licences_in_comments" >"$work/comments"
   if [ -s "$work/comments" ]; then
     carry "$name" "$version" "$licence" "$work/comments"
   fi

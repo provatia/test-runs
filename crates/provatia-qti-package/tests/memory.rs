@@ -81,9 +81,6 @@ fn a_document_that_cannot_fit_is_rejected_before_it_is_expanded() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let limit = 20_000_000;
     let blank = " ".repeat(25_000_000);
-    let includes = item(
-        r#"<p><xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="../a.txt" parse="text"/></p>"#,
-    );
     let beside = |items: String, path: &str| {
         let file = (path.to_owned(), blank.clone().into_bytes());
         with_files(&[items], "", "", vec![file])
@@ -91,7 +88,6 @@ fn a_document_that_cannot_fit_is_rejected_before_it_is_expanded() {
     let resolution = "modules/module_resolution.js";
     for (file, archive) in [
         ("items/0.xml", package(&[item(&blank)], "")),
-        ("items/0.xml", beside(includes, "a.txt")),
         (resolution, beside(graph_item("graph", ""), resolution)),
         (
             "imsmanifest.xml",

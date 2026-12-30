@@ -65,14 +65,16 @@ impl PlatformDatabase {
     /// What `operation` returns, and the number of statements its requests
     /// send in transactions, an organisation's or the directory's, but
     /// those of the work the instance does beside them: the follower's,
-    /// the listing of organisations and the claims of the queue, which it
-    /// does every few seconds, and the reading of the API credential alone.
+    /// the listing of organisations, the claims of the queue, and the note
+    /// that it serves, which it does every few seconds, and the reading of
+    /// the API credential alone.
     pub(crate) async fn count_of<T>(&self, operation: impl Future<Output = T>) -> (T, usize) {
-        const BESIDE: [&str; 4] = [
+        const BESIDE: [&str; 5] = [
             BESIDE_REQUESTS[0],
             BESIDE_REQUESTS[1],
             "SELECT organization_id, name, tenant_id, created_at FROM organization_directory",
             "UPDATE queued_work SET claimed_until",
+            "UPDATE serving SET serves_until",
         ];
         let (returned, logged) = self.logged_by(operation).await;
         let mut open: BTreeMap<String, Vec<String>> = BTreeMap::new();

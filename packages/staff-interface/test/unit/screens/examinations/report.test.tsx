@@ -15,7 +15,7 @@ import {
   shownDate,
   shownTime,
 } from "../../../../src/time/shown.ts";
-import { localTimeZone } from "../../../../src/time/time-zone.ts";
+import { timeZoneName } from "../../../../src/time/time-zone.ts";
 import { Toasts } from "../../../../src/toast.tsx";
 import {
   answerRequests,
@@ -635,7 +635,7 @@ test.each([
     const day = shownDate(opens ?? "2027-01-12T01:00:00Z", "en");
     await expect
       .poll(() => host.textContent)
-      .toContain(`${day}, ${localTimeZone()}. `);
+      .toContain(`${day}, ${timeZoneName("en")}. `);
     expect(host.textContent).not.toContain("The last one finished");
   },
 );
@@ -708,7 +708,7 @@ test("the report of a room begins with who did not take it, and is signed for th
     .toBe(WORDS.heading("Bandung 1"));
   expect(asked()).toContain("/v1/examinations/exm_1/report?room=Bandung+1");
   expect(host.textContent).toContain(
-    `${shownDate("2027-01-16T03:04:00Z", "en")}, ${localTimeZone()}. The last one`,
+    `${shownDate("2027-01-16T03:04:00Z", "en")}, ${timeZoneName("en")}. The last one`,
   );
   expect(host.querySelector("h2")?.textContent).toBe("2 of 3 did not take it");
   expect(

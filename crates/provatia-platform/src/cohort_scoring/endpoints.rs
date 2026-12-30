@@ -33,8 +33,8 @@ use crate::state::ApiState;
 pub(crate) struct CohortScoringView {
     /// Whether a computation is due or at work.
     computing: bool,
-    /// The last computation, since the cohort scores last changed; absent
-    /// before the first has ended.
+    /// The last computation, by whose scores the results count; absent before
+    /// the first has ended, and once what it was computed from has changed.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     last_computation: Option<LastComputationView>,

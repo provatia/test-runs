@@ -2,10 +2,11 @@
 //! administrator turns them on, for a retention of 1 to 1,095 days: each
 //! stored as a JPEG of at most 400 pixels on its longer side, without the
 //! metadata of the file it was made from, sealed for its candidate record;
-//! returned only to a request with `admission:write`, for an entry, from 24
-//! hours before its examination opens until it closes; and erased with its
-//! record, at the retention, by the queue's worker as work of the kind
-//! [`Kind::Photos`], and when photos are turned off.
+//! returned to a request with `admission:write`, for an entry, from 24 hours
+//! before its examination opens until it closes, and beside that only in the
+//! copy of what is held about its candidate; and erased with its record, at
+//! the retention, by the queue's worker as work of the kind [`Kind::Photos`],
+//! and when photos are turned off.
 
 use std::collections::HashSet;
 
@@ -66,8 +67,8 @@ pub(crate) async fn load_retention(
 }
 
 /// The days as [`load_retention`] reads them, which stay until
-/// `transaction` ends, so that a photo stored under them is one a change of
-/// them finds.
+/// `transaction` ends, so that a change of them finds each photo stored, and
+/// each time due counted, by them.
 async fn lock_retention_shared(transaction: &mut PgConnection) -> Result<Option<i32>, sqlx::Error> {
     sqlx::query_scalar("SELECT photo_retention_days FROM organizations FOR SHARE")
         .fetch_one(transaction)
@@ -288,6 +289,9 @@ pub(crate) async fn update_due(
     examination: ExaminationId,
     entries: Option<&[EntryId]>,
 ) -> Result<(), sqlx::Error> {
+    let Some(days) = lock_retention_shared(transaction).await? else {
+        return Ok(());
+    };
     let due: Option<OffsetDateTime> = sqlx::query_scalar(
         // Locked in one order, so that two transactions wait one way.
         "WITH held AS (
@@ -298,16 +302,15 @@ pub(crate) async fn update_due(
              ORDER BY candidate_record_id FOR UPDATE),
          looked_at AS (
              UPDATE candidate_photos AS photo
-             SET due_at = photo.stored_at + make_interval(days => photo_retention_days)
-             FROM held, organizations
+             SET due_at = photo.stored_at + make_interval(days => $3)
+             FROM held
              WHERE photo.candidate_record_id = held.candidate_record_id
-               AND organizations.organization_id = photo.organization_id
-               AND photo_retention_days IS NOT NULL
              RETURNING due_at)
          SELECT min(due_at) FROM looked_at",
     )
     .bind(examination)
     .bind(entries)
+    .bind(days)
     .fetch_one(&mut *transaction)
     .await?;
     if let Some(due) = due {
@@ -333,7 +336,7 @@ pub async fn erase_due(
     now: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
     let mut transaction = organization_transaction(pool, organization).await?;
-    let Some(days) = load_retention(&mut transaction).await? else {
+    let Some(days) = lock_retention_shared(&mut transaction).await? else {
         return transaction.commit().await;
     };
     let retention = time::Duration::days(days.into());
@@ -412,8 +415,9 @@ pub(crate) fn sealing_context(organization: OrganizationId, record: CandidateRec
     summary = "Store a candidate's photo",
     description = "Stores, in the place of an earlier one, a copy of the photo of at most 400 pixels on its longer \
                    side, as a JPEG without the metadata of the file, such as where it was taken; a photo turned by \
-                   its orientation is stored as shown. The photo is shown again only for an entry of the record, \
-                   from 24 hours before its examination opens until its close.",
+                   its orientation is stored as shown. The photo is returned only for an entry of the record, \
+                   from 24 hours before its examination opens until its close, and in the copy of what is held \
+                   about the candidate.",
     params(("record" = CandidateRecordId, Path, description = "The candidate record")),
     request_body(content((Vec<u8> = "image/jpeg"), (Vec<u8> = "image/png")), description = "A JPEG or a PNG image of at most 10 MiB and 10,000 pixels on a side"),
     responses(

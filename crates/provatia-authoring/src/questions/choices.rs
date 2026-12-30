@@ -18,10 +18,13 @@ pub struct AnswerOption {
     /// What names the option in a response, unique within the question: a
     /// letter or `_`, then letters, digits, `.`, `-`, and `_`. An option that
     /// stays in a later version keeps it, so that a response given to an
-    /// earlier one counts for the option its candidate chose.
+    /// earlier one counts for the option its candidate chose. It reaches the
+    /// candidate's browser, as the order of the options does, and the `uses`
+    /// or the `takes` of one: none of them should tell what is right.
     #[schema(value_type = String, example = "B")]
     pub id: Identifier,
-    /// Its text: one line, in the markup of QTI's HTML subset.
+    /// Its text: one line, in the markup of QTI's HTML subset, which reads
+    /// otherwise than that of each other option.
     pub text: Line,
 }
 
@@ -88,7 +91,8 @@ impl AnswerOption {
     }
 }
 
-/// How many a candidate chooses.
+/// How many a candidate chooses: bounds within which the number of right ones
+/// lies.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, ToSchema)]
 pub struct HowMany {
     /// The least number; none when absent.

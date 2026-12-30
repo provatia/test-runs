@@ -85,7 +85,7 @@ A rejected document comes back with its first `MAX_DIAGNOSTICS_REPORTED` violati
 | The document type declaration | Not read, so a reference to an entity it declares is rejected |
 | MathML and SSML | Trees of `ExtensionElement`, once checked against the schemas the XSD imports |
 | The content of a custom interaction, and a `template` of a portable custom one | Trees of `ExtensionElement`, unchecked but for unsafe markup |
-| `xi:include` | An `Include`, unresolved, its fallback read as the content it stands in for |
+| `xi:include` | Rejected: a document holds all of its content itself |
 
 Markup that would run script in the candidate's browser is rejected: an event-handler attribute and a URL with a scripting scheme anywhere (INT-003), and in content kept as written also an element that runs script or opens a browsing context, and a `data:` URL (INT-012). The interpretations named here are those of the [conformance suite](../../conformance/interpretations.md).
 
@@ -95,7 +95,6 @@ MathML and SSML, the vocabularies QTI embeds, are kept as written, as trees of `
 
 - Five things that the XSD refuses are read all the same: `specs/qti/content-model` "What reading leaves to a validator" names them.
 - An element of another vocabulary in MathML or SSML, such as one of SVG in an `annotation-xml`, is not checked against the schema of its own.
-- The file an inclusion names may hold what a check misses, such as the target of a branch rule, so such a check reports nothing where a document holds an inclusion.
 - A section document may branch to a node of the test that includes it. Reading the test with its section documents and items checks what each names of the others.
 - A model built or changed in code is written as it is. One that `read` returned is written as a document that validates and reads back to an equal model, unless the document read was at one of the reader's limits of attributes, namespace declarations, or elements and attributes: the writer declares `xsi:schemaLocation` on the root, and a namespace where an element first needs it, which may pass the limit.
 
@@ -162,7 +161,7 @@ The library resolves no file. `describe`, and reading a test with its documents,
 | `vendor_extensions` | The custom interactions and custom operators of items, tests, and section documents, and the selections and orderings a vendor extends, each with its position |
 | `answer_scores` | What one answer gives the score of an item, from the worst to the best |
 | `value_types` | The rejection of a rule whose expression gives no value its variable holds and of a comparison of values of two types, each with what to write, and the type of each expression |
-| `unmatched_keys` | The keys that no candidate can give and those of more answers than a candidate can give, the items that score nobody, and that of the items of `qti-examples`, the conformance fixtures, and `content/` one alone is reported, an example whose key has a pair the wrong way round |
+| `unmatched_keys` | The keys that no candidate can give and those of more answers than a candidate can give, the items that score nobody, and which items of `qti-examples`, the conformance fixtures, and `content/` are reported: nine examples, each a gap match whose key has more pairs than its interaction takes |
 | `out_of_place` | That an element out of place is reported once, and nothing on its account |
 | `unsafe_markup` | The rejection of markup that would run script |
 | `element_ids` | The IDs of a document, and the references to them |
