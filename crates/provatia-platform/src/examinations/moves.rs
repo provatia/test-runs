@@ -136,12 +136,12 @@ pub(crate) async fn moved_to(
              UNION
              SELECT move.to_entry_id FROM moved JOIN entry_moves AS move USING (entry_id)
          )
-         SELECT target.title, COALESCE((hours->>'opens_at')::timestamptz, target.opens_at)
+         SELECT target.title, COALESCE((named->>'opens_at')::timestamptz, target.opens_at)
          FROM moved
          JOIN entries AS added USING (entry_id)
          JOIN examinations AS target USING (examination_id)
-         LEFT JOIN jsonb_array_elements(target.room_hours) AS hours
-             ON hours->>'room' = added.room
+         LEFT JOIN jsonb_array_elements(target.rooms) AS named
+             ON named->>'name' = added.room
          WHERE added.state <> 'withdrawn'",
     )
     .bind(entry)

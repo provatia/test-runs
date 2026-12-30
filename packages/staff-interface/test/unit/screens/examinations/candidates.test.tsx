@@ -25,6 +25,7 @@ import {
   COORDINATOR,
   DRAFT,
   INVIGILATOR_OF_LAB_2,
+  roomWith,
   titledTest,
 } from "./support.ts";
 
@@ -367,7 +368,7 @@ test("a group and one candidate are entered in the first room of an examination,
           ? { data: [], added: [] }
           : sent.length === 0
             ? undefined
-            : { ...DRAFT, rooms: [{ name: "Lab 2", entries: 20 }] };
+            : { ...DRAFT, rooms: [roomWith("Lab 2", 20)] };
   });
   press(await shownButton(host, WORDS.addGroup));
   await page.getByLabelText(WORDS.room).fill("Lab 2");
@@ -447,7 +448,7 @@ test("adding a candidate who was found gives the focus to the heading, since the
 
 /** platform/staff-interface/examinations#Room of one's own not chosen */
 test("a candidate is entered in the room of the invigilator who finds and adds them, whether anybody sits there yet or not", async () => {
-  for (const rooms of [[], [{ name: "Lab 2", entries: 20 }]]) {
+  for (const rooms of [[], [roomWith("Lab 2", 20)]]) {
     const sent: unknown[] = [];
     const { host } = draftOf(
       (path, body) => {
@@ -486,7 +487,7 @@ test("a group is entered in a room of the examination that is chosen, and in non
           ? { data: [], added: [] }
           : undefined;
     },
-    { rooms: [{ name: "Lab 2", entries: 20 }] },
+    { rooms: [roomWith("Lab 2", 20)] },
   );
   press(await shownButton(host, WORDS.addGroup));
   const room = page.getByRole("combobox", { name: WORDS.room });

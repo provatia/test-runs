@@ -33,6 +33,10 @@ export const INDONESIAN: FirstStrings = {
     openSafeExamBrowser: "Buka Safe Exam Browser",
     withoutSafeExamBrowser:
       "Jika tidak ada yang terbuka, Safe Exam Browser belum terpasang di komputer ini: beri tahu pemberi kode Anda.",
+    otherConfiguration:
+      "Safe Exam Browser ini tidak dibuka untuk ujian ini. Beri tahu pemberi kode Anda.",
+    otherVersion:
+      "Ujian ini tidak menerima versi Safe Exam Browser ini. Beri tahu pemberi kode Anda.",
   },
   unanswered: {
     title: "Halaman ini tidak bisa dimuat",

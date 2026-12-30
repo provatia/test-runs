@@ -30,12 +30,12 @@ import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
 import { ActionLink, Link } from "../../../navigation/routing.tsx";
-import { shownRemaining, shownWindow } from "../../../time/shown.ts";
+import { shownEnd, shownRemaining, shownWindow } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { partsOf } from "../named.ts";
 import { QuitPassword } from "../quit-password.tsx";
-import { coversWhole, type Reach } from "../reach.ts";
-import { hoursOf, reportOf } from "../rooms/rooms.ts";
+import { isUnassigned, type Reach } from "../reach.ts";
+import { filled, hoursOf, reportOf } from "../rooms/rooms.ts";
 import { Behind } from "./behind.tsx";
 import { CommonEnd } from "./common-end.tsx";
 import { Everyone } from "./everyone.tsx";
@@ -150,6 +150,7 @@ function Room({
     suspended: paused,
     not_started: notStarted,
     still_to_come: toCome,
+    may_start_again: again,
     examination_suspended: isPaused,
   } = counts;
   const unitName = useUnitNames(examination, counts.timed_units.length > 1);
@@ -228,22 +229,24 @@ function Room({
     onChanged();
   };
   const resumeEveryone = () => intervene("resumption", words.resumedCount);
+  const covers = examination.covers_every_entry;
   /** Whether they may end a pause of the whole examination. */
-  const mayResumeWhole =
-    abilities.isIntervening && coversWhole(me, examination);
+  const mayResumeWhole = abilities.isIntervening && covers;
   const haveAllFinished =
     counts.completed > 0 && counts.completed + counts.withdrawn === total;
   const longest = counts.longest_remaining_seconds ?? 0;
-  // Who has no assignment here is shown nobody.
-  const isUnassigned = isOpen && total === 0 && examination.entries > 0;
-  const [only, ...others] = examination.rooms;
+  const isNobodyTheirs = isOpen && !covers && total === 0;
+  const rooms = filled(examination);
+  const [only, ...others] = rooms;
   /** The room chosen, or the only one the staff member covers. */
   const inView =
     room !== ""
       ? room
-      : others.length === 0 && !coversWhole(me, examination)
+      : others.length === 0 && !covers
         ? only?.name
         : undefined;
+  /** Whether every entry of the examination is in view. */
+  const isWhole = covers && room === "";
   const hours = hoursOf(examination, inView ?? null);
   // The examination goes on elsewhere once a room of it is over.
   const isRoomOver =
@@ -256,7 +259,7 @@ function Room({
     if (!isOpen || isAwaited) {
       return words.title;
     }
-    if (isUnassigned) {
+    if (isNobodyTheirs) {
       return words.nobodyYours;
     }
     const needed =
@@ -280,7 +283,7 @@ function Room({
       return words.allPaused(paused);
     }
     if (isRoomOver || haveAllFinished) {
-      return words.allFinished;
+      return isWhole ? words.allFinished : words.allHereFinished;
     }
     if (isPaused) {
       return words.wholePaused;
@@ -292,14 +295,15 @@ function Room({
   };
   const parent = { to: `/examinations/${id}`, title: examination.title };
   const choice =
-    examination.rooms.length === 0 ? null : (
+    rooms.length < 2 ? null : (
       <Select
         label={words.room}
         options={[
           { value: "", label: words.everyRoom },
-          ...byName(examination.rooms, ({ name }) => name, language).map(
-            ({ name }) => ({ value: name, label: name }),
-          ),
+          ...byName(rooms, ({ name }) => name, language).map(({ name }) => ({
+            value: name,
+            label: name,
+          })),
         ]}
         value={room}
         onChange={onRoomChosen}
@@ -323,6 +327,7 @@ function Room({
         // That the room is over is said as it comes; the counts, which change
         // with every reading, are not.
         <>
+          {choice === null && inView !== undefined ? <p>{inView}</p> : null}
           <p>
             <span role="status">
               {!isOpen
@@ -332,12 +337,19 @@ function Room({
                 : isRoomOver
                   ? words.roomIsOver
                   : haveAllFinished
-                    ? words.mayClose
-                    : isUnassigned
+                    ? again > 0
+                      ? words.mayStartAgain(
+                          again,
+                          shownEnd(hours.closes_at, language),
+                        )
+                      : isWhole
+                        ? words.mayClose
+                        : null
+                    : isUnassigned(me, examination)
                       ? words.askForRoom
                       : null}
             </span>
-            {isOpen && !haveAllFinished && !isRoomOver && !isUnassigned
+            {isOpen && !haveAllFinished && !isRoomOver && !isNobodyTheirs
               ? `${words.writingCount(writing, total)}${
                   longest === 0
                     ? ""
@@ -540,8 +552,10 @@ export function Invigilation({
   });
   const [chosen, setChosen] = useRoomChosen(id);
   // A room that no entry is in any more is not one to choose.
-  const isGone = examination.value?.rooms.every(({ name }) => name !== chosen);
-  const room = isGone === true ? "" : chosen;
+  const isGone =
+    examination.value !== undefined &&
+    filled(examination.value).every(({ name }) => name !== chosen);
+  const room = isGone ? "" : chosen;
   const observed = useObservedRoom(id, room === "" ? undefined : room);
   if (examination.value === undefined || observed.value === undefined) {
     return (

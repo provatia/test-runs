@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import { ExaminationCandidates } from "../../../../src/screens/examinations/candidates.tsx";
 import { ExaminationScreen } from "../../../../src/screens/examinations/examination.tsx";
 import type { Reach } from "../../../../src/screens/examinations/reach.ts";
 import {
@@ -12,7 +13,7 @@ import {
   press,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT } from "./support.ts";
+import { DRAFT, roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -26,7 +27,7 @@ const IN_ROOMS: ExaminationInFull = {
   candidates_read: "score",
   results_released: "by_staff",
   entries: 30,
-  rooms: [{ name: "Lab 2", entries: 20 }],
+  rooms: [roomWith("Lab 2", 20)],
 };
 
 /** What reaches every room, as its page names it in either state. */
@@ -37,10 +38,10 @@ const OF_THE_WHOLE = [
   WORDS.delete,
 ];
 
-/** An invigilator with an assignment to `room`; to every room without one. */
-function assignedTo(room: string | null): Reach {
+/** An invigilator with an assignment to each of `rooms`, `null` for all. */
+function assignedTo(...rooms: readonly (string | null)[]): Reach {
   return {
-    assignments: [{ examination: "exm_1", room }],
+    assignments: rooms.map((room) => ({ examination: "exm_1", room })),
     roles: ["invigilator"],
     scopes: [
       "candidates:read",
@@ -56,8 +57,9 @@ function assignedTo(room: string | null): Reach {
 async function offered(
   state: "draft" | "published",
   me: Reach,
+  has: Partial<ExaminationInFull> = {},
 ): Promise<(string | null)[]> {
-  answerRequests(() => ({ ...IN_ROOMS, state }));
+  answerRequests(() => ({ ...IN_ROOMS, state, ...has }));
   const { host } = showScreen(<ExaminationScreen id="exm_1" me={me} />);
   await expect.poll(() => host.textContent).toContain(ENGLISH.areas.candidates);
   press(buttonOf(host, ENGLISH.more));
@@ -71,13 +73,53 @@ async function offered(
 test.for(["draft", "published"] as const)(
   "someone assigned to one room is offered nothing that reaches every room of a %s examination",
   async (state) => {
-    const texts = await offered(state, assignedTo("Lab 2"));
+    const texts = await offered(state, assignedTo("Lab 2"), {
+      covers_every_entry: false,
+    });
 
     expect(texts).toContain(WORDS.makeLike);
     expect(texts.filter((text) => OF_THE_WHOLE.includes(text ?? ""))).toEqual(
       [],
     );
     expect(texts.includes(WORDS.accessCodes)).toBe(state === "published");
+  },
+);
+
+/**
+ * platform/staff-interface/examinations#Invigilator of no room of it
+ * platform/staff-interface/examinations#Invigilator of an empty room
+ */
+test.for([
+  ["no room of it", [], EXAMINATIONS.invigilation.askForRoom, false],
+  ["an empty room", ["Lab 9"], WORDS.nobodyInRoom, true],
+] as const)(
+  "whoever is assigned to %s is told why they see no candidate of an examination",
+  async ([, rooms, said, adds]) => {
+    const examination = {
+      ...IN_ROOMS,
+      state: "published",
+      covers_every_entry: false,
+      entries: 0,
+      rooms: [],
+      codes_used: true,
+    };
+    answerRequests((path) =>
+      path === "/v1/examinations/exm_1" ? examination : { data: [] },
+    );
+    const me = assignedTo(...rooms);
+    const page = showScreen(<ExaminationScreen id="exm_1" me={me} />);
+    await expect.poll(() => page.host.textContent).toContain(said);
+    const filled = [...page.host.querySelectorAll('[data-variant="primary"]')];
+    expect(filled.map(({ textContent }) => textContent)).toEqual(
+      adds ? [WORDS.addCandidates] : [],
+    );
+    page.show(null);
+
+    const { host } = showScreen(<ExaminationCandidates id="exm_1" me={me} />);
+    await expect.poll(() => host.querySelector("h1")).not.toBeNull();
+    expect(host.textContent.includes(said)).toBe(!adds);
+    expect(host.querySelector("input[type=search]") !== null).toBe(adds);
+    expect(host.textContent).not.toContain(WORDS.nobodyEntered);
   },
 );
 
@@ -117,14 +159,7 @@ test("an examination leads to its marking and its cohort scores where it has any
     WORDS.settings,
   ]);
   const held = await rowsOf({
-    // A room that nobody sits in yet.
-    room_hours: [
-      {
-        room: "Lab 3",
-        opens_at: IN_ROOMS.opens_at,
-        closes_at: IN_ROOMS.closes_at,
-      },
-    ],
+    rooms: [roomWith("Lab 3", 0)],
     responses_to_mark: 4,
     cohort_scores: [
       {

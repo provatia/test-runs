@@ -63,8 +63,9 @@ export const INDONESIAN: Strings = {
       `${organization}, di ${address}. Peran Anda: ${roles.join(", ")}`,
     verificationHeading: "Tambahkan aplikasi autentikator",
     verificationInstructions:
-      "Pindai ini dengan aplikasi autentikator, atau ketik kuncinya di sana. Lalu isi 6 angka yang muncul.",
-    eachSignIn: "Setiap kali masuk, Anda mengetik 6 angka dari aplikasi itu.",
+      "Pindai ini dengan aplikasi autentikator di ponsel, misalnya Google Authenticator, atau ketik kuncinya di sana. Lalu isi 6 angka yang muncul.",
+    eachSignIn:
+      "Setiap kali masuk, Anda mengetik 6 angka dari aplikasi itu. Bila belum punya, pasang dulu, misalnya Google Authenticator.",
     openApp: "Buka aplikasinya",
     copyKey: "Salin kuncinya",
     keyCopied: "Kuncinya sudah disalin.",
@@ -154,8 +155,6 @@ export const INDONESIAN: Strings = {
     missing_scope:
       "Peran Anda tidak mengizinkan ini. Mungkin peran Anda berubah: muat ulang halaman ini.",
     no_open_attempt: "Mereka tidak mengerjakan lagi.",
-    no_quit_password:
-      "Kata sandi keluarnya tidak bisa dibaca lagi: kunci yang menyegelnya hilang. Browser hanya bisa ditinggalkan lewat tautan di halaman terakhir.",
     no_response_to_mark:
       "Tidak ada lagi bagian Anda di sini: sisanya ada pada penilai lain, atau sudah Anda nilai.",
     no_time_limit: "Bagian ini tanpa batas waktu, jadi tidak perlu tambahan.",
@@ -183,8 +182,6 @@ export const INDONESIAN: Strings = {
       "Jawaban ini tidak lagi pada Anda, jadi nilainya tidak dicatat.",
     response_not_settled:
       "Jawaban ini belum dinilai, atau skornya masih disimpan, jadi skornya belum bisa dikoreksi.",
-    result_not_final:
-      "Salah satu yang dipilih belum final lagi, jadi tidak ada yang dirilis. Lihat lagi daftarnya.",
     results_released:
       "Hasil sudah dirilis, jadi yang dilihat peserta tetap seperti sekarang.",
     temporarily_unavailable: "Sedang terlalu sibuk. Coba lagi.",

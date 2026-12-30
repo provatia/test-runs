@@ -91,10 +91,8 @@ const ON_A_BOARD: &str = "UPDATE examinations SET score_board = true;";
 /// The examination is closed, and none of its results is released.
 const CLOSED: &str = "UPDATE examinations SET state = 'closed';";
 
-/// The examination is a draft, taken in Safe Exam Browser.
-pub(crate) const DRAFT: &str = "
-    UPDATE examinations SET state = 'draft', delivery_id = NULL, safe_exam_browser = true,
-                            browser_exam_keys = ARRAY[repeat('0', 64)];";
+/// The examination is a draft.
+pub(crate) const DRAFT: &str = "UPDATE examinations SET state = 'draft', delivery_id = NULL;";
 
 /// The test and the question set the paths name were made on the platform.
 pub(crate) const ASSEMBLED: &str = r#"
@@ -282,7 +280,7 @@ fn asking_the_kernel(operation: &Operation) -> (&'static [&'static str], Option<
             _,
             "/v1/examinations/{examination}/publication"
             | "/v1/examinations/{examination}/safe-exam-browser-configuration",
-        ) => &[DRAFT],
+        ) => &[DRAFT, IN_SAFE_EXAM_BROWSER],
         ("POST", "/v1/examinations")
         | ("PATCH", "/v1/examinations/{examination}/entries/{entry}") => {
             set(

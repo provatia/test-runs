@@ -164,13 +164,15 @@ change "$PROVATIA_PLATFORM_URL/v1/me" --data '{"locale": null}' > /dev/null
 { "locale": "id" }
 ```
 
-A request that replaces a score is made in the same way, on what the score was read from:
+A request that replaces a score, signs a report, or gives rooms to many is made in the same way, on what was read:
 
 | Request | Its `If-Match` holds the `ETag` of |
 |---|---|
 | [Correcting a score](marking.md#correcting-a-score) | `GET /v1/responses/{response}/marks` |
 | Giving [an outcome a CAT engine left out](results.md#an-outcome-a-cat-engine-left-out) | `GET /v1/attempts/{attempt}/result` |
 | Giving [a score from elsewhere](results.md#scores-from-elsewhere) | `GET /v1/examinations/{examination}/entries/{entry}`, whose tag its scores change too |
+| Signing a report | `GET /v1/examinations/{examination}/report`, of the same `room` |
+| Giving [rooms to many at once](examinations.md#rooms) | `GET /v1/examinations/{examination}` |
 
 A `PUT` of the score held already is answered as carried out, whatever tag it names, so one whose answer was lost may be sent again as it was. Without an `If-Match`, these replace what a colleague stored:
 
@@ -226,10 +228,10 @@ jq '{status, code, errors}' <<<"$refused"
 | 403 | `reauthentication_failed` | A change of one's password, or a confirmation, whose password or code is wrong, whichever it is |
 | 403 | `confirmation_required` | The operation needs a confirmation, `POST /v1/me/confirmation`, within the last 10 minutes; nothing is changed, and the request may be repeated after one, with the same `Idempotency-Key` |
 | 403 | `administrator_required` | The operation is an administrator's, and the request is no staff session of a staff member who holds the administrator role |
-| 403 | `not_assigned` | An operation on an entry, or a read of what it holds, in an examination with [rooms](examinations.md#rooms), that no assignment of the staff member covers; a room that they are not assigned to, for an entry without one; a release or read of its start code, or a read or signature of its report, that no assignment covers an entry for; a change, publication, closing, or deletion of the examination, or a removal of its last room, by a staff member assigned to rooms alone; or a read or change of a candidate record each of whose entries is in such an examination and covered by none, or its entry, by its identifier or its group, in any examination |
+| 403 | `not_assigned` | An operation on an entry, or a read of what it holds, in an examination with [rooms](examinations.md#rooms), that no assignment of the staff member covers; a room that they are not assigned to, for an entry without one; a release or read of its start code, or a read or signature of its report, that no assignment covers an entry for; a change, publication, closing, or deletion of the examination, rooms given to many of its entries at once, or a removal of its last room, by a staff member assigned to rooms alone; or a read or change of a candidate record each of whose entries is in such an examination and covered by none, or its entry, by its identifier or its group, in any examination |
 | 403 | `staff_member_required` | A signature of a report by a platform credential |
 | 403 | `cross_origin_request` | A staff request that changes something comes from [another origin](#requests-from-another-origin) |
-| 403 | `safe_exam_browser_required` | A candidate request of an examination taken in [Safe Exam Browser](#safe-exam-browser) does not carry the hashes of its keys; for an access code, `configuration` gives where the browser reads the examination's configuration |
+| 403 | `safe_exam_browser_required` | A candidate request of an examination taken in [Safe Exam Browser](#safe-exam-browser) does not carry the hashes of its keys; for an access code, `configuration` gives where the browser reads the examination's configuration, and is absent where it is open with it, and computes a Browser Exam Key that the examination does not list |
 | 403 | `organization_suspended` | Any operation that needs the kernel, while the operator [suspends the organisation](../operating.md#suspending-an-organisation); once they reinstate it, the request may be repeated |
 | 404 | `not_found` | No resource of the organisation, or no endpoint, has the path |
 | 405 | `method_not_allowed` | No endpoint at the path takes the method; `Allow` names those that one takes |
@@ -250,6 +252,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `examination_not_published` | An operation of a published examination on a draft |
 | 409 | `examination_not_closed` | A release, a computation of cohort scores, or a read or a signature of the report, before the close |
 | 409 | `room_not_finished` | A read or a signature of the report of a room whose hours are not over, or in which someone has not finished |
+| 409 | `too_few_entries` | [Rooms given to many at once](examinations.md#rooms), where fewer entries can be given one than the request names |
 | 409 | `result_not_final` | A release that names entries without a final result, each named in `errors`; the `reason` of each entry a release that names none leaves out; and a [computation of cohort scores](results.md#cohort-scores) asked for while attempts await a mark, which `attempts` names |
 | 409 | `cohort_scoring_in_progress` | A computation of cohort scores asked for while one of the examination is at work |
 | 409 | `no_cohort_scores` | A computation of cohort scores asked for an examination that states none |
@@ -297,7 +300,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `question_not_editable` | A version of an item [read as a question](item-bank.md#questions) that holds what a question does not |
 | 409 | `content_in_use` | A deletion of content that an examination, a test version, or a delivery references, as `referenced_by` states |
 | 410 | `position_expired` | A read of the [event log](events.md#how-long-events-are-kept) after a position whose next events are deleted; `position` is the one to go on after |
-| 412 | `precondition_failed` | A [change](#changes) of a resource or of a score, or a signature of a report, changed since its `ETag` was read; read it again |
+| 412 | `precondition_failed` | A [change](#changes), or another request made on what was read, of a resource, a score, or a report changed since its `ETag` was read; read it again |
 | 413 | `body_too_large` | A body over the [limit](../platform.md#limits) of its endpoint |
 | 415 | `unsupported_media_type` | A body of another media type than the endpoint takes |
 | 422 | `invalid_request` | A member, parameter, or identifier is not valid, or none that the endpoint takes, as `errors` names |
@@ -312,7 +315,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 422 | `too_many_reports` | A download in one document of the [score reports](results.md#score-reports) of an examination, or of a room, that has more than 10,000 |
 | 422 | `unknown_access_code` | No entry the candidate may enter has the access code |
 | 422 | `start_code_wrong` | A start of an attempt with a start code of neither the current period nor the one before |
-| 428 | `precondition_required` | A [change](#changes) of a resource or of a score, or a signature, without `If-Match` |
+| 428 | `precondition_required` | A [change](#changes), or another request made on what was read, without `If-Match` |
 | 500 | `internal_error` | A failure of the platform, logged; the request may be repeated |
 | 502 | `cat_engine_failed` | The kernel reached no CAT engine or token endpoint, or one refused its call; the request may be repeated |
 | 503 | `temporarily_unavailable` | The platform cannot serve the request now; it may be repeated after the seconds that the header `Retry-After` gives, as every answer with 503 does |

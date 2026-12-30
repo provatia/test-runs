@@ -397,6 +397,8 @@ pub(crate) enum Code {
     /// A candidate in the room may still start an attempt, or has not
     /// finished one, and the operation needs the room to be over.
     RoomNotFinished,
+    /// Fewer entries can be given another room than the request names.
+    TooFewEntries,
     /// An attempt of the entry has a result that awaits a mark or a cohort
     /// score, or is in progress, so its results are not released; or, of a
     /// computation of cohort scores, an attempt awaits a mark.
@@ -579,6 +581,7 @@ pub(crate) enum Code {
 
 impl Code {
     /// The status a problem with this code is answered with.
+    #[expect(clippy::too_many_lines, reason = "a line for each code")]
     pub(crate) const fn status(self) -> StatusCode {
         match self {
             Self::MalformedRequest => StatusCode::BAD_REQUEST,
@@ -611,6 +614,7 @@ impl Code {
             | Self::ExaminationNotPublished
             | Self::ExaminationNotClosed
             | Self::RoomNotFinished
+            | Self::TooFewEntries
             | Self::ResultNotFinal
             | Self::CohortScoringInProgress
             | Self::NoCohortScores
@@ -747,7 +751,9 @@ pub(crate) struct Problem {
     position: Option<String>,
     /// With `safe_exam_browser_required` of an access code: the `https`
     /// address, for 10 minutes, of the examination's configuration, which
-    /// Safe Exam Browser opens under the scheme `sebs`.
+    /// Safe Exam Browser opens under the scheme `sebs`; absent where the
+    /// browser is open with it, and is of a version whose Browser Exam Key
+    /// the examination does not list.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, format = "uri")]
     configuration: Option<String>,

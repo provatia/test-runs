@@ -9,13 +9,16 @@ const OF_ONE_SCREEN = [
   "configuration_not_served",
   "confirmation_required",
   "former_staff_member",
+  "no_quit_password",
   "question_not_editable",
   "questions_not_exchangeable",
+  "result_not_final",
   "sign_in_failed",
   "staff_member_active",
   "start_code_closed",
   "start_code_not_released",
   "test_changed",
+  "too_few_entries",
 ];
 
 /** The problems of requests that candidates make. */
