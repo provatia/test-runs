@@ -61,6 +61,7 @@ mod long_tests;
 mod metrics;
 mod notifications;
 mod openapi;
+mod outages;
 mod packages;
 mod parts;
 mod pins;

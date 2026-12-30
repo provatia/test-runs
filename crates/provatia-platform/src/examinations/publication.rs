@@ -641,6 +641,7 @@ mod tests {
             created_at: OPENS_AT,
             closed_at: None,
             read_at: OPENS_AT,
+            outages: Vec::new(),
         }
     }
 

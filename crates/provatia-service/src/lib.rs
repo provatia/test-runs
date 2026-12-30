@@ -11,6 +11,7 @@ pub mod health;
 pub mod key_replacement;
 pub mod log;
 pub mod notifications;
+pub mod outages;
 mod process;
 pub mod schema;
 pub mod sealing;

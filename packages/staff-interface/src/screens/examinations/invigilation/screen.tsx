@@ -33,6 +33,7 @@ import { ActionLink, Link } from "../../../navigation/routing.tsx";
 import { shownEnd, shownRemaining, shownWindow } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
 import { partsOf } from "../named.ts";
+import { OutagesNotice } from "../outages.tsx";
 import { QuitPassword } from "../quit-password.tsx";
 import { isUnassigned, type Reach } from "../reach.ts";
 import { filled, hoursOf, reportOf } from "../rooms/rooms.ts";
@@ -428,6 +429,7 @@ function Room({
     >
       {choice}
       <Behind refusal={unread} />
+      <OutagesNotice examination={examination} />
       {/* What was done though its answer was lost is not to be tried again. */}
       {everyone.refusal?.status === 0 && standing !== servedAt ? null : (
         <RefusalNotice

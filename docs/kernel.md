@@ -175,6 +175,7 @@ No request of a candidate reads more as its delivery, its tenant, or the install
 | Rescoring, its request | The completed attempts of the delivery, counted in one index | The content of the test |
 | Rescoring, erasure, and deletion of a delivery, in the background | Those of the attempts, 10 at a time | Constant, or the content of the test |
 | The count of attempts in progress, every 5 seconds | Those not completed, through an index of them alone | Constant |
+| The record of an [outage](#outages) | The deliveries of every tenant, once: 16 ms for 100,000 of them | The tenants, and the deliveries whose end moves |
 | Events of some types | Those after the position until the page is full, at most 10,000: an index of the types would spare them, and each event recorded would pay for it | The page |
 | Event lag, every 5 seconds | The positions the credentials of each tenant read, and one event of each tenant: the one work of an idle installation that grows with its tenants, since the gauge says which of them is not read | The tenants whose log is read |
 | Use of a tenant, which its operator asks for | The starts of the month in an index of them alone, and the tenant's assets, documents, and candidate files, none of which the answer holds: a count kept at each start would have all who start at once wait for one row | Constant |
@@ -211,7 +212,7 @@ sequenceDiagram
   R->>R: returns 11 and 13
 ```
 
-The trigger `hold_sequence` takes the number held, as an advisory lock that no other transaction waits for, and the function `provatia_event_horizon` looks for the lowest in `pg_locks`. A transaction that records no event holds none back, whatever else it does on the server. When events stop arriving, this query, run in the tenant's database, names the transaction that holds them:
+The trigger `hold_sequence` takes the number held, one for each transaction, as an advisory lock that no other transaction waits for, and the function `provatia_event_horizon` looks for the lowest in `pg_locks`. A transaction that records no event holds none back, whatever else it does on the server. When events stop arriving, this query, run in the tenant's database, names the transaction that holds them:
 
 ```sql
 SELECT pid, xact_start, state, query FROM pg_locks JOIN pg_stat_activity USING (pid)
@@ -232,6 +233,7 @@ Every instance runs each worker on each database, and the three kinds that run o
 | Time limits, the openings and closes of scheduled test parts, and the ends of deliveries | `attempt_deadlines`, `delivery_ends` | When each is due |
 | Erasures, deletions of deliveries, and rescorings | `bulk_jobs` | Once asked for |
 | Calls to CAT engines | `cat_engine_calls` | Once queued, 64 at once |
+| The note that the instance [serves](#outages) | `serving` | Every 5 seconds |
 | [Collection](#collection) of the object store | `leases` | Every day |
 | Deletion of expired idempotency keys, candidate session tokens, and [events](kernel-api/events.md#how-long-events-are-kept), 1,000 a transaction | `leases` | 30 minutes after the last deletion ended |
 | [Gauges](operating.md#logs-and-telemetry), by instances that export | `leases` | Every 5 seconds |
@@ -278,6 +280,21 @@ flowchart LR
 ### Deadlines
 
 A request about one attempt or one delivery applies a time limit or a delivery's end that has passed before it does anything else, so none finds the attempt in progress after it. The worker applies it for a candidate who sends nothing, at most a second late and the time processing takes; until then, a list of deliveries shows the delivery closed, one of attempts shows the attempt as it was, and a start returns it. A list that completed them itself would take about 9 ms more for each, close to a second a page after an examination, while the worker completed 3,001 in 3.8 seconds ([baseline](../performance/baseline.md)). A waiting request applies one itself that is 5 seconds late, one request at a time on an instance, so that a candidate learns of it whatever became of the worker.
+
+### Outages
+
+While no instance serves, candidates go on writing and nobody can give them time, so their time stands still. Every instance notes every 5 seconds in each database that it serves it. The first note after more than 15 seconds without one records an outage, from the note before it to itself:
+
+| What | Through an outage |
+|---|---|
+| A request, or a deadline, that comes before the outage is recorded, up to 5 seconds after an instance serves again | The request is refused with `temporarily_unavailable`, and the deadline waits: nothing is decided by a time that counts the outage |
+| An attempt in progress | Stands still from the beginning of the outage to its end, as if suspended. It does so once a request or a deadline next comes to it, since a statement over 10,000 attempts would keep them all waiting |
+| An attempt on a break, or one that awaits the opening of a test part | Leaves both at their hour. Where that has passed, its time runs from the end of the outage on |
+| The end of a delivery with an open attempt that falls within the outage, or less than 24 hours after it | Moves by as long as the outage lasted. Every other stays, for a client to move |
+| A scheduled test part, for whoever starts after the outage | Closes later by as long as the outage lasted in it, as for those who were in it |
+| The 10 minutes for which a call to a [CAT engine](#cat-engines) may fail | Leave the outage out |
+
+Of an outage tell the trail of each attempt that stood still, the event `outage.ended` of every tenant ([Events](kernel-api/events.md#event-types)), and the kernel's log, by a warning with when it began, when it ended, and how many attempts were in progress. A backup holds the last note before it, so the first after its restoration records the time between.
 
 ### Bulk jobs
 

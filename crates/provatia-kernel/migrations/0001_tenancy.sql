@@ -14,10 +14,11 @@
 -- provatia_directory claims rows of the queues of background work, and is
 -- the only role besides provatia_tenant that a policy lets read a queue. A
 -- fourth, provatia_metrics, owns the functions through which
--- provatia_directory reads the counts of the operational metrics, and a
--- fifth, provatia_expiry, those through which it deletes the idempotency
--- keys, candidate session tokens, and events that have expired. No
--- transaction takes any of these three; their functions run as them.
+-- provatia_directory reads the counts of the operational metrics and whom an
+-- outage met, and a fifth, provatia_expiry, those through which it deletes
+-- the idempotency keys, candidate session tokens, and events that have
+-- expired. No transaction takes any of these three; their functions run as
+-- them.
 
 -- Roles belong to the whole PostgreSQL cluster, so the databases of one
 -- installation, migrated at the same time, may each try to create them:

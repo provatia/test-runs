@@ -35,7 +35,7 @@ A position is opaque, and reveals nothing of other tenants ([Event positions](..
 | Type | Recorded when | Actor | `state` |
 |---|---|---|---|
 | `delivery.created` | A delivery is created | The credential | `test`, `test_version`, `state` |
-| `delivery.updated` | A delivery's title, review policy, end, schedule, keys of Safe Exam Browser, or credentials of CAT engines change | The credential | `title`, `review_policy`, `ends_at` when the delivery has an end, and `part_schedule` when it has one |
+| `delivery.updated` | A delivery's title, review policy, end, schedule, keys of Safe Exam Browser, or credentials of CAT engines change, or the kernel moves its end after an [outage](../kernel.md#outages) | The credential, or the kernel | `title`, `review_policy`, `ends_at` when the delivery has an end, and `part_schedule` when it has one |
 | `delivery.closed` | A delivery is closed, on request or at its end | The credential, or the kernel at the delivery's end | `state` |
 | `delivery.rescored` | The rescoring of a delivery ends: every completed attempt reflects its replacements, except those skipped, and the items whose `left_out` in the result says why not | The kernel | `attempts_skipped`, the number of completed attempts whose stored state could not be re-evaluated, and `skipped`, the identifiers of the first 1,000 |
 | `delivery.deleted` | A delivery is deleted | The credential | None |
@@ -49,6 +49,7 @@ A position is opaque, and reveals nothing of other tenants ([Event positions](..
 | `result.created` | A completed attempt's result is created | The actor of its `attempt.completed` | `attempt`, `status`, `revision` |
 | `result.revised` | A result gains a revision that does not make it final: a score supplied while another is still missing, a score corrected, or other versions that a rescoring scored it with | The credential that supplied the score; the kernel, for a rescoring | `attempt`, `status`, `revision` |
 | `result.finalized` | A result becomes final: at once for a fully machine-scored attempt, or in the revision after which it awaits no score, which records no `result.revised` | The actor of its `attempt.completed`; or of the revision: the credential that supplied the last score, or the kernel, for a rescoring after which none is awaited | `attempt`, `status`, `revision` |
+| `outage.ended` | The kernel serves again after an [outage](../kernel.md#outages), of which it tells every tenant; the resource is `{ "type": "outage" }`, with no identifier | The kernel | `began_at` and `ended_at`, between which the time of the attempts in progress stood still |
 
 An event's actor is a credential, named by its identifier, the candidate, or the kernel. `preview` is true on the events of a preview attempt and of its result, and on those of an erasure whose attempts are all previews, and false on every other. No event holds a candidate identifier, a response, a file, a comment, or a PNP document.
 
@@ -99,7 +100,7 @@ follow() {
     after=$(tail -n 1 "$processed" | cut -d ' ' -f 1)
     page=$(api "$PROVATIA_URL/v1/events?wait=55${after:+&after=$after}" \
       --header "Authorization: Bearer $PROVATIA_CREDENTIAL")
-    jq --raw-output '.data[] | "\(.position) \(.type) \(.resource.id // "candidate")"' <<<"$page" >>"$processed"
+    jq --raw-output '.data[] | "\(.position) \(.type) \(.resource.id // .resource.type)"' <<<"$page" >>"$processed"
   done
 }
 ```

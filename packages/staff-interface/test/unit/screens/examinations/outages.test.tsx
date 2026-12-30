@@ -1,0 +1,65 @@
+import type { ExaminationInFull } from "@provatia/platform-client";
+import type { ReactNode } from "react";
+import { expect, test } from "vitest";
+
+import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import { ExaminationScreen } from "../../../../src/screens/examinations/examination.tsx";
+import { Invigilation } from "../../../../src/screens/examinations/invigilation/screen.tsx";
+import { RoomScreen } from "../../../../src/screens/examinations/rooms/room.tsx";
+import { shownWindow } from "../../../../src/time/shown.ts";
+import { answerRequests, showScreen } from "../../../support.tsx";
+import { COORDINATOR, DRAFT, EMPTY_ROOM } from "./support.ts";
+
+const WORDS = EXAMINATIONS.examinations;
+
+/** The two outages of the examination, as the platform tells of them. */
+const OUTAGES = [
+  { began_at: "2027-01-11T08:10:00Z", ended_at: "2027-01-11T08:12:00Z" },
+  { began_at: "2027-01-11T08:50:00Z", ended_at: "2027-01-11T09:20:00Z" },
+];
+
+/** The text of `screen`, of the examination published with `of`, once `awaited` is read. */
+async function textOf(
+  screen: ReactNode,
+  of: Partial<ExaminationInFull>,
+  awaited: string,
+): Promise<string> {
+  answerRequests((path) =>
+    path === "/v1/examinations/exm_1"
+      ? { ...DRAFT, state: "published", ...of }
+      : path.includes("/observation/counts")
+        ? EMPTY_ROOM
+        : { data: [] },
+  );
+  const { host, show } = showScreen(screen);
+  await expect.poll(() => host.textContent).toContain(awaited);
+  const text = host.textContent;
+  show(null);
+  return text;
+}
+
+/** platform/outages#Invigilation after an outage */
+test.for([
+  ["an examination", "Mars", <ExaminationScreen id="exm_1" me={COORDINATOR} />],
+  ["a room", "Lab 2", <RoomScreen id="exm_1" name="Lab 2" me={COORDINATOR} />],
+  [
+    "the invigilation",
+    "Mars",
+    <Invigilation id="exm_1" me={COORDINATOR} arePhotosHeld={false} />,
+  ],
+] as const)(
+  "the page of %s says when Provatia could not be reached, and that time stood still",
+  async ([, title, screen]) => {
+    const told = await textOf(
+      screen,
+      { outages: OUTAGES },
+      WORDS.timeStoodStill,
+    );
+    for (const { began_at: began, ended_at: ended } of OUTAGES) {
+      expect(told).toContain(WORDS.wasAway(shownWindow(began, ended, "en")));
+    }
+    expect(told.split(WORDS.timeStoodStill)).toHaveLength(2);
+
+    expect(await textOf(screen, {}, title)).not.toContain(WORDS.timeStoodStill);
+  },
+);

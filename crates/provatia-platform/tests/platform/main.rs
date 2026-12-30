@@ -45,6 +45,7 @@ mod observation;
 mod openapi;
 mod operations;
 mod organization_removal;
+mod outages;
 mod own;
 mod pages;
 mod photos;

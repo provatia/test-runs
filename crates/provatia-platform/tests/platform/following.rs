@@ -31,7 +31,11 @@ use crate::instance::exports::{EXPORT_DEADLINE, collector, latest};
 use crate::instance::results::{description, final_results};
 use crate::instance::{Instance, PlatformDatabase, SendChecked, Served};
 use crate::kernel::{ATTEMPT, DELIVERY, admit, enter, refusal};
+use crate::outages::{HeldEnd, kernel_holding, state_ends};
 use crate::support::published_entries;
+
+/// When the outage began and ended that the stand-in's log tells of.
+const OUTAGE: (&str, &str) = ("2027-01-11T08:10:00Z", "2027-01-11T08:30:00Z");
 
 /// When an attempt completed that an event of the stand-in completes, 20
 /// minutes before the event was recorded.
@@ -83,6 +87,8 @@ impl Followed {
                             "completed_at": COMPLETED_AT,
                             "attempt": ATTEMPT,
                             "skipped": skipped,
+                            "began_at": OUTAGE.0,
+                            "ended_at": OUTAGE.1,
                         },
                     })
                 })
@@ -314,6 +320,52 @@ async fn a_close_that_two_instances_find_due_and_the_log_tells_of_is_recorded_on
     first.and(second).expect("it is closed");
     let recorded = followed.recorded().await;
     assert_eq!(recorded, ["entry.completed", "examination.closed"]);
+}
+
+/// platform/outages#Outage of the kernel alone
+#[tokio::test]
+async fn an_end_that_the_kernel_moved_is_the_examinations_and_its_outage_is_told_with_it() {
+    let end = HeldEnd::default();
+    let followed = Followed::new(
+        kernel_holding(&end),
+        &[("delivery.updated", DELIVERY), ("outage.ended", DELIVERY)],
+    )
+    .await;
+    state_ends(&followed.instance.database.pool).await;
+    let session = followed
+        .instance
+        .staff_session(
+            followed.organization,
+            "sari@example.org",
+            &[Role::Invigilator],
+        )
+        .await;
+    let path = format!("/v1/examinations/{}", followed.examination);
+    let first = followed.instance.read(&path, &session).await;
+    let moved = "2999-01-11T10:00:00Z";
+    *end.lock().expect("the delivery") = json!(moved);
+
+    followed.happened.store(2, Ordering::Relaxed);
+    let after = tokio::time::timeout(Duration::from_secs(30), async {
+        loop {
+            let read = followed.instance.read(&path, &session).await;
+            if read["ends_at"] == moved && read["outages"].is_array() {
+                break read;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("the examination ends when its delivery does");
+
+    let (began_at, ended_at) = OUTAGE;
+    assert_eq!(first.get("outages"), None);
+    assert_eq!(
+        after["outages"],
+        json!([{ "began_at": began_at, "ended_at": ended_at }])
+    );
+    assert_eq!(after["closes_at"], first["closes_at"]);
+    assert_eq!(followed.recorded().await, ["examination.changed"]);
 }
 
 /// The log of a tenant tells of its other clients' deliveries too. The kernel

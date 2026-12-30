@@ -29681,6 +29681,13 @@
             },
             "description": "What `offered_supports` offers besides, which stays in it when the\nneeds change, by the names of its elements, that of a setting after\nits support's and a slash."
           },
+          "outages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KernelOutage"
+            },
+            "description": "The outages of the kernel between its `opens_at` and its close, in\nwhich the time of every attempt stood still, the earliest first; absent\nwhen there was none, and in a list."
+          },
           "part_schedule": {
             "type": "array",
             "items": {
@@ -30913,6 +30920,26 @@
           "title": {
             "type": "string",
             "description": "The item's title."
+          }
+        }
+      },
+      "KernelOutage": {
+        "type": "object",
+        "description": "A time in which the kernel did not serve.",
+        "required": [
+          "began_at",
+          "ended_at"
+        ],
+        "properties": {
+          "began_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it began."
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it ended."
           }
         }
       },

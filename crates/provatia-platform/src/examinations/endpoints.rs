@@ -59,6 +59,7 @@ use crate::database::organization_transaction;
 use crate::examinations::offered_test::described;
 use crate::id::{ExaminationId, OrganizationId, TestId};
 use crate::marking::settings::{self, MarkingSettings, StatedSettings};
+use crate::outages::KernelOutage;
 use crate::records::AuditRecord;
 use crate::records::event_type::EventType;
 use crate::results::rescoring_changes::{EndedRescoring, load_ended};
@@ -213,6 +214,12 @@ pub(crate) struct ExaminationView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     config_key: Option<String>,
+    /// The outages of the kernel between its `opens_at` and its close, in
+    /// which the time of every attempt stood still, the earliest first; absent
+    /// when there was none, and in a list.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    outages: Vec<KernelOutage>,
     /// Its state.
     state: ExaminationState,
     /// The identifier of its delivery in the kernel, once published.
@@ -286,6 +293,7 @@ impl ExaminationView {
             safe_exam_browser: settings.safe_exam_browser,
             browser_exam_keys: settings.browser_exam_keys,
             config_key: examination.config_key,
+            outages: examination.outages,
             state: examination.state,
             delivery: examination.delivery.map(|delivery| delivery.to_string()),
             created_at: examination.created_at,

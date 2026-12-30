@@ -19,6 +19,7 @@ pub(crate) mod moves;
 pub(crate) mod needs;
 pub(crate) mod offered_test;
 pub(crate) mod part_schedule;
+mod postponement;
 mod practice;
 pub mod publication;
 pub(crate) mod rank;
@@ -40,9 +41,11 @@ use time::OffsetDateTime;
 
 use crate::id::ExaminationId;
 use crate::kernel::HeldIdentifier;
+use crate::outages::KernelOutage;
 use crate::records::Event;
 use crate::records::event_type::EventType;
 
+pub(crate) use self::postponement::postpone;
 pub use self::settings::CandidatesRead;
 pub use self::settings::ExaminationSettings;
 pub(crate) use self::settings::{
@@ -118,6 +121,10 @@ pub struct Examination {
     /// The time of the database, whose clock every instance compares its
     /// settings with, as the transaction that read it began.
     pub(crate) read_at: OffsetDateTime,
+    /// The outages of the kernel since it opened and until its close, the
+    /// earliest first; none while it is a draft, or read in a list.
+    #[sqlx(json)]
+    pub(crate) outages: Vec<KernelOutage>,
 }
 
 impl Examination {

@@ -76,6 +76,7 @@ fn main() -> ExitCode {
 | `LONGEST_RETRY_WAIT` | The longest wait before queued work that keeps failing is tried again |
 | `notifications` | Waking the requests of every instance that wait for a change committed on a database |
 | `schema` | The migrations of a release, applied to a database, and the check that it holds each as the release embeds it |
+| `outages` | The notes that a service serves a database, and the outage that the first after a gap finds |
 | `sealing` | Secrets a service stores and reads back |
 | `secret_key` | The two variables of the key that seals them, and the record of the key in the service's database |
 | `key_replacement` | What the `replace-key` commands share: passes over the stored secrets until none is left under the old key |

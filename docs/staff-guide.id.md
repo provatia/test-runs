@@ -582,6 +582,8 @@ Tekan namanya, dari **Periksa satu per satu** atau dari **Semua peserta**, yang 
 
 **Seluruh ruang** memuat **Jeda semua … orang**, **Lanjutkan semua … orang yang dijeda**, dan **Tambahan waktu untuk semua**, misalnya saat alarm kebakaran. Bila ada yang belum berhasil, "Ini belum berhasil untuk:" menyebut pesertanya.
 
+"Provatia tidak dapat dihubungi", dengan jamnya, tampil di sini dan di halaman ujian sesudah gangguan. Jangan beri tambahan waktu untuk itu: waktu semua peserta yang sedang mengerjakan berhenti selama gangguan, dan akhir ujian yang sudah dekat ikut mundur. Siapa pun yang tidak sempat mulai sebelum ujian ditutup mengikuti [ujian lain](#memasukkan-peserta-ke-ujian-lain).
+
 Selama semua ruang dijeda, peserta yang belum mulai juga tidak bisa mulai, termasuk setelah Anda melanjutkan peserta satu per satu: layar menulis "Tidak ada yang bisa mulai sampai ujian dilanjutkan untuk semua." Tekan **Lanjutkan untuk semua** untuk mengakhirinya. Tombol itu ada pada administrator dan siapa pun yang ditugaskan ke semua ruang.
 
 Bila ujian memakai **Semua berhenti**, jeda dan tambahan waktu tidak menggesernya: layar menulis "Semua berhenti pukul …, juga yang dijeda atau diberi tambahan waktu." Untuk menambah waktu semua orang, siapa pun yang boleh mengubah pengaturan seluruh ujian menekan **Ubah waktu berhentinya** di sampingnya, lalu mengisi waktu yang lebih akhir.

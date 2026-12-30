@@ -243,7 +243,7 @@ The kernel SHALL record, with the kernel time at which it occurred, every entry 
 - **THEN** the attempt's trail records the elapsed time limit of the test, and none of the section, which was not ended
 
 #### Scenario: Time limits applied late
-- **WHEN** a section's maximum time elapses 1 minute into an attempt and the test's 10 minutes into it, while the kernel does not run, and the kernel applies both when it starts again 15 minutes into the attempt
+- **WHEN** a section's maximum time elapses 1 minute into an attempt and the test's 10 minutes into it, and the kernel, which serves all along, comes to both only 15 minutes into the attempt
 - **THEN** the attempt's trail records the section's elapsed time limit at 1 minute, and the test's, with the completion, at 10
 
 #### Scenario: Adaptive stage in the trail

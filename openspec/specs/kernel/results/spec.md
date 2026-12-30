@@ -24,8 +24,8 @@ When an attempt is completed, the kernel SHALL produce a result containing the t
 ### Requirement: Moment an attempt completed
 The result of an attempt and its `attempt.completed` event SHALL give the moment the attempt completed: that of the request that ended it, or, where the end of its time or of its delivery did, that end, however late the kernel comes to it.
 
-#### Scenario: Time and end that passed while the kernel did not run
-- **WHEN** a delivery ends 15 minutes after an attempt of a test of 10 minutes started, a second attempt started 8 minutes after the first, and the kernel does not run from then until 30 minutes after the first started
+#### Scenario: Time and end that the kernel came to late
+- **WHEN** a delivery ends 15 minutes after an attempt of a test of 10 minutes started, a second attempt started 8 minutes after the first, and the kernel, which serves all along, comes to both only 30 minutes after the first started
 - **THEN** the result and the event of the first say that it completed 10 minutes after it started, and those of the second at the delivery's end
 
 ### Requirement: Items never opened
