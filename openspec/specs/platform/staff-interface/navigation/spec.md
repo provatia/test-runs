@@ -103,11 +103,11 @@ When a sign-in is not accepted, the staff interface SHALL say that the values we
 - **THEN** the sign-in screen shows that message, keeps the email address entered, and does not say which value was wrong
 
 ### Requirement: Set-up of a sign-in
-The page of a sign-in link SHALL ask for a password, and then for the code of an authenticator app beside the name of the organisation, the staff member's roles, and the address at which they sign in from then on. The code that completes the enrolment SHALL lead to their first screen without another sign-in.
+The page of a sign-in link SHALL ask for a password, and then for the code of an authenticator app, naming one as an example, beside the name of the organisation, the staff member's roles, and the address at which they sign in from then on. The code that completes the enrolment SHALL lead to their first screen without another sign-in.
 
 #### Scenario: First administrator of a tutoring centre
 - **WHEN** the first administrator of "Bimbel Cendekia" opens their invitation at `ujian.example`, sets a password, and enters the code their app shows
-- **THEN** the page has named "Bimbel Cendekia", `ujian.example`, and their role, and the interface shows the examinations
+- **THEN** the page has named "Bimbel Cendekia", `ujian.example`, their role, and an app that they can install, and the interface shows the examinations
 
 ### Requirement: Key for the app of the same phone
 On a device used by touch, which cannot scan its own screen, the page of a sign-in link SHALL lead first to the authenticator app with the key, then offer to copy the key, and SHALL show the QR code to scan with another device on request. On any other it SHALL show the QR code and the key at once.
