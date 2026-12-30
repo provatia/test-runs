@@ -98,17 +98,21 @@ export function TextShown({
   readonly markup: string;
   readonly language: string | undefined;
   readonly place: Place;
-  /** The right ones of the options it asks to choose from, if any is known. */
+  /**
+   * The right ones of the options it asks to choose from, or of the pairs of
+   * its statements with a column, if any is known.
+   */
   readonly right?: readonly string[];
 }): ReactNode {
   const { root, path } = place;
   // Each render of a pasted question brings a list of its own.
-  const chosen = right.join(" ");
+  const chosen = right.join();
   const answered = useMemo<Answered>(() => {
-    const areSeveral = chosen.includes(" ");
+    const type = chosen.includes(" ") ? "directedPair" : "identifier";
+    const areSeveral = type === "directedPair" || chosen.includes(",");
     // Without it the renderer takes one alone.
     const declared = areSeveral
-      ? `<qti-response-declaration identifier="${RESPONSE}" cardinality="multiple" base-type="identifier"/>`
+      ? `<qti-response-declaration identifier="${RESPONSE}" cardinality="multiple" base-type="${type}"/>`
       : "";
     const document = new DOMParser().parseFromString(
       `<qti-assessment-item xmlns="${QTI}" identifier="text" title="" adaptive="false" time-dependent="false">${declared}<qti-item-body><div xmlns="${XHTML}">${markup}</div></qti-item-body></qti-assessment-item>`,
@@ -126,7 +130,13 @@ export function TextShown({
           ? {}
           : {
               [RESPONSE]: areSeveral
-                ? { list: { identifier: chosen.split(" ") } }
+                ? {
+                    list: {
+                      [type]: chosen
+                        .split(",")
+                        .map((each) => valueOf(type, each)),
+                    },
+                  }
                 : { base: { identifier: chosen } },
             },
     };

@@ -69,6 +69,44 @@ export function withMatch(
   };
 }
 
+/**
+ * `pairs` with `text` as its match `id`, or as that of `entry` alone, if one is
+ * given: where another has it too, `entry` gets a match of its own, whose `id`
+ * is none of `spent`. The answers that candidates gave name the match of the
+ * others by the `id` it keeps.
+ */
+export function withMatchText(
+  pairs: DraftPairs,
+  id: string,
+  text: string,
+  spent: readonly string[] = [],
+  entry?: DraftPair,
+): DraftPairs {
+  const isShared =
+    entry !== undefined &&
+    pairs.entries.some((each) => each !== entry && each.rights.includes(id));
+  if (!isShared) {
+    return {
+      ...pairs,
+      matches: pairs.matches.map((match) =>
+        match.id === id ? { ...match, text } : match,
+      ),
+    };
+  }
+  const own = drawnIdentifier([...namesOf(pairs), ...spent]);
+  return {
+    matches: pairs.matches.flatMap((match) =>
+      match.id === id ? [match, { ...match, id: own, text }] : [match],
+    ),
+    shown: withDrawn(pairs.shown, own),
+    entries: pairs.entries.map((each) =>
+      each === entry
+        ? { ...each, rights: each.rights.map((of) => (of === id ? own : of)) }
+        : each,
+    ),
+  };
+}
+
 /** `pairs` without the match `id`. */
 export function withoutMatch(pairs: DraftPairs, id: string): DraftPairs {
   return {

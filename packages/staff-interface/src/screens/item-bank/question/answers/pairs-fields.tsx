@@ -1,5 +1,5 @@
 /** The entries that candidates match, each beside what it is matched with. */
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { useFieldIds } from "../../../../components/field-parts.tsx";
 import { Button } from "../../../../components/index.ts";
@@ -7,13 +7,19 @@ import { AddButtons } from "../../../../forms/add-buttons.tsx";
 import { useRemoval } from "../../../../forms/form.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
 import { TextEditor } from "../text/text-editor.tsx";
-import { type DraftColumn, type DraftPairs, MAX_OPTIONS } from "./asked.ts";
+import {
+  type DraftColumn,
+  type DraftPair,
+  type DraftPairs,
+  MAX_OPTIONS,
+} from "./asked.ts";
 import { Lines } from "./lines.tsx";
 import {
   extrasOf,
   shownMatches,
   withEntries,
   withMatch,
+  withMatchText,
   withoutMatch,
   withPair,
 } from "./pairs.ts";
@@ -40,8 +46,9 @@ export function Pairs({
     { id, text }: DraftColumn,
     label: string,
     remove: (() => void) | undefined,
+    entry?: DraftPair,
   ) => (
-    <div key={id} id={place(`match-${id}`)}>
+    <div id={place(`match-${id}`)}>
       <TextEditor
         label={label}
         isLabelHidden
@@ -51,12 +58,7 @@ export function Pairs({
         isChecked={faults.isChecked}
         {...faults.at(place(`match-${id}`))}
         onChange={(typed) => {
-          change({
-            ...pairs,
-            matches: pairs.matches.map((each) =>
-              each.id === id ? { ...each, text: typed } : each,
-            ),
-          });
+          change(withMatchText(pairs, id, typed, spent, entry));
         }}
         more={{
           name: words.moreAbout(label),
@@ -106,19 +108,24 @@ export function Pairs({
               ]}
             />
           )}
-          after={({ rights }, number) => (
+          after={(entry, number) => (
             <div className="staff-question-matches">
               {pairs.matches
-                .filter(({ id }) => rights.includes(id))
-                .map((each) =>
-                  match(
-                    each,
-                    words.matchOf(number),
-                    rights.length === 1
-                      ? undefined
-                      : () => change(withoutMatch(pairs, each.id)),
-                  ),
-                )}
+                .filter(({ id }) => entry.rights.includes(id))
+                .map((each, index) => (
+                  // The field that is typed into stays the same as its match
+                  // gets another `id`.
+                  <Fragment key={index}>
+                    {match(
+                      each,
+                      words.matchOf(number),
+                      entry.rights.length === 1
+                        ? undefined
+                        : () => change(withoutMatch(pairs, each.id)),
+                      entry,
+                    )}
+                  </Fragment>
+                ))}
             </div>
           )}
           onChange={(entries) => change(withEntries(pairs, entries))}
@@ -126,11 +133,13 @@ export function Pairs({
         />
       </div>
       <div ref={extras} className="provatia-field">
-        {extrasOf(pairs).map((each, index) =>
-          match(each, words.extra(index + 1), () => {
-            removeExtra(() => change(withoutMatch(pairs, each.id)));
-          }),
-        )}
+        {extrasOf(pairs).map((each, index) => (
+          <Fragment key={each.id}>
+            {match(each, words.extra(index + 1), () => {
+              removeExtra(() => change(withoutMatch(pairs, each.id)));
+            })}
+          </Fragment>
+        ))}
         <AddButtons
           full={full}
           buttons={[
