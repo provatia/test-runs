@@ -1,7 +1,6 @@
 //! The use of a tenant, as the operator reads it: the attempts that started in
 //! a month, and the bytes stored now.
 
-use provatia_kernel::configuration::DatabaseName;
 use provatia_kernel::id::TenantId;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -226,7 +225,7 @@ async fn a_month_is_read_until_its_first_day_lies_89_days_back() {
         ("2026-11-30T01:00:00Z", false),
     ] {
         let installation = Installation::with_clock_off(&shift_to(now)).await;
-        let tenant = installation.create_tenant(&DatabaseName::main());
+        let tenant = installation.create_tenant();
         let arguments = ["tenant", "usage", "--tenant", &tenant, "--month", "2026-09"];
         if is_read {
             installation.run(&arguments);

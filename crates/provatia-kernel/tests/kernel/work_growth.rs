@@ -7,7 +7,6 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use futures_util::future::join_all;
-use provatia_kernel::configuration::DatabaseName;
 use provatia_kernel::id::{ItemId, TenantId};
 use provatia_service_testing::LoggedStatement;
 use reqwest::{Method, StatusCode};
@@ -344,7 +343,7 @@ async fn queue_calls(pool: &PgPool, engine: &str, count: i32, first: f64) {
 async fn a_claim_of_calls_passes_over_none_of_a_busy_engine() {
     const BUSY: &str = "https://busy.example/cat";
     let installation = Installation::new().await;
-    let pool = installation.pool(&DatabaseName::main());
+    let pool = installation.pool();
     queue_calls(&pool, BUSY, 5000, 3600.0).await;
     queue_calls(&pool, "https://a.example/cat", 3, 60.0).await;
     queue_calls(&pool, "https://z.example/cat", 10, 90.0).await;
@@ -397,7 +396,7 @@ async fn claim(transaction: &mut Transaction<'_, Postgres>, table: &str) -> Vec<
 #[tokio::test]
 async fn a_claim_takes_a_row_that_failed_and_one_that_did_not_and_reads_none_held_back() {
     let installation = Installation::new().await;
-    let pool = installation.pool(&DatabaseName::main());
+    let pool = installation.pool();
     for (table, columns, values) in [
         ("attempt_deadlines", "attempt_id, due_at", ""),
         ("delivery_ends", "delivery_id, due_at", ""),
@@ -444,7 +443,7 @@ async fn a_claim_takes_a_row_that_failed_and_one_that_did_not_and_reads_none_hel
 #[tokio::test]
 async fn the_attempts_overdue_are_counted_without_reading_the_deadlines_to_come() {
     let installation = Installation::new().await;
-    let pool = installation.pool(&DatabaseName::main());
+    let pool = installation.pool();
     // The attempts and tenants they would name are left out.
     sqlx::raw_sql(
         "BEGIN;
@@ -499,8 +498,8 @@ async fn assert_deletion_reads(
 #[tokio::test]
 async fn a_deletion_of_expired_events_reads_no_more_than_a_batch() {
     let installation = Installation::new().await;
-    let pool = installation.pool(&DatabaseName::main());
-    let tenant = installation.create_tenant(&DatabaseName::main());
+    let pool = installation.pool();
+    let tenant = installation.create_tenant();
     let tenant: TenantId = tenant.parse().expect("a tenant identifier");
     // Only time ages an event, and 50,000 take the API longer than a test may.
     sqlx::query(
