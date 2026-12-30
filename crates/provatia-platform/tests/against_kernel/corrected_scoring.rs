@@ -443,7 +443,6 @@ async fn who_has_a_mark_above_the_lowered_maximum_has_no_total_until_it_is_given
             .mark(&marker, response, &json!({ "SCORE": points }))
             .await;
         assert_eq!(given.status(), StatusCode::CREATED, "{}", given.text());
-        assert_eq!(given.json::<Value>()["state"], "settled");
     };
     for ((entry, _), (two, points)) in published.codes.iter().zip([("A", 10), ("B", 8)]) {
         let entry_token = published.enter(*entry).await;

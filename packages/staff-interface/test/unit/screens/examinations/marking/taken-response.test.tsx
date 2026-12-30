@@ -37,6 +37,7 @@ const TAKEN: TakenResponse = {
     },
   },
   comment_shown: false,
+  stands_at_once: false,
   reservation_ends_at: null,
   outcomes: [],
 };

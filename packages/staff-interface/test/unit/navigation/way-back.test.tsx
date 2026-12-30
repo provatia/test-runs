@@ -20,7 +20,7 @@ function Screens(): ReactNode {
   return (
     <main key={path}>
       {path === "/candidates" ? (
-        <Candidates scopes={["candidates:read"]} />
+        <Candidates scopes={["candidates:read"]} arePhotosHeld={false} />
       ) : (
         <Page
           title="A candidate"

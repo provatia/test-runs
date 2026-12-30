@@ -200,6 +200,12 @@
   gap: calc(var(--provatia-semantic-space-gap-small) / 2);
 }
 
+/* The column gives its width, and a mark of two digits is one line. */
+.staff-marks-given .provatia-button {
+  padding-inline: 0;
+  white-space: nowrap;
+}
+
 .staff-marks-given[data-columns="5"] {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }

@@ -196,12 +196,12 @@ export const ENGLISH = {
     not_a_question_set:
       "This section was imported. It is changed where its package was made.",
     not_assigned:
-      "You are not assigned to this. An administrator assigns staff to examinations and rooms.",
+      "You are not assigned to this. An administrator decides who works on which examination, and in which room.",
     reference_in_use: "Another candidate has this number.",
     response_not_reserved:
       "This response is no longer with you, so your mark was not recorded.",
     response_not_settled:
-      "This response is not marked yet, or its score is still being stored, so its score cannot be corrected.",
+      "This response is not marked yet, or its score is still being stored, so its score cannot be changed yet.",
     results_released:
       "Results were released, so what candidates see stays as it is.",
     temporarily_unavailable: "It is too busy to answer now. Try again.",
@@ -225,6 +225,8 @@ export const ENGLISH = {
     "/candidate_records/*":
       "A candidate chosen has been deleted. Reload the page, and choose again.",
     "/group": "This group has been deleted. Choose another.",
+    "/markers/*":
+      "Somebody ticked can no longer mark. Reload the page to see who.",
   },
   /** What to do with what the API says in English alone, which follows. */
   technicalDetails:
