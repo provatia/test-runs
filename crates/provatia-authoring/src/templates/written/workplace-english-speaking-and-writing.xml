@@ -4,69 +4,141 @@
     identifier="workplace-english-speaking-and-writing" title="English at work: speaking and writing">
   <qti-outcome-declaration identifier="SPEAKING_SCALED" view="candidate" interpretation="Speaking, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="200">
     <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="39.98" target-value="200"/>
-      <qti-interpolation-table-entry source-value="37.93" target-value="190"/>
-      <qti-interpolation-table-entry source-value="35.88" target-value="180"/>
-      <qti-interpolation-table-entry source-value="33.83" target-value="170"/>
-      <qti-interpolation-table-entry source-value="31.78" target-value="160"/>
-      <qti-interpolation-table-entry source-value="29.73" target-value="150"/>
-      <qti-interpolation-table-entry source-value="27.68" target-value="140"/>
-      <qti-interpolation-table-entry source-value="25.63" target-value="130"/>
-      <qti-interpolation-table-entry source-value="23.58" target-value="120"/>
-      <qti-interpolation-table-entry source-value="21.53" target-value="110"/>
-      <qti-interpolation-table-entry source-value="19.48" target-value="100"/>
-      <qti-interpolation-table-entry source-value="17.43" target-value="90"/>
-      <qti-interpolation-table-entry source-value="15.38" target-value="80"/>
-      <qti-interpolation-table-entry source-value="13.33" target-value="70"/>
-      <qti-interpolation-table-entry source-value="11.28" target-value="60"/>
-      <qti-interpolation-table-entry source-value="9.23" target-value="50"/>
-      <qti-interpolation-table-entry source-value="7.18" target-value="40"/>
-      <qti-interpolation-table-entry source-value="5.13" target-value="30"/>
-      <qti-interpolation-table-entry source-value="3.08" target-value="20"/>
-      <qti-interpolation-table-entry source-value="1.03" target-value="10"/>
+      <qti-interpolation-table-entry source-value="22.5" target-value="200"/>
+      <qti-interpolation-table-entry source-value="21.5" target-value="190"/>
+      <qti-interpolation-table-entry source-value="20.5" target-value="180"/>
+      <qti-interpolation-table-entry source-value="19.5" target-value="170"/>
+      <qti-interpolation-table-entry source-value="18.5" target-value="160"/>
+      <qti-interpolation-table-entry source-value="17.5" target-value="150"/>
+      <qti-interpolation-table-entry source-value="16.5" target-value="140"/>
+      <qti-interpolation-table-entry source-value="15.5" target-value="130"/>
+      <qti-interpolation-table-entry source-value="14.5" target-value="120"/>
+      <qti-interpolation-table-entry source-value="13.5" target-value="110"/>
+      <qti-interpolation-table-entry source-value="11.5" target-value="100"/>
+      <qti-interpolation-table-entry source-value="10.5" target-value="90"/>
+      <qti-interpolation-table-entry source-value="9.5" target-value="80"/>
+      <qti-interpolation-table-entry source-value="8.5" target-value="70"/>
+      <qti-interpolation-table-entry source-value="7.5" target-value="60"/>
+      <qti-interpolation-table-entry source-value="6.5" target-value="50"/>
+      <qti-interpolation-table-entry source-value="5.5" target-value="40"/>
+      <qti-interpolation-table-entry source-value="4.5" target-value="30"/>
+      <qti-interpolation-table-entry source-value="3.5" target-value="20"/>
+      <qti-interpolation-table-entry source-value="2.5" target-value="10"/>
       <qti-interpolation-table-entry source-value="0" target-value="0"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SPEAKING_SCALED_LEVEL" view="candidate" interpretation="Speaking, CEFR, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="180" target-value="C1"/>
+      <qti-interpolation-table-entry source-value="160" target-value="B2"/>
+      <qti-interpolation-table-entry source-value="120" target-value="B1"/>
+      <qti-interpolation-table-entry source-value="90" target-value="A2"/>
+      <qti-interpolation-table-entry source-value="50" target-value="A1"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="WRITING_SCALED" view="candidate" interpretation="Writing, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="200">
     <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="27.3" target-value="200"/>
-      <qti-interpolation-table-entry source-value="25.9" target-value="190"/>
-      <qti-interpolation-table-entry source-value="24.5" target-value="180"/>
-      <qti-interpolation-table-entry source-value="23.1" target-value="170"/>
-      <qti-interpolation-table-entry source-value="21.7" target-value="160"/>
-      <qti-interpolation-table-entry source-value="20.3" target-value="150"/>
-      <qti-interpolation-table-entry source-value="18.9" target-value="140"/>
-      <qti-interpolation-table-entry source-value="17.5" target-value="130"/>
-      <qti-interpolation-table-entry source-value="16.1" target-value="120"/>
-      <qti-interpolation-table-entry source-value="14.7" target-value="110"/>
-      <qti-interpolation-table-entry source-value="13.3" target-value="100"/>
-      <qti-interpolation-table-entry source-value="11.9" target-value="90"/>
+      <qti-interpolation-table-entry source-value="23.5" target-value="200"/>
+      <qti-interpolation-table-entry source-value="22.5" target-value="190"/>
+      <qti-interpolation-table-entry source-value="21.5" target-value="180"/>
+      <qti-interpolation-table-entry source-value="20.5" target-value="170"/>
+      <qti-interpolation-table-entry source-value="19.5" target-value="160"/>
+      <qti-interpolation-table-entry source-value="17.5" target-value="150"/>
+      <qti-interpolation-table-entry source-value="16.5" target-value="140"/>
+      <qti-interpolation-table-entry source-value="15.5" target-value="130"/>
+      <qti-interpolation-table-entry source-value="14.5" target-value="120"/>
+      <qti-interpolation-table-entry source-value="13.5" target-value="110"/>
+      <qti-interpolation-table-entry source-value="12.5" target-value="100"/>
+      <qti-interpolation-table-entry source-value="11.5" target-value="90"/>
       <qti-interpolation-table-entry source-value="10.5" target-value="80"/>
-      <qti-interpolation-table-entry source-value="9.1" target-value="70"/>
-      <qti-interpolation-table-entry source-value="7.7" target-value="60"/>
-      <qti-interpolation-table-entry source-value="6.3" target-value="50"/>
-      <qti-interpolation-table-entry source-value="4.9" target-value="40"/>
-      <qti-interpolation-table-entry source-value="3.5" target-value="30"/>
-      <qti-interpolation-table-entry source-value="2.1" target-value="20"/>
-      <qti-interpolation-table-entry source-value="0.7" target-value="10"/>
+      <qti-interpolation-table-entry source-value="9.5" target-value="70"/>
+      <qti-interpolation-table-entry source-value="8.5" target-value="60"/>
+      <qti-interpolation-table-entry source-value="6.5" target-value="50"/>
+      <qti-interpolation-table-entry source-value="5.5" target-value="40"/>
+      <qti-interpolation-table-entry source-value="4.5" target-value="30"/>
+      <qti-interpolation-table-entry source-value="3.5" target-value="20"/>
+      <qti-interpolation-table-entry source-value="2.5" target-value="10"/>
       <qti-interpolation-table-entry source-value="0" target-value="0"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="SPEAKING" cardinality="single" base-type="float" normal-maximum="41"/>
-  <qti-outcome-declaration identifier="WRITING" cardinality="single" base-type="float" normal-maximum="28"/>
+  <qti-outcome-declaration identifier="WRITING_SCALED_LEVEL" view="candidate" interpretation="Writing, CEFR, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="180" target-value="C1"/>
+      <qti-interpolation-table-entry source-value="150" target-value="B2"/>
+      <qti-interpolation-table-entry source-value="120" target-value="B1"/>
+      <qti-interpolation-table-entry source-value="70" target-value="A2"/>
+      <qti-interpolation-table-entry source-value="30" target-value="A1"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SPEAKING" cardinality="single" base-type="float" normal-maximum="24"/>
+  <qti-outcome-declaration identifier="WRITING" cardinality="single" base-type="float" normal-maximum="26"/>
   <qti-test-part identifier="speaking" title="Speaking" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="1200" allow-late-submission="true"/>
-    <qti-assessment-section identifier="READ_ALOUD" title="Read a text aloud" visible="true"/>
-    <qti-assessment-section identifier="PICTURE" title="Describe a picture" visible="true"/>
-    <qti-assessment-section identifier="RESPOND" title="Respond to questions" visible="true"/>
-    <qti-assessment-section identifier="INFORMATION" title="Respond to questions using information provided" visible="true"/>
-    <qti-assessment-section identifier="OPINION" title="Express an opinion" visible="true"/>
+    <qti-assessment-section identifier="READ_ALOUD" title="Read a text aloud" visible="true">
+      <qti-assessment-item-ref identifier="READ_ALOUD-01" href="items/READ_ALOUD-01.xml">
+        <qti-weight identifier="WEIGHT" value="0.16666666666666666"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="READ_ALOUD-02" href="items/READ_ALOUD-02.xml">
+        <qti-weight identifier="WEIGHT" value="0.16666666666666666"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="PICTURE" title="Describe a picture" visible="true">
+      <qti-assessment-item-ref identifier="PICTURE-01" href="items/PICTURE-01.xml">
+        <qti-weight identifier="WEIGHT" value="0.16666666666666666"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="PICTURE-02" href="items/PICTURE-02.xml">
+        <qti-weight identifier="WEIGHT" value="0.16666666666666666"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="RESPOND" title="Respond to questions" visible="true">
+      <qti-assessment-item-ref identifier="RESPOND-01" href="items/RESPOND-01.xml">
+        <qti-weight identifier="WEIGHT" value="0.3333333333333333"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="RESPOND-02" href="items/RESPOND-02.xml">
+        <qti-weight identifier="WEIGHT" value="0.3333333333333333"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="RESPOND-03" href="items/RESPOND-03.xml">
+        <qti-weight identifier="WEIGHT" value="0.3333333333333333"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="INFORMATION" title="Respond to questions using information provided" visible="true">
+      <qti-assessment-item-ref identifier="INFORMATION-01" href="items/INFORMATION-01.xml">
+        <qti-weight identifier="WEIGHT" value="0.3333333333333333"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="INFORMATION-02" href="items/INFORMATION-02.xml">
+        <qti-weight identifier="WEIGHT" value="0.3333333333333333"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="INFORMATION-03" href="items/INFORMATION-03.xml">
+        <qti-weight identifier="WEIGHT" value="0.3333333333333333"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="OPINION" title="Express an opinion" visible="true">
+      <qti-assessment-item-ref identifier="OPINION-01" href="items/OPINION-01.xml">
+        <qti-weight identifier="WEIGHT" value="3"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="writing-sentences" title="Writing, questions 1 to 5" navigation-mode="nonlinear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
     <qti-time-limits max-time="480"/>
-    <qti-assessment-section identifier="SENTENCES" title="Write a sentence based on a picture" visible="true"/>
+    <qti-assessment-section identifier="SENTENCES" title="Write a sentence based on a picture" visible="true">
+      <qti-assessment-item-ref identifier="SENTENCES-01" href="items/SENTENCES-01.xml">
+        <qti-weight identifier="WEIGHT" value="0.2"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="SENTENCES-02" href="items/SENTENCES-02.xml">
+        <qti-weight identifier="WEIGHT" value="0.2"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="SENTENCES-03" href="items/SENTENCES-03.xml">
+        <qti-weight identifier="WEIGHT" value="0.2"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="SENTENCES-04" href="items/SENTENCES-04.xml">
+        <qti-weight identifier="WEIGHT" value="0.2"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="SENTENCES-05" href="items/SENTENCES-05.xml">
+        <qti-weight identifier="WEIGHT" value="0.2"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
   </qti-test-part>
   <qti-test-part identifier="writing-tasks" title="Writing, questions 6 to 8" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>
@@ -74,32 +146,35 @@
     <qti-assessment-section identifier="EMAIL" title="Respond to a written request" visible="true">
       <qti-assessment-item-ref identifier="EMAIL-01" href="items/EMAIL-01.xml">
         <qti-time-limits max-time="600"/>
+        <qti-weight identifier="WEIGHT" value="1"/>
       </qti-assessment-item-ref>
       <qti-assessment-item-ref identifier="EMAIL-02" href="items/EMAIL-02.xml">
         <qti-time-limits max-time="600"/>
+        <qti-weight identifier="WEIGHT" value="1"/>
       </qti-assessment-item-ref>
     </qti-assessment-section>
     <qti-assessment-section identifier="ESSAY" title="Write an opinion essay" visible="true">
       <qti-assessment-item-ref identifier="ESSAY-01" href="items/ESSAY-01.xml">
         <qti-time-limits max-time="1800"/>
+        <qti-weight identifier="WEIGHT" value="3"/>
       </qti-assessment-item-ref>
     </qti-assessment-section>
   </qti-test-part>
   <qti-outcome-processing>
     <qti-set-outcome-value identifier="SPEAKING">
       <qti-sum>
-        <qti-test-variables variable-identifier="SCORE" section-identifier="READ_ALOUD"/>
-        <qti-test-variables variable-identifier="SCORE" section-identifier="PICTURE"/>
-        <qti-test-variables variable-identifier="SCORE" section-identifier="RESPOND"/>
-        <qti-test-variables variable-identifier="SCORE" section-identifier="INFORMATION"/>
-        <qti-test-variables variable-identifier="SCORE" section-identifier="OPINION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READ_ALOUD" weight-identifier="WEIGHT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="PICTURE" weight-identifier="WEIGHT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="RESPOND" weight-identifier="WEIGHT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="INFORMATION" weight-identifier="WEIGHT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="OPINION" weight-identifier="WEIGHT"/>
       </qti-sum>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="WRITING">
       <qti-sum>
-        <qti-test-variables variable-identifier="SCORE" section-identifier="SENTENCES"/>
-        <qti-test-variables variable-identifier="SCORE" section-identifier="EMAIL"/>
-        <qti-test-variables variable-identifier="SCORE" section-identifier="ESSAY"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SENTENCES" weight-identifier="WEIGHT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="EMAIL" weight-identifier="WEIGHT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="ESSAY" weight-identifier="WEIGHT"/>
       </qti-sum>
     </qti-set-outcome-value>
     <qti-lookup-outcome-value identifier="SPEAKING_SCALED">
@@ -107,6 +182,12 @@
     </qti-lookup-outcome-value>
     <qti-lookup-outcome-value identifier="WRITING_SCALED">
       <qti-variable identifier="WRITING"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="SPEAKING_SCALED_LEVEL">
+      <qti-variable identifier="SPEAKING_SCALED"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="WRITING_SCALED_LEVEL">
+      <qti-variable identifier="WRITING_SCALED"/>
     </qti-lookup-outcome-value>
   </qti-outcome-processing>
 </qti-assessment-test>
