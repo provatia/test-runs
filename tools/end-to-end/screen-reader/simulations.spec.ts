@@ -201,7 +201,8 @@ test("VoiceOver says that the time of a question of EPS-TOPIK Listening is up as
   await toListening(page);
   await page.locator('[part="item"]').focus();
   await expect(question(page, 22)).toBeVisible({ timeout: 40_000 });
-  await expectSpoken(WORDS.notices.ended("Soal nomor 21"));
+  const last = WORDS.notices.question({ first: 21, last: 21 });
+  await expectSpoken(WORDS.notices.ended(last));
 });
 
 test("VoiceOver says that a question of EPS-TOPIK Listening left without an answer does not open again, and the control that goes on", async ({

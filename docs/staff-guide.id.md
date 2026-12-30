@@ -43,6 +43,7 @@ Anggota staf hanya melihat bagian yang diberikan perannya: **Ujian**, **Soal**, 
 | Mendaftarkan peserta dan kebutuhan khususnya | Pengawas, koordinator, administrator | [Peserta](#peserta) |
 | Membuat ujian, memasukkan pesertanya, menerbitkannya | Pengawas, koordinator, administrator | [Menyiapkan ujian](#menyiapkan-ujian) |
 | Menyelenggarakan ujian di beberapa tempat atau sesi | Pengawas, koordinator, administrator | [Menyelenggarakannya di banyak tempat](#menyelenggarakannya-di-banyak-tempat) |
+| Menyelenggarakan ujian di Safe Exam Browser | Pengawas, koordinator, administrator | [Mengerjakannya di Safe Exam Browser](#mengerjakannya-di-safe-exam-browser) |
 | Membagikan kode akses | Pengawas, koordinator, administrator | [Kode akses](#kode-akses) |
 | Menerima peserta, menjeda, menambah waktu, mengakhiri ujian seorang peserta | Pengawas, koordinator, administrator | [Pengawasan](#pengawasan) |
 | Merilis token | Koordinator, administrator | [Token](#token) |
@@ -449,7 +450,7 @@ Di halaman seorang peserta, **Keluarkan dari ujian ini** mengeluarkannya dari uj
 | | **Dibuka**, **Tidak ada yang mulai setelah** | Yang sudah mulai mengerjakan sampai waktunya sendiri habis |
 | | **Semua berhenti** | Mengakhiri semua pengerjaan pada satu waktu, berapa pun sisanya |
 | | **Paling lama istirahat setiap peserta, dalam menit** | Untuk peserta yang [kebutuhan khususnya](#peserta) membolehkan istirahat. Tes berjalan lagi sendiri setelah menit itu habis. Kosongkan bila tidak dibatasi |
-| **Safe Exam Browser** | **Dikerjakan di Safe Exam Browser** | Dengan **Browser Exam Key**, **Simpan konfigurasi**, dan [kata sandi keluar](#kata-sandi-keluar) |
+| **Safe Exam Browser** | **Dikerjakan di Safe Exam Browser** | [Kunci dan konfigurasinya](#mengerjakannya-di-safe-exam-browser), serta [kata sandi keluar](#kata-sandi-keluar) |
 | **Penerimaan peserta** | **Siapa yang menerima peserta** | **Pengawas, yang memeriksa tiap peserta**, atau **Kodenya sendiri, saat dimasukkan** |
 | | **Menit sampai token berganti** | Dari 5 sampai 120. Peserta hanya bisa mulai dengan [token](#token). Kosongkan bila tanpa token |
 | | **Uji perangkat sebelum Mulai ujian** | **Tidak ada**; **Suara: peserta mendengar bunyi contoh**; atau **Suara dan mikrofon: peserta juga merekam suaranya dan mendengarnya diputar kembali**. Ujian baru dimulai dengan uji yang sesuai dengan tesnya |
@@ -470,6 +471,17 @@ Di halaman seorang peserta, **Keluarkan dari ujian ini** mengeluarkannya dari uj
 | **Papan skor** | **Tampilkan papan skor** | Halaman umum berisi hasil yang sudah dirilis menurut nomor ujian, tanpa nama. Papan ini memerlukan hasil yang dilihat peserta **Begitu mereka selesai** |
 
 Hanya administrator, atau pengawas yang juga berperan **Hasil**, yang mengizinkan peserta membatalkan hasil, menerbitkan laporan skor, dan menampilkan papan skor. Bagi yang lain, layar hanya menunjukkan keadaannya.
+
+### Mengerjakannya di Safe Exam Browser
+
+Safe Exam Browser, yang dipasang di setiap komputer, hanya menampilkan ujian kepada peserta, dan tidak ada yang lain.
+
+1. Sebelum menerbitkan, centang **Dikerjakan di Safe Exam Browser** di pengaturan, lalu tekan **Simpan konfigurasi**.
+2. Di satu komputer dari tiap jenis yang dipakai peserta, baca kunci berkas itu di "Exam": di Windows lewat SEB Configuration Tool, yang terpasang bersama browser itu, dan di Mac lewat pengaturan browser itu sendiri. Jangan simpan apa pun di sana, karena berkas yang disimpan ulang punya kunci lain.
+3. Isi setiap kunci di **Browser Exam Key**, satu per baris. Tiap versi punya kunci sendiri, begitu juga browser untuk Mac, untuk Windows 32-bit, dan untuk Windows 64-bit. Kunci masih bisa ditambah sampai ujian ditutup.
+4. Pada hari ujian, buka berkas itu di setiap komputer sebelum peserta datang, lalu jawab yang ditanyakan saat pertama kali dibuka. Windows bisa menanyakan lokasi, yang boleh Anda tolak. Mac dua kali meminta mikrofon bila ujian merekam suara: izinkan dua-duanya.
+
+Browser itu tidak terbuka di mesin virtual, dan di Windows juga tidak lewat Remote Desktop atau dengan layar kedua. Peserta yang membaca "Safe Exam Browser ini bukan yang diminta ujian ini." duduk di komputer yang kuncinya belum diisi, atau yang browsernya dibuka dengan berkas ujian lain.
 
 ### Menerbitkan ujian
 

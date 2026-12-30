@@ -1384,6 +1384,11 @@ export class AttemptController {
       this.#saves.answers,
       this.#snapshot.responses,
     );
+    const isClosed = view.item_state === "closed";
+    const open = [item, ...view.moves.items].filter(
+      (key) => key !== item || !isClosed,
+    );
+    this.#saves.keepOpen(open);
     this.#update({
       ...this.#adopted(view),
       item: view,
@@ -1396,11 +1401,6 @@ export class AttemptController {
       this.#due = undefined;
     }
     this.#scheduleRenewal(view);
-    const isClosed = view.item_state === "closed";
-    const open = [item, ...view.moves.items].filter(
-      (key) => key !== item || !isClosed,
-    );
-    this.#saves.keepOpen(open);
     if (isClosed || view.position_change === "time_limit_elapsed") {
       this.#giveUpFiles(open);
     }
