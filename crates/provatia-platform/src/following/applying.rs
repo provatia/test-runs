@@ -21,6 +21,7 @@ use crate::invigilation::breaks;
 use crate::kernel::{Tenant, TenantError};
 use crate::marking::{self, NewResponse};
 use crate::notifications::Subject;
+use crate::outages;
 use crate::records::event_type::EventType as RecordedType;
 use crate::records::{self, Actor, Event as Recorded};
 use crate::results::{ranks, rescoring_changes, right_answers};
@@ -99,6 +100,15 @@ pub(super) async fn apply(
                     rescored.insert(examination, compared);
                     recorded.push(event);
                 }
+            }
+            Effect::MovedEnd(examination) => {
+                let actor = Actor::AssessmentPlatform;
+                let (examination, asked) = (*examination, Asked::End);
+                kernel_requests::insert(&mut transaction, organization, examination, asked, actor)
+                    .await?;
+            }
+            Effect::Outage(outage) => {
+                outages::insert(&mut transaction, organization, outage).await?;
             }
             Effect::Removal(erasure) => {
                 recorded.extend(erased.remove(erasure).map(|record| Recorded {

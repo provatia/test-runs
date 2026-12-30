@@ -5,7 +5,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use provatia_service_testing::pass_time;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -17,8 +16,8 @@ use crate::support::documents::timed_planets;
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
     CANDIDATE, CandidateAttempt, Checked, Tenant, TenantClient, WAIT_SECONDS, delivery_uuid,
-    end_now, hold_after_insertion, intervene, kernel_time, poll, rows_passed_over, server_process,
-    waiting_for,
+    end_now, hold_after_insertion, intervene, kernel_time, pass_time, poll, rows_passed_over,
+    server_process, waiting_for,
 };
 
 /// How long after its creation the delivery of a test ends that the test
@@ -27,7 +26,7 @@ const END_AFTER: Duration = Duration::from_mins(30);
 
 /// `time` written as RFC 3339 writes it, in UTC, to the microsecond, which
 /// is as PostgreSQL keeps it; the clock of Linux gives nanoseconds.
-fn written(time: OffsetDateTime) -> String {
+pub(crate) fn written(time: OffsetDateTime) -> String {
     time.to_offset(UtcOffset::UTC)
         .truncate_to_microsecond()
         .format(&Rfc3339)
@@ -159,7 +158,7 @@ async fn a_save_after_the_end_is_refused_and_the_result_holds_the_responses_befo
     );
 }
 
-/// kernel/results#Time and end that passed while the kernel did not run
+/// kernel/results#Time and end that the kernel came to late
 /// kernel/results#Revision of an attempt whose end the kernel came to late
 #[tokio::test]
 async fn a_result_and_its_event_give_the_moment_the_attempt_ended_however_late_the_kernel_comes() {
@@ -617,21 +616,6 @@ async fn each_read_of_an_attempt_after_the_end_finds_it_completed() {
     assert_eq!(session.json()["state"], "completed", "{}", session.text());
 }
 
-/// Moves the clock of `database`, which a tenant of
-/// [`Tenant::with_clock_off`] has, on by `by`, a PostgreSQL interval, in the
-/// sessions open too.
-async fn advance_clock(database: &PgPool, by: &str) {
-    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-        "CREATE OR REPLACE FUNCTION public.now() RETURNS timestamptz LANGUAGE sql STABLE
-             RETURN pg_catalog.now() + interval '{by}';
-         CREATE OR REPLACE FUNCTION public.clock_timestamp() RETURNS timestamptz LANGUAGE sql VOLATILE
-             RETURN pg_catalog.clock_timestamp() + interval '{by}';"
-    )))
-    .execute(database)
-    .await
-    .expect("the clock is moved");
-}
-
 /// kernel/deliveries#Creation repeated after the end
 #[tokio::test]
 async fn a_creation_repeated_after_the_end_returns_the_delivery_closed() {
@@ -654,7 +638,7 @@ async fn a_creation_repeated_after_the_end_returns_the_delivery_closed() {
     let created = create().await.created_id();
     // The request repeated applies the end.
     hold_ends(&database).await;
-    advance_clock(&database, "45 minutes").await;
+    pass_time(&database, Duration::from_mins(45)).await;
 
     let repeated = create().await;
 

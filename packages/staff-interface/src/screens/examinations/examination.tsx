@@ -23,6 +23,7 @@ import { shownAt, shownDate } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
 import { type Closing, StillTaking, useClose } from "./closing.tsx";
 import { nameOf } from "./invigilation/observation.ts";
+import { OutagesNotice } from "./outages.tsx";
 import { Publication } from "./publication.tsx";
 import { changesWhole, isUnassigned, type Reach } from "./reach.ts";
 import { filled, hoursOf, isDivisible, reportOf } from "./rooms/rooms.ts";
@@ -419,6 +420,7 @@ export function ExaminationScreen({
     >
       <RefusalNotice refusal={refusal} />
       <RefusalNotice refusal={changing.refusal} />
+      <OutagesNotice examination={value} />
       {state === "draft" ? (
         <>
           <SharedNotice examination={value} />

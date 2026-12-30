@@ -171,6 +171,8 @@ export const ENGLISH = {
     breaksUnchecked:
       "Whether more time and breaks fit before the end could not be checked. Open this page again before publishing.",
     endLater: (end: string) => `Let everyone stop ${end}`,
+    wasAway: (window: string) => `Provatia could not be reached: ${window}.`,
+    timeStoodStill: "The time of everyone who was writing stood still.",
     isScoredOutOf100: "The test has a new version, scored out of 100.",
     admissionGroup: "Admission",
     admission: "Who lets candidates in",

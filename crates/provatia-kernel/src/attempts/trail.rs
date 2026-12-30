@@ -28,11 +28,13 @@ provatia_api::named_values! {
         /// A client suspended the attempt, the kernel did for a request from
         /// outside Safe Exam Browser, or the candidate did, for a break at
         /// `item`. Where a client suspends an attempt on a break, this one
-        /// entry ends the break too.
+        /// entry ends the break too. With the `reason` `outage`, the time of
+        /// the attempt, which stayed in progress, stood still from here on.
         Suspended = "suspended",
         /// A client resumed the attempt. With the `reason` `break`, a break
         /// ended: the candidate returned from it, a client resumed the attempt,
-        /// or the kernel did at the limit of the breaks.
+        /// or the kernel did at the limit of the breaks. With the `reason`
+        /// `outage`, the time of the attempt ran again.
         Resumed = "resumed",
         /// A client granted `seconds` to the timed unit `unit`.
         TimeGranted = "time_granted",
@@ -65,6 +67,9 @@ provatia_api::named_values! {
         SafeExamBrowserRequired = "safe_exam_browser_required",
         /// The candidate takes a break.
         Break = "break",
+        /// No instance of the kernel served, so that nobody could send an
+        /// answer or be given time.
+        Outage = "outage",
     }
 }
 
@@ -83,8 +88,8 @@ pub(super) struct Action<'a> {
     /// The timed unit the action concerns, if one, and the seconds it
     /// granted the unit.
     unit: Option<(&'a Identifier, Option<i32>)>,
-    /// Why the attempt was suspended, where a reason was given, or that its
-    /// resumption ended a break.
+    /// Why the attempt was suspended, where a reason was given, or what its
+    /// resumption ended, a break or an outage.
     reason: Option<SuspensionReason>,
     /// The kernel's time of the action.
     at: OffsetDateTime,
@@ -151,7 +156,7 @@ impl<'a> Action<'a> {
     }
 
     /// The action, a suspension made for `reason` or the resumption that ended
-    /// a break.
+    /// a break or an outage.
     pub(super) fn for_reason(mut self, reason: SuspensionReason) -> Self {
         self.reason = Some(reason);
         self

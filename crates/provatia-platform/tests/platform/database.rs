@@ -102,8 +102,9 @@ async fn every_table_of_an_organizations_data_compares_its_rows_organization_wit
     .await
     .expect("the tables without isolation");
 
-    // The record of the key secrets are sealed under is no organisation's.
-    assert_eq!(open, ["_sqlx_migrations", "sealing_key"]);
+    // The record of the key secrets are sealed under is no organisation's, and
+    // neither is the note that the assessment platform serves.
+    assert_eq!(open, ["_sqlx_migrations", "sealing_key", "serving"]);
 }
 
 /// Deleting an examination, a candidate record, or an organisation cascades

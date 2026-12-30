@@ -37,6 +37,7 @@ The API guide draws the states of an [examination](platform-api/examinations.md)
 | An examination may admit each entry as its access code is accepted, with no invigilator | A simulation is taken when its candidate chooses; the [threat model](threat-model.md#limits) says what that gives up |
 | An admission asks nothing of the kernel; the candidate's Start has it start the attempt | The time runs from when the candidate has read their details and the examination, and an invigilator admits a room of any size in one transaction |
 | The entries that wait, or are admitted with no open attempt, are refused 10 seconds after `closes_at`, and no attempt is started from `closes_at` on | A start asked of the kernel just before is recorded first |
+| After an [outage](kernel.md#outages) of its own, which it finds by notes as the kernel does, the platform moves `closes_at` and `ends_at` of each examination and room it met, and has the kernel move the end of the delivery; until then it refuses what those hours decide | Candidates who could not enter meanwhile enter after it, and have the time of those who had |
 | A close on request terminates every attempt the kernel holds open, one no entry names included | A start whose commit failed, or whose entry was refused meanwhile, leaves such an attempt, with which the delivery could not be deleted |
 | No attempt starts while every attempt of the examination is suspended | A candidate who presses Start during a fire alarm would otherwise begin as the others stop; a start that passed the check as the suspension began suspends its own attempt |
 | An entry token that a refusal, a withdrawal, a completion, or a later one ended says so until it expires, to any later request too | A phone sleeps and a connection drops. Refused with 401, as one that has expired is, the candidate of an attempt left open overnight would be told that somebody else entered their code |
@@ -103,6 +104,8 @@ flowchart LR
 | `result.revised` | The result's numeric test outcomes are kept, with whether a rescoring [left a score](platform-api/results.md#a-score-a-rescoring-left) in it, and the ranks of its examination are due again; the kernel is sent the scores again of a response whose mark a rescoring [let go or allows again](platform-api/marking.md#reading-the-marks-of-a-response); in an examination whose results are released at completion, a result has its abilities written once no response of it awaits a mark, and again when its scores change; an entry that holds another [score from elsewhere](platform-api/results.md#scores-from-elsewhere) than its result gives the kernel its own again |
 | `delivery.closed`, `delivery.deleted` | The examination is closed, unless a close of it is at work; one whose candidates read solutions and that released a result at completion has its delivery show them from then on |
 | `delivery.rescored` | The version of the test that now scores the examination is kept, `examination.rescored` is recorded, the ranks are computed, [what the rescoring changed](platform-api/results.md#rescoring-an-examination) is compared with the scores and ranks copied when it was asked for, once the cohort scores, which are due again, are computed, the count of right answers is due again, and, where that version is another, each score report is checked again |
+| `delivery.updated` by the kernel itself | The end it moved after an outage becomes the examination's, unless the examination's is later, which the delivery is then given |
+| `outage.ended` | The outage is kept for the staff, who read it with each examination that was open then |
 | `candidate.removed` | The erasure it names completes |
 
 When the kernel has deleted the events after the stored position, which takes 90 days, `following/recovery.rs` does what the [kernel's guide](kernel-api/events.md#how-long-events-are-kept) says, and logs a warning.
@@ -151,7 +154,7 @@ flowchart LR
 | `marks` | Gives the kernel the scores that the [marks and the corrections](platform-api/marking.md#recording-a-mark) of a response give, which its result does not hold yet | 30 seconds after the mark or the correction, whose request gives them itself | 15 seconds |
 | `releases` | Releases the results of an examination that releases them at completion where no completion does: those kept without a [choice](platform-api/results.md#cancelling-a-result) by its close, and those of a reinstated entry, once the kernel has given its delivery the review policy of a first release | At the close, a completion after it, or a reinstatement | 15 seconds |
 | `deletions` | Deletes the closed examinations whose [retention](platform-api/examinations.md#retention-of-closed-examinations) has passed, the first 10 closed, settles the deletions [asked of the kernel](#requests-to-the-kernel), and removes the rows left of each [examination deleted](platform-api/examinations.md#deleting-an-examination), 1,000 entries a transaction, for 5 seconds at a time | When the first retention passes, as each close and each change of the retention finds it; 2 minutes after a request; at once while rows are left | 15 seconds |
-| `ends`, `interventions`, `rescorings`, `content_deletions` | Settles what was [asked of the kernel](#requests-to-the-kernel) | 2 minutes after it was asked | 15 seconds; 1 minute for content |
+| `ends`, `interventions`, `rescorings`, `content_deletions` | Settles what was [asked of the kernel](#requests-to-the-kernel) | 2 minutes after it was asked, and at once after an outage | 15 seconds; 1 minute for content |
 
 The worker of an instance processes up to three rows at once: two of any kind, and a third of `closes`, `ends`, `interventions`, or `ranks` alone. Of one organisation it processes at most one row of these four kinds and one of the others, so work that runs long delays no close and no rank beyond the 15 seconds the worker waits between looks; only closes that run long themselves, in every place, make another wait.
 
@@ -163,7 +166,7 @@ Two transactions that change the same rows wait for each other, and the database
 
 | Order | What | Locked by, among others |
 |---|---|---|
-| 1 | The examination | Its change, its close, a release, an entry added, removed, moved, or given a room, the [follower](#following-the-kernel) for each attempt completed |
+| 1 | The examination | Its change, its close, a release, an outage, an entry added, removed, moved, or given a room, the [follower](#following-the-kernel) for each attempt completed |
 | 2 | The entry | A move, a withdrawal, the [follower](#following-the-kernel) for each result its events name, an erasure |
 | 3 | The candidate record | A change of a name, a list of candidates, a move, an erasure |
 | 4 | The attempt of the entry | Its completion, a candidate's choice |
@@ -245,6 +248,7 @@ Roles belong to the PostgreSQL cluster, so the platform's databases on one clust
 |---|---|---|
 | An instance with nothing to do | Constant, however many organisations: their list every 10 seconds, and the queue every 15; 34 a minute, counted with 1 organisation and with 20 | 1 waiting read of up to 55 seconds for each organisation, since each tenant has a log of its own |
 | A read of up to 100 events | Constant for each examination it concerns | 2 for each attempt completed, 1 more for each completed before the first release of an examination that releases at completion, 1 for each page of the activity trail of an attempt completed whose candidate is granted breaks, and 1 for each result finalized or revised whose attempt the read does not complete |
+| The record of an outage | As many for each organisation, and for each examination it met | None, and then those of each end moved |
 | A queued row | As many for each thing due | As many for each thing due |
 | A check of the score reports of up to 100 queued entries | Constant for each examination they enter | 1 for the test's description and 1 for each 100 completed attempts, for each examination |
 | A computation of the ranks of an examination | Constant, and they read every attempt of it | None |

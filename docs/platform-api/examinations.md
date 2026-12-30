@@ -95,6 +95,7 @@ resit=$(jq --raw-output '.id' <<<"$resit")
 | `entries` | How many of its entries are not withdrawn, in the rooms of the reader's assignments |
 | `entries_not_taken` | How many of those are `absent` or `refused`: once the examination is closed, their candidates did not take it, whether they never entered their access code, waited for admission in vain, or made no attempt |
 | `test_title` | The title of the version of its test; absent when the kernel does not give it within 1 second |
+| `outages` | When each outage of the kernel between its opening and its close `began_at` and `ended_at`, through which the time of every attempt stood still; absent when there was none |
 | `closed_at` | When it was closed, once it is: before its `closes_at` where a request closed it early |
 | `first_released_at` | When its first result was released: from then on what its candidates read, its cohort scores, and its rank do not change |
 

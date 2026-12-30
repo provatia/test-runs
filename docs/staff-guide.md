@@ -598,6 +598,8 @@ Press their name, from **Look at each of these** or from **Everyone**, which fin
 
 **Whole room** holds **Pause all …**, **Resume all … who are paused**, and **More time for everyone**, as for a fire alarm. Where something was not done for a candidate, "It was not done for these:" names them.
 
+"Provatia could not be reached", with its times, stands here and on the examination's page after a failure. Give nobody more time for it: the time of everyone who was writing stood still, and an end that was near moved with it. Whoever could not start before the examination closed takes [another](#enter-candidates-in-another-examination).
+
 Once every room is paused, nobody can start either, also after you resumed each candidate by themselves: the screen says "Nobody can start until it is resumed for everyone." **Resume for everyone** ends that. An administrator, or whoever is assigned to every room, has it.
 
 Where the examination states **Everyone stops at**, neither a pause nor more time moves it: the screen says "Everyone stops at …, paused or given more time or not." To give everyone more, whoever may change the settings of the whole examination presses **Change when everyone stops** beside it, and enters a later time.

@@ -257,6 +257,8 @@ The last command refuses where the kernel holds a tenant. Otherwise it does this
 
 To look at what you restored for practice, give the names the address of that machine in the hosts file of your computer.
 
+The time since the backup is an [outage](kernel.md#outages): an attempt that was open then goes on with the time it had, and without the answers saved since.
+
 After a loss of power half-way, delete what was restored with `installation/installation.sh compose down --volumes`, and give the command again.
 
 A machine that goes on from here needs the units of the [nightly backup](#a-plan-for-backups) and the line of [`check`](#what-to-watch) again, which no copy holds.
@@ -445,6 +447,11 @@ An attempt that waits then goes on. One whose engine has refused the kernel for 
 
 [An installation on one machine](installing.md#on-one-machine) is away until that machine is back, or its [backup](#backup) is restored on another. One [on several](installing.md#on-several-machines) goes on, and needs an operator only where the primary, or its last standby, is lost.
 
+Once the services serve again, each candidate goes on with the time they had, and the end of each examination that was under way moves by as long as they were [away](kernel.md#outages). Two things are left to the staff:
+
+- An examination that ended meanwhile, and in which no attempt was open, is closed. Whoever could not enter it takes [another](staff-guide.md#enter-candidates-in-another-examination).
+- An attempt whose time was up, or that was ended, before the services were lost stays completed.
+
 ### Promoting a standby
 
 ```mermaid
@@ -498,6 +505,7 @@ pg_ctl reload
 ```
 
 - This needs no connection to the database. There may be none left, even for a superuser, since each instance of the kernel gives up the connections whose commits wait, and opens about 30 others a minute.
+- The notes of the kernel wait too, so what lasts longer than 15 seconds is an [outage](kernel.md#outages), and costs no candidate time.
 - The answers that waited are then stored, and 200 candidates all saved again within 15 seconds. Until a standby is back and the line is, the loss of the primary loses answers.
 - Never end the waiting with `pg_cancel_backend`: PostgreSQL then reports the commit as done, with a warning alone, and a candidate sees an answer as saved that no standby has.
 

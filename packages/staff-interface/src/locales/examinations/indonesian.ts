@@ -152,6 +152,9 @@ export const INDONESIAN: typeof ENGLISH = {
     breaksUnchecked:
       "Belum bisa diperiksa apakah waktu tambahan dan istirahat cukup sebelum ujian berakhir. Buka lagi halaman ini sebelum menerbitkan.",
     endLater: (end) => `Ubah akhir menjadi ${end}`,
+    wasAway: (window) => `Provatia tidak dapat dihubungi: ${window}.`,
+    timeStoodStill:
+      "Waktu semua peserta yang sedang mengerjakan berhenti selama itu.",
     isScoredOutOf100: "Tes ini punya versi baru, dengan skor dari 100.",
     admissionGroup: "Penerimaan peserta",
     admission: "Siapa yang menerima peserta",

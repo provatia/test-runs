@@ -12209,7 +12209,7 @@
           "ends_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the kernel closes it and completes every attempt of it then\nopen, by its own clock, if it has an end."
+            "description": "When the kernel closes it and completes every attempt of it then\nopen, by its own clock, if it has an end. While an attempt is open,\none that falls within an outage of the kernel, or less than 24 hours\nafter it, comes later by as long as the outage lasted."
           },
           "id": {
             "$ref": "#/components/schemas/DeliveryId",
@@ -12506,7 +12506,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Its identifier, which a candidate's has not."
+            "description": "Its identifier, which a candidate and an outage have not."
           },
           "type": {
             "$ref": "#/components/schemas/ResourceType",
@@ -12532,7 +12532,8 @@
           "candidate.removed",
           "result.created",
           "result.revised",
-          "result.finalized"
+          "result.finalized",
+          "outage.ended"
         ]
       },
       "ExportContent": {
@@ -14189,7 +14190,8 @@
           "delivery",
           "attempt",
           "result",
-          "candidate"
+          "candidate",
+          "outage"
         ]
       },
       "ResponseConstraint": {
@@ -14691,7 +14693,7 @@
           "closes_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the part closes, an RFC 3339 time after `opens_at`: the kernel\nends it with the responses recorded, whether or not the candidate is\nconnected. It closes later for an attempt by its additional time, and\nby the time it was suspended or granted in the part or stayed in the\none before after `opens_at`."
+            "description": "When the part closes, an RFC 3339 time after `opens_at`: the kernel\nends it with the responses recorded, whether or not the candidate is\nconnected. It closes later for an attempt by its additional time, and\nby the time it was suspended or granted in the part, stood still there\nin an outage of the kernel, or stayed in the one before after\n`opens_at`."
           },
           "opens_at": {
             "type": "string",
@@ -15069,10 +15071,11 @@
       },
       "SuspensionReason": {
         "type": "string",
-        "description": "Why an attempt was suspended, where a reason was given.\n\n- `safe_exam_browser_required`: A request of the candidate came from outside Safe Exam Browser.\n- `break`: The candidate takes a break.",
+        "description": "Why an attempt was suspended, where a reason was given.\n\n- `safe_exam_browser_required`: A request of the candidate came from outside Safe Exam Browser.\n- `break`: The candidate takes a break.\n- `outage`: No instance of the kernel served, so that nobody could send an\n  answer or be given time.",
         "enum": [
           "safe_exam_browser_required",
-          "break"
+          "break",
+          "outage"
         ]
       },
       "TakeBreak": {
@@ -15209,11 +15212,11 @@
           "occurred_at": {
             "type": "string",
             "format": "date-time",
-            "description": "The kernel's time when it occurred. The end of a timed unit, of a break\nat its limit, or of the delivery bears the moment it came, however late\nthe kernel applied it."
+            "description": "The kernel's time when it occurred. The end of a timed unit, of a break\nat its limit, or of the delivery, and the beginning and the end of an\noutage bear the moment they came, however late the kernel applied them."
           },
           "reason": {
             "$ref": "#/components/schemas/SuspensionReason",
-            "description": "Why the attempt was suspended, where a reason was given, and `break`\nfor a resumption that ended its candidate's break."
+            "description": "Why the attempt was suspended, where a reason was given, `break` for a\nresumption that ended its candidate's break, and `outage` for the one\nat the end of an outage."
           },
           "revision": {
             "type": "integer",
@@ -15240,7 +15243,7 @@
       },
       "TrailKind": {
         "type": "string",
-        "description": "What an entry of the trail records.\n\n- `item_viewed`: The candidate retrieved an item, or moved to one.\n- `response_saved`: A save of responses to an item, a play of its media, a file, or a\n  comment was applied. One repeated is not recorded again.\n- `item_submitted`: An item was submitted: by the candidate, by their move to the next\n  item, or by an answer that is final once chosen, whose `revision` is\n  that of its save.\n- `navigated`: The candidate moved to `item`, or the end of the time of the one\n  they were at moved them on, the actor then being the kernel.\n- `suspended`: A client suspended the attempt, the kernel did for a request from\n  outside Safe Exam Browser, or the candidate did, for a break at\n  `item`. Where a client suspends an attempt on a break, this one\n  entry ends the break too.\n- `resumed`: A client resumed the attempt. With the `reason` `break`, a break\n  ended: the candidate returned from it, a client resumed the attempt,\n  or the kernel did at the limit of the breaks.\n- `time_granted`: A client granted `seconds` to the timed unit `unit`.\n- `time_limit_elapsed`: The maximum time of the timed unit `unit` elapsed, which ended it.\n- `adaptive_stage_received`: A CAT engine's stage of the adaptive section `unit` arrived.\n- `cat_engine_failure`: A call to the CAT engine of the adaptive section `unit` failed, or\n  brought a stage the section cannot take, and is to be sent again.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `attempt_completed`: The attempt was completed: by the candidate, by the client that\n  terminated it, or by the kernel, when the time of the test elapsed\n  or the delivery ended.",
+        "description": "What an entry of the trail records.\n\n- `item_viewed`: The candidate retrieved an item, or moved to one.\n- `response_saved`: A save of responses to an item, a play of its media, a file, or a\n  comment was applied. One repeated is not recorded again.\n- `item_submitted`: An item was submitted: by the candidate, by their move to the next\n  item, or by an answer that is final once chosen, whose `revision` is\n  that of its save.\n- `navigated`: The candidate moved to `item`, or the end of the time of the one\n  they were at moved them on, the actor then being the kernel.\n- `suspended`: A client suspended the attempt, the kernel did for a request from\n  outside Safe Exam Browser, or the candidate did, for a break at\n  `item`. Where a client suspends an attempt on a break, this one\n  entry ends the break too. With the `reason` `outage`, the time of\n  the attempt, which stayed in progress, stood still from here on.\n- `resumed`: A client resumed the attempt. With the `reason` `break`, a break\n  ended: the candidate returned from it, a client resumed the attempt,\n  or the kernel did at the limit of the breaks. With the `reason`\n  `outage`, the time of the attempt ran again.\n- `time_granted`: A client granted `seconds` to the timed unit `unit`.\n- `time_limit_elapsed`: The maximum time of the timed unit `unit` elapsed, which ended it.\n- `adaptive_stage_received`: A CAT engine's stage of the adaptive section `unit` arrived.\n- `cat_engine_failure`: A call to the CAT engine of the adaptive section `unit` failed, or\n  brought a stage the section cannot take, and is to be sent again.\n- `terminated`: A client terminated the attempt.\n- `delivery_ended`: The delivery's end completed the attempt.\n- `attempt_completed`: The attempt was completed: by the candidate, by the client that\n  terminated it, or by the kernel, when the time of the test elapsed\n  or the delivery ended.",
         "enum": [
           "item_viewed",
           "response_saved",

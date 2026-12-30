@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use provatia_api::PageRequest;
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::DeliveryId;
+use provatia_service::outages::Outage;
 use sqlx::types::Json;
 use sqlx::{PgConnection, QueryBuilder};
 use time::OffsetDateTime;
@@ -20,27 +21,38 @@ use crate::id::{ExaminationId, OrganizationId, TestId};
 use crate::queue::{self, Kind};
 use crate::safe_exam_browser::configuration::Configuration;
 
-/// The columns of an [`Examination`]. A list reads its rooms and its context
-/// values as empty: the context values of one examination may hold 64 KiB of
-/// JSON, of which 100 took 643 MB to read, and it may name 1,000 rooms.
+/// The columns of an [`Examination`]. A list reads its rooms, its context
+/// values, and the outages as empty: the context values of one examination may
+/// hold 64 KiB of JSON, of which 100 took 643 MB to read, and it may name 1,000
+/// rooms.
 macro_rules! examination_columns {
     () => {
-        examination_columns!("rooms", "context_values")
+        examination_columns!(
+            "rooms",
+            "context_values",
+            "(SELECT coalesce(jsonb_agg(outage ORDER BY outage.ended_at), '[]')
+              FROM kernel_outages AS outage
+              WHERE state <> 'draft' AND outage.ended_at > opens_at
+                AND outage.began_at < coalesce(closed_at, 'infinity'))"
+        )
     };
     (listed) => {
-        examination_columns!("'[]'::jsonb", "'{}'")
+        examination_columns!("'[]'::jsonb", "'{}'", "'[]'::jsonb")
     };
-    ($rooms:literal, $context_values:literal) => {
+    ($rooms:literal, $context_values:literal, $outages:literal) => {
         concat!(
             "examination_id, state, delivery_id, end_changes, rescorings_ended,
              scored_test_version, suspended, safe_exam_browser_config_key,
-             downloaded_config_key, keys_config_key, created_at, closed_at, now() AS read_at, ",
+             downloaded_config_key, keys_config_key, created_at, closed_at,
+             (SELECT provatia_time()) AS read_at, ",
             bounded_setting_columns!(),
             ", ",
             $rooms,
             " AS rooms, ",
             $context_values,
-            " AS context_values"
+            " AS context_values, ",
+            $outages,
+            " AS outages"
         )
     };
 }
@@ -343,6 +355,26 @@ pub(super) async fn list_ending_by(
                            WHERE (named->>'closes_at')::timestamptz <= $1))",
     )
     .bind(time)
+    .fetch_all(transaction)
+    .await
+}
+
+/// Locks the published examinations of the organisation `transaction` acts for
+/// that had opened by the end of `outage` and close or end after it began, and
+/// returns them.
+pub(super) async fn lock_met_by(
+    transaction: &mut PgConnection,
+    outage: Outage,
+) -> Result<Vec<Examination>, sqlx::Error> {
+    sqlx::query_as(concat!(
+        "SELECT ",
+        examination_columns!(),
+        " FROM examinations
+         WHERE state = 'published' AND opens_at < $2 AND greatest(closes_at, ends_at) >= $1
+         ORDER BY examination_id FOR NO KEY UPDATE"
+    ))
+    .bind(outage.began_at)
+    .bind(outage.ended_at)
     .fetch_all(transaction)
     .await
 }
