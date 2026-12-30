@@ -8,6 +8,7 @@ use reqwest::header::{COOKIE, ORIGIN};
 use reqwest::{Method, StatusCode, Url};
 use serde_json::{Value, json};
 
+use crate::context::invalid_fields;
 use crate::instance::{
     Instance, PASSWORD, PUBLIC_URL, PlatformDatabase, SendChecked, Served, code_now, disclosed,
     session_of,
@@ -106,7 +107,8 @@ async fn an_installation_whose_key_is_lost_admits_a_candidate_under_another() {
     };
     let database = instance.into_database();
 
-    run(&database, &["replace-lost-key"], "");
+    let recorded = run(&database, &["replace-lost-key"], "");
+    assert_eq!(recorded, "recorded\naccess codes drawn anew: 2");
     run(
         &database,
         &[
@@ -145,10 +147,9 @@ async fn an_installation_whose_key_is_lost_admits_a_candidate_under_another() {
         assert_eq!(answer.status(), StatusCode::OK, "{path}: {}", answer.text());
         answer.json()
     };
-    let entries = act(Method::GET, "entries").await;
-    let entry = entries["data"][0]["id"].as_str().expect("the entry");
-    let replaced = act(Method::POST, &format!("entries/{entry}/access-code")).await;
-    let code = json!({ "access_code": replaced["access_code"] });
+    let listed = act(Method::GET, "access-codes").await;
+    let entry = listed["data"][0]["entry"].as_str().expect("the entry");
+    let code = json!({ "access_code": listed["data"][0]["access_code"] });
     let entered = post(url, "/v1/entry", None, &code).await;
     let admitted = act(Method::POST, &format!("entries/{entry}/admission")).await;
     let start_code = act(Method::POST, "start-code").await;
@@ -167,6 +168,10 @@ async fn an_installation_whose_key_is_lost_admits_a_candidate_under_another() {
     let drawn = ask(Method::GET, &of_draft).await;
     assert_eq!(drawn.status(), StatusCode::OK, "{}", drawn.text());
     assert_ne!(drawn.text(), before);
+    // The configuration holds the password, and the keys are of the one before.
+    let publication = of_draft.replace("safe-exam-browser-quit-password", "publication");
+    let refused = ask(Method::POST, &publication).await;
+    assert_eq!(invalid_fields(&refused), ["/browser_exam_keys"]);
     let refused = ask(Method::GET, &of_published).await;
     assert_eq!(refused.status(), StatusCode::CONFLICT, "{}", refused.text());
     assert_eq!(refused.json::<Value>()["code"], "no_quit_password");
