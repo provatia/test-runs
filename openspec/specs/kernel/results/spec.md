@@ -50,10 +50,10 @@ A result SHALL have the status `pending_external_scoring` while any externally s
 stateDiagram-v2
   [*] --> pending_external_scoring: attempt completed with an external score missing or processing stopped, result.created
   [*] --> final: attempt completed with every outcome set, result.created and result.finalized
-  pending_external_scoring --> pending_external_scoring: score accepted with another still missing, or rescored, result.revised
-  pending_external_scoring --> final: last missing score accepted, or last processing that stopped rescored, result.finalized
-  final --> final: score corrected or rescored, result.revised
-  final --> pending_external_scoring: rescored with a version whose processing stops or whose range lets an external score go, result.revised
+  pending_external_scoring --> pending_external_scoring: score accepted or last report answered with another score still missing, or rescored, result.revised
+  pending_external_scoring --> final: last missing score accepted or answered by a CAT engine, or last processing that stopped rescored, result.finalized
+  final --> final: score corrected, last report answered, or rescored, result.revised
+  final --> pending_external_scoring: rescored with a version whose processing stops or whose range lets an external score go, or a score given in the place of one of several a CAT engine reported, result.revised
 ```
 
 #### Scenario: Test with an essay item
@@ -110,11 +110,15 @@ Where the template or response processing of an item presented, or the test's ou
 - **THEN** the result has the status `pending_external_scoring`, says that outcome processing stopped, names every test outcome as not settled, and holds the score of each item
 
 ### Requirement: Result revisions
-Every change to a result SHALL create a new revision recording what changed, when, and its reason: `external_score` for scores a client supplies, `external_score_corrected` where one of them replaces a score already supplied, or `rescored` for rescoring. Earlier revisions SHALL remain retrievable and unchanged. The time of a revision SHALL be that at which the kernel recorded it, the same as its event's, so that a client that reads both knows them for one revision.
+Every change to a result SHALL create a revision recording what changed, when, and its reason: `external_score` for scores a client supplies, `external_score_corrected` where one replaces a score already supplied, `last_report` for what a CAT engine answers to a last report, or `rescored` for rescoring. Earlier revisions SHALL remain retrievable and unchanged. The time of a revision SHALL be that at which the kernel recorded it, the same as its event's, by which a client knows the two for one.
 
 #### Scenario: External score corrected
 - **WHEN** a client replaces an external score of 3 already supplied with 4
 - **THEN** the result gains a new revision with the score 4 and the reason `external_score_corrected`, and the earlier revision still shows the score 3
+
+#### Scenario: Answer of a CAT engine after the completion
+- **WHEN** a CAT engine answers the last report of the adaptive section `S1` of a completed attempt
+- **THEN** the result gains a new revision with the engine's outcomes and the reason `last_report`, which names `S1`
 
 #### Scenario: Revision of an attempt whose end the kernel came to late
 - **WHEN** the kernel completes an attempt 20 minutes after its time ran out
@@ -508,10 +512,6 @@ Rescoring SHALL change outcomes only, and SHALL NOT change which items an attemp
 - **WHEN** an attempt took the easier second stage by a weight that a version of the test corrects, and the delivery is rescored with that version
 - **THEN** its result has the corrected score and the items of the easier stage
 
-#### Scenario: Question of a CAT engine rescored
-- **WHEN** a CAT engine gave a candidate three questions in two stages, with an exposure rate of the first and an ability, and the delivery is rescored with another key of the first
-- **THEN** the result has the corrected score of that question beside the same three questions, the exposure rate, and the ability, the engine is sent nothing, and it is told the corrected score of whoever starts afterwards
-
 #### Scenario: Rescored item viewed
 - **WHEN** a scorer retrieves, or the candidate reviews, an item of an attempt rescored with a reworded replacement stored at another path
 - **THEN** the item has the wording and the asset URLs of the version delivered, and its outcomes are those the replacement gave
@@ -523,6 +523,17 @@ Rescoring SHALL change outcomes only, and SHALL NOT change which items an attemp
 #### Scenario: Templated item rescored
 - **WHEN** a delivery is rescored with a version of a templated item that draws from a wider range, has another correct response, and offers one more choice
 - **THEN** the result gives the values the candidate received and the score of the new correct response, and the review shows the item as the candidate saw it
+
+### Requirement: Rescoring of an adaptive section
+A rescoring SHALL keep what a CAT engine set of the test, such as an ability, and SHALL ask the engine for nothing. The result SHALL name as `outdated_outcomes` each outcome that this outdates (`specs/qti/test-processing` "Outcomes of a CAT engine that a re-evaluation outdates").
+
+#### Scenario: Question of a CAT engine rescored
+- **WHEN** a CAT engine gave a candidate three questions in two stages, with an exposure rate of the first and an ability, and the delivery is rescored with another key of the first
+- **THEN** the result has the corrected score of that question beside the same three questions, the exposure rate, and the ability, the engine is sent nothing, and it is told the corrected score of whoever starts afterwards
+
+#### Scenario: Ability that a corrected key outdates
+- **WHEN** a rescoring changes the score of one of the answers by which a CAT engine set `THETA` to 0.4, and a client then supplies 0.4 for `THETA`
+- **THEN** `outdated_outcomes` of the result names `THETA` once rescored, and nothing once it is supplied
 
 ### Requirement: Attempts open or started after rescoring
 An attempt that is open when a delivery is rescored SHALL continue to be presented the item version it started with, and to run with the scoring it started with, and SHALL be evaluated against the replacement, or with the corrected scoring, when it completes. An attempt started after rescoring SHALL be presented and scored with the replacement, and scored with the corrected scoring.

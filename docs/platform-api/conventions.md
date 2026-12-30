@@ -104,7 +104,7 @@ An identifier is a UUIDv7 written as a type prefix, `_`, and 26 characters of Cr
 | `stf`, `ses`, `pcr` | A staff member, a staff session, and a platform credential |
 | `cnd`, `grp` | A candidate record, and a group of them |
 | `exm` | An examination |
-| `ent`, `inc` | An entry, and an incident of one |
+| `ent`, `inc` | An entry, and an incident |
 | `rsp` | A response to mark |
 | `mrk` | A mark |
 | `cor` | A correction of a score |

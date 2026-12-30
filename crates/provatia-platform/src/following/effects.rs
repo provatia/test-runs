@@ -24,7 +24,7 @@ use time::OffsetDateTime;
 use super::Following;
 use crate::admission;
 use crate::cohort_scoring;
-use crate::examinations::entries::{self, CompletedBy, Entry, ReadOutcomes, given_scores};
+use crate::examinations::entries::{self, AttemptEnd, Entry, ReadOutcomes, given_scores};
 use crate::examinations::{self, CandidatesRead, Delivered, ResultsReleased, SolutionsShown};
 use crate::id::{EntryId, ExaminationId};
 use crate::invigilation::breaks::{self, Break};
@@ -74,8 +74,8 @@ pub(super) struct Completion {
     pub(super) entry: Entry,
     /// The attempt.
     pub(super) attempt: AttemptId,
-    /// Who completed it, where the event still said so.
-    pub(super) actor: Option<CompletedBy>,
+    /// How it ended, where the event said so.
+    pub(super) end: Option<AttemptEnd>,
     /// When it completed, as the kernel says.
     pub(super) completed_at: Option<OffsetDateTime>,
     /// Whether its entry is released with it, in an examination whose
@@ -127,16 +127,18 @@ impl From<&AttemptResult<Vec<ScoredItem>>> for ReadOutcomes {
             awaiting: names(&result.awaiting_scores),
             processing_stopped: result.outcome_processing_stopped
                 || (result.items.iter()).any(|item| item.stopped_processing.is_some()),
-            items_left: result.items.iter().any(|item| item.left_out.is_some()),
+            scores_left: !result.outdated_outcomes.is_empty()
+                || result.items.iter().any(|item| item.left_out.is_some()),
+            sections_cut_short: names(&result.sections_cut_short),
         }
     }
 }
 
-/// The identifiers `outcomes`, as text.
-fn names(outcomes: &[QtiIdentifier]) -> Vec<String> {
-    outcomes
+/// `identifiers`, as text.
+fn names(identifiers: &[QtiIdentifier]) -> Vec<String> {
+    identifiers
         .iter()
-        .map(|outcome| outcome.as_str().to_owned())
+        .map(|identifier| identifier.as_str().to_owned())
         .collect()
 }
 
@@ -383,7 +385,7 @@ async fn completion(
     let mut completion = Completion {
         entry,
         attempt,
-        actor: event.actor.as_ref().map(CompletedBy::from),
+        end: event.state.reason.and_then(AttemptEnd::of_kernel),
         completed_at: event.state.completed_at,
         releases: releasing.is_some(),
         opened: None,

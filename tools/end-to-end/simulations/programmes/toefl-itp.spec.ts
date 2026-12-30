@@ -11,6 +11,7 @@ import {
   open,
   publishExamination,
 } from "../../steps/simulation.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import { expectOptions, playsOnceRun } from "../steps/question-screen.ts";
 import { resultLaterRun, terminatedRuns } from "../steps/results.ts";
 import { test } from "../steps/runs.ts";
@@ -70,3 +71,5 @@ test("a candidate of TOEFL ITP hears each recording of Listening once, takes the
   });
   await terminatedRuns(runs, browser, simulation);
 });
+
+takenByEachHand({ programme: "toefl-itp", test: "TOEFL ITP" });

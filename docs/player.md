@@ -102,13 +102,13 @@ stateDiagram-v2
   Break --> Paused: a client suspends the attempt
   Item --> Waiting: the next stage is being chosen
   Waiting --> Item: the CAT engine answers
+  Waiting --> Review: the CAT engine gives no more items or fails for 10 minutes,<br/>or a client or the end of the delivery ends the attempt
   [*] --> Scheduled: the first test part is not open
   Item --> Scheduled: a test part ends before the next opens
   Scheduled --> Item: the part opens
   Item --> Review: ended by the candidate, a client,<br/>or the end of the time or the delivery
   Paused --> Review
   Break --> Review
-  Waiting --> Review
   Scheduled --> Review
 ```
 

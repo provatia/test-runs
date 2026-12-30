@@ -1,8 +1,8 @@
 /**
- * Each reference simulation taken by candidates from the access code to
- * the end page by each hand: the keyboard alone, and touch on a small
- * screen. Each answers every kind of interaction its package holds, and
- * every screen met is checked as that hand needs it.
+ * A reference simulation taken by candidates from the access code to the
+ * end page by each hand: the keyboard alone, and touch on a small screen.
+ * Each answers every kind of interaction its package holds, and every screen
+ * met is checked as that hand needs it.
  */
 import {
   test as base,
@@ -11,14 +11,11 @@ import {
   expect,
   type Page,
 } from "@playwright/test";
-import { type Hand, keyboard, touch } from "../steps/hands.ts";
-import {
-  KEYWORDS_IN_INDONESIAN,
-  newPage,
-  publishExamination,
-} from "../steps/simulation.ts";
-import { giveAccessNeeds, giveNeeded, type Needed } from "../steps/staff.ts";
-import { kindsOfPackage, take } from "../steps/take.ts";
+
+import { type Hand, keyboard, touch } from "../../steps/hands.ts";
+import { newPage, publishExamination } from "../../steps/simulation.ts";
+import { giveAccessNeeds, giveNeeded, type Needed } from "../../steps/staff.ts";
+import { kindsOfPackage, take } from "../../steps/take.ts";
 
 /**
  * A test whose staff have a browser of their own, Chromium in every project:
@@ -36,8 +33,6 @@ const test = base.extend<object, { staffBrowser: Browser }>({
   ],
 });
 
-test.describe.configure({ mode: "parallel" });
-
 /** What an entry holds beyond its candidate. */
 interface Entry {
   /** What the test needs of its candidate. */
@@ -45,87 +40,6 @@ interface Entry {
   /** The PNP document of its candidate. */
   readonly pnp?: string;
 }
-
-/**
- * Each reference simulation, by its directory and its test, with the
- * settings of its examination and the entries whose attempts by one hand
- * between them present every kind of interaction of its package. The two
- * that take the longest come first, so that the run does not end on one of
- * them alone.
- */
-const PROGRAMMES: readonly {
-  readonly programme: string;
-  readonly test: string;
-  readonly settings?: Partial<Parameters<typeof publishExamination>[1]>;
-  readonly entries?: readonly Entry[];
-}[] = [
-  {
-    programme: "ukbi-adaptif",
-    test: "UKBI Adaptif",
-    entries: [{}, { needed: { parts: ["Menulis", "Berbicara"] } }],
-  },
-  { programme: "tbs-lpdp", test: "TBS LPDP" },
-  { programme: "skd-cpns", test: "SKD CPNS" },
-  { programme: "seleksi-kedinasan", test: "Seleksi Kedinasan" },
-  { programme: "simak-ui", test: "SIMAK UI" },
-  {
-    programme: "skb-cpns",
-    test: "SKB CPNS",
-    entries: [{ needed: { scores: { "Nilai SKD": "440" } } }],
-  },
-  {
-    programme: "ielts-academic",
-    test: "IELTS Academic",
-    settings: { offersSupports: true },
-  },
-  {
-    programme: "ielts-general-training",
-    test: "IELTS General Training",
-    settings: { offersSupports: true },
-  },
-  {
-    programme: "ielts-for-ukvi",
-    test: "IELTS for UKVI",
-    settings: { offersSupports: true },
-    entries: [
-      { needed: { parts: ["Reading, Academic", "Writing, Academic"] } },
-    ],
-  },
-  {
-    programme: "jft-basic",
-    test: "JFT-Basic",
-    entries: [{ pnp: KEYWORDS_IN_INDONESIAN }],
-  },
-  { programme: "jlpt", test: "JLPT" },
-  { programme: "eps-topik", test: "EPS-TOPIK" },
-  { programme: "pppk", test: "PPPK" },
-  { programme: "tka", test: "TKA" },
-  { programme: "utbk-snbt", test: "UTBK SNBT" },
-  { programme: "tka-sd-smp", test: "TKA SD/MI and SMP/MTs" },
-  { programme: "toefl-itp", test: "TOEFL ITP" },
-  {
-    programme: "toeic",
-    test: "TOEIC",
-    entries: [
-      { needed: { parts: ["Listening", "Reading"] } },
-      {
-        needed: {
-          parts: [
-            "Speaking",
-            "Writing, questions 1 to 5",
-            "Writing, questions 6 to 8",
-          ],
-        },
-      },
-    ],
-  },
-  { programme: "toefl-ibt", test: "TOEFL iBT" },
-  {
-    programme: "pte-academic",
-    test: "PTE Academic",
-    settings: { deviceCheck: "sound_and_microphone" },
-  },
-];
 
 /** The names of the candidates of an examination. */
 const NAMES = ["Ani Wulandari", "Budi Santoso", "Citra Lestari", "Dewi Utami"];
@@ -149,10 +63,22 @@ const HANDS: readonly {
   },
 ];
 
-for (const { programme, test: title, settings, entries = [{}] } of PROGRAMMES) {
+/**
+ * Has the test `test` of `programme` taken by each hand, in an examination
+ * with `settings`: the journey of the programme has one of its own, whose
+ * ranks and admission more candidates would change. The attempts of the
+ * `entries` by one hand between them present every kind of interaction of its
+ * package.
+ */
+export function takenByEachHand({
+  entries = [{}],
+  ...settings
+}: Omit<Parameters<typeof publishExamination>[1], "candidates" | "mark"> & {
+  readonly entries?: readonly Entry[];
+}): void {
   // player/accessibility#Keyboard-only candidate
   // platform/candidate-interface#Test taken in the engines of Firefox and Safari
-  test(`candidates of ${title} take it from the access code to the end page by the keyboard alone and by touch on a small screen, answering every kind of question of its package`, async ({
+  test(`candidates of ${settings.test} take it from the access code to the end page by the keyboard alone and by touch on a small screen, answering every kind of question of its package`, async ({
     browser,
     browserName,
     staffBrowser,
@@ -170,11 +96,9 @@ for (const { programme, test: title, settings, entries = [{}] } of PROGRAMMES) {
     const { administrator, id, codeOf } = await publishExamination(
       staffBrowser,
       {
-        programme,
-        test: title,
+        ...settings,
         candidates: attempts.map(({ candidate }) => candidate),
         mark,
-        ...settings,
       },
     );
     for (const { entry, candidate } of attempts) {
@@ -185,7 +109,7 @@ for (const { programme, test: title, settings, entries = [{}] } of PROGRAMMES) {
         await giveAccessNeeds(administrator, candidate, entry.pnp);
       }
     }
-    const wanted = kindsOfPackage(programme);
+    const wanted = kindsOfPackage(settings.programme);
     // Side by side, since a question may hold each for as long as its
     // recording plays.
     await Promise.all(

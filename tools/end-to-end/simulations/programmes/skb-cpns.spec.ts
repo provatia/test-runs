@@ -18,6 +18,7 @@ import {
   publishExamination,
 } from "../../steps/simulation.ts";
 import { rankOutcomes } from "../../steps/written-simulations.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   answerEach,
   answeredCountRun,
@@ -172,4 +173,10 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
     ["report downloaded", "report verified by code"],
   );
   await deliveryRuns(runs, administrator, id, ["report of the examination"]);
+});
+
+takenByEachHand({
+  programme: "skb-cpns",
+  test: "SKB CPNS",
+  entries: [{ needed: { scores: { "Nilai SKD": "440" } } }],
 });

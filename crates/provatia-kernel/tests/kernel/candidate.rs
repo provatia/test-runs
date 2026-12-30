@@ -924,7 +924,7 @@ async fn a_move_out_of_the_last_test_part_completes_the_attempt() {
                 "attempt": attempt.id,
                 "state": "completed",
                 "version": 3,
-                "position_change": "moved",
+                "position_change": "ended",
                 "awaiting_stage": false,
                 "remaining_times": [],
                 "time_warning_minutes": 5

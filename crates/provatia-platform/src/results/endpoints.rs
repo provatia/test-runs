@@ -85,9 +85,10 @@ pub(crate) struct ResultOfAttempt {
     /// it has no score report, and an entry whose rank it would decide has
     /// none. An attempt a close or a move completed is not.
     pub(crate) terminated: bool,
-    /// Whether an item of its result kept its score in a rescoring that could
-    /// not score it again, which the result names, or every item did, since
-    /// the kernel cannot use what it stores of the attempt.
+    /// Whether a rescoring left a score of its result as it was, which the
+    /// result names: that of an item it could not score again, or one that a
+    /// CAT engine computed; or every score, since the kernel cannot use what
+    /// it stores of the attempt.
     pub(crate) not_rescored: bool,
 }
 

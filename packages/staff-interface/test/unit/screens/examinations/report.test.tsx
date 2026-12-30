@@ -37,6 +37,7 @@ const REPORT: Report = {
   title: "Mars",
   attendance: [],
   happenings: [],
+  staff: [],
   signatures: [],
 };
 
@@ -60,6 +61,53 @@ test("signing the report says that it is signed", async () => {
   await expect
     .poll(() => host.querySelector("[role=status]")?.textContent)
     .toContain(WORDS.isSigned);
+});
+
+/** platform/staff-interface/invigilation#Section cut short for two of a room */
+test("the report names each section that a failure cut short, and for whom, in place of saying that nothing was recorded", async () => {
+  const attended = (
+    entry: string,
+    name: string,
+    cutShort: readonly string[],
+  ) => ({
+    entry,
+    name,
+    number: 1,
+    room: null,
+    state: "completed" as const,
+    attempts: [
+      {
+        attempt: `att_${entry}`,
+        started_at: "2027-01-16T02:00:00Z",
+        completed_at: "2027-01-16T03:00:00Z",
+        ...(cutShort.length === 0 ? {} : { sections_cut_short: cutShort }),
+      },
+    ],
+  });
+  const attendance = [
+    attended("ent_1", "Ani", ["S1"]),
+    attended("ent_2", "Budi", ["S1"]),
+    attended("ent_3", "Citra", []),
+  ];
+  answerRequests((path) =>
+    path.endsWith("/report")
+      ? { ...REPORT, attendance }
+      : path.startsWith("/v1/tests/")
+        ? { parts: [{ sections: [{ identifier: "S1", title: "Planets" }] }] }
+        : {
+            id: "exm_1",
+            title: "Mars",
+            state: "closed",
+            rooms: [],
+            test: "tst_1",
+          },
+  );
+  const { host } = showScreen(<ReportScreen id="exm_1" maySign />);
+
+  await expect
+    .poll(() => host.textContent)
+    .toContain(WORDS.cutShort("Planets", "Ani and Budi"));
+  expect(host.textContent).not.toContain(WORDS.nothingHappened);
 });
 
 /** platform/staff-interface/invigilation#Incident recorded while the report is read */
@@ -104,6 +152,112 @@ test("a report that changed since it was read is shown as it is, and signed at t
   press(buttonOf(host, WORDS.sign));
   await expect.poll(() => host.querySelector("[role=alert]")).toBeNull();
   expect(signatures).toBe(1);
+});
+
+/** platform/staff-interface/invigilation#Power cut in a room of three */
+test("the report tells what was done to several at once in one line, by whom, and whom the close found writing", async () => {
+  const entries = ["Ani", "Budi", "Citra"].map((name, index) => ({
+    entry: `ent_${String(index)}`,
+    name,
+    state: "completed",
+    room: "Lab 1",
+    attempts: [],
+  }));
+  /** What `actor` did to those named from `minute` on, a second apart. */
+  const done = (
+    type: string,
+    minute: string,
+    actor: string,
+    named = ["Ani", "Budi", "Citra"],
+    more: object = {},
+  ) =>
+    entries
+      .filter(({ name }) => named.includes(name))
+      .map(({ entry }, second) => ({
+        type,
+        actor,
+        entry,
+        occurred_at: `2027-01-11T08:${minute}:0${String(second)}Z`,
+        ...more,
+      }));
+  answerRequests((path) =>
+    path.endsWith("/report")
+      ? {
+          ...REPORT,
+          attendance: entries,
+          staff: [
+            { id: "stf_ratna", name: "Ratna Sari" },
+            { id: "stf_dewi", name: "Dewi Lestari" },
+          ],
+          happenings: [
+            ...done("attempt.suspended", "05", "stf_ratna"),
+            ...done("attempt.suspended", "06", "stf_dewi", ["Ani", "Budi"]),
+            ...done("attempt.time_granted", "12", "stf_ratna", undefined, {
+              seconds: 300,
+            }),
+            ...done("attempt.time_granted", "12", "stf_ratna", ["Citra"], {
+              seconds: 600,
+            }),
+            ...done("attempt.terminated", "13", "stf_ratna", ["Ani"]),
+            ...done("examination.closed", "14", "stf_dewi", ["Budi"]),
+            ...done("examination.closed", "15", "stf_dewi", ["Citra"]),
+            {
+              type: "examination.closed",
+              actor: "stf_dewi",
+              occurred_at: "2027-01-11T08:16:00Z",
+            },
+          ],
+        }
+      : CLOSED,
+  );
+  const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
+  await expect.poll(() => host.querySelector("ol > li")).not.toBeNull();
+
+  const lines = [...host.querySelectorAll("ol > li")];
+  const said = lines.map((line) => {
+    const [time, text] = line.childNodes;
+    expect(time).toBeInstanceOf(HTMLTimeElement);
+    return line.textContent
+      .slice(
+        (time?.textContent ?? "").length + (text?.textContent ?? "").length,
+      )
+      .replace(EXAMINATIONS.absences.who, " ");
+  });
+  expect(said).toEqual([
+    "3 people were paused. (Ratna Sari) Ani, Budi, Citra",
+    "2 people were paused. (Dewi Lestari) Ani, Budi",
+    "3 people were given 5 minutes. (Ratna Sari) Ani, Budi, Citra",
+    "Citra was given 10 minutes. (Ratna Sari)",
+    "The examination of Ani was ended, for misconduct. (Ratna Sari)",
+    "The examination was closed while 2 people were still writing. (Dewi Lestari) Budi, Citra",
+  ]);
+  const [names] = lines[0]?.getElementsByTagName("details") ?? [];
+  expect(names?.open).toBe(false);
+  dispatchEvent(new Event("beforeprint"));
+  expect(names?.open).toBe(true);
+});
+
+/** platform/staff-interface/invigilation#Closed while nobody writes */
+test("the report says who closed the examination where nobody was writing", async () => {
+  answerRequests((path) =>
+    path.endsWith("/report")
+      ? {
+          ...REPORT,
+          staff: [{ id: "stf_dewi", name: "Dewi Lestari" }],
+          happenings: [
+            {
+              type: "examination.closed",
+              actor: "stf_dewi",
+              occurred_at: "2027-01-11T08:16:00Z",
+            },
+          ],
+        }
+      : CLOSED,
+  );
+  const { host } = showScreen(<ReportScreen id="exm_1" maySign={false} />);
+  await expect
+    .poll(() => host.querySelector("ol > li")?.textContent)
+    .toContain("The examination was closed. (Dewi Lestari)");
 });
 
 /** platform/staff-interface/examinations#Breaks read afterwards */
@@ -213,6 +367,26 @@ async function recordAndReport(happenings: readonly object[]) {
   await expect.poll(() => report.textContent).toContain("Ani was");
   return { record: record.textContent, report: report.textContent };
 }
+
+/** platform/staff-interface/invigilation#Fire alarm in the report and in a record */
+test("the report and a record tell once what happened to everybody, and to whom", async () => {
+  const at = { occurred_at: "2027-01-11T08:30:00Z", actor: "lti_tool" };
+  const { record, report } = await recordAndReport([
+    { ...at, type: "entry.refused", entry: "ent_1" },
+    { ...at, type: "incident.recorded", incident: { text: "Fire alarm" } },
+    {
+      ...at,
+      type: "incident.recorded",
+      incident: { text: "Power cut", room: "Lab 2" },
+    },
+  ]);
+
+  const whole = EXAMINATIONS.incidents.wholeExamination;
+  expect(report.split(`${whole}: Fire alarm`)).toHaveLength(2);
+  expect(report).toContain("Lab 2: Power cut");
+  expect(record).toContain(`, ${whole}Fire alarm`);
+  expect(record).toContain(", Lab 2Power cut");
+});
 
 /** platform/staff-interface/invigilation#Time of seven minutes and a half */
 test("the record of an entry and the report say alike how much time was given", async () => {
@@ -348,9 +522,20 @@ test("the report gives the day of an attempt's end only where it ended on anothe
     ]);
 });
 
-test("the record parts who did something from what it was done to", async () => {
+/** platform/staff-interface/invigilation#Record of a candidate cut off by the close */
+test("the record parts who did something from what it was done to, and a close from an end for misconduct", async () => {
   answerRequests(() => ({
     happenings: [
+      {
+        type: "terminated",
+        occurred_at: "2027-01-11T09:18:00Z",
+        actor: "stf_1",
+      },
+      {
+        type: "examination.closed",
+        occurred_at: "2027-01-11T09:19:00Z",
+        actor: "stf_1",
+      },
       {
         type: "time_granted",
         occurred_at: "2027-01-11T09:20:00Z",
@@ -383,6 +568,14 @@ test("the record parts who did something from what it was done to", async () => 
   expect(host.textContent).toContain(
     `${actors.candidate}, mechanics, 5 minutes`,
   );
+  // The last thing that happened stands first.
+  const said = host.textContent;
+  const [closed, ended] = [
+    said.indexOf("The examination was closed"),
+    said.indexOf("Ended for misconduct"),
+  ];
+  expect(closed).toBeGreaterThan(0);
+  expect(ended).toBeGreaterThan(closed);
 });
 
 /** platform/staff-interface/invigilation#Candidate withdrawn before the examination */

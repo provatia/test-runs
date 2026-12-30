@@ -673,7 +673,7 @@ The page of a room SHALL change its name and its hours, saying when the last of 
 - **THEN** the page refuses it beside the name, and both rooms keep their candidates
 
 ### Requirement: Longer time in a room on the screens
-Where a candidate of a room may take longer than the test gives everyone (`specs/platform/attempt-settings` "Longer time in a room"), the list of the rooms and the page of the room SHALL say until when one who starts last may, or that nothing limits them, and SHALL name neither candidate nor need. Where everyone stops before, both SHALL say so, and it SHALL stand out. Neither SHALL count a time where the test parts have a schedule, which ends them.
+Where additional time or breaks let a candidate of a room take longer (`specs/platform/attempt-settings` "Longer time in a room"), the list of the rooms and the page of the room SHALL say until when one who starts last may, or that nothing limits them, and SHALL name neither candidate nor need. Where everyone stops before, both SHALL say so, and it SHALL stand out. Neither SHALL count a time where the test parts have a schedule, which ends them.
 
 #### Scenario: Session of a candidate with twice the time
 - **WHEN** staff open the rooms of an examination of a test of one hour, and the page of "Siang", from 13:00 to 15:00, one of whose candidates has twice the time

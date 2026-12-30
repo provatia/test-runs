@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Builds and serves a kernel with a tenant, on databases and a port of its
-# own, and runs against it every suite that needs one, those named, or the
-# command given. It needs the local services and what `pnpm build` writes.
+# own, and runs against it every suite that needs one, those named, those of a
+# directory named, or the command given. It needs the local services and what
+# `pnpm build` writes.
 #
 # Usage: scripts/test-with-kernel.sh [suite of SUITES ... | command ...], such as
-#   scripts/test-with-kernel.sh packages/player tools/end-to-end/launch
+#   scripts/test-with-kernel.sh packages/player tools/end-to-end/simulations
 #   scripts/test-with-kernel.sh pnpm --filter @provatia/player test-screen-reader
 # `--shares` prints the suites that each machine of CI runs, as JSON.
 set -euo pipefail
@@ -13,13 +14,16 @@ cd "$(dirname "$0")/.."
 source scripts/lib/services.sh
 
 # Every suite by its path, the kernel's guide first, since it needs a tenant
-# without content. A line holds what one machine of CI runs, about 12 minutes.
+# without content. A line holds what one machine of CI runs, 11 to 16 minutes.
+# The suite of the reference simulations is cut by their testing programmes:
+# those also taken in Firefox and WebKit stand beside `launch`, which needs
+# these browsers too.
 SUITES="
-scripts/test-kernel-api-guide.ts scripts/test-platform-api-guide.ts packages/kernel-client packages/player tools/end-to-end/launch tools/end-to-end/attempts tools/end-to-end/examination
-crates/provatia-platform packages/candidate-interface
-packages/staff-interface packages/attempt-controller crates/provatia-kernel-client
-tools/end-to-end/access packages/player-components crates/provatia-lti-tool
-tools/end-to-end/simulations
+scripts/test-kernel-api-guide.ts scripts/test-platform-api-guide.ts packages/kernel-client packages/player tools/end-to-end/attempts tools/end-to-end/examination
+crates/provatia-platform
+packages/staff-interface
+tools/end-to-end/launch tools/end-to-end/simulations/pte-academic,tka-sd-smp,ielts-academic,toefl-itp,toefl-ibt,skd-cpns,tka,eps-topik,utbk-snbt,jft-basic,jlpt packages/attempt-controller crates/provatia-kernel-client
+tools/end-to-end/simulations/tbs-lpdp,ukbi-adaptif,toeic,seleksi-kedinasan,ielts-general-training,ielts-for-ukvi,skb-cpns,pppk,simak-ui packages/candidate-interface packages/player-components crates/provatia-lti-tool
 "
 if [ "${1:-}" = --shares ]; then
   jq --null-input --raw-input --compact-output '[inputs | select(. != "")]' <<<"$SUITES"
@@ -28,30 +32,32 @@ fi
 
 # Runs the suite $1, stopped well after the longest of its kind ends on CI.
 run_suite() {
+  local suite programmes
   case $1 in
     scripts/*) bounded 900 node "$1" ;;
     packages/*) bounded 3600 pnpm --filter "./$1" test-kernel ;;
     crates/*) bounded 1800 cargo test --locked --no-fail-fast --package "${1#crates/}" --test against_kernel ;;
     tools/end-to-end/*)
+      IFS=/ read -r suite programmes <<<"${1#tools/end-to-end/}"
       bounded 5400 pnpm --filter @provatia/end-to-end exec playwright test \
-        --config "${1##*/}" --output "test-results/${1##*/}"
+        --config "$suite" --output "test-results/${1##*/}" ${programmes:+"programmes/(${programmes//,/|})\.spec"}
       ;;
   esac
 }
 
 # The suites of this run that failed, each after a space.
 failed=
-# Runs the suites that the arguments name or, without any, every one, each
-# also after one that failed, so that one run tells of all; or the arguments
-# as a command, when the first names no suite.
+# Runs the suites that the arguments name, themselves or their directory, or,
+# without any, every one, each also after one that failed, so that one run
+# tells of all; or the arguments as a command, when the first names no suite.
 run_suites() {
   local suite
-  if (($# > 0)) && [[ " ${SUITES//$'\n'/ } " != *" $1 "* ]]; then
+  if (($# > 0)) && [[ " ${SUITES//$'\n'/ } " != *" $1"[\ /]* ]]; then
     "$@"
     return
   fi
   for suite in $SUITES; do
-    if [[ " $* " == *" $suite "* || $# == 0 ]]; then
+    if [[ " $* " == *" $suite "* || " $* " == *" ${suite%/*} "* || $# == 0 ]]; then
       run_suite "$suite" || failed+=" $suite"
     fi
   done

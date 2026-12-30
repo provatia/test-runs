@@ -15,6 +15,7 @@ import {
   question,
   through,
 } from "../../steps/simulation.ts";
+import { takenByEachHand } from "../steps/each-hand.ts";
 import {
   detailsRun,
   deviceCheckRun,
@@ -145,4 +146,10 @@ test("a candidate of JFT-Basic checks the sound, reads the directions in the can
       [estimate("Reading Comprehension, correct answers"), "0 of 12"],
     ],
   );
+});
+
+takenByEachHand({
+  programme: "jft-basic",
+  test: "JFT-Basic",
+  entries: [{ pnp: KEYWORDS_IN_INDONESIAN }],
 });

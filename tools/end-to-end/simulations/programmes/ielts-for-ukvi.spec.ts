@@ -1,3 +1,4 @@
+import { takenByEachHand } from "../steps/each-hand.ts";
 import { test } from "../steps/runs.ts";
 import { takeIelts } from "./ielts.ts";
 
@@ -19,4 +20,11 @@ test("a candidate of IELTS for UKVI in its Academic form takes Listening, Readin
       ["Writing, CEFR", "C2"],
     ],
   });
+});
+
+takenByEachHand({
+  programme: "ielts-for-ukvi",
+  test: "IELTS for UKVI",
+  offersSupports: true,
+  entries: [{ needed: { parts: ["Reading, Academic", "Writing, Academic"] } }],
 });

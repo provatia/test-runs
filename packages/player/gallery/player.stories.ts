@@ -157,7 +157,13 @@ serveAttempt(IN_PROGRESS, {
 const TIMED: AttemptStatus = {
   ...status("in_progress"),
   remaining_times: [
-    { unit: "item", identifier: "I1", title: "Red planet", seconds: 1 },
+    {
+      unit: "item",
+      identifier: "I1",
+      title: "Red planet",
+      seconds: 1,
+      running: true,
+    },
   ],
 };
 
@@ -208,12 +214,19 @@ for (const [token, section, test] of [
     ...status("in_progress"),
     position: "I2" as ItemKey,
     remaining_times: [
-      { unit: "test", identifier: "T1", title: "Planets", seconds: test },
+      {
+        unit: "test",
+        identifier: "T1",
+        title: "Planets",
+        seconds: test,
+        running: true,
+      },
       {
         unit: "section",
         identifier: "S1",
         title: "Listening",
         seconds: section,
+        running: true,
       },
     ],
   };

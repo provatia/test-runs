@@ -42,7 +42,7 @@ pub(crate) async fn delete(
         .execute(&mut **transaction)
         .await?;
     deadlines::delete(transaction, attempts).await?;
-    calls::delete_stage_calls(transaction, attempts).await?;
+    calls::delete_stage_calls(transaction, attempts, None).await?;
     result::delete(transaction, attempts).await?;
     candidate_session_tokens::delete(transaction, attempts).await?;
     idempotency::delete(transaction, &ids).await?;

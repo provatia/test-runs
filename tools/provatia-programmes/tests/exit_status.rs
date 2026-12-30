@@ -39,31 +39,28 @@ fn check_fails_where_it_cannot_read_a_file_and_where_it_finds_a_problem() {
 }
 
 #[test]
-fn run_fails_where_a_run_in_a_browser_does_not_bear_out_its_verdict() {
-    let results = tempfile::tempdir().expect("a directory is made");
-    let write = |file: &str, failed: &str| {
-        fs::write(results.path().join(file), failed).expect("a file is written");
-    };
-    write(
-        "eps-topik.json",
-        r#"{ "browser: result after release": { "failed": "no result" } }"#,
-    );
-    // programmes/coverage#Run of SKD CPNS on admission
-    write(
-        "skd-cpns.json",
-        r#"{ "browser: refused at the check": { "failed": "let in" } }"#,
-    );
-    let browser = results.path().to_str().expect("the path is text");
-    let arguments = ["run", "--browser", browser, "eps-topik"];
-    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let (succeeds, printed) = run(&repository, &arguments);
-    for problem in [
-        "its run browser: result after release failed: no result",
-        "/identity-check-before-start: recorded met, and its run skd-cpns/browser: refused at the check failed: let in",
+fn run_fails_where_a_script_does_not_bear_out_its_verdict() {
+    let sheets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../programmes/eps-topik");
+    let repository = tempfile::tempdir().expect("a directory is made");
+    let programme = repository.path().join("programmes/eps-topik");
+    fs::create_dir_all(programme.join("runs")).expect("a directory is made");
+    for file in [
+        "format.json",
+        "journey.json",
+        "verdicts.json",
+        "runs/fail.json",
+        "runs/pass.json",
+        "runs/time-limit.json",
     ] {
-        let is_named = printed
-            .lines()
-            .any(|line| line.starts_with("programmes/eps-topik/") && line.ends_with(problem));
-        assert!(!succeeds && is_named, "{printed}");
+        fs::copy(sheets.join(file), programme.join(file)).expect("a file is copied");
     }
+    let (succeeds, printed) = run(repository.path(), &["run"]);
+    assert!(succeeds, "{printed}");
+    let verdicts = r#"{ "a-demand": {
+        "verdict": "unmet", "runs": ["pass.json"], "observed": "No pass."
+    } }"#;
+    fs::write(programme.join("verdicts.json"), verdicts).expect("a file is written");
+    let (succeeds, printed) = run(repository.path(), &["run"]);
+    let named = "programmes/eps-topik/verdicts.json: /a-demand: recorded unmet, and its run pass.json passes";
+    assert!(!succeeds && printed.contains(named), "{printed}");
 }

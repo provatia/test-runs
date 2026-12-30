@@ -20,6 +20,7 @@ use crate::api::change::authorized;
 use crate::api::kernel;
 use crate::api::path_id::PathIds;
 use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED, KernelProblems};
+use crate::examinations::closing;
 use crate::examinations::endpoints::found;
 use crate::examinations::entries;
 use crate::examinations::entries::endpoints::no_entry;
@@ -43,8 +44,9 @@ struct Happening {
     occurred_at: OffsetDateTime,
     /// What: `entry.waiting` for an access code that made the entry wait,
     /// `entry.admitted`, `entry.refused`, `incident.recorded`,
-    /// `entry.withdrawn`, `entry.reinstated`, `entry.moved`, or a kind of the
-    /// kernel's activity trail, such as `item_viewed`.
+    /// `entry.withdrawn`, `entry.reinstated`, `entry.moved`,
+    /// `examination.closed` for a close on request that ended the attempt, or
+    /// a kind of the kernel's activity trail, such as `item_viewed`.
     #[serde(rename = "type")]
     kind: String,
     /// Who: the identifier of a staff member or of a platform credential;
@@ -205,10 +207,11 @@ pub(crate) struct EntryRecord {
     tag = "invigilation",
     summary = "Retrieve the record of an entry",
     description = "What happened to the entry, in order of time, each with its time and its actor: the access codes \
-                   that made it wait, its admissions and refusals, its incidents, its withdrawals and \
+                   that made it wait, its admissions and refusals, its incidents, those of its room and of the whole examination, its withdrawals and \
                    reinstatements, its move to another examination or from one, each with the reason, and the \
                    entries of the kernel's activity trail of each of its attempts, in which an intervention names \
-                   who asked for it, but the termination that completed the attempt of a move.",
+                   who asked for it. The termination that completed the attempt of a move is left out, and that of \
+                   a close on request is `examination.closed`, with who closed the examination.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -238,7 +241,7 @@ pub(crate) async fn get(
     assignments::require_entry(&mut transaction, actor, &held).await?;
     let entry_number = held.number;
     let admissions = records::list_admissions(&mut transaction, entry).await?;
-    let incidents = incidents::list(
+    let mut incidents = incidents::list(
         &mut transaction,
         &IncidentQuery {
             examination,
@@ -248,6 +251,8 @@ pub(crate) async fn get(
         },
     )
     .await?;
+    let room = held.room.as_deref();
+    incidents.extend(incidents::list_shared(&mut transaction, examination, room).await?);
     let attempts: Vec<AttemptId> = entries::list_attempts_of_each(&mut transaction, &[entry])
         .await?
         .remove(&entry)
@@ -258,6 +263,9 @@ pub(crate) async fn get(
     let asked = interventions::list(&mut transaction, entry).await?;
     let withdrawn = withdrawals::list(&mut transaction, &[entry]).await?;
     let moved = moves::list_of_entry(&mut transaction, entry).await?;
+    let closed_by = closing::load_asked(&mut transaction, examination)
+        .await?
+        .map(|asked| asked.actor);
     let client = if attempts.is_empty() {
         None
     } else {
@@ -289,7 +297,8 @@ pub(crate) async fn get(
         let trails: Vec<Vec<Happening>> = stream::iter(attempts)
             .map(async |attempt| {
                 let trail = interventions::trail(&client, &attempt).await?;
-                Ok::<_, provatia_kernel_client::RequestError>(of_attempt(&attempt, trail, &asked))
+                let told = of_attempt(&attempt, trail, &asked, closed_by);
+                Ok::<_, provatia_kernel_client::RequestError>(told)
             })
             .buffered(REQUESTS_AT_ONCE)
             .try_collect()
@@ -324,18 +333,28 @@ pub(crate) async fn get(
 }
 
 /// The entries `trail` of the activity trail of `attempt`, each made for
-/// who asked for it among the interventions `asked` of the entry.
+/// who asked for it among the interventions `asked` of the entry. A
+/// termination that none of these asked for is the close of the examination
+/// that `closed_by` asked for, which may not be recorded yet.
 fn of_attempt(
     attempt: &AttemptId,
     trail: Vec<TrailEntry>,
     asked: &[Intervention],
+    closed_by: Option<Actor>,
 ) -> Vec<Happening> {
     let made = interventions::carried_out(attempt, &trail, asked);
     trail
         .into_iter()
         .map(|entry| {
-            let actor = made.get(&entry.sequence).map(|made| made.actor);
-            Happening::of_trail(attempt, entry, actor)
+            let asked_by = made.get(&entry.sequence).map(|made| made.actor);
+            if asked_by.is_none() && entry.kind == TrailKind::Terminated {
+                Happening {
+                    kind: EventType::ExaminationClosed.to_string(),
+                    ..Happening::of_trail(attempt, entry, closed_by)
+                }
+            } else {
+                Happening::of_trail(attempt, entry, asked_by)
+            }
         })
         .collect()
 }

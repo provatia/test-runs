@@ -121,6 +121,7 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   grant_time: "/examinations/:examination/invigilation/:entry",
   terminate_attempt: "/examinations/:examination/invigilation/:entry",
   record_incident: "/examinations/:examination/invigilation/:entry",
+  record_shared_incident: "/examinations/:examination/invigilation/incident",
   get_entry_record: "/examinations/:examination/invigilation/:entry",
 
   // Its marking.

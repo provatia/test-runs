@@ -17,6 +17,7 @@ import { ChangeExamination } from "./change.tsx";
 import { CohortScores } from "./cohort-scores.tsx";
 import { ExaminationScreen } from "./examination.tsx";
 import { InvigilatedEntry } from "./invigilation/entry.tsx";
+import { IncidentOfSeveral } from "./invigilation/incident-of-several.tsx";
 import { MoveEntryScreen } from "./invigilation/move.tsx";
 import { MoveCandidatesScreen } from "./invigilation/move-several.tsx";
 import { Invigilation } from "./invigilation/screen.tsx";
@@ -135,6 +136,13 @@ export const examinationsScreens: Screens<PathsOf<"/examinations">> = {
   "/examinations/:examination/invigilation": ({ examination }, me) =>
     me.scopes.includes("invigilation:read") ? (
       <Invigilation id={examination} me={me} arePhotosHeld={me.photos_held} />
+    ) : undefined,
+  "/examinations/:examination/invigilation/incident": (
+    { examination },
+    { scopes },
+  ) =>
+    scopes.includes("invigilation:write") ? (
+      <IncidentOfSeveral id={examination} />
     ) : undefined,
   "/examinations/:examination/invigilation/move": ({ examination }, me) =>
     me.scopes.includes("entries:write") &&

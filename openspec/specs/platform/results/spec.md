@@ -142,7 +142,7 @@ When an entry's results were released, by whom, its rank, and the termination, c
 - **THEN** that answer shows neither of them, and the answer to a later request shows them
 
 ### Requirement: Outcome a CAT engine left out
-A completed result that awaits a test outcome declared `externalMachine` that no cohort score targets, as when the CAT engine that would set it failed, SHALL have the status `awaiting_outcome`, and a release by staff SHALL leave its entry out. The result of an attempt SHALL name each outcome declared so that the entry does not hold (`specs/platform/entries` "Score from elsewhere"), with its label, its base type, its declared range, and whether the result awaits it.
+A completed result that awaits a test outcome declared `externalMachine` that no cohort score targets, as when its CAT engine failed or has yet to count the last answers, SHALL have the status `awaiting_outcome`, and a release by staff SHALL leave its entry out. The result of an attempt SHALL name each outcome declared so that the entry does not hold (`specs/platform/entries` "Score from elsewhere"), with its label, its base type, its declared range, and whether the result awaits it.
 
 #### Scenario: Engine that reports no ability
 - **WHEN** a candidate completes an adaptive test that declares the test outcome `THETA` `externalMachine`, and its CAT engine has reported no `THETA`
@@ -156,7 +156,7 @@ The results of an examination, those of a candidate record, and the result of an
 - **THEN** the results of the examination name `S1` for the first candidate's attempt and no section for the second's
 
 ### Requirement: Giving an outcome a CAT engine left out
-A request with `results:write` SHALL give an outcome that a result names so ("Outcome a CAT engine left out") a number of its base type within its declared range, or NULL, by which the result goes without it, whether the result awaits it or holds a value. The value SHALL replace the earlier one, and the same value again SHALL change nothing. A change of a released result SHALL state its reason, of at most 2,000 characters.
+A request with `results:write` SHALL give an outcome that a result names so ("Outcome a CAT engine left out") a number of its base type within its declared range, or NULL, by which the result goes without it, whether the result awaits it or holds a value. The value SHALL replace the earlier one, and the same value again SHALL change nothing, unless a rescoring has outdated the outcome. A change of a released result SHALL state its reason, of at most 2,000 characters.
 
 #### Scenario: Ability given by an administrator
 - **WHEN** an administrator gives `THETA` of a result that awaits it the value 0.7

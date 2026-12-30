@@ -104,7 +104,7 @@ Every JSON response to a candidate SHALL carry the attempt's identifier, state, 
 - **THEN** the request returns with the next version and the same position and reason, and the item view states the item session `closed`
 
 ### Requirement: Reason after a wait for a stage
-The arrival of an adaptive section's stage, or its failing to arrive, SHALL leave the reason for the last change of position that of the start or the move that asked for the stage, also in an attempt that is suspended meanwhile.
+The arrival of an adaptive section's stage SHALL leave the reason for the last change of position that of the start or the move that asked for the stage. Where the CAT engine ends the section, the reason SHALL be `section_ended`, and where the section is cut short ("Engine that does not recover" in `specs/kernel/adaptive-delivery`), `section_cut_short`, whether the attempt goes on or is completed, and also where it is suspended meanwhile.
 
 #### Scenario: Reason after a stage arrives
 - **WHEN** a candidate moves on from the last item of a stage, and the next stage arrives
@@ -112,7 +112,11 @@ The arrival of an adaptive section's stage, or its failing to arrive, SHALL leav
 
 #### Scenario: Section ended during a suspension
 - **WHEN** a candidate moves on from the last item of an adaptive section, a client suspends the attempt, the CAT engine ends the section, and the client resumes the attempt
-- **THEN** the attempt goes on to what follows the section with the reason that the candidate moved
+- **THEN** the attempt goes on to what follows the section with the reason `section_ended`
+
+#### Scenario: Last section of a test ended by its engine, or cut short
+- **WHEN** a candidate awaits a stage of the last section of a test, and the CAT engine ends the section, or fails for the whole retry period
+- **THEN** the attempt is completed with the reason `section_ended` or `section_cut_short`
 
 ### Requirement: Attempt version
 The kernel SHALL increment an attempt's version with every change that ends a wait: a change of the state, of the position, or of the availability of the next item, the end of a timed unit, and a change of a time limit other than by the passage of time.
@@ -373,7 +377,7 @@ The kernel SHALL offer the end of the test part only where another part follows,
 
 #### Scenario: Last item of a linear test
 - **WHEN** a candidate reaches the last of the three items of a linear test
-- **THEN** the kernel says that the next move ends the test, which it said of neither item before
+- **THEN** the kernel says that the next move ends the test, which it said of neither item before, and that move completes the attempt with the reason `ended`
 
 ### Requirement: Recording responses
 The kernel SHALL validate a candidate's responses against the item, record them durably before acknowledging them, and return them whenever the candidate retrieves the item again, but where "Item that may not be reviewed" leaves them out.
@@ -639,7 +643,7 @@ The view of an item, and the answer to its submission, SHALL carry the test feed
 - **THEN** the answer to the first end, and the view of the second part's first item until the candidate goes on, carry the feedback of the first part; the later views of the second part carry none; and the first item of the third part carries the feedback of the second alone
 
 ### Requirement: Kernel-enforced time
-The kernel SHALL measure every time limit by its own clock, which runs while the candidate is disconnected and stops only while the attempt is suspended, awaits a stage from a CAT engine, or awaits the opening of a test part, and SHALL report the time remaining in each active timed unit. A timed unit is the test, a test part, a section, or an item reference whose time limits `specs/qti/test-processing` "Maximum time limits" enforces; a client names one by its QTI identifier.
+The kernel SHALL measure every time limit by its own clock, which runs while the candidate is disconnected and stops only while the attempt is suspended, awaits a stage from a CAT engine, or awaits the opening of a test part, and SHALL report the time remaining in each active timed unit, and whether it runs. A timed unit is the test, a test part, a section, or an item reference whose time limits `specs/qti/test-processing` "Maximum time limits" enforces; a client names one by its QTI identifier.
 
 #### Scenario: Time while disconnected
 - **WHEN** a candidate with 20 minutes remaining in the test disconnects for 5 minutes and reconnects
@@ -1010,8 +1014,8 @@ In a delivery with a `part_schedule`, the remaining times SHALL carry the test p
 - **THEN** the remaining times carry `math` with 600 seconds
 
 #### Scenario: Time until the close while a stage is awaited
-- **WHEN** a candidate awaits a stage of an adaptive section of the part `math`, which closes at 02:25:00Z, from 02:15:00Z to 02:20:00Z
-- **THEN** the remaining times carry `math` with 600 seconds at first and with 300 at the end
+- **WHEN** a candidate awaits a stage of an adaptive section, which allows 10 minutes, of the part `math`, which closes at 02:25:00Z, from 02:15:00Z to 02:20:00Z
+- **THEN** the remaining times carry `math` as running, with 600 seconds at first and with 300 at the end, and the section as standing still, with the same seconds throughout
 
 ### Requirement: Attempt started after a test part opened
 In a delivery with a `part_schedule`, an attempt started after a test part opened SHALL begin in the part whose times hold the start, or await the next part's opening, and every part that closed before the start SHALL be ended without a response, its items closed as `specs/qti/test-processing` "Session of an item never reached" states, with no time added; the reason for the attempt's first position SHALL name those parts.

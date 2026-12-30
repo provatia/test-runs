@@ -636,7 +636,7 @@
           "results"
         ],
         "summary": "Give an outcome a CAT engine left out",
-        "description": "Gives an outcome of the test that its CAT engine sets a number, or `null`, by which the candidate has no such score and the result goes without it. A result lists these outcomes as `engine_outcomes`. One with the status `awaiting_outcome` is final once it awaits no score, one from elsewhere that its entry holds included, and no mark. A value given again replaces the earlier one, or the one the CAT engine set, which takes a `reason` once the entry's results are released, and the same value again changes nothing. The result's `revisions` hold each, with who gave it and why. It is given on the result as it was read, by its entity tag.",
+        "description": "Gives an outcome of the test that its CAT engine sets a number, or `null`, by which the candidate has no such score and the result goes without it. A result lists these outcomes as `engine_outcomes`. One with the status `awaiting_outcome` is final once it awaits no score, one from elsewhere that its entry holds included, and no mark. A value given again replaces the earlier one, or the one the CAT engine set, which takes a `reason` once the entry's results are released. The same value again changes nothing, unless the outcome is `outdated`. The result's `revisions` hold each, with who gave it and why. It is given on the result as it was read, by its entity tag.",
         "operationId": "give_result_outcome",
         "parameters": [
           {
@@ -5058,7 +5058,7 @@
           "candidate"
         ],
         "summary": "Read the released results",
-        "description": "Once the entry's results are released, in an examination that lets its candidates read them, the examination's title, the time each attempt completed, where its result stands, and the outcomes the test declares for candidates, each with its label and declared maximum, or the test's `SCORE` where it declares none, as the kernel's result holds them now: those that hold a value, and without one those that rest on a score still awaited, 20 at most, with the comments of its markers where the examination's candidates read them; whether the candidate may review the attempts, and with the solutions; how many attempts they may still make; and, in an examination whose candidates read their rank, the entry's rank and the number ranked, before the close so far and with the time of the close, and from it with whether it is within the rank's cut and the cut's label where the rank states one, or whether the rank is still to come. Ranks are computed within 30 seconds of a result, and returned again once a rescoring has ended; a terminated attempt leaves the entry without one.",
+        "description": "Once the entry's results are released, in an examination that lets its candidates read them, the examination's title, the time each attempt completed, where its result stands, whether a failure ended a part of it early, and the outcomes the test declares for candidates, each with its label and declared maximum, or the test's `SCORE` where it declares none, as the kernel's result holds them now: those that hold a value, and without one those that rest on a score still awaited, 20 at most, with the comments of its markers where the examination's candidates read them; whether the candidate may review the attempts, and with the solutions; how many attempts they may still make; and, in an examination whose candidates read their rank, the entry's rank and the number ranked, before the close so far and with the time of the close, and from it with whether it is within the rank's cut and the cut's label where the rank states one, or whether the rank is still to come. Ranks are computed within 30 seconds of a result, and returned again once a rescoring has ended; a terminated attempt leaves the entry without one.",
         "operationId": "read_released_results",
         "responses": {
           "200": {
@@ -5788,7 +5788,7 @@
           "examinations"
         ],
         "summary": "Retrieve an examination",
-        "description": "The examination, with the number of its entries, when its first result was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the progress of a rescoring while one runs, the last two as the kernel holds them, the rooms in which somebody may take longer than the test gives everyone, and the other examinations that can present items of its test version; of a draft, also how many of its entries may not finish before its end with their additional time or breaks, and what their papers are worth where that differs.",
+        "description": "The examination, with the number of its entries, when its first result was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the progress of a rescoring while one runs, the last two as the kernel holds them, the rooms in which additional time or breaks let somebody take longer, and the other examinations that can present items of its test version; of a draft, also how many of its entries may not finish before its end with their additional time or breaks, and what their papers are worth where that differs.",
         "operationId": "get_examination",
         "parameters": [
           {
@@ -9626,7 +9626,7 @@
           "invigilation"
         ],
         "summary": "Retrieve the record of an entry",
-        "description": "What happened to the entry, in order of time, each with its time and its actor: the access codes that made it wait, its admissions and refusals, its incidents, its withdrawals and reinstatements, its move to another examination or from one, each with the reason, and the entries of the kernel's activity trail of each of its attempts, in which an intervention names who asked for it, but the termination that completed the attempt of a move.",
+        "description": "What happened to the entry, in order of time, each with its time and its actor: the access codes that made it wait, its admissions and refusals, its incidents, those of its room and of the whole examination, its withdrawals and reinstatements, its move to another examination or from one, each with the reason, and the entries of the kernel's activity trail of each of its attempts, in which an intervention names who asked for it. The termination that completed the attempt of a move is left out, and that of a close on request is `examination.closed`, with who closed the examination.",
         "operationId": "get_entry_record",
         "parameters": [
           {
@@ -11033,7 +11033,7 @@
           "invigilation"
         ],
         "summary": "List the incidents of an examination",
-        "description": "The incidents recorded in the examination, in the order of the times they occurred, a page at a time, limited to those of an entry, when given, each with its candidate's name and reference when the request also has `candidates:read`. In an examination with rooms, an invigilator or a coordinator who is not an administrator lists those of the entries their assignments cover.",
+        "description": "The incidents recorded in the examination, in the order of the times they occurred, a page at a time, limited to those of an entry, when given, each with its candidate's name and reference when the request also has `candidates:read`. In an examination with rooms, an invigilator or a coordinator who is not an administrator lists those of the entries and the rooms their assignments cover, and those of the whole examination.",
         "operationId": "list_incidents",
         "parameters": [
           {
@@ -11185,6 +11185,194 @@
           {
             "platform_credential": [
               "invigilation:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "invigilation"
+        ],
+        "summary": "Record an incident of a room or an examination",
+        "description": "Records what happened to everybody in the room the request names or, where it names none, in the whole examination, such as a power cut, once for all of them: the report, and the record of each entry it concerns, list it. The examination may be of any state, a closed one included. An invigilator or a coordinator who is not an administrator records it of a room they are assigned to, in an examination with rooms. An incident is never changed or deleted: another corrects it. What concerns one candidate is recorded of their entry, with which it is erased.",
+        "operationId": "record_shared_incident",
+        "parameters": [
+          {
+            "name": "examination",
+            "in": "path",
+            "description": "The examination",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExaminationId"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A key of 1 to 255 visible ASCII characters the client chooses, with\nwhich a repeat of the request within 24 hours creates or acts on\nnothing, and is answered with what the first created or acted on.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordSharedIncident"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The incident",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The path of the incidents of the examination"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Incident"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path cannot be decoded, or the body cannot be received whole or is not JSON within its bounds: `malformed_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No staff session or platform credential, or one that ended, was revoked, or expired: `unauthenticated`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or no assignment of the staff member covers the room, or, where the request names none, every room, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Nothing of the body arrived for 1 minute, or, where the endpoint takes at most 2 MiB, it was not whole within 1 minute; the request may be sent again: `request_timeout`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json`: `unsupported_media_type`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The examination has no such room, the text is missing, a member is outside its bounds or holds a control character, or the time is more than a minute later than the request: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The assessment platform failed; the request may be repeated: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "The seconds after which to repeat the request"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "staff_session": [
+              "invigilation:write"
+            ]
+          },
+          {
+            "platform_credential": [
+              "invigilation:write"
             ]
           }
         ]
@@ -11667,7 +11855,7 @@
           "invigilation"
         ],
         "summary": "Observe an examination",
-        "description": "Each entry of the examination, oldest first, a page at a time, with its state, since when it waits while it does, and, for an open attempt, where it stands, how many items were presented and responded to, and the time left in each active timed unit, named by its QTI identifier, and before the attempt ends. It holds no content of the test, and each candidate's name and reference only when the request also has `candidates:read`, and, only when it also has `admission:write`, whether the record of who waits holds a photo. The attempts are those the kernel held open at most 2 seconds before, so one completed since has no attempt. It is limited to the entries of a room, to those that stand so, and to those whose candidate's name or reference starts with a text, when given; in an examination with rooms, an invigilator or a coordinator who is not an administrator observes the entries their assignments cover alone.",
+        "description": "Each entry of the examination, oldest first, a page at a time, with its state, since when it waits while it does, and, for an open attempt, where it stands, how many items were presented and responded to, the time left in each active timed unit, named by its QTI identifier, and before the attempt ends, and since when a CAT engine that its candidate waits for fails. It holds no content of the test, and each candidate's name and reference only when the request also has `candidates:read`, and, only when it also has `admission:write`, whether the record of who waits holds a photo. The attempts are those the kernel held open at most 2 seconds before, so one completed since has no attempt. It is limited to the entries of a room, to those that stand so, and to those whose candidate's name or reference starts with a text, when given; in an examination with rooms, an invigilator or a coordinator who is not an administrator observes the entries their assignments cover alone.",
         "operationId": "observe_examination",
         "parameters": [
           {
@@ -11695,11 +11883,12 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Where an entry stands.\n\n- `waiting`: It waits for admission, also with an attempt open at another\n  computer.\n- `suspended`: It is admitted, and its open attempt is suspended for another\n  reason than a break.\n- `on_break`: It is admitted, and its candidate is on a break.\n- `writing`: It is admitted, and its open attempt is not suspended.\n- `not_started`: It is admitted, and has no open attempt.\n- `absent`: Its candidate has not entered their access code, or made no attempt\n  before their admission ended.\n- `refused`: Its candidate was refused, and has made no attempt.\n- `completed`: Its attempt is completed.\n- `withdrawn`: It is withdrawn.",
+              "description": "Where an entry stands.\n\n- `waiting`: It waits for admission, also with an attempt open at another\n  computer.\n- `suspended`: It is admitted, and its open attempt is suspended for another\n  reason than a break.\n- `on_break`: It is admitted, and its candidate is on a break.\n- `awaiting_engine`: It is admitted, and its candidate waits for a CAT engine that\n  fails.\n- `writing`: It is admitted, and its open attempt goes on.\n- `not_started`: It is admitted, and has no open attempt.\n- `absent`: Its candidate has not entered their access code, or made no attempt\n  before their admission ended.\n- `refused`: Its candidate was refused, and has made no attempt.\n- `completed`: Its attempt is completed.\n- `withdrawn`: It is withdrawn.",
               "enum": [
                 "waiting",
                 "suspended",
                 "on_break",
+                "awaiting_engine",
                 "writing",
                 "not_started",
                 "absent",
@@ -12525,7 +12714,7 @@
           "invigilation"
         ],
         "summary": "Read the report of an examination or of a room",
-        "description": "Returns the report of a closed examination or, where `room` names one, of that room, from when its hours are over and none of its candidates writes: its attendance list, each entry with its number, room, state, the times of its attempts, and the examination it was moved to, with its candidate's name and reference to a request that also has `candidates:read`; the refusals, suspensions, resumptions, grants of time, terminations, incidents, withdrawals, reinstatements, moves, and breaks, in the order of time, each with its actor, and for the whole examination the releases of its start code; and its staff's signatures, each with whether the report still holds what was signed. In an examination with rooms, an invigilator or a coordinator who is not an administrator reads the report of a room they are assigned to.",
+        "description": "Returns the report of a closed examination or, where `room` names one, of that room, from when its hours are over and none of its candidates writes: its attendance list, each entry with its number, room, state, the times of its attempts, and the examination it was moved to, with its candidate's name and reference to a request that also has `candidates:read`; the refusals, suspensions, resumptions, grants of time, terminations, incidents, withdrawals, reinstatements, moves, breaks, and ends of an attempt by a close that a request asked for, in the order of time, each with its actor, and for the whole examination that close and the releases of its start code; the names of the staff members among these; and its staff's signatures, each with whether the report still holds what was signed. In an examination with rooms, an invigilator or a coordinator who is not an administrator reads the report of a room they are assigned to.",
         "operationId": "get_report",
         "parameters": [
           {
@@ -12685,7 +12874,7 @@
           "invigilation"
         ],
         "summary": "Sign the report of an examination or of a room",
-        "description": "Signs the report of a closed examination or, where the request names one, of a room, as the staff member of the staff session read it, recording the time and the SHA-256 digest of that report, with the names of its candidates and without its signatures and the `to_entry` of its moves, and returns it. A staff member signs a report again only once it has changed since their last signature of it, which stays: a signature of an unchanged report records nothing. No operation removes a signature. A request may send no body.",
+        "description": "Signs the report of a closed examination or, where the request names one, of a room, as the staff member of the staff session read it, recording the time and the SHA-256 digest of that report, with the names of its candidates and without those of its staff, its signatures, and the `to_entry` of its moves, and returns it. A staff member signs a report again only once it has changed since their last signature of it, which stays: a signature of an unchanged report records nothing. No operation removes a signature. A request may send no body.",
         "operationId": "sign_report",
         "parameters": [
           {
@@ -12911,7 +13100,7 @@
           "results"
         ],
         "summary": "Rescore an examination",
-        "description": "Has the kernel put a version of an item in the place of the one the examination's test presents, such as one whose answer key is corrected, or the scoring of a version of the test in the place of that of the one it offers, such as one whose conversion table is corrected, with the later versions of its items that this one holds, and score every completed attempt again, in the background. An item whose version gives other points at most goes with a version of the test that holds it, where the test declares a highest score. Or it annuls an item found faulty, with why: every candidate given it has its points, whatever they answered, until a later rescoring with the item takes the place of that. Each result that other versions then score gains a revision, and a released one is read as changed. A mark stands, unless its score lies outside the range that the version gives the outcome: the response then awaits a mark again. An item that the version cannot score keeps its score, and the result of the attempt says why with `not_rescored`. The examination reports the progress and what it was rescored with, and the event `examination.rescored` says when the rescoring has ended. An attempt started afterwards presents the version of the item; of a test it takes the scoring alone.",
+        "description": "Has the kernel put a version of an item in the place of the one the examination's test presents, such as one whose answer key is corrected, or the scoring of a version of the test in the place of that of the one it offers, such as one whose conversion table is corrected, with the later versions of its items that this one holds, and score every completed attempt again, in the background. An item whose version gives other points at most goes with a version of the test that holds it, where the test declares a highest score. Or it annuls an item found faulty, with why: every candidate given it has its points, whatever they answered, until a later rescoring with the item takes the place of that. Each result that other versions then score gains a revision, and a released one is read as changed. A mark stands, unless its score lies outside the range that the version gives the outcome: the response then awaits a mark again. An item that the version cannot score keeps its score, and the result of the attempt says why with `not_rescored`. A score that a CAT engine computed stays too, and its `engine_outcomes` say that it is `outdated`. The examination reports the progress and what it was rescored with, and the event `examination.rescored` says when the rescoring has ended. An attempt started afterwards presents the version of the item; of a test it takes the scoring alone.",
         "operationId": "rescore_examination",
         "parameters": [
           {
@@ -26351,7 +26540,8 @@
         "description": "What annulling a question of an examination would do.",
         "required": [
           "candidates",
-          "still_writing"
+          "still_writing",
+          "leaves_engine_score"
         ],
         "properties": {
           "candidates": {
@@ -26359,6 +26549,10 @@
             "format": "int64",
             "description": "How many candidates were given the question by now.",
             "minimum": 0
+          },
+          "leaves_engine_score": {
+            "type": "boolean",
+            "description": "Whether a CAT engine computes a score of the test, such as an ability,\nwhich stays as it was."
           },
           "maximum": {
             "type": "number",
@@ -27014,12 +27208,14 @@
       },
       "AttemptEnd": {
         "type": "string",
-        "description": "How an attempt ended.\n\n- `ended`: Its candidate ended it.\n- `time_limit_elapsed`: Its time elapsed.\n- `terminated`: Staff terminated it.\n- `delivery_ended`: Its examination ended or was closed, or its entry was moved.",
+        "description": "How an attempt ended.\n\n- `ended`: Its candidate ended it.\n- `time_limit_elapsed`: Its time elapsed.\n- `terminated`: Staff terminated it.\n- `delivery_ended`: Its examination ended or was closed, or its entry was moved.\n- `section_ended`: The CAT engine of its last section gave no more items.\n- `section_cut_short`: The CAT engine of its last section failed for too long.",
         "enum": [
           "ended",
           "time_limit_elapsed",
           "terminated",
-          "delivery_ended"
+          "delivery_ended",
+          "section_ended",
+          "section_cut_short"
         ]
       },
       "AttemptId": {
@@ -27029,7 +27225,7 @@
       },
       "AttemptTimes": {
         "type": "object",
-        "description": "When an attempt started and was completed.",
+        "description": "An attempt of the attendance list.",
         "required": [
           "attempt",
           "started_at",
@@ -27047,6 +27243,13 @@
             ],
             "format": "date-time",
             "description": "When it was completed, unless it was not."
+          },
+          "sections_cut_short": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The QTI identifiers of its sections that a failure of their CAT engine\nended early; absent when there is none."
           },
           "started_at": {
             "type": "string",
@@ -27071,7 +27274,7 @@
             "items": {
               "$ref": "#/components/schemas/AttemptTimes"
             },
-            "description": "When each of its attempts started and was completed, in order."
+            "description": "Each of its attempts, in order."
           },
           "entry": {
             "$ref": "#/components/schemas/EntryId",
@@ -27663,7 +27866,8 @@
           "examination_title",
           "completed_at",
           "status",
-          "outcomes"
+          "outcomes",
+          "cut_short"
         ],
         "properties": {
           "attempt": {
@@ -27674,6 +27878,10 @@
             "type": "string",
             "format": "date-time",
             "description": "When the attempt completed."
+          },
+          "cut_short": {
+            "type": "boolean",
+            "description": "Whether a failure of the CAT engine that chose its items ended a part\nof it early."
           },
           "examination_title": {
             "type": "string",
@@ -28399,6 +28607,7 @@
           "title",
           "version",
           "corrected_at",
+          "leaves_engine_score",
           "differences"
         ],
         "properties": {
@@ -28430,6 +28639,10 @@
           "kind": {
             "$ref": "#/components/schemas/CorrectedKind",
             "description": "Whether it is an item or the test."
+          },
+          "leaves_engine_score": {
+            "type": "boolean",
+            "description": "Whether it corrects an item, and a CAT engine computes a score of the\ntest, such as an ability, which a rescoring leaves as it was."
           },
           "marks_out_of_range": {
             "type": "integer",
@@ -28882,6 +29095,26 @@
           }
         }
       },
+      "CutShort": {
+        "type": "object",
+        "description": "The entries whose candidates may not finish before the end of the\nexamination with the additional time or the breaks they are given.",
+        "required": [
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many entries.",
+            "minimum": 0
+          },
+          "finishes_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the last of them would finish, having started at `closes_at`,\nused the time of each test part they take, and taken every break;\nabsent when there is none, or when nothing limits the time or the\nbreaks of one."
+          }
+        }
+      },
       "DecidingAttempt": {
         "type": "string",
         "description": "Which completed attempt of an entry whose result is not cancelled decides its rank.\n\n- `first`: The first, before which its candidate read no solution.\n- `last`: The last.",
@@ -29114,7 +29347,8 @@
         "description": "An outcome of the test that its CAT engine sets, and that staff may give.",
         "required": [
           "identifier",
-          "awaited"
+          "awaited",
+          "outdated"
         ],
         "properties": {
           "awaited": {
@@ -29142,6 +29376,10 @@
           "number_type": {
             "$ref": "#/components/schemas/NumberType",
             "description": "The numbers it takes; absent for an outcome that is no single number,\nwhich takes only `null`."
+          },
+          "outdated": {
+            "type": "boolean",
+            "description": "Whether it counts an answer by a score that a rescoring has changed\nsince. A value given takes its place, the same one included."
           }
         }
       },
@@ -29813,6 +30051,10 @@
                 "type": "boolean",
                 "description": "Whether these assignments cover every entry of it, whatever its room."
               },
+              "cut_short": {
+                "$ref": "#/components/schemas/CutShort",
+                "description": "Of a draft, the entries whose additional time or breaks may not fit\nbefore `ends_at`; absent when the kernel does not describe its test\nversion within 1 second."
+              },
               "deletes_at": {
                 "type": "string",
                 "format": "date-time",
@@ -29869,10 +30111,6 @@
                 },
                 "description": "The other examinations, published or closed, that can present items\nof its test version, whatever their test: the 20 that open last, the\nlast first; absent when the kernel does not describe its test version\nwithin 1 second.",
                 "maxItems": 20
-              },
-              "unfit_breaks": {
-                "$ref": "#/components/schemas/UnfitBreaks",
-                "description": "Of a draft, the entries whose additional time or breaks may not fit\nbefore `ends_at`; absent when the kernel does not describe its test\nversion within 1 second."
               }
             }
           }
@@ -30419,7 +30657,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What: `entry.waiting` for an access code that made the entry wait,\n`entry.admitted`, `entry.refused`, `incident.recorded`,\n`entry.withdrawn`, `entry.reinstated`, `entry.moved`, or a kind of the\nkernel's activity trail, such as `item_viewed`."
+            "description": "What: `entry.waiting` for an access code that made the entry wait,\n`entry.admitted`, `entry.refused`, `incident.recorded`,\n`entry.withdrawn`, `entry.reinstated`, `entry.moved`,\n`examination.closed` for a close on request that ended the attempt, or\na kind of the kernel's activity trail, such as `item_viewed`."
           },
           "unit": {
             "type": "string",
@@ -30625,10 +30863,9 @@
       },
       "Incident": {
         "type": "object",
-        "description": "An incident, as the API writes it. It is removed with its entry alone. Its\ntext may hold personal data, so neither the audit trail nor the event log\nholds it.",
+        "description": "An incident, as the API writes it. It is removed with its entry, or, of a\nroom or of the whole examination, with that examination. Its text may hold\npersonal data, so neither the audit trail nor the event log holds it.",
         "required": [
           "id",
-          "entry",
           "text",
           "occurred_at",
           "recorder",
@@ -30645,7 +30882,7 @@
           },
           "entry": {
             "$ref": "#/components/schemas/EntryId",
-            "description": "The entry it is recorded for."
+            "description": "The entry it is recorded of, unless it concerns a room or the whole\nexamination."
           },
           "id": {
             "$ref": "#/components/schemas/IncidentId",
@@ -30664,6 +30901,10 @@
           "recorder": {
             "type": "string",
             "description": "The staff member or the platform credential that recorded it."
+          },
+          "room": {
+            "type": "string",
+            "description": "The room it is recorded of. An incident with neither an entry nor a\nroom concerns the whole examination."
           },
           "severity": {
             "type": "number",
@@ -31324,7 +31565,7 @@
       },
       "LongerTime": {
         "type": "object",
-        "description": "A room in which somebody may take longer than the test gives everyone.",
+        "description": "A room in which additional time or breaks let somebody take longer.",
         "required": [
           "room"
         ],
@@ -31906,6 +32147,24 @@
           }
         }
       },
+      "Named": {
+        "type": "object",
+        "description": "A staff member by name.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/StaffMemberId",
+            "description": "The staff member."
+          },
+          "name": {
+            "type": "string",
+            "description": "Their display name."
+          }
+        }
+      },
       "NamedItem": {
         "type": "object",
         "description": "An item that a test or a question set is made of.",
@@ -32182,6 +32441,7 @@
           "waiting",
           "suspended",
           "on_break",
+          "awaiting_engine",
           "writing",
           "not_started",
           "absent",
@@ -32198,6 +32458,12 @@
             "type": "integer",
             "format": "int64",
             "description": "Those whose candidate has not entered their access code, or made no\nattempt before their admission ended.",
+            "minimum": 0
+          },
+          "awaiting_engine": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Those admitted whose candidate waits for a CAT engine that fails.",
             "minimum": 0
           },
           "completed": {
@@ -32274,7 +32540,7 @@
           "writing": {
             "type": "integer",
             "format": "int64",
-            "description": "Those admitted whose open attempt is not suspended.",
+            "description": "Those admitted whose open attempt goes on.",
             "minimum": 0
           }
         }
@@ -32293,6 +32559,11 @@
           "break": {
             "$ref": "#/components/schemas/ObservedBreak",
             "description": "The break its candidate is on, while they are on one."
+          },
+          "cat_engine_failed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Since when the CAT engine that chooses its next items fails, while its\ncandidate waits for them."
           },
           "id": {
             "$ref": "#/components/schemas/AttemptId",
@@ -32466,7 +32737,7 @@
           },
           "type": {
             "type": "string",
-            "description": "What: `start_code.released`, `entry.refused`, `attempt.suspended`, `attempt.resumed`,\n`attempt.time_granted`, `attempt.terminated`, `break.taken`,\n`incident.recorded`, `entry.withdrawn`, `entry.reinstated`, or\n`entry.moved`."
+            "description": "What: `start_code.released`, `entry.refused`, `attempt.suspended`, `attempt.resumed`,\n`attempt.time_granted`, `attempt.terminated`, `break.taken`,\n`incident.recorded`, `entry.withdrawn`, `entry.reinstated`,\n`entry.moved`, or `examination.closed` for a close that a request\nasked for: once for the examination, and once for each attempt that it\nended."
           },
           "unit": {
             "type": "string",
@@ -34539,6 +34810,63 @@
           }
         }
       },
+      "RecordSharedIncident": {
+        "allOf": [
+          {
+            "allOf": [
+              {
+                "type": "object",
+                "description": "A request to record an incident.",
+                "required": [
+                  "text"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "description": "The recorder's code for its kind, such as `second_person`, of 1 to\n100 characters, none a control character.",
+                    "maxLength": 100,
+                    "minLength": 1
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When it occurred, the time of the request when omitted. A time up to a\nminute later, as by a clock that is ahead, is that of the request."
+                  },
+                  "severity": {
+                    "type": "number",
+                    "format": "double",
+                    "description": "How grave it is, from 0 to 1.",
+                    "maximum": 1,
+                    "minimum": 0
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "What happened, in 1 to 2,000 characters, none a control character but\ntabs and line breaks.",
+                    "maxLength": 2000,
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "description": "What happened."
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "room": {
+                "type": "string",
+                "description": "The room it concerns, one of the examination, of 1 to 100 characters;\nthe whole examination when omitted.",
+                "maxLength": 100,
+                "minLength": 1
+              }
+            }
+          }
+        ],
+        "description": "A request to record an incident of a room, or of the whole examination."
+      },
       "RecordedMark": {
         "type": "object",
         "description": "A mark recorded.",
@@ -34685,7 +35013,7 @@
           },
           "not_rescored": {
             "type": "integer",
-            "description": "The results, but those cancelled, that a rescoring could not score\nagain, or an item of them, which the list of results names with\n`not_rescored`.",
+            "description": "The results, but those cancelled, that a rescoring left whole or with\nan earlier score, which the list of results names with `not_rescored`.",
             "minimum": 0
           },
           "releasable": {
@@ -34895,6 +35223,7 @@
           "title",
           "attendance",
           "happenings",
+          "staff",
           "signatures"
         ],
         "properties": {
@@ -34926,6 +35255,13 @@
               "$ref": "#/components/schemas/Signature"
             },
             "description": "The signatures of its staff, in the order they were made; the report\nof the whole examination holds those of its rooms too."
+          },
+          "staff": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "description": "The staff members who did something that happened, by their names, but\nfor those whose names were removed."
           },
           "title": {
             "type": "string",
@@ -35336,7 +35672,7 @@
           },
           "not_rescored": {
             "type": "boolean",
-            "description": "Whether an item of its result kept its score in a rescoring that could\nnot score it again, which the result names, or every item did, since\nthe kernel cannot use what it stores of the attempt."
+            "description": "Whether a rescoring left a score of its result as it was, which the\nresult names: that of an item it could not score again, or one that a\nCAT engine computed; or every score, since the kernel cannot use what\nit stores of the attempt."
           },
           "number": {
             "type": "integer",
@@ -35607,14 +35943,15 @@
       },
       "RevisionKind": {
         "type": "string",
-        "description": "What made a revision of a result.\n\n- `completion`: The attempt completed.\n- `mark`: The marks of a response settled it.\n- `correction`: An administrator corrected a score of a settled response.\n- `outcome_given`: A score from outside the test was given.\n- `cohort_scores`: The cohort scores were computed.\n- `rescored`: A rescoring changed an outcome.",
+        "description": "What made a revision of a result.\n\n- `completion`: The attempt completed.\n- `mark`: The marks of a response settled it.\n- `correction`: An administrator corrected a score of a settled response.\n- `outcome_given`: A score from outside the test was given.\n- `cohort_scores`: The cohort scores were computed.\n- `rescored`: A rescoring changed an outcome.\n- `last_report`: The CAT engine of an adaptive section counted the last answers.",
         "enum": [
           "completion",
           "mark",
           "correction",
           "outcome_given",
           "cohort_scores",
-          "rescored"
+          "rescored",
+          "last_report"
         ]
       },
       "RevisionOfResult": {
@@ -37489,26 +37826,6 @@
           "title": {
             "type": "string",
             "description": "Its title."
-          }
-        }
-      },
-      "UnfitBreaks": {
-        "type": "object",
-        "description": "The entries whose candidates may not finish before the end of the\nexamination with the additional time or the breaks they are given.",
-        "required": [
-          "entries"
-        ],
-        "properties": {
-          "entries": {
-            "type": "integer",
-            "format": "int64",
-            "description": "How many entries.",
-            "minimum": 0
-          },
-          "finishes_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the last of them would finish, having started at `closes_at`,\nused the time of each test part they take, and taken every break;\nabsent when there is none, or when nothing limits the time or the\nbreaks of one."
           }
         }
       },

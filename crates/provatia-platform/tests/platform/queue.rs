@@ -317,7 +317,7 @@ async fn work_is_queued_by_the_transaction_that_creates_it() {
     .execute(&mut *transaction)
     .await
     .expect("the examination is changed");
-    closing::record(&mut transaction, examination)
+    closing::record(&mut transaction, organization, examination)
         .await
         .expect("the examination is closed");
     count_right_answers(&mut transaction, examination).await;

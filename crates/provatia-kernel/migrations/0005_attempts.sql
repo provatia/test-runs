@@ -27,7 +27,8 @@ CREATE TABLE attempts (
     position_change    text        NOT NULL
                        CHECK (position_change IN
                               ('started', 'moved', 'time_limit_elapsed', 'ended', 'terminated',
-                               'delivery_ended', 'test_part_opened')),
+                               'delivery_ended', 'test_part_opened', 'section_ended',
+                               'section_cut_short')),
     -- Whether the attempt awaits a stage of an adaptive section from its
     -- CAT engine, suspended or not, as its test session reports it.
     awaiting_stage     boolean     NOT NULL,
