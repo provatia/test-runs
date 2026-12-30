@@ -3,6 +3,7 @@ import {
   WAIT_MARGIN_MILLISECONDS,
 } from "./request-times.js";
 import { safeExamBrowserHeaders } from "./safe-exam-browser.js";
+import { jsonText } from "./values.js";
 import {
   asksForLater,
   kernelProblem,
@@ -107,8 +108,8 @@ function json(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    // Not JSON, so not a problem document of the kernel: the caller reports
-    // an unexpected response.
+    // Not the kernel's, or cut short: the caller reports an unexpected
+    // response.
     return undefined;
   }
 }
@@ -155,18 +156,9 @@ interface KernelRequest {
   readonly timeoutMilliseconds?: number;
 }
 
-/**
- * `value` as the JSON body of a request. Half a surrogate pair and U+0000, one
- * of which text copied from elsewhere may hold, go as U+FFFD: the kernel
- * refuses a body with either, and so each later version of an answer with it.
- */
+/** `value` as the JSON body of a request. */
 function jsonContent(value: unknown): Content {
-  const body = JSON.stringify(value, (_name, held: unknown) =>
-    typeof held === "string"
-      ? held.toWellFormed().replaceAll("\0", "\ufffd")
-      : held,
-  );
-  return { type: "application/json", body };
+  return { type: "application/json", body: jsonText(value) };
 }
 
 /**
@@ -235,11 +227,13 @@ async function exchange<T>(
     if (response.ok && answer === "file") {
       return (await response.blob()) as T;
     }
-    if (response.ok && contentType === "application/json") {
-      return (await response.json()) as T;
-    }
     const retryAfter = retryAfterSeconds(response.headers.get("Retry-After"));
-    if (
+    if (response.ok && contentType === "application/json") {
+      const value = json(await response.text());
+      if (value !== undefined) {
+        return value as T;
+      }
+    } else if (
       contentType === "application/problem+json" &&
       !asksForLater(response.status)
     ) {
@@ -249,6 +243,10 @@ async function exchange<T>(
       }
     }
     throw new UnexpectedResponseError(response.status, contentType, retryAfter);
+  } catch (error) {
+    // Chromium ends an answer given up in its midst as a lost connection.
+    giveUp.signal.throwIfAborted();
+    throw error;
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", abort);

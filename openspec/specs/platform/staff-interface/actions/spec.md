@@ -246,6 +246,10 @@ The staff interface SHALL give the reason of a refusal in its own language. Wher
 - **WHEN** an invigilator who reads the interface in Indonesian publishes an examination that is taken in Safe Exam Browser and lists no Browser Exam Key
 - **THEN** the interface says in Indonesian that the examination needs one, and that it is entered in the settings
 
+#### Scenario: Browser Exam Keys of an earlier configuration
+- **WHEN** an invigilator who reads the interface in Indonesian publishes an examination whose device check was changed after its Browser Exam Keys were listed
+- **THEN** the interface says in Indonesian that they were computed from another configuration, and to save the configuration again and enter the keys that the browser computes from it
+
 #### Scenario: Candidate deleted since the list was read
 - **WHEN** an invigilator who reads the interface in Indonesian adds to a group a candidate whose record an administrator has deleted since the invigilator's list was read
 - **THEN** the interface says in Indonesian that a candidate chosen has been deleted, and to load the page and choose again
@@ -260,6 +264,13 @@ A screen that takes a list from a file SHALL give an empty one, a workbook whose
 #### Scenario: List saved by a spreadsheet in Indonesian
 - **WHEN** an invigilator saves a list of 3 candidates from Excel in Indonesian as CSV, which semicolons part, under the headings "Grup", "nomor", and "NAMA", and chooses it in the interface in English
 - **THEN** the interface says that it would enter 3 candidates, and enters them once that is pressed
+
+### Requirement: What is entered of a list
+The screen of what a list would do SHALL say that nothing of it is entered yet, and SHALL not say so once a press of the button that enters it was refused or got no answer, since some of it may be.
+
+#### Scenario: Answer to a list lost
+- **WHEN** an administrator enters a list of staff, which the assessment platform takes, and the answer is lost
+- **THEN** the screen says that there is no connection, and does not say that nothing of the list is entered
 
 ### Requirement: Faults of a list
 The staff interface SHALL refuse a list with a fault whole, and SHALL show each fault, whether it or the assessment platform found it, by the number the spreadsheet gives the row, the heading of the column, what stands there, and what may stand there, in the language of the interface, beside the control that takes the corrected file.
@@ -281,6 +292,10 @@ Before it terminates an attempt, closes an examination, releases results, erases
 #### Scenario: Releasing results
 - **WHEN** an administrator chooses to release the results of an examination with 29 final results and 1 awaiting marking
 - **THEN** the interface states that 29 results will be released, that 1 will not, and that they cannot be taken back, and releases only when the administrator confirms
+
+#### Scenario: Closing while candidates write
+- **WHEN** an administrator chooses to close an examination in which 38 candidates write, 1 is on a break, 1 is paused, and the 3 of "Lab 3" may start from 13:00, and again once nobody has the test open, 4 are still to come, and 2 may take it again
+- **THEN** the interface says first that 40 are taking it, and that it ends for them at once with their saved answers, and that 3 may still start it, who cannot once it is closed, and then that nobody is taking it, and that 9 may still start it
 
 #### Scenario: Deleting an examination with score reports
 - **WHEN** an administrator chooses to delete a closed examination of whose results 28 are issued as score reports

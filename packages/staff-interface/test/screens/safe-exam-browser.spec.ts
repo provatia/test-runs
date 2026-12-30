@@ -11,11 +11,12 @@ import {
 
 /** The identifier of a published examination taken in Safe Exam Browser. */
 async function inSafeExamBrowser(): Promise<string> {
-  const { id } = await publishedExamination(await importMarkedPackage(), 1, {
-    admitted_by: "invigilator",
-    safe_exam_browser: true,
-    browser_exam_keys: ["a".repeat(64)],
-  });
+  const { id } = await publishedExamination(
+    await importMarkedPackage(),
+    1,
+    { admitted_by: "invigilator", safe_exam_browser: true },
+    ["a".repeat(64)],
+  );
   return id;
 }
 

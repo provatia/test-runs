@@ -14,12 +14,13 @@
 //! since it read the examination asks the kernel again: the last change
 //! recorded is the last the kernel made.
 
+use std::collections::BTreeMap;
+
 use axum::extract::State;
 use provatia_api::{InvalidField, MergePatch, RequestError, json_pointer, member};
 use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
-    ANY_TAG, Client, Delivery, DeliveryEnd, DeliveryId, ProblemCode, SafeExamBrowserKeys,
-    UpdateDelivery,
+    ANY_TAG, Client, Delivery, DeliveryId, ProblemCode, UpdateDelivery, UpdateSafeExamBrowser,
 };
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
@@ -29,13 +30,13 @@ use utoipa::ToSchema;
 use utoipa::openapi::schema::Object;
 
 use super::context::{self, ContextError, values_patch_schema};
-use super::endpoints::{ExaminationView, closed, found, unknown};
+use super::endpoints::{ExaminationView, closed, found, unknown, viewed};
 use super::held;
 use super::kernel_requests::{self, Asked, KernelRequest};
 use super::part_schedule::{self, ScheduledPart};
 use super::practice::ReleaseNeeds;
 use super::rank::{self, UpdateRank};
-use super::room_hours::{self, RoomHours};
+use super::rooms::{self, NamedRoom, UpdateRoom};
 use super::settings::{
     FaultMembers, attempt_limit, break_minutes, set, start_code_minutes, warning_minutes,
 };
@@ -57,7 +58,7 @@ use crate::content::deletion;
 use crate::content::test_templates::made_tests;
 use crate::database::organization_transaction;
 use crate::id::{ExaminationId, KernelRequestId, OrganizationId, TestId};
-use crate::kernel::{Tenant, TenantError};
+use crate::kernel::{Tenant, TenantError, unless_empty};
 use crate::marking::settings::{self, SettingsChange, SettingsError};
 use crate::queue::Kind;
 use crate::records::event_type::EventType;
@@ -78,9 +79,20 @@ fn context_values_schema() -> Object {
     )
 }
 
-/// The entity tag of `examination`, of what a change of it changes.
+/// The entity tag of `examination`, of what a change of it changes: of its
+/// rooms those it names, whoever is in them.
 pub(crate) fn entity_tag(examination: &Examination) -> EntityTag {
-    EntityTag::of::<ExaminationChange>(&ExaminationView::from(examination.clone()))
+    let named = ExaminationView::new(examination.clone(), BTreeMap::new());
+    EntityTag::of::<ExaminationChange>(&named)
+}
+
+/// `examination`, as `transaction` holds it, with its entity tag.
+async fn tagged(
+    transaction: &mut PgConnection,
+    examination: Examination,
+) -> Result<Tagged<ExaminationView>, sqlx::Error> {
+    let tag = entity_tag(&examination);
+    Ok(Tagged::new(tag, viewed(transaction, examination).await?))
 }
 
 /// A change to an examination, as a JSON merge patch.
@@ -111,7 +123,7 @@ pub(crate) struct ExaminationChange {
     /// no earlier than `closes_at`, or `null` for no end, of a draft or a
     /// published examination.
     #[schema(value_type = Option<String>, format = DateTime)]
-    pub(crate) ends_at: Option<DeliveryEnd>,
+    pub(crate) ends_at: Option<member::Change<OffsetDateTime>>,
     /// The attempts each entry may make, from 1 to 10, of a draft.
     #[schema(minimum = 1, maximum = 10, nullable = false)]
     pub(crate) attempt_limit: Option<i32>,
@@ -151,10 +163,10 @@ pub(crate) struct ExaminationChange {
     /// takes, until an attempt of it starts.
     #[schema(value_type = Option<Vec<ScheduledPart>>, min_items = 1, max_items = 100)]
     pub(crate) part_schedule: Option<Vec<ScheduledPart>>,
-    /// The hours of the rooms that have their own, in the place of those it
-    /// held, until the close.
+    /// Its rooms, each once, in the place of those it named, until the
+    /// close. One left out stays a room of it while an entry is in it.
     #[schema(nullable = false, max_items = 1000)]
-    pub(crate) room_hours: Option<Vec<RoomHours>>,
+    pub(crate) rooms: Option<Vec<UpdateRoom>>,
     /// The minutes before the end of a time limit at which a candidate is
     /// warned, of a draft.
     #[schema(nullable = false, minimum = 1, maximum = 60)]
@@ -217,7 +229,8 @@ pub(crate) struct ExaminationChange {
     pub(crate) safe_exam_browser: Option<bool>,
     /// The Browser Exam Keys of the versions of Safe Exam Browser its
     /// candidates run, from 1 to 20, in the place of those it listed, until
-    /// the close, which its delivery takes at once.
+    /// the close, which its delivery takes at once. Those of a draft count as
+    /// computed from its configuration downloaded last.
     #[schema(nullable = false, max_items = 20)]
     pub(crate) browser_exam_keys: Option<Vec<String>>,
 }
@@ -256,9 +269,7 @@ impl ExaminationChange {
             test_version: members.optional("test_version", member::positive_integer),
             opens_at: members.optional("opens_at", member::rfc3339_time),
             closes_at: members.optional("closes_at", member::rfc3339_time),
-            ends_at: members
-                .optional("ends_at", member::removable(member::rfc3339_time))
-                .map(|ends_at| end(ends_at.into_value())),
+            ends_at: members.optional("ends_at", member::removable(member::rfc3339_time)),
             attempt_limit: members.optional("attempt_limit", attempt_limit),
             marking: settings::read_change(&mut members),
             candidates_read: members.optional("candidates_read", member::enumerated),
@@ -271,7 +282,7 @@ impl ExaminationChange {
             start_code_minutes: members
                 .optional("start_code_minutes", member::removable(start_code_minutes)),
             part_schedule: part_schedule::read_change(&mut members),
-            room_hours: room_hours::read(&mut members),
+            rooms: rooms::read_change(&mut members),
             time_warning_minutes: members.optional("time_warning_minutes", warning_minutes),
             offered_supports: members.optional(
                 "offered_supports",
@@ -340,8 +351,7 @@ impl ExaminationSettings {
             change.opens_at.unwrap_or(self.window.opens_at()),
             change.closes_at.unwrap_or(self.window.closes_at()),
             match change.ends_at {
-                Some(DeliveryEnd::At(ends_at)) => Some(ends_at),
-                Some(DeliveryEnd::Removed) => None,
+                Some(ends_at) => ends_at.into_value(),
                 None => self.window.ends_at(),
             },
         )?;
@@ -365,7 +375,10 @@ impl ExaminationSettings {
         let start_code_minutes = change.start_code_minutes.map(member::Change::into_value);
         set(&mut given.start_code_minutes, start_code_minutes);
         set(&mut given.part_schedule, change.part_schedule);
-        set(&mut given.room_hours, change.room_hours);
+        let rooms = change
+            .rooms
+            .map(|rooms| rooms.into_iter().map(NamedRoom::from).collect());
+        set(&mut given.rooms, rooms);
         set(&mut given.time_warning_minutes, change.time_warning_minutes);
         let offered_supports = change.offered_supports.map(member::Change::into_value);
         set(&mut given.offered_supports, offered_supports);
@@ -461,7 +474,7 @@ async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantEr
         };
         if read.settings.changed_by(&change).is_err() {
             let update = UpdateDelivery {
-                ends_at: Some(end(read.settings.window.ends_at())),
+                ends_at: Some(read.settings.window.ends_at()),
                 ..UpdateDelivery::default()
             };
             client
@@ -516,12 +529,9 @@ fn scheduled(delivery: &Delivery) -> Vec<ScheduledPart> {
         .collect()
 }
 
-/// The end `ends_at` states, as a change of a delivery gives it.
-const fn end(ends_at: Option<OffsetDateTime>) -> DeliveryEnd {
-    match ends_at {
-        Some(ends_at) => DeliveryEnd::At(ends_at),
-        None => DeliveryEnd::Removed,
-    }
+/// The end `ends_at` states, as a change gives it.
+fn end(ends_at: Option<OffsetDateTime>) -> member::Change<OffsetDateTime> {
+    ends_at.map_or(member::Change::Removed, member::Change::To)
 }
 
 #[utoipa::path(
@@ -531,7 +541,7 @@ const fn end(ends_at: Option<OffsetDateTime>) -> DeliveryEnd {
     tag = "examinations",
     summary = "Change an examination",
     description = "Changes an examination: a draft, anything a request that creates one gives; a published one, its \
-                   title, its window, the hours of its rooms, the context of its attempts, its offered supports, \
+                   title, its window, its rooms, the context of its attempts, its offered supports, \
                    its Browser Exam Keys, whether its results are issued as score reports, and its score board to \
                    off, and, until an attempt of it starts, the schedule of its test parts; and a closed one, its \
                    title, whether its \
@@ -548,7 +558,7 @@ const fn end(ends_at: Option<OffsetDateTime>) -> DeliveryEnd {
         )),
         (status = 403, description = "the staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores, `content:read`: `missing_scope`; or no assignment of the staff member covers every room, in an examination with rooms: `not_assigned`"),
         (status = 409, description = "The change is none a published examination takes, as a schedule removed: `examination_published`; none a closed one takes, or of an end that has passed: `examination_closed`; of the schedule, after an attempt of it started: `attempt_started`; or of what candidates read, the rank, or the cohort scores, after the first release: `results_released`"),
-        (status = 422, description = "A member is unknown or invalid, the times changed make no window, or one that does not hold the hours of a room, named as `/room_hours/0/closes_at`, the marking settings changed do not go together, a value of a context variable is none or one the test does not take, as after a change of the test, named as `/context_values/COHRT`, the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test given is being deleted from the item bank, named as `/test`, or the kernel refuses the end, as one not in the future: `invalid_request`"),
+        (status = 422, description = "A member is unknown or invalid, the times changed make no window, or one that does not hold the hours of a room, named as `/rooms/0/closes_at`, a room renamed is none of the examination, named as `/rooms/0/renamed_from`, or takes the name of another, named as `/rooms/0/name`, a Browser Exam Key of a draft was listed before another configuration was downloaded, named as `/browser_exam_keys/0`, the marking settings changed do not go together, a value of a context variable is none or one the test does not take, as after a change of the test, named as `/context_values/COHRT`, the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test given is being deleted from the item bank, named as `/test`, or the kernel refuses the end, as one not in the future: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
@@ -627,22 +637,22 @@ pub(crate) async fn update(
                 }
                 Ok(match updated {
                     Some(updated) => {
+                        let mut records =
+                            vec![AuditRecord::new("examination.update", &examination)];
+                        if let Some(given) = &asked.rooms {
+                            records.extend(rooms::rename(transaction, examination, given).await?);
+                        }
                         let event = updated.event(EventType::ExaminationChanged);
-                        Changed::new(
-                            Some(updated),
-                            AuditRecord::new("examination.update", &examination),
-                            vec![event],
-                        )
+                        let changed = Some(tagged(transaction, updated).await?);
+                        Changed::of_each(changed, records, vec![event])
                     }
-                    None => Changed::unchanged(Some(locked)),
+                    None => Changed::unchanged(Some(tagged(transaction, locked).await?)),
                 })
             },
         )
         .await;
         match changed {
-            Ok(Some(changed)) => {
-                return Ok(Tagged::new(entity_tag(&changed), changed.into()));
-            }
+            Ok(Some(changed)) => return Ok(changed),
             // The delivery is changed again, and the scopes are read again.
             Ok(None) => {}
             Err(refused) => break refused,
@@ -786,24 +796,18 @@ async fn update_delivery(
     examination: &Examination,
     change: &ExaminationChange,
 ) -> Result<(), provatia_kernel_client::RequestError> {
-    let schedule: Vec<_> = change
-        .part_schedule
-        .iter()
-        .flatten()
-        .map(ScheduledPart::delivered)
-        .collect();
-    let keys = change
-        .browser_exam_keys
-        .as_ref()
-        .zip(examination.config_key.as_ref())
-        .map(|(keys, config_key)| SafeExamBrowserKeys {
-            config_key: config_key.clone(),
-            browser_exam_keys: keys.clone(),
-        });
+    let schedule = change.part_schedule.iter().flatten();
     let update = UpdateDelivery {
-        ends_at: change.ends_at,
-        part_schedule: (!schedule.is_empty()).then_some(schedule.as_slice()),
-        safe_exam_browser: keys.as_ref(),
+        ends_at: change.ends_at.map(member::Change::into_value),
+        part_schedule: unless_empty(schedule.map(ScheduledPart::delivered)),
+        safe_exam_browser: examination
+            .config_key
+            .as_ref()
+            .and(change.browser_exam_keys.clone())
+            .map(|keys| UpdateSafeExamBrowser {
+                browser_exam_keys: Some(keys),
+                ..UpdateSafeExamBrowser::default()
+            }),
         ..UpdateDelivery::default()
     };
     client
@@ -945,6 +949,34 @@ async fn change_delivery(
     Err(kernel::refusal(&error))
 }
 
+impl Examination {
+    /// The faults of the Browser Exam Keys `given` to a draft that it lists
+    /// already, where staff have downloaded another configuration since they
+    /// listed them: a browser computes another key from that one
+    /// (`specs/platform/safe-exam-browser` "Configuration of the keys").
+    fn keys_of_another_configuration(&self, given: &[String]) -> Vec<InvalidField> {
+        let held = &self.settings.browser_exam_keys;
+        if self.state != ExaminationState::Draft
+            || self.keys_config_key == self.downloaded_config_key
+            || given == held
+        {
+            return Vec::new();
+        }
+        given
+            .iter()
+            .enumerate()
+            .filter(|(_, key)| held.contains(key))
+            .map(|(index, _)| {
+                InvalidField::new(
+                    format!("/browser_exam_keys/{index}"),
+                    "was computed from an earlier configuration of the examination than the one \
+                     downloaded last",
+                )
+            })
+            .collect()
+    }
+}
+
 /// Whether `given`, what `change` makes of `held`, keeps what a published
 /// examination does: every setting but those named here.
 fn keeps_what_is_published(
@@ -965,7 +997,7 @@ fn keeps_what_is_published(
             window: changed.window,
             candidates_read: changed.candidates_read,
             part_schedule: changed.part_schedule,
-            room_hours: changed.room_hours,
+            rooms: changed.rooms,
             offered_supports: changed.offered_supports,
             solutions_shown,
             context_values: changed.context_values,
@@ -1030,9 +1062,13 @@ async fn permitted(
             )],
         })
     })?;
-    let faults = given.faults(fault_members(change), examination.state);
+    let mut faults = given.faults(fault_members(change), examination.state);
+    faults.extend(examination.keys_of_another_configuration(&given.browser_exam_keys));
     if !faults.is_empty() {
         return Err(RequestError::Invalid(faults).into());
+    }
+    if let Some(given) = &change.rooms {
+        rooms::check_renamed(transaction, examination, given).await?;
     }
     let published_kept = keeps_what_is_published(held, change, &given);
     let closing = kernel_requests::load_any(transaction, examination.id, Asked::Close).await?;
@@ -1068,7 +1104,7 @@ async fn permitted(
             if !published_kept
                 || board_turned_on
                 || given.window != held.window
-                || given.room_hours != held.room_hours
+                || given.rooms != held.rooms
                 || !same_context
                 || given.browser_exam_keys != held.browser_exam_keys
             {

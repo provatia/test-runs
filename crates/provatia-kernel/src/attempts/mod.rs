@@ -3,23 +3,27 @@
 //! three needs another. What they share, an attempt and the ways it changes,
 //! stands beside them and needs none of them.
 //!
-//! An attempt is stored in three kinds of row: one plan row per item, fixed
-//! when the attempt starts, which holds what is kept of the item before it
-//! is presented; its record, which every change locks first and whose size
-//! does not grow with the test's length; and one item session row per item
-//! once the item is presented. A change reads the record and the rows of
-//! the items it restores, and writes the record and the rows of the items it
-//! changes, so neither grows with the test's length.
+//! An attempt is stored in three kinds of row: its record, which every change
+//! locks first and whose size does not grow with the test's length; its plan,
+//! one row, fixed when the attempt starts, which holds what is kept of each
+//! item before it is presented; and one item session row per item once the
+//! item is presented, which holds what the plan does of its item. A change
+//! reads the record and the item sessions of the items it restores, with the
+//! plan where it may go to another item, and writes the record and the item
+//! sessions it changes: a save reads and writes one of each, however long the
+//! test.
 
-/// The attempts that requests retrieve, as `attempt`, each joined with the
-/// plan row of the item at its position, as `planned`, completed by the
-/// conditions and order given.
+/// The attempts that requests retrieve, as `attempt`, each with the key of
+/// the item at its position, as `item_key`, completed by the conditions and
+/// order given.
 macro_rules! from_attempts_at_position {
     ($rest:literal) => {
         concat!(
             "FROM retrievable_attempts attempt
-             LEFT JOIN attempt_plans planned ON planned.tenant_id = attempt.tenant_id
-                 AND planned.attempt_id = attempt.attempt_id AND planned.plan_index = attempt.position ",
+             LEFT JOIN LATERAL (
+                 SELECT item_keys[attempt.position + 1] AS item_key FROM attempt_plans plan
+                 WHERE plan.tenant_id = attempt.tenant_id AND plan.attempt_id = attempt.attempt_id
+             ) AS planned ON true ",
             $rest
         )
     };
@@ -50,30 +54,23 @@ mod status;
 mod timers;
 mod trail;
 
-use provatia_api::member;
-use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
-
 use crate::api::problem::ApiError;
 use crate::database::Transaction;
 use crate::id::{AttemptId, TenantId};
 
-/// Where an attempt stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(type_name = "text", rename_all = "snake_case")]
-enum AttemptState {
-    /// The candidate is taking it.
-    InProgress,
-    /// A client, the kernel, or its candidate for a break suspended it: its
-    /// time stands still, and the candidate can only read its state, and
-    /// return from the break.
-    Suspended,
-    /// It has ended, and can never be opened again.
-    Completed,
+provatia_api::named_values! {
+    /// Where an attempt stands.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum AttemptState("a state of an attempt", "Where an attempt stands.") {
+        InProgress = "in_progress",
+        /// A client, the kernel, or its candidate for a break suspended it: its
+        /// time stands still, and the candidate can only read its state, and
+        /// return from the break.
+        Suspended = "suspended",
+        /// It has ended, and can never be opened again.
+        Completed = "completed",
+    }
 }
-
-impl member::Enumeration for AttemptState {}
 
 /// Locks the record of the attempt `id` until `transaction` ends, as every
 /// change to an attempt does first, and returns its tenant.

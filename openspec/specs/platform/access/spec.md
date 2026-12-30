@@ -170,7 +170,7 @@ Listing and reading the tests of the item bank, with their outlines, SHALL requi
 - **THEN** the test is returned with its title, its version, and its outline, as the list of tests shows it to an invigilator
 
 ### Requirement: Tests named without their content
-A request with `examinations:write` and without `content:read` SHALL list the tests of the item bank, newest first, by identifier, title, and version, each with the identifier, label, base type, cardinality, and maximum of each test-level outcome, the QTI identifiers and titles of its parts and sections, its time limits, what it needs of each candidate, which device check fits it, and whether it shows solutions. It SHALL receive no item, no document, and nothing else of a test's description.
+A request with `examinations:write` and without `content:read` SHALL list the tests, newest first, by identifier, title, and version, each with the identifier, label, base type, cardinality, and maximum of each test-level outcome, the QTI identifiers and titles of its parts and sections, its time limits and the longest an attempt runs, what it needs of each candidate, which device check fits it, and whether it shows solutions. It SHALL receive no item, and nothing else of a test's description.
 
 #### Scenario: Invigilator choosing a test
 - **WHEN** a staff member holding only the invigilator role lists the tests available for an examination
@@ -180,12 +180,16 @@ A request with `examinations:write` and without `content:read` SHALL list the te
 - **WHEN** a staff member holding only the invigilator role lists the tests, one of which declares the test outcomes `SCORE`, `TWK`, `TIU`, and `TKP` in one test part of three sections
 - **THEN** that test is returned with the four outcomes, the labels the test gives them, their base types and maxima, and the identifiers and titles of the part and the three sections, and with no item
 
+#### Scenario: Invigilator reading how long tests last
+- **WHEN** a staff member holding only the invigilator role lists a test of two parts of 30 and 45 minutes, and one in which its sections alone have a time limit
+- **THEN** the first is returned with 4,500 seconds as the longest an attempt runs, and the second with no such time
+
 ### Requirement: What a test needs of each candidate
-A test SHALL need of each candidate each score that comes from elsewhere, by the identifier, label, type, and range the test declares, and which of its chosen parts they take, each by its identifier, title, and the context variable that names it. A score from elsewhere is a test outcome `externalMachine`, a single number, of a test without adaptive sections, that no cohort score targets. A chosen part is one whose one condition asks whether a context variable holds its identifier.
+A test SHALL need of each candidate each score that comes from elsewhere, by the identifier, label, type, and range it declares, and which of its chosen parts they take, each by its identifier, title, and the context variable that names it, and whether it has no other part. A score from elsewhere is a test outcome `externalMachine`, a single number, of a test without adaptive sections, that no cohort score targets. A chosen part's one condition asks if a context variable holds its identifier.
 
 #### Scenario: Score of an earlier stage, and a part that some take
 - **WHEN** an invigilator lists a test that declares the test outcome `SKD` `externalMachine`, "Nilai SKD", a float from 0 to 550, and whose part `PSI`, "Psikotes tambahan", is presented where `CHOSEN_PARTS` holds `PSI`
-- **THEN** the test needs the score `SKD`, "Nilai SKD", a float from 0 to 550, and names the part `PSI`, "Psikotes tambahan", chosen by `CHOSEN_PARTS`
+- **THEN** the test needs the score `SKD`, "Nilai SKD", a float from 0 to 550, and names the part `PSI`, "Psikotes tambahan", chosen by `CHOSEN_PARTS`, as one beside others
 
 #### Scenario: Score that a cohort score of the template sets
 - **WHEN** an invigilator lists a test made from a template whose cohort scores target every test outcome `externalMachine` of it
@@ -204,7 +208,7 @@ An examination read alone SHALL say what the version of the test it offers needs
 
 #### Scenario: Who lacks a score, and who chose no part
 - **WHEN** an invigilator reads an examination whose test needs `SKD` and lets each candidate choose among three parts, with 4 entries: one holds 398 and took two parts, one goes without a score and took one, one holds neither score nor choice, and one, withdrawn, holds nothing either
-- **THEN** 1 entry lacks `SKD`, 1 entry takes 2 parts, 1 takes 1, and 1 takes none
+- **THEN** 1 entry lacks `SKD`, 1 entry takes 2 parts, 1 takes 1, and 1 takes none, of a test that has no part but the three
 
 #### Scenario: Examination read while the kernel does not answer
 - **WHEN** an invigilator reads an examination while the kernel accepts requests and answers none, and has not described its test since the platform started

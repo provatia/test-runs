@@ -40,7 +40,9 @@ export const ENGLISH = {
     /** What is to be known of one in the list. */
     isDraft: "Not published.",
     openUntil: (time: string) => `Open until ${time}.`,
-    startsNobody: "Nobody else can start.",
+    neverOpened: "It never opened.",
+    startsNobody:
+      "Nobody else can start. It closes once nobody is taking it any more.",
     waiting: (count: number) => `${shown(count)} waiting`,
     toMark: (count: number) => `${counted(count, "response")} to mark`,
     toRelease: (count: number) => `${counted(count, "result")} to release`,
@@ -65,6 +67,7 @@ export const ENGLISH = {
     },
     cohortScores: "Cohort scores",
     nobodyEntered: "Nobody takes it yet.",
+    nobodyInRoom: "No candidate is in a room of yours yet.",
     codesReady: (count: number) =>
       `${counted(count, "candidate")} can enter once it opens, each with a code.`,
     codesUnused: (count: number) =>
@@ -72,6 +75,9 @@ export const ENGLISH = {
     nobodyWaits: "Nobody is waiting.",
     enterAlone:
       "Candidates enter with their code alone. Nobody has to let them in.",
+    /** Once nobody can start it; `isEndless` where no time ends it for them. */
+    stillTaking: (count: number, isEndless: boolean) =>
+      `${counted(count, "candidate")} ${count === 1 ? "is" : "are"} still taking it${isEndless ? ", without a time limit" : ""}.`,
     peopleWait: (count: number) =>
       count === 1
         ? "1 person is waiting"
@@ -116,8 +122,13 @@ export const ENGLISH = {
     until: (time: string) => `until ${time}`,
     lastDay: "Until the end of",
     lastDayRule: "Enter a date that exists, and not before the opening.",
-    consequence: (time: string) =>
-      `Candidates can start until ${time}. Whoever has started goes on until their own time is over.`,
+    /** What ends the test for whoever has started follows, one of the next. */
+    startsUntil: (time: string) => `Candidates can start until ${time}.`,
+    goesOn: "Whoever has started goes on until their own time is over.",
+    everyoneStops: (end: string) => `Everyone stops ${end}, finished or not.`,
+    endless:
+      "This test has no time limit: unless everyone stops at one time, the examination stays open until the last candidate has finished.",
+    stopEveryone: (end: string) => `Let everyone stop ${end}`,
     hoursPassed:
       "This time has passed, so nobody could start. Choose a later one.",
     moreSettings: "More settings",
@@ -137,8 +148,8 @@ export const ENGLISH = {
     attemptLimit: "How often each may take it",
     opensAt: "Opens at",
     closesAt: "Nobody starts after",
-    closesAtDescription:
-      "Whoever has started goes on until their own time is over.",
+    closesAtDescription: (isUntimed: boolean) =>
+      `Whoever has started goes on until ${isUntimed ? "they finish" : "their own time is over"}, or until everyone stops.`,
     endsAt: "Everyone stops at",
     endsAtDescription:
       "Whatever time they have left. Leave it empty for no such end.",
@@ -152,15 +163,14 @@ export const ENGLISH = {
         : `The test goes on by itself after ${minutes} minutes of breaks in all, whether or not the candidate is back.`,
     breaksUnfit: (count: number, end: string) =>
       count === 1
-        ? `1 candidate who may take breaks may not finish before everyone stops at ${end}.`
-        : `${shown(count)} candidates who may take breaks may not finish before everyone stops at ${end}.`,
-    breaksFitBy: (end: string) => `They would by ${end}.`,
+        ? `1 candidate who may take breaks may not finish before everyone stops ${end}.`
+        : `${shown(count)} candidates who may take breaks may not finish before everyone stops ${end}.`,
+    breaksFitBy: (end: string) => `They would if everyone stopped ${end}.`,
     breaksWithoutEnd:
       "Their breaks have no limit, so no end is sure to be late enough.",
     breaksUnchecked:
       "Whether every break fits before the end could not be checked. Open this page again before publishing.",
-    endLater: (end: string) => `Let everyone stop at ${end}`,
-    endsLater: (end: string) => `Everyone stops at ${end}.`,
+    endLater: (end: string) => `Let everyone stop ${end}`,
     isScoredOutOf100: "The test has a new version, scored out of 100.",
     admissionGroup: "Admission",
     admission: "Who lets candidates in",
@@ -184,9 +194,9 @@ export const ENGLISH = {
     questionScreen: "The question screen",
     endWaits: "End only once every question is answered",
     endWaitsDescription:
-      "Until then, the test ends when the time is up. A page of instructions needs no answer.",
+      "Until then, it ends at a time limit or when everyone stops, where there is one. A page of instructions needs no answer.",
     endWaitsFixed:
-      "The test ends only once every question is answered, or when the time is up.",
+      "Candidates can end the test only once every question is answered. Until then, it ends at a time limit or when everyone stops, where there is one.",
     endFreeFixed: "Candidates may end with questions not answered.",
     finalWhenChosen: "Make the first option confirmed the final answer",
     finalWhenChosenDescription:
@@ -280,7 +290,11 @@ export const ENGLISH = {
     safeExamBrowserOff: "Taken in any browser.",
     browserExamKeys: "Browser Exam Keys",
     browserExamKeysDescription:
-      "One a line, for each version of Safe Exam Browser your candidates use. Save the configuration, open it in that version on a reference computer, and enter the key the browser computes for it: a key holds for this examination alone.",
+      "One a line, for each version of Safe Exam Browser your candidates use. Save the configuration, open it in that version on a reference computer, and enter the key the browser computes for it. A key holds for this examination alone, and is computed again after a change of its test or its device check.",
+    browserExamKeysLater:
+      "It needs Browser Exam Keys before it is published. Once this is saved, the settings offer the configuration that the browser computes them from.",
+    browserExamKeyOutdated: (place: number) =>
+      `Key ${shown(place)} was computed from an earlier configuration. Enter the one that the browser computes for the configuration saved last.`,
     configKey: "Config Key",
     saveConfiguration: "Save the configuration",
     configurationRule:
@@ -456,6 +470,8 @@ export const ENGLISH = {
     eachChooses: "Each candidate chooses the parts they take.",
     without: (count: number, label: string) =>
       `${shown(count)} ${count === 1 ? "has" : "have"} no ${label} yet.`,
+    withoutPart: (count: number) =>
+      `${shown(count)} ${count === 1 ? "has" : "have"} chosen no part yet, and this test has no other.`,
     showThemOnly: "Show only them",
     showEveryone: "Show everyone",
     taking: (entries: number, parts: number) =>
@@ -503,6 +519,8 @@ export const ENGLISH = {
     publicationPurpose: "Publishing gives each a code.",
     browserExamKeyNeeded:
       "An examination taken in Safe Exam Browser needs a Browser Exam Key before it is published. Enter one in its settings.",
+    browserExamKeysOutdated:
+      "The Browser Exam Keys were computed from another configuration than this examination has now. Save the configuration again in its settings, open it in Safe Exam Browser, and enter the keys it computes.",
     publicationBeforeCandidates:
       "It can also be published first. Candidates can be added until it closes, and each then gets a code.",
     fixedByPublication: "Once published, this can no longer be changed:",
@@ -558,8 +576,18 @@ export const ENGLISH = {
     testNamed: (title: string) => `Test: ${title}`,
     close: "Close the examination",
     closeTitle: (title: string) => `Close ${title}?`,
+    /** For how many it ends, `undefined` while that is not known. */
+    closeEnds: (count: number | undefined) =>
+      count === undefined
+        ? "It ends at once for everyone who is still taking it, with their saved answers."
+        : count === 0
+          ? "Nobody is taking it at the moment."
+          : `${counted(count, "candidate")} ${count === 1 ? "is" : "are"} still taking it. It ends for them at once, with their saved answers.`,
+    /** Those still to come, those let in, and those with an attempt left. */
+    closeKeepsOut: (count: number) =>
+      `${counted(count, "candidate")} may still start it, and cannot once it is closed.`,
     closeConsequences:
-      "It closes by itself when its time is over. Closing it now ends it for everyone who still writes, and it does not open again.",
+      "It closes by itself once nobody can start it and nobody is taking it any more. Closed now, it does not open again.",
     isClosed: (title: string) => `${title} is closed.`,
     delete: "Delete the examination",
     deleteTitle: (title: string) => `Delete ${title}?`,
@@ -592,7 +620,11 @@ export const ENGLISH = {
     title: "Rooms",
     sameTest: "Every room takes the same test.",
     add: "Add a room",
-    none: "No candidate has a room yet. A room added here can have its own hours and invigilators.",
+    added: (room: string) => `${room} is added.`,
+    remove: "Remove",
+    removeRoom: (room: string) => `Remove ${room}`,
+    removed: (room: string) => `${room} is removed.`,
+    none: "There is no room yet. Add them all, then divide the candidates among them.",
     count: (rooms: number, candidates: number) =>
       `${counted(rooms, "room")}, ${counted(candidates, "candidate")}`,
     /** Heads the hours of each room. */
@@ -602,38 +634,53 @@ export const ENGLISH = {
     unwatched: "no invigilator of its own yet",
     withoutRoom: (count: number) =>
       `${counted(count, "candidate")} ${count === 1 ? "has" : "have"} no room yet`,
+    /** Leads to the division of so many, and carries it out. */
+    divide: (count: number) => `Divide ${counted(count, "candidate")}`,
     name: "Name of the room",
     nameRule:
       "Type a name of 1 to 100 characters that begins with no sign and that no other room has.",
-    nameAloneRule:
-      "A room is not kept by its name alone. Give it times or an invigilator of its own, or type its name where you add its first candidate.",
     opens: "Opens",
     closes: "Nobody starts after",
     hoursRule: (window: string) =>
       `Choose a time within the examination's own, ${window}, the second after the first.`,
     finishes: (length: string, end: string) =>
-      `The test takes ${length}, so the last one finishes at ${end}.`,
+      `The test takes ${length}, so the last one finishes ${end}.`,
     asExamination: "Leave both empty for the examination's own times.",
     staff: "Invigilators",
     watchEverywhere: (names: string) =>
       `${names}: assigned to the whole examination.`,
-    printedBefore: (time: string) =>
-      `The slips printed before still say ${time}.`,
-    /** To whoever moved the candidates of `room` to the room shown. */
-    printedElsewhere: (room: string) =>
-      `The slips of those who came from ${room} still name that room.`,
+    /** `said` is the former name of the room, its former hours, or both. */
+    printedBefore: (said: string) =>
+      `The slips printed before still say ${said}.`,
+    printedNoRoom: "The slips printed before name no room.",
     printAgain: (count: number) =>
       `Print ${count === 1 ? "the slip" : `${shown(count)} slips`} again`,
+    isGone: "The examination has no room of this name.",
     unused: "Is this room not used?",
-    moveTo: "Move its candidates to",
-    move: (count: number) => `Move ${counted(count, "candidate")}`,
-    moveTitle: (count: number, room: string) =>
-      `Move ${counted(count, "candidate")} to ${room}?`,
-    moveConsequences: (room: string, count: number) =>
-      `${room} has ${counted(count, "candidate")} now. Their access codes stay good; whoever has begun stays here. To part them again, each is moved alone.`,
-    /** A move whose answer was lost had moved them, and is made again. */
-    moved: (count: number, left: number, room: string) =>
-      `${count === 0 ? "Nobody is left to move." : `${counted(count, "candidate")} moved.`}${left === 0 ? "" : ` ${shown(left)} stayed in ${room}, having begun.`}`,
+    divideElsewhere: (count: number) =>
+      `Divide its ${counted(count, "candidate")} among the others`,
+    division: "Divide the candidates",
+    divisionOf: (room: string) => `Divide the candidates of ${room}`,
+    inOrder: (count: number) =>
+      `${counted(count, "candidate")}, in the order of their list: the first of them go to the first room.`,
+    tooFewLeft:
+      "Nobody was given a room, since fewer are left to divide than that. The numbers are for those who are.",
+    /** Those of `room`, or without one, whom the division leaves out. */
+    begun: (count: number, room: string | undefined) =>
+      `${shown(count)} ${count === 1 ? "has" : "have"} begun, and ${count === 1 ? "stays" : "stay"} ${room === undefined ? "without a room" : `in ${room}`}.`,
+    there: (count: number) =>
+      count === 0 ? "nobody there yet" : `${shown(count)} there already`,
+    shareOf: (room: string) => `Candidates for ${room}`,
+    shareRule: (count: number) =>
+      `Enter whole numbers that come to ${shown(count)} at most.`,
+    everyonePlaced: "Everyone gets a room.",
+    stay: (count: number, room: string | undefined) =>
+      `${counted(count, "candidate")} ${count === 1 ? "stays" : "stay"} ${room === undefined ? "without a room" : `in ${room}`}.`,
+    tooMany: (count: number) => `${shown(count)} too many.`,
+    divided: (count: number, left: number, room: string | undefined) =>
+      `${counted(count, "candidate")} divided.${left === 0 ? "" : ` ${shown(left)} ${left === 1 ? "is" : "are"} still ${room === undefined ? "without a room" : `in ${room}`}.`}`,
+    nobodyLeft: "Nobody is left to divide.",
+    noRoomLeft: "There is no other room in which they can still start.",
     /** On the invigilation screen, of the room chosen. */
     startWindow: (window: string) => `Candidates here may start: ${window}`,
   },
@@ -794,6 +841,8 @@ export const ENGLISH = {
       "A candidate who cannot go on for another cause, as one taken ill:",
     moveInstead: "move them to a make-up examination instead",
     rules: {
+      attempt_changed:
+        "The candidate has begun or ended the test since this page was read. See where they stand now, and press again if they are still to go.",
       "/examination":
         "Choose an examination that is not closed and that they are not in yet.",
       "/room": "Choose the room they sit in.",
@@ -885,6 +934,8 @@ export const ENGLISH = {
     unsigned: "Nobody has signed yet.",
     notClosed:
       "The report is written once the examination is closed. Close it on its page.",
+    notFinished:
+      "A candidate in this room may still start, or has not finished. The report is there once everyone has.",
     ofRoomAlone:
       "For this room alone. The staff of the other rooms sign theirs.",
     signed: (name: string, time: string, room?: string) =>
@@ -902,6 +953,8 @@ export const ENGLISH = {
       "Safe Exam Browser asks for its quit password to close before the last page, and when it opens locked after it was broken off. It is the same for every candidate, so type it on their computer yourself. The audit trail names who reads it.",
     show: "Show the quit password",
     hide: "Hide the quit password",
+    /** Said of what holds it, once the key that sealed it is lost. */
+    lost: "Its quit password can no longer be read: the key that sealed it is lost. The browser is left by the link on the last page alone.",
   },
   invigilation: {
     title: "Invigilation",
@@ -940,11 +993,16 @@ export const ENGLISH = {
         ? "1 person has not started yet"
         : `${shown(count)} people have not started yet`,
     allIsWell: "All is well",
+    nobodyTakesIt: "Nobody takes it yet",
     nobodyYours: "No candidate here is yours",
     askForRoom:
       "You see the candidates of the rooms you are assigned to. Ask an administrator to assign you to one.",
     allFinished: "Everyone has finished",
+    /** Of a room, or of those the staff member is assigned to. */
+    allHereFinished: "Everyone here has finished",
     mayClose: "The examination can be closed.",
+    mayStartAgain: (count: number, end: string) =>
+      `${counted(count, "candidate")} may take it again, until ${end} at the latest.`,
     roomIsOver:
       "Nobody in this room starts any more. Its report can be signed.",
     allPaused: (count: number) => `All ${shown(count)} are paused`,
@@ -960,7 +1018,7 @@ export const ENGLISH = {
       `${shown(count)} of ${shown(all)} are writing.`,
     longest: (time: string) => `The last has ${time} left.`,
     commonEnd: (end: string) =>
-      `Everyone stops at ${end}, paused or given more time or not.`,
+      `Everyone stops ${end}, paused or given more time or not.`,
     changeEnd: "Change when everyone stops",
     notOpen: {
       draft: "It is not published, so nobody can come.",
@@ -1140,6 +1198,8 @@ export const ENGLISH = {
       others === 0
         ? "The candidates see them at once. They cannot be taken back."
         : `The candidates see them at once. They cannot be taken back. ${shown(others)} will not be released.`,
+    notFinal:
+      "One of those chosen is not final any more, so none was released. Look at the list again.",
     releasedNow: (count: number) => `${counted(count, "result")} released.`,
     releaseSome: "Release only some",
     releaseAll: "Release all of them",
@@ -1328,9 +1388,9 @@ export const ENGLISH = {
       computing: "Being computed.",
       notYet:
         "Not computed yet. They are computed once the examination is closed and every response is marked.",
-      written: (time: string) => `Written to every result at ${time}.`,
+      written: (time: string) => `Written to every result ${time}.`,
       refusedAt: (time: string, reason: string) =>
-        `At ${time} nothing was written: ${reason}`,
+        `${time} nothing was written: ${reason}`,
       refusals: {
         no_completed_attempts: "nobody completed an attempt.",
         item_parameters_missing:

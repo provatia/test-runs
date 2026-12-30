@@ -99,6 +99,14 @@ export class Bars implements ReactiveController {
         bringInSight(control);
       }
     });
+    // Chromium and WebKit scroll no more than the caret's line of a text box
+    // into sight as the focus comes to it. The page stays still under a click.
+    player.addEventListener("keyup", (event) => {
+      const [control] = event.composedPath();
+      if (event.key === "Tab" && control instanceof HTMLTextAreaElement) {
+        bringInSight(control);
+      }
+    });
   }
 
   hostConnected(): void {

@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::api::pagination;
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::attempts::result::{AttemptResult, ResultRow, ResultStatus, select_results};
 use crate::database::tenant_transaction;
 use crate::deliveries;
@@ -103,9 +103,6 @@ impl ResultFilter {
     params(("delivery" = DeliveryId, Path, description = "The delivery"), PageQuery, ResultFilter),
     responses(
         (status = 200, description = "A page of the delivery's results", body = Page<AttemptResult>),
-        (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The limit, cursor, candidate, attempts, status, or items is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["results:read"])),

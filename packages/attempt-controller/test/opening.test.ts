@@ -60,6 +60,33 @@ test("an attempt asked for without a connection opens once there is one, whichev
   }
 });
 
+/** player/attempt-controller#Opening that an intermediary answers */
+test.each([
+  { answer: "refuses", status: 403, isCut: false },
+  { answer: "answers with a page of its own", status: 200, isCut: false },
+  { answer: "cuts short", status: 200, isCut: true },
+])(
+  "an attempt whose candidate session an intermediary $answer opens once the kernel answers",
+  async ({ status, isCut }) => {
+    vi.useFakeTimers();
+    const kernel = new ScriptedKernel();
+    kernel.proxy = { route: "candidate-session", status, isCut };
+    const opening = kernel.open(memoryStore());
+    await vi.waitFor(() => expect(kernel.proxiedAt).toHaveLength(1));
+    kernel.proxy = undefined;
+    await pass(1000);
+    const controller = await opening;
+    try {
+      expect(controller.snapshot).toMatchObject({
+        item: { item: FIRST_ITEM },
+        failure: undefined,
+      });
+    } finally {
+      controller.close();
+    }
+  },
+);
+
 test("an attempt whose signal is aborted is asked for no more while it opens, and is closed once it is open", async () => {
   const kernel = new ScriptedKernel();
   kernel.online = false;
@@ -89,7 +116,7 @@ test("saves the store holds but cannot read are reported as the failure the atte
   const memory = memoryStore();
   const store: SaveStore = {
     put: (save) => memory.put(save),
-    delete: (attempt, isOver) => memory.delete(attempt, isOver),
+    update: (attempt, change) => memory.update(attempt, change),
     list: async (attempt) => ({
       ...(await memory.list(attempt)),
       unreadable: 2,
@@ -115,7 +142,7 @@ test("a store that cannot list its saves opens the attempt with none held, repor
   const memory = memoryStore();
   const store: SaveStore = {
     put: (save) => memory.put(save),
-    delete: (attempt, isOver) => memory.delete(attempt, isOver),
+    update: (attempt, change) => memory.update(attempt, change),
     list: () => Promise.reject(failure),
     clear: (attempt) => memory.clear(attempt),
   };
@@ -264,7 +291,7 @@ test("a store that never answers lets the attempt open, responses be saved, the 
   const kernel = new ScriptedKernel();
   const silent = () => new Promise<never>(() => undefined);
   const controller = await inTime(
-    kernel.open({ put: silent, delete: silent, list: silent, clear: silent }),
+    kernel.open({ put: silent, update: silent, list: silent, clear: silent }),
   );
   try {
     expect(controller.snapshot.failure).toBeInstanceOf(StoreUnansweredError);

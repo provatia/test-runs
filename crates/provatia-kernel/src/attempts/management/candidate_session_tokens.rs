@@ -10,7 +10,7 @@ use utoipa::ToSchema;
 
 use crate::api::body::Members;
 use crate::api::idempotency::IdempotencyKey;
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::attempts::candidate_session_tokens::{self, CandidateSessionToken};
 use crate::database::tenant_transaction;
 use crate::id::AttemptId;
@@ -48,9 +48,10 @@ impl IssueCandidateSessionToken {
     operation_id = "issue_candidate_session_token",
     tag = "attempts",
     summary = "Issue a candidate session token",
-    description = "Issues a new candidate session token for an attempt, open or completed. Tokens issued earlier stay \
-                   valid until they expire, unless the request asks to revoke them, which the transaction that \
-                   issues the new token does. A request may send no body.",
+    description = "Issues a new candidate session token for an attempt, open or completed, as for a candidate whose \
+                   token has expired, or who is to review what they completed. Tokens issued earlier stay valid \
+                   until they expire, unless the request asks to revoke them, which the transaction that issues the \
+                   new token does, so that the attempt goes on in one browser alone. A request may send no body.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Accepted as on every action; a repeat issues a new token"),
@@ -58,11 +59,6 @@ impl IssueCandidateSessionToken {
     request_body(content = Option<IssueCandidateSessionToken>, content_type = "application/json"),
     responses(
         (status = 201, description = "A new candidate session token for the attempt", body = CandidateSessionToken),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "A body is sent and is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body or the idempotency key is invalid, or the key was used for a different request: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:write"])),
@@ -110,14 +106,13 @@ pub(crate) async fn issue(
     tag = "attempts",
     summary = "Revoke the candidate session tokens of an attempt",
     description = "Revokes every candidate session token of an attempt, open or completed, and changes nothing \
-                   else of it: a request made with one of them after the answer is refused as unauthenticated. A \
-                   request of the candidate already waiting returns when its wait ends. Revoking the tokens of an \
-                   attempt that has none succeeds.",
+                   else of it, as to hold a completed one back from its candidate until they may review it: a \
+                   request made with one of them after the answer is refused as unauthenticated. A request of the \
+                   candidate already waiting returns when its wait ends. Revoking the tokens of an attempt that has \
+                   none succeeds.",
     params(("attempt" = AttemptId, Path, description = "The attempt")),
     responses(
         (status = 204, description = "The attempt's candidate session tokens are revoked"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["attempts:write"])),

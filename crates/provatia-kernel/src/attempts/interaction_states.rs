@@ -49,19 +49,23 @@ impl InteractionStates {
     ///
     /// # Errors
     ///
-    /// Returns a 500 problem when `stored` is not a form of this version, or
-    /// holds the state of a response no portable custom interaction of
-    /// `item` is bound to, or a state longer than [`MAX_STATE_BYTES`].
-    pub(super) fn from_stored(item: &AssessmentItem, stored: Value) -> Result<Self, ApiError> {
-        let unusable = |reason| ApiError::unusable_stored("item session", reason);
-        let form: StoredStates = serde_json::from_value(stored)
-            .map_err(|_| unusable("its interaction states are not in their form"))?;
+    /// Returns that `stored` is not a form of this version, or holds the
+    /// state of a response no portable custom interaction of `item` is bound
+    /// to, or a state longer than [`MAX_STATE_BYTES`].
+    pub(super) fn from_stored(
+        item: &AssessmentItem,
+        stored: Value,
+    ) -> Result<Self, UnusableStates> {
+        let misformed = UnusableStates("its interaction states are not in their form");
+        let Ok(form) = serde_json::from_value::<StoredStates>(stored) else {
+            return Err(misformed);
+        };
         if form.version != FORM_VERSION {
-            return Err(unusable("its interaction states are not in their form"));
+            return Err(misformed);
         }
         let bound = bound_responses(item);
         if form.states.keys().any(|response| !bound.contains(response)) {
-            return Err(unusable(
+            return Err(UnusableStates(
                 "an interaction state is of a response no portable custom interaction is bound to",
             ));
         }
@@ -70,11 +74,22 @@ impl InteractionStates {
             .values()
             .any(|state| state.len() > MAX_STATE_BYTES)
         {
-            return Err(unusable(
+            return Err(UnusableStates(
                 "an interaction state is longer than a state may be",
             ));
         }
         Ok(Self(form.states))
+    }
+}
+
+/// What is wrong with the interaction states stored with an item session,
+/// which the kernel cannot use.
+#[derive(Debug)]
+pub(super) struct UnusableStates(pub(super) &'static str);
+
+impl From<UnusableStates> for ApiError {
+    fn from(UnusableStates(reason): UnusableStates) -> Self {
+        ApiError::unusable_stored("item session", reason)
     }
 }
 
@@ -104,8 +119,8 @@ mod tests {
 
     /// The status the kernel answers with when it cannot use `stored`.
     fn refusal(stored: Value) -> StatusCode {
-        InteractionStates::from_stored(&item(), stored)
-            .expect_err("the form is refused")
+        let refused = InteractionStates::from_stored(&item(), stored);
+        ApiError::from(refused.expect_err("the form is refused"))
             .into_response()
             .status()
     }

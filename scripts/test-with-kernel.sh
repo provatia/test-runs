@@ -6,32 +6,25 @@
 # Usage: scripts/test-with-kernel.sh [suite of SUITES ... | command ...], such as
 #   scripts/test-with-kernel.sh packages/player tools/end-to-end/launch
 #   scripts/test-with-kernel.sh pnpm --filter @provatia/player test-screen-reader
+# `--shares` prints the suites that each machine of CI runs, as JSON.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=SCRIPTDIR/lib/services.sh
 source scripts/lib/services.sh
 
 # Every suite by its path, the kernel's guide first, since it needs a tenant
-# without content, with the minutes it takes on a machine of CI, by which
-# scripts/changed-parts.ts shares those a change needs among machines.
+# without content. A line holds what one machine of CI runs, about 12 minutes.
 SUITES="
-scripts/test-kernel-api-guide.ts 1
-scripts/test-platform-api-guide.ts 1
-packages/kernel-client 1
-packages/attempt-controller 1
-packages/player-components 1
-packages/player 1
-packages/candidate-interface 1
-packages/staff-interface 10
-crates/provatia-kernel-client 1
-crates/provatia-lti-tool 1
-crates/provatia-platform 11
-tools/end-to-end/launch 2
-tools/end-to-end/attempts 1
-tools/end-to-end/examination 5
-tools/end-to-end/simulations 12
-tools/end-to-end/access 10
+scripts/test-kernel-api-guide.ts scripts/test-platform-api-guide.ts packages/kernel-client packages/player tools/end-to-end/launch tools/end-to-end/attempts tools/end-to-end/examination
+crates/provatia-platform packages/candidate-interface
+packages/staff-interface packages/attempt-controller crates/provatia-kernel-client
+tools/end-to-end/access packages/player-components crates/provatia-lti-tool
+tools/end-to-end/simulations
 "
+if [ "${1:-}" = --shares ]; then
+  jq --null-input --raw-input --compact-output '[inputs | select(. != "")]' <<<"$SUITES"
+  exit
+fi
 
 # Runs the suite $1, stopped well after the longest of its kind ends on CI.
 run_suite() {
@@ -53,15 +46,15 @@ failed=
 # as a command, when the first names no suite.
 run_suites() {
   local suite
-  if (($# > 0)) && ! grep --quiet "^$1 " <<<"$SUITES"; then
+  if (($# > 0)) && [[ " ${SUITES//$'\n'/ } " != *" $1 "* ]]; then
     "$@"
     return
   fi
-  while read -r suite _ <&3; do
-    if [[ -n $suite && (" $* " == *" $suite "* || $# == 0) ]]; then
+  for suite in $SUITES; do
+    if [[ " $* " == *" $suite "* || $# == 0 ]]; then
       run_suite "$suite" || failed+=" $suite"
     fi
-  done 3<<<"$SUITES"
+  done
   [ -z "$failed" ]
 }
 

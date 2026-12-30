@@ -500,7 +500,8 @@ async fn least_right(
         client.read_content_version(test, version),
     )?;
     let document = document.unwrap_or_default();
-    let numbering = Numbering::of(&String::from_utf8_lossy(&document), &offered.questions);
+    let questions = offered.questions.unwrap_or_default();
+    let numbering = Numbering::of(&String::from_utf8_lossy(&document), &questions);
     let asked: Vec<_> = opened_enough
         .iter()
         .flat_map(|tallies| tallies.iter().map(|tally| describe(client, tally)))
@@ -513,7 +514,7 @@ async fn least_right(
         .into_iter()
         .filter_map(|tallies| {
             let tally = *tallies.last()?;
-            let stands_for = offered.questions.get(tally.key.as_str());
+            let stands_for = questions.get(tally.key.as_str());
             if stands_for.is_some_and(|questions| *questions != 1) {
                 return None;
             }

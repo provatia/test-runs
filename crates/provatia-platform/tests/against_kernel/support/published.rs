@@ -89,8 +89,9 @@ impl Published {
     }
 
     /// An examination that is open for 4 hours, with an entry in each of
-    /// `rooms`, conducted by an administrator. The rooms of `hours` have their
-    /// own, from the first to the second, in hours from now.
+    /// `rooms`, conducted by an administrator. It names the rooms of `hours`,
+    /// which have their own, from the first to the second, in hours from now,
+    /// and "Lab 4", which has none.
     pub(crate) async fn in_rooms(rooms: &[&str], hours: &[(&str, i64, i64)]) -> Self {
         let files = timed_package(1..=1, 3_000);
         let published = Self::by_administrator((&files, rooms.len()), &open_window()).await;
@@ -102,15 +103,13 @@ impl Published {
                 .await
                 .expect("the room");
         }
-        let hours: Vec<Value> = hours
-            .iter()
-            .map(|&(room, from, to)| {
-                let [opens_at, closes_at] =
-                    [from, to].map(|after| from_now(time::Duration::hours(after)));
-                json!({ "room": room, "opens_at": opens_at, "closes_at": closes_at })
-            })
-            .collect();
-        let given = published.change(&json!({ "room_hours": hours })).await;
+        let mut named = vec![json!({ "name": "Lab 4" })];
+        named.extend(hours.iter().map(|&(room, from, to)| {
+            let [opens_at, closes_at] =
+                [from, to].map(|after| from_now(time::Duration::hours(after)));
+            json!({ "name": room, "opens_at": opens_at, "closes_at": closes_at })
+        }));
+        let given = published.change(&json!({ "rooms": named })).await;
         assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
         published
     }
@@ -243,6 +242,20 @@ impl Published {
                 .await
                 .expect("the attempts");
             held == count
+        })
+        .await;
+    }
+
+    /// Waits until the assessment platform has read `revision` of the result
+    /// of the one attempt.
+    pub(crate) async fn result_read(&self, revision: i32) {
+        within(Duration::from_secs(30), || async {
+            let read: Option<i32> =
+                sqlx::query_scalar("SELECT result_revision FROM entry_attempts")
+                    .fetch_one(&self.instance.database.pool)
+                    .await
+                    .expect("the attempt");
+            read == Some(revision)
         })
         .await;
     }

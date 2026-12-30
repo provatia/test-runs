@@ -8,7 +8,6 @@ use std::time::Duration;
 use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
-use axum::http::StatusCode;
 use provatia_api::member::{self, Enumeration};
 use provatia_api::{InvalidField, Members, Page, PageQuery, RequestError, parameter};
 use provatia_authoring::CohortScore;
@@ -24,13 +23,14 @@ use super::awaited::{self, Awaited, Awaiting};
 use super::breaks::{self, UnfitBreaks};
 use super::changes;
 use super::context::ContextValues;
+use super::entries::{self, RoomEntries};
 use super::held;
 use super::needs::CandidateNeeds;
 use super::part_schedule::{self, ScheduledPart};
 use super::practice::ReleaseNeeds;
 use super::rank::{self, Rank};
 use super::retention;
-use super::room_hours::{self, RoomHours};
+use super::rooms::{self, ExaminationRoom, NamedRoom};
 use super::settings::{
     FaultMembers, attempt_limit, break_minutes, set, start_code_minutes, warning_minutes,
 };
@@ -40,7 +40,6 @@ use super::window::Window;
 use super::{
     Admission, CandidatesRead, DeviceCheck, Examination, ExaminationOrder, ExaminationQuery,
     ExaminationSettings, ExaminationState, ExaminationTitle, ResultsReleased, SolutionsShown,
-    entries,
 };
 use crate::access::Scope;
 use crate::access_needs::{self, SupportNeed};
@@ -64,9 +63,8 @@ use crate::records::event_type::EventType;
 use crate::results::rescoring_changes::{EndedRescoring, load_ended};
 use crate::results::rescorings::{ReplacedItem, Rescored, load_rescored};
 use crate::results::right_answers;
-use crate::safe_exam_browser;
 use crate::score_reports;
-use crate::staff::assignments;
+use crate::staff::assignments::{self, Coverage};
 use crate::state::ApiState;
 use provatia_api::Tagged;
 
@@ -140,12 +138,14 @@ pub(crate) struct ExaminationView {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     part_schedule: Vec<ScheduledPart>,
-    /// The rooms with hours of their own, each time in UTC: those the
-    /// assignments of a staff member who is not an administrator cover;
-    /// absent when none has.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    #[schema(required = false)]
-    room_hours: Vec<RoomHours>,
+    /// Its rooms: those it names, in the order it was given them, and every
+    /// other in which one of its entries is; in an examination with rooms,
+    /// those the assignments of a staff member who is not an administrator
+    /// cover.
+    rooms: Vec<ExaminationRoom>,
+    /// Its entries without a room; none for a staff member who is not an
+    /// administrator and is assigned to rooms alone.
+    without_room: RoomEntries,
     /// The minutes before the end of a time limit at which a candidate is
     /// warned.
     #[schema(minimum = 1, maximum = 60)]
@@ -221,11 +221,25 @@ pub(crate) struct ExaminationView {
     /// When it was created.
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
+    /// When it was closed: before its `closes_at` where a request closed it
+    /// early; absent until it is.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    closed_at: Option<OffsetDateTime>,
 }
 
-impl From<Examination> for ExaminationView {
-    fn from(examination: Examination) -> Self {
+impl ExaminationView {
+    /// `examination`, of whose rooms, and of no room, `counted` holds the
+    /// entries.
+    pub(super) fn new(
+        examination: Examination,
+        counted: BTreeMap<Option<String>, RoomEntries>,
+    ) -> Self {
         let settings = examination.settings;
+        let (rooms, without_room) = rooms::with_entries(settings.rooms, counted);
         let (needs, others) = access_needs::stated_in(
             settings
                 .offered_supports
@@ -251,7 +265,8 @@ impl From<Examination> for ExaminationView {
             break_minutes: settings.break_minutes,
             start_code_minutes: settings.start_code_minutes,
             part_schedule: settings.part_schedule,
-            room_hours: settings.room_hours,
+            rooms,
+            without_room,
             time_warning_minutes: settings.time_warning_minutes,
             offered_needs: needs.offered,
             other_offered: others.stated,
@@ -273,8 +288,19 @@ impl From<Examination> for ExaminationView {
             state: examination.state,
             delivery: examination.delivery.map(|delivery| delivery.to_string()),
             created_at: examination.created_at,
+            closed_at: examination.closed_at,
         }
     }
+}
+
+/// `examination`, as `transaction` holds it, the answer to a request that
+/// changes it or acts on it.
+pub(super) async fn viewed(
+    transaction: &mut PgConnection,
+    examination: Examination,
+) -> Result<ExaminationView, sqlx::Error> {
+    let counted = entries::count_by_room(transaction, examination.id, None).await?;
+    Ok(ExaminationView::new(examination, counted))
 }
 
 /// A request to create an examination, as a draft.
@@ -302,7 +328,8 @@ struct CreateExamination {
     closes_at: OffsetDateTime,
     /// When the kernel completes every attempt still open, an RFC 3339 time
     /// no earlier than `closes_at`; no end when omitted, so that an
-    /// attempt open at `closes_at` runs until its own time ends.
+    /// attempt open at `closes_at` runs until its candidate or its own time
+    /// ends it.
     #[schema(value_type = String, format = DateTime, nullable = false, required = false)]
     ends_at: Option<OffsetDateTime>,
     /// The attempts each entry may make, from 1 to 10.
@@ -348,10 +375,10 @@ struct CreateExamination {
     /// schedule when omitted.
     #[schema(required = false, min_items = 1, max_items = 100)]
     part_schedule: Vec<ScheduledPart>,
-    /// The hours of the rooms that have their own, each room once and within
-    /// the window; every other room has the window's.
+    /// Its rooms, each once, with hours of its own within the window or
+    /// with the window's; none when omitted.
     #[schema(required = false, max_items = 1000)]
-    room_hours: Vec<RoomHours>,
+    rooms: Vec<NamedRoom>,
     /// The minutes before the end of a time limit at which a candidate is
     /// warned, from 1 to 60; 5 when omitted.
     #[schema(required = false, minimum = 1, maximum = 60)]
@@ -418,14 +445,11 @@ struct CreateExamination {
     #[schema(required = false)]
     marker_comments_shown: bool,
     /// Whether its attempts are taken in Safe Exam Browser, which needs
-    /// admission by an invigilator; `false` when omitted.
+    /// admission by an invigilator; `false` when omitted. A change lists its
+    /// Browser Exam Keys, once a browser has computed them from its
+    /// configuration.
     #[schema(required = false)]
     safe_exam_browser: bool,
-    /// The Browser Exam Keys of the versions of Safe Exam Browser its
-    /// candidates run, from 1 to 20 where it is taken in the browser, each
-    /// 64 hexadecimal digits; none otherwise.
-    #[schema(required = false, max_items = 20)]
-    browser_exam_keys: Vec<String>,
 }
 
 /// The examination that a [`CreateExamination`] asks for.
@@ -455,7 +479,7 @@ impl Requested {
         let break_minutes = members.optional("break_minutes", break_minutes);
         let start_code_minutes = members.optional("start_code_minutes", start_code_minutes);
         let part_schedule = part_schedule::read(&mut members);
-        let room_hours = room_hours::read(&mut members);
+        let rooms = rooms::read(&mut members);
         let time_warning_minutes = members.optional("time_warning_minutes", warning_minutes);
         let offered_supports = stated_supports(&mut members);
         let results_released = members.optional("results_released", member::enumerated);
@@ -466,7 +490,7 @@ impl Requested {
         let score_board = flag(&mut members, "score_board");
         let score_reports = flag(&mut members, "score_reports");
         let marker_comments_shown = flag(&mut members, "marker_comments_shown");
-        let (safe_exam_browser, listed_keys) = safe_exam_browser::read(&mut members);
+        let safe_exam_browser = flag(&mut members, "safe_exam_browser");
         let context_values = members.optional("context_values", context_object);
         let window = opens_at.zip(closes_at).and_then(|(opens_at, closes_at)| {
             Window::new(opens_at, closes_at, ends_at)
@@ -490,7 +514,7 @@ impl Requested {
             settings.break_minutes = break_minutes;
             settings.start_code_minutes = start_code_minutes;
             set(&mut settings.part_schedule, part_schedule);
-            set(&mut settings.room_hours, room_hours);
+            set(&mut settings.rooms, rooms);
             set(&mut settings.time_warning_minutes, time_warning_minutes);
             settings.offered_supports = offered_supports;
             set(&mut settings.results_released, results_released);
@@ -509,8 +533,6 @@ impl Requested {
             settings.context_values = ContextValues::read(values)
                 .map_err(|error| RequestError::Invalid(vec![error.field()]))?;
         }
-        settings.browser_exam_keys =
-            safe_exam_browser::browser_exam_keys(&listed_keys).map_err(RequestError::Invalid)?;
         Ok(Self {
             settings,
             states_cohort_scores,
@@ -624,21 +646,16 @@ pub(crate) async fn create(
             Ok((
                 examination.id.to_string(),
                 Changed::of_each(
-                    (StatusCode::CREATED, Json(examination.into())),
+                    viewed(transaction, examination).await?,
                     records,
                     vec![created],
                 ),
             ))
         },
-        async |transaction, examination| {
-            let created = found(transaction, recorded(&examination)?).await?;
-            Ok((StatusCode::CREATED, Json(created.into())))
-        },
+        async |transaction, examination| current_in(transaction, recorded(&examination)?).await,
     )
     .await
-    .map(|(_, Json(value)): (_, Json<ExaminationView>)| {
-        created(format!("/v1/examinations/{}", value.id), value)
-    })
+    .map(|value| created(format!("/v1/examinations/{}", value.id), value))
 }
 
 /// The examination `examination` of the organisation `organization` as it
@@ -649,9 +666,18 @@ pub(crate) async fn current(
     examination: ExaminationId,
 ) -> Result<Json<ExaminationView>, ApiError> {
     let mut transaction = organization_transaction(pool, organization).await?;
-    let current = found(&mut transaction, examination).await?;
+    let current = current_in(&mut transaction, examination).await?;
     transaction.commit().await?;
-    Ok(Json(current.into()))
+    Ok(Json(current))
+}
+
+/// The same, of the organisation `transaction` acts for.
+pub(super) async fn current_in(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<ExaminationView, ApiError> {
+    let current = found(transaction, examination).await?;
+    Ok(viewed(transaction, current).await?)
 }
 
 /// The examination `examination` of the organisation `transaction` acts
@@ -731,6 +757,14 @@ pub(crate) struct ListedExamination {
     /// After when no attempt starts.
     #[serde(with = "time::serde::rfc3339")]
     closes_at: OffsetDateTime,
+    /// When it was closed: before its `closes_at` where a request closed it
+    /// early; absent until it is.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    closed_at: Option<OffsetDateTime>,
     /// Who admits its entries: where that is `automatic`, none waits for a
     /// staff member.
     admitted_by: Admission,
@@ -754,6 +788,7 @@ impl ListedExamination {
             state: examination.state,
             opens_at: examination.settings.window.opens_at(),
             closes_at: examination.settings.window.closes_at(),
+            closed_at: examination.closed_at,
             admitted_by: examination.settings.admission,
             candidates_read: examination.settings.candidates_read,
             awaited,
@@ -773,7 +808,6 @@ impl ListedExamination {
     params(ExaminationFilter, PageQuery),
     responses(
         (status = 200, description = "A page of examinations", body = Page<ListedExamination>),
-        (status = 422, description = "The state, `awaiting`, the order, the limit, or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:read"]), ("platform_credential" = ["examinations:read"])),
 )]
@@ -785,20 +819,17 @@ pub(crate) async fn list(
 ) -> Result<Json<Page<ListedExamination>>, ApiError> {
     let (page, asked) = page?.0.validate_with(filter?.0.read())?;
     let organization = authenticated.organization();
-    let (mut transaction, held) = authorized(
-        state.pool(),
-        organization,
-        authenticated.actor(),
-        Scope::ExaminationsRead,
-    )
-    .await?;
+    let actor = authenticated.actor();
+    let (mut transaction, held) =
+        authorized(state.pool(), organization, actor, Scope::ExaminationsRead).await?;
+    let bound = assignments::bound_staff_member(&mut transaction, actor).await?;
     let rows = super::list(
         &mut transaction,
         &ExaminationQuery {
             state: asked.state,
             awaiting: asked
                 .awaiting
-                .map(|something| Awaiting::of(&held, something)),
+                .map(|something| Awaiting::of(&held, bound, something)),
             test: asked.test,
             page: Some(page),
             order: asked.order,
@@ -808,7 +839,7 @@ pub(crate) async fn list(
     .await?;
     let page = page.page(rows, |examination| examination.id.uuid().as_u128());
     let listed: Vec<_> = page.data.iter().map(|examination| examination.id).collect();
-    let awaited = awaited::count(&mut transaction, &held, &listed).await?;
+    let awaited = awaited::count(&mut transaction, &held, bound, &listed).await?;
     let versions: Vec<_> = (page.data.iter())
         .map(|examination| examination.settings.tested())
         .collect();
@@ -947,17 +978,21 @@ impl RescoredExamination {
         let client = client.as_ref();
         let described = test_description(state, client, organization, &examination).await;
         let described = described.as_deref();
+        let mut transaction = organization_transaction(state.pool(), organization).await?;
+        let counted = entries::count_by_room(&mut transaction, examination.id, None).await?;
+        transaction.commit().await?;
+        let examination = (examination, counted);
         Self::described(state, client, organization, examination, described).await
     }
 
-    /// `examination` as [`Self::load`] gives it, with the title of
-    /// `described`, the description of its test version, its rescorings
-    /// read with `client`.
+    /// `examination`, whose entries `counted` holds by their room, as
+    /// [`Self::load`] gives it, with the title of `described`, the description
+    /// of its test version, its rescorings read with `client`.
     async fn described(
         state: &ApiState,
         client: Option<&Client>,
         organization: OrganizationId,
-        examination: Examination,
+        (examination, counted): (Examination, BTreeMap<Option<String>, RoomEntries>),
         described: Option<&ContentDescription>,
     ) -> Result<Self, ApiError> {
         let ended = examination.rescorings_ended;
@@ -972,7 +1007,7 @@ impl RescoredExamination {
         let rescoring = Progress::of(&rescored, ended);
         Ok(Self {
             test_title: described.map(|described| described.title.clone()),
-            examination: examination.into(),
+            examination: ExaminationView::new(examination, counted),
             replacements: rescored.replacements,
             rescoring,
         })
@@ -985,19 +1020,16 @@ pub(crate) struct ExaminationInFull {
     /// The examination.
     #[serde(flatten)]
     examination: RescoredExamination,
-    /// The entries it has, without those withdrawn.
+    /// The entries it has, without those withdrawn, of those that the
+    /// assignments of the staff member cover.
     #[schema(minimum = 0)]
     entries: i64,
-    /// Those of them that are `absent` or `refused`, whose candidates did not
-    /// take the examination once it is closed: in an examination with rooms,
-    /// those in the rooms that `rooms` names, for a staff member who is not an
-    /// administrator.
+    /// Whether these assignments cover every entry of it, whatever its room.
+    covers_every_entry: bool,
+    /// Those of the `entries` that are `absent` or `refused`, whose candidates
+    /// did not take the examination once it is closed.
     #[schema(minimum = 0)]
     entries_not_taken: i64,
-    /// The rooms of its entries, in order of their names: in an examination
-    /// with rooms, those the assignments of a staff member who is not an
-    /// administrator cover.
-    rooms: Vec<entries::RoomOfEntries>,
     /// The longest an attempt runs without additional time, in seconds;
     /// absent where nothing limits it, and when the kernel does not describe
     /// the test within 1 second.
@@ -1146,9 +1178,9 @@ impl Progress {
     fn of(rescored: &Rescored, ended: Option<i32>) -> Option<Self> {
         if let Some(progress) = &rescored.progress {
             return Some(Self {
-                attempts_rescored: progress.attempts_rescored,
-                attempts_skipped: progress.attempts_skipped,
-                attempts_remaining: progress.attempts_remaining,
+                attempts_rescored: progress.attempts_rescored.into(),
+                attempts_skipped: progress.attempts_skipped.into(),
+                attempts_remaining: progress.attempts_remaining.into(),
             });
         }
         let ended = usize::try_from(ended.unwrap_or(0)).unwrap_or(0);
@@ -1162,7 +1194,7 @@ impl Progress {
     operation_id = "get_examination",
     tag = "examinations",
     summary = "Retrieve an examination",
-    description = "The examination, with the number of its entries, the rooms they are in, when its first result \
+    description = "The examination, with the number of its entries, when its first result \
                    was released, when it is deleted once it is closed, what it awaits of the staff, the item versions its rescorings put in the place of those its test presents, and the \
                    progress of a rescoring while one runs, the last two as the kernel holds them, and the other \
                    examinations that can present items of its test version; of a draft, also how many of its \
@@ -1189,8 +1221,8 @@ pub(crate) async fn get(
     let mut found = found(&mut transaction, examination).await?;
     let tag = changes::entity_tag(&found);
     let covered = assignments::coverage(&mut transaction, actor, examination).await?;
-    let (entries, entries_not_taken) =
-        entries::count(&mut transaction, examination, covered.rooms()).await?;
+    let entries_not_taken =
+        entries::count_not_taken(&mut transaction, examination, covered.rooms()).await?;
     let first_released_at = entries::load_first_release(&mut transaction, examination).await?;
     let deletes_at = if found.state == ExaminationState::Closed {
         retention::load_passing(&mut transaction, examination).await?
@@ -1205,9 +1237,11 @@ pub(crate) async fn get(
     } else {
         None
     };
-    let rooms = entries::list_rooms(&mut transaction, examination, covered.rooms()).await?;
-    (found.settings.room_hours).retain(|hours| covered.covers(Some(&hours.room)));
-    let awaited = awaited::count(&mut transaction, &held, &[examination]).await?;
+    let counted = entries::count_by_room(&mut transaction, examination, covered.rooms()).await?;
+    let entries = counted.values().map(|counted| counted.entries).sum();
+    (found.settings).retain_rooms(|room| covered.covers(Some(room)));
+    let bound = covered.bound(actor);
+    let awaited = awaited::count(&mut transaction, &held, bound, &[examination]).await?;
     let cohort_scoring = if held.contains(&Scope::ResultsRead) {
         cohort_endpoints::view(&mut transaction, &found).await?
     } else {
@@ -1254,13 +1288,13 @@ pub(crate) async fn get(
                 &state,
                 client,
                 organization,
-                found,
+                (found, counted),
                 described.as_deref(),
             )
             .await?,
             entries,
+            covers_every_entry: covered == Coverage::Every,
             entries_not_taken,
-            rooms,
             maximum_seconds: (described.as_deref())
                 .and_then(|described| breaks::maximum_time(described, &BTreeMap::new(), None))
                 .map(|time| time.as_secs()),

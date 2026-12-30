@@ -14,7 +14,7 @@ use uuid::Uuid;
 use super::authentication::Credential;
 use super::scope::Scope;
 use super::{Directory, TenantLookupError};
-use crate::api::problem::{ApiCredentialProblems, Problem};
+use crate::api::problem::ApiCredentialProblems;
 use crate::database::locks::{LockKey, LockMode, lock};
 use crate::database::{Database, tenant_transaction};
 use crate::id::{CredentialId, TenantId};
@@ -74,13 +74,9 @@ pub(crate) struct RequestCredential {
     responses(
         (status = 200, description = "The API credential of the request", body = RequestCredential),
         ApiCredentialProblems,
-        (
-            status = 403,
-            description = "The credential's tenant is suspended: `tenant_suspended`",
-            body = Problem,
-            content_type = "application/problem+json",
-            headers(("WWW-Authenticate" = String, description = "The `Bearer` challenge of RFC 6750, section 3, whose realm is `api_credential`")),
-        ),
+        (status = 403, description = "The credential's tenant is suspended: `tenant_suspended`", headers(
+            ("WWW-Authenticate" = String, description = "The `Bearer` challenge of RFC 6750, section 3, whose realm is `api_credential`"),
+        )),
     ),
     security(("api_credential" = [])),
 )]

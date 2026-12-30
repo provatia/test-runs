@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use super::not_found;
 use super::versions::{self, NumberedVersion};
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{ContentId, ContentKind, RootId, SectionId, TenantId};
 use crate::tenancy::authentication::Credential;
@@ -76,9 +76,6 @@ pub(crate) struct ReferringSection {
     params(("content" = ContentId, Path, description = "The content object"), PageQuery),
     responses(
         (status = 200, description = "A page of the content objects that refer to it", body = Page<ReferringContent>),
-        (status = 400, description = "The path or query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such content object, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The limit or cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["content:read"])),

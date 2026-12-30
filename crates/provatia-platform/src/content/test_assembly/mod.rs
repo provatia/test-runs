@@ -12,7 +12,7 @@ use std::collections::HashSet;
 
 use provatia_authoring::questions::texts::Text;
 use provatia_authoring::references::unused;
-use provatia_kernel_client::ResourceId;
+use provatia_kernel_client::ContentId;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use sqlx::types::Json;
@@ -488,7 +488,7 @@ pub(crate) async fn load(
 /// Deletes the assemblies of every version of `test`.
 pub(crate) async fn delete(
     transaction: &mut PgConnection,
-    test: &ResourceId,
+    test: &ContentId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM assemblies WHERE test_id = $1")
         .bind(test.as_str())

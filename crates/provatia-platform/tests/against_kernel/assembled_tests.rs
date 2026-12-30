@@ -268,7 +268,8 @@ async fn a_test_presents_the_version_named_or_the_latest_when_it_was_assembled()
     let test = kernel_client::TestId::from(test);
     let test = kernel(&credential).get_content(&test).await;
     let test = test.expect("the test");
-    let versions: Vec<u32> = test.items.iter().map(|pinned| pinned.version).collect();
+    let pinned = test.items.iter().flatten();
+    let versions: Vec<u32> = pinned.map(|pinned| pinned.version).collect();
     assert_eq!(versions, [2, 1]);
 }
 

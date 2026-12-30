@@ -524,11 +524,11 @@ async fn an_export_holds_every_link_and_attempt_of_a_registration_and_none_of_an
              FROM deployments, generate_series(1, 700) AS number WHERE registration_id = 1;
          INSERT INTO links (registration_id, deployment_id, resource_link_id, delivery_id)
              VALUES (2, 'deployment-1', 'link-other', 'dlv_1');
-         INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-             SELECT 'att_' || to_char(number, 'FM0000'), CASE number WHEN 1 THEN 2 ELSE 1 END,
+         INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+             SELECT 'att_' || to_char(number, 'FM0000'), CASE number WHEN 1 THEN 2 ELSE 1 END, 'dlv_1',
                     'learner-' || number, '2026-12-07T10:00:00Z'
              FROM generate_series(1, 1400) AS number
-             UNION ALL VALUES ('att_other', 2, 'learner-other', now());
+             UNION ALL VALUES ('att_other', 2, 'dlv_1', 'learner-other', now());
          INSERT INTO attempt_line_items (attempt_id, line_item, registration_id, deployment_id)
              VALUES ('att_0001', 'https://platform.example/lineitems/1', 1, 'deployment-1'),
                     ('att_0001', 'https://platform.example/lineitems/2', 2, 'deployment-1'),
@@ -842,8 +842,8 @@ async fn a_removed_registration_leaves_another_the_attempts_its_scores_are_of() 
     // Both attempts were launched last through the first registration, and one
     // of them before through the second.
     sqlx::raw_sql(
-        "INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-             SELECT attempt, min(registration_id), 'learner-1', now()
+        "INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+             SELECT attempt, min(registration_id), 'dlv_1', 'learner-1', now()
              FROM registrations, unnest(ARRAY['att_1', 'att_2']) AS attempt GROUP BY attempt;
          INSERT INTO attempt_line_items (attempt_id, line_item, registration_id, deployment_id)
              SELECT attempt_id, 'https://platform.example/lineitems/' || registrations.registration_id,
@@ -888,18 +888,17 @@ const FILLED: &str = "
     INSERT INTO deep_linking_sessions (session_id, registration_id, deployment_id, return_url, locale)
         SELECT 'session-' || registration_id, registration_id, deployment_id, 'https://platform.example/return', 'en'
         FROM deployments;
-    INSERT INTO attempts (attempt_id, registration_id, subject, created_at)
-        SELECT 'att_' || registration_id, registration_id, 'learner-1', now() FROM registrations;
+    INSERT INTO attempts (attempt_id, registration_id, delivery_id, subject, created_at)
+        SELECT 'att_' || registration_id, registration_id, 'dlv_01m92q79rwft48nwwxbdjt2j29', 'learner-1', now()
+        FROM registrations;
     INSERT INTO attempt_line_items (attempt_id, line_item, registration_id, deployment_id)
         SELECT attempt_id, 'https://platform.example/lineitems/7/lineitem', registration_id, 'deployment-1'
         FROM attempts;
     INSERT INTO launch_starts (registration_id, candidate, delivery_id, deployment_id, subject, launches)
         SELECT registration_id, 'candidate-1', 'dlv_01m92q79rwft48nwwxbdjt2j29', deployment_id, 'learner-1', 1
         FROM deployments;
-    INSERT INTO launch_choices (choice_id, registration_id, attempt_id, delivery_id, deployment_id, locale)
-        SELECT 'choice-' || registration_id, registration_id, attempt_id, 'dlv_01m92q79rwft48nwwxbdjt2j29',
-               'deployment-1', 'en'
-        FROM attempts;
+    INSERT INTO launch_choices (choice_id, registration_id, attempt_id, deployment_id, locale)
+        SELECT 'choice-' || registration_id, registration_id, attempt_id, 'deployment-1', 'en' FROM attempts;
     INSERT INTO pending_scores (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at)
         SELECT registration_id, 'deployment-1', 'https://platform.example/lineitems/7/lineitem', subject,
                attempt_id, now()

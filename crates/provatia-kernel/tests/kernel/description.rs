@@ -1,8 +1,7 @@
 //! The descriptions of content versions: their outcomes, interactions,
-//! adaptive sections, conformance features, and vendor-defined extensions,
-//! which a tool reads without parsing QTI.
+//! adaptive sections, and vendor-defined extensions, which a tool reads
+//! without parsing QTI.
 
-use provatia_qti::{AssessmentItem, AssessmentTest, Feature};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
@@ -10,11 +9,6 @@ use crate::support::documents::{
     MATERIALS, item, item_of, item_ref, keyed_item, section, section_ref, stimulus, test,
 };
 use crate::support::{Tenant, TenantClient};
-
-/// The feature identifiers `features` lists, as the API writes them.
-fn tokens(features: impl IntoIterator<Item = Feature>) -> Value {
-    features.into_iter().map(Feature::token).collect()
-}
 
 /// A text entry item with the QTI identifier `identifier`.
 fn text_entry_item(identifier: &str) -> String {
@@ -53,11 +47,6 @@ async fn the_planets_tests_description_lists_its_outcomes_with_their_ranges() {
         .get(&format!("/v1/content/{test}/versions/1/description"))
         .await;
     assert_eq!(description.status, StatusCode::OK);
-    let planets_test = String::from_utf8(provatia_service_testing::content::file("test.xml"))
-        .expect("the planets test is UTF-8");
-    let features = AssessmentTest::read(&planets_test)
-        .expect("the planets test reads")
-        .conformance_features();
     assert_eq!(
         description.json(),
         json!({
@@ -72,7 +61,6 @@ async fn the_planets_tests_description_lists_its_outcomes_with_their_ranges() {
             "context_variables": [],
             "plays_sound": false,
             "adaptive_sections": [],
-            "features": tokens(features),
             "vendor_extensions": [],
             "unmatched_keys": [],
             "companion_materials": [],
@@ -382,7 +370,7 @@ async fn a_test_plays_the_sounds_of_the_stimuli_it_pins() {
 }
 
 #[tokio::test]
-async fn a_description_lists_the_features_and_vendor_extensions_of_its_document() {
+async fn a_description_lists_the_vendor_extensions_of_its_document() {
     let tenant = Tenant::new(&["content:read", "content:write"]).await;
     let client = &tenant.client;
     let root = client.create_root().await;
@@ -402,10 +390,6 @@ async fn a_description_lists_the_features_and_vendor_extensions_of_its_document(
         .create_content(&root, "items/orbit.xml", orbit, None)
         .await;
     let description = description_of(client, &response.created_id()).await;
-    let features = AssessmentItem::read(orbit)
-        .expect("the item reads")
-        .conformance_features();
-    assert_eq!(description["features"], tokens(features));
     assert_eq!(
         description["vendor_extensions"],
         json!([{

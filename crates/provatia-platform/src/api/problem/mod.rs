@@ -306,7 +306,9 @@ impl From<QueryRejection> for ApiError {
 #[serde(rename_all = "snake_case")]
 #[schema(as = ProblemCode)]
 pub(crate) enum Code {
-    /// The path, query, or JSON body cannot be decoded.
+    /// The path or the query cannot be decoded, or the body cannot be received
+    /// whole, is not JSON within its bounds, or, as a list to import, is not
+    /// UTF-8.
     MalformedRequest,
     /// No secret of the kind the endpoint takes, or one that is unknown,
     /// expired, or used.
@@ -345,6 +347,9 @@ pub(crate) enum Code {
     /// No endpoint at the path takes the request's method; `Allow` names
     /// those that one takes.
     MethodNotAllowed,
+    /// The body stopped arriving, or a short one did not arrive in time; the
+    /// request may be sent again.
+    RequestTimeout,
     /// No password was set through the sign-in link, so no enrolment in
     /// two-step verification starts.
     PasswordNotSet,
@@ -354,8 +359,8 @@ pub(crate) enum Code {
     /// Another staff member of the installation has the email address,
     /// compared without regard to case.
     EmailAddressInUse,
-    /// The change would leave the organisation without an active staff
-    /// member holding the administrator role.
+    /// The change would leave the organisation without an active
+    /// administrator who has enrolled.
     LastAdministrator,
     /// The staff member is active, and the operation removes the name of one
     /// who is deactivated.
@@ -395,6 +400,8 @@ pub(crate) enum Code {
     /// A candidate in the room may still start an attempt, or has not
     /// finished one, and the operation needs the room to be over.
     RoomNotFinished,
+    /// Fewer entries can be given another room than the request names.
+    TooFewEntries,
     /// An attempt of the entry has a result that awaits a mark or a cohort
     /// score, or is in progress, so its results are not released; or, of a
     /// computation of cohort scores, an attempt awaits a mark.
@@ -471,6 +478,11 @@ pub(crate) enum Code {
     /// examination or of the entry, which `errors` names, such as a value of
     /// a context variable; staff correct them.
     ExaminationSettingsRefused,
+    /// The test would present the attempt no question with the context values
+    /// of the examination and of the entry, or of the preview, so it does not
+    /// start: its candidate has chosen none of its parts, or those they chose
+    /// have closed.
+    NothingPresented,
     /// The entry was moved to another examination, which `examination_title`
     /// and `opens_at` name.
     EntryMoved,
@@ -523,6 +535,9 @@ pub(crate) enum Code {
     PreconditionFailed,
     /// The body is longer than the endpoint takes.
     BodyTooLarge,
+    /// A package or a file did not arrive in the time the endpoint gives it,
+    /// so it is too long for the client's connection.
+    BodyTooSlow,
     /// The body is not in the media type the endpoint takes.
     UnsupportedMediaType,
     /// Request fields are missing or invalid.
@@ -577,6 +592,7 @@ pub(crate) enum Code {
 
 impl Code {
     /// The status a problem with this code is answered with.
+    #[expect(clippy::too_many_lines, reason = "a line for each code")]
     pub(crate) const fn status(self) -> StatusCode {
         match self {
             Self::MalformedRequest => StatusCode::BAD_REQUEST,
@@ -592,6 +608,7 @@ impl Code {
             | Self::OrganizationSuspended => StatusCode::FORBIDDEN,
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
+            Self::RequestTimeout => StatusCode::REQUEST_TIMEOUT,
             Self::PasswordNotSet
             | Self::EnrollmentNotStarted
             | Self::EmailAddressInUse
@@ -609,6 +626,7 @@ impl Code {
             | Self::ExaminationNotPublished
             | Self::ExaminationNotClosed
             | Self::RoomNotFinished
+            | Self::TooFewEntries
             | Self::ResultNotFinal
             | Self::CohortScoringInProgress
             | Self::NoCohortScores
@@ -638,6 +656,7 @@ impl Code {
             | Self::AttemptNotStarted
             | Self::ExaminationSuspended
             | Self::ExaminationSettingsRefused
+            | Self::NothingPresented
             | Self::EntryMoved
             | Self::EntryWithdrawn
             | Self::EntryExists
@@ -657,7 +676,7 @@ impl Code {
             | Self::ContentInUse => StatusCode::CONFLICT,
             Self::PositionExpired => StatusCode::GONE,
             Self::PreconditionFailed => StatusCode::PRECONDITION_FAILED,
-            Self::BodyTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::BodyTooLarge | Self::BodyTooSlow => StatusCode::PAYLOAD_TOO_LARGE,
             Self::UnsupportedMediaType => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::InvalidRequest
             | Self::TooManyRows
@@ -687,7 +706,9 @@ impl From<RequestCode> for Code {
             RequestCode::MalformedRequest => Self::MalformedRequest,
             RequestCode::NotFound => Self::NotFound,
             RequestCode::MethodNotAllowed => Self::MethodNotAllowed,
+            RequestCode::RequestTimeout => Self::RequestTimeout,
             RequestCode::BodyTooLarge => Self::BodyTooLarge,
+            RequestCode::BodyTooSlow => Self::BodyTooSlow,
             RequestCode::UnsupportedMediaType => Self::UnsupportedMediaType,
             RequestCode::InvalidRequest => Self::InvalidRequest,
             RequestCode::PreconditionFailed => Self::PreconditionFailed,
@@ -745,7 +766,9 @@ pub(crate) struct Problem {
     position: Option<String>,
     /// With `safe_exam_browser_required` of an access code: the `https`
     /// address, for 10 minutes, of the examination's configuration, which
-    /// Safe Exam Browser opens under the scheme `sebs`.
+    /// Safe Exam Browser opens under the scheme `sebs`; absent where the
+    /// browser is open with it, and is of a version whose Browser Exam Key
+    /// the examination does not list.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, format = "uri")]
     configuration: Option<String>,
@@ -866,7 +889,7 @@ pub(crate) enum ProblemEntry {
 impl ProblemEntry {
     /// The entry of `entry`, a diagnostic of the kernel's refusal of
     /// content, of the file it names or otherwise of `document`.
-    pub(crate) fn of_kernel(entry: &provatia_kernel_client::ProblemEntry, document: &str) -> Self {
+    pub(crate) fn of_kernel(entry: &provatia_kernel_client::Invalid, document: &str) -> Self {
         Self::File {
             file: entry.file.clone().unwrap_or_else(|| document.to_owned()),
             line: entry.line,
@@ -969,7 +992,17 @@ mod tests {
     async fn every_shared_refusal_has_the_status_of_its_code() {
         for (failure, status, code) in [
             (RequestError::TooDeep, 400, "malformed_request"),
+            (
+                RequestError::Silent(Duration::from_secs(60)),
+                408,
+                "request_timeout",
+            ),
             (RequestError::TooLarge, 413, "body_too_large"),
+            (
+                RequestError::Slow(Duration::from_secs(600)),
+                413,
+                "body_too_slow",
+            ),
             (
                 RequestError::UnsupportedMediaType {
                     expected: "the body is JSON",
