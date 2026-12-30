@@ -97,14 +97,11 @@ function Reports({
       {reports.map(({ number, issued_at: issued, withdrawn_at: withdrawn }) => (
         <li key={number}>
           {withdrawn === undefined
-            ? words.reportIssued(
-                grouped(number),
-                shownMoment(issued, language, false),
-              )
+            ? words.reportIssued(grouped(number), shownMoment(issued, language))
             : words.reportWithdrawn(
                 grouped(number),
-                shownMoment(issued, language, false),
-                shownMoment(withdrawn, language, false),
+                shownMoment(issued, language),
+                shownMoment(withdrawn, language),
               )}
         </li>
       ))}

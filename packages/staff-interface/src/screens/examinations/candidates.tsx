@@ -193,9 +193,10 @@ function Entered({
     examination.state !== "closed" &&
     scopes.includes("entries:write") &&
     !seesNobody;
-  // What stands above the first candidate added stays, so that the next one
-  // to add does not move from under the pointer.
-  const [beganEmpty] = useState(examination.entries === 0);
+  // What stands above the first candidate added here stays, so that the next
+  // one to add does not move from under the pointer.
+  const [isAdding, setIsAdding] = useState(false);
+  const beganEmpty = entries.length === 0 || isAdding;
   const mayEnter =
     (isOpen && scopes.includes("candidates:write")) ||
     (needs !== undefined &&
@@ -246,6 +247,7 @@ function Entered({
       );
       // The button pressed goes with the row of the candidate.
       focusAfter({ preventScroll: true });
+      setIsAdding(beganEmpty);
       reload();
       onChanged();
     }

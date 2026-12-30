@@ -174,7 +174,7 @@ function RankFields({
   const { isAwaited, refusal: unread, retry } = tested;
   const declared = useDeclared(tested);
   const strings = useStrings();
-  const words = examinationsStrings.useStrings().examinations;
+  const { examinations: words, rooms } = examinationsStrings.useStrings();
   const { moveUp, moveDown, movedTo } = strings.order;
   const [adding, setAdding] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -233,19 +233,22 @@ function RankFields({
               `/rank/outcomes/${String(index)}`,
             ).errorMessage;
             return (
-              <div className="staff-entry">
-                <span>{nameOf(outcome)}</span>
-                {fault === undefined ? null : (
-                  <p
-                    className="provatia-field-error"
-                    role="alert"
-                    data-refused=""
-                    tabIndex={-1}
-                  >
-                    {fault}
-                  </p>
-                )}
+              <>
+                <div>
+                  <p>{nameOf(outcome)}</p>
+                  {fault === undefined ? null : (
+                    <p
+                      className="provatia-field-error"
+                      role="alert"
+                      data-refused=""
+                      tabIndex={-1}
+                    >
+                      {fault}
+                    </p>
+                  )}
+                </div>
                 <Button
+                  label={words.removeRankOutcome(nameOf(outcome))}
                   variant="text"
                   onPress={() => {
                     onRemoval(() => {
@@ -256,9 +259,9 @@ function RankFields({
                     });
                   }}
                 >
-                  {words.removeRankOutcome(nameOf(outcome))}
+                  {rooms.remove}
                 </Button>
-              </div>
+              </>
             );
           }}
         </OrderedList>

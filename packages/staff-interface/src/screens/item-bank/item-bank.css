@@ -49,14 +49,45 @@
   );
 }
 
-/* What finds no room beside a name stands under it at the end of the line. */
-.staff-entry:has(> .staff-entry-name) {
+/*
+ * An item of an assembly: its name, then what is done with it, which stands
+ * under the name at the end of the line where it finds no room beside it.
+ */
+.staff-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: flex-end;
+  gap: var(--provatia-semantic-space-gap-small);
+}
+
+.staff-entry > .staff-inline-form {
+  flex: 1 1 100%;
+}
+
+/* The version of an item has an edge of its own. */
+.staff-entry > .provatia-field + .provatia-button[data-variant="text"] {
+  margin-inline-start: 0;
 }
 
 .staff-entry-name {
   flex: 1 1 calc(var(--provatia-semantic-size-column) / 2);
   min-width: 0;
+}
+
+/* On a phone what is done with an item stands with the arrows that move it. */
+@media (width < 40rem) {
+  .staff-entry {
+    display: contents;
+  }
+
+  .staff-entry > :first-child {
+    flex: 1 1 100%;
+  }
+
+  .staff-entry > .staff-inline-form {
+    order: 1;
+  }
 }
 
 /* A name may end where the first control begins. */

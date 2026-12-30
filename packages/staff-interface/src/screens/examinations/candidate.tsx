@@ -149,6 +149,13 @@ function CandidateForm({
       ]),
     ),
   );
+  const withoutBefore = needs.scores.filter(
+    ({ identifier }) => held[identifier] === null,
+  );
+  const [without, setWithout, changedWithout] = useEntered<readonly string[]>(
+    withoutBefore.map(({ identifier }) => identifier),
+    () => list.format(withoutBefore.map(calledOf)),
+  );
   const [reason, setReason] = useState("");
   const partsBefore = chosenParts(needs, entry, examination);
   const chosenTitles = partsBefore.map(calledOf);
@@ -175,7 +182,8 @@ function CandidateForm({
   );
   const changed = needs.scores.filter(
     ({ identifier }) =>
-      (scores[identifier] ?? "").trim() !== written(held[identifier]),
+      (scores[identifier] ?? "").trim() !== written(held[identifier]) ||
+      without.includes(identifier) !== (held[identifier] === null),
   );
   const needsReason =
     entry.released_at !== undefined &&
@@ -194,7 +202,9 @@ function CandidateForm({
   const save = async () => {
     const given = changed.map((needed) => ({
       identifier: needed.identifier,
-      value: enteredScore(scores[needed.identifier] ?? "", needed),
+      value: without.includes(needed.identifier)
+        ? null
+        : enteredScore(scores[needed.identifier] ?? "", needed),
     }));
     const faults = given
       .filter(({ value }) => value === undefined)
@@ -259,17 +269,19 @@ function CandidateForm({
     <Form operation={saving} rules={rules} onSubmit={save}>
       {needs.scores.map((needed) => {
         const { identifier } = needed;
-        const isWithout = held[identifier] === null;
         return givesScores ? (
           <TextField
             key={identifier}
             label={calledOf(needed)}
-            description={`${isWithout ? `${words.goesWithout}. ` : ""}${ruleOf(needed)}`}
+            description={ruleOf(needed)}
             name={identifier}
             inputMode="decimal"
             autoComplete="off"
             value={scores[identifier] ?? ""}
-            onChange={(score) => setScores({ ...scores, [identifier]: score })}
+            onChange={(score) => {
+              setScores({ ...scores, [identifier]: score });
+              setWithout(without.filter((each) => each !== identifier));
+            }}
             {...errorAt(
               saving.refusal,
               rules,
@@ -280,12 +292,33 @@ function CandidateForm({
         ) : (
           <p key={identifier}>
             <span lang="">{calledOf(needed)}</span>:{" "}
-            {isWithout
+            {held[identifier] === null
               ? words.goesWithout
               : written(held[identifier]) || words.noScoreYet}
           </p>
         );
       })}
+      {givesScores ? (
+        <CheckboxGroup
+          label={words.scoreless}
+          description={words.scorelessDescription}
+          options={needs.scores.map((needed) => ({
+            value: needed.identifier,
+            label: words.noScoreOf(calledOf(needed)),
+          }))}
+          value={without}
+          onChange={(chosenScores) => {
+            setWithout(chosenScores);
+            setScores({
+              ...scores,
+              ...Object.fromEntries(chosenScores.map((each) => [each, ""])),
+            });
+          }}
+          {...(changedWithout === undefined
+            ? {}
+            : { errorMessage: changedWithout })}
+        />
+      ) : null}
       {needsReason ? (
         <TextField
           label={words.scoreReason}
