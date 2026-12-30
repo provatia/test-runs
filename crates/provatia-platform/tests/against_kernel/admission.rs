@@ -38,9 +38,9 @@ async fn a_candidate_reads_until_when_they_may_start_and_what_an_attempt_allows(
     assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
     let closes_at = from_now(time::Duration::hours(1));
     let hours = json!([
-        { "room": "Lab 2", "opens_at": members["opens_at"], "closes_at": closes_at },
+        { "name": "Lab 2", "opens_at": members["opens_at"], "closes_at": closes_at },
     ]);
-    let changed = published.change(&json!({ "room_hours": hours })).await;
+    let changed = published.change(&json!({ "rooms": hours })).await;
     assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
 
     let token = published.enter(entry).await;
@@ -857,4 +857,30 @@ async fn a_candidate_who_moves_under_automatic_admission_goes_on_at_once_and_the
         .await;
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(published.attempts(None).await, [AttemptState::InProgress]);
+}
+
+/// platform/entries#Another candidate let in with the code during the attempt
+#[tokio::test]
+async fn a_replaced_code_shuts_out_whom_it_admitted_to_the_attempt_of_another() {
+    let published = admitting_automatically(1).await;
+    let entry = published.entry();
+    let first = published.enter(entry).await;
+    let access: Value = published.start(&first).await.json();
+    let other = published.enter(entry).await;
+
+    let code = published.replace_code(entry).await;
+
+    let refused = published.start(&other).await;
+    assert_eq!(
+        refused.status(),
+        StatusCode::UNAUTHORIZED,
+        "{}",
+        refused.text()
+    );
+    assert_eq!(attempt_state(&access).await, StatusCode::OK);
+    let entered = published.instance.enter(&code).await;
+    let entered = entered.json_with(StatusCode::CREATED);
+    let again = entered["entry_token"].as_str().expect("an entry token");
+    let taken: Value = published.start(again).await.json();
+    assert_eq!(taken["attempt"], access["attempt"]);
 }
