@@ -23,7 +23,7 @@ pub mod publication;
 pub(crate) mod rank;
 pub mod retention;
 pub(crate) mod room_change;
-pub(crate) mod room_hours;
+pub(crate) mod rooms;
 mod settings;
 mod shared_items;
 mod storage;
@@ -55,8 +55,8 @@ pub(crate) use self::storage::{
     Delivered, ExaminationOrder, ExaminationQuery, list, list_awaiting_release, list_closing_by,
     list_published, list_published_deliveries, list_rescored_deliveries, load_any_awaiting_release,
     load_any_keeping_results, load_any_past_admission, load_safe_exam_browser_configuration, lock,
-    lock_by_delivery, lock_each, lock_shared, update, update_end_changes, update_rescored,
-    update_suspended,
+    lock_by_delivery, lock_each, lock_shared, update, update_downloaded_config_key,
+    update_end_changes, update_rescored, update_suspended,
 };
 
 provatia_api::named_values! {
@@ -103,8 +103,16 @@ pub struct Examination {
     /// published.
     #[sqlx(rename = "safe_exam_browser_config_key")]
     pub(crate) config_key: Option<String>,
+    /// The Config Key of its configuration that staff downloaded last while
+    /// it was a draft.
+    pub(crate) downloaded_config_key: Option<String>,
+    /// The Config Key of the configuration they had downloaded last as its
+    /// Browser Exam Keys were listed, from which a browser computed them.
+    pub(crate) keys_config_key: Option<String>,
     /// When it was created.
     pub(crate) created_at: OffsetDateTime,
+    /// When it was closed, once it is.
+    pub(crate) closed_at: Option<OffsetDateTime>,
     /// The time of the database, whose clock every instance compares its
     /// settings with, as the transaction that read it began.
     pub(crate) read_at: OffsetDateTime,

@@ -17,6 +17,7 @@ import { COMMENT_STRINGS } from "../../locales/comments.ts";
 import type { Language, Locale, Strings } from "../../locales/locale.ts";
 import { outcomeLabel, shownValue } from "../../page/outcome-value.ts";
 import { refusalNotice } from "../../page/refusal-notice.ts";
+import { isInSafeExamBrowser } from "../../page/safe-exam-browser.ts";
 import { VALUE_LIST_STYLES, valueList } from "../../page/value-list.ts";
 import { loading, shownTime } from "../pages.ts";
 import type { BoardPlace, ViewOf } from "../views.ts";
@@ -301,11 +302,6 @@ export interface ResultActions {
   readonly onReport: (number: string) => void;
   /** Where each of those downloads stands that is not there, by its number. */
   readonly downloads: ReadonlyMap<string, Download>;
-}
-
-/** Whether the page is read in Safe Exam Browser, which gives it an API. */
-function isInSafeExamBrowser(): boolean {
-  return "SafeExamBrowser" in globalThis;
 }
 
 /** The link that leaves Safe Exam Browser. */
