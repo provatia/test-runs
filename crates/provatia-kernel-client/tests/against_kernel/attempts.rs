@@ -133,7 +133,7 @@ async fn only_a_completed_attempt_is_given_a_review_policy_of_its_own() {
         .set_attempt_review_policy(&started.attempt.id, ReviewPolicy::ResponsesAndSolutions)
         .await;
     assert!(
-        matches!(&refused, Err(error) if error.is_refused_with(&ProblemCode::Other("attempt_not_completed".to_owned()))),
+        matches!(&refused, Err(error) if error.is_refused_with(&ProblemCode::AttemptNotCompleted)),
         "{refused:?}"
     );
     client
