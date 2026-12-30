@@ -12,7 +12,7 @@ use provatia_authoring::questions::points::Points;
 use provatia_authoring::questions::statements::{Statement, Statements};
 use provatia_authoring::questions::videos::{Captions, Video};
 use provatia_authoring::questions::{Answers, Obstacle, Question};
-use provatia_runtime_adapter::score_by;
+use provatia_conformance::score_by;
 
 use crate::scoring::several;
 use crate::support::{answer_option, column, identifier, question, stated_question};

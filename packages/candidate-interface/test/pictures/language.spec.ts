@@ -71,6 +71,56 @@ test("a candidate whose PNP document asks for Indonesian reads the pages and the
   await expect(html).toHaveAttribute("lang", "en");
 });
 
+test.describe("in a browser that prefers Indonesian", () => {
+  test.use({ locale: "id" });
+
+  /** platform/candidate-interface#Entry page heard in Firefox */
+  test("the entry page states its language before its heading is there", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const changes: string[] = [];
+      Object.assign(globalThis, { changes });
+      const observer = new MutationObserver((records) => {
+        for (const { type, addedNodes } of records) {
+          if (type === "attributes") {
+            changes.push(document.documentElement.lang);
+          } else if (
+            Array.from(addedNodes).some(
+              (node) =>
+                node instanceof Element &&
+                (node.matches("h1") || node.querySelector("h1") !== null),
+            )
+          ) {
+            changes.push("heading");
+          }
+        }
+      });
+      observer.observe(document, {
+        subtree: true,
+        attributeFilter: ["lang"],
+      });
+      const attachShadow = Object.getOwnPropertyDescriptor(
+        Element.prototype,
+        "attachShadow",
+      )?.value as Element["attachShadow"];
+      Element.prototype.attachShadow = function (options) {
+        const root = attachShadow.call(this, options);
+        observer.observe(root, { subtree: true, childList: true });
+        return root;
+      };
+    });
+    await answerWith(page, {});
+    await page.goto(PAGES);
+    await expectPage(page, INDONESIAN.entry.title);
+    expect(
+      await page.evaluate(
+        () => (globalThis as unknown as { changes: string[] }).changes[0],
+      ),
+    ).toBe("id");
+  });
+});
+
 /**
  * platform/candidate-interface#Language chosen before the access code
  * platform/candidate-interface#Candidate who reads Indonesian in a browser that prefers English

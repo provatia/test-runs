@@ -164,6 +164,7 @@ async fn a_copy_holds_what_a_candidate_wrote_and_drew_once_their_results_are_rel
 }
 
 /// platform/candidates#Candidates whom no release reaches
+/// platform/candidates#Reason of a withdrawal
 #[tokio::test]
 async fn a_copy_waits_for_no_release_of_an_absent_candidate_or_of_a_cancelled_result() {
     let mut members = open_window();
@@ -185,6 +186,19 @@ async fn a_copy_waits_for_no_release_of_an_absent_candidate_or_of_a_cancelled_re
     assert_eq!(cancelled.status(), StatusCode::OK, "{}", cancelled.text());
     let closed = published.close().await;
     assert_eq!(closed.status(), StatusCode::OK, "{}", closed.text());
+    let reason = "Another person at the door";
+    let withdrawal = format!(
+        "/v1/examinations/{}/entries/{}/withdrawal",
+        published.examination, published.codes[1].0
+    );
+    let withdrawn = (published.instance)
+        .post(
+            &withdrawal,
+            &published.session,
+            &json!({ "reason": reason }),
+        )
+        .await;
+    assert_eq!(withdrawn.status(), StatusCode::OK, "{}", withdrawn.text());
 
     for entry in published.entries().await {
         let record = entry["candidate_record"].as_str().expect("a record");
@@ -198,6 +212,8 @@ async fn a_copy_waits_for_no_release_of_an_absent_candidate_or_of_a_cancelled_re
             assert_eq!(statuses, ["cancelled"]);
         } else {
             assert_eq!(statuses, [""; 0]);
+            let happened = held["record"]["happenings"].as_array().expect("a record");
+            assert_eq!(happened.last().expect("it")["stated_reason"], reason);
         }
     }
 }

@@ -84,7 +84,6 @@ mod submission;
 mod support;
 mod telemetry;
 mod tenant_deletion;
-mod tenant_directory;
 mod tenant_growth;
 mod tenant_usage;
 mod tenants;

@@ -1,30 +1,18 @@
 {
-  "title": "Each subtest and the instructions between them can be left 60 seconds after they started and not a second before, no question of an ended subtest opens again, and the time of a subtest starts only after its instructions",
-  "session": {
-    "at": "2026-05-04T08:30:00+07:00",
-    "seed": 1
-  },
+  "title": "Each subtest can be ended once half of its time limit has passed and not a second before, and the instructions between them left after 60 seconds, no question of an ended subtest opens again, and the time of a subtest starts only after its instructions",
+  "session": { "at": "2026-05-04T08:30:00+07:00", "seed": 1 },
   "steps": [
     {
-      "at": "2026-05-04T08:30:59+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "at": "2026-05-04T08:44:59+07:00",
+      "input": { "type": "endTestPart" },
       "expect": {
         "rejected": true,
-        "test": {
-          "position": {
-            "testPart": "verbal",
-            "item": "VERBAL-01"
-          }
-        }
+        "test": { "position": { "testPart": "verbal", "item": "VERBAL-01" } }
       }
     },
     {
-      "at": "2026-05-04T08:31:00+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "at": "2026-05-04T08:45:00+07:00",
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "position": {
@@ -35,13 +23,8 @@
       }
     },
     {
-      "at": "2026-05-04T08:31:05+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "VERBAL-02"
-        }
-      },
+      "at": "2026-05-04T08:45:05+07:00",
+      "input": { "type": "navigate", "target": { "item": "VERBAL-02" } },
       "expect": {
         "rejected": true,
         "test": {
@@ -53,11 +36,8 @@
       }
     },
     {
-      "at": "2026-05-04T08:31:59+07:00",
-      "input": {
-        "type": "navigate",
-        "target": "next"
-      },
+      "at": "2026-05-04T08:45:59+07:00",
+      "input": { "type": "navigate", "target": "next" },
       "expect": {
         "rejected": true,
         "test": {
@@ -69,43 +49,28 @@
       }
     },
     {
-      "at": "2026-05-04T08:32:00+07:00",
-      "input": {
-        "type": "navigate",
-        "target": "next"
-      },
+      "at": "2026-05-04T08:46:00+07:00",
+      "input": { "type": "navigate", "target": "next" },
       "expect": {
         "test": {
-          "position": {
-            "testPart": "kuantitatif",
-            "item": "KUANTITATIF-01"
-          },
-          "remaining": {
-            "kuantitatif": 2400
-          }
+          "position": { "testPart": "kuantitatif", "item": "KUANTITATIF-01" },
+          "remaining": { "kuantitatif": 2400 }
         }
       }
     },
     {
-      "at": "2026-05-04T08:32:59+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "at": "2026-05-04T09:05:59+07:00",
+      "input": { "type": "endTestPart" },
       "expect": {
         "rejected": true,
         "test": {
-          "position": {
-            "testPart": "kuantitatif",
-            "item": "KUANTITATIF-01"
-          }
+          "position": { "testPart": "kuantitatif", "item": "KUANTITATIF-01" }
         }
       }
     },
     {
-      "at": "2026-05-04T08:33:00+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "at": "2026-05-04T09:06:00+07:00",
+      "input": { "type": "endTestPart" },
       "expect": {
         "test": {
           "position": {
@@ -116,11 +81,8 @@
       }
     },
     {
-      "at": "2026-05-04T08:33:59+07:00",
-      "input": {
-        "type": "navigate",
-        "target": "next"
-      },
+      "at": "2026-05-04T09:06:59+07:00",
+      "input": { "type": "navigate", "target": "next" },
       "expect": {
         "rejected": true,
         "test": {
@@ -132,48 +94,27 @@
       }
     },
     {
-      "at": "2026-05-04T08:34:00+07:00",
-      "input": {
-        "type": "navigate",
-        "target": "next"
-      },
+      "at": "2026-05-04T09:07:00+07:00",
+      "input": { "type": "navigate", "target": "next" },
       "expect": {
         "test": {
-          "position": {
-            "testPart": "masalah",
-            "item": "MASALAH-01"
-          },
-          "remaining": {
-            "masalah": 1200
-          }
+          "position": { "testPart": "masalah", "item": "MASALAH-01" },
+          "remaining": { "masalah": 1200 }
         }
       }
     },
     {
-      "at": "2026-05-04T08:34:59+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
+      "at": "2026-05-04T09:16:59+07:00",
+      "input": { "type": "endTestPart" },
       "expect": {
         "rejected": true,
-        "test": {
-          "position": {
-            "testPart": "masalah",
-            "item": "MASALAH-01"
-          }
-        }
+        "test": { "position": { "testPart": "masalah", "item": "MASALAH-01" } }
       }
     },
     {
-      "at": "2026-05-04T08:35:00+07:00",
-      "input": {
-        "type": "endTestPart"
-      },
-      "expect": {
-        "test": {
-          "state": "closed"
-        }
-      }
+      "at": "2026-05-04T09:17:00+07:00",
+      "input": { "type": "endTestPart" },
+      "expect": { "test": { "state": "closed" } }
     }
   ]
 }

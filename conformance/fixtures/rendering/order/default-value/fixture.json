@@ -19,6 +19,13 @@
     }
   },
   "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "identifier": ["C", "A", "B"]
+        }
+      }
+    },
     "shown": [
       {
         "text": "Earth",

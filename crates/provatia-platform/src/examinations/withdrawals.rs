@@ -25,7 +25,7 @@ use super::moves::moved_to;
 use crate::access::Scope;
 use crate::admission;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, act_once};
+use crate::api::change::{Access, Changed, act_once, held_scopes};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathIds;
 use crate::api::problem::{ApiError, Code};
@@ -283,15 +283,18 @@ async fn act(
     let organization = authenticated.organization();
     let actor = authenticated.actor();
     let mut transaction = organization_transaction(state.pool(), organization).await?;
-    let was_closed = super::load(&mut transaction, examination)
-        .await?
-        .is_some_and(|found| found.state == ExaminationState::Closed);
-    transaction.commit().await?;
-    let scope = if was_closed {
+    let found = super::load(&mut transaction, examination).await?;
+    let was_closed = (found.as_ref()).is_some_and(|found| found.state == ExaminationState::Closed);
+    // Either scope learns that the examination is gone.
+    let scope = if was_closed
+        || found.is_none()
+            && (held_scopes(&mut transaction, actor).await?).contains(&Scope::ResultsRelease)
+    {
         Scope::ResultsRelease
     } else {
         Scope::EntriesWrite
     };
+    transaction.commit().await?;
     act_once(
         &state.database,
         organization,

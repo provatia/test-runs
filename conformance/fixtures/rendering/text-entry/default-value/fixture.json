@@ -19,6 +19,13 @@
     }
   },
   "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "string": "Olympus Mons"
+        }
+      }
+    },
     "shown": [
       {
         "role": "textbox",

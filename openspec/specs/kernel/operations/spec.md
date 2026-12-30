@@ -38,8 +38,8 @@ The kernel SHALL write each object under a key of its own, and commit the row th
 ### Requirement: Collection across tenants and instances
 A tenant whose objects cannot be collected SHALL NOT keep the objects of other tenants from being removed, and the installation SHALL collect the object store once a day whatever its number of instances.
 
-#### Scenario: Collection past a tenant whose database fails
-- **WHEN** the objects of one tenant cannot be collected, as when the directory places it on a database that is not configured, and another tenant holds an object no row names, last written 1 hour ago
+#### Scenario: Collection past a tenant that fails
+- **WHEN** the objects of one tenant cannot be collected, as when the statement that looks for their rows fails, and another tenant holds an object no row names, last written 1 hour ago
 - **THEN** the other tenant's object is removed
 
 #### Scenario: Collection by several instances
@@ -61,13 +61,6 @@ The kernel SHALL delete each idempotency key within 1 hour of the end of its win
 - **WHEN** a candidate session token was issued a moment ago for 12 hours, the clock of an instance's computer is 13 hours ahead of the database's, and that instance deletes what has expired
 - **THEN** the token is kept
 
-### Requirement: Deletion past a failing database
-A database whose rows cannot be deleted SHALL NOT keep the rows of other databases from being deleted.
-
-#### Scenario: Expiry past a database that fails
-- **WHEN** one configured database does not answer while the kernel deletes what has expired, and another holds an expired candidate session token
-- **THEN** the token is deleted
-
 ### Requirement: Failing background work
 A queued row of background work, a deadline, the end of a delivery, a bulk job, or a call to a CAT engine, whose processing fails for a cause of the kernel's, such as stored state it cannot read, SHALL be processed again 1 second after its first failure in a row, then after twice the last wait, up to 4 minutes, and SHALL NOT hold up the rows that have not failed. Each failure SHALL be logged as a warning, with the failures in a row. For an engine that fails, see `specs/kernel/adaptive-delivery`.
 
@@ -80,7 +73,7 @@ A queued row of background work, a deadline, the end of a delivery, a bulk job, 
 - **THEN** the deadline is claimed again 4 minutes after the ninth failure, and the log holds a warning that counts 9 failures in a row and names the attempt as the API does
 
 #### Scenario: Time limit beside 5,000 that keep failing
-- **WHEN** the deadlines of 5,000 attempts of one tenant keep failing, and an attempt of another tenant on the same database has reached its maximum time since, its candidate idle
+- **WHEN** the deadlines of 5,000 attempts of one tenant keep failing, and an attempt of another tenant has reached its maximum time since, its candidate idle
 - **THEN** the attempt is completed before the 5,000 are tried again
 
 ### Requirement: Database server lost without closing
@@ -98,37 +91,11 @@ The parts of an upload that was never completed, as when the instance receiving 
 - **THEN** the first collection that begins 1 hour or more after it was last written removes the part
 
 ### Requirement: Stateless instances
-Any number of kernel instances SHALL run against the same databases and object store, each able to serve any request. With a filesystem object store, every instance SHALL use the same directory.
+Any number of kernel instances SHALL run against the same database and object store, each able to serve any request. With a filesystem object store, every instance SHALL use the same directory.
 
 #### Scenario: Attempt served by two instances
 - **WHEN** consecutive requests of one attempt are served by different instances
 - **THEN** the attempt behaves exactly as if one instance had served them all
-
-### Requirement: Tenant distribution
-The kernel SHALL run with one or several databases, each tenant's data wholly within one, with no operation that reads or writes tenant data in more than one database. A request of a tenant that the instance has served before SHALL need no database but the tenant's own. Background work SHALL cover every configured database.
-
-#### Scenario: Two databases
-- **WHEN** two tenants are placed on different databases and both run a delivery
-- **THEN** every statement that reads or writes a tenant's data is sent to that tenant's database only
-
-#### Scenario: Database of other tenants lost
-- **WHEN** an instance has served a tenant on the database `eu_2`, the database `main` stops answering, and a client of the tenant then lists its content
-- **THEN** the instance answers with the list, as it does for a tenant on `main` while `eu_2` does not answer
-
-#### Scenario: Deadline on the second database
-- **WHEN** an attempt of a tenant on the database `eu_2` reaches its maximum time while its candidate is idle
-- **THEN** the attempt is completed, as one on the database `main` would be
-
-### Requirement: Schema of another release
-Every command but `migrate` SHALL refuse to run while any configured database lacks a migration of the release ("Migrations by a command" in `specs/services/operations`), or holds a migration of a later release that does not declare the kernel's release compatible.
-
-#### Scenario: Migration lacking in one of two databases
-- **WHEN** `provatia-kernel tenant list` runs with two databases, of which the second lacks a migration of the release, but holds those after it
-- **THEN** it exits with status 2, naming that database, the migration, and `provatia-kernel migrate`, and applies nothing
-
-#### Scenario: Later migration not declared compatible
-- **WHEN** `provatia-kernel serve` runs with a database migrated by a later release, one of whose migrations does not declare the kernel's release compatible
-- **THEN** it exits with status 2, naming that migration
 
 ### Requirement: Upgrades without interrupting attempts
 Instances of two consecutive releases SHALL serve the same attempts interchangeably against the newer release's schema, so that an installation is upgraded by migrating the database and replacing instances one at a time while attempts are open. An attempt opened before an upgrade SHALL continue with the content, order, and values the candidate was already shown.
@@ -146,7 +113,7 @@ Instances of two consecutive releases SHALL serve the same attempts interchangea
 - **THEN** the command removes it, the earlier kernel serves, and the candidates go on answering
 
 ### Requirement: Readiness of the kernel
-An instance SHALL serve only once each of its databases has answered it, and its object store holds the object named after the installation, which the first instance stored and a copy of the store brings along. It SHALL end and say why otherwise, so that an instance with a wrong address, or on a host where the shared directory is not mounted, leaves the others serving. One that serves SHALL write nothing to a directory that has lost that object.
+An instance SHALL serve only once its database has answered it, and its object store holds the object named after the installation, which the first instance stored and a copy of the store brings along. It SHALL end and say why otherwise, so that an instance with a wrong address, or on a host where the shared directory is not mounted, leaves the others serving. One that serves SHALL write nothing to a directory that has lost that object.
 
 #### Scenario: Object store unreachable
 - **WHEN** an instance starts, and nothing answers at the address of its object store
@@ -263,8 +230,8 @@ The kernel's executable SHALL provide commands, run on the host, that create, li
 - **THEN** that API credential authenticates requests to the HTTP API for that tenant
 
 #### Scenario: Tenants listed from the command line
-- **WHEN** an operator creates two tenants, each on a database of its own, suspends one, and lists the tenants
-- **THEN** the command prints both, oldest first, each with its identifier, name, database, and state
+- **WHEN** an operator creates two tenants, suspends one, and lists the tenants
+- **THEN** the command prints both, oldest first, each with its identifier, name, and state
 
 ### Requirement: Loss of the key of CAT engine credentials
 The kernel SHALL record, at the operator's command `provatia-kernel replace-lost-key`, the key of `PROVATIA_CAT_CREDENTIAL_KEY` in the place of one that is lost, SHALL print how many CAT engines need their credentials anew, with the tenant, the delivery, and the engine reference of each, and SHALL then start with the new key. An engine whose sections of the delivery have all ended, or whose delivery was deleted, needs none.
@@ -310,7 +277,7 @@ The kernel SHALL keep an attempt, with its responses, its activity trail, and it
 - **THEN** its activity trail and its result, with the responses, are returned as before
 
 ### Requirement: Restored backup
-An installation restored from a backup of its databases and, made after it, a copy of its object store SHALL serve every tenant, its content, and its attempts as they were when the databases were backed up, on another database server too. The events the databases hold SHALL keep their positions, and every event recorded after the restoration SHALL follow them, so that a client goes on reading the event log from the position it stored.
+An installation restored from a backup of its database and, made after it, a copy of its object store SHALL serve every tenant, its content, and its attempts as they were when the database was backed up, on another database server too. The events the database holds SHALL keep their positions, and every event recorded after the restoration SHALL follow them, so that a client goes on reading the event log from the position it stored.
 
 #### Scenario: Backup restored on another server
 - **WHEN** an installation with a completed attempt and an open one is backed up, and restored on a database server that has run fewer transactions

@@ -10,20 +10,18 @@ use quick_xml::escape::escape;
 
 use super::cohort_scores::{COHORT, cohort_units};
 use super::element::{Element, element, empty};
-use super::item_identifiers;
+use super::item::responses;
 use super::processing::{float, is_null, set, sum, variable};
 use super::test_document::{CHOSEN, is_chosen};
+use super::{item_identifiers, versions};
 use crate::Result;
 use crate::format_sheet::{
-    ComponentScore, FormatSheet, Levels, Positive, Scale, Section, Stages, Total, TotalRule, Trait,
+    ComponentScore, FormatSheet, Levels, NeedsAnswers, Positive, Scale, Section, Stages, Table,
+    Total, TotalRule, Trait,
 };
 
 /// What ends the identifier of a score on its scale.
 pub(crate) const SCALED: &str = "_SCALED";
-
-/// What ends the identifier of the level a score gives, after that of the
-/// score.
-pub(crate) const LEVEL: &str = "_LEVEL";
 
 /// The identifier of the weight of a question in its section's points.
 pub(super) const WEIGHT: &str = "WEIGHT";
@@ -68,7 +66,10 @@ impl Outcome {
     /// The number `identifier` on `scale`, where it has one.
     fn on(scale: Option<&Scale>, identifier: impl Into<String>) -> Self {
         Self {
-            least: scale.map(|scale| scale.minimum),
+            least: scale.map(|scale| {
+                let unanswered = scale.unanswered.unwrap_or(scale.minimum);
+                unanswered.min(scale.minimum)
+            }),
             ..Self::number(identifier, scale.map(|scale| scale.maximum))
         }
     }
@@ -82,13 +83,19 @@ impl Outcome {
         })
     }
 
-    /// The level of the score `of`, one of those of `levels`.
+    /// What the score `of` gives by the table of `levels`.
     fn level(of: &str, levels: &Levels) -> Self {
-        let rows = levels.table.iter();
-        let rows = rows.map(|(least, level)| (*least, escape(level)));
+        let (base_type, table) = match &levels.table {
+            Table::Names(rows) => {
+                let rows = rows.iter().map(|(least, name)| (*least, escape(name)));
+                ("string", table(rows))
+            }
+            Table::Numbers(rows) => ("float", table(rows.iter().copied())),
+        };
         Self {
-            table: Some(table(rows)),
-            ..Self::new(format!("{of}{LEVEL}"), "string")
+            most: levels.maximum,
+            table: Some(table),
+            ..Self::new(levels.outcome(of), base_type)
         }
     }
 
@@ -139,10 +146,10 @@ fn table(rows: impl IntoIterator<Item = (f64, impl Display)>) -> Element {
 /// The outcomes of the test of `sheet`: its total, `SCORE`; the score of
 /// each section with a maximum and of each score of several sections; each
 /// of them that has a conversion on its scale; each level; the final score
-/// across stages, with the score of each earlier stage, which is given from
+/// across stages, with the score of each other stage, which is given from
 /// outside the test; each cohort score, which is too; and, where there are
 /// [`thresholds`], `PASS`, true when each score reaches its own.
-pub(super) fn outcomes(sheet: &FormatSheet) -> Result<Vec<Outcome>> {
+pub(super) fn outcomes(sheet: &FormatSheet) -> Vec<Outcome> {
     let total = sheet.total.iter();
     let mut outcomes: Vec<Outcome> = total
         .map(|of| Outcome::number("SCORE", of.maximum))
@@ -160,7 +167,7 @@ pub(super) fn outcomes(sheet: &FormatSheet) -> Result<Vec<Outcome>> {
     if let Some(stages) = &sheet.stages {
         let most = stages.scale.maximum.get();
         outcomes.push(Outcome::number(&stages.identifier, Some(most)));
-        outcomes.extend(stages.earlier.iter().map(|stage| Outcome {
+        outcomes.extend(stages.given.iter().map(|stage| Outcome {
             title: Some(stage.title.clone()),
             is_given: true,
             least: Some(0.0),
@@ -171,7 +178,7 @@ pub(super) fn outcomes(sheet: &FormatSheet) -> Result<Vec<Outcome>> {
         .cohort_score
         .as_ref()
         .and_then(|of| of.scale.as_deref());
-    let units = cohort_units(sheet)?.into_iter();
+    let units = cohort_units(sheet).into_iter();
     outcomes.extend(units.map(|unit| Outcome {
         is_given: true,
         ..Outcome::on(scale, format!("{}{COHORT}", unit.identifier))
@@ -179,14 +186,14 @@ pub(super) fn outcomes(sheet: &FormatSheet) -> Result<Vec<Outcome>> {
     if !thresholds(sheet).is_empty() {
         outcomes.push(Outcome::new("PASS", "boolean"));
     }
-    Ok(outcomes)
+    outcomes
 }
 
 /// The outcome processing of the test of `sheet`, which computes each of its
 /// [`outcomes`] but those given from outside it.
 pub(super) fn outcome_processing(sheet: &FormatSheet) -> Result<Element> {
-    let looked_up = |of: &str, ending: &str| {
-        let tag = format!(r#"qti-lookup-outcome-value identifier="{of}{ending}""#);
+    let looked_up = |identifier: String, of: &str| {
+        let tag = format!(r#"qti-lookup-outcome-value identifier="{identifier}""#);
         element(tag, [variable(of)])
     };
     let mut rules = Vec::new();
@@ -204,11 +211,16 @@ pub(super) fn outcome_processing(sheet: &FormatSheet) -> Result<Element> {
     }));
     let scores = sheet.component_scores();
     let scaled = scores.iter().filter(|score| score.conversion.is_some());
-    rules.extend(scaled.map(|score| looked_up(score.identifier, SCALED)));
+    rules.extend(scaled.map(|score| looked_up(on_its_scale(score), score.identifier)));
+    rules.extend(scores.iter().filter_map(unanswered));
     rules.extend(sheet.total.iter().map(|total| match &total.of {
         None => points_of("SCORE", sheet.sections().filter(|of| of.counted())),
         Some(forms) => total_by_form(sheet, total, forms),
     }));
+    if let Some(stages) = &sheet.stages {
+        rules.push(across_stages(sheet, stages));
+    }
+    rules.extend(untaken(sheet).iter().map(not_presented));
     let thresholds = thresholds(sheet);
     if !thresholds.is_empty() {
         let reached = thresholds.iter();
@@ -216,13 +228,13 @@ pub(super) fn outcome_processing(sheet: &FormatSheet) -> Result<Element> {
             reached.map(|(score, least)| element("qti-gte", [variable(score), float(*least)]));
         rules.push(set("PASS", element("qti-and", reached)));
     }
-    let most = sheet.total.as_ref().and_then(|total| total.maximum);
-    if let Some((stages, most)) = sheet.stages.as_ref().zip(most) {
-        rules.push(across_stages(stages, most));
+    for levels in &sheet.levels {
+        let of = levels.of.iter();
+        rules.extend(of.map(|of| looked_up(levels.outcome(of), of)));
     }
-    rules.extend(untaken(sheet).iter().map(not_presented));
-    let levels = sheet.levels.iter().flat_map(|levels| &levels.of);
-    rules.extend(levels.map(|score| looked_up(score, LEVEL)));
+    if let Some(needed) = &sheet.needs_answers {
+        rules.push(withheld(sheet, needed)?);
+    }
     Ok(element("qti-outcome-processing", rules))
 }
 
@@ -255,8 +267,8 @@ fn points(section: &Section) -> Vec<Element> {
 /// The attribute by which a question of `section` counts for its weight,
 /// where it has one.
 fn weight(section: &Section) -> String {
-    let weights = section.question_weights.as_ref();
-    weights.map_or_else(String::new, |_| format!(r#" weight-identifier="{WEIGHT}""#))
+    let marks = section.question_marks.as_ref();
+    marks.map_or_else(String::new, |_| format!(r#" weight-identifier="{WEIGHT}""#))
 }
 
 /// The rules that set the score of `section`, whose questions have a
@@ -282,6 +294,24 @@ fn decided_points(section: &Section) -> Result<Vec<Element>> {
         element("qti-outcome-condition", [element("qti-outcome-if", case)])
     };
     Ok(item_identifiers(section)?.into_iter().map(rule).collect())
+}
+
+/// The rule that gives `score` what its scale has for whoever answers none of
+/// its questions, where it has something.
+fn unanswered(score: &ComponentScore<'_>) -> Option<Element> {
+    let given = score.scale?.unanswered?;
+    let sections = score.sections.iter();
+    let answered = sections.map(|section| {
+        empty(format!(
+            r#"qti-number-responded section-identifier="{section}""#
+        ))
+    });
+    let none = element("qti-lt", [sum(answered), float(1.0)]);
+    let case = [none, set(&on_its_scale(score), float(given))];
+    Some(element(
+        "qti-outcome-condition",
+        [element("qti-outcome-if", case)],
+    ))
 }
 
 /// Each least score of `sheet` with which a candidate passes, by the
@@ -334,81 +364,159 @@ fn untaken(sheet: &FormatSheet) -> BTreeMap<BTreeSet<&str>, BTreeSet<String>> {
 
 /// The rule that leaves NULL each of `scores`, which are of `parts` alone,
 /// where the candidate chose none of these, after the total of every section,
-/// which adds a part that is not presented as 0, and before the levels.
+/// which adds a part that is not presented as 0, and before `PASS` and the
+/// levels.
 fn not_presented((parts, scores): (&BTreeSet<&str>, &BTreeSet<String>)) -> Element {
-    let taken = element("qti-or", parts.iter().map(|part| is_chosen(part)));
-    let untaken = element("qti-or", [is_null(CHOSEN), element("qti-not", [taken])]);
-    let emptied = scores.iter().map(|score| set(score, empty("qti-null")));
-    let case = element("qti-outcome-if", iter::once(untaken).chain(emptied));
-    element("qti-outcome-condition", [case])
-}
-
-/// The rule that sets the final score of `stages`: each earlier stage's
-/// score, and the test's total of `maximum`, as its percent of its share of
-/// its maximum, on the scale, or NULL where a stage's score is not given, or
-/// is none that the stage gives.
-fn across_stages(stages: &Stages, maximum: f64) -> Element {
-    let share = |score: &str, percent: Positive, maximum: f64| {
-        let factor = percent.get() / 100.0 * stages.scale.maximum.get() / maximum;
-        element("qti-product", [variable(score), float(factor)])
-    };
-    let earlier = stages.earlier.iter();
-    let earlier = earlier.map(|of| share(&of.identifier, of.percent, of.maximum.get()));
-    let shares = earlier.chain([share("SCORE", stages.percent, maximum)]);
-    let within = stages.earlier.iter().flat_map(|of| {
-        let compared =
-            |comparison: &str, end| element(comparison, [variable(&of.identifier), float(end)]);
-        [
-            compared("qti-gte", 0.0),
-            compared("qti-lte", of.maximum.get()),
-        ]
-    });
-    let case = [
-        element("qti-and", within),
-        set(&stages.identifier, sum(shares)),
-    ];
-    let none = set(&stages.identifier, empty("qti-null"));
-    element(
-        "qti-outcome-condition",
-        [
-            element("qti-outcome-if", case),
-            element("qti-outcome-else", [none]),
-        ],
+    emptied(
+        is_without(parts.iter().copied()),
+        scores.iter().map(String::as_str),
     )
 }
 
-/// The rule that sets the `total` of `sheet`, of the scores of one of the
-/// `forms`. Where a candidate chooses their parts, that is the form whose
-/// parts they chose, all of them and none that only another form has, and the
-/// total is NULL for any other choice.
-fn total_by_form(sheet: &FormatSheet, total: &Total, forms: &[Vec<String>]) -> Element {
-    let choices: Vec<BTreeSet<&str>> = forms.iter().map(|form| sheet.choices(form)).collect();
-    let all: BTreeSet<&str> = choices.iter().flatten().copied().collect();
+/// Whether the candidate chose none of `parts`: also true for one who chose
+/// nothing, which leaves the context variable NULL.
+fn is_without<'a>(parts: impl IntoIterator<Item = &'a str>) -> Element {
+    let taken = element("qti-or", parts.into_iter().map(is_chosen));
+    element("qti-or", [is_null(CHOSEN), element("qti-not", [taken])])
+}
+
+/// The rule that leaves NULL each score that a candidate reads, where they
+/// answered no question in one of the groups of parts `needed`. It comes last,
+/// after every rule that sets one, and leaves the points, by which a router
+/// routes before the parts after it are reached.
+fn withheld(sheet: &FormatSheet, needed: &NeedsAnswers) -> Result<Element> {
+    let mut without = Vec::new();
+    for group in &needed.parts {
+        let mut unanswered = Vec::new();
+        for name in group {
+            let mut parts = sheet.parts.iter();
+            let part = parts.find(|part| part.identifier == *name);
+            let part = part.ok_or_else(|| format!("needsAnswers: no part {name}"))?;
+            for section in &part.sections {
+                unanswered.extend(unanswered_questions(section)?);
+            }
+        }
+        without.push(element("qti-and", unanswered));
+    }
+    let read = sheet.reported.iter().flat_map(|reported| reported.read());
+    Ok(emptied(
+        element("qti-or", without),
+        read.map(|score| score.outcome.as_str()),
+    ))
+}
+
+/// Whether each question of `section` is without an answer.
+fn unanswered_questions(section: &Section) -> Result<Vec<Element>> {
+    let mut unanswered = Vec::new();
+    for item in section.items()? {
+        let responses = responses(&item, section)?;
+        for version in versions(section, &item) {
+            let of = responses.iter();
+            unanswered.extend(of.map(|response| is_null(&format!("{version}.{response}"))));
+        }
+    }
+    Ok(unanswered)
+}
+
+/// The rule that leaves each of `scores` NULL where `condition` holds.
+fn emptied<'a>(condition: Element, scores: impl Iterator<Item = &'a str>) -> Element {
+    let emptied = scores.map(|score| set(score, empty("qti-null")));
+    let case = element("qti-outcome-if", iter::once(condition).chain(emptied));
+    element("qti-outcome-condition", [case])
+}
+
+/// The rule that sets the final score of `stages`: each score of the form
+/// that the candidate took, as its percent of its share of its maximum, on the
+/// scale, or NULL where another stage's score is not given, or is none that
+/// the stage gives.
+fn across_stages(sheet: &FormatSheet, stages: &Stages) -> Element {
+    let forms = stages.percents.iter().map(|percents| {
+        let given = stages.given.iter();
+        let given = given.filter(|of| percents.contains_key(&of.identifier));
+        let within = given.flat_map(|of| {
+            let compared =
+                |comparison: &str, end| element(comparison, [variable(&of.identifier), float(end)]);
+            [
+                compared("qti-gte", 0.0),
+                compared("qti-lte", of.maximum.get()),
+            ]
+        });
+        let shares = percents.iter().filter_map(|(name, percent)| {
+            let (score, maximum) = weighed(sheet, name)?;
+            let factor = percent.get() / 100.0 * stages.scale.maximum.get() / maximum;
+            Some(element("qti-product", [variable(&score), float(factor)]))
+        });
+        Form {
+            choices: sheet.choices(percents.keys()),
+            needed: within.collect(),
+            value: sum(shares),
+        }
+    });
+    by_form(&stages.identifier, forms.collect())
+}
+
+/// The outcome that holds the score `name` of `sheet`, on its scale where it
+/// has one, and the greatest that it can be, if there is such a score.
+pub(super) fn weighed(sheet: &FormatSheet, name: &str) -> Option<(String, f64)> {
+    let scores = sheet.component_scores();
+    let score = scores.iter().find(|score| score.identifier == name);
+    let outcome = score.map_or_else(|| name.to_owned(), on_its_scale);
+    let mut outcomes = outcomes(sheet).into_iter();
+    let most = outcomes.find(|of| of.identifier == outcome)?.most?;
+    Some((outcome, most))
+}
+
+/// A form of the test, as a rule takes it that sets one score for each.
+struct Form<'a> {
+    /// The parts of it that a candidate chooses.
+    choices: BTreeSet<&'a str>,
+    /// What its score needs besides.
+    needed: Vec<Element>,
+    value: Element,
+}
+
+/// The rule that sets `score` by the one of `forms` whose parts the candidate
+/// chose, all of them and none that only another form has. The score is NULL
+/// for any other choice, and where the form lacks what it needs.
+fn by_form(score: &str, forms: Vec<Form<'_>>) -> Element {
+    let all: BTreeSet<&str> = forms.iter().flat_map(|of| &of.choices).copied().collect();
     let mut cases = Vec::new();
-    for (form, own) in forms.iter().zip(&choices) {
-        let score = set("SCORE", combined(sheet, total, form));
-        if all.is_empty() {
-            // Nobody chooses a part of it, so the test has one form.
+    for Form {
+        choices,
+        needed,
+        value,
+    } in forms
+    {
+        let others: Vec<&str> = all.difference(&choices).copied().collect();
+        let without = (!others.is_empty()).then(|| is_without(others));
+        let chosen = choices.into_iter().map(is_chosen).chain(without);
+        let conditions: Vec<Element> = chosen.chain(needed).collect();
+        let score = set(score, value);
+        if conditions.is_empty() {
+            // Nobody chooses a part, so the test has one form.
             return score;
         }
-        let parts = all.iter().map(|part| {
-            let chosen = is_chosen(part);
-            if own.contains(part) {
-                chosen
-            } else {
-                element("qti-not", [chosen])
-            }
-        });
         let case = if cases.is_empty() {
             "qti-outcome-if"
         } else {
             "qti-outcome-else-if"
         };
-        cases.push(element(case, [element("qti-and", parts), score]));
+        cases.push(element(case, [element("qti-and", conditions), score]));
     }
-    let none = set("SCORE", empty("qti-null"));
+    let none = set(score, empty("qti-null"));
     cases.push(element("qti-outcome-else", [none]));
     element("qti-outcome-condition", cases)
+}
+
+/// The rule that sets the `total` of `sheet`, of the scores of one of the
+/// `forms`.
+fn total_by_form(sheet: &FormatSheet, total: &Total, forms: &[Vec<String>]) -> Element {
+    let forms = forms.iter().map(|form| Form {
+        choices: sheet.choices(form),
+        needed: Vec::new(),
+        value: combined(sheet, total, form),
+    });
+    by_form("SCORE", forms.collect())
 }
 
 /// The value of the `total` of the scores `of`, each on its scale where it
@@ -492,10 +600,10 @@ mod tests {
         scores_of(&item, &[json!({})])[0]
     }
 
-    /// The bands are counted in halves and the sections of TOEFL ITP in
-    /// points, so that the expected total is a division of whole numbers, the
-    /// half up. `programmes/<programme>/format.json` cites the rule of each
-    /// owner.
+    /// The bands are counted in halves and the sections of TOEFL ITP and of
+    /// UKBI Adaptif in points, so that the expected total is a division of
+    /// whole numbers, the half up. `programmes/<programme>/format.json` cites
+    /// the rule of each owner.
     #[test]
     fn the_total_of_each_programme_that_rounds_one_is_that_of_its_owner_for_every_sum() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../programmes");
@@ -558,6 +666,18 @@ mod tests {
             ];
             let expected = f64::from((20 * points + 3) / 6);
             assert_eq!(total("toefl-itp", &parts), expected, "toefl-itp: {parts:?}");
+        }
+        for points in 600..=2400_u32 {
+            let over = points - 600;
+            let section = |start: u32| f64::from(200 + over.saturating_sub(start).min(600));
+            let sections = [
+                ("MENDENGARKAN", section(0)),
+                ("MERESPONS_KAIDAH", section(600)),
+                ("MEMBACA", section(1200)),
+            ];
+            let expected = f64::from((2 * points + 3) / 6);
+            let given = total("ukbi-adaptif", &sections);
+            assert_eq!(given, expected, "ukbi-adaptif: {sections:?}");
         }
         let examples = [([5.0, 5.0, 5.0, 5.5], 5.0), ([5.0, 5.0, 5.5, 5.5], 5.5)];
         for ([reading, listening, writing, speaking], published) in examples {

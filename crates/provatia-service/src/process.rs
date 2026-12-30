@@ -26,11 +26,10 @@ pub trait Service: Clone + Send + Sync + 'static {
     /// The service's endpoints, without those of its health.
     fn router(&self) -> Router;
 
-    /// The pool of connections to each database the instance is configured
-    /// with, by the database's name.
-    fn pools(&self) -> Vec<(String, PgPool)>;
+    /// The pool of connections to the database, for the requests.
+    fn pool(&self) -> PgPool;
 
-    /// Whether what the instance depends on besides its databases answers
+    /// Whether what the instance depends on besides its database answers
     /// it, asked as [`health::reachable`] does.
     fn ready(&self) -> impl Future<Output = bool> + Send {
         async { true }
@@ -154,7 +153,7 @@ impl Process {
         ];
         log::info("listening", shared.into_iter().chain(fields));
         watch_runtime(Handle::current(), Duration::from_secs(10), end_hung);
-        report_pool_use(service.pools());
+        report_pool_use(service.pool());
         let app = app_until(&service, listener.stopping());
         let signaled = listener
             .serve(
@@ -239,7 +238,7 @@ pub(crate) mod tests {
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use axum::routing::get;
-    use provatia_service_testing::{FreezingProxy, TestDatabase, free_address, http_client};
+    use provatia_service_testing::{TestDatabase, free_address, http_client};
     use reqwest::Url;
     use tokio::runtime::{Builder, Runtime};
     use tokio::time::timeout;
@@ -251,21 +250,17 @@ pub(crate) mod tests {
     /// A service with the endpoint `/work`, which keeps what it is told.
     #[derive(Clone)]
     pub(crate) struct Stand {
-        pools: Vec<(String, PgPool)>,
+        pool: PgPool,
         ready: bool,
         told: Arc<Mutex<Vec<&'static str>>>,
     }
 
     impl Stand {
-        /// A service that depends on the databases at `urls`, and is `ready`
+        /// A service that depends on the database at `url`, and is `ready`
         /// besides.
-        pub(crate) fn on(urls: &[&str], ready: bool) -> Self {
-            let pool = |url: &&str| {
-                let options = connect_options(url).expect("a URL");
-                ((*url).to_owned(), pool_options().connect_lazy_with(options))
-            };
+        pub(crate) fn on(url: &str, ready: bool) -> Self {
             Self {
-                pools: urls.iter().map(pool).collect(),
+                pool: pool_options().connect_lazy_with(connect_options(url).expect("a URL")),
                 ready,
                 told: Arc::default(),
             }
@@ -285,8 +280,8 @@ pub(crate) mod tests {
             Router::new().route("/work", get(async || "done"))
         }
 
-        fn pools(&self) -> Vec<(String, PgPool)> {
-            self.pools.clone()
+        fn pool(&self) -> PgPool {
+            self.pool.clone()
         }
 
         fn ready(&self) -> impl Future<Output = bool> + Send {
@@ -319,36 +314,20 @@ pub(crate) mod tests {
         answered.expect("the router answers").status()
     }
 
-    /// A database whose host is gone refuses nothing: a request to it waits
-    /// for 10 s, which readiness does not.
-    ///
     /// services/operations#Database unreachable
-    /// services/operations#One of two databases unreachable
     #[tokio::test]
-    async fn an_instance_is_ready_while_a_database_and_the_service_say_so_and_live_throughout() {
-        let (one, other) = (TestDatabase::create().await, TestDatabase::create().await);
-        let (proxy, through) = FreezingProxy::before(other.url()).await;
-        let databases = [one.url(), &through];
-        let service = Stand::on(&databases, true);
-        proxy.freeze();
-        let one_left = timeout(Duration::from_secs(5), status(&service, "/health/ready"))
-            .await
-            .expect("readiness waits for no other database");
-        proxy.thaw();
-        for database in [&one, &other] {
-            database.allow_connections(false).await;
-        }
-        let none_left = status(&service, "/health/ready").await;
+    async fn an_instance_is_ready_while_its_database_and_the_service_say_so_and_live_throughout() {
+        let database = TestDatabase::create().await;
+        let service = Stand::on(database.url(), true);
+        database.allow_connections(false).await;
+        let without = status(&service, "/health/ready").await;
         let live = status(&service, "/health/live").await;
-        for database in [&one, &other] {
-            database.allow_connections(true).await;
-        }
+        database.allow_connections(true).await;
 
-        assert_eq!(one_left, StatusCode::OK);
-        assert_eq!(none_left, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(without, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(live, StatusCode::OK);
         assert_eq!(status(&service, "/health/ready").await, StatusCode::OK);
-        let unready = Stand::on(&databases, false);
+        let unready = Stand::on(database.url(), false);
         let status = status(&unready, "/health/ready").await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     }
@@ -367,7 +346,7 @@ pub(crate) mod tests {
             answered.map(|answer| answer.status())
         };
         let database = TestDatabase::create().await;
-        let service = Stand::on(&[database.url()], true);
+        let service = Stand::on(database.url(), true);
         let process = Process::start("provatia-service", None).expect("no collector");
         let starting = ready(Ok::<_, ListenError>((service.clone(), [])));
         let served = tokio::spawn(process.serve(starting, address));

@@ -211,6 +211,41 @@ test.each([
   },
 );
 
+/** platform/staff-interface/accessibility#Page heard in Firefox */
+test("the page states its language before a word of it is drawn", async () => {
+  const page = document.documentElement;
+  const { lang } = page;
+  page.lang = "id";
+  answerRequests(() => refused(401, "unauthenticated"));
+  /** The language stated, and each heading drawn, in their order. */
+  const changes: string[] = [];
+  const observer = new MutationObserver((records) => {
+    for (const { target, type, addedNodes } of records) {
+      if (type === "childList") {
+        const isDrawn = [...addedNodes].some(
+          (node) => node instanceof Element && node.querySelector("h1"),
+        );
+        changes.push(...(isDrawn ? ["heading"] : []));
+      } else if (target === page) {
+        changes.push(page.lang);
+      }
+    }
+  });
+  observer.observe(document, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ["lang"],
+  });
+  onTestFinished(() => {
+    observer.disconnect();
+    page.lang = lang;
+  });
+  const { host } = showScreen(<App />);
+  await expect.poll(() => headingOf(host)).toBe(ENGLISH.signIn.title);
+  await drawn();
+  expect(changes).toEqual(["en", "heading"]);
+});
+
 /** platform/staff-interface/loading#Language chosen without a connection */
 test("strings of a language that do not load are said to be missing, and what was entered is not given up unasked", async () => {
   const { host, title, hold, signOutElsewhere } = await tabOfAni();
@@ -221,6 +256,7 @@ test("strings of a language that do not load are said to be missing, and what wa
   await expect
     .poll(() => host.querySelector("[role=alert]")?.textContent)
     .toBe(UNAVAILABLE.id.unavailable);
+  expect(document.documentElement.lang).toBe("id");
   expect(title()).toBeUndefined();
   expect(isAsking()).toBe(true);
 });

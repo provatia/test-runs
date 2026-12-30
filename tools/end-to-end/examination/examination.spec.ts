@@ -107,7 +107,7 @@ async function giveToClass(
   readonly codes: Awaited<ReturnType<typeof publish>>;
 }> {
   const heading = page.getByRole("heading", { level: 1 });
-  await press(page, "link", ITEM_BANK.itemBank.putInNewTest);
+  await press(page, "link", ITEM_BANK.itemBank.putInNewTest(1));
   const title = `Test of ${group}`;
   await reach(
     page,

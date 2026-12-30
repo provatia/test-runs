@@ -245,8 +245,8 @@ async fn a_claim_takes_one_job_however_many_are_queued() {
     assert_eq!(claimed, 1);
 }
 
-/// Two instances whose workers both claim the jobs of one database remove
-/// every attempt of a job longer than one claim removes, and end it once.
+/// Two instances whose workers both claim jobs remove every attempt of a job
+/// longer than one claim removes, and end it once.
 #[tokio::test]
 async fn two_instances_end_a_job_once() {
     let tenant = Tenant::new(&observing()).await;
@@ -315,10 +315,10 @@ async fn a_job_queued_behind_a_long_one_ends_before_it() {
     );
 }
 
-/// The worker claims the jobs of two tenants of one database through a
-/// function that returns only identifiers, and removes each attempt in
-/// transactions of its own tenant: no statement of a session names an
-/// attempt of a tenant other than the one its transaction acts for.
+/// The worker claims the jobs of two tenants through a function that returns
+/// only identifiers, and removes each attempt in transactions of its own
+/// tenant: no statement of a session names an attempt of a tenant other than
+/// the one its transaction acts for.
 #[tokio::test]
 async fn the_bulk_job_worker_removes_each_attempt_as_its_tenant_only() {
     let first = Tenant::logging_statements(&observing()).await;

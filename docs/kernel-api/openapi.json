@@ -13165,10 +13165,11 @@
       },
       "LeftOutReason": {
         "type": "string",
-        "description": "Why a rescoring left an item out.\n\n- `several_adaptive_attempts`: The version is adaptive, and the candidate made more than one\n  attempt, or took a hint that counts as none: its score builds on\n  each, and only the responses of the last are kept. A version that is\n  not adaptive scores the item, from those.\n- `other_values`: The version would have shown the candidate another question, such as\n  another printed number, template block, or choice, so that it scores\n  answers to one they never saw. A version that leaves what the item\n  shows as it was scores the item.",
+        "description": "Why a rescoring left an item out.\n\n- `several_adaptive_attempts`: The version is adaptive, and the candidate made more than one\n  attempt, or took a hint that counts as none: its score builds on\n  each, and only the responses of the last are kept. A version that is\n  not adaptive scores the item, from those.\n- `other_values`: The version would have shown the candidate another question, such as\n  another printed number, template block, or choice, so that it scores\n  answers to one they never saw. A version that leaves what the item\n  shows as it was scores the item.\n- `unreadable_answer`: The kernel could not read the candidate's answer when the attempt\n  ended, and every version would score it as none. The item awaits\n  its score until it is annulled.",
         "enum": [
           "several_adaptive_attempts",
-          "other_values"
+          "other_values",
+          "unreadable_answer"
         ]
       },
       "ModuleUrl": {
@@ -13548,6 +13549,10 @@
           "navigation_mode": {
             "$ref": "#/components/schemas/NavigationMode",
             "description": "How a candidate moves through its items."
+          },
+          "presented_unchosen": {
+            "type": "boolean",
+            "description": "Whether an attempt that is given no value of that variable is presented\nthe part, by the variable's default or because its `qti-pre-condition`\ndoes not ask whether it is NULL; stated with `chosen_by`."
           },
           "sections": {
             "type": "array",

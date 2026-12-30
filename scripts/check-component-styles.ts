@@ -65,7 +65,7 @@ const HELD_BY_ONE: readonly (readonly [string, string | RegExp])[] = [
   // need, which `in-place.ts` measures.
   [
     "/staff-interface/src/staff.css",
-    /var\(--staff-(?:bar|refusal|sum)(?:, 0%)?\)/g,
+    /var\(--staff-(?:bar|foot|refusal|sum)(?:, 0%)?\)/g,
   ],
 ];
 

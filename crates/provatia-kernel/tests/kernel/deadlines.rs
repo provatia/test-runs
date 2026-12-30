@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
-use provatia_kernel::configuration::{self, DatabaseName};
+use provatia_kernel::configuration;
 use provatia_kernel::id::TenantId;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -26,8 +26,8 @@ use crate::support::documents::{
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
     CANDIDATE, CandidateAttempt, Installation, POLL_DEADLINE, SCOPES, Tenant, TenantClient,
-    WAIT_SECONDS, assert_acting_for, attempt_uuid, eu2, poll, poll_within, server_process,
-    time_left, waiting_for,
+    WAIT_SECONDS, assert_acting_for, attempt_uuid, poll, poll_within, server_process, time_left,
+    waiting_for,
 };
 
 /// The maximum time of a test that a test here lets elapse by
@@ -303,28 +303,6 @@ async fn a_waiting_request_returns_when_a_section_ends_around_the_candidate() {
     assert_eq!(attempt.view().await["item_state"], "closed");
 }
 
-/// kernel/operations#Deadline on the second database
-#[tokio::test]
-async fn an_idle_attempt_on_each_of_two_databases_is_completed_when_its_time_elapses() {
-    let eu2 = eu2();
-    let installation = Installation::with_databases(&[DatabaseName::main(), eu2.clone()]).await;
-    let server = installation.serve().await;
-    let mut attempts = Vec::new();
-    for database in [DatabaseName::main(), eu2] {
-        let tenant = installation.create_tenant(&database);
-        let credential = installation.issue_credential(&tenant, &SCOPES);
-        let client = TenantClient::new(server.url(), credential).await;
-        let (_, delivery) = client.deliver(&short_test()).await;
-        let (attempt, _) = client.start_attempt(&delivery, CANDIDATE).await;
-        attempts.push((database, attempt));
-    }
-    for (database, attempt) in &attempts {
-        let stored =
-            stored_once_completed(&installation.pool(database), attempt, POLL_DEADLINE).await;
-        assert_eq!(stored, "completed", "database {database}");
-    }
-}
-
 /// Each claim of the worker takes one deadline, however many have passed,
 /// so that idle attempts whose deadlines all pass before the worker looks
 /// are each completed within the poll's deadline, well within a claim's
@@ -379,10 +357,10 @@ async fn an_attempt_open_when_its_delivery_closes_is_completed_when_its_time_ela
     assert_eq!(result.status, StatusCode::OK);
 }
 
-/// The worker claims the deadlines of two tenants of one database through
-/// a function that returns only identifiers, and processes each attempt in
-/// a transaction of its own tenant: no statement of a session names an
-/// attempt of a tenant other than the one its transaction acts for.
+/// The worker claims the deadlines of two tenants through a function that
+/// returns only identifiers, and processes each attempt in a transaction of
+/// its own tenant: no statement of a session names an attempt of a tenant
+/// other than the one its transaction acts for.
 #[tokio::test]
 async fn the_deadline_worker_reads_each_attempt_as_its_tenant_only() {
     let first = CandidateAttempt::start_logging_statements_of(&short_test()).await;
@@ -604,7 +582,7 @@ async fn a_waiting_request_learns_of_a_limit_that_no_worker_applies() {
 #[tokio::test]
 async fn a_deadline_is_applied_though_the_workers_connection_was_lost_unclosed() {
     let installation = Installation::new().await;
-    let direct = installation.database(&DatabaseName::main()).url();
+    let direct = installation.database().url();
     let (proxy, url) = FreezingProxy::before(direct).await;
     let kernel = installation
         .serve_with(&[(configuration::DATABASE_URL, &url)])
@@ -612,7 +590,7 @@ async fn a_deadline_is_applied_though_the_workers_connection_was_lost_unclosed()
     let client = TenantClient::new(kernel.url(), installation.credential(&SCOPES)).await;
     let (_, delivery) = client.deliver(&short_test()).await;
     let (attempt, _) = client.start_attempt(&delivery, CANDIDATE).await;
-    let database = installation.pool(&DatabaseName::main());
+    let database = installation.pool();
     let mut holder = database.begin().await.expect("the transaction opens");
     sqlx::query("SELECT FROM attempts WHERE attempt_id = $1 FOR UPDATE")
         .bind(attempt_uuid(&attempt))

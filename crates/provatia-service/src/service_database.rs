@@ -1,6 +1,5 @@
-//! The PostgreSQL database of a service that has one, whose secrets are
-//! sealed under a key of the service's configuration, as the LTI tool and the
-//! assessment platform have.
+//! The PostgreSQL database of a service, whose secrets are sealed under a key
+//! of the service's configuration.
 
 use std::error::Error;
 
@@ -13,10 +12,11 @@ use crate::sealing::{SealingKey, SealingKeys};
 use crate::secret_key::{self, SecretKeyError, SecretKeyVariables};
 use crate::{log, open_pool, refused_if};
 
-/// The size of an instance's pool of connections. A request, a follower, or a
-/// queue holds a connection for a statement or a short transaction only,
-/// never while it waits for another service. Several instances stay within
-/// the 100 connections PostgreSQL allows by default (`max_connections`).
+/// The size of an instance's pool of connections, unless the service says
+/// otherwise. A request, a follower, or a queue holds a connection for a
+/// statement or a short transaction only, never while it waits for another
+/// service. Several instances stay within the 100 connections PostgreSQL
+/// allows by default (`max_connections`).
 const POOL_SIZE: u32 = 10;
 
 /// What a release of a service brings for its database.
@@ -39,7 +39,7 @@ impl ServiceDatabase {
     /// Returns why the database cannot be reached, or is refused, or a
     /// migration failed.
     pub async fn migrate(&self, url: &str) -> Result<(), Box<dyn Error>> {
-        let pool = connect(url).await?;
+        let pool = connect(url, 1).await?;
         schema::migrate(&pool, &self.migrator)
             .await
             .map_err(|error| refused_if(MigrationError::is_refusal, error))
@@ -53,7 +53,16 @@ impl ServiceDatabase {
     /// Refuses a database that lacks a migration, or holds one as it stood
     /// before an edit, or returns why the database cannot be read.
     pub async fn open(&self, url: &str) -> Result<PgPool, Box<dyn Error>> {
-        let pool = connect(url).await?;
+        self.open_with(url, POOL_SIZE).await
+    }
+
+    /// [`Self::open`], of at most `pool_size` connections.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::open`].
+    pub async fn open_with(&self, url: &str, pool_size: u32) -> Result<PgPool, Box<dyn Error>> {
+        let pool = connect(url, pool_size).await?;
         schema::check(&pool, &self.migrator, self.migrate)
             .await
             .map_err(|error| refused_if(SchemaError::is_refusal, error))?;
@@ -102,10 +111,10 @@ impl ServiceDatabase {
     }
 }
 
-/// A pool of connections to the database at `url`, whichever migrations it
-/// holds.
-async fn connect(url: &str) -> Result<PgPool, Box<dyn Error>> {
-    Ok(open_pool(url, POOL_SIZE)
+/// A pool of at most `pool_size` connections to the database at `url`,
+/// whichever migrations it holds.
+async fn connect(url: &str, pool_size: u32) -> Result<PgPool, Box<dyn Error>> {
+    Ok(open_pool(url, pool_size)
         .await
         .map_err(|error| format!("cannot connect to the database: {}", log::chain(&error)))?)
 }

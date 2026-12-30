@@ -1,38 +1,32 @@
 //! The runs of a testing programme on its reference simulation: its scripts,
-//! run by the conformance suite, and the runs in a browser that the suite
+//! run as runtime fixtures, and the runs in a browser that the suite
 //! `simulations` of `tools/end-to-end` records.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 
 use provatia_conformance::Verdict;
 use serde::Deserialize;
 
-use crate::scripts::{self, RUNS};
+use crate::scripts;
 use crate::sheets::Programme;
 use crate::{Result, package};
 
 /// The verdict on each script of `programme`, below `root`, by its name, run
-/// in turn on its reference simulation through one `adapter`.
+/// in turn on its reference simulation.
 pub(crate) fn script_results(
     root: &Path,
     programme: &Programme,
-    adapter: &[String],
 ) -> Result<BTreeMap<String, Verdict>> {
     let scripts = scripts::read(root, programme)?;
     let simulation = tempfile::tempdir()?;
     package::write_simulation(programme, simulation.path())?;
-    let mut paths = Vec::new();
-    for (name, script) in &scripts {
-        let path = simulation.path().join(name);
-        fs::write(&path, script.to_string())?;
-        paths.push(path);
-    }
-    let test = simulation.path().join(package::PACKAGE).join(package::TEST);
-    let verdicts = provatia_conformance::run_scripts(&paths, &test, adapter)
-        .map_err(|error| format!("{}: {error}", programme.path(RUNS)))?;
-    Ok(scripts.into_keys().zip(verdicts).collect())
+    let package = simulation.path().join(package::PACKAGE);
+    let verdicts = scripts.into_iter().map(|(name, script)| {
+        let verdict = provatia_conformance::run_script(script, &package, package::TEST);
+        (name, verdict)
+    });
+    Ok(verdicts.collect())
 }
 
 /// The results of the runs in a browser of the testing programme `programme`

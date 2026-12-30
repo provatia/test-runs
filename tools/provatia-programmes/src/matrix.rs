@@ -72,15 +72,18 @@ impl Coverage<'_> {
         demand.is_some_and(|demand| demand.outside.is_some())
     }
 
-    /// Which programmes are simulated, the demands of each not met, and
-    /// whether every practice demand is.
+    /// Which programmes are simulated, the demands of each not met, how its
+    /// simulation differs from the real test, and whether every practice
+    /// demand is met.
     fn programmes(&self) -> Vec<String> {
         let mut lines = vec![
             String::new(),
             "## Testing programmes".to_owned(),
             String::new(),
-            "| Testing programme | Simulated | Demands not met |".to_owned(),
-            "|---|---|---|".to_owned(),
+            "In every simulation the questions are plain words, the pictures simple shapes, and the recordings tones, since none holds material of an owner, and a candidate is told which values are the simulation's estimates. The table says how each differs from the real test besides; what an owner does around the test stands under [Outside a simulation](#outside-a-simulation), and what its report gives besides under [Scores left out](#scores-left-out).".to_owned(),
+            String::new(),
+            "| Testing programme | Simulated | Demands not met | How the simulation differs from the real test |".to_owned(),
+            "|---|---|---|---|".to_owned(),
         ];
         for programme in self.programmes {
             let not_met: Vec<String> = programme
@@ -98,6 +101,7 @@ impl Coverage<'_> {
                 } else {
                     not_met.join(", ")
                 },
+                self.differences(programme).join("; "),
             ]));
         }
         let mut practice_demands = self
@@ -114,6 +118,15 @@ impl Coverage<'_> {
         };
         lines.extend([String::new(), summary]);
         lines
+    }
+
+    /// What `programme` says differs, and the exception of each demand it
+    /// makes.
+    fn differences<'a>(&'a self, programme: &'a Programme) -> Vec<&'a str> {
+        let demands = programme.demands().into_iter();
+        let exceptions = demands.filter_map(|demand| self.demands.get(demand)?.exception.as_ref());
+        let differs = programme.sheet.differs.iter().chain(exceptions);
+        differs.map(String::as_str).collect()
     }
 
     /// A row for each demand but those outside a simulation, with a column
@@ -312,7 +325,7 @@ mod tests {
         let matrix = written(&[&programme()], &demands());
         assert!(
             matrix.contains(
-                "| TOEFL ITP | no | `recording-plays-once-by-itself` |\n\nThe list of demands holds no practice demand.\n"
+                "| TOEFL ITP | no | `recording-plays-once-by-itself` | the real test is on paper |\n\nThe list of demands holds no practice demand.\n"
             ),
             "{matrix}"
         );
@@ -332,8 +345,9 @@ mod tests {
     }
 
     #[test]
-    fn the_exception_of_a_demand_stands_beside_each_verdict() {
+    fn the_exception_of_a_demand_stands_beside_each_verdict_and_with_what_differs() {
         // programmes/coverage#Board without the values of attempts in progress
+        // programmes/coverage#Real test on paper
         let mut demands = demands();
         let heard = demands
             .get_mut("recording-plays-once-by-itself")
@@ -350,7 +364,12 @@ mod tests {
             ),
             "{matrix}"
         );
-        assert!(matrix.contains("| TOEFL ITP | yes | — |"), "{matrix}");
+        assert!(
+            matrix.contains(
+                "| TOEFL ITP | yes | — | the real test is on paper; no value of an attempt in progress |\n"
+            ),
+            "{matrix}"
+        );
         assert!(
             matrix.contains(
                 "## Exceptions\n\n| Demand | Exception | Why |\n|---|---|---|\n| `recording-plays-once-by-itself` | no value of an attempt in progress | A candidate could learn whether an answer is right. |\n"
@@ -400,12 +419,11 @@ mod tests {
     fn a_placeholder_is_listed_under_its_programme_and_its_reason_written_once() {
         // programmes/coverage#Placeholder of a scaled score table
         let mut programme = programme();
-        programme.format["total"] = json!({
-            "rule": "sum",
-            "maximum": 677,
-            "placeholder": "ETS does not publish its table of scaled scores",
+        let reason = json!({
+            "reason": "ETS does not publish its table of scaled scores",
+            "sought": ["HB"],
         });
-        let reason = json!("ETS does not publish its table of scaled scores");
+        programme.format["total"] = json!({ "rule": "sum", "maximum": 677, "placeholder": reason });
         for part in 0..2 {
             let maximum = &mut programme.format["parts"][part]["sections"][0]["maximum"];
             maximum["placeholder"] = reason.clone();
@@ -428,7 +446,7 @@ mod tests {
 
     #[test]
     fn a_score_the_owner_reports_and_no_candidate_reads_is_listed_with_its_reason() {
-        // programmes/coverage#Percentile rank left out
+        // programmes/coverage#Skills profile left out
         let mut programme = programme();
         assert!(
             written(&[&self::programme()], &demands())

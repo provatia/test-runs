@@ -11,14 +11,8 @@
     "verdict": "met",
     "runs": ["browser: no link out"]
   },
-  "no-return-to-ended-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  },
-  "part-score": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "no-return-to-ended-part": { "verdict": "met", "runs": ["time-limit.json"] },
+  "part-score": { "verdict": "met", "runs": ["scores.json"] },
   "proctoring-service-linked": {
     "verdict": "met",
     "runs": ["browser: proctoring service"]
@@ -27,10 +21,7 @@
     "verdict": "met",
     "runs": ["browser: result comes later", "browser: result after release"]
   },
-  "score-by-option-weight": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
+  "score-by-option-weight": { "verdict": "met", "runs": ["scores.json"] },
   "seb-browser-exam-key": {
     "verdict": "met",
     "runs": [
@@ -54,16 +45,7 @@
       "browser: stopped in another browser"
     ]
   },
-  "seb-quit": {
-    "verdict": "met",
-    "runs": ["browser: quit link"]
-  },
-  "subtests-on-the-clock": {
-    "verdict": "met",
-    "runs": ["late-start.json"]
-  },
-  "time-limit-of-a-part": {
-    "verdict": "met",
-    "runs": ["time-limit.json"]
-  }
+  "seb-quit": { "verdict": "met", "runs": ["browser: quit link"] },
+  "subtests-on-the-clock": { "verdict": "met", "runs": ["late-start.json"] },
+  "time-limit-of-a-part": { "verdict": "met", "runs": ["time-limit.json"] }
 }

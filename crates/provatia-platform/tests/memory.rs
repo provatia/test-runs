@@ -77,7 +77,7 @@ async fn what_staff_send_export_and_have_computed_takes_no_more_memory_than_stat
 
 /// An import within the bounds of a file, of the most groups or the most
 /// memberships, and one past them, of 400,000 groups or 580,000
-/// memberships, which took 387 MiB and 201 MiB unbounded.
+/// memberships.
 ///
 /// platform/candidates#Groups beyond the bounds of a file
 async fn imports_of_candidate_records() {
