@@ -54,7 +54,7 @@ export function showScreen(content: ReactNode, owner = "stf_ani"): Shown {
     root.unmount();
     host.remove();
     localStorage.clear();
-    window.history.replaceState(null, "");
+    window.history.replaceState(null, "", "/");
   });
   keepDraftsOf(owner);
   const show = (shown: ReactNode) => {

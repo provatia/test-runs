@@ -53,19 +53,8 @@ fn run_fails_where_a_run_in_a_browser_does_not_bear_out_its_verdict() {
         "skd-cpns.json",
         r#"{ "browser: refused at the check": { "failed": "let in" } }"#,
     );
-    // An adapter that supports no session leaves every script pending.
-    let adapter = r#"while read -r _; do echo '{ "pending": "no session" }'; done"#;
     let browser = results.path().to_str().expect("the path is text");
-    let arguments = [
-        "run",
-        "--browser",
-        browser,
-        "eps-topik",
-        "--",
-        "sh",
-        "-c",
-        adapter,
-    ];
+    let arguments = ["run", "--browser", browser, "eps-topik"];
     let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let (succeeds, printed) = run(&repository, &arguments);
     for problem in [

@@ -119,8 +119,8 @@ impl Service for ToolState {
         endpoints::router(self.clone())
     }
 
-    fn pools(&self) -> Vec<(String, PgPool)> {
-        vec![("main".to_owned(), self.pool.clone())]
+    fn pool(&self) -> PgPool {
+        self.pool.clone()
     }
 
     /// Whether the key that signs now is read from the tool's database, as

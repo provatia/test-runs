@@ -2,7 +2,6 @@ import type { Entry, MovedEntry } from "@provatia/platform-client";
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import { ENGLISH } from "../../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { MoveEntryScreen } from "../../../../../src/screens/examinations/invigilation/move.tsx";
 import { shownMoment } from "../../../../../src/time/shown.ts";
@@ -24,6 +23,7 @@ import {
   holdClock,
   issued,
   listed,
+  roomWith,
 } from "../support.ts";
 
 const WORDS = EXAMINATIONS.moves;
@@ -98,10 +98,9 @@ test("a candidate is moved to the room chosen, and their new code is shown to be
           ? {
               ...DRAFT,
               ...makeUp,
-              // The platform lists a room here once somebody is in it.
-              rooms: [{ name: "Lab 2", entries: 1 }],
-              room_hours: [
-                { room: "Lab 3", opens_at: at(13), closes_at: at(14) },
+              rooms: [
+                roomWith("Lab 2", 1),
+                roomWith("Lab 3", 0, { opens_at: at(13), closes_at: at(14) }),
               ],
             }
           : DRAFT;
@@ -203,7 +202,7 @@ test("a candidate who has ended the test since the page was read is moved only a
   press(await shownButton(host, WORDS.move("Ani")));
   await expect.poll(() => host.textContent).toContain(WORDS.standing.ended);
   expect(host.querySelector("[role=alert]")?.textContent).toContain(
-    ENGLISH.problems.attempt_changed,
+    WORDS.rules.attempt_changed,
   );
   expect(host.textContent).not.toContain(WORDS.standing.open);
   expect(host.textContent).toContain(WORDS.takeBack);

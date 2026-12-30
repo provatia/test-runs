@@ -15,6 +15,7 @@
  *   installing leaves out one that a service reads;
  * - a log record is quoted that no service writes;
  * - a title in quotes behind the path of a document is none of its headings;
+ * - an interpretation of QTI is named that its record does not hold;
  * - a decision of a design names no alternative, as `openspec/config.yaml` asks;
  * - a guide in Indonesian lacks a section, a row, a step, or a paragraph of the
  *   English one, or has one more;
@@ -116,6 +117,19 @@ export function unknownHeadings(
         message: `${path} has no heading "${title}"`,
       })),
   );
+}
+
+/** The interpretations of QTI that `document` names and `record` lacks. */
+export function unrecordedInterpretations(
+  document: RepositoryFile,
+  record: string,
+): Finding[] {
+  return Array.from(document.text.matchAll(/\bINT-\d+/g))
+    .filter(([name]) => !record.includes(`\n## ${name}: `))
+    .map(({ index, 0: name }) => ({
+      place: placeOf(document, index),
+      message: `conformance/interpretations.md holds no ${name}`,
+    }));
 }
 
 /** The decisions of `design` that name no alternative. */
@@ -273,16 +287,13 @@ export function unknownControls(
 
 /**
  * The environment variables that `document` names and that are none of
- * `variables`, those that stand in code. The kernel reads each that begins with
- * `PROVATIA_DATABASE_URL_`, and `PROVATIA_S3_*` names several.
+ * `variables`, those that stand in code. `PROVATIA_S3_*` names several.
  */
 export function unreadVariables(
   document: RepositoryFile,
   variables: ReadonlySet<string>,
 ): Finding[] {
-  return Array.from(
-    document.text.matchAll(/\bPROVATIA_(?!DATABASE_URL_)\w+\b(?!\*)/g),
-  )
+  return Array.from(document.text.matchAll(/\bPROVATIA_\w+\b(?!\*)/g))
     .filter(([name]) => !variables.has(name))
     .map(({ index, 0: name }) => ({
       place: placeOf(document, index),
@@ -417,6 +428,7 @@ if (import.meta.main) {
   const services = repositoryFiles(/^crates\/[^/]+\/src\/.*\.rs$/)
     .map(({ text }) => text)
     .join("\n");
+  const interpretations = read("conformance/interpretations.md");
   const variables = new Set(
     repositoryFiles(/\.(?:rs|sh|ts|ya?ml)$/).flatMap(
       ({ text }) => text.match(/\bPROVATIA_\w+/g) ?? [],
@@ -435,6 +447,7 @@ if (import.meta.main) {
     ...all.flatMap((document) => [
       ...brokenReferences(document, known),
       ...unknownHeadings(document, known),
+      ...unrecordedInterpretations(document, interpretations),
       ...undeclaredScripts(document, scripts),
       ...unwrittenRecords(document, services),
       ...unreadVariables(document, variables),

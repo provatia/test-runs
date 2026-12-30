@@ -281,6 +281,7 @@ export interface Fault {
     | "marked"
     | "rights"
     | "optionPoints"
+    | "best"
     | "twin"
     | "twinWord"
     | "columns"

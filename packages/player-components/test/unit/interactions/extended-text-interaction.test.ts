@@ -118,7 +118,7 @@ test("a response that is only read is text of the page, whole, named as its fiel
   expect(answersOf(component)).toEqual([["Answer", text]]);
   expect(component.shadowRoot?.querySelector("textarea")).toBeNull();
   const answer = partOf(component, '[part="answer"]', "answer");
-  expect(getComputedStyle(answer).borderStyle).toBe("none");
+  expect(getComputedStyle(answer).borderStyle).toBe("none none none solid");
   // With its line breaks, and none before or after.
   expect(answer.innerText).toBe(text);
   expect(answer.clientHeight).toBeGreaterThan(1000);

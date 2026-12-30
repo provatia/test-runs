@@ -1,7 +1,6 @@
-//! The kernel's databases: its connections to them, and tenant isolation by
+//! The kernel's database: its connections to it, and tenant isolation by
 //! row-level security and the kernel's two roles.
 
-use provatia_kernel::configuration::DatabaseName;
 use provatia_kernel::database::{Database, directory_transaction, tenant_transaction};
 use provatia_kernel::id::TenantId;
 use provatia_service_testing::http_client;
@@ -38,12 +37,14 @@ async fn tenant_with_credential(database: &Database, tenant: TenantId) {
     let mut transaction = tenant_transaction(database, tenant)
         .await
         .expect("the tenant transaction opens");
-    sqlx::query("INSERT INTO tenants (tenant_id, asset_key, event_key) VALUES ($1, $2, $2)")
-        .bind(tenant.uuid())
-        .bind([0u8; 32].as_slice())
-        .execute(&mut *transaction)
-        .await
-        .expect("the tenant is inserted");
+    sqlx::query(
+        "INSERT INTO tenants (tenant_id, name, asset_key, event_key) VALUES ($1, 'A', $2, $2)",
+    )
+    .bind(tenant.uuid())
+    .bind([0u8; 32].as_slice())
+    .execute(&mut *transaction)
+    .await
+    .expect("the tenant is inserted");
     sqlx::query("INSERT INTO api_credentials (tenant_id, credential_id, secret_digest, scopes) VALUES ($1, $2, $3, '{content:read}')")
         .bind(tenant.uuid())
         .bind(Uuid::now_v7())
@@ -57,13 +58,12 @@ async fn tenant_with_credential(database: &Database, tenant: TenantId) {
 #[tokio::test]
 async fn a_statement_and_a_lock_wait_are_bounded() {
     let installation = Installation::new().await;
-    let databases = installation.databases().await;
-    let pool = databases.main().pool();
+    let database = installation.connect().await;
     let mut settings = Vec::new();
     for name in ["statement_timeout", "lock_timeout"] {
         let value: String = sqlx::query_scalar("SELECT current_setting($1)")
             .bind(name)
-            .fetch_one(pool)
+            .fetch_one(database.pool())
             .await
             .expect("the setting is read");
         settings.push(value);
@@ -88,7 +88,7 @@ async fn a_user_who_is_no_superuser_migrates_the_database_and_serves_it() {
 #[tokio::test]
 async fn a_stopped_instance_holds_no_connection() {
     let installation = Installation::new().await;
-    let database = installation.database(&DatabaseName::main());
+    let database = installation.database();
     let mut connection = database.connect().await;
     let server = installation.serve().await;
     assert!(
@@ -106,8 +106,7 @@ async fn a_stopped_instance_holds_no_connection() {
 #[tokio::test]
 async fn a_tenant_transaction_sees_and_writes_its_own_rows_only() {
     let installation = Installation::new().await;
-    let databases = installation.databases().await;
-    let database = databases.main();
+    let database = &installation.connect().await;
     let (first, second) = (TenantId::generate(), TenantId::generate());
     tenant_with_credential(database, first).await;
     tenant_with_credential(database, second).await;
@@ -120,13 +119,14 @@ async fn a_tenant_transaction_sees_and_writes_its_own_rows_only() {
         .await
         .expect("the credentials are read");
     assert_eq!(visible, [first.uuid()]);
-    let refused =
-        sqlx::query("INSERT INTO tenants (tenant_id, asset_key, event_key) VALUES ($1, $2, $2)")
-            .bind(TenantId::generate().uuid())
-            .bind([0u8; 32].as_slice())
-            .execute(&mut *transaction)
-            .await
-            .expect_err("the database refuses the row");
+    let refused = sqlx::query(
+        "INSERT INTO tenants (tenant_id, name, asset_key, event_key) VALUES ($1, 'A', $2, $2)",
+    )
+    .bind(TenantId::generate().uuid())
+    .bind([0u8; 32].as_slice())
+    .execute(&mut *transaction)
+    .await
+    .expect_err("the database refuses the row");
     let refused = refused
         .as_database_error()
         .expect("the database refuses the row");
@@ -139,8 +139,7 @@ async fn a_tenant_transaction_sees_and_writes_its_own_rows_only() {
 #[tokio::test]
 async fn the_application_role_without_the_setting_sees_no_rows() {
     let installation = Installation::new().await;
-    let databases = installation.databases().await;
-    let database = databases.main();
+    let database = &installation.connect().await;
     tenant_with_credential(database, TenantId::generate()).await;
 
     let mut transaction = database
@@ -168,8 +167,7 @@ async fn the_application_role_without_the_setting_sees_no_rows() {
 #[tokio::test]
 async fn the_directory_role_cannot_read_tenant_data() {
     let installation = Installation::new().await;
-    let databases = installation.databases().await;
-    let database = databases.main();
+    let database = &installation.connect().await;
     tenant_with_credential(database, TenantId::generate()).await;
 
     for (table, select) in [
@@ -192,14 +190,6 @@ async fn the_directory_role_cannot_read_tenant_data() {
             "{table}: insufficient_privilege, not {error}"
         );
     }
-    let mut transaction = directory_transaction(database)
-        .await
-        .expect("the directory transaction opens");
-    let directory: i64 = sqlx::query_scalar("SELECT count(*) FROM tenant_directory")
-        .fetch_one(&mut *transaction)
-        .await
-        .expect("the directory is read");
-    assert_eq!(directory, 0);
 }
 
 /// A function that runs as its owner reads every tenant's rows for whoever
@@ -218,7 +208,7 @@ async fn every_function_across_tenants_is_the_directory_roles_alone() {
                 AND proowner::regrole::text IN ('provatia_queue', 'provatia_metrics', 'provatia_expiry')
                 AND NOT has_function_privilege('provatia_tenant', oid, 'EXECUTE')) IS NOT TRUE",
     )
-    .fetch_all(&installation.pool(&DatabaseName::main()))
+    .fetch_all(&installation.pool())
     .await
     .expect("the functions are read");
 

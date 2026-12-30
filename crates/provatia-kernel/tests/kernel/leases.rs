@@ -24,30 +24,32 @@ const INTERVAL: Duration = Duration::from_hours(24);
 async fn work_done_at_an_interval_runs_once_an_interval_whatever_the_instances() {
     assert_eq!(COLLECTION_INTERVAL, INTERVAL);
     let installation = Installation::with_clock_off("1 hour").await;
-    let databases = installation.databases().await;
-    let main = databases.directory();
+    let database = installation.connect().await;
     let first = InstallationLease::new(LeasedWork::ObjectStoreCollection);
     let second = InstallationLease::new(LeasedWork::ObjectStoreCollection);
     assert_eq!(
         first
-            .begin(main, INTERVAL)
+            .begin(&database, INTERVAL)
             .await
             .expect("the lease is read"),
         None,
         "the first run begins"
     );
     let held = second
-        .begin(main, INTERVAL)
+        .begin(&database, INTERVAL)
         .await
         .expect("the lease is read");
     assert!(
         held.is_some_and(|wait| wait > Duration::ZERO),
         "no run begins while one is held: {held:?}"
     );
-    first.end(main).await.expect("the run's end is recorded");
+    first
+        .end(&database)
+        .await
+        .expect("the run's end is recorded");
     for lease in [&first, &second] {
         let wait = lease
-            .begin(main, INTERVAL)
+            .begin(&database, INTERVAL)
             .await
             .expect("the lease is read")
             .expect("no run begins within the interval");
@@ -59,12 +61,12 @@ async fn work_done_at_an_interval_runs_once_an_interval_whatever_the_instances()
     // Only the interval ends the lease, and a test waits for no fixed time.
     sqlx::query("UPDATE leases SET ran_at = now() - $1")
         .bind(INTERVAL)
-        .execute(main.pool())
+        .execute(database.pool())
         .await
         .expect("the interval passes");
     assert_eq!(
         second
-            .begin(main, INTERVAL)
+            .begin(&database, INTERVAL)
             .await
             .expect("the lease is read"),
         None,
@@ -88,11 +90,10 @@ impl Drop for Run<'_> {
 #[tokio::test]
 async fn a_run_lasts_as_long_as_no_other_instance_holds_its_lease() {
     let installation = Installation::new().await;
-    let databases = installation.databases().await;
-    let main = databases.directory();
+    let database = installation.connect().await;
     let (begun, ended) = (AtomicUsize::new(0), AtomicUsize::new(0));
     let (started, interval) = (Instant::now(), Duration::from_secs(1));
-    let runs = leases::run_every(LeasedWork::Expiry, main, interval, || async {
+    let runs = leases::run_every(LeasedWork::Expiry, &database, interval, || async {
         let _run = Run(&ended);
         let before = begun.fetch_add(1, Ordering::SeqCst);
         assert!(before > 0, "the first run fails");
@@ -104,13 +105,13 @@ async fn a_run_lasts_as_long_as_no_other_instance_holds_its_lease() {
     };
     let held_until = async || -> OffsetDateTime {
         sqlx::query_scalar("SELECT held_until FROM leases")
-            .fetch_one(main.pool())
+            .fetch_one(database.pool())
             .await
             .expect("the lease is read")
     };
     let change = async |statement: &'static str| {
         sqlx::query(statement)
-            .execute(main.pool())
+            .execute(database.pool())
             .await
             .expect("the lease is changed");
     };

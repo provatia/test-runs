@@ -24,7 +24,7 @@ pub(crate) enum Subject {
 impl Subject {
     const ATTEMPT: &'static str = "provatia_attempt";
     const EVENTS: &'static str = "provatia_event";
-    /// The channels every database notifies on.
+    /// The channels the database notifies on.
     pub(crate) const CHANNELS: &'static [&'static str] = &[Self::ATTEMPT, Self::EVENTS];
 }
 

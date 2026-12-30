@@ -14,6 +14,7 @@ import {
   unknownHeadings,
   unlistedVariables,
   unreadVariables,
+  unrecordedInterpretations,
   unwrittenRecords,
   withoutAlternative,
 } from "../check-documents.ts";
@@ -54,6 +55,20 @@ test("a title quoted behind a document that is none of its headings is found, ea
   expect(unknownHeadings({ path: "a.md", text }, known)).toEqual([
     { place: "a.md:2", message: 'docs/b.md has no heading "Size"' },
     { place: "a.md:2", message: 'docs/b.md has no heading "Speed"' },
+  ]);
+});
+
+test("an interpretation that the record does not hold is found", () => {
+  // In two parts, as every name in a source is looked up too.
+  const held = ["INT", "901"].join("-");
+  const missing = ["INT", "902"].join("-");
+  const text = `As ${held} reads, and\n${missing}, where INT-nnn names none.`;
+  const record = `# Record\n\n## ${held}: Orbits\n\nSee ${missing}.\n`;
+  expect(unrecordedInterpretations({ path: "a.md", text }, record)).toEqual([
+    {
+      place: "a.md:2",
+      message: `conformance/interpretations.md holds no ${missing}`,
+    },
   ]);
 });
 
@@ -108,7 +123,7 @@ test("a name in bold that no screen shows whole is found, with what a screen fil
 
 test("a variable of the environment that a document names and no code reads is found", () => {
   const text =
-    "Set `PROVATIA_S3_*`, `PROVATIA_S3_REGION`, `PROVATIA_DATABASE_URL_EU`,\nand `PROVATIA_SECRETS_KEY`.";
+    "Set `PROVATIA_S3_*`, `PROVATIA_S3_REGION`,\nand `PROVATIA_SECRETS_KEY`.";
   expect(
     unreadVariables(
       { path: "docs/operating.md", text },

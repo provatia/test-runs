@@ -108,7 +108,8 @@ mod tests {
     /// is refused without its body, and has the whole answer.
     async fn refused(more: &str, sent: &[u8]) -> DuplexStream {
         let (mut client, server) = duplex(1024 * 1024);
-        let app = TowerToHyperService::new(app(&Stand::on(&[], true)));
+        let app =
+            TowerToHyperService::new(app(&Stand::on("postgres://nobody@localhost/none", true)));
         tokio::spawn(http1::Builder::new().serve_connection(TokioIo::new(server), app));
         let head =
             format!("POST /work HTTP/1.1\r\nHost: a\r\nContent-Length: {LENGTH}\r\n{more}\r\n");

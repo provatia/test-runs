@@ -5,7 +5,7 @@ import type {
   Test,
 } from "@provatia/platform-client";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { ReadsOfScreen } from "../../../../src/api/reads.tsx";
 import { ENGLISH } from "../../../../src/locales/english.ts";
@@ -28,7 +28,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT, refusal } from "./support.ts";
+import { DRAFT, refusal, roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -199,12 +199,11 @@ test("a time that leaves out one of a room is refused at its field, with the roo
         ? {
             ...DRAFT,
             id: "exm_rooms",
-            room_hours: [
-              {
-                room: "Bandung 2",
+            rooms: [
+              roomWith("Bandung 2", 0, {
                 opens_at: "2027-01-11T09:00:00Z",
                 closes_at: "2027-01-11T09:30:00Z",
-              },
+              }),
             ],
           }
         : Response.json(
@@ -216,7 +215,7 @@ test("a time that leaves out one of a room is refused at its field, with the roo
               detail: "",
               errors: [
                 {
-                  field: "/room_hours/0/closes_at",
+                  field: "/rooms/0/closes_at",
                   detail: "must not be after the examination's closes_at",
                 },
               ],
@@ -556,6 +555,24 @@ test("the field that limits breaks is described by what follows without a limit,
   await userEvent.fill(field ?? host, "10");
   await expect.poll(description).toContain(WORDS.breaksLimited("10"));
   expect(description()).not.toContain(WORDS.breaksUnlimited);
+});
+
+/** platform/staff-interface/examinations#No end for everyone in the settings */
+test("the settings say what a test without a time limit is without an end for everyone, and with one", async () => {
+  // What is entered and not saved is kept for the next form of the same one.
+  const host = await settingsShown(["examinations:write"], {
+    ...DRAFT,
+    id: "exm_endless",
+  });
+  expect(host.textContent).toContain(WORDS.closesAtDescription(true));
+  expect(host.textContent).toContain(WORDS.endless);
+
+  const end = page.getByRole("group", { name: WORDS.endsAt });
+  for (const [index, part] of ["11", "1", "2027", "18", "0"].entries()) {
+    await userEvent.fill(end.getByRole("textbox").nth(index), part);
+  }
+  await expect.poll(() => host.textContent).toContain(WORDS.endsAtDescription);
+  expect(host.textContent).not.toContain(WORDS.endless);
 });
 
 test("the limit of breaks of a published examination is said, and not offered", async () => {
@@ -1106,15 +1123,64 @@ test("a draft taken in Safe Exam Browser offers its configuration to save before
   expect(host.querySelector("textarea")?.value).toBe("");
 });
 
-test("a configuration of Safe Exam Browser saved too early says from when it can be", async () => {
-  const draft: ExaminationInFull = { ...DRAFT, safe_exam_browser: true };
-  const host = await settingsShown(["examinations:write"], draft);
-  answerRequests(() => refused(409, "configuration_not_served"));
-  press(buttonOf(host, WORDS.saveConfiguration));
-  await expect
-    .poll(() => host.querySelector("[role=alert]")?.textContent)
-    .toBe(WORDS.configurationRule);
+test("a draft is asked for no Browser Exam Key before it is saved as taken in Safe Exam Browser", async () => {
+  const host = await settingsShown(["examinations:write"], {
+    ...DRAFT,
+    admitted_by: "invigilator",
+  });
+  await userEvent.click(
+    page.getByRole("checkbox", { name: WORDS.inSafeExamBrowser }),
+  );
+  expect(host.textContent).toContain(WORDS.browserExamKeysLater);
+  expect(host.querySelector("textarea")).toBeNull();
 });
+
+/** platform/safe-exam-browser#Old key beside a new one */
+test("a Browser Exam Key that is refused is named at its field, by what is wrong with it", async () => {
+  const draft: ExaminationInFull = {
+    ...DRAFT,
+    admitted_by: "invigilator",
+    safe_exam_browser: true,
+    browser_exam_keys: ["d4".repeat(32)],
+  };
+  const host = await settingsShown(["examinations:write"], draft);
+  answerRequests((_, body) =>
+    body === undefined
+      ? draft
+      : refused(422, "invalid_request", ["/browser_exam_keys/1"]),
+  );
+  const keys = host.querySelector("textarea");
+  if (keys === null) {
+    throw new Error("the draft lists its Browser Exam Keys in a field");
+  }
+  for (const [second, said] of [
+    ["d4".repeat(32), WORDS.browserExamKeyOutdated(2)],
+    ["d4", WORDS.rules["/browser_exam_keys"]],
+  ] as const) {
+    await userEvent.fill(keys, `${"e5".repeat(32)}\n\n${second}`);
+    press(buttonOf(host, ENGLISH.save));
+    await expect
+      .poll(() => keys.closest(".provatia-field")?.textContent)
+      .toContain(said);
+    expect(host.querySelector("[lang=en]")).toBeNull();
+  }
+});
+
+test.each([
+  ["configuration_not_served", WORDS.configurationRule],
+  ["no_quit_password", EXAMINATIONS.quitPassword.lost],
+] as const)(
+  "a configuration of Safe Exam Browser refused as %s says why",
+  async (code, said) => {
+    const draft: ExaminationInFull = { ...DRAFT, safe_exam_browser: true };
+    const host = await settingsShown(["examinations:write"], draft);
+    answerRequests(() => refused(409, code));
+    press(buttonOf(host, WORDS.saveConfiguration));
+    await expect
+      .poll(() => host.querySelector("[role=alert]")?.textContent)
+      .toBe(said);
+  },
+);
 
 test("the settings of a draft in Safe Exam Browser offer its quit password to a role that invigilates alone", async () => {
   const draft: ExaminationInFull = {
@@ -1408,7 +1474,10 @@ test.for(["draft", "published", "closed"] as const)(
   },
 );
 
-/** platform/staff-interface/examinations#Wrong admission seen before the publication */
+/**
+ * platform/staff-interface/examinations#Wrong admission seen before the publication
+ * platform/staff-interface/examinations#End that waits for every answer
+ */
 test("before its publication, a draft names each setting that then stays, and what is unusual of the rest", () => {
   const { host, show } = showScreen(
     <FixedByPublication
@@ -1450,15 +1519,21 @@ test("before its publication, a draft names each setting that then stays, and wh
   );
   // The title of the test is absent where the kernel did not answer with it.
   expect(lines()).toHaveLength(14);
+  expect(lines()).toContain(WORDS.endWaitsFixed);
 });
 
-/** platform/staff-interface/examinations#Make-up examination after a wrong setting */
-test("another examination like one has its settings and neither its title nor its times, and what a role may not state is as usual", () => {
+/**
+ * platform/staff-interface/examinations#Make-up examination after a wrong setting
+ * platform/staff-interface/examinations#Another examination in Safe Exam Browser
+ */
+test("another examination like one has its settings and neither its title, nor its times, nor its Browser Exam Keys, and what a role may not state is as usual", () => {
   const held: ExaminationInFull = {
     ...DRAFT,
     ends_at: "2027-01-11T11:00:00Z",
     attempt_limit: 3,
     score_board: true,
+    safe_exam_browser: true,
+    browser_exam_keys: ["d4".repeat(32)],
     part_schedule: [
       {
         test_part: "math",
@@ -1488,9 +1563,16 @@ test("another examination like one has its settings and neither its title nor it
     results_released: "at_completion",
     solutions_shown: "at_completion",
     score_board: true,
+    safe_exam_browser: true,
     cohort_scores: held.cohort_scores,
   });
-  for (const own of ["opens_at", "closes_at", "ends_at", "part_schedule"]) {
+  for (const own of [
+    "opens_at",
+    "closes_at",
+    "ends_at",
+    "part_schedule",
+    "browser_exam_keys",
+  ]) {
     expect(all).not.toHaveProperty(own);
   }
   expect(

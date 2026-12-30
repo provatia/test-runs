@@ -13,13 +13,7 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 test("every verdict of every testing programme agrees with its scripts and its runs in a browser", () => {
   const judged = spawnSync(
     "target/debug/provatia-programmes",
-    [
-      "run",
-      "--browser",
-      process.env["PROVATIA_SIMULATION_RESULTS"] ?? "",
-      "--",
-      "target/debug/provatia-runtime-adapter",
-    ],
+    ["run", "--browser", process.env["PROVATIA_SIMULATION_RESULTS"] ?? ""],
     { cwd: ROOT, encoding: "utf8" },
   );
   expect(judged.error).toBeUndefined();

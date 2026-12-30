@@ -1,7 +1,7 @@
 //! The Provatia kernel.
 //!
 //! `provatia-kernel serve` serves the HTTP API; `provatia-kernel migrate`
-//! applies the schema's migrations to every configured database.
+//! applies the schema's migrations to the database.
 //! `docs/operating.md` lists the commands, and `docs/installing.md` the
 //! environment variables each reads.
 
@@ -10,27 +10,22 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use provatia_kernel::configuration::{
-    CAT_CREDENTIAL_KEYS, Configuration, DatabaseConfiguration, DatabaseName, KeyConfiguration,
+    CAT_CREDENTIAL_KEYS, Configuration, DatabaseConfiguration, KeyConfiguration,
     StoresConfiguration,
 };
-use provatia_kernel::database::Databases;
-use provatia_kernel::database::schema::{MigrationError, SchemaError};
+use provatia_kernel::database::{DATABASE, Database};
 use provatia_kernel::endpoints;
 use provatia_kernel::id::{CredentialId, TenantId};
 use provatia_kernel::instance::Instance;
 use provatia_kernel::key_replacement::{self, KeyReplacementError};
 use provatia_kernel::storage::Storage;
-use provatia_kernel::tenancy::Directory;
 use provatia_kernel::tenancy::credentials::{self, CredentialError};
 use provatia_kernel::tenancy::scope::Scope;
-use provatia_kernel::tenancy::tenants::{
-    self, TenantError, TenantName, TenantProvisionError, TenantState,
-};
+use provatia_kernel::tenancy::tenants::{self, TenantError, TenantName, TenantState};
 use provatia_kernel::tenancy::usage::{self, Month, TenantUsageError};
 use provatia_kernel::tenant_deletion::{self, TenantDeletionError};
 use provatia_service::{Process, refused_if, run_command};
 use serde::Serialize;
-use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -38,9 +33,8 @@ use uuid::Uuid;
 const PROGRAM: &str = "provatia-kernel";
 /// The tenants or credentials a listing command reads in one transaction.
 const LISTED_AT_ONCE: u8 = 100;
-/// The connections a command other than `serve` keeps to each database
-/// besides those of the tenant directory: it holds one transaction at a
-/// time.
+/// The connections of a command other than `serve`, which holds one
+/// transaction at a time.
 const COMMAND_POOL_SIZE: u32 = 1;
 
 #[derive(Debug, Parser)]
@@ -50,15 +44,15 @@ struct Cli {
     command: Command,
 }
 
-/// The commands. Each that acts on the configured databases, but `migrate`,
-/// first checks that the kernel may serve every database's schema.
+/// The commands. Each that acts on the database, but `migrate`, first checks
+/// that the kernel may serve its schema.
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Print the OpenAPI description of the HTTP API.
     Openapi,
     /// Serve the HTTP API.
     Serve,
-    /// Apply the schema's migrations to every configured database.
+    /// Apply the schema's migrations to the database.
     Migrate,
     /// Manage tenants.
     #[command(subcommand)]
@@ -92,7 +86,7 @@ enum TenantCommand {
         month: Month,
     },
     /// Delete a tenant with everything the kernel holds of it, or go on with
-    /// a deletion that was interrupted. Nothing brings a deleted tenant back.
+    /// a deletion that was interrupted. A backup restored brings it back.
     Delete {
         /// The tenant's identifier.
         #[arg(long)]
@@ -104,18 +98,14 @@ enum TenantCommand {
     },
 }
 
-/// The commands on a tenant's entry in the tenant directory.
+/// The commands that create, list, suspend, and reinstate tenants.
 #[derive(Debug, Subcommand)]
 enum TenantEntryCommand {
-    /// Create a tenant on a configured database, and print its identifier.
+    /// Create a tenant, and print its identifier.
     Create {
         /// The tenant's name, of 1 to 255 characters.
         #[arg(long)]
         name: TenantName,
-        /// The database that holds the tenant's data, by its configured
-        /// name.
-        #[arg(long, default_value_t = DatabaseName::main())]
-        database: DatabaseName,
     },
     /// Print each tenant as a JSON object on a line of its own.
     List,
@@ -206,112 +196,88 @@ fn main() -> ExitCode {
 async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
     let process = Process::start(PROGRAM, configuration.otlp_endpoint.as_deref())?;
     let starting = async {
-        let databases = open(&configuration.databases, configuration.database_pool_size).await?;
-        let names: Vec<&str> = databases.names().map(DatabaseName::as_str).collect();
-        let fields = [("databases", json!(names))];
-        let directory = Directory::new(databases);
-        key_replacement::check(&directory, configuration.cat_credential_keys.as_ref())
+        let pool = DATABASE
+            .open_with(
+                &configuration.database_url,
+                configuration.database_pool_size,
+            )
+            .await?;
+        let database = Database::new(pool).await?;
+        key_replacement::check(&database, configuration.cat_credential_keys.as_ref())
             .await
             .map_err(key_failure)?;
-        let main = directory.databases().main().pool();
-        let storage = Storage::open(&configuration.object_store, main).await?;
-        let instance = Instance::new(directory, storage, &configuration).await?;
-        Ok((instance, fields))
+        let storage = Storage::open(&configuration.object_store, database.pool()).await?;
+        let instance = Instance::new(database, storage, &configuration).await?;
+        Ok((instance, []))
     };
     process.serve(starting, configuration.listen_address).await
 }
 
-/// Applies the schema's migrations to every database `configuration` names.
+/// Applies the schema's migrations to the database of `configuration`.
 async fn migrate(configuration: DatabaseConfiguration) -> Result<(), Box<dyn Error>> {
-    let databases = Databases::connect(&configuration, COMMAND_POOL_SIZE).await?;
-    databases
-        .migrate()
-        .await
-        .map_err(|error| refused_if(MigrationError::is_refusal, error))?;
+    DATABASE.migrate(&configuration.url).await?;
     println!("migrated");
     Ok(())
 }
 
-/// The tenant directory of the databases `configuration` names, once the
-/// kernel may serve their schemas.
-async fn directory(configuration: &DatabaseConfiguration) -> Result<Directory, Box<dyn Error>> {
-    Ok(Directory::new(
-        open(configuration, COMMAND_POOL_SIZE).await?,
-    ))
+/// The database at `url` for a command, once the kernel may serve its schema.
+async fn open(url: &str) -> Result<Database, Box<dyn Error>> {
+    let pool = DATABASE.open_with(url, COMMAND_POOL_SIZE).await?;
+    Ok(Database::new(pool).await?)
 }
 
-/// The databases `configuration` names, with `pool_size` connections to
-/// each, once the kernel may serve their schemas.
-async fn open(
-    configuration: &DatabaseConfiguration,
-    pool_size: u32,
-) -> Result<Databases, Box<dyn Error>> {
-    let databases = Databases::connect(configuration, pool_size).await?;
-    databases
-        .check_schemas()
-        .await
-        .map_err(|error| refused_if(SchemaError::is_refusal, error))?;
-    Ok(databases)
-}
-
-/// Prints the use of `tenant` in `month`, read from the databases
-/// `configuration` names.
+/// Prints the use of `tenant` in `month`.
 async fn print_usage(
     tenant: TenantId,
     month: Month,
     configuration: DatabaseConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let directory = directory(&configuration).await?;
-    let usage = usage::get(&directory, tenant, month)
+    let database = open(&configuration.url).await?;
+    let usage = usage::get(&database, tenant, month)
         .await
         .map_err(|error| refused_if(TenantUsageError::is_refusal, error))?;
     print_one(&usage)?;
     Ok(())
 }
 
-/// Deletes `tenant` from the databases and the object store `configuration`
-/// names.
+/// Deletes `tenant` from the database and the object store.
 async fn delete_tenant(
     tenant: TenantId,
     even_if_open: bool,
     configuration: StoresConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let directory = directory(&configuration.databases).await?;
-    let main = directory.databases().main().pool();
-    let storage = Storage::open(&configuration.object_store, main).await?;
-    tenant_deletion::delete(&directory, &storage, tenant, even_if_open)
+    let database = open(&configuration.database_url).await?;
+    let storage = Storage::open(&configuration.object_store, database.pool()).await?;
+    tenant_deletion::delete(&database, &storage, tenant, even_if_open)
         .await
         .map_err(|error| refused_if(TenantDeletionError::is_refusal, error))
 }
 
-/// Runs `command` on the databases `configuration` names.
+/// Runs `command` on the database of `configuration`.
 async fn manage_tenant(
     command: TenantEntryCommand,
     configuration: DatabaseConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let directory = directory(&configuration).await?;
+    let database = open(&configuration.url).await?;
     match command {
-        TenantEntryCommand::Create { name, database } => {
-            let tenant = tenants::create(&directory, &name, &database)
-                .await
-                .map_err(|error| refused_if(TenantProvisionError::is_refusal, error))?;
-            println!("{tenant}");
+        TenantEntryCommand::Create { name } => {
+            println!("{}", tenants::create(&database, &name).await?);
         }
         TenantEntryCommand::List => {
             print_all(
-                async |after, count| tenants::list(&directory, after, count).await,
+                async |after, count| tenants::list(&database, after, count).await,
                 |tenant| tenant.id.uuid(),
             )
             .await?;
         }
         TenantEntryCommand::Suspend { tenant } => {
-            let suspended = tenants::set_state(&directory, tenant, TenantState::Suspended)
+            let suspended = tenants::set_state(&database, tenant, TenantState::Suspended)
                 .await
                 .map_err(tenant_failure)?;
             print_one(&suspended)?;
         }
         TenantEntryCommand::Reinstate { tenant } => {
-            let reinstated = tenants::set_state(&directory, tenant, TenantState::Active)
+            let reinstated = tenants::set_state(&database, tenant, TenantState::Active)
                 .await
                 .map_err(tenant_failure)?;
             print_one(&reinstated)?;
@@ -320,12 +286,18 @@ async fn manage_tenant(
     Ok(())
 }
 
-/// Runs `command` on the databases `configuration` names.
+/// Runs `command` on the database of `configuration`.
 async fn manage_credential(
     command: CredentialCommand,
     configuration: DatabaseConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let directory = directory(&configuration).await?;
+    let database = open(&configuration.url).await?;
+    let (CredentialCommand::Issue { tenant, .. }
+    | CredentialCommand::List { tenant }
+    | CredentialCommand::Revoke { tenant, .. }) = &command;
+    tenants::get(&database, *tenant)
+        .await
+        .map_err(tenant_failure)?;
     match command {
         CredentialCommand::Issue {
             tenant,
@@ -333,9 +305,6 @@ async fn manage_credential(
             expires_at,
             even_if_another_starts_attempts,
         } => {
-            let database = credentials::tenant_database(&directory, tenant)
-                .await
-                .map_err(credential_failure)?;
             let secret = credentials::issue(
                 &database,
                 tenant,
@@ -348,9 +317,6 @@ async fn manage_credential(
             println!("{secret}");
         }
         CredentialCommand::List { tenant } => {
-            let database = credentials::tenant_database(&directory, tenant)
-                .await
-                .map_err(credential_failure)?;
             print_all(
                 async |after, count| credentials::list(&database, tenant, after, count).await,
                 |credential| credential.id.uuid(),
@@ -358,9 +324,6 @@ async fn manage_credential(
             .await?;
         }
         CredentialCommand::Revoke { tenant, credential } => {
-            let database = credentials::tenant_database(&directory, tenant)
-                .await
-                .map_err(credential_failure)?;
             print_one(
                 &credentials::revoke(&database, tenant, credential)
                     .await
@@ -371,13 +334,12 @@ async fn manage_credential(
     Ok(())
 }
 
-/// Seals the credentials of the databases `configuration` names again under
-/// the first of its keys.
+/// Seals the stored credentials again under the first key of `configuration`.
 async fn replace_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Error>> {
     let keys = &configuration.cat_credential_keys;
     let second = CAT_CREDENTIAL_KEYS.replaced(keys)?;
-    let directory = directory(&configuration.databases).await?;
-    let replaced = key_replacement::replace(&directory, keys, second)
+    let database = open(&configuration.database_url).await?;
+    let replaced = key_replacement::replace(&database, keys, second)
         .await
         .map_err(key_failure)?;
     println!("{replaced}");
@@ -386,9 +348,9 @@ async fn replace_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Erro
 
 /// Goes on under the first key of `configuration` without the one lost.
 async fn replace_lost_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Error>> {
-    let directory = directory(&configuration.databases).await?;
+    let database = open(&configuration.database_url).await?;
     let unopened =
-        key_replacement::replace_lost(&directory, &configuration.cat_credential_keys).await?;
+        key_replacement::replace_lost(&database, &configuration.cat_credential_keys).await?;
     println!(
         "recorded\nCAT engines that need their credentials anew: {}",
         unopened.len()

@@ -3,7 +3,25 @@
  * module that runs without a DOM or that loads no locale before it is
  * chosen.
  */
-import { lookupTags } from "../accessibility/languages.js";
+
+/**
+ * The tags the Lookup scheme of RFC 4647, section 3.4, tries for the
+ * language range `range`, in lower case, from the longest: the range, then
+ * the range truncated from its end one subtag at a time, a single-character
+ * subtag together with the subtag after it.
+ */
+export function lookupTags(range: string): string[] {
+  const subtags = range.toLowerCase().split("-");
+  const tags: string[] = [];
+  while (subtags.length > 0) {
+    tags.push(subtags.join("-"));
+    subtags.pop();
+    if (subtags.at(-1)?.length === 1) {
+      subtags.pop();
+    }
+  }
+  return tags;
+}
 
 /**
  * The first of `languages`, in its order, that an interface is shipped in:

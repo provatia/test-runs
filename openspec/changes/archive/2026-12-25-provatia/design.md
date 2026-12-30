@@ -42,6 +42,12 @@ Who may start and how often, webhooks, statistics, quotas, and billing are left 
 
 *Alternative: windows and attempt limits on deliveries.* Cohorts, retakes, and paid retries differ from client to client. A policy in the kernel would be too simple for most, or grow into a rules engine.
 
+#### The types of a client are written from the description of the API
+
+The handlers of a service generate its OpenAPI description, and the clients in Rust and in TypeScript generate their types from that as they are built. A message changed in a handler alone compiles nowhere else.
+
+*Alternative: a crate of types that a service and its client share.* The clients in TypeScript, and those that others write, would still be made from the description, which nothing would hold to that crate.
+
 #### Rust in the services and the libraries, TypeScript in the browser
 
 The runtime interprets expression trees and state machines, where exhaustive matching makes a missing case a compile error, and each service ships as one static executable. The browser is given the candidate's view of an item, and the kernel alone scores.
@@ -83,6 +89,12 @@ QTI runs it at each submission, over every item (QTI 3.0.1 information model, se
 The queues of work and the event logs stand beside the data, so a change commits together with its event and with the work it leaves. `LISTEN` and `NOTIFY` wake the requests that wait for one.
 
 *Alternative: a message broker and a cache.* Two more services to run, and a change could commit without its event.
+
+#### A service has one database
+
+What a tenant's requests read, and what goes on across tenants, stands in one place, and grows with the processors of its server. An installation that outgrows the largest server is followed by a second one, with tenants of its own.
+
+*Alternative: tenants on several databases of one installation.* Each command, worker, gauge, and backup would go through all of them, and a tenant's state would stand in two, which can differ.
 
 #### A script keeps an installation on one machine
 
@@ -230,6 +242,12 @@ QTI content holds MathML 3, of which browsers draw the part that MathML Core nam
 
 *Alternative: a library that typesets formulas, such as MathJax.* It would draw by code of its own what every browser draws already, and bring that code and its fonts to every candidate whose test holds a formula.
 
+#### A review shows a question once
+
+A choice says beneath its choices which the candidate gave and which is right. Any other question comes a second time, with its solution, only where the two differ.
+
+*Alternative: each question as it was answered, and again as it is solved.* The review of a test of 110 questions would fill 220 screens, and say the same twice wherever the answer was right.
+
 #### Highlights and notes stay on the device
 
 A computer that fails during an attempt takes them with it (`specs/player/attempt-controller` "Highlights and notes held with the attempt"). The answers saved, which alone are scored, go on at another computer.
@@ -283,6 +301,14 @@ What is unsent stays in the author's browser. A saved question has passed every 
 Teachers have them in documents and spreadsheets, and the page shows each as it was read. A wrong key reads as a right one, so the page asks about a line that may be read in two ways, such as "A or C". Keys at the end of a document are matched by number: by order, one question that was not read would give each after it the key of another.
 
 *Alternative: a template to fill and upload.* It moves the work into a file whose headings must not change, and shows a fault by the number of its row.
+
+#### What is pasted is read from its HTML, and named where it is not certain
+
+A paste becomes a text that its author can change, and that text alone is read. It is made from the HTML, which holds rows and cells whatever program wrote it: the plain text differs between programs, and loses powers.
+
+A table is one of statements by its shape, in any language, and a sheet is read by its headings. Anything more in a table, a letter that may be an initial, and a tick beside an option are named, not read.
+
+*Alternative: take the likelier reading.* Fewer lines to mend, and now and then a wrong key that looks like a right one.
 
 #### A question that will not work is imported, and its author is told
 
@@ -351,6 +377,12 @@ An assignment binds them to an examination, or to one room of it. So a programme
 
 *Alternative: an organisation for each school.* The examinations, the items, and the results of one programme would be split across hundreds of organisations.
 
+#### An examination names rooms, and an entry may state any other
+
+A room that entries alone state is answered after those named, for as long as one does. A room is renamed in the change that gives the rooms, and its entries and assignments follow in the same transaction. Candidates are divided by how many each room is given, in the order of the list; where fewer are left, nobody is given one, so that of two who divide at once one is refused.
+
+*Alternative: a table of rooms, to which entries refer.* A list would be refused for a room that nobody named before, or would leave each one typed wrongly behind.
+
 #### Access codes are read by the reference, and no answer to a list holds them
 
 A shop enters each buyer by a reference of its own, and reads the code by it. Both requests may be repeated, so it keeps no code. Whoever was withdrawn stays so: a list cannot tell a returning buyer from one withdrawn for fraud.
@@ -366,6 +398,8 @@ The player calls the kernel itself, so the kernel checks its requests as the ass
 *Alternative: a browser of Provatia's own.* It would be built for every system a school runs, where Safe Exam Browser is open and already installed.
 
 *Alternative: the check at the assessment platform alone.* A candidate session token copied out of the browser would save answers from any other.
+
+*Alternative: one configuration of the browser for all examinations of an organisation.* What it allows differs between them, such as the microphone or the choice of a file, and so does the password that leaves it. The Browser Exam Keys are computed from it, and those of a past examination would admit to the next.
 
 ### Marking and results
 
@@ -447,6 +481,7 @@ Each of these is recorded `outside` in `programmes/demands.json`, which names it
 | Fingerprints, faces, and a birth date typed at the start | An invigilator checks who sits against the photo the organisation holds |
 | Recordings of the candidate's camera or screen | A programme that proctors at home links a proctoring service of its own |
 | A practical test or an interview that a person holds, in a room or by video | Its score enters as a score from elsewhere (decision "A score from elsewhere is held with the entry"). The simulations of IELTS hold no Speaking, which is such an interview; an answer spoken to a prompt, as in TOEFL iBT, is recorded |
+| A test of colour vision | Its result holds only on a screen known to show colours true, and Provatia knows nothing of a candidate's |
 | A clock that stands still until the candidate's browser has opened a question | Whoever holds the browser could hold the time. An invigilator gives more time to a candidate whose connection failed |
 | Registration, a catalogue, booking, payment, documents, and who may register again | They stay in the portal or the shop of whoever holds the examination, which enters the candidates from a file or through the API |
 
@@ -467,7 +502,7 @@ What a test counts is then held at the count measured, with a margin stated besi
 | Budget | Source |
 |---|---|
 | Kernel latencies | The 100 ms in which a person perceives a response as immediate (Jakob Nielsen, *Usability Engineering*, 1993, chapter 5), but starting and completing, which happen once an attempt and do the most work |
-| Kernel rates | The proportion in which an attempt makes each request: retrieving and saving at every item, moving and submitting less often, starting and completing once |
+| Kernel rates | The proportion in which an attempt makes each request: a save for each move, submitting less often, starting and completing once; and what half a CPU of a server's processor carries with room to spare, since an instance at its limit makes every candidate wait |
 | A waiting read of the event log, 1 second | The limit within which a person's flow of thought is not interrupted (Nielsen, as above) |
 | Access codes accepted, 75 a second for 60 seconds | The rate at which an instance starts attempts, so that entry is not the narrower step; the 99th percentile of 50 ms is a navigation's, a request of like work |
 | 1,000 entries admitted, each shown the start page within 15 seconds, and their starts, made within 10 seconds, each answered within 5 | Two kernel instances start 150 attempts a second, more than 1,000 starts within 10 seconds ask; 15 and 5 seconds are chosen |

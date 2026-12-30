@@ -10,6 +10,7 @@ use nix::sys::resource::{Resource, getrlimit, setrlimit};
 use provatia_service::{ListenError, Process, Service};
 use provatia_service_testing::{free_address, http_client};
 use sqlx::PgPool;
+use sqlx::postgres::PgConnectOptions;
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::TcpStream;
 
@@ -22,8 +23,8 @@ impl Service for Waits {
         Router::new().route("/wait", get(pending::<()>))
     }
 
-    fn pools(&self) -> Vec<(String, PgPool)> {
-        Vec::new()
+    fn pool(&self) -> PgPool {
+        PgPool::connect_lazy_with(PgConnectOptions::new())
     }
 }
 

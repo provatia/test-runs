@@ -181,63 +181,6 @@ impl Counted {
     }
 }
 
-#[tokio::test]
-async fn an_observation_sends_the_same_for_one_open_attempt_as_for_a_hundred() {
-    let mut sent = Vec::new();
-    for entries in [1, MANY] {
-        let counted = Counted::admitted(entries).await;
-        let (observed, cost) = counted.cost_of(counted.published.observe()).await;
-        let observed = observed["data"].as_array().expect("the entries").clone();
-        assert_eq!(observed.len(), entries);
-        for entry in &observed {
-            assert_eq!(entry["attempt"]["state"], "in_progress", "{entry}");
-        }
-        sent.push(cost);
-    }
-    assert_eq!(sent[0], sent[1]);
-    assert_eq!(
-        sent[0].requests, ["GET /v1/deliveries/dlv/attempts"; 2],
-        "a page of the attempts in progress, and one of those suspended"
-    );
-}
-
-/// What a room's screen reads of an examination of `entries` open attempts:
-/// its counts, and a page of those who write.
-async fn room_read(entries: usize) -> (Value, Cost) {
-    let counted = Counted::admitted(entries).await;
-    let published = &counted.published;
-    let path = format!("/v1/examinations/{}/observation", published.examination);
-    let reads = async {
-        let counts = published
-            .instance
-            .read(&format!("{path}/counts"), &published.session)
-            .await;
-        published
-            .instance
-            .read(&format!("{path}?standing=writing"), &published.session)
-            .await;
-        counts
-    };
-    counted.cost_of(reads).await
-}
-
-#[tokio::test]
-async fn the_counts_of_an_observation_and_a_page_of_one_standing_send_the_same_for_one_as_for_a_hundred()
- {
-    let (one, of_one) = room_read(1).await;
-    let (many, of_many) = room_read(MANY).await;
-
-    assert_eq!(
-        (one["writing"].clone(), many["writing"].clone()),
-        (json!(1), json!(MANY))
-    );
-    assert_eq!(of_one, of_many);
-    assert_eq!(
-        of_one.requests, ["GET /v1/deliveries/dlv/attempts"; 2],
-        "one reading of the attempts in progress and of those suspended, for both"
-    );
-}
-
 /// Three statements authenticate the request, and eight answer it: the
 /// roles, the entry, what the invigilator's assignments cover, the end of the
 /// examination, the record, and the credential, in one transaction. Since when
@@ -516,6 +459,137 @@ async fn closed(entries: usize) -> (Counted, String) {
     (counted, administrator)
 }
 
+/// What each read of an examination of `entries` entries, and each act on all
+/// of them, sends, from the observation of their open attempts to the
+/// examination that follows it.
+async fn course(entries: usize) -> Vec<(&'static str, Cost)> {
+    let counted = Counted::admitted(entries).await;
+    let published = &counted.published;
+    let instance = &published.instance;
+    let path = |of: &str| format!("/v1/examinations/{}/{of}", published.examination);
+    let mut sent = Vec::new();
+
+    let reads = async {
+        let writing = path("observation?standing=writing&limit=100");
+        [
+            published.observe().await,
+            instance.read(&writing, &published.session).await,
+            instance
+                .read(&path("observation/counts"), &published.session)
+                .await,
+        ]
+    };
+    let ([observed, writing, counts], cost) = counted.cost_of(reads).await;
+    for page in [&observed, &writing] {
+        let page = page["data"].as_array().expect("the entries");
+        assert_eq!(page.len(), entries);
+        for entry in page {
+            assert_eq!(entry["attempt"]["state"], "in_progress", "{entry}");
+        }
+    }
+    assert_eq!(counts["writing"], entries);
+    sent.push(("observation", cost));
+
+    close(published, entries).await;
+    let administrator = published
+        .staff_session("ani@example.org", &[Role::Administrator])
+        .await;
+    for (read, of) in [("results", "results"), ("export", "results/export")] {
+        let (answer, cost) = counted
+            .cost_of(instance.get(&path(of), &administrator))
+            .await;
+        assert_eq!(answer.status(), StatusCode::OK, "{read}");
+        sent.push((read, cost));
+    }
+    let release = published.release(&administrator, None);
+    let (released, cost) = counted.cost_of(release).await;
+    assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
+    sent.push(("release", cost));
+    sent.push(("score reports", reports_checked(&counted, entries).await));
+
+    let entered = published.entries().await;
+    let records: Vec<&Value> = entered
+        .iter()
+        .map(|entry| &entry["candidate_record"])
+        .collect();
+    let next = published.another_examination("Mars, resit", &records).await;
+    let (answer, cost) = counted
+        .cost_of(publish(instance, &published.session, &next))
+        .await;
+    assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+    sent.push(("publication", cost));
+    sent
+}
+
+/// What a check of the score reports of the `entries` released entries of
+/// `counted` sends. They are queued without the queue, so that the instance's
+/// worker leaves them to the count.
+async fn reports_checked(counted: &Counted, entries: usize) -> Cost {
+    let pool = &counted.published.instance.database.pool;
+    for statement in [
+        "UPDATE examinations SET score_reports = true",
+        "INSERT INTO due_reports (organization_id, entry_id)
+         SELECT organization_id, entry_id FROM entries",
+    ] {
+        sqlx::query(statement)
+            .execute(pool)
+            .await
+            .expect("the reports are due");
+    }
+    let tenant = counted.tenant().await;
+    let (checked, cost) = counted
+        .cost_of(Box::pin(score_reports::settle_each(&tenant)))
+        .await;
+    checked.expect("the reports are checked");
+    let issued: i64 = sqlx::query_scalar("SELECT count(*) FROM score_reports")
+        .fetch_one(pool)
+        .await
+        .expect("the reports");
+    assert_eq!(issued, i64::try_from(entries).expect("a count"));
+    cost
+}
+
+/// Only the release asks the kernel more for more entries: it revokes the
+/// tokens of each attempt, which the kernel takes one a request.
+#[tokio::test]
+async fn the_course_of_an_examination_sends_the_same_for_one_entry_as_for_a_hundred() {
+    const RESULTS: &str = "GET /v1/deliveries/dlv/results";
+    let [one, many] = [course(1).await, course(MANY).await];
+    for ((step, one), (_, many)) in one.iter().zip(&many) {
+        assert_eq!(one.statements, many.statements, "{step}");
+    }
+    for (entries, sent) in [(1, one), (MANY, many)] {
+        let requests: Vec<(&str, Vec<String>)> = sent
+            .into_iter()
+            .map(|(step, cost)| (step, cost.requests))
+            .collect();
+        let mut of_release = vec!["DELETE /v1/attempts/att/candidate-session-tokens"; entries];
+        of_release.extend(["GET /v1/deliveries/dlv", "PATCH /v1/deliveries/dlv"]);
+        let expected = [
+            // One reading of the attempts in progress and of those suspended
+            // answers all three.
+            ("observation", vec!["GET /v1/deliveries/dlv/attempts"; 2]),
+            ("results", vec![RESULTS]),
+            ("export", vec![RESULTS]),
+            ("release", of_release),
+            (
+                "score reports",
+                vec!["GET /v1/content/tst/versions/1/description", RESULTS],
+            ),
+            (
+                "publication",
+                vec![
+                    "GET /v1/content/tst",
+                    "GET /v1/content/tst/versions/1/description",
+                    "POST /v1/deliveries",
+                ],
+            ),
+        ]
+        .map(|(step, requests)| (step, requests.into_iter().map(str::to_owned).collect()));
+        assert_eq!(requests, expected);
+    }
+}
+
 /// What an administrator's GET of `path` below the examination sends, once
 /// each of its `entries` entries has completed its attempt.
 async fn read_of_completed(entries: usize, path: &str) -> Cost {
@@ -527,27 +601,6 @@ async fn read_of_completed(entries: usize, path: &str) -> Cost {
         .await;
     assert_eq!(answer.status(), StatusCode::OK, "{path}");
     cost
-}
-
-#[tokio::test]
-async fn a_publication_sends_the_same_for_one_entry_as_for_a_hundred() {
-    let mut sent = Vec::new();
-    for entries in [1, MANY] {
-        let counted = Counted::with_entries(entries).await;
-        let published = &counted.published;
-        let entered = published.entries().await;
-        let records: Vec<&Value> = entered
-            .iter()
-            .map(|entry| &entry["candidate_record"])
-            .collect();
-        let draft = published.another_examination("Mars, resit", &records).await;
-        let (answer, cost) = counted
-            .cost_of(publish(&published.instance, &published.session, &draft))
-            .await;
-        assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
-        sent.push(cost);
-    }
-    assert_eq!(sent[0], sent[1]);
 }
 
 #[tokio::test]
@@ -577,76 +630,6 @@ async fn the_settings_of_entries_ask_for_their_tests_description_once() {
             Vec::new()
         ]
     );
-}
-
-/// The first release revokes the tokens of each attempt, which the kernel
-/// takes one a request.
-#[tokio::test]
-async fn a_release_sends_the_same_statements_for_one_entry_as_for_a_hundred() {
-    let mut sent = Vec::new();
-    for entries in [1, MANY] {
-        let (counted, administrator) = closed(entries).await;
-        let release = counted.published.release(&administrator, None);
-        let (answer, cost) = counted.cost_of(release).await;
-        assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
-        let revoked = vec!["DELETE /v1/attempts/att/candidate-session-tokens"; entries];
-        assert_eq!(
-            cost.requests,
-            [
-                revoked,
-                vec!["GET /v1/deliveries/dlv", "PATCH /v1/deliveries/dlv"]
-            ]
-            .concat()
-        );
-        sent.push(cost.statements);
-    }
-    assert_eq!(sent[0], sent[1]);
-}
-
-/// A check of the score reports of `entries` released entries, each of
-/// whose attempts is completed, sends as many statements, and asks the
-/// kernel for the test's description and a page of results. The entries are
-/// queued without the queue, so that the instance's worker leaves them to
-/// the count.
-#[tokio::test]
-async fn a_check_of_reports_sends_the_same_for_one_entry_as_for_a_hundred() {
-    let mut sent = Vec::new();
-    for entries in [1, MANY] {
-        let (counted, administrator) = closed(entries).await;
-        let published = &counted.published;
-        let released = published.release(&administrator, None).await;
-        assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
-        let pool = &published.instance.database.pool;
-        for statement in [
-            "UPDATE examinations SET score_reports = true",
-            "INSERT INTO due_reports (organization_id, entry_id)
-             SELECT organization_id, entry_id FROM entries",
-        ] {
-            sqlx::query(statement)
-                .execute(pool)
-                .await
-                .expect("the reports are due");
-        }
-        let tenant = counted.tenant().await;
-        let (checked, cost) = counted
-            .cost_of(Box::pin(score_reports::settle_each(&tenant)))
-            .await;
-        checked.expect("the reports are checked");
-        let issued: i64 = sqlx::query_scalar("SELECT count(*) FROM score_reports")
-            .fetch_one(pool)
-            .await
-            .expect("the reports");
-        assert_eq!(issued, i64::try_from(entries).expect("a count"));
-        assert_eq!(
-            cost.requests,
-            [
-                "GET /v1/content/tst/versions/1/description",
-                "GET /v1/deliveries/dlv/results"
-            ]
-        );
-        sent.push(cost.statements);
-    }
-    assert_eq!(sent[0], sent[1]);
 }
 
 /// The statements and the requests by which `cost` exceeds `fewer`.
@@ -728,18 +711,6 @@ async fn a_copy_of_a_candidate_sends_as_much_for_each_entry_and_an_erasure_the_s
         copied_of_two.0 - copied.0
     );
     assert_eq!(erased_of_three, erased);
-}
-
-#[tokio::test]
-async fn an_export_reads_the_results_of_a_hundred_entries_in_one_request() {
-    let path = "results/export";
-    let [one, many] = [
-        read_of_completed(1, path).await,
-        read_of_completed(MANY, path).await,
-    ];
-    assert_eq!(one.statements, many.statements);
-    assert_eq!(one.requests, ["GET /v1/deliveries/dlv/results"]);
-    assert_eq!(many.requests, one.requests);
 }
 
 /// An export sends the rows of a hundred attempts before it asks for the
@@ -839,16 +810,6 @@ async fn an_archive_the_kernel_leaves_unfinished_ends_before_its_directory() {
     assert!(archive.starts_with(b"PK\x03\x04"), "the first document");
     let directory = b"PK\x01\x02";
     assert!(!archive.windows(4).any(|bytes| bytes == directory));
-}
-
-#[tokio::test]
-async fn a_page_of_results_sends_the_same_for_one_entry_as_for_a_hundred() {
-    let [one, many] = [
-        read_of_completed(1, "results").await,
-        read_of_completed(MANY, "results").await,
-    ];
-    assert_eq!(one, many);
-    assert_eq!(one.requests, ["GET /v1/deliveries/dlv/results"]);
 }
 
 /// What a page of one entry's results, read by an administrator, the first
@@ -1175,7 +1136,8 @@ async fn a_test_from_a_template_sends_the_same_statements_however_many_questions
     let counted = Counted::with_entries(1).await;
     let published = &counted.published;
     let (instance, session) = (&published.instance, &published.session);
-    let package = scored_package(&[&[(15, "A"); 2][..], &[(5, "A"); 6]].concat());
+    let points = [20, 5, 5, 4, 4, 4, 4, 4].map(|points| (points, "A"));
+    let package = scored_package(&points);
     let items = imported_items(instance, session, &package).await;
     let mut sent = Vec::new();
     for (alone, in_sets) in [(&items[..1], &items[1..2]), (&items[2..5], &items[5..])] {
@@ -1748,7 +1710,7 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
             ("examination", 18, 0),
             ("entry record", 16, 1),
             ("annulment", 8, 1),
-            ("close", 36, 4),
+            ("close", 37, 4),
         ],
         "{sent:#?}"
     );

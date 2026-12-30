@@ -165,8 +165,7 @@ trap cleanup EXIT
 # One command builds every program that the suites run: Cargo compiles a crate
 # again for a program that asks for other features.
 cargo build --locked --package provatia-kernel --package provatia-lti-tool --package provatia-platform \
-  --package provatia-test-cat-engine --package provatia-test-learning-platform --package provatia-programmes \
-  --package provatia-runtime-adapter
+  --package provatia-test-cat-engine --package provatia-test-learning-platform --package provatia-programmes
 create_databases
 tenant=$("$PROVATIA_KERNEL_COMMAND" tenant create --name "Example School")
 PROVATIA_CREDENTIAL=$("$PROVATIA_KERNEL_COMMAND" credential issue --tenant "$tenant" "${SCOPES[@]/#/--scope=}")

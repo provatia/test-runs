@@ -12,5 +12,11 @@ test("a candidate of IELTS for UKVI in its Academic form takes Listening, Readin
     // the Academic form does not meet.
     lastTask: 122,
     chosen: ["Reading, Academic", "Writing, Academic"],
+    scores: [
+      ["Listening", "2 of 9"],
+      ["Reading", "1.5 of 9"],
+      ["Writing", "9 of 9"],
+      ["Writing, CEFR", "C2"],
+    ],
   });
 });

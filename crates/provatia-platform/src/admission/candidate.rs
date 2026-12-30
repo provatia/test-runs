@@ -125,7 +125,7 @@ impl fmt::Debug for Entered {
     request_body(content = EnterWithCode, content_type = "application/json"),
     responses(
         (status = 201, description = "The entry as the access code leaves it, and its entry token", body = Entered),
-        (status = 403, description = "the examination is taken in Safe Exam Browser, whose configuration is at the `configuration` of the problem, and the code, which would admit the entry or make it wait, was entered in another browser, which suspends no attempt: `safe_exam_browser_required`"),
+        (status = 403, description = "the examination is taken in Safe Exam Browser, whose configuration is at the `configuration` of the problem, and the code, which would admit the entry or make it wait, was entered in another browser, or, where the problem has no `configuration`, in Safe Exam Browser open with it, of a version whose Browser Exam Key the examination does not list; no attempt is suspended: `safe_exam_browser_required`"),
         (status = 409, description = "The examination opens later, at the `opens_at` of the problem: `examination_not_open`; or the entry has made as many attempts as the examination allows, and has no result to read or to choose: `attempt_limit_reached`; or staff terminated its last attempt, and it has no such result: `attempt_terminated`; or the entry is withdrawn: `entry_withdrawn`; or it was moved to another examination, whose `examination_title` and `opens_at` the problem gives: `entry_moved`"),
         (status = 422, description = "The access code is missing or not a string: `invalid_request`; or no entry of a published or closed examination has it: `unknown_access_code`"),
     ),
@@ -158,14 +158,22 @@ pub(crate) async fn enter(
                 && examination.settings.safe_exam_browser
                 && !hashes.verified(&examination)
             {
-                return Err(ApiError::safe_exam_browser_required(
-                    "the examination is taken in Safe Exam Browser, and the access code was \
-                     entered in another browser",
-                    Some(safe_exam_browser::endpoints::address(
-                        &state,
-                        (organization, &examination),
-                    )),
-                ));
+                return Err(if hashes.is_configured(&examination) {
+                    ApiError::safe_exam_browser_required(
+                        "the access code was entered in a version of Safe Exam Browser whose \
+                         Browser Exam Key the examination does not list",
+                        None,
+                    )
+                } else {
+                    ApiError::safe_exam_browser_required(
+                        "the examination is taken in Safe Exam Browser, and the access code was \
+                         entered in a browser that is not open with its configuration",
+                        Some(safe_exam_browser::endpoints::address(
+                            &state,
+                            (organization, &examination),
+                        )),
+                    )
+                });
             }
             let examination_id = examination.id;
             let entered = entries::load(transaction, entry)
@@ -737,9 +745,9 @@ async fn take(
     }
     let client = tenant.client().await?;
     let issued = issue_token(client, &attempt).await;
-    let token = tenant
-        .read(async |transaction| entry_tokens::load(transaction, secret).await)
-        .await?;
+    let mut transaction = tenant.begin().await?;
+    let token = entry_tokens::load_holding(&mut transaction, secret).await?;
+    transaction.commit().await?;
     let issued = match issued {
         // The candidate was erased meanwhile, with the entry and the attempt.
         Err(error) if token.is_none() && error.is_refused_with(&ProblemCode::NotFound) => {

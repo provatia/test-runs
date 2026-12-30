@@ -1,14 +1,12 @@
 //! Tenants: created, listed, suspended, and reinstated by the operator's
 //! commands, and what the requests of a suspended one are answered.
 
-use provatia_kernel::configuration::{self, DatabaseName};
-use provatia_service_testing::{FreezingProxy, wait_for_locks};
+use provatia_service_testing::wait_for_locks;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::support::{
-    CANDIDATE, CandidateAttempt, Checked, Installation, Tenant, TenantClient, end_now, eu2,
-    lock_table, poll,
+    CANDIDATE, CandidateAttempt, Checked, Installation, Tenant, end_now, lock_table, poll,
 };
 
 /// Changes the state of `tenant` by the command `change`, `suspend` or
@@ -35,18 +33,16 @@ fn assert_suspended(response: &Checked) {
 
 /// kernel/operations#Tenants listed from the command line
 #[tokio::test]
-async fn each_tenant_is_listed_with_its_name_its_database_and_its_state() {
-    let installation = Installation::with_databases(&[DatabaseName::main(), eu2()]).await;
-    let create = |name: &str, database: &str| {
-        installation.run(&["tenant", "create", "--name", name, "--database", database])
-    };
-    let northfield = create("Northfield", "main");
-    let southfield = create("Southfield", "eu2");
+async fn each_tenant_is_listed_with_its_name_and_its_state() {
+    let installation = Installation::new().await;
+    let create = |name: &str| installation.run(&["tenant", "create", "--name", name]);
+    let northfield = create("Northfield");
+    let southfield = create("Southfield");
     change_state(&installation, "suspend", &southfield);
 
     let listed = installation.objects(&["tenant", "list"]);
 
-    let members = ["id", "name", "database", "state"];
+    let members = ["id", "name", "state"];
     let tenants: Vec<Value> = listed
         .iter()
         .map(|tenant| json!(members.map(|member| &tenant[member])))
@@ -54,8 +50,8 @@ async fn each_tenant_is_listed_with_its_name_its_database_and_its_state() {
     assert_eq!(
         tenants,
         [
-            json!([northfield, "Northfield", "main", "active"]),
-            json!([southfield, "Southfield", "eu2", "suspended"]),
+            json!([northfield, "Northfield", "active"]),
+            json!([southfield, "Southfield", "suspended"]),
         ]
     );
 }
@@ -65,10 +61,11 @@ async fn each_tenant_is_listed_with_its_name_its_database_and_its_state() {
 async fn every_tenant_is_listed_once_however_many_there_are() {
     let installation = Installation::new().await;
     sqlx::query(
-        "INSERT INTO tenant_directory (tenant_id, name, database_name)
-         SELECT gen_random_uuid(), 'Tenant ' || number, 'main' FROM generate_series(1, 201) AS number",
+        "INSERT INTO tenants (tenant_id, name, asset_key, event_key)
+         SELECT gen_random_uuid(), 'Tenant ' || number, sha256(''), sha256('')
+         FROM generate_series(1, 201) AS number",
     )
-    .execute(&installation.pool(&DatabaseName::main()))
+    .execute(&installation.pool())
     .await
     .expect("the tenants are entered");
     let listed = installation.objects(&["tenant", "list"]);
@@ -82,49 +79,22 @@ async fn every_tenant_is_listed_once_however_many_there_are() {
     assert_eq!(names, entered);
 }
 
-/// kernel/access#Creation whose directory entry fails
+/// The command takes a tenant's name of 1 to 255 characters, and the database
+/// holds no other.
 #[tokio::test]
-async fn a_tenant_whose_directory_entry_fails_leaves_no_row_on_its_database() {
-    let installation = Installation::with_databases(&[DatabaseName::main(), eu2()]).await;
-    // The entry waits for the lock until its lock timeout ends.
-    let main = installation.pool(&DatabaseName::main());
-    let held = lock_table(&main, "tenant_directory").await;
-    let create = ["tenant", "create", "--name", "Southfield"];
-    installation.run_failing(&[create.as_slice(), &["--database", "eu2"]].concat());
-    held.rollback().await.expect("the directory is released");
-    let tenants: i64 = sqlx::query_scalar("SELECT count(*) FROM tenants")
-        .fetch_one(&installation.pool(&eu2()))
-        .await
-        .expect("the tenants are counted");
-    assert_eq!(tenants, 0);
-}
-
-/// kernel/access#Database not configured
-#[tokio::test]
-async fn a_tenant_is_not_created_on_a_database_that_is_not_configured() {
-    let installation = Installation::new().await;
-    let create = ["tenant", "create", "--name", "Northfield"];
-    let refusal = installation.run_refused(&[create.as_slice(), &["--database", "eu2"]].concat());
-    assert!(refusal.contains("named eu2"), "{refusal}");
-    assert_eq!(installation.run(&["tenant", "list"]), "");
-}
-
-/// The command takes a tenant's name of 1 to 255 characters, and the
-/// directory holds no other.
-#[tokio::test]
-async fn a_tenant_name_of_256_characters_is_refused_by_the_command_and_the_directory() {
+async fn a_tenant_name_of_256_characters_is_refused_by_the_command_and_the_database() {
     let installation = Installation::new().await;
     let long = "N".repeat(256);
     let refusal = installation.run_refused(&["tenant", "create", "--name", &long]);
     assert!(refusal.contains("1 to 255 characters"), "{refusal}");
     let refused = sqlx::query(
-        "INSERT INTO tenant_directory (tenant_id, name, database_name)
-         VALUES (gen_random_uuid(), $1, 'main')",
+        "INSERT INTO tenants (tenant_id, name, asset_key, event_key)
+         VALUES (gen_random_uuid(), $1, sha256(''), sha256(''))",
     )
     .bind(&long)
-    .execute(&installation.pool(&DatabaseName::main()))
+    .execute(&installation.pool())
     .await
-    .expect_err("the directory refuses the name");
+    .expect_err("the database refuses the name");
     let refused = refused
         .as_database_error()
         .expect("the database refuses the row");
@@ -208,78 +178,6 @@ async fn a_request_received_before_its_tenant_is_suspended_is_answered() {
     });
     assert_eq!(received.status, StatusCode::ACCEPTED, "{}", received.text());
     assert_suspended(&erase("erase-2").await);
-}
-
-/// kernel/access#Suspension not recorded in the tenant directory
-/// kernel/access#Reinstatement not recorded on the tenant's database
-///
-/// A trigger that PostgreSQL runs at the end of a transaction fails its
-/// commit.
-#[tokio::test]
-async fn a_change_of_state_that_fails_half_way_is_completed_when_given_again() {
-    let (main, eu2) = (DatabaseName::main(), eu2());
-    let installation = Installation::with_databases(&[main.clone(), eu2.clone()]).await;
-    let server = installation.serve().await;
-    let tenant = installation.create_tenant(&eu2);
-    let credential = installation.issue_credential(&tenant, &["content:read"]);
-    let client = TenantClient::new(server.url(), credential).await;
-    let shown = || installation.objects(&["tenant", "list"])[0]["state"].clone();
-    for (change, database, table, completed) in [
-        ("suspend", &main, "tenant_directory", "suspended"),
-        ("reinstate", &eu2, "tenants", "active"),
-    ] {
-        let database = installation.pool(database);
-        // The table is one of the kernel's, which the test names.
-        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-            "CREATE FUNCTION test_fail() RETURNS trigger LANGUAGE plpgsql AS $$
-             BEGIN RAISE EXCEPTION 'the commit fails'; END $$;
-             CREATE CONSTRAINT TRIGGER test_fail AFTER UPDATE ON {table}
-                 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION test_fail();"
-        )))
-        .execute(&database)
-        .await
-        .expect("the trigger is created");
-        installation.run_failing(&["tenant", change, "--tenant", &tenant]);
-        assert_eq!(shown(), "active", "{change}");
-        assert_suspended(&client.get("/v1/content").await);
-
-        sqlx::raw_sql("DROP FUNCTION test_fail() CASCADE")
-            .execute(&database)
-            .await
-            .expect("the trigger is dropped");
-        let given_again = change_state(&installation, change, &tenant);
-        assert_eq!(given_again["state"], completed, "{change}");
-        assert_eq!(shown(), completed, "{change}");
-        let accepted = client.get("/v1/content").await.status == StatusCode::OK;
-        assert_eq!(accepted, completed == "active", "{change}");
-    }
-}
-
-/// kernel/operations#Database of other tenants lost
-#[tokio::test]
-async fn a_tenant_is_served_while_the_database_of_others_does_not_answer() {
-    let names = [DatabaseName::main(), eu2()];
-    let further = format!("{}EU2", configuration::DATABASE_URL_PREFIX);
-    for (lost, variable, home) in [
-        (&names[0], configuration::DATABASE_URL, &names[1]),
-        (&names[1], further.as_str(), &names[0]),
-    ] {
-        let installation = Installation::with_databases(&names).await;
-        let (proxy, url) = FreezingProxy::before(installation.database(lost).url()).await;
-        let kernel = installation.serve_with(&[(variable, &url)]).await;
-        let tenant = installation.create_tenant(home);
-        let credential = installation.issue_credential(&tenant, &["content:read"]);
-        let client = TenantClient::new(kernel.url(), credential).await;
-        assert_eq!(client.get("/v1/content").await.status, StatusCode::OK);
-        proxy.freeze();
-        let listed = client.get("/v1/content").await;
-        assert_eq!(
-            listed.status,
-            StatusCode::OK,
-            "without {lost}: {}",
-            listed.text()
-        );
-    }
 }
 
 /// kernel/access#Attempt that ends during a suspension

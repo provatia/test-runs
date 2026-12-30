@@ -1,16 +1,18 @@
 //! The breaks of an examination: their limit, given to its delivery, and
-//! those that may not fit before its end, of which staff learn before its
-//! publication; and the breaks candidates take, as invigilators see them and
-//! act on them.
+//! those that may not fit before its end, with the additional time that may
+//! not, of which staff learn before its publication; the rooms in which
+//! somebody may take longer; and the breaks candidates take, as invigilators
+//! see them and act on them.
 
 use provatia_platform::access::Role;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
+use crate::chosen_parts::{choosing, subjects};
 use crate::instance::Instance;
 use crate::support::{
-    Published, examination_with_entries, open_window, publish, signed_in, taken_attempt,
-    timed_package, with_test_parts,
+    Published, examination_with_entries, invigilator_of, open_window, organization_of, publish,
+    signed_in, taken_attempt, timed_package, with_test_parts,
 };
 
 /// A PNP document that grants breaks, with `supports` besides.
@@ -110,11 +112,11 @@ async fn a_draft_tells_how_many_may_not_finish_before_its_end_with_their_breaks(
         .await
         .expect("the room");
     let hours = json!([
-        { "room": "Lab 2", "opens_at": "2047-01-11T08:00:00Z", "closes_at": "2047-01-11T08:45:00Z" },
+        { "name": "Lab 2", "opens_at": "2047-01-11T08:00:00Z", "closes_at": "2047-01-11T08:45:00Z" },
     ]);
-    change(&instance, &session, &path, &json!({ "room_hours": hours })).await;
+    change(&instance, &session, &path, &json!({ "rooms": hours })).await;
     assert_eq!(unfit().await, json!({ "entries": 0 }));
-    change(&instance, &session, &path, &json!({ "room_hours": [] })).await;
+    change(&instance, &session, &path, &json!({ "rooms": [] })).await;
 
     // A candidate with more time finishes last, and one whose document
     // refuses breaks takes none.
@@ -149,6 +151,67 @@ async fn a_draft_tells_how_many_may_not_finish_before_its_end_with_their_breaks(
     )
     .await;
     assert_eq!(unfit().await, json!({ "entries": 0 }));
+}
+
+/// A PNP document that multiplies every maximum time by `factor`.
+fn multiplying(factor: f64) -> String {
+    format!(
+        r#"<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><additional-testing-time><time-multiplier>{factor}</time-multiplier></additional-testing-time></access-for-all-pnp>"#
+    )
+}
+
+/// platform/attempt-settings#End too early for additional time
+#[tokio::test]
+async fn a_draft_counts_a_candidate_who_loses_additional_time_at_its_end() {
+    let (instance, session, _) = signed_in(&[Role::Administrator]).await;
+    let (path, records) = draft(&instance, &session, &timed_package(1..=1, 7_200), 30).await;
+    give(&instance, &session, &records[0], &multiplying(2.0)).await;
+
+    assert_eq!(
+        instance.read(&path, &session).await["unfit_breaks"],
+        json!({ "entries": 1, "finishes_at": "2047-01-11T13:00:00Z" })
+    );
+}
+
+/// The whole test lasts 130 minutes, 10 more than from the close of admission
+/// to the end.
+///
+/// platform/attempt-settings#Additional time of the test parts taken
+#[tokio::test]
+async fn a_draft_counts_additional_time_by_the_test_parts_each_candidate_takes() {
+    let (instance, session, _) = signed_in(&[Role::Administrator]).await;
+    let (path, records) = draft(&instance, &session, &subjects(true), 4).await;
+    for (record, factor) in records.iter().zip([2.0, 1.5]) {
+        give(&instance, &session, record, &multiplying(factor)).await;
+    }
+    let listed = instance.read(&format!("{path}/entries"), &session).await;
+    let entry_of = |record: &String| {
+        let entries = listed["data"].as_array().expect("the entries");
+        let entry = entries
+            .iter()
+            .find(|entry| entry["candidate_record"] == **record)
+            .expect("an entry");
+        format!("{path}/entries/{}", entry["id"].as_str().expect("an entry"))
+    };
+    let of_all = json!({ "context_values": choosing(&["biology"]) });
+    change(&instance, &session, &path, &of_all).await;
+    // Seconds for a part that the candidate does not take add none, and one
+    // who has no more time than others loses none of theirs.
+    let elsewhere = json!({ "additional_seconds": { "physics": 36_000 } });
+    change(&instance, &session, &entry_of(&records[2]), &elsewhere).await;
+    let every_part = json!({ "context_values": choosing(&["physics", "biology"]) });
+    change(&instance, &session, &entry_of(&records[3]), &every_part).await;
+
+    let read = instance.read(&path, &session).await;
+    let no_choice = json!({ "context_values": choosing(&[]) });
+    change(&instance, &session, &entry_of(&records[0]), &no_choice).await;
+    let without = instance.read(&path, &session).await;
+
+    assert_eq!(
+        read["unfit_breaks"],
+        json!({ "entries": 1, "finishes_at": "2047-01-11T11:20:00Z" })
+    );
+    assert_eq!(without["unfit_breaks"], json!({ "entries": 0 }));
 }
 
 /// The time an entry is given takes the place of its candidate's
@@ -199,6 +262,50 @@ async fn the_times_of_the_test_parts_together_are_the_time_of_a_test_without_its
         .await
         .json_with(StatusCode::OK);
     assert_eq!(published.get("unfit_breaks"), None);
+}
+
+/// platform/attempt-settings#Twice the time in one room
+/// platform/attempt-settings#Breaks in another
+/// platform/attempt-settings#Longer times read by the staff of one room
+/// platform/attempt-settings#Longer times read by who releases the results
+#[tokio::test]
+async fn an_examination_tells_in_which_of_its_rooms_somebody_may_take_longer() {
+    let (instance, session, _) = signed_in(&[Role::Administrator]).await;
+    let (path, records) = draft(&instance, &session, &timed_package(1..=1, 3_600), 3).await;
+    let shares = json!({ "from": null, "to": [
+        { "room": "Lab 1", "entries": 2 },
+        { "room": "Lab 2", "entries": 1 },
+    ] });
+    let divided = instance.change_rooms(&path, &session, &shares).await;
+    assert_eq!(divided.status(), StatusCode::OK, "{}", divided.text());
+    let longer = async |session: &str| instance.read(&path, session).await["longer_times"].clone();
+    assert_eq!(longer(&session).await, json!([]));
+
+    let twice =
+        "<additional-testing-time><time-multiplier>2</time-multiplier></additional-testing-time>";
+    let twice = granting_breaks(twice).replace("true", "false");
+    give(&instance, &session, &records[2], &twice).await;
+    let of_lab_2 = json!({ "room": "Lab 2", "maximum_seconds": 7_200 });
+    assert_eq!(longer(&session).await, json!([of_lab_2]));
+
+    give(&instance, &session, &records[0], &granting_breaks("")).await;
+    let of_lab_1 = json!({ "room": "Lab 1", "maximum_seconds": 4_500 });
+    assert_eq!(longer(&session).await, json!([of_lab_1, of_lab_2]));
+    let examination = path.rsplit('/').next().expect("an identifier");
+    let sari = invigilator_of(&instance, &session, (examination, "Lab 1")).await;
+    assert_eq!(longer(&sari).await, json!([of_lab_1]));
+    // Whoever releases the results reads no candidate.
+    let roles = &[Role::Results];
+    let organization = organization_of(&instance).await;
+    let tono = (instance.staff_session(organization, "tono@example.org", roles)).await;
+    assert_eq!(longer(&tono).await, Value::Null);
+
+    let unlimited = json!({ "break_minutes": null });
+    change(&instance, &session, &path, &unlimited).await;
+    assert_eq!(
+        longer(&session).await,
+        json!([{ "room": "Lab 1" }, of_lab_2])
+    );
 }
 
 /// A candidate who may take breaks, at their attempt.

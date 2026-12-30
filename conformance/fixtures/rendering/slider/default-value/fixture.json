@@ -19,6 +19,13 @@
     }
   },
   "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "integer": 6
+        }
+      }
+    },
     "shown": [
       {
         "role": "slider",

@@ -1,26 +1,23 @@
 {
-  "title": "Each candidate is given one of two versions of each question of Reading, drawn at the start from the 38 items the package holds, so that the test presents 35 items; the items drawn stay those of the attempt to its end",
+  "title": "Each candidate is given one of two versions of each question of Reading, drawn at the start from the 38 items that the package holds of it, so that the test presents 32; the items drawn stay those of the attempt to its end",
   "session": {
-    "at": "2027-03-13T09:00:00+07:00",
+    "at": "2027-04-10T09:00:00+07:00",
     "seed": 7,
     "expect": {
       "test": {
         "presented": {
           "$subsetOf": [
             "LISTENING1-01",
+            "LISTENING1-08",
             "LISTENING2-01",
             "LISTENING2-02",
             "LISTENING2-03",
             "LISTENING2-04",
-            "LISTENING2-05",
-            "LISTENING2-07",
+            "LISTENING2-06",
             "LISTENING3-01",
-            "LISTENING3-02",
-            "LISTENING3-03",
-            "LISTENING3-04",
-            "LISTENING3-05",
             "LISTENING3-06",
             "LISTENING4-01",
+            "LISTENING4-07",
             "READING-01-1",
             "READING-01-2",
             "READING-02-1",
@@ -37,6 +34,8 @@
             "READING-07-2",
             "READING-08-1",
             "READING-08-2",
+            "READING-12-1",
+            "READING-12-2",
             "READING-15-1",
             "READING-15-2",
             "READING-21-1",
@@ -51,33 +50,28 @@
             "READING-28-2",
             "READING-34-1",
             "READING-34-2",
-            "READING-35-1",
-            "READING-35-2",
-            "READING-36-1",
-            "READING-36-2",
-            "READING-37-1",
-            "READING-37-2",
             "READING-38-1",
             "READING-38-2",
+            "READING-39-1",
+            "READING-39-2",
+            "READING-40-1",
+            "READING-40-2",
             "WRITING-01",
             "WRITING-02"
           ],
-          "$size": 35,
+          "$size": 32,
           "$includes": [
             "LISTENING1-01",
+            "LISTENING1-08",
             "LISTENING2-01",
             "LISTENING2-02",
             "LISTENING2-03",
             "LISTENING2-04",
-            "LISTENING2-05",
-            "LISTENING2-07",
+            "LISTENING2-06",
             "LISTENING3-01",
-            "LISTENING3-02",
-            "LISTENING3-03",
-            "LISTENING3-04",
-            "LISTENING3-05",
             "LISTENING3-06",
             "LISTENING4-01",
+            "LISTENING4-07",
             "WRITING-01",
             "WRITING-02"
           ],
@@ -88,17 +82,10 @@
   },
   "steps": [
     {
-      "at": "2027-03-13T09:00:05+07:00",
-      "input": {
-        "type": "endTest"
-      },
+      "at": "2027-04-10T09:00:05+07:00",
+      "input": { "type": "endTest" },
       "expect": {
-        "test": {
-          "state": "closed",
-          "presented": {
-            "$captured": "form"
-          }
-        }
+        "test": { "state": "closed", "presented": { "$captured": "form" } }
       }
     }
   ]
