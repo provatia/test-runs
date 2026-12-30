@@ -10,9 +10,10 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::following::attempt_of_no_entry;
-use crate::instance::{Answer, SendChecked, wait_for_locks};
+use crate::instance::{SendChecked, wait_for_locks};
+use crate::moves::{make_up, move_entry};
 use crate::release_at_completion::{read_results, started};
-use crate::releases::recorded;
+use crate::releases::{recorded, unfollowed};
 use crate::support::{Published, Unserved, end, hold_next_page, open_window, within};
 
 /// The planets examination of `entries` entries, whose candidates read
@@ -64,19 +65,6 @@ async fn policy(published: &Published) -> ReviewPolicy {
         .await
         .expect("the delivery")
         .review_policy
-}
-
-/// The answer to the keeping of the result of `attempt` with the entry
-/// token `token`.
-pub(crate) async fn keep(published: &Published, token: &str, attempt: &str) -> Answer {
-    let path = format!("/v1/entry/attempts/{attempt}/choice");
-    published
-        .instance
-        .request(Method::POST, &path)
-        .bearer_auth(token)
-        .json(&json!({ "choice": "kept" }))
-        .send_checked()
-        .await
 }
 
 /// platform/results-release#Slower of two first releases
@@ -145,11 +133,14 @@ async fn a_first_release_whose_answer_was_lost_gives_no_policy_after_another_rel
 async fn a_first_release_cut_off_between_its_requests_releases_once_repeated() {
     let proxy = RecordingProxy::start().await;
     let members = json!({ "score_reports": true });
-    let published = planets(&proxy, 1, "score_and_responses", &members).await;
+    let published = planets(&proxy, 2, "score_and_responses", &members).await;
+    let (_, token, attempt) = started(&published, 1).await;
+    end(&token, &attempt).await;
     let (entry_token, token, attempt) = started(&published, 0).await;
     end(&token, &attempt).await;
-    published.completed(1).await;
+    published.completed(2).await;
     assert_eq!(published.close().await.status(), StatusCode::OK);
+    unfollowed(&published, published.codes[1].0).await;
     let release = || {
         published
             .instance
@@ -200,6 +191,36 @@ async fn a_first_release_cut_off_between_its_requests_releases_once_repeated() {
     .await;
 }
 
+/// A move records the attempt it ends as completed before the kernel completes
+/// it, and before the follower ends its session tokens.
+///
+/// platform/results-release#First release just after a move
+#[tokio::test]
+async fn a_first_release_just_after_a_move_ends_the_token_of_the_moved_attempt() {
+    let proxy = RecordingProxy::start().await;
+    let published = planets(&proxy, 2, "score_and_responses", &json!({})).await;
+    let (_, token, attempt) = started(&published, 0).await;
+    end(&token, &attempt).await;
+    published.completed(1).await;
+    let (_, token, attempt) = started(&published, 1).await;
+    let followed = proxy.hold("/candidate-session-tokens");
+    let entry = published.codes[1].0.to_string();
+    let to = make_up(&published).await;
+    let moved = move_entry(&published, &published.session, (&entry, &to), "Ill").await;
+    assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
+    followed.arrived().await;
+    assert_eq!(published.close().await.status(), StatusCode::OK);
+
+    let released = published.release(&published.session, None).await;
+
+    assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
+    assert_eq!(policy(&published).await, ReviewPolicy::Responses);
+    let review = ["v1", "attempts", &attempt, "review"];
+    let reviewed = provatia_kernel_testing::candidate_status(&token, &review).await;
+    assert_eq!(reviewed, StatusCode::UNAUTHORIZED);
+    followed.release();
+}
+
 /// platform/results-release#What candidates read changed during a first release
 #[tokio::test]
 async fn a_result_kept_as_what_candidates_read_changes_opens_what_they_read_then() {
@@ -219,7 +240,7 @@ async fn a_result_kept_as_what_candidates_read_changes_opens_what_they_read_then
         .execute(&mut *changing)
         .await
         .expect("the examination changed");
-    let (kept, ()) = tokio::join!(keep(&published, &entry_token, &attempt), async {
+    let (kept, ()) = tokio::join!(published.choose(&entry_token, &attempt, "kept"), async {
         asked.arrived().await;
         asked.release();
         wait_for_locks(pool, 1).await;
@@ -276,13 +297,16 @@ async fn a_slower_keeping_leaves_the_policy_of_the_one_that_released() {
     published.completed(2).await;
     let slower = hold_policy(&proxy, &published);
 
-    let (kept, ()) = tokio::join!(keep(&published, &slow_entry, &slow_attempt), async {
-        slower.arrived().await;
-        change(&published, "score_and_responses").await;
-        let kept = keep(&published, &entry_token, &attempt).await;
-        assert_eq!(kept.status(), StatusCode::OK, "{}", kept.text());
-        slower.release();
-    });
+    let (kept, ()) = tokio::join!(
+        published.choose(&slow_entry, &slow_attempt, "kept"),
+        async {
+            slower.arrived().await;
+            change(&published, "score_and_responses").await;
+            let kept = published.choose(&entry_token, &attempt, "kept").await;
+            assert_eq!(kept.status(), StatusCode::OK, "{}", kept.text());
+            slower.release();
+        }
+    );
 
     assert_eq!(kept.status(), StatusCode::OK, "{}", kept.text());
     assert_eq!(policy(&published).await, ReviewPolicy::Responses);
@@ -411,7 +435,7 @@ async fn solutions_are_shown_when_the_first_result_is_kept_during_the_close() {
     published.completed(1).await;
     let opened = hold_policy(&proxy, &published);
 
-    let (kept, closed) = tokio::join!(keep(&published, &entry_token, &attempt), async {
+    let (kept, closed) = tokio::join!(published.choose(&entry_token, &attempt, "kept"), async {
         opened.arrived().await;
         let answer = proxy.hold_answer(&path_end(&published));
         opened.release();

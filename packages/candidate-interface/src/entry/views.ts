@@ -148,6 +148,13 @@ export interface EndView {
   readonly result?: ResultView | "awaited";
   /** The result the candidate keeps or cancels, until they choose. */
   readonly choice?: CandidateResult;
+  /** The entity tag of that result as it is shown, on which they choose. */
+  readonly tag?: string | undefined;
+  /**
+   * Why a choice they made before was not saved, if so: the result had
+   * changed, or its scores were being computed again.
+   */
+  readonly unsaved?: "changed" | "scoredAgain";
   /** What the candidate chose. */
   readonly chosen?: Choice;
 }

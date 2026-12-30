@@ -2,7 +2,7 @@
 //! changed: the item version of each of its item references, and the
 //! version of each section document and stimulus it references.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::Identifier;
 use serde::Serialize;
@@ -64,6 +64,24 @@ pub(super) struct Pins {
     /// The section and stimulus versions, each a content object and the
     /// number of its version, by path.
     pub(super) documents: BTreeMap<String, (Uuid, i32)>,
+}
+
+/// The identifier of an item reference, or none for a section or a stimulus,
+/// with the content object and the number of the version it leads to.
+pub(super) type PinnedReferences = BTreeSet<(Option<String>, Uuid, i32)>;
+
+impl Pins {
+    /// What is pinned, as [`list_references`] gives it.
+    pub(super) fn references(&self) -> PinnedReferences {
+        let items = self.items.iter().map(|(_, pinned)| {
+            let reference = pinned.reference.as_str().to_owned();
+            (Some(reference), pinned.item.uuid(), pinned.version)
+        });
+        let documents = self.documents.values();
+        items
+            .chain(documents.map(|(id, version)| (None, *id, *version)))
+            .collect()
+    }
 }
 
 /// The versions that the tests and section documents of one creation lead to
@@ -290,8 +308,9 @@ pub(super) async fn list_stimuli(
         .collect())
 }
 
-/// The stimulus versions version `version` of `test` pins that are stored
-/// at one of `locations`, each a root and a path within it, each with its
+/// The stimulus versions version `version` of `test` pins that one of
+/// `locations`, each a root and a path within it, holds: one stored there, or
+/// one that an import found the document there to be already. Each has the
 /// location.
 pub(super) async fn list_stimuli_at(
     transaction: &mut Transaction,
@@ -304,11 +323,14 @@ pub(super) async fn list_stimuli_at(
         .map(|(root, path)| (root.uuid(), *path))
         .unzip();
     let pins: Vec<(Uuid, String, Uuid, i32)> = sqlx::query_as(
-        "SELECT DISTINCT v.root_id, v.path, p.content_id, p.content_version FROM test_version_documents p
+        "SELECT DISTINCT held.root_id, held.path, p.content_id, p.content_version
+         FROM test_version_documents p
          JOIN content_versions v
            ON v.tenant_id = p.tenant_id AND v.content_id = p.content_id AND v.version = p.content_version
+         JOIN root_paths held ON held.tenant_id = p.tenant_id AND held.content_id = p.content_id
          WHERE p.test_id = $1 AND p.test_version = $2
-           AND (v.root_id, v.path) IN (SELECT * FROM unnest($3::uuid[], $4::text[]))",
+           AND (held.root_id, held.path) IN (SELECT * FROM unnest($3::uuid[], $4::text[]))
+           AND ((v.root_id, v.path) = (held.root_id, held.path) OR v.version = held.unchanged_version)",
     )
     .bind(test.uuid())
     .bind(version)
@@ -348,6 +370,36 @@ pub(super) async fn list_paths(
     .bind(version)
     .fetch_all(&mut **transaction)
     .await
+}
+
+/// What each of the test versions `versions` pins: the content object and the
+/// number of the version of each item reference, by its identifier, and of
+/// each section and stimulus.
+pub(super) async fn list_references(
+    transaction: &mut Transaction,
+    versions: &[(TestId, i32)],
+) -> Result<BTreeMap<TestId, PinnedReferences>, sqlx::Error> {
+    let (tests, numbers) = unzipped(versions);
+    let pinned: Vec<(Uuid, Option<String>, Uuid, i32)> = sqlx::query_as(
+        "WITH listed AS (SELECT * FROM unnest($1::uuid[], $2::integer[]) AS listed (test_id, test_version))
+         SELECT test_id, reference, item_id, item_version
+         FROM test_version_items JOIN listed USING (test_id, test_version)
+         WHERE test_id = ANY($1)
+         UNION ALL
+         SELECT test_id, NULL, content_id, content_version
+         FROM test_version_documents JOIN listed USING (test_id, test_version)
+         WHERE test_id = ANY($1)",
+    )
+    .bind(&tests)
+    .bind(&numbers)
+    .fetch_all(&mut **transaction)
+    .await?;
+    let mut references: BTreeMap<TestId, PinnedReferences> = BTreeMap::new();
+    for (test, reference, content, version) in pinned {
+        let of_test = references.entry(TestId::from(test)).or_default();
+        of_test.insert((reference, content, version));
+    }
+    Ok(references)
 }
 
 /// The memory that versions `versions` of `test`, all that they pin, and the

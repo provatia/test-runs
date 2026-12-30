@@ -452,7 +452,8 @@ pub(crate) struct PreviewAccess {
     attempt: String,
     /// A candidate session token of the attempt.
     candidate_session_token: String,
-    /// When the preview is removed, unless it is ended before.
+    /// When the preview is removed, unless it is ended before: 23 hours after
+    /// it began.
     #[serde(with = "time::serde::rfc3339")]
     expires_at: OffsetDateTime,
 }
@@ -828,7 +829,7 @@ fn one_item(placed: &PlacedItem) -> Assembly {
         pass_label: None,
         scores_shown: None,
         parts: vec![AssemblyPart {
-            title: "Preview".to_owned(),
+            title: None,
             qti_identifier: None,
             rules: Rules::default(),
             sections: vec![PartSection::Stated(AssemblySection {

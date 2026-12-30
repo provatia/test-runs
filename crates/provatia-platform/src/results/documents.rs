@@ -11,7 +11,7 @@ use axum::response::IntoResponse;
 use futures_util::stream;
 use provatia_kernel_client::{
     self as kernel_client, AttemptId, Client, ContentDescription, ContentId, OutcomeDescription,
-    QtiIdentifier, QtiValue, TestId,
+    QtiIdentifier, QtiValue,
 };
 use provatia_qti::results::{
     AssessmentResult, ItemResult, OutcomeVariable, SessionIdentifier, SessionStatus, TestResult,
@@ -24,15 +24,18 @@ use provatia_qti::{
 use serde_json::{Map, Value, json};
 
 use super::endpoints::published_or_closed;
-use super::of_attempt::{held_attempt, is_cancelled, reopen_items, reopened_items};
-use super::reference_of;
+use super::files::{BegunFile, refuse_passing};
+use super::of_attempt::held_attempt;
+use super::standing::settle_items;
+use super::{reference_of, settle};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change, held_scopes};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::api::problem::{ApiError, Code, KernelProblems, ReadingProblems};
 use crate::archive::archive;
+use crate::examinations::Examination;
 use crate::examinations::entries::{self, DocumentedAttempt};
 use crate::id::{self, ExaminationId, OrganizationId};
 use crate::records::AuditRecord;
@@ -49,14 +52,22 @@ const XML: &str = "application/xml";
     tag = "results",
     summary = "Retrieve the result of an attempt as a QTI document",
     description = "The current result of a completed attempt as an `assessmentResult` of QTI Results Reporting 3.0: the \
-                   outcomes of the test and, for a request that also has `content:read`, each item presented with its \
-                   responses, outcomes, template variables, tries, and time. The candidate is named by the identifier \
-                   of the candidate record, and a file by its path in this API.",
+                   outcomes of the test and, for a request that also has `content:read`, each item presented, named by \
+                   its reference in the test, with its responses, outcomes, template variables, tries, and time; \
+                   `sequenceIndex` tells apart the results of one presented more than once. An outcome that rests on a \
+                   score still awaited has no value, and an item that awaits one the `sessionStatus` \
+                   `pendingExternalScoring`. Each `datestamp` is the time of the revision, by which the later of two \
+                   documents of an attempt is known. The candidate is named by the identifier of the candidate record, \
+                   the attempt by its own, with the address of the assessment platform as its `sourceID`, and a file by \
+                   its path in this API. No name, reference, access need, comment, or right answer is in it: the \
+                   `attempt_id` of the exported table says whose it is. A receiver that validates it may read the line \
+                   breaks of an answer as spaces, by the type the schema gives a value; the result of the attempt keeps \
+                   them.",
     params(("attempt" = id::AttemptId, Path, description = "The attempt, completed")),
     responses(
         (status = 200, description = "The document", body = String, content_type = "application/xml"),
         (status = 404, description = "No attempt of an examination of the organisation has the identifier, it names another type, or the attempt is not completed: `not_found`"),
-        (status = 409, description = "The candidate cancelled the result: `result_cancelled`"),
+        (status = 409, description = "The candidate cancelled the result: `result_cancelled`; or no result of its examination counts while that is rescored: `rescoring_in_progress`; or while its cohort scores are computed: `cohort_scoring_in_progress`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
@@ -76,17 +87,18 @@ pub(crate) async fn get(
         Scope::ResultsRead,
     )
     .await?;
-    let (entry, examination, admitted) = held_attempt(&mut transaction, &attempt)
+    let of = held_attempt(&mut transaction, &attempt)
         .await?
         .ok_or_else(unknown)?;
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    if is_cancelled(&admitted, &attempt) {
+    if of.attempt.cancelled() {
         let detail = format!("the result of {id} is cancelled, which the format cannot say");
         return Err(ApiError::new(Code::ResultCancelled, detail));
     }
+    refuse_passing(of.examination.id, of.examination.held_back)?;
     let mut documents = Documents {
-        test: examination.settings.tested().0,
+        examination: of.examination,
         client,
         organization,
         with_items: held.contains(&Scope::ContentRead),
@@ -94,9 +106,8 @@ pub(crate) async fn get(
         state,
     };
     let documented = DocumentedAttempt {
-        candidate_record: entry.candidate_record,
-        reopened_items: reopened_items(&admitted, &attempt).to_vec(),
-        id: attempt,
+        attempt: of.attempt,
+        candidate_record: of.entry.candidate_record,
     };
     let result = documents.of(&documented).await?.ok_or_else(unknown)?;
     Ok(([(CONTENT_TYPE, XML)], result.to_xml()))
@@ -111,13 +122,14 @@ pub(crate) async fn get(
     description = "A ZIP archive of the document of each completed attempt of a published or closed examination, as \
                    `GET /v1/attempts/{attempt}/result/document` returns it to the same request, named by the attempt's \
                    identifier. Cancelled results and those of withdrawn entries are left out. The export is recorded in \
-                   the audit trail. It is sent as it is written, an attempt at a time, so a failure of the kernel after \
-                   the first ends the answer before the directory of the archive.",
+                   the audit trail. It is sent as it is written, an attempt at a time: a failure of the kernel after \
+                   the first, or a rescoring or a computation of the cohort scores that began or ended since, ends the \
+                   answer before the directory of the archive.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The archive", body = Vec<u8>, content_type = "application/zip"),
-        (status = 409, description = "The examination is a draft: `examination_not_published`"),
-        KernelProblems,
+        (status = 409, description = "The examination is a draft: `examination_not_published`; or no result of it counts while it is rescored: `rescoring_in_progress`; or while its cohort scores are computed: `cohort_scoring_in_progress`"),
+        ReadingProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
 )]
@@ -134,11 +146,13 @@ pub(crate) async fn export(
         published_or_closed(&state, organization, actor, read).await?;
     let held = held_scopes(&mut transaction, actor).await?;
     let attempts = entries::list_documented_attempts(&mut transaction, examination).await?;
+    let of = (organization, examination);
+    let file = BegunFile::begin(&mut transaction, &state.database, of).await?;
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let database = state.database.clone();
     let documents = Documents {
-        test: found.settings.tested().0,
+        examination: found,
         client,
         organization,
         with_items: held.contains(&Scope::ContentRead),
@@ -147,10 +161,10 @@ pub(crate) async fn export(
     };
     let writing = (documents, attempts.into_iter(), turn);
     let files = stream::try_unfold(writing, async |(mut documents, mut attempts, turn)| {
-        for attempt in attempts.by_ref() {
-            if let Some(result) = documents.of(&attempt).await? {
+        for documented in attempts.by_ref() {
+            if let Some(result) = documents.of(&documented).await? {
                 let file = (
-                    format!("{}.xml", attempt.id.as_str()),
+                    format!("{}.xml", documented.attempt.id.as_str()),
                     result.to_xml().into_bytes(),
                 );
                 return Ok(Some((file, (documents, attempts, turn))));
@@ -158,7 +172,7 @@ pub(crate) async fn export(
         }
         Ok::<_, ApiError>(None)
     });
-    let written = archive(files).await?;
+    let written = archive(file.of(files)).await?;
     let access = Access::Scope(Scope::ResultsRead);
     change(&database, organization, actor, access, async |_| {
         let record = AuditRecord::new("examination.export_results", &examination);
@@ -173,8 +187,7 @@ struct Documents {
     state: ApiState,
     client: Client,
     organization: OrganizationId,
-    /// The test.
-    test: TestId,
+    examination: Examination,
     /// Whether the items are written.
     with_items: bool,
     /// The variables that each item version read so far declares ordered.
@@ -187,13 +200,14 @@ impl Documents {
         &mut self,
         documented: &DocumentedAttempt,
     ) -> Result<Option<AssessmentResult>, ApiError> {
-        let attempt = &documented.id;
-        let reopened = &documented.reopened_items;
+        let of = &documented.attempt;
+        let attempt = &of.id;
         // The answers are read only where they are written.
         let read = if self.with_items {
             let read = kernel::if_held(self.client.get_result(attempt).await)?;
             read.map(|mut read| {
-                reopen_items(&mut read, reopened);
+                settle(&mut read, &self.examination, of);
+                settle_items(&mut read.items, &self.examination, of);
                 let revision = (read.scored_test_version, read.revised_at);
                 let outcomes = (read.test_outcomes, read.unsettled_outcomes);
                 (revision, outcomes, read.items)
@@ -201,9 +215,7 @@ impl Documents {
         } else {
             let read = kernel::if_held(self.client.get_result_scores(attempt).await)?;
             read.map(|mut read| {
-                if !reopened.is_empty() {
-                    super::reopen(&mut read);
-                }
+                settle(&mut read, &self.examination, of);
                 let revision = (read.scored_test_version, read.revised_at);
                 let outcomes = (read.test_outcomes, read.unsettled_outcomes);
                 (revision, outcomes, Vec::new())
@@ -212,8 +224,9 @@ impl Documents {
         let Some(((version, revised_at), (values, unsettled), items)) = read else {
             return Ok(None);
         };
+        let (test, _) = self.examination.settings.tested();
         let test = (self.state.descriptions)
-            .of_test(&self.client, self.organization, (&self.test, version))
+            .of_test(&self.client, self.organization, (&test, version))
             .await
             .map_err(|error| kernel::failure(&error))?;
         let datestamp = time(revised_at);

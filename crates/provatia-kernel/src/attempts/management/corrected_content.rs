@@ -476,9 +476,9 @@ pub(super) async fn compare_test(
             item => item.unwrap_or_else(|_| ComparedItem::not_delivered()),
         };
         compared.scores_otherwise |= item.counts_otherwise;
-        let refused = if row.pinned > row.scored {
+        let refused: Vec<Difference> = if row.pinned > row.scored {
             compared.items.insert(row.item, row.pinned);
-            item.differences
+            item.differences.into_iter().chain(item.annulment).collect()
         } else {
             let kept = "has another highest score than the one that scores it";
             let differs = item.counts_otherwise.then(|| Difference::of_points(kept));
@@ -502,6 +502,9 @@ pub(super) struct ComparedItem {
     counts_otherwise: bool,
     /// What keeps it from replacing that one.
     differences: Vec<Difference>,
+    /// What keeps it from giving the points of an annulled item in the place
+    /// of that one, where the item is annulled.
+    annulment: Option<Difference>,
 }
 
 impl ComparedItem {
@@ -511,6 +514,7 @@ impl ComparedItem {
         Self {
             counts_otherwise: false,
             differences: vec![Difference::of_item(ContentDifferenceKind::Content, detail)],
+            annulment: None,
         }
     }
 
@@ -630,6 +634,7 @@ fn compare(
 ) -> Result<ComparedItem, ApiError> {
     let mut counts_otherwise = false;
     let mut differences = Vec::new();
+    let mut annulment = None;
     let pinned = delivered
         .pins()
         .values()
@@ -640,6 +645,12 @@ fn compare(
         })?;
         let (ours, theirs) = (replaced.item(), version.content.item());
         counts_otherwise |= has_other_maximum(ours, theirs);
+        if replaced.is_annulled() {
+            let refused = version.content.annulled(&version.content).err();
+            annulment = refused.map(|error| {
+                Difference::of_points(&format!("cannot be annulled, as the item is: {error}"))
+            });
+        }
         let found = [
             replaced.differing_response(&version.content).map(|response| {
                 Difference::of_item(
@@ -673,6 +684,7 @@ fn compare(
     Ok(ComparedItem {
         counts_otherwise,
         differences,
+        annulment,
     })
 }
 

@@ -63,15 +63,18 @@ function blockOfRow(row: SheetRow): Block {
   }
   const counted = COUNTED.exec(number);
   const named = EXPLANATION.exec(explanation);
+  const texts = options.slice(0, count);
+  const lines = texts.map((cell) => lineOf(cell));
+  // A letter in some of the cells alone is an initial: `B. J. Habibie`.
+  const areLettered = lines.every(
+    ({ letter }, index) => letter === letterOf(index),
+  );
   return blockOf({
     number: counted === null ? undefined : Number(counted[1]),
     text: text.split("\n"),
     ...(count > 0 && {
       options: {
-        texts: options.slice(0, count).map((cell, index) => {
-          const { letter, rest } = lineOf(cell);
-          return letter === letterOf(index) ? rest : cell;
-        }),
+        texts: areLettered ? lines.map(({ rest }) => rest) : texts,
         isSmall: false,
       },
     }),

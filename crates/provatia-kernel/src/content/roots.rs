@@ -1,10 +1,9 @@
-//! Roots, which hold documents, parts, and assets at paths, and the items
-//! and sections of other roots placed in them, each in one version.
+//! Roots, which hold documents and assets at paths, and the items and sections
+//! of other roots placed in them, each in one version.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use axum::Json;
-use axum::body::Bytes;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
@@ -19,15 +18,15 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::objects::{self, Hold};
-use super::{Location, assets, nfc, parts, versions};
+use super::{Location, assets, nfc, versions};
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid};
 use crate::database::locks::{self, LockKey, LockMode};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{AssetId, ContentId, ContentKind, ItemId, RootId, SectionId, TenantId};
+use crate::storage::AssetObject;
 use crate::storage::Storage;
-use crate::storage::{AssetObject, StoredAsset};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
@@ -374,8 +373,8 @@ pub(crate) struct FileQuery {
             description = "The file",
             content((String = "application/xml"), ("*/*")),
             headers(
-                ("X-Content-Type-Options" = String, description = "With a part or an asset: `nosniff`"),
-                ("Content-Security-Policy" = String, description = "With a part or an asset: `sandbox`, so that one opened as a page runs in an opaque origin"),
+                ("X-Content-Type-Options" = String, description = "With an asset: `nosniff`"),
+                ("Content-Security-Policy" = String, description = "With an asset: `sandbox`, so that one opened as a page runs in an opaque origin"),
             )
         ),
         (status = 404, description = "No such root, an identifier of another type, or nothing at the path: `not_found`"),
@@ -408,7 +407,6 @@ pub(crate) async fn file(
         }
         None => None,
     };
-    let part = parts::load(&mut transaction, root, &path).await?;
     let asset: Option<(Vec<u8>, Uuid, String)> = sqlx::query_as(
         "SELECT digest, object_id, media_type FROM assets WHERE root_id = $1 AND path = $2",
     )
@@ -419,13 +417,6 @@ pub(crate) async fn file(
     transaction.commit().await?;
     if let Some(held) = document {
         return Ok(versions::xml_response(held.document));
-    }
-    if let Some(part) = part {
-        let media_type = assets::media_type(&path).to_owned();
-        return Ok(assets::response(
-            media_type,
-            StoredAsset::from(Bytes::from(part)),
-        ));
     }
     let (digest, object, media_type) = asset.ok_or_else(nothing)?;
     let asset = storage
@@ -477,8 +468,8 @@ pub(crate) async fn list_empty(
     .await
 }
 
-/// Deletes `root` with its paths, parts, and assets, unless a request added
-/// to it since [`list_empty`] listed it; whether it did.
+/// Deletes `root` with its paths and assets, unless a request added to it since
+/// [`list_empty`] listed it; whether it did.
 pub(crate) async fn delete_empty(
     transaction: &mut Transaction,
     (tenant, root): (TenantId, Uuid),
@@ -497,7 +488,6 @@ pub(crate) async fn delete_empty(
     }
     for statement in [
         "DELETE FROM package_imports WHERE root_id = $1",
-        "DELETE FROM parts WHERE root_id = $1",
         "DELETE FROM root_paths WHERE root_id = $1",
         "DELETE FROM assets WHERE root_id = $1",
         "DELETE FROM content_roots WHERE root_id = $1",
@@ -598,20 +588,21 @@ pub(super) enum PathHolder {
     /// object, whose versions the path may hold already, unless one is
     /// placed there.
     Content(Uuid),
+    /// The same, of which another root stores the version of this number, that
+    /// the document at the path was when an import created the root.
+    Unchanged(Uuid, i32),
     /// An asset, which no other path holds.
     Asset(AssetId),
-    /// A part, which `parts` keeps under the path.
-    Part,
 }
 
 impl PathHolder {
-    /// The holder as a row of `root_paths` names it: the content object,
-    /// the asset, and whether it is a part.
-    fn columns(&self) -> (Option<Uuid>, Option<Uuid>, bool) {
+    /// The holder as a row of `root_paths` names it: the content object, the
+    /// version it was unchanged from, and the asset.
+    fn columns(&self) -> (Option<Uuid>, Option<i32>, Option<Uuid>) {
         match self {
-            PathHolder::Content(id) => (Some(*id), None, false),
-            PathHolder::Asset(id) => (None, Some(id.uuid()), false),
-            PathHolder::Part => (None, None, true),
+            PathHolder::Content(id) => (Some(*id), None, None),
+            PathHolder::Unchanged(id, version) => (Some(*id), Some(*version), None),
+            PathHolder::Asset(id) => (None, None, Some(id.uuid())),
         }
     }
 }
@@ -626,25 +617,26 @@ pub(super) async fn insert_paths(
 ) -> Result<(), sqlx::Error> {
     let mut paths = Vec::with_capacity(holders.len());
     let mut contents = Vec::with_capacity(holders.len());
+    let mut unchanged = Vec::with_capacity(holders.len());
     let mut assets = Vec::with_capacity(holders.len());
-    let mut parts = Vec::with_capacity(holders.len());
     for (path, holder) in holders {
-        let (content, asset, part) = holder.columns();
+        let (content, version, asset) = holder.columns();
         paths.push(*path);
         contents.push(content);
+        unchanged.push(version);
         assets.push(asset);
-        parts.push(part);
     }
     sqlx::query(
-        "INSERT INTO root_paths (tenant_id, root_id, path, content_id, asset_id, part)
-         SELECT $1, $2, held.* FROM unnest($3::text[], $4::uuid[], $5::uuid[], $6::boolean[]) AS held",
+        "INSERT INTO root_paths (tenant_id, root_id, path, content_id, unchanged_version, asset_id)
+         SELECT $1, $2, held.*
+         FROM unnest($3::text[], $4::uuid[], $5::integer[], $6::uuid[]) AS held",
     )
     .bind(tenant.uuid())
     .bind(root.uuid())
     .bind(&paths)
     .bind(&contents)
+    .bind(&unchanged)
     .bind(&assets)
-    .bind(&parts)
     .execute(&mut **transaction)
     .await?;
     Ok(())
@@ -658,12 +650,12 @@ pub(super) async fn insert_path(
     location: &Location,
     holder: PathHolder,
 ) -> Result<(), ApiError> {
-    let (content, asset, part) = holder.columns();
+    let (content, unchanged, asset) = holder.columns();
     // A path found in use may be freed before what holds it is read, by the
     // deletion of a content object, and is then taken.
     loop {
         let inserted = sqlx::query(
-            "INSERT INTO root_paths (tenant_id, root_id, path, content_id, asset_id, part)
+            "INSERT INTO root_paths (tenant_id, root_id, path, content_id, unchanged_version, asset_id)
              VALUES ($1, $2, $3, $4, $5, $6)
              ON CONFLICT ON CONSTRAINT root_paths_path DO NOTHING",
         )
@@ -671,8 +663,8 @@ pub(super) async fn insert_path(
         .bind(location.root.uuid())
         .bind(&location.path)
         .bind(content)
+        .bind(unchanged)
         .bind(asset)
-        .bind(part)
         .execute(&mut **transaction)
         .await?
         .rows_affected();
@@ -706,8 +698,8 @@ async fn insert_placements(
 ) -> Result<(), sqlx::Error> {
     let (ids, versions): (Vec<Uuid>, Vec<i32>) = versions.iter().copied().unzip();
     sqlx::query(
-        "INSERT INTO root_paths (tenant_id, root_id, path, content_id, placed_version, part)
-         SELECT $1, $2, placed.*, false
+        "INSERT INTO root_paths (tenant_id, root_id, path, content_id, placed_version)
+         SELECT $1, $2, placed.*
          FROM unnest($3::text[], $4::uuid[], $5::integer[]) AS placed",
     )
     .bind(tenant.uuid())
@@ -718,6 +710,55 @@ async fn insert_placements(
     .execute(&mut **transaction)
     .await?;
     Ok(())
+}
+
+/// The content objects at the paths of `root` that an import found unchanged,
+/// in order of path.
+pub(super) async fn list_unchanged(
+    transaction: &mut Transaction,
+    root: RootId,
+) -> Result<Vec<ContentId>, sqlx::Error> {
+    let unchanged: Vec<(ContentKind, Uuid)> = sqlx::query_as(
+        "SELECT o.kind, p.content_id
+         FROM root_paths p JOIN content_objects o USING (tenant_id, content_id)
+         WHERE p.root_id = $1 AND p.unchanged_version IS NOT NULL ORDER BY p.path",
+    )
+    .bind(root.uuid())
+    .fetch_all(&mut **transaction)
+    .await?;
+    let unchanged = unchanged.into_iter();
+    Ok(unchanged
+        .map(|(kind, uuid)| ContentId { kind, uuid })
+        .collect())
+}
+
+/// Where each of `versions`, a content object and the number of its version,
+/// is held unchanged by a root of `roots`, that an import created.
+pub(super) async fn list_unchanged_at(
+    transaction: &mut Transaction,
+    roots: &[RootId],
+    versions: &[(Uuid, i32)],
+) -> Result<BTreeMap<(Uuid, i32), Vec<Location>>, sqlx::Error> {
+    let roots: Vec<Uuid> = roots.iter().map(|root| root.uuid()).collect();
+    let (ids, numbers): (Vec<Uuid>, Vec<i32>) = versions.iter().copied().unzip();
+    let held: Vec<(Uuid, i32, Uuid, String)> = sqlx::query_as(
+        "SELECT p.content_id, p.unchanged_version, p.root_id, p.path
+         FROM unnest($1::uuid[], $2::integer[]) AS listed (content_id, version)
+         JOIN root_paths p ON p.content_id = listed.content_id AND p.unchanged_version = listed.version
+         WHERE p.root_id = ANY($3) ORDER BY p.root_id, p.path",
+    )
+    .bind(&ids)
+    .bind(&numbers)
+    .bind(&roots)
+    .fetch_all(&mut **transaction)
+    .await?;
+    let mut at: BTreeMap<(Uuid, i32), Vec<Location>> = BTreeMap::new();
+    for (id, version, root, path) in held {
+        let root = RootId::from(root);
+        let held = at.entry((id, version)).or_default();
+        held.push(Location { root, path });
+    }
+    Ok(at)
 }
 
 /// When the root `id`, which the tenant has, was created.

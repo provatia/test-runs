@@ -310,7 +310,6 @@ async fn the_item_view_carries_no_other_member() {
     assert_eq!(
         members,
         [
-            "answer_final_once_chosen",
             "asset_urls_valid_seconds",
             "attempt",
             "awaiting_stage",

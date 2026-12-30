@@ -454,6 +454,13 @@ impl Instance {
             LocalServer::serve(listener, app).await
         }
         .expect("the instance's address");
+        if test_clock {
+            // While its clock stands still, it notes nothing, which is no outage.
+            sqlx::query("DELETE FROM serving")
+                .execute(&database.pool)
+                .await
+                .expect("the note is deleted");
+        }
         Self {
             server,
             database,

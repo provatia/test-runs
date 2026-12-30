@@ -292,12 +292,12 @@ test("a test part begins with each section that closes the one before", () => {
     settings: { title: "Essay", closesBefore: true },
   });
   expect(assemblyOf(closed)).toMatchObject({
-    parts: [{ sections: [{}] }, { title: "Essay", sections: [{}] }],
+    parts: [{ sections: [{ title: "" }] }, { sections: [{ title: "Essay" }] }],
   });
   // The section that becomes the first has none before it to close.
   const moved = changed(closed, { kind: "move section", from: 1, to: 0 });
   expect(assemblyOf(moved)).toMatchObject({
-    parts: [{ title: "Essay", sections: [{}] }, { sections: [{}] }],
+    parts: [{ sections: [{ title: "Essay" }] }, { sections: [{ title: "" }] }],
   });
 });
 
@@ -307,9 +307,7 @@ test("the only section has the title of the test until it is given one", () => {
     settings: { title: "Moons" },
   });
   const sent = assemblyOf(draft);
-  expect(sent).toMatchObject({
-    parts: [{ title: "Moons", sections: [{ title: "Moons" }] }],
-  });
+  expect(sent).toMatchObject({ parts: [{ sections: [{ title: "Moons" }] }] });
   expect(draftOf(sent as Assembly, PROPOSED).sections[0]?.title).toBe("");
   // One of two says itself that it has none.
   expect(assemblyOf(changed(draft, { kind: "add section" }))).toMatchObject({
@@ -405,7 +403,24 @@ test("a test part that is parted keeps its title and identifier, and the new one
     settings: { closesBefore: true },
   });
   expect(sentParts(parted)).toBe("P1:A|new:B");
-  expect(assemblyOf(parted)).toHaveProperty("parts.1.title", "B");
+  expect(assemblyOf(parted)).toHaveProperty("parts.0.title", "Part 1");
+  expect(assemblyOf(parted)).not.toHaveProperty("parts.1.title");
+});
+
+/** platform/test-assembly#Test part titled by its sections */
+test("a test part that is called by its sections states no title, so that it takes those of any section renamed", () => {
+  const [{ sections }] = ASSEMBLY.parts;
+  const stated = (title?: string) => {
+    const part = { sections, ...(title === undefined ? {} : { title }) };
+    return assemblyOf(draftOf({ ...ASSEMBLY, parts: [part] }, PROPOSED));
+  };
+  for (const title of [undefined, "Linear equations, Quadratics"]) {
+    expect(stated(title)).not.toHaveProperty("parts.0.title");
+  }
+  expect(stated("Linear equations")).toHaveProperty(
+    "parts.0.title",
+    "Linear equations",
+  );
 });
 
 test("a number that is none is sent as entered, for the API to refuse", () => {

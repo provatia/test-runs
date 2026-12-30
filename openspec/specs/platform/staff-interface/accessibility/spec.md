@@ -18,7 +18,7 @@ Every screen of the staff interface SHALL conform to WCAG 2.2 level AA.
 - **THEN** the mark chosen is apart from the others, and its number has a contrast of at least 4.5 to 1
 
 ### Requirement: Keyboard and screen reader operation
-Every operation of the staff interface SHALL be performable with a keyboard alone, and every control, state, and change of state SHALL be announced by a screen reader. What opens or is answered late SHALL leave the focus with a staff member who has moved it meanwhile. The focus of a control that goes with the entry of a form it removes SHALL go to the control that adds one. What stays in place as the page scrolls SHALL neither cover a control that has the focus nor hold one out of view.
+Every operation SHALL be performable with a keyboard alone, and every control, state, and change of state SHALL be announced by a screen reader. What opens or is answered late SHALL leave the focus with a staff member who has moved it meanwhile. Where the control that has it goes, the focus SHALL go to what takes its place, the next of its kind, what adds one, or else the heading. What stays in place as the page scrolls SHALL neither cover a control that has the focus nor hold one out of view.
 
 #### Scenario: Minutes typed as the choices open
 - **WHEN** an invigilator opens the choice of more time and is at the field of other minutes, by the keyboard, before the browser has told the interface that the choice is open
@@ -27,6 +27,14 @@ Every operation of the staff interface SHALL be performable with a keyboard alon
 #### Scenario: Entry of a form taken out
 - **WHEN** an administrator who publishes an adaptive test, with the keyboard alone, takes out the second of two CAT engines
 - **THEN** the focus is on the button that adds a CAT engine
+
+#### Scenario: Start code released with the keyboard
+- **WHEN** a coordinator presses "Release the start code" with the keyboard
+- **THEN** the focus is on the start code, which a screen reader reads out
+
+#### Scenario: Results released with the keyboard
+- **WHEN** an administrator releases every result of an examination with the keyboard, and the button goes
+- **THEN** the focus is on the heading of the results
 
 #### Scenario: Focus on a phone
 - **WHEN** a staff member moves with the Tab key through a list longer than the screen, on one so narrow that the areas are a bar at its end
@@ -39,6 +47,14 @@ Every operation of the staff interface SHALL be performable with a keyboard alon
 #### Scenario: Admission by keyboard
 - **WHEN** an invigilator using only a keyboard and a screen reader opens the invigilation screen while one entry waits
 - **THEN** the screen reader announces the waiting candidate's name and reference, and the invigilator admits the entry without a pointer
+
+#### Scenario: Signed in with the keyboard
+- **WHEN** a staff member types the last digit of the code that signs them in
+- **THEN** the focus is on the heading of the screen that takes the place of the sign-in
+
+#### Scenario: Required field left to fill in
+- **WHEN** a form opens with an empty field that is required
+- **THEN** a screen reader is told that the field is required, and not that its entry is invalid
 
 #### Scenario: Recording read again
 - **WHEN** a marker presses "Try again" with the keyboard beside a recording that was not read
@@ -53,7 +69,7 @@ Every screen of the staff interface SHALL need no horizontal scrolling of the pa
 
 #### Scenario: Text enlarged on a phone
 - **WHEN** staff open any screen in a viewport 320 CSS pixels wide with the text of their browser at 200%
-- **THEN** the page does not scroll horizontally, and a date and time shows every digit of its parts
+- **THEN** the page does not scroll horizontally, a date and time shows every digit of its parts, and a fact stands under its name where a word of either finds no room beside the other
 
 #### Scenario: Table on a phone
 - **WHEN** an invigilator opens the report of an examination in a viewport 320 CSS pixels wide
@@ -144,11 +160,15 @@ Where the staff interface lists things to be found by their names or numbers, as
 - **THEN** they may tick "Ani", "Citra", and "Joko", in that order
 
 ### Requirement: Times in the browser's time zone
-The staff interface SHALL show every time, and take every time a staff member enters, in the time zone of the browser, SHALL name that time zone on each screen of a staff session, and SHALL send times to the API in UTC.
+The staff interface SHALL show every time, and take every time a staff member enters, in the time zone of the browser, SHALL name that time zone on each screen of a staff session and on what is printed or downloaded, as WIB, WITA, or WIT where it is one of Indonesia's, and otherwise as the browser names it in the language shown, and SHALL send times to the API in UTC.
 
 #### Scenario: Opening time entered in Jakarta
 - **WHEN** an invigilator whose browser's time zone is `Asia/Jakarta` enters 2027-01-11 15:00 as an examination's `opens_at`
-- **THEN** the request carries `2027-01-11T08:00:00Z`, and the page names the time zone `Asia/Jakarta`
+- **THEN** the request carries `2027-01-11T08:00:00Z`, and the page names the time zone WIB
+
+#### Scenario: Time zones by the names people give them
+- **WHEN** staff members whose browsers' time zones are `Asia/Makassar` and `Asia/Singapore` read the interface in English and in Indonesian
+- **THEN** the page names WITA to the first in both, and to the second Singapore Time and Waktu Singapura
 
 ### Requirement: Dates entered by their parts
 The staff interface SHALL ask for a date by its day, its month, and its year, and for a time by its hour and its minute, each in a field named in the words of the locale, since a browser writes a date as its own language does, and 01/11 is two dates. What is typed into a pressed field SHALL replace what it held. One that limits a list, or stands in the sentence of a new examination, SHALL count once it is entered, and one that does not exist SHALL change nothing, which its field SHALL say.

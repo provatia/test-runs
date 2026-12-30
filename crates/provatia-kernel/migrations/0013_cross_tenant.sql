@@ -1,7 +1,8 @@
 -- Cross-tenant reads: the functions through which provatia_directory, which
 -- reads no tenant data, claims the rows of the queues of background work,
--- counts what the gauges of the operational metrics report, and deletes what
--- has expired, across every tenant of the database.
+-- counts what the gauges of the operational metrics report, finds whom an
+-- outage met, and deletes what has expired, across every tenant of the
+-- database.
 -- Each runs as a role that a policy of its own lets read every tenant's rows
 -- of the tables it reads, and of no other, and returns identifiers and
 -- counts alone.
@@ -163,7 +164,9 @@ CREATE POLICY metrics ON event_reads FOR SELECT TO provatia_metrics USING (true)
 CREATE POLICY metrics ON tenants FOR SELECT TO provatia_metrics USING (true);
 CREATE POLICY metrics ON api_credentials FOR SELECT TO provatia_metrics USING (true);
 CREATE POLICY metrics ON cat_engine_calls FOR SELECT TO provatia_metrics USING (true);
-GRANT SELECT ON attempts, attempt_deadlines, events, event_reads, cat_engine_calls TO provatia_metrics;
+CREATE POLICY metrics ON deliveries FOR SELECT TO provatia_metrics USING (true);
+GRANT SELECT ON attempts, attempt_deadlines, events, event_reads, cat_engine_calls, deliveries
+    TO provatia_metrics;
 GRANT SELECT (tenant_id, state) ON tenants TO provatia_metrics;
 GRANT SELECT (tenant_id, credential_id, expires_at, revoked_at) ON api_credentials TO provatia_metrics;
 
@@ -216,11 +219,30 @@ CREATE FUNCTION provatia_cat_engine_failures() RETURNS bigint
         SELECT coalesce(sum(failures), 0) FROM public.cat_engine_calls
     $$;
 
+-- Each tenant that is not being deleted, with its deliveries that have an open
+-- attempt and end at `ends_from` or later, and before `ends_before`.
+CREATE FUNCTION provatia_deliveries_ending(ends_from timestamptz, ends_before timestamptz)
+    RETURNS TABLE (tenant_id uuid, deliveries uuid[])
+    LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
+    AS $$
+        SELECT tenant.tenant_id, array_remove(array_agg(delivery.delivery_id), NULL)
+        FROM public.tenants AS tenant LEFT JOIN public.deliveries AS delivery
+            ON delivery.tenant_id = tenant.tenant_id AND delivery.removal_job IS NULL
+            AND delivery.ends_at >= ends_from AND delivery.ends_at < ends_before
+            AND EXISTS (
+                SELECT FROM public.attempts AS attempt
+                WHERE attempt.tenant_id = delivery.tenant_id AND attempt.delivery_id = delivery.delivery_id
+                    AND attempt.state <> 'completed' AND attempt.removal_job IS NULL)
+        WHERE tenant.state <> 'deleting'
+        GROUP BY tenant.tenant_id
+    $$;
+
 GRANT CREATE ON SCHEMA public TO provatia_metrics;
 ALTER FUNCTION provatia_attempts_in_progress OWNER TO provatia_metrics;
 ALTER FUNCTION provatia_attempts_overdue OWNER TO provatia_metrics;
 ALTER FUNCTION provatia_event_lags OWNER TO provatia_metrics;
 ALTER FUNCTION provatia_cat_engine_failures OWNER TO provatia_metrics;
+ALTER FUNCTION provatia_deliveries_ending OWNER TO provatia_metrics;
 REVOKE CREATE ON SCHEMA public FROM provatia_metrics;
 
 -- provatia_expiry reads and deletes every tenant's expired idempotency keys,
@@ -321,6 +343,7 @@ REVOKE ALL ON FUNCTION
     provatia_attempts_overdue,
     provatia_event_lags,
     provatia_cat_engine_failures,
+    provatia_deliveries_ending,
     provatia_delete_expired_idempotency_keys,
     provatia_delete_expired_candidate_session_tokens,
     provatia_delete_expired_events
@@ -334,6 +357,7 @@ GRANT EXECUTE ON FUNCTION
     provatia_attempts_overdue,
     provatia_event_lags,
     provatia_cat_engine_failures,
+    provatia_deliveries_ending,
     provatia_delete_expired_idempotency_keys,
     provatia_delete_expired_candidate_session_tokens,
     provatia_delete_expired_events

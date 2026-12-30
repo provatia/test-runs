@@ -118,6 +118,15 @@ function judgedWith(
   );
 }
 
+/** The points that `options` state, each behind its letter. */
+function givenBy(options: PlainQuestion["options"]): string {
+  return options
+    .flatMap(({ id, points }) =>
+      points === undefined ? [] : [`${id} ${points}`],
+    )
+    .join(", ");
+}
+
 /**
  * What `copies` say together. An answer counts where they state no other, and
  * so do the column of a statement and the points of an option.
@@ -138,6 +147,16 @@ function joined(copies: Copies): Asking {
   );
   const answered = copies.find(({ question }) => question.right.length > 0);
   const right = answers.length > 1 ? [] : (answered?.question.right ?? []);
+  const areGivenTwice = first.question.options.some(
+    (_option, index) =>
+      said(({ question }) => question.options[index]?.points).length > 1,
+  );
+  const unclear = [
+    ...(right.length === 0 ? answers : []),
+    ...(areGivenTwice
+      ? said(({ question }) => givenBy(question.options) || undefined)
+      : []),
+  ];
   return {
     ...first,
     question: {
@@ -153,7 +172,7 @@ function joined(copies: Copies): Asking {
       guide: lines(({ guide }) => guide),
       explanation: lines(({ explanation }) => explanation),
     },
-    unclear: right.length === 0 ? answers.join(OR) || undefined : undefined,
+    unclear: unclear.join(OR) || undefined,
     leftOut: [...new Set(copies.flatMap(({ leftOut }) => leftOut))],
   };
 }
@@ -377,6 +396,9 @@ export function FoundNote({
   const lacking = points === undefined ? withoutPoints(question) : [];
   const given = options.filter((option) => !lacking.includes(option));
   const wanting = [
+    ...(points === undefined && block.unclear !== undefined
+      ? [words.unclearAnswer(block.unclear)]
+      : []),
     ...lacking.map(({ id }) => words.lacksPoints(id)),
     ...twinsOf(question, statement).map(({ name, twin }) =>
       words.readsAs(name, twin),
@@ -388,9 +410,7 @@ export function FoundNote({
   return (
     <>
       {points === undefined ? (
-        words.optionPoints(
-          given.map((each) => `${each.id} ${each.points ?? ""}`).join(", "),
-        )
+        words.optionPoints(givenBy(given))
       ) : isEssay(question) ? (
         questionKinds.essay
       ) : (

@@ -150,10 +150,17 @@ When a value, a label, or a range that an issued report holds changes, by a mark
 
 #### Scenario: Label corrected
 - **WHEN** an examination is rescored with a version of its test that labels the outcome `SCALED` "Skor TOEFL ITP" in place of "Skor", and changes no score
-- **THEN** within 60 seconds each issued report that shows `SCALED` is withdrawn, and the one issued in its place has the new label
+- **THEN** each issued report that shows `SCALED` stays issued until the rescoring has ended, and within 60 seconds after that it is withdrawn, and the one issued in its place has the new label
 
 #### Scenario: Rescoring that changes no value of the report
 - **WHEN** a rescoring changes an item's outcome `RAW` that the examination does not give its candidates, and no value a report shows
+- **THEN** every report keeps its number
+
+### Requirement: Report of a result that is final no more
+Where the result of an issued report is `final` no more, since a mark of it was let go or its cohort scores count no more (`specs/platform/cohort-scoring` "Cohort scores that count no more"), the assessment platform SHALL withdraw the report within 60 seconds, and SHALL issue another once the result is `final`. While the examination is rescored or its cohort scores are computed, it SHALL leave each report as it is, so that one whose values these leave keeps its number.
+
+#### Scenario: Cohort scores computed again to the same values
+- **WHEN** an administrator has the cohort scores of an examination computed again whose released results are issued as reports, and no score changes
 - **THEN** every report keeps its number
 
 ### Requirement: Report of a renamed organisation
@@ -194,7 +201,7 @@ The assessment platform SHALL erase the reports of an attempt when its candidate
 - **THEN** the assessment platform answers 404
 
 ### Requirement: Report downloaded by its candidate
-An entry token of a released entry SHALL download each report issued for the entry, as a PDF document of one A4 page holding the report's values, its number, and its QR code. Its candidate SHALL find the download on the page of `specs/platform/candidate-interface` "Released result", beside the result of each attempt that has a report, and beside one that has none the reason: that a report is issued once the result is final, or that the attempt was terminated.
+An entry token of a released entry SHALL download each report issued for the entry, as a PDF document of one A4 page holding the report's values, its number, and its QR code. Its candidate SHALL find the download on the page of `specs/platform/candidate-interface` "Released result", beside each final result that has a report, and beside any other the reason for none: that a report is issued once the result is final, or that the attempt was terminated.
 
 #### Scenario: Report downloaded
 - **WHEN** a candidate of an examination whose results are issued as reports enters the access code after the release and downloads the report
@@ -259,6 +266,10 @@ Before the reports, the document of an examination or of a room SHALL list each 
 #### Scenario: Candidates who have none
 - **WHEN** a staff member downloads in Indonesian the reports of an examination in which the entry 1 made no attempt, and the attempt of the entry 7 awaits a mark
 - **THEN** the first page lists 1 with "Tidak mengerjakan" and 7 with "Belum final", each with its candidate's name and reference, and neither has a page
+
+#### Scenario: Cohort score that counts no more
+- **WHEN** a staff member downloads in Indonesian the reports of an examination in which the entry 9 is released and has no report, while its cohort scores count no more (`specs/platform/cohort-scoring`)
+- **THEN** the first page lists 9 with "Belum final"
 
 #### Scenario: Absent candidate of another room
 - **WHEN** a staff member with the roles `invigilator` and `results`, assigned to the room "Lab 2" alone, downloads the reports of an examination in whose room "Lab 3" the result of one candidate is not released, and the others, one of them withdrawn, made no attempt

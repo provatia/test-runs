@@ -24,8 +24,8 @@ When an attempt is completed, the kernel SHALL produce a result containing the t
 ### Requirement: Moment an attempt completed
 The result of an attempt and its `attempt.completed` event SHALL give the moment the attempt completed: that of the request that ended it, or, where the end of its time or of its delivery did, that end, however late the kernel comes to it.
 
-#### Scenario: Time and end that passed while the kernel did not run
-- **WHEN** a delivery ends 15 minutes after an attempt of a test of 10 minutes started, a second attempt started 8 minutes after the first, and the kernel does not run from then until 30 minutes after the first started
+#### Scenario: Time and end that the kernel came to late
+- **WHEN** a delivery ends 15 minutes after an attempt of a test of 10 minutes started, a second attempt started 8 minutes after the first, and the kernel, which serves all along, comes to both only 30 minutes after the first started
 - **THEN** the result and the event of the first say that it completed 10 minutes after it started, and those of the second at the delivery's end
 
 ### Requirement: Items never opened
@@ -389,11 +389,15 @@ The kernel SHALL refuse to annul an item that the test version does not pin, one
 - **THEN** one is accepted, and the other refused
 
 ### Requirement: Annulled item that is corrected
-A rescoring with a version of an annulled item, the one that scored it before included, SHALL take the place of the annulment in each attempt that it can score, and leave it in place in any other.
+A rescoring with a version of an annulled item, the one that scored it before included, SHALL take the place of the annulment in each attempt that it can score, and leave it in place in any other. A rescoring with a version of the test SHALL leave the item annulled, with the points of the version that the test pins, and the kernel SHALL refuse it where that version cannot be annulled.
 
 #### Scenario: Version in the place of an annulment
 - **WHEN** an item is annulled, and its delivery is then rescored with the version that scored it before
 - **THEN** each attempt has the score it had before the annulment, and its result no longer names the item as annulled
+
+#### Scenario: Annulled item that a corrected test pins
+- **WHEN** an item worth 1 point is annulled, and its delivery is then rescored with a version of the test that pins a version of the item worth 2 points
+- **THEN** each attempt that was given the item has 2 points for it, and its result names the item as annulled
 
 ### Requirement: Corrected content of a delivery
 The kernel SHALL list, for a delivery, each item whose latest version is later than the one that scores it there and has another document, and its test where the scoring of its latest version, or the points of an item it pins, differ from those in force, the latest stored first, each with that version, its title, when it was stored, and what a rescoring would be refused for. The test SHALL name each conversion table, pass mark, and weight that changed, and the items it replaces.

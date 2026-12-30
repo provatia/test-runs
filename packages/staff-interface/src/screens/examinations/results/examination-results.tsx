@@ -23,7 +23,7 @@ import { FileButton } from "../../../forms/file-button.tsx";
 import { ChoiceBox, useChoices, useChosen } from "../../../lists/choices.tsx";
 import { Listing } from "../../../lists/listing.tsx";
 import { SearchField } from "../../../lists/search-field.tsx";
-import { useStrings } from "../../../locales/localization.tsx";
+import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import {
   examinationsStrings,
   listEntryStrings,
@@ -36,7 +36,11 @@ import { type AttemptOf, AttemptRow, useAttempts } from "./attempts.tsx";
 import { LeastRight } from "./least-right.tsx";
 import { Release } from "./release.tsx";
 import { ReportsDownload } from "./reports-download.tsx";
-import { useScoresAtWork, useUntilEnded } from "./scores-at-work.tsx";
+import {
+  CohortScoresAwaited,
+  useScoresAtWork,
+  useUntilEnded,
+} from "./scores-at-work.tsx";
 import { resultsWorkbook } from "./workbook.ts";
 
 /**
@@ -147,6 +151,7 @@ export function ExaminationResults({
   const { examinations: shared, results: words } =
     examinationsStrings.useStrings();
   const list = listEntryStrings.useStrings();
+  const language = useLanguage();
   const path = `/v1/examinations/${id}`;
   const examination = useLoaded<ExaminationInFull>(path);
   const counts = useLoaded<ReleaseCounts>(`${path}/release`);
@@ -166,7 +171,7 @@ export function ExaminationResults({
   const releasing = useOperation();
   const [isChoosing, setIsChoosing] = useState(false);
   const choices = useChoices<string>();
-  const chosen = useChosen(choices);
+  const chosen = new Set(useChosen(choices));
   // What a release takes is what was counted, and no result that became
   // final since.
   const final = useMemo(
@@ -174,6 +179,10 @@ export function ExaminationResults({
     [counts.value],
   );
   const releasable = useMemo(() => new Set(final), [final]);
+  const withIncidents = useMemo(
+    () => new Set(counts.value?.releasable_with_incidents),
+    [counts.value],
+  );
   const rankedBy = examination.value?.rank?.outcomes[0];
   const { reload: reloadResults } = results;
   const { reload: reloadCounts } = counts;
@@ -190,6 +199,7 @@ export function ExaminationResults({
           note={entry.reference}
           examination={id}
           rankedBy={rankedBy}
+          hasIncident={withIncidents.has(entry.entry)}
           row={shown}
           actions={
             isChoosing &&
@@ -206,7 +216,7 @@ export function ExaminationResults({
         />
       );
     },
-    [id, words, rankedBy, isChoosing, choices, releasable],
+    [id, words, rankedBy, isChoosing, choices, releasable, withIncidents],
   );
   const parent = {
     to: `/examinations/${id}`,
@@ -235,7 +245,7 @@ export function ExaminationResults({
   } = counts.value;
   const releases = scopes.includes("results:release") && state === "closed";
   const toRelease = isChoosing
-    ? final.filter((entry) => chosen.includes(entry))
+    ? final.filter((entry) => chosen.has(entry))
     : final;
   const rescores = scopes.includes("results:write") && state !== "draft";
   return (
@@ -261,7 +271,8 @@ export function ExaminationResults({
               <Button
                 variant="text"
                 onPress={() => {
-                  choices.clear();
+                  // Whoever holds back one of 5,000 unticks that one.
+                  choices.reset(final.map((entry) => [entry, entry]));
                   setIsChoosing(!isChoosing);
                 }}
               >
@@ -272,8 +283,10 @@ export function ExaminationResults({
               label={words.export}
               variant="text"
               path={`${path}/results/export?labels=true`}
-              made={(exported) => resultsWorkbook(exported, words, list)}
-              name={`${words.exportFile}.xlsx`}
+              made={(exported) =>
+                resultsWorkbook(exported, words, list, language)
+              }
+              name={`${words.exportFile} ${examination.value.title}.xlsx`}
             />
             <StandardisedNote scores={cohortScores} />
             {examination.value.score_reports ? (
@@ -285,7 +298,7 @@ export function ExaminationResults({
                   label={words.exportDocuments(resultCount)}
                   variant="text"
                   path={`${path}/results/documents`}
-                  name={`${words.exportFile}.zip`}
+                  name={`${words.exportFile} ${examination.value.title}.zip`}
                 />
                 <p className="provatia-field-description">
                   {scopes.includes("content:read")
@@ -312,10 +325,14 @@ export function ExaminationResults({
               title={title}
               entries={toRelease}
               others={final.length + notFinal - toRelease.length}
+              withIncidents={
+                toRelease.filter((entry) => withIncidents.has(entry)).length
+              }
               releasing={releasing}
-              onAnswered={(isReleased) => {
-                if (isReleased) {
-                  choices.clear();
+              onAnswered={(isWhole) => {
+                // Without the choice, the next press would release those held
+                // back too.
+                if (isWhole) {
                   setIsChoosing(false);
                 }
                 reload();
@@ -330,6 +347,7 @@ export function ExaminationResults({
         rules={{ result_not_final: words.notFinal }}
       />
       <Progress examination={examination} onEnded={reload} />
+      <CohortScoresAwaited examination={examination.value} />
       {notRescored === 0 ? null : (
         <div className="staff-section">
           <Notice>{words.notRescoredCount(notRescored)}</Notice>
@@ -341,7 +359,20 @@ export function ExaminationResults({
       <LeastRight counted={leastRight} />
       <div className="staff-section">
         {leastRight.length === 0 ? null : <h2>{words.count(resultCount)}</h2>}
-        {isChoosing ? <p>{words.chooseWhom}</p> : null}
+        {isChoosing ? (
+          <>
+            <p>{words.chooseWhom}</p>
+            <div className="staff-actions">
+              <Button
+                onPress={() => {
+                  choices.reset();
+                }}
+              >
+                {words.chooseNobody}
+              </Button>
+            </div>
+          </>
+        ) : null}
         {final.length + notFinal + released < 10 ? null : (
           <SearchField
             label={shared.findPerson}

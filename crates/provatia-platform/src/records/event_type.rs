@@ -51,6 +51,8 @@ provatia_api::named_values! {
         AttemptResumed = "attempt.resumed",
         /// A timed unit of an attempt was given time.
         AttemptTimeGranted = "attempt.time_granted",
+        /// An attempt was terminated.
+        AttemptTerminated = "attempt.terminated",
         /// An incident was recorded.
         IncidentRecorded = "incident.recorded",
         /// A completed attempt left a response to mark.
@@ -59,10 +61,16 @@ provatia_api::named_values! {
         ResponseAwaitingAdjudication = "response.awaiting_adjudication",
         /// The marks of a response gave it its scores.
         ResponseSettled = "response.settled",
+        /// A rescoring let go what settled a response, which awaits a mark
+        /// again.
+        ResponseReopened = "response.reopened",
         /// A score of a settled response was replaced.
         ScoreCorrected = "score.corrected",
         /// The result of an entry's attempt became final.
         ResultFinalized = "result.finalized",
+        /// A final result came to hold other outcomes, or to await a score
+        /// again.
+        ResultRevised = "result.revised",
         /// The candidate of an entry cancelled the result of an attempt.
         ResultCancelled = "result.cancelled",
         /// Results of an examination were released.

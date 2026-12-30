@@ -55,6 +55,10 @@ A request with `results:release` SHALL release the results of a closed examinati
 - **WHEN** another client of the tenant has deleted the delivery of a closed examination with 1 completed entry, and an administrator releases its results, and does so again
 - **THEN** each request is answered with the entry as released
 
+#### Scenario: Release repeated after a withdrawal
+- **WHEN** an administrator releases the results of 2 named entries, one of them is then withdrawn, and the release is sent again with its idempotency key
+- **THEN** it is answered as before, with both entries as released
+
 #### Scenario: Result under investigation
 - **WHEN** an administrator releases the results of 28 named entries, leaving out one with an incident under investigation
 - **THEN** the 28 are released and the candidate of the one left out is still answered that the results are not released
@@ -64,11 +68,15 @@ A request with `results:release` SHALL release the results of a closed examinati
 - **THEN** the assessment platform refuses with 409 and the code `examination_not_closed`
 
 ### Requirement: Counting a release
-The assessment platform SHALL return to a request with `results:read`, how many entries of an examination a release of every entry would release, and which they are, how many it would leave out since an attempt of theirs has a status other than `final` or `cancelled`, and how many are released, so that a release is confirmed with its count and releases those it counted. An entry whose every completed attempt is cancelled SHALL be counted in none of the three.
+The assessment platform SHALL return to a request with `results:read` how many entries of an examination a release of every entry would release, which they are, and of which of them an incident is recorded, how many it would leave out since an attempt of theirs has a status other than `final` or `cancelled`, and how many are released, so that a release is confirmed with its count and takes those counted. An entry whose every completed attempt is cancelled SHALL be counted in none of the three.
 
 #### Scenario: Counted before and after
 - **WHEN** a request counts the release of an examination of three completed entries, two of them marked, before its release and after it
 - **THEN** the counts are 2 to release, named, 1 left out, and 0 released before, and 0, 1, and 2 after
+
+#### Scenario: Counted with an incident
+- **WHEN** a request counts the release of an examination of two completed entries, both final, of one of which an invigilator recorded an incident
+- **THEN** the counts are 2 to release, and that one is named as having an incident
 
 #### Scenario: Counted with a cancelled result
 - **WHEN** a request counts the release of an examination of three completed entries, all final, the only attempt of one of them cancelled
@@ -196,6 +204,10 @@ In an examination whose results are released `at_completion` ("When results are 
 - **WHEN** an examination whose candidates may cancel a result is closed while 900 attempts are in progress
 - **THEN** each of the 900 entries is released
 
+#### Scenario: Close while a rescoring goes on
+- **WHEN** an examination that issues score reports, and whose candidates may cancel a result, closes before a rescoring of it has ended, and a candidate has not chosen
+- **THEN** the entry is released, its candidate reads the status `awaiting_rescoring` and no score, and once the rescoring has ended the new score, with which a report is then issued
+
 #### Scenario: Entry reinstated after the close
 - **WHEN** an entry is withdrawn while its candidate has not chosen, the examination closes, and the entry is reinstated the day after
 - **THEN** it is released, and its candidate reads the result
@@ -277,6 +289,10 @@ A result SHALL give the outcomes its candidates read that hold a value or rest o
 - **WHEN** a result released at completion holds `READING` 5 and awaits the mark that gives `WRITING`, which counts as 0 until then, and the mark is then given
 - **THEN** the candidate reads both labels at first, `WRITING` without a value, and its value after the mark
 
+#### Scenario: Score from elsewhere still to come
+- **WHEN** a result released at completion, whose every answer is scored, awaits the score of an earlier stage, from which `NILAI_AKHIR` is computed
+- **THEN** the candidate reads the status `awaiting_outcome`, and the label of `NILAI_AKHIR` without a value
+
 ### Requirement: Comments of markers shown
 An examination SHALL state as `marker_comments_shown` whether its candidates read the comments of their markers ("Comment of a marker"), `false` unless the request states otherwise. It MAY be `true` only where its candidates read anything but `nothing`, and a request with `examinations:write` MAY change it in any state.
 
@@ -324,7 +340,7 @@ In an examination whose `marker_comments_shown` is true, a released result SHALL
 - **THEN** none of them holds the comment
 
 ### Requirement: Review policy at the release
-At the first release of an examination whose candidates read `score_and_responses` or `score_responses_and_solutions`, the assessment platform SHALL give its delivery the review policy `responses`, until "Solutions after the close" gives another. It SHALL otherwise leave the delivery's review policy `none`. At the first release, whatever the examination's candidates read, it SHALL first have the kernel revoke the candidate session tokens of every completed attempt of the examination.
+At the first release of an examination whose candidates read `score_and_responses` or `score_responses_and_solutions`, the assessment platform SHALL give its delivery the review policy `responses`, until "Solutions after the close" gives another. It SHALL otherwise leave the delivery's review policy `none`.
 
 #### Scenario: Examination whose candidates read the score alone
 - **WHEN** an examination whose candidates read `score` releases an entry, and the candidate enters the access code
@@ -334,13 +350,20 @@ At the first release of an examination whose candidates read `score_and_response
 - **WHEN** an examination whose candidates read `score_and_responses` makes its first release
 - **THEN** its delivery's review policy is `responses`
 
+#### Scenario: First release at completion
+- **WHEN** an examination whose results are released `at_completion` and whose candidates read `score_and_responses` releases its first entry while 30 attempts are in progress
+- **THEN** its delivery's review policy is `responses`, and the 30 candidates' next saves are recorded
+
+### Requirement: Tokens at the first release
+At the first release of an examination, whatever its candidates read, the assessment platform SHALL first have the kernel revoke the candidate session tokens of every attempt whose `attempt.completed` event it has not applied yet, since applying one revokes them.
+
 #### Scenario: Release while a completion is not applied
 - **WHEN** an attempt was completed while the assessment platform was stopped, the examination is then closed, and its first release leaves that entry out
 - **THEN** the kernel refuses, as unauthenticated, a review requested with the candidate session token that entry's candidate held
 
-#### Scenario: First release at completion
-- **WHEN** an examination whose results are released `at_completion` and whose candidates read `score_and_responses` releases its first entry while 30 attempts are in progress
-- **THEN** its delivery's review policy is `responses`, and the 30 candidates' next saves are recorded
+#### Scenario: First release just after a move
+- **WHEN** an entry is moved while its candidate takes an attempt, and the examination is closed and makes its first release before the assessment platform has applied the completion of that attempt
+- **THEN** the kernel refuses, as unauthenticated, a review requested with the candidate session token that the entry's candidate held
 
 ### Requirement: Review policy while what candidates read changes
 Once an examination has released a result, its delivery SHALL have the review policy of what its candidates read then, whatever a change of `candidates_read` or another first release did while the kernel was asked for the first. A first release that finds `candidates_read` changed since it asked the kernel SHALL release nothing before the kernel has given the policy of the new value.
@@ -461,6 +484,13 @@ In an examination whose candidates may cancel a result, from the completion of a
 - **WHEN** a candidate closes the end page without choosing, and the examination closes at 12:00
 - **THEN** the result is kept, and a choice made at 12:05 is refused with 409 and the code `choice_closed`
 
+### Requirement: Choice made on the result as it was read
+A first choice of "Cancelling a result" SHALL be conditional as a `PATCH` is (`specs/services/api-conventions` "Changes made on what was read"), on the `ETag` of the result that the candidate read to choose. Where that result holds other outcomes by then, as once a rescoring has ended or a mark has changed, the choice SHALL stay open.
+
+#### Scenario: Score corrected since it was read
+- **WHEN** a candidate reads 0 of 3 at the end of an attempt, a rescoring with a corrected answer key gives them a point, and they then cancel the result as they read it
+- **THEN** the cancel is refused with 412 and the code `precondition_failed`, and the candidate reads 1 of 3, on which they still keep or cancel it
+
 ### Requirement: Access code while the choice is open
 While a choice of "Cancelling a result" is open, an access code of the entry SHALL be accepted, SHALL leave the entry's state as it is, and SHALL return an entry token that makes the choice.
 
@@ -469,7 +499,7 @@ While a choice of "Cancelling a result" is open, an access code of the entry SHA
 - **THEN** the candidate reads the outcomes with the choice to keep or cancel them, and the entry is still `completed`
 
 ### Requirement: Choice of a result is final
-A choice to keep or cancel a result SHALL NOT change: the same choice repeated SHALL have the effect of one, the other choice SHALL be refused with 409 and the code `result_chosen`, also after the close, and a first choice after the close with 409 and the code `choice_closed`.
+A choice to keep or cancel a result SHALL NOT change: the same choice repeated SHALL have the effect of one, the other choice SHALL be refused with 409 and the code `result_chosen`, also after the close, and a first choice after the close with 409 and the code `choice_closed`. While the examination is rescored, a first choice SHALL be refused with 409 and the code `rescoring_in_progress`, since the score it would go by is about to change.
 
 #### Scenario: Choice repeated and changed
 - **WHEN** a candidate cancels a result, the request is repeated, and the candidate then keeps it
@@ -478,6 +508,10 @@ A choice to keep or cancel a result SHALL NOT change: the same choice repeated S
 #### Scenario: Cancel after a kept result is released
 - **WHEN** a candidate of an examination whose results are released `at_completion` keeps the result, the entry is released, and the candidate then cancels it
 - **THEN** the cancel is refused with 409 and the code `result_chosen`, and the result stays released
+
+#### Scenario: Choice while a rescoring goes on
+- **WHEN** a candidate asks to cancel a result before a rescoring of the examination with a corrected answer key has ended
+- **THEN** the choice is refused with 409 and the code `rescoring_in_progress`, and is still open once the rescoring has ended
 
 ### Requirement: Cancelled result
 A cancelled result SHALL never be released, SHALL keep its outcomes with the status `cancelled` for staff, and SHALL be left out of `specs/platform/ranks` "Rank", of the values of `specs/platform/score-board`, and of `specs/platform/cohort-scoring`. Its candidate SHALL be told, with the access code, that the result was cancelled, and SHALL read no outcome of it.

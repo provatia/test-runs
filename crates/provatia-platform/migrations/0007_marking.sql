@@ -3,19 +3,20 @@
 -- "Marking is blind, by item, with one or two marks" describes them.
 
 -- A response to mark: one item of the result of a completed attempt whose
--- outcomes declared externally scored await their scores, in the states that
--- `docs/platform-api/marking.md` draws, with the item's title and, in a test whose order is the
--- same for everyone, its number there. The version of the item whose
--- declarations its scores follow is the kernel's to say, since a rescoring
--- replaces it. One a marker has taken is reserved to them, by kind and
--- identifier, for 30 minutes from reserved_at, and comment_shown is what
--- that marker is told: whether the candidate may read their comment. Those in
--- returned_by have returned it, by identifier, and are given it again only
--- when no other response of the item awaits them. One that is settling has
--- its scores, by its marks and corrections, and the kernel does not hold them
--- yet: from scores_due_at on, the queue sends them. In scored it says whether
--- the kernel holds scores of it, which stand no more once a changed mark has
--- it await adjudication again.
+-- outcomes declared externally scored await their scores, in the states
+-- that `specs/platform/marking` "Responses to mark" draws, with the item's
+-- title and, in a test whose order is the same for everyone, its number
+-- there. The version of the item whose declarations its scores follow is
+-- the kernel's to say, since a rescoring replaces it. One a marker has
+-- taken is reserved to them, by kind and identifier, for 30 minutes from
+-- reserved_at, and comment_shown is what that marker is told: whether the
+-- candidate may read their comment. Those in returned_by have returned it,
+-- by identifier, and are given it again only when no other response of the
+-- item awaits them. One that is settling has its scores, by its marks and
+-- corrections, and the kernel does not hold them yet: from scores_due_at
+-- on, the queue sends them. In scored it says whether the kernel holds
+-- scores of it, which stand no more once a changed mark has it await
+-- adjudication again.
 CREATE TABLE responses (
     organization_id uuid        NOT NULL,
     response_id     uuid        NOT NULL,

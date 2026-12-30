@@ -13,6 +13,7 @@
 //! Neither the items an attempt presented nor its plan change.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 use std::sync::Arc;
 
 use axum::Json;
@@ -32,7 +33,6 @@ use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid};
 use crate::attempts::reevaluation::{self, Refused};
 use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
-use crate::content::pins::PinnedItem;
 use crate::content::test_content;
 use crate::database::Transaction;
 use crate::deliveries::rescorings::{self, Replaced, Replacement};
@@ -67,7 +67,8 @@ use crate::tenancy::scope::Scope;
                    that it pins is put in place with it, under the conditions above but that of the highest score.\n\n\
                    An item is annulled unless an outcome of it is externally scored or it says no highest score, \
                    which `GET /v1/deliveries/{delivery}/annulments/{item}` tells before. A rescoring with a version \
-                   of the item takes the place of its annulment.\n\n\
+                   of the item takes the place of its annulment; one with a version of the test leaves it annulled, with \
+                   the points of the version that the test pins.\n\n\
                    What holds of each attempt:\n\n\
                    - One that is completed gains a result revision, `rescored`, which names the versions that scored \
                    it, also where its score stays, unless it holds nothing of what was put in place.\n\
@@ -260,7 +261,14 @@ async fn replacements(
     };
     let items: Vec<Replacement> = items
         .into_iter()
-        .map(|(item, version)| replacement(Replaced::Item(item), version))
+        .flat_map(|(item, version)| {
+            // An annulled item stays so until a rescoring names it.
+            let annulled = is_annulled(&current, item).then_some(Replaced::Annulled(item));
+            iter::once(Replaced::Item(item))
+                .chain(annulled)
+                .map(move |replaced| (replaced, version))
+        })
+        .map(|(replaced, version)| replacement(replaced, version))
         .collect();
     let asked = replacement(replaced, version);
     if replaced == Replaced::Scoring {
@@ -289,16 +297,12 @@ async fn require_item(
     (test, current): ((TestId, i32), &CachedTest),
     (item, version): (ItemId, i32),
 ) -> Result<(), ApiError> {
-    let pins = || current.pins().values().filter(|pinned| pinned.item == item);
-    let pinned: BTreeSet<i32> = pins().map(|pinned| pinned.version).collect();
+    let pins = current.pins().values().filter(|pinned| pinned.item == item);
+    let pinned: BTreeSet<i32> = pins.map(|pinned| pinned.version).collect();
     if pinned.is_empty() {
         return Err(not_pinned());
     }
-    let is_annulled = |pinned: &PinnedItem| {
-        let content = current.item(&pinned.reference);
-        content.is_some_and(ItemContent::is_annulled)
-    };
-    if pinned == BTreeSet::from([version]) && !pins().any(is_annulled) {
+    if pinned == BTreeSet::from([version]) && !is_annulled(current, item) {
         let detail = "is the version of the item the delivery delivers";
         return Err(invalid("version", [detail.to_owned()]));
     }
@@ -312,6 +316,15 @@ async fn require_item(
         )
     })??;
     refuse("version", compared.refused_alone(current))
+}
+
+/// Whether `item` is annulled in `current`, what scores a delivery.
+fn is_annulled(current: &CachedTest, item: ItemId) -> bool {
+    let mut pins = current.pins().values().filter(|pinned| pinned.item == item);
+    pins.any(|pinned| {
+        let content = current.item(&pinned.reference);
+        content.is_some_and(ItemContent::is_annulled)
+    })
 }
 
 /// The versions of items that version `version` of the test of the delivery

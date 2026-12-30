@@ -484,6 +484,11 @@ async fn an_attempt_goes_on_under_another_key_once_its_engine_has_its_credential
     )
     .await;
     assert!(failures > 0, "the call waits for the credentials");
+    // As after many failures, whose waits no test sits out.
+    sqlx::query("UPDATE cat_engine_calls SET claimed_until = now() + interval '1 hour'")
+        .execute(&database)
+        .await
+        .expect("the call waits longer");
     let given = through
         .merge_patch(
             &format!("/v1/deliveries/{delivery}"),

@@ -15,12 +15,9 @@ import {
   itemMarkup,
   RESPONSE_DECLARATION,
 } from "../../../samples/items.ts";
-import {
-  RenderingFailedEvent,
-  ResponseChangedEvent,
-} from "../../../src/index.ts";
+import { RenderingFailedEvent } from "../../../src/index.ts";
 import "../../../src/shell/later-components.ts";
-import { ENGLISH, INDONESIAN } from "../../../src/locales/index.ts";
+import { ENGLISH } from "../../../src/locales/index.ts";
 import { withoutFile } from "../../blocked-files.ts";
 import { bodyRoot, placeInPage, placeItem } from "../../placed-item.ts";
 import { silence } from "../../silence.ts";
@@ -249,37 +246,3 @@ test("a written answer kept in its box whose controls do not load is told, and t
   expect(notice(item)).toBeNull();
   await expect.poll(() => field()?.readOnly).toBe(false);
 });
-
-/** player/rendering#Question whose code does not load */
-test.each([
-  ["the code", "/src/item/final-answer", ENGLISH],
-  ["the words", "/src/locales/final-answer-indonesian", INDONESIAN],
-])(
-  "an option is no final answer until %s of its confirmation can be loaded, which the item tells",
-  async (_, module, locale) => {
-    const unblock = await withoutFile(module);
-    const item = placeItem(
-      itemMarkup(CHOICE_INTERACTION, RESPONSE_DECLARATION),
-    );
-    item.locale = locale;
-    item.finalOnceChosen = true;
-    const given: unknown[] = [];
-    item.addEventListener(ResponseChangedEvent.type, (event) => {
-      given.push(event.value);
-    });
-    await expect.poll(() => notice(item)?.role).toBe("alert");
-    const choose = () => findThroughShadowRoots(item, "input")?.click();
-    choose();
-    expect(given).toEqual([]);
-    await unblock();
-    item.loadAgain();
-    await item.updateComplete;
-    expect(notice(item)).toBeNull();
-    choose();
-    await item.updateComplete;
-    expect(
-      findThroughShadowRoots(item, '[part="final-answer"] button'),
-    ).toBeDefined();
-    expect(given).toEqual([]);
-  },
-);

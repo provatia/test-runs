@@ -17,8 +17,8 @@ use std::panic::AssertUnwindSafe;
 use futures_util::FutureExt;
 use provatia_api::fingerprint;
 use provatia_kernel_client::{
-    AttemptId, Client, Cursor, Delivery, DeliveryQuery, HttpClient, KernelUrl, Page, ProblemCode,
-    RequestError, SuppliedScore, SupplyScores, TestId,
+    AttemptId, AttemptResult, Client, Cursor, Delivery, DeliveryQuery, HttpClient, KernelUrl, Page,
+    ProblemCode, RequestError, ScoredItem, SuppliedScore, SupplyScores, TestId,
 };
 use provatia_service::log;
 use provatia_service::sealing::SealingKeys;
@@ -292,10 +292,11 @@ pub(crate) fn if_held<T>(answered: Result<T, RequestError>) -> Result<Option<T>,
 }
 
 /// Has the kernel take `scores` of the completed `attempt`, given by the scorer
-/// `by`, who may say `why`. The key of each request is drawn from what it says
-/// and from `cause`, what the scores follow from, such as the revision they
-/// were computed from: a request sent twice, as after a lost answer, adds one
-/// revision. An attempt that the kernel has erased takes none.
+/// `by`, who may say `why`, and returns the result that they leave; `None`
+/// where `scores` are none, and of an attempt that the kernel has erased. The
+/// key of each request is drawn from what it says and from `cause`, what the
+/// scores follow from, such as the revision they were computed from: a request
+/// sent twice, as after a lost answer, adds one revision.
 ///
 /// # Errors
 ///
@@ -306,7 +307,8 @@ pub(crate) async fn supply_scores(
     cause: &[u8],
     (by, why): (&str, Option<&str>),
     scores: &[SuppliedScore],
-) -> Result<(), RequestError> {
+) -> Result<Option<AttemptResult<Vec<ScoredItem>>>, RequestError> {
+    let mut result = None;
     for scores in scores.chunks(SCORES_A_REQUEST) {
         let supplied = SupplyScores {
             scorer: by.to_owned(),
@@ -316,12 +318,16 @@ pub(crate) async fn supply_scores(
         let written = serde_json::to_vec(&supplied).expect("scores are written as JSON");
         let parts = [attempt.as_str().as_bytes(), cause, &written];
         let key = base16ct::lower::encode_string(&fingerprint("supply scores", &parts));
-        let taken = client.supply_external_scores(attempt, &supplied, &key);
-        if if_held(taken.await)?.is_none() {
+        result = if_held(
+            client
+                .supply_external_scores(attempt, &supplied, &key)
+                .await,
+        )?;
+        if result.is_none() {
             break;
         }
     }
-    Ok(())
+    Ok(result)
 }
 
 /// Work on an organisation and its tenant in the kernel that failed, as a

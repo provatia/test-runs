@@ -462,6 +462,28 @@ async fn the_age_of_the_first_event_a_client_has_not_read_is_its_lag() {
     );
 }
 
+/// kernel/operations#Event log lag
+#[tokio::test(flavor = "multi_thread")]
+async fn a_client_that_reads_the_log_again_from_its_start_is_no_further_behind() {
+    let mut kernel = ObservedKernel::exporting_every_second(&FOLLOWING, &[]).await;
+    record_unread(&kernel).await;
+    let database = kernel.database();
+    let read_to = async || -> i64 {
+        sqlx::query_scalar("SELECT sequence FROM event_reads")
+            .fetch_one(&database)
+            .await
+            .expect("the position read")
+    };
+    let everything = kernel.client.get("/v1/events").await;
+    assert_eq!(everything.status, StatusCode::OK, "{}", everything.text());
+    let last = read_to().await;
+
+    let first = kernel.client.get("/v1/events?limit=1").await;
+    assert_eq!(first.json()["data"].as_array().map(Vec::len), Some(1));
+    assert_eq!(read_to().await, last);
+    kernel.stop().await;
+}
+
 /// kernel/operations#Lag of a filtered read
 #[tokio::test(flavor = "multi_thread")]
 async fn the_events_a_filtered_read_examined_are_no_lag() {

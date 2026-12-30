@@ -221,53 +221,11 @@ async fn a_report_whose_qr_code_holds_no_statement_says_it_is_verified_on_its_pa
     assert!(!texts.iter().any(|text| text.starts_with("Kode QR-nya")));
 }
 
+/// Every name and title has as many characters as it may, each as wide as any.
+///
 /// platform/score-reports#Report downloaded
 #[tokio::test]
 async fn a_report_of_the_longest_values_is_set_smaller_to_end_within_its_one_page() {
-    let longest = |words: &str, characters: usize| -> String {
-        words.repeat(characters).chars().take(characters).collect()
-    };
-    let mut held = held();
-    held.organization_name = longest("Lembaga Pendidikan dan Pelatihan ", 255);
-    held.examination_title = longest("日本語能力試験 模擬試験 ", 255);
-    held.name = longest("Wiwik Wulandari ", 255);
-    held.outcomes = (0..MAX_OUTCOMES_READ)
-        .map(|index| CandidateOutcome {
-            identifier: format!("PART_{index}"),
-            // The label of the total, and the titles of the sections.
-            label: Some(longest(
-                "Bagian yang panjang ",
-                if index == 0 { 100 } else { 200 },
-            )),
-            value: Some(json!({ "base": { "float": 1_234_567.891 } })),
-            maximum: Some(1_234_567.0),
-        })
-        .collect();
-    let fonts = ReportFonts::read(FONTS.as_ref())
-        .await
-        .unwrap_or_else(|error| panic!("{error}"));
-    let report = Report {
-        number: "7K3M9QX2T4HW8RNC",
-        held: &held,
-        page: PAGE,
-        keys: KEYS,
-        qr_code: PAGE,
-        statement_in_qr_code: true,
-    };
-
-    for language in ReportLanguage::ALL {
-        let request = printed_in(language, "Asia/Jakarta");
-        let bottom = bottom(&laid_out(&fonts, &report, &request));
-        assert!(
-            (MARGIN..=PAGE_HEIGHT - MARGIN).contains(&bottom),
-            "{language}: {bottom}"
-        );
-    }
-}
-
-/// Twenty sections titled in as many wide characters as a title may have.
-#[tokio::test]
-async fn a_report_of_twenty_long_titles_of_wide_characters_ends_within_its_one_page() {
     let wide = |characters: usize| "日本語能力試験".chars().cycle().take(characters).collect();
     let mut held = held();
     held.organization_name = wide(200);

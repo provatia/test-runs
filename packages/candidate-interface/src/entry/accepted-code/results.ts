@@ -116,17 +116,36 @@ export function boardRow(
 }
 
 /**
+ * What a result awaits that is not final, by its `status`: in the place of a
+ * value that rests on it, and said of the result.
+ */
+function awaitedBy(
+  status: CandidateResult["status"],
+  strings: Strings["result"],
+): { readonly value: string; readonly notice: string } {
+  switch (status) {
+    case "awaiting_marking":
+      return { value: strings.awaitsMark, notice: strings.awaitingMarks };
+    case "awaiting_outcome":
+      return { value: strings.stillToCome, notice: strings.awaitingScore };
+    default:
+      return { value: strings.beingComputed, notice: strings.computedAgain };
+  }
+}
+
+/**
  * An outcome of a result: its value, and its maximum where it has one, or
- * that it awaits a mark. The first value of a result stands large, as the
+ * what the result awaits. The first value of a result stands large, as the
  * score.
  */
 function outcomeValue(
   { value, maximum }: CandidateOutcome,
+  status: CandidateResult["status"],
   language: Language,
   strings: Strings["result"],
 ): TemplateResult {
   if (value === undefined) {
-    return html`<span class="of">${strings.awaitsMark}</span>`;
+    return html`<span class="of">${awaitedBy(status, strings).value}</span>`;
   }
   const of =
     maximum == null
@@ -139,7 +158,7 @@ function outcomeValue(
 
 /** The outcomes of a result, the first as its score and the others below. */
 function outcomesOf(
-  outcomes: readonly CandidateOutcome[],
+  { outcomes, status }: CandidateResult,
   language: Language,
   strings: Strings["result"],
 ): TemplateResult {
@@ -150,7 +169,7 @@ function outcomesOf(
       : html`<div class="total">
           <p class="label">${outcomeLabel(first, strings)}</p>
           <p class=${first.value === undefined ? nothing : "score"}>
-            ${outcomeValue(first, language, strings)}
+            ${outcomeValue(first, status, language, strings)}
           </p>
         </div>`
   }
@@ -160,7 +179,7 @@ function outcomesOf(
       : valueList(
           others.map((outcome) => [
             outcomeLabel(outcome, strings),
-            outcomeValue(outcome, language, strings),
+            outcomeValue(outcome, status, language, strings),
           ]),
         )
   }`;
@@ -223,19 +242,21 @@ function commentOf(
 }
 
 /**
- * A result: its outcomes, that it may still change while a mark is awaited,
- * and that a failure ended a part of it early.
+ * A result: its outcomes, what it awaits until it is final, and that a failure
+ * ended a part of it early.
  */
 export function resultOf(
   result: CandidateResult,
   language: Language,
   strings: Strings["result"],
 ): TemplateResult {
-  return html`${outcomesOf(result.outcomes, language, strings)}
+  return html`${outcomesOf(result, language, strings)}
   ${
-    result.status === "awaiting_marking"
-      ? html`<p class="provatia-notice">${strings.awaitingMarks}</p>`
-      : nothing
+    result.status === "final"
+      ? nothing
+      : html`<p class="provatia-notice">
+          ${awaitedBy(result.status, strings).notice}
+        </p>`
   }
   ${
     result.cut_short

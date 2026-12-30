@@ -26,18 +26,17 @@ const WITHHELD: [&str; 4] = [
 ];
 
 /// Bodies that hold elements of a vendor, which are kept as written: in a
-/// custom interaction, which the runtime does not run, in the template of a
-/// portable custom interaction, and in an inclusion.
-const AS_WRITTEN: [&str; 3] = [
+/// custom interaction, which the runtime does not run, and in the template
+/// of a portable custom interaction.
+const AS_WRITTEN: [&str; 2] = [
     r#"<qti-custom-interaction response-identifier="RESPONSE"><v:dial><v:face/></v:dial></qti-custom-interaction>"#,
     r#"<qti-portable-custom-interaction response-identifier="RESPONSE" module="dial" custom-interaction-type-identifier="urn:example:dial"><qti-interaction-markup><div/><template><v:dial><v:face/></v:dial></template></qti-interaction-markup></qti-portable-custom-interaction>"#,
-    r#"<xi:include href="moons.xml"><v:note><v:line/></v:note><xi:fallback><v:note><v:line/></v:note><p>Mars has two moons.</p></xi:fallback></xi:include>"#,
 ];
 
 /// An item of `body`, one of [`AS_WRITTEN`].
 fn item_as_written(body: &str) -> String {
     format!(
-        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xi="http://www.w3.org/2001/XInclude" xmlns:v="urn:example:vendor" identifier="vendor" title="Vendor" time-dependent="false">
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:v="urn:example:vendor" identifier="vendor" title="Vendor" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
   <qti-item-body>{body}</qti-item-body>
 </qti-assessment-item>"#

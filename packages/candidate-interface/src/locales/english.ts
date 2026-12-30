@@ -156,6 +156,11 @@ export const ENGLISH = {
     back: "Go back",
     kept: "You kept this result.",
     cancelled: "You cancelled this result. It will never be released.",
+    /** Above the result as it is now, which is offered again. */
+    changed:
+      "This result changed after you read it, so your choice was not saved. Choose again.",
+    scoredAgain:
+      "The scores of this examination were computed again, so your choice was not saved. Read your result again, and choose.",
   },
   result: {
     ...SCORE_STRINGS.en,
@@ -168,6 +173,14 @@ export const ENGLISH = {
     awaitsMark: "Awaiting a mark",
     awaitingMarks:
       "Some answers are still to be marked, so this result may change. The same code shows it later.",
+    /** In the place of a value that rests on another score, as of an interview. */
+    stillToCome: "Still to come",
+    awaitingScore:
+      "One of your scores is still to come, so this result may change. The same code shows it later.",
+    /** In the place of a value of a result whose scores are computed again. */
+    beingComputed: "Being computed",
+    computedAgain:
+      "The scores of this examination are being computed again. The same code shows yours later.",
     cutShort:
       "A failure ended part of this examination early. Ask whoever gave you the code what that means for this result.",
     rank: (rank: string, ranked: string) => `Rank ${rank} of ${ranked}`,

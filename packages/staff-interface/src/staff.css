@@ -127,6 +127,11 @@ body,
   position: absolute;
 }
 
+/* The screen behind a dialog waits for whom the dialog asks. */
+:root:has(dialog:modal) .staff-fetching:not(dialog *) {
+  display: none;
+}
+
 /* It stands after the screen, and in view of who is further up on it. */
 .staff-fetching:not(:empty) {
   position: sticky;
@@ -245,11 +250,6 @@ body,
   .staff-head > .staff-actions .provatia-popover {
     position-area: block-end span-inline-start;
   }
-}
-
-.staff-head > .staff-actions {
-  justify-content: flex-end;
-  margin-inline-start: auto;
 }
 
 .staff-parent {
@@ -636,7 +636,8 @@ body,
   margin-block-start: var(--provatia-semantic-space-gap-large);
 }
 
-.staff-group > .staff-filter {
+.staff-group > .staff-filter,
+.staff-group > .provatia-ordered-list {
   align-self: stretch;
 }
 
@@ -653,42 +654,20 @@ body,
   white-space: pre-wrap;
 }
 
-/* An item of an assembly: its title, then what is done with it. */
-.staff-entry {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--provatia-semantic-space-gap-small);
-}
-
-.staff-entry > .staff-inline-form {
-  flex: 1 1 100%;
-}
-
-/* The version of an entry has an edge of its own. */
-.staff-entry > .provatia-field + .provatia-button[data-variant="text"] {
-  margin-inline-start: 0;
-}
-
-/* On a phone what is done with an entry stands with the arrows that move it. */
-@media (width < 40rem) {
-  .staff-entry {
-    display: contents;
-  }
-
-  .staff-entry > :first-child {
-    flex: 1 1 100%;
-  }
-
-  .staff-entry > .staff-inline-form {
-    order: 1;
-  }
-}
-
-/* A fact has half the width at least, however long the names are. */
+/*
+ * A fact stands beside its name, which has a third of the width at least, and
+ * under it where a word of either could find no room.
+ */
 .staff-facts {
   display: grid;
-  grid-template-columns: auto minmax(50%, 1fr);
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(
+      min(100%, max(34%, 5.5 * var(--provatia-semantic-font-size-body))),
+      auto
+    )
+  );
+  justify-content: start;
   gap: var(--provatia-semantic-space-gap-small)
     var(--provatia-semantic-space-gap-medium);
   margin: 0;

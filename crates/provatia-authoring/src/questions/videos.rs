@@ -12,7 +12,8 @@ use super::tree::{Element, Node, replaced};
 const SAYS_NOTHING: &str = "ext:says-nothing";
 
 /// A video of a text, and what stands for what is said in it: captions, or
-/// that nothing is.
+/// that nothing is. A request has to state one of them; only an imported
+/// document may lack both.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct Video {
     /// The `src` of its `video` in the text.

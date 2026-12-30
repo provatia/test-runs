@@ -21,6 +21,7 @@ use provatia_qti::{
 use provatia_qti_package::{package_path, resolve_href};
 use uuid::Uuid;
 
+use super::Location;
 use super::cache::TESTS_BYTES;
 use super::documents::{self, Document, Measure};
 use super::objects::{self, Hold};
@@ -28,7 +29,6 @@ use super::packages::batches;
 use super::pins::{self, PinnedItem, Pins};
 use super::test_content::{AdaptiveSection, adaptive_sections_among};
 use super::versions::{self, StoredVersion};
-use super::{Location, parts};
 use crate::api::blocking;
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::database::Transaction;
@@ -439,7 +439,7 @@ struct Followed {
     items: BTreeMap<(RootId, String), StoredVersion>,
 }
 
-/// What `keep` keeps of each of `stored`, read with its parts, by its object
+/// What `keep` keeps of each of `stored`, once read, by its object
 /// and number. Each document is dropped once kept.
 async fn read<'s, D, T>(
     transaction: &mut Transaction,
@@ -466,7 +466,7 @@ where
                 .ok_or_else(|| ApiError::unusable_stored("content", "a version is gone"))?;
             documents.push((stored.location.clone(), text));
         }
-        let kept = parts::read_stored_keeping(transaction, documents, keep).await?;
+        let kept = documents::read_stored(documents, keep).await?;
         read.extend(versions.into_iter().zip(kept));
     }
     Ok(read)

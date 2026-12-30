@@ -439,6 +439,10 @@ export async function terminatedRuns(
       `/examinations/${id}/invigilation/${entry?.id ?? ""}`,
     );
     await press(administrator, EXAMINATIONS.invigilation.end);
+    await administrator
+      .getByRole("alertdialog")
+      .getByLabel(EXAMINATIONS.moves.reason)
+      .fill("A second telephone on the desk");
     await confirm(administrator, EXAMINATIONS.invigilation.end);
     await expect(
       administrator.getByText(EXAMINATIONS.invigilation.endedOne(dewi.name)),

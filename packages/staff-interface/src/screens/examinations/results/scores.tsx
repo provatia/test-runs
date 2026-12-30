@@ -111,7 +111,8 @@ export function Scores({
   }
   const label = !areRead
     ? words.otherScores
-    : examination?.candidates_read === "nothing"
+    : examination?.candidates_read === "nothing" ||
+        result.status === "cancelled"
       ? words.scores
       : words.candidateReads;
   const close = () => setChanging(undefined);

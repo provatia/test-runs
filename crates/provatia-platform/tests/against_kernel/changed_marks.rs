@@ -17,7 +17,7 @@ use crate::rescoring::rescore_essay;
 use crate::result_documents::{document, exported};
 use crate::support::{
     Published, essay_package, essays_written_through, essays_written_under, marked_by_one,
-    open_window, the_attempt, with_test, work_due,
+    open_window, the_attempt, with_test, work_done,
 };
 use crate::two_markers::{
     SCORE, essay_of_two_markers, recorded, result, send_due, state, take_adjudication,
@@ -704,7 +704,7 @@ async fn ranked_and_marked_twice() -> (Published, Vec<String>, [String; 2]) {
 
 /// What staff read of a result whose two marks no longer agree: that it awaits
 /// a mark, wherever it is read, though the kernel holds the score that they
-/// gave before.
+/// gave before. The other result awaits its cohort score, which rests on both.
 ///
 /// platform/results#Marks that no longer agree
 #[tokio::test]
@@ -748,17 +748,24 @@ async fn a_result_awaits_marking_for_every_reader_once_a_changed_mark_differs() 
 
     let changed = change(&published, &markers[0], &first[0], 1).await;
     assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    // No table is written while the computation is tried.
+    work_done(&published.instance, "cohort_scores").await;
     published.compute_ranks().await;
 
     assert_eq!(
         listed().await,
-        [json!(["awaiting_marking", 0, null]), json!(["final", 2, 1])]
+        [
+            json!(["awaiting_cohort_scores", 1, null]),
+            json!(["awaiting_marking", 0, null])
+        ]
     );
-    let [awaiting, whole] = &rows().await[..] else {
-        panic!("two rows");
-    };
-    assert_eq!(*awaiting, ["awaiting_marking", "", "", ""]);
-    assert_eq!((whole[0].as_str(), whole[1].as_str()), ("final", "3.0"));
+    assert_eq!(
+        rows().await,
+        [
+            ["awaiting_cohort_scores", "3.0", "", ""],
+            ["awaiting_marking", "", "", ""]
+        ]
+    );
     let attempt: String = sqlx::query_scalar(
         "SELECT attempt_id FROM responses WHERE state = 'awaiting_adjudication'",
     )
@@ -792,11 +799,14 @@ async fn a_result_awaits_marking_for_every_reader_once_a_changed_mark_differs() 
         .instance
         .read(&format!("{examination}/release"), &dewi)
         .await;
-    // The other result awaits its cohort score, which rests on both.
     assert_eq!(releasable["not_final"], 2, "{releasable}");
-    work_due(&published.instance, "cohort_scores").await;
-    let scoring = published.instance.read(&examination, &dewi).await;
-    assert_eq!(scoring["cohort_scoring"]["computing"], true, "{scoring}");
+    // None is due while it waits for the mark, and the last counts no more.
+    let waiting = published.instance.read(&examination, &dewi).await;
+    assert_eq!(
+        waiting["cohort_scoring"],
+        json!({ "computing": false }),
+        "{waiting}"
+    );
 
     // The kernel holds the 4 of before, and makes no revision of it.
     take_adjudication(&published, &markers[2]).await;

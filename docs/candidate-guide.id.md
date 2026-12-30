@@ -87,8 +87,6 @@ flowchart TB
 
 Di sebagian ujian Anda tidak bisa kembali. Soal pertama menyebutnya: "Setelah lanjut dari sebuah soal, Anda tidak bisa kembali ke soal itu." **Lanjut** pada soal yang belum dijawab bertanya sekali lagi, dengan **Lanjut tanpa menjawab**.
 
-Bila jawaban pertama yang Anda konfirmasi bersifat final, pilih satu opsi, lalu tekan **Konfirmasi “…” sebagai jawaban final**.
-
 Bila jaringan terputus, teruskan menjawab. Jawaban Anda disimpan di perangkat ini dan dikirim begitu jaringan kembali. Jangan tutup halamannya.
 
 Bila pengawas menjeda ujian, waktu Anda berhenti: "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai."
@@ -116,13 +114,13 @@ Sebagian ujian menampilkan hasil Anda begitu Anda selesai, dan membiarkan Anda m
 | **Pertahankan hasil** | Hasilnya tetap, dan dirilis untuk Anda |
 | **Batalkan hasil**, lalu **Batalkan hasil selamanya** | Hasilnya tidak pernah dirilis, dan tidak diberi peringkat. Ini tidak bisa diubah. **Kembali** membiarkannya belum dipilih |
 
-Anda bisa memilih sampai ujian ditutup. Bila halamannya tertutup lebih dulu, masukkan kode yang sama lagi.
+Anda bisa memilih sampai ujian ditutup. Bila halamannya tertutup lebih dulu, masukkan kode yang sama lagi. Selama skor ujian dihitung ulang, halaman menyebutnya, dan menawarkan pilihannya setelah skor Anda ada. Bila skor Anda berubah setelah Anda membacanya, atau dihitung ulang saat Anda memilih, halaman menyebutkan bahwa pilihan Anda tidak disimpan, dan menampilkan skor itu untuk dipilih lagi.
 
 ## Hasil Anda
 
 Masukkan kode yang sama lagi setelah hasil Anda dirilis. Sebelum itu: "Hasilnya belum dirilis. Masukkan kode yang sama lagi nanti." Bila hasil tidak ditampilkan di sini, pemberi kode memberitahukannya kepada Anda.
 
-**Hasil Anda** menampilkan skor Anda sebagai "… dari …", dan, bila ujiannya menampilkannya, "Peringkat … dari …": sebelum ujian ditutup ini peringkat sejauh ini, yang bisa baru muncul setelah setengah menit dan bisa berubah sampai ujian ditutup. Bila Anda boleh mengerjakannya beberapa kali, halaman menyebut percobaan pertama atau terakhir tiap orang yang menentukan peringkat, dan berapa kali lagi Anda bisa mengerjakannya. Bila sebagian jawaban masih menunggu penilai, halaman menyebut bahwa hasil ini bisa berubah. Bila ujiannya menampilkannya, **Komentar penilai** menyebut alasan penilai memberi skor itu. Bila Anda masih punya kesempatan, halaman dengan **Mulai ujian** menampilkan hasil sebelumnya, beserta jawaban dan laporannya.
+**Hasil Anda** menampilkan skor Anda sebagai "… dari …", dan, bila ujiannya menampilkannya, "Peringkat … dari …": sebelum ujian ditutup ini peringkat sejauh ini, yang bisa baru muncul setelah setengah menit dan bisa berubah sampai ujian ditutup. Bila Anda boleh mengerjakannya beberapa kali, halaman menyebut percobaan pertama atau terakhir tiap orang yang menentukan peringkat, dan berapa kali lagi Anda bisa mengerjakannya. Bila sebagian jawaban masih menunggu penilai, atau ada skor yang menyusul, halaman menyebut bahwa hasil ini bisa berubah. Selama skor ujian dihitung ulang, halaman menyebutnya, dan kode yang sama menampilkan skor Anda nanti. Bila ujiannya menampilkannya, **Komentar penilai** menyebut alasan penilai memberi skor itu. Bila Anda masih punya kesempatan, halaman dengan **Mulai ujian** menampilkan hasil sebelumnya, beserta jawaban dan laporannya.
 
 | Untuk | Tekan |
 |---|---|

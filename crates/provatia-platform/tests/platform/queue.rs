@@ -141,7 +141,7 @@ async fn ask_the_kernel(
         transaction,
         organization,
         (entry, &attempt),
-        &Act::Suspend,
+        (&Act::Suspend, None),
         actor,
         "suspension",
     )

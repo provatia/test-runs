@@ -337,27 +337,6 @@ fn a_refused_element_is_named_as_the_document_writes_it() {
     );
 }
 
-#[test]
-fn the_item_references_in_the_fallback_of_an_inclusion_are_listed_in_its_place() {
-    let test = AssessmentTest::read(&test_document(
-        r#"
-  <qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">
-    <qti-assessment-section identifier="S" title="Planets" visible="true" xmlns:xi="http://www.w3.org/2001/XInclude">
-      <qti-assessment-item-ref identifier="I1" href="items/mars.xml"/>
-      <xi:include href="moons.xml"><xi:fallback><qti-assessment-section identifier="S2" title="Moons" visible="true"><qti-assessment-item-ref identifier="I2" href="items/phobos.xml"/></qti-assessment-section><xi:include href="deimos.xml"><xi:fallback><qti-assessment-item-ref identifier="I3" href="items/deimos.xml"/></xi:fallback></xi:include></xi:fallback></xi:include>
-      <qti-assessment-item-ref identifier="I4" href="items/venus.xml"/>
-    </qti-assessment-section>
-  </qti-test-part>
-</qti-assessment-test>"#,
-    ))
-    .expect("the test reads");
-    let references: Vec<&str> = test
-        .item_refs()
-        .map(|item_ref| item_ref.identifier.as_str())
-        .collect();
-    assert_eq!(references, ["I1", "I2", "I3", "I4"]);
-}
-
 /// qti/content-model#Section without item references
 #[test]
 fn a_test_whose_only_section_references_no_item_reads() {

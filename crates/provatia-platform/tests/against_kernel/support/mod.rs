@@ -42,7 +42,7 @@ pub(crate) use packages::{
     with_test_parts,
 };
 pub(crate) use preview_attempt::{PreviewAttempt, item_identifier, respond, respond_to_each};
-pub(crate) use published::Published;
+pub(crate) use published::{MISCONDUCT, Published};
 
 /// The assessment platform's executable.
 pub(crate) const EXECUTABLE: &str = env!("CARGO_BIN_EXE_provatia-platform");

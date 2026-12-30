@@ -159,17 +159,3 @@ fn a_required_section_is_selected_and_a_fixed_one_kept_in_place_whatever_the_see
         "the three sections that are not fixed are shuffled"
     );
 }
-
-/// The fallback of an inclusion that was not resolved stands in its place.
-#[test]
-fn an_inclusion_among_the_members_of_a_section_gives_its_fallback() {
-    let include = format!(
-        r#"<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="absent.xml"><xi:fallback>{}</xi:fallback></xi:include>"#,
-        item_ref("I2", "")
-    );
-    let held = [item_ref("I1", ""), include, item_ref("I3", "")].concat();
-    let modes = ["linear", "individual"];
-    let content = points(&[test_part("P1", modes, &section("S1", &held))]);
-    let session = TestSession::new(&content, at(0), 3);
-    assert_eq!(presented(&session, &content), ["I1", "I2", "I3"]);
-}

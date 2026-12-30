@@ -579,13 +579,18 @@ test("suspended while it records, the interaction reports what it recorded, and 
 });
 
 /** player/rendering#Break while the microphone is asked for */
-test("taken from the page by a break while the browser asks for the microphone, the interaction asks again once it is back", async () => {
+test("taken from the page by a break while the browser asks for the microphone, the interaction asks again once it is back, and frees one allowed too late", async () => {
+  const microphone = new AudioContext().createMediaStreamDestination().stream;
+  let allow: (stream: MediaStream) => void = () => undefined;
+  const allowed = new Promise<MediaStream>((resolve) => {
+    allow = resolve;
+  });
   const frame = vi
     .spyOn(HTMLIFrameElement.prototype, "contentWindow", "get")
     .mockReturnValue({
       navigator: {
         // As one that waits for the candidate, whose frame then leaves.
-        mediaDevices: { getUserMedia: () => new Promise(() => undefined) },
+        mediaDevices: { getUserMedia: () => allowed },
       },
     } as unknown as Window);
   onTestFinished(() => frame.mockRestore());
@@ -601,6 +606,10 @@ test("taken from the page by a break while the browser asks for the microphone, 
     component,
     "Prepare your answer. Recording starts in 20 seconds.",
   );
+  allow(microphone);
+  await expect
+    .poll(() => microphone.getTracks().map(({ readyState }) => readyState))
+    .toEqual(["ended"]);
   item.remove();
 });
 

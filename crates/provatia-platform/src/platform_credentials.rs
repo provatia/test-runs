@@ -239,7 +239,7 @@ struct IssueCredential {
     #[schema(value_type = std::collections::BTreeSet<Scope>, min_items = 1)]
     scopes: Vec<Scope>,
     /// When it expires, a time to come; it does not when omitted.
-    #[schema(value_type = Option<String>, format = DateTime, required = false)]
+    #[schema(value_type = Option<String>, format = DateTime, required = false, nullable = false)]
     expires_at: Option<OffsetDateTime>,
 }
 

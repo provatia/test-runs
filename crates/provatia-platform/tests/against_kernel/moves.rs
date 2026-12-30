@@ -6,6 +6,7 @@
 use provatia_kernel_client::AttemptState;
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
+use provatia_platform::id::ExaminationId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -263,12 +264,14 @@ async fn a_move_outlives_the_entry_it_added_and_is_never_read_as_a_termination()
     let attendance = report["attendance"].as_array().expect("an attendance list");
     assert_eq!(attendance.len(), 1, "{attendance:?}");
     assert_eq!(attendance[0]["moved_to"]["examination"], json!(second));
-    let terminations: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM audit_records WHERE action = 'attempt.terminate'")
-            .fetch_one(&instance.database.pool)
-            .await
-            .expect("the audit records");
-    assert_eq!(terminations, 0);
+    let terminations: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM audit_records WHERE action = 'attempt.terminate'),
+                (SELECT count(*) FROM events WHERE type = 'attempt.terminated')",
+    )
+    .fetch_one(&instance.database.pool)
+    .await
+    .expect("the audit records and the events");
+    assert_eq!(terminations, (0, 0));
 }
 
 /// platform/entries#Moved to the wrong examination
@@ -440,23 +443,19 @@ async fn an_entry_moved_while_the_kernel_is_unreachable_has_its_attempt_complete
 
 /// platform/entries#Move refused
 #[tokio::test]
-async fn a_move_into_an_unknown_examination_names_the_member() {
+async fn a_move_into_the_entry_s_own_examination_or_an_unknown_one_names_the_member() {
     let published = Published::with_entries(1).await;
     let entry = published.entry().to_string();
 
-    let refused = move_entry(
-        &published,
-        &published.session,
-        (&entry, &published.examination),
-        "Ill",
-    )
-    .await;
+    for to in [
+        &published.examination,
+        &ExaminationId::generate().to_string(),
+    ] {
+        let refused = move_entry(&published, &published.session, (&entry, to), "Ill").await;
 
-    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(
-        refused.json::<Value>()["errors"][0]["field"],
-        "/examination"
-    );
+        let refused = refused.json_with(StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(refused["errors"][0]["field"], "/examination", "{to}");
+    }
 }
 
 /// platform/admission#Code entered again after a termination
@@ -608,8 +607,7 @@ async fn a_move_that_names_no_attempt_is_refused() {
     assert_eq!(fields, ["/attempt", "/attempt_open"]);
 }
 
-/// How many entries of `published` are ranked, once the results of `count`
-/// entries are final.
+/// The rank of each entry of `published` that has one.
 async fn ranked(published: &Published) -> Vec<Value> {
     let listed = published
         .instance

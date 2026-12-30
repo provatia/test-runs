@@ -4,18 +4,13 @@
 //! candidate and staff download and anyone looks up by its number.
 //!
 //! A change of what a report holds, or of whether one is issued, queues its
-//! entry in `due_reports`, in the change's own transaction: a result's
-//! completion, revision, or finalisation, which the follower of the
-//! kernel's events applies, a release, a candidate's choice, a close, which
-//! keeps each result not chosen, a name or a reference of a candidate
-//! record, a termination refused, a withdrawal or a reinstatement, and a
-//! change of the examination's title or `score_reports`. The queue's worker
-//! then checks each queued entry against its results in the kernel, as work
-//! of the kind [`Kind::Reports`]: it issues the report of each attempt that
-//! should have one and has none, and withdraws a report whose values
-//! changed, issuing another under a new number, or that should not be. A
-//! check repeated changes nothing. The module owns the tables
-//! `score_reports` and `due_reports`.
+//! entry in `due_reports`, in the change's own transaction (`docs/platform.md`,
+//! "Queued work", which lists them). The queue's worker then checks each queued
+//! entry against its results in the kernel, as work of the kind
+//! [`Kind::Reports`]: it issues the report of each attempt that should have one
+//! and has none, and withdraws a report whose values changed, issuing another
+//! under a new number, or that should not be. A check repeated changes nothing.
+//! The module owns the tables `score_reports` and `due_reports`.
 
 pub mod document;
 pub(crate) mod downloads;
@@ -36,7 +31,7 @@ use self::keys::ReportKey;
 use crate::database::read_time;
 use crate::examinations::access_codes;
 use crate::examinations::entries::{self, AdmittedAttempt};
-use crate::examinations::{self, Examination};
+use crate::examinations::{self, Examination, HeldBack};
 use crate::id::{CandidateRecordId, EntryId, ExaminationId};
 use crate::kernel::{Tenant, TenantError};
 use crate::organizations;
@@ -268,6 +263,11 @@ async fn settle(tenant: &Tenant, examination: &ExaminationId) -> Result<(), Tena
         let current = due.current(tenant.client().await?).await?;
         let mut transaction = tenant.begin().await?;
         let unchanged = take(&mut transaction, &due.entries).await?;
+        let now = examinations::load(&mut transaction, *examination).await?;
+        if now.map(|now| now.held_back) != Some(due.examination.held_back) {
+            // Its results began or ceased to count since they were read.
+            continue;
+        }
         update(&mut transaction, tenant, due.changes(current, &unchanged)).await?;
         transaction.commit().await?;
     }
@@ -334,7 +334,9 @@ type Issued = (EntryId, String, Held);
 type Current = (AttemptId, EntryId, Held);
 
 impl Due {
-    /// The first entries queued of `examination`, if any is.
+    /// The first entries queued of `examination`, if any is; none while it is
+    /// rescored or its cohort scores are computed, so that a report whose values
+    /// these leave as they are keeps its number.
     async fn load(
         transaction: &mut PgConnection,
         examination: ExaminationId,
@@ -357,7 +359,10 @@ impl Due {
         if queued.is_empty() {
             return Ok(None);
         }
-        let Some(examination) = examinations::load(transaction, examination).await? else {
+        let examination = examinations::load(transaction, examination)
+            .await?
+            .filter(|found| !found.held_back.is_some_and(HeldBack::passes));
+        let Some(examination) = examination else {
             return Ok(None);
         };
         let entries: Vec<EntryId> = queued.iter().map(|queued| queued.entry).collect();
@@ -403,8 +408,10 @@ impl Due {
                     .map(|attempt| (queued, number, attempt)),
             );
         }
-        let of_each = reported.iter().map(|(_, _, attempt)| *attempt);
-        let mut results = results::read(client, &self.examination, of_each).await?;
+        let of_each: Vec<&AdmittedAttempt> =
+            reported.iter().map(|(_, _, attempt)| *attempt).collect();
+        let mut results =
+            results::read(client, &self.examination, &of_each, |outcomes| outcomes).await?;
         let (test, _) = self.examination.settings.tested();
         let mut described = HashMap::new();
         let mut current = Vec::with_capacity(reported.len());

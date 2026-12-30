@@ -11,6 +11,8 @@ import { Toasts } from "../../../../../src/toast.tsx";
 import {
   answerRequests,
   buttonOf,
+  drawn,
+  heldAnswer,
   press,
   refused,
   shownButton,
@@ -137,7 +139,7 @@ function showMoves({
 
 /** The button that moves `count` to the make-up examination. */
 function moving(count: number): string {
-  const day = shownDay(MAKE_UP.opens_at, "en", false);
+  const day = shownDay(MAKE_UP.opens_at, "en");
   return WORDS.moveCount(count, `${MAKE_UP.title}, ${day}`);
 }
 
@@ -297,6 +299,29 @@ test("a press after an answer was lost moves the rest, and nobody twice", async 
   const elsewhere = shown.indexOf(CODES.codeWithOthers("Budi"));
   expect(elsewhere).toBeGreaterThan(-1);
   expect(elsewhere).toBeLessThan(shown.indexOf("AAAA BBBB CCC2"));
+});
+
+test("the button keeps the focus while they are moved, and does nothing until then", async () => {
+  const ani = heldAnswer();
+  const { host, asked } = showMoves({
+    move: (name) =>
+      name === "Ani" ? ani.answer : { added: absentEntry(name), left_out: [] },
+  });
+  await chooseMakeUp(host);
+  const move = await shownButton(host, moving(2));
+  move.focus();
+  press(move);
+  await expect.poll(() => host.textContent).toContain(WORDS.movedOf(0, 2));
+  press(move);
+  await drawn();
+  expect(host.textContent).toContain(WORDS.movedOf(0, 2));
+  expect(document.activeElement).toBe(move);
+
+  await ani.give({ added: absentEntry("Ani"), left_out: [] });
+  await expect
+    .poll(() => headingOf(host))
+    .toBe(WORDS.movedCount(2, MAKE_UP.title));
+  expect(asked).toHaveLength(2);
 });
 
 test("whoever was left out before an answer was lost is named at once, and not counted as moved", async () => {

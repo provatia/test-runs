@@ -17,12 +17,12 @@ pub(crate) mod settings;
 pub mod settlements;
 pub(crate) mod taking;
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::num::TryFromIntError;
 use std::time::Duration;
 
 use provatia_api::PageRequest;
-use provatia_kernel_client::{AttemptId, Client, DeliveryId, RequestError, ScoredItem};
+use provatia_kernel_client::{AttemptId, AttemptResult, RequestError, ScoredItem};
 use reqwest::StatusCode;
 use serde::de::Error;
 use serde_json::{Value, json};
@@ -47,11 +47,14 @@ provatia_api::named_values! {
     /// progress").
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum ResponseState("a state of a response to mark", "Where a response to mark stands.") {
-        /// No marker has marked it.
+        /// No mark of it counts: nobody has marked it, or a rescoring let go
+        /// the score that its marks gave.
         AwaitingFirst = "awaiting_first",
         /// One of two markers has marked it.
         AwaitingSecond = "awaiting_second",
-        /// Its two marks differ beyond what resolves them.
+        /// Its two marks give an outcome no score: they differ by more than
+        /// the tolerance, their mean is no whole number where its type is
+        /// `integer`, or what they give lies outside its range.
         AwaitingAdjudication = "awaiting_adjudication",
         /// Its marks, or a correction, give its scores, which the kernel does
         /// not hold yet.
@@ -294,25 +297,23 @@ pub(crate) async fn load(
     .await
 }
 
-/// The item of `response` as its result holds it now in the kernel, and the
-/// delivery of its attempt.
+/// The item of the key `key` in `result`, of the attempt of a response to it.
 ///
 /// # Errors
 ///
-/// Returns the failure of the request; a result without the item, which no
-/// revision of it takes away, is malformed.
-pub(crate) async fn scored_item(
-    client: &Client,
-    response: &HeldResponse,
-) -> Result<(DeliveryId, ScoredItem), RequestError> {
-    let result = client.get_result_scores(&response.attempt).await?;
-    let key = &response.key;
-    let item = result.items.into_iter().find(|item| item.key == *key);
-    let item = item.ok_or_else(|| RequestError::MalformedBody {
-        status: StatusCode::OK,
-        error: Error::custom(format!("the result holds no item {key}")),
-    })?;
-    Ok((result.delivery, item))
+/// A result without the item, which no revision of it takes away, is
+/// malformed.
+pub(crate) fn item_of<'a>(
+    result: &'a AttemptResult<Vec<ScoredItem>>,
+    key: &str,
+) -> Result<&'a ScoredItem, RequestError> {
+    let mut items = result.items.iter();
+    items
+        .find(|item| item.key == key)
+        .ok_or_else(|| RequestError::MalformedBody {
+            status: StatusCode::OK,
+            error: Error::custom(format!("the result holds no item {key}")),
+        })
 }
 
 /// The response `response`, of the organisation `transaction` acts for,
@@ -347,22 +348,6 @@ pub(crate) async fn list_by_attempt(
     .await
 }
 
-/// The responses to mark of the examination `examination`, of the
-/// organisation `transaction` acts for, that are not settled.
-pub(crate) async fn list_unsettled(
-    transaction: &mut PgConnection,
-    examination: ExaminationId,
-) -> Result<Vec<HeldResponse>, sqlx::Error> {
-    sqlx::query_as(concat!(
-        "SELECT ",
-        response_columns!(),
-        " FROM responses WHERE examination_id = $1 AND state <> 'settled'"
-    ))
-    .bind(examination)
-    .fetch_all(transaction)
-    .await
-}
-
 /// The attempts of the examination `examination`, of the organisation
 /// `transaction` acts for, of which a response to mark is not settled and whose
 /// result is not given up, in order of identifier, `limit` of them at most when
@@ -383,23 +368,6 @@ pub(crate) async fn list_attempts_awaiting_marks(
     .fetch_all(transaction)
     .await?;
     Ok(attempts.into_iter().map(AttemptId::from).collect())
-}
-
-/// Those of `attempts`, of the organisation `transaction` acts for, of which
-/// a response to mark is not settled.
-pub(crate) async fn list_unsettled_attempts(
-    transaction: &mut PgConnection,
-    attempts: &[&AttemptId],
-) -> Result<BTreeSet<AttemptId>, sqlx::Error> {
-    let attempts: Vec<&str> = attempts.iter().map(|attempt| attempt.as_str()).collect();
-    let unsettled: Vec<String> = sqlx::query_scalar(
-        "SELECT DISTINCT attempt_id FROM responses
-         WHERE attempt_id = ANY($1) AND state <> 'settled'",
-    )
-    .bind(&attempts)
-    .fetch_all(transaction)
-    .await?;
-    Ok(unsettled.into_iter().map(AttemptId::from).collect())
 }
 
 /// A response to mark whose marks and corrections a rescoring may let go, or
@@ -471,22 +439,6 @@ pub(crate) async fn list_rescorable(
     Ok(rescorable)
 }
 
-/// The examinations in which a response to mark of one of `entries`, of the
-/// organisation `transaction` acts for, is not settled, in order of
-/// identifier.
-pub(crate) async fn list_examinations_awaiting(
-    transaction: &mut PgConnection,
-    entries: &[EntryId],
-) -> Result<Vec<ExaminationId>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT DISTINCT examination_id FROM responses
-         WHERE entry_id = ANY($1) AND state <> 'settled' ORDER BY examination_id",
-    )
-    .bind(entries)
-    .fetch_all(transaction)
-    .await
-}
-
 /// How many responses to mark of an item of an examination stand in one
 /// state.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
@@ -536,13 +488,13 @@ macro_rules! awaits_mark {
 }
 pub(crate) use awaits_mark;
 
-/// The condition that a response named `response` is reopened: it lacks a mark
-/// though the kernel holds scores of it, those that its marks gave before one
-/// of them was changed (design decision "A response may await adjudication
-/// again after it was settled").
+/// The condition that a response named `response` is reopened: it is not
+/// settled, though the kernel holds scores of it, those given before a mark of
+/// it was changed (design decision "A response may await adjudication again
+/// after it was settled"), or before a correction that is on its way.
 macro_rules! reopened {
     () => {
-        concat!("(response.scored AND ", crate::marking::lacks_mark!(), ")")
+        "(response.scored AND response.state <> 'settled')"
     };
 }
 pub(crate) use reopened;

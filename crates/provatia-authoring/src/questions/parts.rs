@@ -34,8 +34,9 @@ pub struct Part {
     /// keeps it.
     #[schema(value_type = String, example = "p1")]
     pub id: Identifier,
-    /// What it asks, and its points; it states none where the question does,
-    /// which a candidate then gets only where every part is right.
+    /// What it asks, and its points. Where the question states points, which
+    /// a candidate then gets only where every part is right, a part states
+    /// none, nor `wrong_costs`, nor a `points_for` other than `all`.
     #[serde(flatten)]
     pub asked: Asked,
     /// Its kind, which is no `essay`, no `spoken`, and no `parts`, and its

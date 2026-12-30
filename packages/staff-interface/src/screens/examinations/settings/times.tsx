@@ -158,7 +158,11 @@ export function ScheduleField({
       ) : (
         <Checkbox
           label={words.scheduled}
-          description={words.scheduledDescription}
+          description={
+            settings.test === ""
+              ? `${words.needsTest} ${words.scheduledDescription}`
+              : words.scheduledDescription
+          }
           isSelected={schedule.length > 0}
           isDisabled={schedule.length === 0 && parts.length === 0}
           onChange={(isScheduled) => {

@@ -191,7 +191,7 @@ A view of an item SHALL refer to each asset by an expiring URL that a browser ca
 - **THEN** the image is served
 
 ### Requirement: Files that an asset loads
-Relative to the URL of a stylesheet, the kernel SHALL serve the files that it names, and answer one that is a stylesheet too with a redirect to its own URL. Relative to that of a module or of a web page, whose references it does not know, it SHALL serve each file of the root but one that a document has named, other than as a module or a module resolution file, and one that the package declares as metadata, usage data, a control file, or an extension. It SHALL answer 404 for any other.
+Relative to the URL of a stylesheet, the kernel SHALL serve the files that it names, and answer one that is a stylesheet too with a redirect to its own URL. Relative to that of a module or of a web page, whose references it does not know, it SHALL serve each file of the root but one that a document has named, other than as a module or a module resolution file, and one of a resource for no candidate, such as usage data or a template. It SHALL answer 404 for any other.
 
 #### Scenario: Stylesheet referring to an image
 - **WHEN** a content stylesheet refers to an image by a relative path
@@ -210,7 +210,7 @@ Relative to the URL of a stylesheet, the kernel SHALL serve the files that it na
 - **THEN** the marker and the module are served, and the image and the stylesheet are not
 
 #### Scenario: Usage data of a question
-- **WHEN** a module loads a file that its package declares as usage data, which says how many candidates gave each answer
+- **WHEN** a module loads a file that its package declares as usage data, which says how many candidates gave each answer, or as a response processing template, metadata, a control file, or an extension
 - **THEN** the kernel answers 404
 
 #### Scenario: Settings of an adaptive section
@@ -643,7 +643,7 @@ The view of an item, and the answer to its submission, SHALL carry the test feed
 - **THEN** the answer to the first end, and the view of the second part's first item until the candidate goes on, carry the feedback of the first part; the later views of the second part carry none; and the first item of the third part carries the feedback of the second alone
 
 ### Requirement: Kernel-enforced time
-The kernel SHALL measure every time limit by its own clock, which runs while the candidate is disconnected and stops only while the attempt is suspended, awaits a stage from a CAT engine, or awaits the opening of a test part, and SHALL report the time remaining in each active timed unit, and whether it runs. A timed unit is the test, a test part, a section, or an item reference whose time limits `specs/qti/test-processing` "Maximum time limits" enforces; a client names one by its QTI identifier.
+The kernel SHALL measure every time limit by its clock, which runs while the candidate is disconnected and stops only in a suspension, a wait for a CAT engine's stage or a test part's opening, and an outage (`specs/kernel/outages`), and SHALL report the time left in each active timed unit and whether it runs. A timed unit is the test, a test part, a section, or an item reference with a maximum time (`specs/qti/test-processing` "Maximum time limits"); a client names it by its QTI identifier.
 
 #### Scenario: Time while disconnected
 - **WHEN** a candidate with 20 minutes remaining in the test disconnects for 5 minutes and reconnects
@@ -909,51 +909,6 @@ The kernel SHALL accept a file whose media type is of the type `audio` as the re
 - **WHEN** a candidate uploads a `text/html` file as the response of the recording interaction
 - **THEN** the kernel refuses the upload, naming its media type
 
-### Requirement: Answer final once chosen
-Where the delivery's `answers_final_when_chosen` is true (`specs/kernel/deliveries` "Answers final when chosen"), of an item whose only interaction, but for media interactions, is a choice interaction with a `max-choices` of 1, the item view SHALL say that its answer is final once chosen, and the first save that gives the choice's response a value SHALL be final: the kernel SHALL close the item session, running response processing where its test part submits individually.
-
-#### Scenario: First choice final
-- **WHEN** a candidate of such a delivery saves the choice `C2`, the correct one, of an item of a linear test part with individual submission
-- **THEN** the item session is `closed` with the response `C2` and the `SCORE` 1
-
-#### Scenario: Part that submits simultaneously
-- **WHEN** a candidate of such a delivery saves the choice `C2` of an item of a nonlinear test part with simultaneous submission, and moves back to it
-- **THEN** the item view states the item session `closed` with the response `C2`, and the item has no outcome until the test part ends
-
-#### Scenario: Two choices sent at once
-- **WHEN** two saves of the choices `ChoiceB` and `ChoiceC` of an item of such a delivery, each based on the same revision, arrive at once
-- **THEN** the kernel records one of them, refuses the other with 409, and the item session is `closed` with the response it recorded
-
-#### Scenario: Item of another kind
-- **WHEN** a candidate of such a delivery saves `Jakarta` and then `Bandung` as the response of a text entry interaction
-- **THEN** both saves are recorded, and the response is `Bandung`
-
-#### Scenario: Delivery that states nothing of final answers
-- **WHEN** a candidate of a delivery created without `answers_final_when_chosen` saves the choice `C2` and then `C3` of a choice item
-- **THEN** both saves are recorded, and the response is `C3`
-
-### Requirement: Final answer beside a recording
-An item of "Answer final once chosen" that also holds a media interaction SHALL stay open once its choice is final, still counting the plays of its media, until it is submitted or its test part ends.
-
-#### Scenario: Question with a recording
-- **WHEN** a candidate of such a delivery plays the recording of an item that also holds a media interaction with a `max-plays` of 2, saves the choice `ChoiceB`, the correct one, plays the recording again, and then ends the test
-- **THEN** the second play is counted, the item view states the item session `interacting` until the end, and the end closes it with the response `ChoiceB` and the `SCORE` 1
-
-### Requirement: Final answer kept
-The kernel SHALL refuse every save and submission of an item whose answer was made final ("Answer final once chosen") with 409 and the code `answer_final`, leaving the item as it was, but for a save sent again with its identifier, which it SHALL acknowledge as "Repeated saves are applied once" states, and for a submission sent again, as "Repeated submissions are made once" states.
-
-#### Scenario: Second choice refused
-- **WHEN** a candidate whose answer `C2` to an item was made final saves the choice `C3` of the item, or a response with no choice
-- **THEN** the kernel refuses with 409 and the code `answer_final`, and the item's response is still `C2`
-
-#### Scenario: Final save sent again
-- **WHEN** the acknowledgement of the save that made `C2` final does not reach the candidate's browser, and it sends the save again with the same identifier
-- **THEN** the kernel acknowledges it with the response `C2`, and the item session's revision does not change
-
-#### Scenario: Moving on from a final answer
-- **WHEN** a candidate whose answer `C2` to an item of a linear test part was made final moves to the next item
-- **THEN** the kernel accepts the move, and the item's response is still `C2`
-
 ### Requirement: Test part awaiting its opening
 In a delivery with a `part_schedule` (`specs/kernel/deliveries` "Schedule of test parts"), an attempt SHALL enter no test part before its `opens_at`: until then, every response to the candidate SHALL say that the attempt awaits the opening of that part, with its title and its `opens_at`, the kernel SHALL give no item of it, and a waiting request SHALL return as the part opens, with the attempt at the part's first item and the opening as the reason for its position.
 
@@ -970,7 +925,7 @@ In a delivery with a `part_schedule` (`specs/kernel/deliveries` "Schedule of tes
 - **THEN** the attempt is at the first item of `english`, with the opening as the reason for its position
 
 ### Requirement: Test part ended at its close
-In a delivery with a `part_schedule`, the kernel SHALL end each test part at its close for every attempt in it, connected or not, or awaiting a stage, keeping the responses recorded before; the attempt then goes on to the next part, awaits its opening, or is completed after the last. A part SHALL close at its `closes_at`, later only as "Test part closed later for additional time" and "Test part closed later for lost or granted time" state, and nothing SHALL move a delivery's `ends_at`.
+In a delivery with a `part_schedule`, the kernel SHALL end each test part at its close for every attempt in it, connected or not, or awaiting a stage, keeping the responses recorded before; the attempt then goes on to the next part, awaits its opening, or is completed after the last. A part SHALL close at its `closes_at`, later only as "Test part closed later for additional time" and "Test part closed later for lost or granted time" state, neither of which SHALL move a delivery's `ends_at`.
 
 #### Scenario: Candidate disconnected at the close
 - **WHEN** a candidate whose browser is disconnected has saved 20 responses in `math`, and `math` closes at 02:25:00Z
@@ -981,7 +936,7 @@ In a delivery with a `part_schedule`, the kernel SHALL end each test part at its
 - **THEN** the attempt is completed, with the position change `time_limit_elapsed`
 
 ### Requirement: Test part closed later for lost or granted time
-In a delivery with a `part_schedule`, a test part SHALL close for an attempt later by each second the attempt was suspended while in the part, and by each second granted to the test or to that part while the attempt was in it (`specs/kernel/attempts` "Granting time"), so that a suspension and a grant keep the candidate's time as they do in a test without a schedule.
+In a delivery with a `part_schedule`, a test part SHALL close for an attempt later by each second the attempt was suspended, or stood still in an outage, while in the part, and by each second granted to the test or to that part while the attempt was in it (`specs/kernel/attempts` "Granting time"), so that each keeps the candidate's time as it does in a test without a schedule.
 
 #### Scenario: Suspended across the close
 - **WHEN** an attempt in `math`, scheduled from 02:00:00Z to 02:25:00Z, is suspended at 02:20:00Z and resumed at 02:30:00Z, `english` being scheduled from 02:25:00Z to 02:55:00Z

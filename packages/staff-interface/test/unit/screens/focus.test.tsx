@@ -5,9 +5,11 @@ import { userEvent } from "vitest/browser";
 import { ENGLISH as NEEDS } from "../../../src/locales/access-needs/english.ts";
 import { ENGLISH as CANDIDATES } from "../../../src/locales/candidates/english.ts";
 import { ENGLISH } from "../../../src/locales/english.ts";
+import { ENGLISH as EXAMINATIONS } from "../../../src/locales/examinations/english.ts";
 import { ENGLISH as ITEM_BANK } from "../../../src/locales/item-bank/english.ts";
 import { ENGLISH as SETTINGS } from "../../../src/locales/settings/english.ts";
 import { CandidateRecordScreen } from "../../../src/screens/candidates/candidate-record.tsx";
+import { ExaminationResults } from "../../../src/screens/examinations/results/examination-results.tsx";
 import { ItemEntry } from "../../../src/screens/item-bank/assembly/item.tsx";
 import { ItemBank } from "../../../src/screens/item-bank/list.tsx";
 import { PreviewScreen } from "../../../src/screens/item-bank/preview.tsx";
@@ -127,6 +129,41 @@ test("removing a candidate's photo or access needs gives the focus to the headin
   await pressFocused(host, NEEDS.remove);
   await expect.poll(() => host.textContent).toContain(NEEDS.none);
   await expect.poll(focused).toBe("H1 Budi");
+});
+
+/** platform/staff-interface/accessibility#Results released with the keyboard */
+test("releasing the last results of an examination gives the focus to the heading", async () => {
+  const words = EXAMINATIONS.results;
+  let ready = ["ent_1", "ent_2"];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      const released = ready;
+      ready = [];
+      return { released };
+    }
+    return path.includes("/results")
+      ? { data: [] }
+      : path.endsWith("/release")
+        ? {
+            releasable: ready.length,
+            releasable_entries: ready,
+            not_final: 0,
+            released: 2 - ready.length,
+            results: 2,
+            not_rescored: 0,
+            least_right: [],
+          }
+        : { id: "exm_1", title: "Mars", state: "closed", replacements: [] };
+  });
+  const host = showMain(
+    <ExaminationResults
+      id="exm_1"
+      scopes={["results:read", "results:release"]}
+    />,
+  );
+  await confirm(host, words.release(2));
+  await expect.poll(() => host.textContent).not.toContain(words.release(2));
+  await expect.poll(focused).toBe(`H1 ${words.title}`);
 });
 
 test("a PNP document corrected since it was chosen is refused as that", async () => {

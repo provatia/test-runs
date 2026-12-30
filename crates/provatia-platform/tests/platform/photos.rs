@@ -931,6 +931,69 @@ async fn a_photo_whose_entry_or_draft_is_deleted_is_looked_at_at_once() {
     }
 }
 
+/// A photo whose entry is deleted while an administrator shortens the
+/// retention is looked at by the shorter one.
+#[tokio::test]
+async fn an_entry_deleted_while_the_retention_is_shortened_leaves_its_photo_due_by_the_shorter() {
+    let office = Office::open().await;
+    let instance = &office.instance;
+    let pool = &instance.database.pool;
+    office.store_photo(telephone_photo(64, 48, 1)).await;
+    turn_on(instance, &office.administrator, 1095).await;
+    let now = database_now(pool).await;
+    unpublish(&office, now + time::Duration::days(1)).await;
+    let mut shortening = organization_transaction(pool, office.organization)
+        .await
+        .expect("a transaction");
+    photos::update_retention(&mut shortening, Some(30))
+        .await
+        .expect("the retention shortened");
+    let entry = format!(
+        "/v1/examinations/{}/entries/{}",
+        office.examination, office.entry
+    );
+
+    let (deleted, ()) = tokio::join!(instance.delete(&entry, &office.administrator), async {
+        wait_for_locks(pool, 1).await;
+        shortening.commit().await.expect("the change committed");
+    });
+
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+    let due = due_of(pool, office.organization).await;
+    assert!(due <= now + time::Duration::days(30), "{due}");
+}
+
+/// The worker looks at a photo by the retention that an administrator gives
+/// as it begins, and not by the one before.
+#[tokio::test]
+async fn a_photo_is_looked_at_by_the_retention_given_as_the_worker_begins() {
+    let office = Office::open().await;
+    let instance = &office.instance;
+    let pool = &instance.database.pool;
+    office.store_photo(telephone_photo(64, 48, 1)).await;
+    turn_on(instance, &office.administrator, 30).await;
+    let now = database_now(pool).await;
+    unpublish(&office, now - time::Duration::days(40)).await;
+    sqlx::query("UPDATE candidate_photos SET stored_at = now() - interval '31 days'")
+        .execute(pool)
+        .await
+        .expect("the storage");
+    let mut extending = organization_transaction(pool, office.organization)
+        .await
+        .expect("a transaction");
+    photos::update_retention(&mut extending, Some(60))
+        .await
+        .expect("the retention extended");
+
+    let (looked, ()) = tokio::join!(photos::erase_due(pool, office.organization, now), async {
+        wait_for_locks(pool, 1).await;
+        extending.commit().await.expect("the change committed");
+    });
+
+    looked.expect("the photos due erased");
+    assert_eq!(held_photos(pool, office.organization).await, 1);
+}
+
 /// services/secrets#Copy of the database
 #[tokio::test]
 async fn no_row_holds_a_photo_that_can_be_read() {

@@ -68,10 +68,6 @@ interface Arguments {
   readonly timeCounts: boolean;
   /** Whether the code of the item's choice interaction does not load. */
   readonly isUnloaded: boolean;
-  /** Whether the first option the candidate confirms is final. */
-  readonly finalOnceChosen: boolean;
-  /** Whether the candidate has answered the item. */
-  readonly answered: boolean;
   /** The item session's state, as the kernel gives it. */
   readonly status: "interacting" | "closed";
   /** The candidate's highlights, of the item `I1`. */
@@ -144,8 +140,6 @@ function render(story: Arguments): HTMLElement {
   item.rubricBlocks = story.rubricBlocks;
   item.responses = story.responses;
   item.readOnly = story.readOnly;
-  item.finalOnceChosen = story.finalOnceChosen;
-  item.answered = story.answered;
   item.status = story.status;
   item.supports = {
     names: new Set(story.supports),
@@ -229,8 +223,6 @@ const META: Meta<Arguments> = {
     direction: "ltr",
     timeCounts: false,
     isUnloaded: false,
-    finalOnceChosen: false,
-    answered: false,
     status: "interacting",
     highlights: [],
     highlighting: undefined,
@@ -370,61 +362,6 @@ export const ReadOnly: Story = {
       ["RESPONSE" as ResponseId]: { base: { identifier: "ChoiceB" } },
     },
     readOnly: true,
-  },
-};
-
-/** The question of one option. */
-const ONE_OPTION = `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-prompt>Which planet is known as the red planet?</qti-prompt><qti-simple-choice identifier="ChoiceA">Venus</qti-simple-choice><qti-simple-choice identifier="ChoiceB">Mars</qti-simple-choice><qti-simple-choice identifier="ChoiceC">Jupiter</qti-simple-choice></qti-choice-interaction>`;
-
-/**
- * The first option the candidate confirms is final, which the item says
- * before they choose one.
- */
-export const FinalOnceChosen: Story = {
-  args: { body: ONE_OPTION, finalOnceChosen: true },
-};
-
-/**
- * The candidate chose Mars, which waits for the confirmation that names
- * it.
- */
-export const FinalAwaitingConfirmation: Story = {
-  args: {
-    body: ONE_OPTION,
-    finalOnceChosen: true,
-    pressed:
-      'provatia-choice-interaction >>> [data-choice-identifier="ChoiceB"]',
-  },
-};
-
-/**
- * The candidate confirmed Mars, which is final: the other options are
- * unavailable.
- */
-export const FinalAnswer: Story = {
-  args: {
-    body: ONE_OPTION,
-    finalOnceChosen: true,
-    answered: true,
-    status: "closed",
-    responses: {
-      ["RESPONSE" as ResponseId]: { base: { identifier: "ChoiceB" } },
-    },
-  },
-};
-
-/**
- * The candidate confirmed Mars beside a recording, whose item stays open
- * for it: the other options are unavailable, and the recording still plays.
- */
-export const FinalBesideRecording: Story = {
-  args: {
-    body: `<qti-media-interaction response-identifier="PLAYS" autostart="false" max-plays="2"><audio src="sounds/tone.wav"/></qti-media-interaction>${ONE_OPTION}`,
-    finalOnceChosen: true,
-    answered: true,
-    responses: {
-      ["RESPONSE" as ResponseId]: { base: { identifier: "ChoiceB" } },
-    },
   },
 };
 

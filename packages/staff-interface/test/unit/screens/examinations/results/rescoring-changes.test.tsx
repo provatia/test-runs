@@ -49,6 +49,7 @@ const FITRI: RescoringChange = {
   name: "Fitri Handayani",
   reference: "P008",
   attempt: "att_1",
+  cancelled: false,
   scores: scores(3, 4),
   rank: { before: 2, after: 1 },
 };
@@ -58,6 +59,7 @@ const RINA: RescoringChange = {
   name: "Rina Wijaya",
   reference: "P021",
   attempt: "att_2",
+  cancelled: false,
   scores: scores(3, 3),
   rank: { before: 2, after: 3 },
 };
@@ -111,7 +113,7 @@ test("each score and rank that changed is listed before and after, under what th
     "1 score and 2 ranks changed",
   );
   expect(host.querySelector(".staff-lead")?.textContent).toContain(
-    `The question Public policy cycle was rescored with version 3 by Citra Dewi, ${shownMoment(LAST.rescored_with[0]?.asked_at ?? "", "en", false)}.`,
+    `The question Public policy cycle was rescored with version 3 by Citra Dewi, ${shownMoment(LAST.rescored_with[0]?.asked_at ?? "", "en")}.`,
   );
   await expect
     .poll(() => rowsOf(host))
@@ -129,6 +131,27 @@ test("each score and rank that changed is listed before and after, under what th
   ]);
 });
 
+/** platform/staff-interface/results#Cancelled result among those that changed */
+test("a result that its candidate cancelled says so, with its score before and after", async () => {
+  const host = await shown([
+    {
+      entry: "ent_3",
+      name: "Budi Santoso",
+      reference: "P033",
+      attempt: "att_3",
+      cancelled: true,
+      scores: scores(3, 4),
+    },
+    RINA,
+  ]);
+  await expect
+    .poll(() => rowsOf(host))
+    .toEqual([
+      ["Budi Santoso", `P033${WORDS.statuses.cancelled}`, "3 to 4"],
+      ["Rina Wijaya", "P021, rank 2 to 3", "Still 3"],
+    ]);
+});
+
 /** platform/staff-interface/results#Points of a faulty question for everyone */
 test("a question whose points everyone was given is named with the reason", async () => {
   const annulled: RescoredWith = {
@@ -143,7 +166,7 @@ test("a question whose points everyone was given is named with the reason", asyn
     last_rescoring: { ...LAST, rescored_with: [annulled] },
   });
   expect(host.querySelector(".staff-lead")?.textContent).toContain(
-    `Everyone who got the question Public policy cycle was given its points by Rina Halim, ${shownMoment(annulled.asked_at, "en", false)}: “B and C are both right”.`,
+    `Everyone who got the question Public policy cycle was given its points by Rina Halim, ${shownMoment(annulled.asked_at, "en")}: “B and C are both right”.`,
   );
 });
 
@@ -246,25 +269,33 @@ test("the whole list is saved as a workbook, each score and rank before and afte
       ...FITRI,
       reference: `P${String(index).padStart(3, "0")}`,
       attempt: `att_${String(index)}`,
+      cancelled: index === 0,
     })),
   );
   await shownButton(host, WORDS.changed.save);
   buttonOf(host, WORDS.changed.save).click();
   await expect.poll(() => saved.mock.calls.length).toBe(1);
-  const rows = await readWorkbook(saved.mock.calls[0]?.[0] as Blob);
+  const { rows } = await readWorkbook(saved.mock.calls[0]?.[0] as Blob);
   expect(rows).toHaveLength(251);
   expect(rows[0]?.cells).toEqual([
     "Number",
     "Name",
+    "Cancelled by the candidate",
     "Attempt",
     "Total before",
     "Total after",
     "Rank before",
     "Rank after",
   ]);
+  expect(rows[1]?.cells.slice(0, 3)).toEqual([
+    "P000",
+    "Fitri Handayani",
+    "Yes",
+  ]);
   expect(rows[250]?.cells).toEqual([
     "P249",
     "Fitri Handayani",
+    "No",
     "1",
     "3",
     "4",

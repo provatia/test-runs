@@ -13,6 +13,7 @@ import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
 import { Button, Checkbox, Row, Rows } from "../../components/index.ts";
 import {
+  AsRead,
   asSeparatedValues,
   ListEntry,
   ListSteps,
@@ -45,14 +46,12 @@ function said(
 
 /** The screen of what `list` would do. */
 function ToEnter({
-  list: { file, rows, preview },
-  columns,
+  list,
   parent,
   onLeave,
   onAnswer,
 }: {
   readonly list: PreviewedList<ImportedCandidateRecords>;
-  readonly columns: readonly ListColumn[];
   readonly parent: Parent;
   readonly onLeave: () => void;
   readonly onAnswer: (answer: Answer<unknown> | undefined) => void;
@@ -64,6 +63,7 @@ function ToEnter({
   const entering = useOperation();
   const [isReplacing, setIsReplacing] = useState(false);
   const [isUnanswered, setIsUnanswered] = useState(false);
+  const { file, columns, rows, preview } = list;
   const { renamed, score_reports: reports } = preview;
   const names = new Map(
     rows.map(({ cells }) => [cells["reference"], cells["name"]]),
@@ -98,6 +98,7 @@ function ToEnter({
     >
       <div className="staff-section">
         <RefusalNotice refusal={entering.refusal} />
+        <AsRead list={list} />
         {renamed.length === 0 ? null : (
           <>
             <h2>{words.otherNames(renamed.length)}</h2>
@@ -143,7 +144,7 @@ function ToEnter({
 export function ImportCandidates(): ReactNode {
   const strings = useStrings();
   const words = candidatesStrings.useStrings();
-  const { headings, rules } = listEntryStrings.useStrings();
+  const { headings, rules, own } = listEntryStrings.useStrings();
   const parent = { to: "/candidates", title: strings.areas.candidates };
   const columns: readonly ListColumn[] = (
     ["reference", "name", "groups"] as const
@@ -151,22 +152,21 @@ export function ImportCandidates(): ReactNode {
     id,
     headings: [headings[id]],
     rule: rules[id],
-    isRequired: true,
+    isRequired: id !== "groups",
   }));
   return (
     <ListEntry<ImportedCandidateRecords>
       parent={parent}
       columns={columns}
       rowKey="reference"
-      check={(checking, rows) =>
+      check={(checking, list) =>
         checking.answerTo("POST", `${PATH}?preview=true&replace_names=true`, {
-          file: asSeparatedValues(columns, rows),
+          file: asSeparatedValues(list.columns, list.rows),
         })
       }
       confirm={(list, leave, answered) => (
         <ToEnter
           list={list}
-          columns={columns}
           parent={parent}
           onLeave={leave}
           onAnswer={answered}
@@ -179,7 +179,7 @@ export function ImportCandidates(): ReactNode {
           <ListSteps
             columns={columns}
             fileName={words.fileName}
-            note={words.importNote}
+            note={`${own} ${words.importNote}`}
             choose={choose("primary")}
           />
         </Page>

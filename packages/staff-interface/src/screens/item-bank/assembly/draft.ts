@@ -67,7 +67,7 @@ export interface DraftSection {
    */
   readonly part?: {
     readonly qtiIdentifier: string;
-    /** Its title, where it is another than that of the section. */
+    /** Its title, where it says more than those of its sections. */
     readonly title: string | undefined;
     readonly rules: Rules;
   };
