@@ -11,6 +11,9 @@ use serde_json::{Value, json};
 use crate::instance::Instance;
 use crate::support::signed_in;
 
+/// What ends the label of a score that is an estimate.
+const ESTIMATE: &str = ", perkiraan simulasi (simulation estimate)";
+
 /// platform/test-templates#Sections of a template
 #[tokio::test]
 async fn an_author_lists_the_templates_and_reads_the_sections_of_one() {
@@ -70,8 +73,18 @@ async fn a_template_names_the_scores_that_are_estimates_of_the_simulation() {
 
     let estimates = template["estimated_scores"].as_array();
     let estimates = estimates.expect("the scores").iter();
-    let names = estimates.filter_map(|label| label.as_str()?.split(',').next());
-    assert_eq!(names.collect::<Vec<_>>(), ["Total", "Listening", "Reading"]);
+    let names = estimates.filter_map(|label| label.as_str()?.strip_suffix(ESTIMATE));
+    assert_eq!(
+        names.collect::<Vec<_>>(),
+        [
+            "Total",
+            "Total, CEFR",
+            "Listening",
+            "Listening, CEFR",
+            "Reading",
+            "Reading, CEFR"
+        ]
+    );
 }
 
 /// Stores a question set that presents 5 of its 20 items in the organisation

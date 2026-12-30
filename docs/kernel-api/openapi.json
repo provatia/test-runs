@@ -13549,6 +13549,10 @@
             "$ref": "#/components/schemas/NavigationMode",
             "description": "How a candidate moves through its items."
           },
+          "presented_unchosen": {
+            "type": "boolean",
+            "description": "Whether an attempt that is given no value of that variable is presented\nthe part, by the variable's default or because its `qti-pre-condition`\ndoes not ask whether it is NULL; stated with `chosen_by`."
+          },
           "sections": {
             "type": "array",
             "items": {
