@@ -824,7 +824,10 @@ export class ScriptedKernel {
       ...(this.closedBeforeStart.length === 0
         ? {}
         : { test_parts_closed_before_start: this.closedBeforeStart }),
-      remaining_times: this.remainingTimes,
+      remaining_times: this.remainingTimes.map((unit) => ({
+        ...unit,
+        running: this.state === "in_progress" && !this.#isAwaitingStage,
+      })),
       time_warning_minutes: this.timeWarningMinutes,
       ...(this.completed || this.untilDeliveryEnd === undefined
         ? {}
@@ -1312,7 +1315,20 @@ export class ScriptedKernel {
 
 /** The time left in the section `S1`, "Warm-up", in seconds. */
 export function warmUp(seconds: number): RemainingTime[] {
-  return [{ unit: "section", identifier: "S1", title: "Warm-up", seconds }];
+  return [
+    {
+      unit: "section",
+      identifier: "S1",
+      title: "Warm-up",
+      seconds,
+      running: true,
+    },
+  ];
+}
+
+/** `times`, standing still. */
+export function still(times: readonly RemainingTime[]): RemainingTime[] {
+  return times.map((unit) => ({ ...unit, running: false }));
 }
 
 /** How many retrievals of the item reached `kernel`. */

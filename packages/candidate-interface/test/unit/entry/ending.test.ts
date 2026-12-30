@@ -27,6 +27,8 @@ import {
 useFlowTimers();
 
 /**
+ * platform/candidate-interface#Test that its CAT engine ends
+ * platform/candidate-interface#CAT engine that failed to the end
  * platform/candidate-interface#Attempt ended at the examination's end
  * platform/candidate-interface#Time up while the page slept
  */
@@ -36,6 +38,8 @@ test("each way an attempt ends has its page, with what the player says of the an
     ["time_limit_elapsed", "timeElapsed"],
     ["delivery_ended", "over"],
     ["terminated", "terminated"],
+    ["section_ended", "ended"],
+    ["section_cut_short", "cutShort"],
   ] as const;
   for (const [change, end] of ends) {
     for (const allSaved of [true, false]) {
@@ -130,6 +134,8 @@ test("a page that slept says how the attempt ended meanwhile, and promises nothi
     ["time_limit_elapsed", "timeElapsed"],
     ["terminated", "terminated"],
     ["delivery_ended", "over"],
+    ["section_ended", "ended"],
+    ["section_cut_short", "cutShort"],
     [undefined, "over"],
   ] as const;
   for (const [attemptEnd, end] of ends) {
