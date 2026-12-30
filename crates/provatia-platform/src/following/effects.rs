@@ -15,7 +15,7 @@ use std::pin::pin;
 
 use futures_util::{StreamExt, stream};
 use provatia_kernel_client::{
-    Attempt, AttemptId, AttemptResult, Client, DeliveryId, ErasureId, Event, EventActor, EventType,
+    Attempt, AttemptId, AttemptResult, Client, DeliveryId, ErasureId, Event, EventType,
     ProblemCode, QtiIdentifier, RequestError, ResultStatus, ReviewPolicy, RevisionReason,
     ScoredItem,
 };
@@ -24,7 +24,7 @@ use time::OffsetDateTime;
 use super::Following;
 use crate::admission;
 use crate::cohort_scoring;
-use crate::examinations::entries::{self, Entry, ReadOutcomes, given_scores};
+use crate::examinations::entries::{self, CompletedBy, Entry, ReadOutcomes, given_scores};
 use crate::examinations::{self, CandidatesRead, Delivered, ResultsReleased, SolutionsShown};
 use crate::id::{EntryId, ExaminationId};
 use crate::invigilation::breaks::{self, Break};
@@ -75,7 +75,7 @@ pub(super) struct Completion {
     /// The attempt.
     pub(super) attempt: AttemptId,
     /// Who completed it, where the event still said so.
-    pub(super) actor: Option<EventActor>,
+    pub(super) actor: Option<CompletedBy>,
     /// When it completed, as the kernel says.
     pub(super) completed_at: Option<OffsetDateTime>,
     /// Whether its entry is released with it, in an examination whose
@@ -314,27 +314,27 @@ async fn load_named(tenant: &Tenant, events: &[Event]) -> Result<Named, sqlx::Er
 
 /// The attempt `event` says is completed, if it says so.
 fn completed_attempt(event: &Event) -> Option<AttemptId> {
-    named_by(event, &EventType::AttemptCompleted).map(AttemptId::from)
+    named_by(event, EventType::AttemptCompleted).map(AttemptId::from)
 }
 
 /// The delivery `event` says is closed or deleted, if it says so: neither
 /// starts another attempt.
 fn closed_delivery(event: &Event) -> Option<DeliveryId> {
-    named_by(event, &EventType::DeliveryClosed)
-        .or_else(|| named_by(event, &EventType::DeliveryDeleted))
+    named_by(event, EventType::DeliveryClosed)
+        .or_else(|| named_by(event, EventType::DeliveryDeleted))
         .map(DeliveryId::from)
 }
 
 /// The delivery `event` says was rescored, if it says so.
 fn rescored_delivery(event: &Event) -> Option<DeliveryId> {
-    named_by(event, &EventType::DeliveryRescored).map(DeliveryId::from)
+    named_by(event, EventType::DeliveryRescored).map(DeliveryId::from)
 }
 
 /// The identifier of the resource `event` concerns, when it is of the type
 /// `kind`.
-fn named_by(event: &Event, kind: &EventType) -> Option<String> {
+fn named_by(event: &Event, kind: EventType) -> Option<String> {
     let id = event.resource.id.as_ref()?;
-    (event.event_type == kind.to_string()).then(|| id.as_str().to_owned())
+    (event.event_type == kind.as_str()).then(|| id.clone())
 }
 
 /// What the effect of an event is asked of the kernel with.
@@ -383,7 +383,7 @@ async fn completion(
     let mut completion = Completion {
         entry,
         attempt,
-        actor: event.actor,
+        actor: event.actor.as_ref().map(CompletedBy::from),
         completed_at: event.state.completed_at,
         releases: releasing.is_some(),
         opened: None,

@@ -25,7 +25,8 @@ impl ItemSession {
     /// outside the range `version` declares
     /// ([`provatia_qti::OutcomeDeclaration::out_of_range`]), when the outcome
     /// awaits another. An outcome a CAT engine set keeps its value when
-    /// `version` lets an engine set it alike.
+    /// `version` lets an engine set it alike, and awaits a score where that
+    /// value lies outside the range.
     ///
     /// # Errors
     ///

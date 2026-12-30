@@ -115,7 +115,7 @@ The kernel SHALL refuse to store a test whose adaptive section, inline or in a s
 - **THEN** the kernel refuses it, naming the document's file and the settings, and stores nothing
 
 ### Requirement: Content description
-The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, for a test its structure, the conformance features it uses, the vendor-defined extensions it contains, the keys that no candidate can give and whether no response scores, and the companion materials it declares. For a test version it SHALL also return the QTI identifier and the title of each item it pins.
+The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, for a test its structure, the vendor-defined extensions it contains, the keys that no candidate can give and whether no response scores, and the companion materials it declares. For a test version it SHALL also return the QTI identifier and the title of each item it pins.
 
 #### Scenario: Client reads a test's score range
 - **WHEN** a client requests the description of a test version that declares a `SCORE` outcome with a maximum of 40

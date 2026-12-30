@@ -138,9 +138,9 @@ pub enum RestoreError {
     #[error("the saved order of the choices of {0} is not an order of the interaction's choices")]
     ChoiceOrder(Identifier),
     /// An item session's state, `numAttempts`, `completionStatus`, the
-    /// time it began interacting, `duration`, and external scores, or the
-    /// test-level part's state, suspension, and awaited stage, contradict
-    /// one another, as no input sequence leaves them.
+    /// time it began interacting, `duration`, and external scores contradict
+    /// one another, or the test session awaits a stage it never asked for,
+    /// or one of a section that has ended, as no input sequence leaves them.
     #[error("the saved session is in no state its lifecycle reaches")]
     Lifecycle,
 }

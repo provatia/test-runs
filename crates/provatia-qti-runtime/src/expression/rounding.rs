@@ -45,7 +45,7 @@ impl Rounding {
             RoundingMode::DecimalPlaces => exponent.saturating_add(1).saturating_add(self.figures),
         };
         let Ok(kept_digits) = usize::try_from(kept) else {
-            return Some(0.0_f64.copysign(value));
+            return Some(0.0);
         };
         let Some(dropped) = digits.len().checked_sub(kept_digits) else {
             return Some(value);

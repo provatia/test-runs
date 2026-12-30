@@ -30,7 +30,7 @@ Authorization: Bearer pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_<64 hexadecimal digits>
 | Secret | Form | Stored as | Lifetime |
 |---|---|---|---|
 | API credential | `pvk_`, the tenant's identifier, `_`, and 32 random bytes in hexadecimal | Its SHA-256 digest, so it is shown once, when issued | Until it is revoked or, when issued with an expiry time, until then |
-| Candidate session token | The tenant's identifier, `_`, and 32 random bytes in hexadecimal | Its SHA-256 digest | 12 hours from issue, without an inactivity limit, since a candidate who reads or is offline sends no request; it authorises the candidate operations of one attempt ([Attempts](attempts.md#candidate-session-tokens)) |
+| Candidate session token | The tenant's identifier, `_`, and 32 random bytes in hexadecimal | Its SHA-256 digest | 12 hours from issue, without an inactivity limit, since a candidate who reads or is offline sends no request; it authorises the candidate operations of one attempt |
 | Asset URL grant | [Assets](assets.md#asset-urls) | Not stored; the signature is checked with a key the kernel keeps for each tenant | Its window and the next ([Assets](assets.md#validity-and-caching)) |
 
 An operator issues, lists, and revokes API credentials with `provatia-kernel credential` ([Commands](../operating.md#of-the-kernel)); a secret begins with its tenant's identifier for the reason [Tenants](../kernel.md#tenants) gives.
@@ -118,6 +118,8 @@ refused 404 not_found "$PROVATIA_URL/v1/deliveries/$attempt" --header "Authoriza
 | The arrays and objects of a JSON body, and their entries and members | | 30,000 together | `malformed_request` |
 | A string or a query parameter holding U+0000, which PostgreSQL stores in no text | | None | `invalid_request`, naming it |
 
+A body has a time to arrive. One of which nothing comes for 1 minute is refused with `request_timeout`, as is a JSON body or a QTI document that is not whole within 1 minute, and the request may be sent again. A package or an asset has 10 minutes, and a candidate file 27; one that is not whole by then is refused with `body_too_slow`, since it is too long for the connection.
+
 A request that is refused before its body has arrived is answered at once. The kernel then reads and drops what the client still sends, for up to 30 seconds and until 5 pass without a byte, and closes the connection when the body has not ended by then: closed earlier, it could be reset, and the answer lost (RFC 9112, section 9.6). A client that waits for `100 Continue` is given the refusal in its place.
 
 A time is written with any offset, and is before the year 9999; the kernel answers in UTC. A member that holds a time is named for what happens then, followed by `_at`, such as `created_at` or `ends_at`.
@@ -138,7 +140,7 @@ A list answers with its resources in `data`:
 
 ## Changes
 
-A change is made on the resource as it was read (RFC 9110, section 13.1.1). A `GET` of a resource that a `PATCH` changes, and the `PATCH`, answer with an `ETag`, the entity tag of what a change of it changes, and a `PATCH` sends it back as `If-Match`. A change of a resource changed since it was read, as when another client changed it first, is refused with 412 and `precondition_failed`, and changes nothing: read the resource again, and change that. A change without `If-Match` is refused with 428 and `precondition_required`; only [scores](results.md#external-scores) are taken with or without it. What the kernel changes of itself, such as a delivery's `state` at its close, changes no tag, and `If-Match: *` makes the change whatever the resource holds now:
+A change is made on the resource as it was read (RFC 9110, section 13.1.1). A `GET` of a resource that a `PATCH` changes, and the `PATCH`, answer with an `ETag`, the entity tag of what a change of it changes, and a `PATCH` sends it back as `If-Match`. A change of a resource changed since it was read, as when another client changed it first, is refused with 412 and `precondition_failed`, and changes nothing: read the resource again, and change that. A change without `If-Match` is refused with 428 and `precondition_required`; only the scores of a [result](scoring.md#its-correction) are taken with or without it. What the kernel changes of itself, such as a delivery's `state` at its close, changes no tag, and `If-Match: *` makes the change whatever the resource holds now:
 
 ```sh
 read=$(tag_of "$PROVATIA_URL/v1/deliveries/$delivery")
@@ -284,7 +286,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 
 | Status | Code | Condition |
 |---|---|---|
-| 400 | `malformed_request` | The path, query, or JSON body cannot be decoded |
+| 400 | `malformed_request` | The path or the query cannot be decoded, or the body cannot be received whole or is not JSON within its [bounds](#representation) |
 | 401 | `unauthenticated` | No credential, or one that is unknown, revoked, or expired; `WWW-Authenticate` holds the challenge |
 | 403 | `missing_scope` | The credential lacks the scope the operation needs, which `detail` and `WWW-Authenticate` name |
 | 403 | `tenant_suspended` | The tenant of the valid API credential or candidate session token is [suspended](../kernel.md#suspending-a-tenant); `WWW-Authenticate` holds the challenge, without an error |
@@ -293,10 +295,12 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 403 | `breaks_not_granted` | The PNP document of the attempt grants its candidate no [breaks](candidate.md#taking-a-break) |
 | 404 | `not_found` | No endpoint or resource at the path, or an identifier of another type, whose expected type `detail` states |
 | 405 | `method_not_allowed` | No endpoint at the path takes the method; `Allow` names those that one takes |
+| 408 | `request_timeout` | Nothing of the body arrived for 1 minute, or a JSON body or a QTI document was not whole within 1 minute; the request may be sent again |
 | 409 | `path_in_use` | The path of the root already holds another content object or an asset |
 | 409 | `qti_identifier_in_use` | Content of the same kind already has the QTI identifier |
 | 409 | `content_in_use` | A delivery, a test version, or the latest version of other content references the content to delete, which `referenced_by` lists, or a delivery whose removal is in progress does |
-| 409 | `delivery_closed` | The delivery is closed, so it starts no new attempt, and its end and its keys of Safe Exam Browser do not change; or the last of its [scheduled test parts](deliveries.md#the-schedule-of-test-parts) has closed, so it starts none either |
+| 409 | `delivery_closed` | The delivery is closed, so it starts no new attempt, and its end and its keys of Safe Exam Browser do not change; or the last of its scheduled test parts has closed, so it starts none either |
+| 409 | `nothing_presented` | The attempt would present no item with the context values given, so it does not start: the pre-conditions of the test pass over every test part that has not closed, as for a candidate who has chosen none |
 | 409 | `delivery_in_use` | An attempt of the delivery is open, so the delivery is not deleted |
 | 409 | `attempt_started` | An attempt of the delivery has started, so the schedule of its test parts does not change |
 | 409 | `attempt_not_in_progress` | The attempt is completed |
@@ -320,6 +324,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 410 | `position_expired` | Events after the position given are [deleted](events.md#how-long-events-are-kept); `position` is the one to go on after |
 | 412 | `precondition_failed` | A [change](#changes) of a resource changed since its `ETag` was read; read it again |
 | 413 | `body_too_large` | The body is longer than the endpoint takes |
+| 413 | `body_too_slow` | A package or a file was not whole within the [time](#representation) it has, so it is too long for the connection |
 | 415 | `unsupported_media_type` | The body is not in the media type the endpoint takes |
 | 422 | `invalid_request` | Request fields are missing or invalid; `errors` names each |
 | 422 | `invalid_content` | The submitted document does not validate; `errors` lists each diagnostic |
@@ -331,7 +336,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 428 | `precondition_required` | A [change](#changes) without `If-Match` |
 | 500 | `internal_error` | The kernel failed; the request may be repeated |
 | 502 | `cat_engine_failed` | A CAT engine or its token endpoint could not be reached, or did not accept a call; the request may be repeated |
-| 503 | `temporarily_unavailable` | An asset upload, a package import, or a candidate file did not record what it stored within 15 minutes of writing it ([Kernel](../kernel.md#object-store)), the instance was at work on the packages, the documents, the tests, or the adaptive sections of other requests for 10 s, the bytes of an asset upload were being deleted with a root that lost its content, the object store did not answer, or the database did not answer within the [times](../kernel.md#limits) the kernel guide gives, ended the connection, lacked disk or memory, or failed the request's transaction to end a deadlock. The request may be repeated, to the same instance or to another, after the seconds of its `Retry-After`: 10 after work on other requests' content, and 1 otherwise |
+| 503 | `temporarily_unavailable` | An asset upload, a package import, or a candidate file did not record what it stored in the [time](../kernel.md#collection) it has, the instance was at work on the packages, the documents, the tests, the files, or the adaptive sections of other requests for 10 s, or for 25 when the request sends a candidate file, the bytes of an asset upload were being deleted with a root that lost its content, the object store did not answer, or the database did not answer within the [times](../kernel.md#limits) the kernel guide gives, ended the connection, lacked disk or memory, or failed the request's transaction to end a deadlock. The request may be repeated, to the same instance or to another, after the seconds of its `Retry-After`: 10 after work on what other requests sent, and 1 otherwise |
 
 ## Answers in a browser
 
@@ -349,7 +354,7 @@ The player keeps what a page reload or a lost connection needs in a [store of it
 
 ## Description
 
-`GET /v1/openapi.json` serves, without authentication, the OpenAPI 3.1 description of the API, committed as [`openapi.json`](openapi.json). The router and the description are built from one list of handlers, so an endpoint is served exactly when it is described; [Generated files](../testing.md#generated-files) gives the command that regenerates the committed copy.
+`GET /v1/openapi.json` serves, without authentication, the OpenAPI 3.1 description of the API, committed as [`openapi.json`](openapi.json). The router and the description are built from one list of handlers, so an endpoint is served exactly when it is described; [Generated files](../testing.md#generated-files) gives the command that regenerates the committed copy. The types of `@provatia/kernel-client` and of the Rust crate `provatia-kernel-client` are generated from it when they are built.
 
 | Construct | Description |
 |---|---|

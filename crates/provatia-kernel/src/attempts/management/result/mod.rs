@@ -14,7 +14,7 @@ pub(crate) mod listing;
 pub(crate) mod scoring;
 pub(crate) mod views;
 
-use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::api::problem::{ApiCredentialProblems, ApiError};
 use crate::attempts::result::{self, AttemptResult};
 use crate::attempts::session::begin_reading;
 use crate::content::cache::ContentCache;
@@ -37,8 +37,7 @@ use crate::tenancy::scope::Scope;
         (status = 200, description = "The result", body = AttemptResult, headers(
             ("ETag" = String, description = "The entity tag of the result's revision, on which scores are supplied"),
         )),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt, an identifier of another type, or an attempt not completed: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such attempt, an identifier of another type, or an attempt not completed: `not_found`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["results:read"])),
@@ -78,8 +77,7 @@ pub(crate) struct RevisionPath {
     ),
     responses(
         (status = 200, description = "The result as of the revision", body = AttemptResult),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No such attempt or revision, an identifier of another type, or an attempt not completed: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such attempt or revision, an identifier of another type, or an attempt not completed: `not_found`"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["results:read"])),

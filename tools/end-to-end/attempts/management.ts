@@ -10,7 +10,7 @@ import {
   pages,
 } from "@provatia/kernel-testing/management";
 
-/** An item of a result, as `docs/kernel-api/results.md` lists its members. */
+/** An item of a result. */
 interface ResultItem {
   readonly key: string;
   readonly item: string;
@@ -31,7 +31,7 @@ interface SuppliedScores {
   }[];
 }
 
-/** What a revision of a result changed, as `docs/kernel-api/results.md` lists it. */
+/** What a revision of a result changed. */
 type ResultChange =
   | ({ readonly kind: "external_score" } & SuppliedScores)
   | {

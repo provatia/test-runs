@@ -1,6 +1,5 @@
 import { ICON } from "@provatia/tokens/parts/icon";
 import { css, html, nothing } from "lit";
-import { ref } from "lit/directives/ref.js";
 
 import { applyChoicesContainerWidth } from "../content/shared-css.js";
 import { CHOICE_STATES, exposeAria } from "./aria.js";
@@ -9,6 +8,7 @@ import { DRAG_STYLES } from "./drag-styles.js";
 import { followDrag, startsDrag } from "./dragging.js";
 import { GRIP_ICON } from "./icons.js";
 import type { InteractionElement } from "./interaction-element.js";
+import { onRender } from "./on-render.js";
 
 /**
  * The styles of the choices that fill gaps: a toggle button holding a
@@ -123,10 +123,8 @@ export class GapFilling {
         class="choices"
         role="group"
         aria-labelledby="choices-label"
-        ${ref((container) => {
-          if (container instanceof HTMLElement) {
-            applyChoicesContainerWidth(interaction, container);
-          }
+        ${onRender((container) => {
+          applyChoicesContainerWidth(interaction, container);
         })}
       >
         ${this.#choices.map(
@@ -144,10 +142,8 @@ export class GapFilling {
               aria-disabled=${
                 readOnly || filling.isUsedUp(choice) ? "true" : nothing
               }
-              ${ref((button) => {
-                if (button !== undefined) {
-                  exposeAria(choice.element, button, this.#host, CHOICE_STATES);
-                }
+              ${onRender((button) => {
+                exposeAria(choice.element, button, this.#host, CHOICE_STATES);
               })}
               @pointerdown=${(event: PointerEvent) => {
                 this.#drag(event, choice, root, gapAt);
