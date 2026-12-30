@@ -11,7 +11,10 @@ import {
 import { useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { type FieldsProps, Fixed, useLast } from "./group.tsx";
-import type { EnteredPart } from "./settings.ts";
+import { type EnteredPart, isEndless, isUntimed } from "./settings.ts";
+
+/** Fields whose words depend on whether the test has a time limit. */
+type TimesProps = FieldsProps & { readonly test: Test | undefined };
 
 /** When the examination opens, and closes to new attempts. */
 export function WindowFields({
@@ -19,7 +22,8 @@ export function WindowFields({
   rules,
   refusal,
   onChange,
-}: FieldsProps): ReactNode {
+  test,
+}: TimesProps): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
   /** The error of the time `name`, or of a room's that it leaves out. */
@@ -28,7 +32,7 @@ export function WindowFields({
       .filter(
         (pointer) =>
           pointer === `/${name}` ||
-          (pointer.startsWith("/room_hours/") && pointer.endsWith(name)),
+          (pointer.startsWith("/rooms/") && pointer.endsWith(name)),
       )
       .map((pointer) => errorAt(refusal, rules, pointer))
       .find(({ errorMessage }) => errorMessage !== undefined);
@@ -45,7 +49,7 @@ export function WindowFields({
       <DateTimeField
         label={words.closesAt}
         partLabels={strings.time.parts}
-        description={words.closesAtDescription}
+        description={words.closesAtDescription(isUntimed(settings, test))}
         isRequired
         value={settings.closesAt}
         onChange={(closesAt) => onChange({ ...settings, closesAt })}
@@ -55,20 +59,26 @@ export function WindowFields({
   );
 }
 
-/** When every attempt still open ends, if the examination states it. */
+/**
+ * When every attempt still open ends, if the examination states it, and what
+ * follows for its `test` where nothing else ends one.
+ */
 export function EndField({
   settings,
   rules,
   refusal,
   onChange,
-}: FieldsProps): ReactNode {
+  test,
+}: TimesProps): ReactNode {
   const strings = useStrings();
   const words = examinationsStrings.useStrings().examinations;
   return (
     <DateTimeField
       label={words.endsAt}
       partLabels={strings.time.parts}
-      description={words.endsAtDescription}
+      description={
+        isEndless(settings, test) ? words.endless : words.endsAtDescription
+      }
       value={settings.endsAt}
       onChange={(endsAt) => onChange({ ...settings, endsAt })}
       {...errorAt(refusal, rules, "/ends_at")}
@@ -107,9 +117,6 @@ export function BreaksField({
   );
 }
 
-/** A test part as the outline of a test gives it. */
-export type OutlinedPart = Test["parts"][number];
-
 /**
  * When each test part of the test opens and closes, if each has its own
  * times: one row of the part's title, its opening, and its closing, for
@@ -125,7 +132,7 @@ export function ScheduleField({
   parts,
   isKept,
 }: FieldsProps & {
-  readonly parts: readonly OutlinedPart[];
+  readonly parts: Test["parts"];
   readonly isKept: boolean;
 }): ReactNode {
   const strings = useStrings();
