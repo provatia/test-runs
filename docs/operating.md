@@ -427,7 +427,7 @@ A secret sealed under a lost key opens under no other. The service goes on witho
 | | An organisation's report key | No report of the organisation is issued; those issued still verify, since the key set holds public parts alone | The operator, with `organization rotate-report-key` |
 | | A candidate's photo | The record is shown without it | A staff member, who [stores](staff-guide.md#candidates) it again |
 | | The secret of a start code | The code reads as not released, and no candidate starts with one | A coordinator, whose next [release](staff-guide.md#start-code) draws another |
-| | The quit password of a draft taken in Safe Exam Browser | None is needed yet | The next read of it, or of the draft's [configuration](platform-api/examinations.md#safe-exam-browser), draws another, so staff open the configuration on the reference computer again, and list the keys it computes |
+| | The quit password of a draft taken in Safe Exam Browser | None is needed yet | The next read of it, or of the draft's [configuration](platform-api/examinations.md#safe-exam-browser), draws another. Its publication then refuses the keys listed before, so staff open the configuration on the reference computer again, and list the keys it computes |
 | | The quit password of a published examination | It cannot be read, and the browser is left by the quit link alone | Nothing, since the published configuration holds its SHA-256: an invigilator [moves](platform-api/examinations.md#moving-an-entry) the entries to another examination |
 
 Run while the recorded key is at hand, `replace-lost-key` leaves the same secrets unreadable: a key that is not lost is [replaced](#replacing-a-key).

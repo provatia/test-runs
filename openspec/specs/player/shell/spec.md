@@ -640,11 +640,11 @@ The list of questions SHALL show beside each answered question the labels of its
 - **THEN** the list says that question 3 is answered, and shows no label beside it
 
 ### Requirement: End that waits for every answer
-Where the kernel says that the end waits for every answer (`specs/kernel/candidate-session` "End that waits for every answer"), the page before the end SHALL offer no control that ends the attempt or a test part while a question that holds an interaction and that the candidate can still answer is not answered, and SHALL say how many are not answered, and that the end comes once each is answered or when the time ends.
+Where the kernel says that the end waits for every answer (`specs/kernel/candidate-session` "End that waits for every answer"), the page before the end SHALL offer no control that ends the attempt or a test part while a question that holds an interaction and that the candidate can still answer is not answered, and SHALL say how many are not answered, that the end comes once each is, and to give the answer they think best where they do not know one.
 
 #### Scenario: End asked for with questions open
 - **WHEN** a candidate in such a delivery has answered 8 of 10 questions and asks for the end
-- **THEN** the page before the end says that 2 questions are not answered and lists them, says that the test can be ended once they are answered, and offers no control that ends it
+- **THEN** the page before the end says that 2 questions are not answered and lists them, says that the test can be ended once they are answered and to give the answer they think best where they do not know one, and offers no control that ends it
 
 #### Scenario: End once every question is answered
 - **WHEN** that candidate answers the two questions and asks for the end again

@@ -16,8 +16,9 @@ use super::{ExaminationState, entries};
 use crate::access::Scope;
 use crate::cohort_scoring;
 use crate::cohort_scoring::computation::Refusal;
-use crate::id::ExaminationId;
+use crate::id::{ExaminationId, StaffMemberId};
 use crate::marking;
+use crate::staff::assignments;
 
 /// What an examination awaits of the staff, as far as the scopes of the
 /// request read it.
@@ -27,7 +28,8 @@ pub(crate) struct Awaited {
     /// Whether an access code of it was accepted, for an entry that is not
     /// withdrawn: until then its codes are to be handed out.
     codes_used: bool,
-    /// The entries that wait for admission.
+    /// The entries that wait for admission, of those that the assignments of
+    /// the staff member cover.
     #[schema(minimum = 0)]
     entries_waiting: i64,
     /// The responses that await a mark or an adjudication, for a request
@@ -48,14 +50,16 @@ pub(crate) struct Awaited {
 }
 
 /// What each of `examinations`, of the organisation `transaction` acts for,
-/// awaits, as the scopes `held` read it.
+/// awaits, as the scopes `held` read it, and the assignments of `bound`, the
+/// staff member whom they bind, if any.
 pub(crate) async fn count(
     transaction: &mut PgConnection,
     held: &[Scope],
+    bound: Option<StaffMemberId>,
     examinations: &[ExaminationId],
 ) -> Result<impl Fn(ExaminationId) -> Awaited + use<>, sqlx::Error> {
     let used = entries::list_used(transaction, examinations).await?;
-    let entries = entries::count_awaiting(transaction, examinations).await?;
+    let entries = entries::count_awaiting(transaction, bound, examinations).await?;
     let (marks, reads) = (
         held.contains(&Scope::MarksWrite),
         held.contains(&Scope::ResultsRead),
@@ -98,13 +102,10 @@ pub(crate) struct Awaiting {
     pub(crate) marks: bool,
     /// Whether a release and refused cohort scores count.
     pub(crate) results: bool,
+    /// The staff member of whose assignments an entry that waits is, where
+    /// these bind them.
+    pub(crate) bound: Option<StaffMemberId>,
 }
-
-/// The condition on an examination named `examination` that an entry of it
-/// waits for admission.
-const WAITING: &str = "EXISTS (SELECT FROM entries AS waiting
-                               WHERE waiting.examination_id = examination.examination_id
-                                 AND waiting.state = 'waiting')";
 
 /// The condition that it awaits a release: it is closed, shows its candidates
 /// something of their results, and has an entry to release.
@@ -136,11 +137,22 @@ const TO_MARK: &str = concat!(
 impl Awaiting {
     /// Those that await something the scopes `held` read, or those that
     /// await nothing of it.
-    pub(crate) fn of(held: &[Scope], something: bool) -> Self {
+    pub(crate) fn of(held: &[Scope], bound: Option<StaffMemberId>, something: bool) -> Self {
         Self {
             something,
             marks: held.contains(&Scope::MarksWrite),
             results: held.contains(&Scope::ResultsRead),
+            bound,
+        }
+    }
+
+    /// Adds to `statement` the condition that the entry named `waiting` waits
+    /// for an admission that the assignments cover.
+    fn push_waiting(self, statement: &mut QueryBuilder<Postgres>) {
+        statement.push("waiting.state = 'waiting'");
+        if let Some(staff_member) = self.bound {
+            statement.push(" AND ");
+            assignments::push_covered(statement, "waiting", staff_member);
         }
     }
 
@@ -159,8 +171,13 @@ impl Awaiting {
         limit: Option<i64>,
     ) {
         if !self.something {
+            statement.push(
+                " AND NOT EXISTS (SELECT FROM entries AS waiting
+                                  WHERE waiting.examination_id = examination.examination_id AND ",
+            );
+            self.push_waiting(statement);
+            statement.push(")");
             for (counts, condition) in [
-                (true, WAITING),
                 (self.results, awaits_release!()),
                 (self.results, REFUSED),
                 (self.marks, TO_MARK),
@@ -174,11 +191,7 @@ impl Awaiting {
         statement.push(" AND examination.examination_id IN (");
         // Each thing awaited, as the examinations named `alias` of a table.
         let sources = [
-            (
-                true,
-                "awaiting",
-                "entries AS awaiting WHERE awaiting.state = 'waiting'",
-            ),
+            (true, "waiting", "entries AS waiting WHERE "),
             (
                 self.marks,
                 "response",
@@ -205,6 +218,9 @@ impl Awaiting {
                 .push(*alias)
                 .push(".examination_id FROM ")
                 .push(*source);
+            if *alias == "waiting" {
+                self.push_waiting(statement);
+            }
             if let Some(state) = state {
                 statement
                     .push(

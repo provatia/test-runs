@@ -136,7 +136,7 @@ When the entry is admitted with no open attempt, the candidate interface SHALL s
 - **THEN** the page says that the examination is suspended and shows no item, and Start starts the attempt once it is resumed
 
 ### Requirement: What an attempt allows is said before it
-The start page, and the waiting page of a new attempt, SHALL say what `specs/platform/admission` "What an attempt allows" gives of it: the room, the time, the questions, the times of the test parts, until when it may start, when everyone stops, and, where there are several attempts, which one this is and which one a rank counts. They SHALL say that the time begins at the press of Start, and not where test parts follow the clock, and SHALL say within a minute what of it changes.
+The start page, and the waiting page of a new attempt, SHALL say what `specs/platform/admission` "What an attempt allows" gives of it: the room, the time, the questions, the times of the test parts, until when it may start, when everyone stops, and, where there are several attempts, which one this is and which one a rank counts. They SHALL say that a time they give begins at the press of Start, and not where test parts follow the clock, and SHALL say within a minute what of it changes.
 
 #### Scenario: Time, questions, and the last start
 - **WHEN** a candidate with 12.5 minutes of additional time is admitted at 08:00 to a test of 100 minutes and 110 questions, which may be started until 08:30
@@ -145,6 +145,10 @@ The start page, and the waiting page of a new attempt, SHALL say what `specs/pla
 #### Scenario: Everyone stops at one time
 - **WHEN** the start page is shown in an examination whose `ends_at` is 12:30
 - **THEN** it says that everyone stops at 12:30, whenever they started
+
+#### Scenario: Test without a time limit
+- **WHEN** the start page of a test without a time limit is shown
+- **THEN** it says that the test begins at the press of Start, and speaks of no time of the candidate's own
 
 #### Scenario: Parts that follow the clock
 - **WHEN** the start page is shown in an examination whose first part, "Reading", is open from 08:00 to 09:00
