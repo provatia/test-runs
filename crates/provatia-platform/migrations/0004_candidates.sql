@@ -38,6 +38,10 @@ CREATE INDEX candidate_records_open ON candidate_records (organization_id, candi
     WHERE NOT bound;
 CREATE INDEX candidate_records_reference_searched
     ON candidate_records (organization_id, reference_searched);
+-- The few with access needs, of whom an examination tells how much longer
+-- they may take.
+CREATE INDEX candidate_records_needs ON candidate_records (organization_id, candidate_record_id)
+    WHERE pnp_document IS NOT NULL;
 
 CALL provatia_isolate('candidate_records');
 

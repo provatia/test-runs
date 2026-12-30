@@ -376,9 +376,10 @@ pub(crate) struct ReplacedAccessCode {
     tag = "examinations",
     summary = "Replace an access code",
     description = "Gives an entry of a published or closed examination a new access code, which the answer \
-                   discloses, and from then on refuses the earlier one. While no attempt of the entry is open, every \
-                   entry token of it ends too, `replaced`, and an entry that waited or was admitted is `absent`, or \
-                   `completed` when it has completed an attempt.",
+                   discloses, and from then on refuses the earlier one. Every entry token of the entry ends too, \
+                   `replaced`, but that of the browser that has an open attempt. An entry that waited is `admitted` \
+                   with an open attempt; otherwise it is `absent`, or `completed` when it has completed an attempt, \
+                   as is one admitted with none open.",
     params(
         ("examination" = ExaminationId, Path, description = "The examination"),
         ("entry" = EntryId, Path, description = "The entry"),
@@ -415,11 +416,7 @@ pub(crate) async fn replace(
             let held = lock_entry(transaction, actor, examination, entry).await?;
             let issued = issue(&state.secret_keys, organization, entry);
             entries::update_access_code(transaction, slice::from_ref(&issued)).await?;
-            let left = if held.open_attempt {
-                None
-            } else {
-                admission::replace_entry_tokens(transaction, &held).await?
-            };
+            let left = admission::replace_entry_tokens(transaction, &held).await?;
             let event = left.map(|state| admission::refused_event(examination, entry, state));
             Ok(Changed::new(
                 Json(ReplacedAccessCode {

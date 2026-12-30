@@ -29,7 +29,7 @@ use super::kernel_requests::{self, Asked, KernelRequest};
 use super::{ExaminationState, closing, entries, retention};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{Access, Changed, change};
+use crate::api::change::{Access, Changed, change, held_scopes};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
 use crate::api::problem::{ApiError, Code, KernelProblems};
@@ -332,15 +332,20 @@ pub(crate) async fn delete(
     let pool = state.pool();
     let mut transaction = organization_transaction(pool, organization).await?;
     let found = super::load(&mut transaction, examination).await?;
-    transaction.commit().await?;
-    let closed = found
-        .as_ref()
-        .is_some_and(|found| found.state == ExaminationState::Closed);
-    let scope = if closed {
-        Scope::RecordsDelete
-    } else {
-        Scope::ExaminationsWrite
+    let scope = match found.as_ref().map(|found| found.state) {
+        Some(ExaminationState::Closed) => Scope::RecordsDelete,
+        Some(ExaminationState::Draft) => Scope::ExaminationsWrite,
+        // Either scope learns that it is gone, or published.
+        _ => {
+            let held = held_scopes(&mut transaction, actor).await?;
+            if held.contains(&Scope::RecordsDelete) {
+                Scope::RecordsDelete
+            } else {
+                Scope::ExaminationsWrite
+            }
+        }
     };
+    transaction.commit().await?;
     assignments::authorize_whole(pool, organization, actor, scope, examination).await?;
     let found = found.ok_or_else(|| unknown(examination))?;
     if let (ExaminationState::Closed, Some(delivery)) = (found.state, &found.delivery) {
