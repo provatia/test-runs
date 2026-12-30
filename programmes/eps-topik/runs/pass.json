@@ -1,58 +1,27 @@
 {
-  "title": "A right answer scores 2.5 and each section the sum of its 20: 20 of Reading and 4 of Listening give 60, the pass mark of manufacturing",
-  "session": { "at": "2026-06-04T09:30:00+07:00", "seed": 1 },
+  "title": "A right answer scores 2.5: the 20 of Reading, the last of them put right after Listening, and 4 of Listening give 60, the pass mark of manufacturing, submitted 30 minutes after the start",
+  "session": { "at": "2027-04-10T09:00:00+07:00", "seed": 1 },
   "steps": [
     {
-      "at": "2026-06-04T09:34:55+07:00",
-      "answers": { "READING": "ABCDABCDABCDABCDABCD" }
-    },
-    { "at": "2026-06-04T09:35:00+07:00", "input": { "type": "endTestPart" } },
-    { "at": "2026-06-04T09:35:05+07:00", "input": { "type": "begin" } },
-    {
-      "at": "2026-06-04T09:35:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": { "RESPONSE": { "base": { "identifier": "A" } } }
+      "at": "2027-04-10T09:05:00+07:00",
+      "answers": {
+        "READING": "ABCDABCDABCDABCDABCA",
+        "LISTENING": "ABCD................"
       }
     },
     {
-      "at": "2026-06-04T09:35:25+07:00",
-      "input": { "type": "navigate", "target": "next" }
-    },
-    { "at": "2026-06-04T09:35:30+07:00", "input": { "type": "begin" } },
-    {
-      "at": "2026-06-04T09:35:35+07:00",
-      "input": {
-        "type": "respond",
-        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
-      }
+      "at": "2027-04-10T09:06:00+07:00",
+      "input": { "type": "navigate", "target": { "item": "READING-20" } }
     },
     {
-      "at": "2026-06-04T09:35:50+07:00",
-      "input": { "type": "navigate", "target": "next" }
-    },
-    { "at": "2026-06-04T09:35:55+07:00", "input": { "type": "begin" } },
-    {
-      "at": "2026-06-04T09:36:00+07:00",
-      "input": {
-        "type": "respond",
-        "responses": { "RESPONSE": { "base": { "identifier": "C" } } }
-      }
-    },
-    {
-      "at": "2026-06-04T09:36:15+07:00",
-      "input": { "type": "navigate", "target": "next" }
-    },
-    { "at": "2026-06-04T09:36:20+07:00", "input": { "type": "begin" } },
-    {
-      "at": "2026-06-04T09:36:25+07:00",
+      "at": "2027-04-10T09:06:05+07:00",
       "input": {
         "type": "respond",
         "responses": { "RESPONSE": { "base": { "identifier": "D" } } }
       }
     },
     {
-      "at": "2026-06-04T09:36:45+07:00",
+      "at": "2027-04-10T09:30:00+07:00",
       "input": { "type": "endTestPart" },
       "expect": {
         "test": {
