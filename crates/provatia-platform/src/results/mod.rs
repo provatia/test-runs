@@ -41,14 +41,16 @@ provatia_api::named_values! {
     /// Where an attempt's result stands.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum Standing("a status of a result", "Where an attempt's result stands.") {
-        /// The attempt is not completed.
+        /// The attempt is not completed, or the assessment platform has not
+        /// learnt from the kernel yet that it is.
         InProgress = "in_progress",
         /// The result awaits a mark.
         AwaitingMarking = "awaiting_marking",
         /// The result awaits only the cohort scores of its examination.
         AwaitingCohortScores = "awaiting_cohort_scores",
         /// The result awaits another score from outside the test, as one its
-        /// CAT engine left out, which staff give.
+        /// CAT engine left out, which staff give, or for which it has yet to
+        /// count the last answers.
         AwaitingOutcome = "awaiting_outcome",
         /// The result is final.
         Final = "final",

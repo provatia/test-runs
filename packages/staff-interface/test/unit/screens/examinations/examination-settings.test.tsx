@@ -11,6 +11,7 @@ import { ReadsOfScreen } from "../../../../src/api/reads.tsx";
 import { ENGLISH } from "../../../../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { ChangeExamination } from "../../../../src/screens/examinations/change.tsx";
+import { ExaminationScreen } from "../../../../src/screens/examinations/examination.tsx";
 import { NewExamination } from "../../../../src/screens/examinations/new.tsx";
 import { Publication } from "../../../../src/screens/examinations/publication.tsx";
 import { FixedByPublication } from "../../../../src/screens/examinations/settings/fixed.tsx";
@@ -28,7 +29,7 @@ import {
   shownButton,
   showScreen,
 } from "../../../support.tsx";
-import { DRAFT, refusal, roomWith } from "./support.ts";
+import { COORDINATOR, DRAFT, refusal, roomWith } from "./support.ts";
 
 const WORDS = EXAMINATIONS.examinations;
 
@@ -379,6 +380,52 @@ test("a time changed over a colleague's stays and says so at its field alone, be
     .toBe("/examinations/exm_times");
   expect(kept.title).toBe("Mars, again");
   expect(kept.closes_at.slice(0, 10)).toBe("2027-01-13");
+});
+
+/** platform/staff-interface/examinations#Published examination put off by a day */
+test("the page of an examination whose times are changed leads to printing its slips again", async () => {
+  let kept: ExaminationInFull = {
+    ...DRAFT,
+    id: "exm_moved",
+    state: "published",
+    entries: 4,
+  };
+  answerRequests((path, body) => {
+    kept = { ...kept, ...(JSON.parse(body ?? "{}") as object) };
+    return path.startsWith("/v1/tests/tst_1") ? SIMAK : kept;
+  });
+  const { host, show } = showScreen(
+    <ChangeExamination id="exm_moved" scopes={["examinations:write"]} />,
+  );
+  await expect.poll(() => host.querySelector("form") === null).toBe(false);
+  await userEvent.fill(formOf(host).title, "Mars, again");
+  press(formOf(host).submit);
+  await expect
+    .poll(() => window.location.pathname)
+    .toBe("/examinations/exm_moved");
+  expect(window.location.search).toBe("");
+
+  show(null);
+  show(<ChangeExamination id="exm_moved" scopes={["examinations:write"]} />);
+  await expect.poll(() => host.querySelector("form") === null).toBe(false);
+  await userEvent.fill(
+    page
+      .getByRole("group", { name: WORDS.closesAt })
+      .getByLabelText(ENGLISH.time.parts.day),
+    "12",
+  );
+  press(formOf(host).submit);
+  await expect.poll(() => window.location.search).not.toBe("");
+
+  const { formerTimes, printAgain, printedBefore } = EXAMINATIONS.rooms;
+  show(<ExaminationScreen id="exm_moved" me={COORDINATOR} />);
+  await expect
+    .poll(() => host.textContent)
+    .toContain(`${printedBefore(formerTimes)}${printAgain(4)}`);
+  const again = page.getByRole("link", { name: printAgain(4) });
+  expect(again.element().getAttribute("href")).toBe(
+    "/examinations/exm_moved/access-codes",
+  );
 });
 
 /** platform/staff-interface/actions#Topic changed by two people */
@@ -1297,6 +1344,27 @@ test("the creation of an examination offers every setting that its settings do, 
   );
   expect(radios(host)).not.toContain(WORDS.releasedWhen.at_completion);
   expect(host.textContent).toContain(WORDS.releasedByReleasers);
+});
+
+/** platform/staff-interface/examinations#Settings opened before a test is chosen */
+test("the rank and the times of the parts say that the test comes first until one is chosen", async () => {
+  const { needsTest, noRank, rank, scheduled } = WORDS;
+  const offered = await settingsShown(["examinations:write"]);
+  expect(offered.textContent).not.toContain(needsTest);
+  expect(offered.textContent).toContain(noRank);
+  const { host } = showScreen(
+    <NewExamination
+      onMeChanged={() => undefined}
+      scopes={["examinations:write"]}
+    />,
+  );
+  expect(host.textContent).toContain(`${rank}${needsTest}`);
+  expect(host.textContent).not.toContain(noRank);
+  const parts = page.elementLocator(host).getByLabelText(scheduled);
+  await expect.element(parts).toBeDisabled();
+  await expect
+    .element(parts)
+    .toHaveAccessibleDescription(`${needsTest} ${WORDS.scheduledDescription}`);
 });
 
 /** What each field of `host` asks, holds, and offers, in their order. */

@@ -31,13 +31,13 @@ function section(
   };
 }
 
-/** A test part of `sections`, without a title unless `of` gives one. */
+/** A test part of `sections`, titled by these unless `of` gives a title. */
 function part(sections: readonly Section[], of: Partial<Part> = {}): Part {
-  const questions = sections
-    .filter(({ depth }) => depth === 0)
-    .reduce((sum, each) => sum + each.questions, 0);
+  const outer = sections.filter(({ depth }) => depth === 0);
+  const questions = outer.reduce((sum, each) => sum + each.questions, 0);
   return {
     identifier: "P",
+    title: outer.map(({ title }) => title).join(", "),
     navigation_mode: "nonlinear",
     submission_mode: "individual",
     time_limits: {},
@@ -75,10 +75,9 @@ function shown(
 
 /** platform/staff-interface/tests#Test of one section */
 test("a test of one section says its questions, its time, and how candidates move, and lists nothing", () => {
-  const { facts, rows } = shown(
-    [part([section("Mathematics", 21)], { title: "Mathematics" })],
-    { maximum_seconds: 3600 },
-  );
+  const { facts, rows } = shown([part([section("Mathematics", 21)])], {
+    maximum_seconds: 3600,
+  });
   expect(facts).toEqual([
     ["Questions", "21"],
     ["Time limit of the test", "60 minutes"],
@@ -135,7 +134,7 @@ test("the sections of the only test part are listed under its time limit, withou
 /** platform/staff-interface/tests#Test part of three timed sections */
 test("a test part of several sections stands above them, and one of a single section once", () => {
   const { facts, rows } = shown([
-    part([section("Practice", 3)], { title: "Practice", ...limit(5) }),
+    part([section("Practice", 3)], limit(5)),
     part(
       [
         section("Inductive", 10, limit(10)),
@@ -144,7 +143,7 @@ test("a test part of several sections stands above them, and one of a single sec
       ],
       { title: "General reasoning", ...limit(30) },
     ),
-    part([section("Reading", 20)], { title: "Reading", ...limit(42.5) }),
+    part([section("Reading", 20)], limit(42.5)),
   ]);
   expect(facts).toEqual([["How a candidate moves", FREELY_ONWARD]]);
   expect(rows).toEqual([
@@ -161,20 +160,20 @@ test("a test part of several sections stands above them, and one of a single sec
 /** platform/staff-interface/tests#Section that closes those before it */
 test("where candidates move otherwise from one section to the next, each says how", () => {
   const { facts, rows } = shown([
-    part([section("Choices", 20), section("Short answers", 10)], {
-      title: "Choices",
-    }),
-    part([section("Essay", 2)], { title: "Essay" }),
-    part([section("Listening", 5)], {
-      title: "Listening",
-      navigation_mode: "linear",
-    }),
+    part([
+      section("Choices", 20),
+      section("Short answers", 10),
+      section("Dates", 4, { depth: 1 }),
+    ]),
+    part([section("Essay", 2)]),
+    part([section("Listening", 5)], { navigation_mode: "linear" }),
   ]);
   expect(facts).toEqual([["Time limit of the test", "None"]]);
   expect(rows).toEqual([
     ["Section", "Questions", "How a candidate moves"],
     ["Choices", "20", FREELY],
     ["Short answers", "10", FREELY],
+    ["Short answers: Dates", "4", ""],
     ["Essay", "2", FREELY_ONWARD],
     ["Listening", "5", IN_ORDER],
   ]);
@@ -182,10 +181,7 @@ test("where candidates move otherwise from one section to the next, each says ho
 
 test("a section without a time limit says so where others have one, unless it stands under another", () => {
   const { facts, rows } = shown([
-    part([section("Introduction", 1)], {
-      title: "Introduction",
-      navigation_mode: "linear",
-    }),
+    part([section("Introduction", 1)], { navigation_mode: "linear" }),
     part([section("Read aloud", 6), section("Repeat a sentence", 10)], {
       title: "Speaking",
       ...limit(84),
@@ -243,25 +239,37 @@ test("a test part with a time limit for several sections stands above them, what
     ["Reading", "30", "40 minutes"],
     ["Reading: Reading", "20", ""],
     ["Reading: Grammar", "10", ""],
-    ["P", "28", "30 minutes"],
-    ["P: Listening", "24", ""],
-    ["P: Speaking", "4", ""],
+    ["Listening, Speaking", "28", "30 minutes"],
+    ["Listening, Speaking: Listening", "24", ""],
+    ["Listening, Speaking: Speaking", "4", ""],
     ["Writing", "2", "50 minutes"],
   ]);
+});
+
+test("a test part titled by the beginning of the many titles of its sections is not listed above them", () => {
+  const reading = section(`Reading ${"long ".repeat(40)}`, 20);
+  const grammar = section("Grammar", 10);
+  const titled = (title: string) =>
+    shown([part([reading, grammar], { title }), part([section("Essay", 2)])])
+      .rows.length;
+  expect(titled(`${reading.title.slice(0, 199)}\u2026`)).toBe(4);
+  expect(titled("Reading\u2026 and more")).toBe(5);
+  // One that ends so by itself, and only begins as they do, is its own.
+  expect(titled("Reading")).toBe(5);
 });
 
 /** platform/staff-interface/tests#Test of one section */
 test.for([
   [
     "one section of its own title",
-    [["Planets", ["Planets"]]],
+    [[undefined, ["Planets"]]],
     ["h2 Questions"],
   ],
-  ["one section of another title", [["Planets", ["Choices"]]], ["h2 Choices"]],
+  ["one section of another title", [[undefined, ["Choices"]]], ["h2 Choices"]],
   [
     "sections nobody goes back from, and a test part of two",
     [
-      ["Choices", ["Choices", "Short answers"]],
+      [undefined, ["Choices", "Short answers"]],
       ["Essay", ["Essay"]],
       ["Reasoning", ["Inductive", "Deductive"]],
     ],

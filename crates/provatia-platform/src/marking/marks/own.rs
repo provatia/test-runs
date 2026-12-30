@@ -84,7 +84,7 @@ pub(crate) fn entity_tag(mark: Option<&Mark>) -> EntityTag {
         )),
         (status = 403, description = NOT_CHOSEN),
         (status = 404, description = "No response has the identifier that a mark of the marker counts for, or it names another type: `not_found`"),
-        (status = 409, description = "The mark stood as it was recorded, or its result is released, a score of the response is corrected, or a third marker has taken it for adjudication: `mark_stands`; or the kernel does not hold its scores yet: `response_not_settled`"),
+        (status = 409, description = "The mark stood as it was recorded, or its result is released, or with cohort scores another of its examination, a score of the response is corrected, or a third marker has taken it for adjudication: `mark_stands`; or the kernel does not hold its scores yet: `response_not_settled`"),
         (status = 422, description = "A value is missing, not of its outcome's type, outside its range, or of no outcome to mark, or the comment is invalid: `invalid_request`"),
         KernelProblems,
     ),

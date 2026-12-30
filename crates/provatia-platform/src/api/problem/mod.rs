@@ -27,7 +27,7 @@ use crate::turns::TURN_WAIT;
 pub(crate) use responses::{
     ENTRY_NOT_ASSIGNED, ENTRY_OR_ROOM_NOT_ASSIGNED, EXAMINATION_NOT_ASSIGNED, KernelProblems,
     NO_ADMINISTRATOR, NO_CONFIRMED_ADMINISTRATOR, NOT_CHOSEN, RECORD_NOT_ASSIGNED,
-    ROOMS_NOT_ASSIGNED, describe_problems,
+    ROOMS_NOT_ASSIGNED, ReadingProblems, describe_problems,
 };
 
 /// An error the API answers with, its document boxed, so that a result that

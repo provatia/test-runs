@@ -128,7 +128,7 @@ A service holds up to 66 kB for each waiting request ([Capacity](kernel.md#capac
 | Requests of the LTI tool and the assessment platform to the kernel | Each holds a waiting read of the kernel's event log for each learning platform or organisation |
 
 - The proxy takes a body in whole before it passes it on, nginx in files on its volume, so that a candidate's file that arrives for half an hour holds nothing of the kernel meanwhile. Behind a proxy that passes it on as it comes, [51 candidates](kernel.md#limits) who send large files slowly keep the others' waiting.
-- It also takes an answer in as fast as a service writes it, nginx in files of up to 1 GB, and holds it for a client that reads slowly. One that does not would let a few slow clients keep every turn of the [exports of results](platform-api/results.md#readings-at-once), each of which lasts until its last byte is taken.
+- It also takes an answer in as fast as a service writes it, nginx in files of up to 1 GB, and holds it for a client that reads slowly. One that does not would let a few slow clients keep every turn of the [exports of results](platform.md#limits), each of which lasts until its last byte is taken.
 - A bound on connections would not do: over HTTP/2 one connection carries many requests. The player sends a save again after a 429 ([The life of an answer](player.md#the-life-of-an-answer)).
 - Over plain HTTP the proxy passes on the proof for a [certificate](#the-certificate), sends on to HTTPS only the pages of the assessment platform, whose address people type, and answers 403 to every API: a client given an `http` address by mistake would otherwise send its secret in the clear with each request, and nobody would learn of it.
 - The services speak plain HTTP to the proxy, so between machines their network encrypts ([Between the services](data-protection.md#between-the-services)).
@@ -188,7 +188,7 @@ Two dependencies read the environment too:
 | `PROVATIA_PLATFORM_SECRET_KEY` | `serve`, `replace-key`, `replace-lost-key`, and the commands of `organization` that store or read a secret: `create`, `replace-credential`, `rotate-report-key`, `revoke-report-key` | The [key](#keys) that seals the secrets the platform reads back |
 | `PROVATIA_PLATFORM_SECOND_SECRET_KEY` | As the key before; `replace-key` needs it | A second key, while [one replaces the other](operating.md#replacing-a-key) |
 | `PROVATIA_PLATFORM_STAFF_INTERFACE_DIRECTORY`, `PROVATIA_PLATFORM_CANDIDATE_INTERFACE_DIRECTORY` | `serve` | The absolute paths of the bundles that `pnpm build` writes to `packages/staff-interface/dist` and `packages/candidate-interface/dist` |
-| `PROVATIA_PLATFORM_FONT_DIRECTORY` | `serve` | The absolute path of the fonts the [documents of score reports](platform-api/results.md#score-reports) are drawn in: the directory `fetched/` beside `crates/provatia-platform/fonts/fetch-fonts.sh`, which fetches them. `serve` refuses a directory that lacks one |
+| `PROVATIA_PLATFORM_FONT_DIRECTORY` | `serve` | The absolute path of the fonts the [documents of score reports](staff-guide.md#print-the-score-reports) are drawn in: the directory `fetched/` beside `crates/provatia-platform/fonts/fetch-fonts.sh`, which fetches them. `serve` refuses a directory that lacks one |
 
 The commands need every one of these but the second key. The release image holds both bundles and the fonts, and sets the last three.
 

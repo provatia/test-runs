@@ -4,7 +4,7 @@ How a shop gives each buyer their way into an examination from a system of its o
 
 ## The tryout
 
-Staff create the examination in the staff interface, where the address of its page holds its identifier, or as here. One to practise with admits automatically, so that a buyer begins when they choose, and [releases each result](results.md#release-at-completion) as its attempt is completed.
+Staff create the examination in the staff interface, where the address of its page holds its identifier, or as here. One to practise with admits automatically, so that a buyer begins when they choose, and releases each result as its attempt is completed.
 
 The shop sells it from its publication until `closes_at`, 30 days from now, after which nobody begins. It goes by that time rather than by a refusal, since a list is taken until the examination closes, which it does once no attempt is open, or at `ends_at`, a day later, at the latest:
 
@@ -64,7 +64,7 @@ The buyer follows `entry_url`, on any device, and is in. Whoever else has it ent
 | 409 and `examination_closed` | The examination is closed | Sells it no more |
 | 422 and `invalid_request`, naming `/candidates/0/name` | The customer bought before under another name, unless the name is outside its bounds | Leaves out the `name`, which keeps the one before, or changes it, with `PATCH /v1/candidate-records/{record}` |
 
-The number is one of the customer rather than of the order, so that staff read [every result](results.md#results-of-a-candidate-record) of one customer together. Its case counts: `aB3` and `AB3` are two customers. An email address would stand in every list and on every slip, and a telephone number is [refused](conventions.md#representation) with its `+`.
+The number is one of the customer rather than of the order, so that staff read every result of one customer together, with `GET /v1/candidate-records/{record}/results`. Its case counts: `aB3` and `AB3` are two customers. An email address would stand in every list and on every slip, and a telephone number is [refused](conventions.md#representation) with its `+`.
 
 ## A refund
 

@@ -32,6 +32,8 @@ export const ENGLISH = {
     addQuestion: "Add a question",
     makeLike: "Make another like this",
     explanation: "Explanation",
+    testsListening:
+      "The sound tests listening: a candidate who cannot hear it gets nothing in its place.",
     savedMeanwhile: (yours: number, theirs: number) =>
       `Yours is version ${String(yours)}. Version ${String(theirs)} was saved meanwhile, and is kept:`,
   },

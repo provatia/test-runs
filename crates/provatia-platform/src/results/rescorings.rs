@@ -185,10 +185,12 @@ provatia_api::named_values! {
         "Why an item of a result could not be scored again."
     ) {
         /// The candidate tried an adaptive item more than once: its score
-        /// builds on every try, and only the last answer is kept.
+        /// builds on every try, and only the last answer is kept. A version
+        /// that is not adaptive scores every candidate by that.
         TriedMoreThanOnce = "tried_more_than_once",
         /// The version would have shown the candidate the item otherwise, such
-        /// as with another number.
+        /// as with another number. One that shows what the item showed, and
+        /// corrects how it is scored, scores every candidate.
         ShownOtherwise = "shown_otherwise",
         /// The candidate's answer could not be read when the attempt ended, so
         /// that the item awaits its score until it is annulled.
@@ -544,7 +546,8 @@ impl RescoreExamination {
                    background. An item whose version gives other points at most goes with a version of the test that \
                    holds it, where the test declares a highest score. Or it annuls an item found faulty, with why: \
                    every candidate given it has its points, whatever they answered, until a later rescoring with \
-                   the item takes the place of that. Each result that other versions then score \
+                   the item takes the place of that. A version that gives 0 for any answer takes its points from \
+                   everyone instead. Each result that other versions then score \
                    gains a revision, and a released one is read as changed. A mark stands, unless its score lies \
                    outside the range that the version gives the outcome: the response then awaits a mark again. An \
                    item that the version cannot score \

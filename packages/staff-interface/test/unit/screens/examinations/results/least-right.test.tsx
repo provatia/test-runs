@@ -29,6 +29,7 @@ async function resultsWith(
   const release: ReleaseCounts = {
     releasable: 812,
     releasable_entries: Array.from({ length: 812 }, (_, at) => `ent_${at}`),
+    releasable_with_incidents: [],
     not_final: 0,
     released: 0,
     results: 812,

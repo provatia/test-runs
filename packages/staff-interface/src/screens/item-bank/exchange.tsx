@@ -25,6 +25,7 @@ import { Page } from "../../navigation/page.tsx";
 import { useNavigate } from "../../navigation/routing.tsx";
 import { useToast } from "../../toast.tsx";
 import { type Replacement, ReplacementPicker } from "./replacement.tsx";
+import { TestParts } from "./test-parts.tsx";
 
 /** The questions that take a place, by the place, which the test names. */
 type Exchanged = ReadonlyMap<string, Replacement>;
@@ -211,38 +212,28 @@ function Exchange({
       ? undefined
       : errorAt(refusal, { "/questions": words.none }, "/questions")
           .errorMessage;
-  const Heading = held.parts.length === 1 ? "h2" : "h3";
-  const parts = held.parts.map((part, index) => {
-    const sections = part.sections
-      .filter((section) => section.questions.length > 0)
-      .map((section) => (
-        <section key={section.identifier} className="staff-section">
-          <Heading>{section.title}</Heading>
-          {section.questions.some(({ exchangeable }) => !exchangeable) ? (
-            <p>{words.ofQuestionSet}</p>
-          ) : null}
-          <SectionQuestions
-            label={section.title}
-            questions={section.questions}
-            exchanged={exchanged}
-            onExchange={setSought}
-            onPutBack={putBack}
-          />
-        </section>
-      ));
-    return held.parts.length === 1 ? (
-      sections
-    ) : (
-      <section key={index} className="staff-section">
-        <h2>{part.title ?? part.identifier}</h2>
-        {sections}
-      </section>
-    );
-  });
   return (
     <div ref={shown} className="staff-section">
       <div className="staff-section" inert={isSaving}>
-        {parts}
+        <TestParts parts={held.parts}>
+          {({ title, questions: ofSection }, Heading) =>
+            ofSection.length === 0 ? null : (
+              <section className="staff-section">
+                <Heading>{title}</Heading>
+                {ofSection.some(({ exchangeable }) => !exchangeable) ? (
+                  <p>{words.ofQuestionSet}</p>
+                ) : null}
+                <SectionQuestions
+                  label={title}
+                  questions={ofSection}
+                  exchanged={exchanged}
+                  onExchange={setSought}
+                  onPutBack={putBack}
+                />
+              </section>
+            )
+          }
+        </TestParts>
       </div>
       {none === undefined ? (
         <>

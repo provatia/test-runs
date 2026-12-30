@@ -18,7 +18,7 @@ Every screen of the staff interface SHALL conform to WCAG 2.2 level AA.
 - **THEN** the mark chosen is apart from the others, and its number has a contrast of at least 4.5 to 1
 
 ### Requirement: Keyboard and screen reader operation
-Every operation of the staff interface SHALL be performable with a keyboard alone, and every control, state, and change of state SHALL be announced by a screen reader. What opens or is answered late SHALL leave the focus with a staff member who has moved it meanwhile. The focus of a control that goes with the entry of a form it removes SHALL go to the control that adds one. What stays in place as the page scrolls SHALL neither cover a control that has the focus nor hold one out of view.
+Every operation SHALL be performable with a keyboard alone, and every control, state, and change of state SHALL be announced by a screen reader. What opens or is answered late SHALL leave the focus with a staff member who has moved it meanwhile. Where the control that has it goes, the focus SHALL go to what takes its place, the next of its kind, what adds one, or else the heading. What stays in place as the page scrolls SHALL neither cover a control that has the focus nor hold one out of view.
 
 #### Scenario: Minutes typed as the choices open
 - **WHEN** an invigilator opens the choice of more time and is at the field of other minutes, by the keyboard, before the browser has told the interface that the choice is open
@@ -27,6 +27,14 @@ Every operation of the staff interface SHALL be performable with a keyboard alon
 #### Scenario: Entry of a form taken out
 - **WHEN** an administrator who publishes an adaptive test, with the keyboard alone, takes out the second of two CAT engines
 - **THEN** the focus is on the button that adds a CAT engine
+
+#### Scenario: Start code released with the keyboard
+- **WHEN** a coordinator presses "Release the start code" with the keyboard
+- **THEN** the focus is on the start code, which a screen reader reads out
+
+#### Scenario: Results released with the keyboard
+- **WHEN** an administrator releases every result of an examination with the keyboard, and the button goes
+- **THEN** the focus is on the heading of the results
 
 #### Scenario: Focus on a phone
 - **WHEN** a staff member moves with the Tab key through a list longer than the screen, on one so narrow that the areas are a bar at its end

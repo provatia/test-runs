@@ -415,7 +415,7 @@ pub(crate) async fn start(
     let code = request.start_code.as_deref();
     let (starting, tenant) = hold(&state, transaction, (organization, token), code).await?;
     let (offer, asked) = match starting {
-        Starting::Open(open) => return take(&state, &tenant, &secret, open).await,
+        Starting::Open(open) => return take(&state, &tenant, &secret, *open).await,
         Starting::Held(candidacy) => asked_of_kernel(*candidacy),
     };
     let client = tenant.client().await?;
@@ -514,7 +514,7 @@ fn asked_of_kernel(candidacy: Candidacy) -> (Offer, StartAttempt) {
 /// What a start goes on with.
 enum Starting {
     /// The entry's open attempt, which it takes.
-    Open(OpenAttempt),
+    Open(Box<OpenAttempt>),
     /// What the kernel starts the entry's attempt with, whose settings the
     /// start holds.
     Held(Box<Candidacy>),
@@ -564,7 +564,7 @@ async fn hold(
             tenant.client_in(&mut transaction).await?;
             let open = OpenAttempt::load(&mut transaction, attempt).await?;
             transaction.commit().await?;
-            return Ok((Starting::Open(open), tenant));
+            return Ok((Starting::Open(Box::new(open)), tenant));
         }
         Taking::Nothing => return Err(not_admitted(entry)),
         Taking::Unstarted => locked.ok_or_else(|| not_admitted(entry))?,

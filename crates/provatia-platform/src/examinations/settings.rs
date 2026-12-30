@@ -78,11 +78,13 @@ provatia_api::named_values! {
     ) {
         /// Nothing of the result.
         Nothing = "nothing",
-        /// The score.
+        /// The outcomes the test declares for candidates, or else its `SCORE`.
         Score = "score",
-        /// The score and their responses.
+        /// These, and a review of the attempt with their responses.
         ScoreAndResponses = "score_and_responses",
-        /// The score, their responses, and the correct responses.
+        /// These, and a review of the attempt with their responses and, from
+        /// when `solutions_shown` says, the correct responses and the
+        /// explanations, where the test lets a review show them.
         ScoreResponsesAndSolutions = "score_responses_and_solutions",
     }
 }

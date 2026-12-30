@@ -197,6 +197,7 @@ test("the row of a withdrawn candidate says so, and gives them no rank", async (
         ? {
             releasable: 0,
             releasable_entries: [],
+            releasable_with_incidents: [],
             not_final: 0,
             released: 0,
             results: 0,

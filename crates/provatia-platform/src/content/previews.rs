@@ -829,7 +829,7 @@ fn one_item(placed: &PlacedItem) -> Assembly {
         pass_label: None,
         scores_shown: None,
         parts: vec![AssemblyPart {
-            title: "Preview".to_owned(),
+            title: None,
             qti_identifier: None,
             rules: Rules::default(),
             sections: vec![PartSection::Stated(AssemblySection {

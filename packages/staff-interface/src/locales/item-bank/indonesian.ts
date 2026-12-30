@@ -26,6 +26,8 @@ export const INDONESIAN: typeof ENGLISH = {
     addQuestion: "Tambah soal",
     makeLike: "Buat soal lain seperti ini",
     explanation: "Pembahasan",
+    testsListening:
+      "Suaranya menguji kemampuan mendengar: peserta yang tidak bisa mendengarnya tidak mendapat penggantinya.",
     savedMeanwhile: (yours, theirs) =>
       `Versi Anda adalah versi ${String(yours)}. Sementara itu versi ${String(theirs)} disimpan, dan tetap ada:`,
   },

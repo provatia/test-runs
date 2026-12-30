@@ -92,7 +92,7 @@ The OpenAPI description names the scope of each operation in its security requir
 
 An adapter of the [1EdTech Proctoring Services Specification 1.0](https://www.imsglobal.org/spec/proctoring/v1p0) needs a platform credential with `examinations:read`, `admission:write`, `invigilation:read`, and `invigilation:write` alone: it admits an entry, suspends, resumes, and terminates its attempt, grants it time, and records what the service flags as an incident.
 
-A request whose staff session's roles, or whose platform credential's scopes, lack a scope it needs is refused with 403 and `missing_scope`, naming the scope in `detail`. Whatever their roles, a staff member reads and changes their own staff member; only an administrator's staff session administers the staff members and the platform credentials and chooses [who marks an examination](marking.md#who-marks-an-examination), whatever the scopes, and any other request is refused with 403 and `administrator_required`. In an examination with rooms, an invigilator or a coordinator who is not an administrator acts on the entries their assignments cover alone, and is refused others with 403 and `not_assigned`; they release and read its start code, read its quit password of Safe Exam Browser, and read and sign its report, only with an assignment that covers one of its entries.
+A request whose staff session's roles, or whose platform credential's scopes, lack a scope it needs is refused with 403 and `missing_scope`, naming the scope in `detail`. Whatever their roles, a staff member reads and changes their own staff member; only an administrator's staff session administers the staff members and the platform credentials and chooses who marks an examination, whatever the scopes, and any other request is refused with 403 and `administrator_required`. In an examination with rooms, an invigilator or a coordinator who is not an administrator acts on the entries their assignments cover alone, and is refused others with 403 and `not_assigned`; they release and read its start code, read its quit password of Safe Exam Browser, and read and sign its report, only with an assignment that covers one of its entries.
 
 ## Identifiers
 
@@ -150,16 +150,15 @@ A candidate's name and reference, a group's name, a room, and a staff member's d
 
 ## Changes
 
-A change is made on the resource as it was read, with `ETag` and `If-Match`, as one of the kernel's is ([Changes](../kernel-api/conventions.md#changes)): when a colleague saved first, the change is refused with 412 and `precondition_failed`, and one without `If-Match` with 428 and `precondition_required`. What the platform derives from other resources, such as an entry's `state` or an examination's number of `entries`, changes no tag:
+A change is made on the resource as it was read, with `ETag` and `If-Match`, as one of the kernel's is ([Changes](../kernel-api/conventions.md#changes)): when a colleague saved first, the change is refused with 412 and `precondition_failed`, and one without `If-Match` with 428 and `precondition_required`. What the platform derives from other resources, such as an entry's `state` or an examination's number of `entries`, changes no tag. Of two changes made on one reading, the second is refused:
 
 ```sh
-change "$PROVATIA_PLATFORM_URL/v1/me" --data '{"locale": null}' > /dev/null
-read=$(tag_of "$PROVATIA_PLATFORM_URL/v1/me")
-change "$PROVATIA_PLATFORM_URL/v1/me" --data '{"locale": "id"}' | jq '{locale}'
-refused 412 precondition_failed "$PROVATIA_PLATFORM_URL/v1/me" --request PATCH \
-  --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL" \
-  --header "Content-Type: application/merge-patch+json" --header "If-Match: $read" --data '{"locale": "en"}'
-change "$PROVATIA_PLATFORM_URL/v1/me" --data '{"locale": null}' > /dev/null
+me=$PROVATIA_PLATFORM_URL/v1/me
+tag=$(staff --dump-header - --output /dev/null "$me" | tr -d '\r' | sed -n 's/^etag: //Ip')
+change=(--request PATCH --header "Content-Type: application/merge-patch+json" --header "If-Match: $tag")
+staff "$me" "${change[@]}" --data '{"locale": "id"}' | jq '{locale}'
+refused 412 precondition_failed "$me" "${change[@]}" --data '{"locale": "en"}' \
+  --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL"
 ```
 
 ```json
@@ -170,10 +169,10 @@ A request that replaces a score, signs a report, or gives rooms to many is made 
 
 | Request | Its `If-Match` holds the `ETag` of |
 |---|---|
-| [Changing a mark](marking.md#changing-a-mark) | `GET /v1/responses/{response}`, whose tag the marker's own mark alone changes |
-| [Correcting a score](marking.md#correcting-a-score) | `GET /v1/responses/{response}/marks` |
-| Giving [an outcome a CAT engine left out](results.md#an-outcome-a-cat-engine-left-out) | `GET /v1/attempts/{attempt}/result` |
-| Giving [a score from elsewhere](results.md#scores-from-elsewhere) | `GET /v1/examinations/{examination}/entries/{entry}`, whose tag its scores change too |
+| Changing a mark | `GET /v1/responses/{response}`, whose tag the marker's own mark alone changes |
+| Correcting a score | `GET /v1/responses/{response}/marks` |
+| Giving an outcome a CAT engine left out | `GET /v1/attempts/{attempt}/result` |
+| Giving a score from elsewhere | `GET /v1/examinations/{examination}/entries/{entry}`, whose tag its scores change too |
 | Signing a report | `GET /v1/examinations/{examination}/report`, of the same `room` |
 | Giving rooms to many at once | `GET /v1/examinations/{examination}` |
 
@@ -231,7 +230,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 403 | `reauthentication_failed` | A change of one's password, or a confirmation, whose password or code is wrong, whichever it is |
 | 403 | `confirmation_required` | The operation needs a confirmation, `POST /v1/me/confirmation`, within the last 10 minutes; nothing is changed, and the request may be repeated after one, with the same `Idempotency-Key` |
 | 403 | `administrator_required` | The operation is an administrator's, and the request is no staff session of a staff member who holds the administrator role |
-| 403 | `not_assigned` | An operation on an entry, or a read of what it holds, in an examination with rooms, that no assignment of the staff member covers; a room that they are not assigned to, for an entry without one; a release or read of its start code, or a read or signature of its report, that no assignment covers an entry for; a change, publication, closing, or deletion of the examination, rooms given to many of its entries at once, or a removal of its last room, by a staff member assigned to rooms alone; a read or change of a candidate record each of whose entries is in such an examination and covered by none, or its entry, by its identifier or its group, in any examination; or a reading or marking of the responses of an examination that an administrator [chose others](marking.md#who-marks-an-examination) to mark |
+| 403 | `not_assigned` | An operation on an entry, or a read of what it holds, in an examination with rooms, that no assignment of the staff member covers; a room that they are not assigned to, for an entry without one; a release or read of its start code, or a read or signature of its report, that no assignment covers an entry for; a change, publication, closing, or deletion of the examination, rooms given to many of its entries at once, or a removal of its last room, by a staff member assigned to rooms alone; a read or change of a candidate record each of whose entries is in such an examination and covered by none, or its entry, by its identifier or its group, in any examination; or a reading or marking of the responses of an examination that an administrator chose others to mark |
 | 403 | `staff_member_required` | A signature of a report by a platform credential |
 | 403 | `cross_origin_request` | A staff request that changes something comes from [another origin](#requests-from-another-origin) |
 | 403 | `safe_exam_browser_required` | A candidate request of an examination taken in [Safe Exam Browser](#safe-exam-browser) does not carry the hashes of its keys; for an access code, `configuration` gives where the browser reads the examination's configuration, and is absent where it is open with it, and computes a Browser Exam Key that the examination does not list |
@@ -257,20 +256,20 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `examination_not_closed` | A release, a computation of cohort scores, or a read or a signature of the report, before the close |
 | 409 | `room_not_finished` | A read or a signature of the report of a room whose hours are not over, or in which someone has not finished |
 | 409 | `too_few_entries` | Rooms given to many at once, where fewer entries can be given one than the request names |
-| 409 | `result_not_final` | A release that names entries without a final result, each named in `errors`; the `reason` of each entry a release that names none leaves out; and a [computation of cohort scores](results.md#cohort-scores) asked for while attempts await a mark, which `attempts` names |
+| 409 | `result_not_final` | A release that names entries without a final result, each named in `errors`; the `reason` of each entry a release that names none leaves out; and a computation of cohort scores asked for while attempts await a mark, which `attempts` names |
 | 409 | `cohort_scoring_in_progress` | A computation of cohort scores asked for while one of the examination is at work |
 | 409 | `no_cohort_scores` | A computation of cohort scores asked for an examination that states none |
 | 409 | `results_not_released` | A candidate's read of results not released to them, or review of an attempt before |
-| 409 | `reports_off` | A download of the [score reports](results.md#score-reports) of an examination that issues none |
-| 409 | `report_not_printable` | A download of a [score report](results.md#score-reports) with letters that none of its fonts has, which the detail names |
+| 409 | `reports_off` | A download of the score reports of an examination that issues none |
+| 409 | `report_not_printable` | A download of a score report with letters that none of its fonts has, which the detail names |
 | 409 | `attempt_not_reviewable` | A candidate's review of an attempt of an examination whose candidates read their score alone |
-| 409 | `result_chosen` | A candidate's [choice](results.md#cancelling-a-result) other than the one they made of a result, or a read of the result to choose after it |
+| 409 | `result_chosen` | A candidate's choice other than the one they made of a result, or a read of the result to choose after it |
 | 409 | `choice_closed` | A candidate's first choice of a result, or a read of the result to choose, after the close, or where no result awaits a choice |
 | 409 | `results_released` | A change of what candidates read after the first release |
 | 409 | `examination_not_open` | An access code entered, or an attempt started, before the entry's hours, which begin at the problem's `opens_at`, in its `room` where it has one |
 | 409 | `configuration_not_served` | A download of the configuration of Safe Exam Browser of an examination not taken in it, or after the close; or, without `examinations:write`, of a draft, or more than 30 minutes before the opening |
 | 409 | `no_quit_password` | A read of the quit password of an examination not taken in Safe Exam Browser, or of a published one whose password was sealed under a [lost key](../operating.md#losing-a-key) |
-| 409 | `attempt_limit_reached` | An access code of an entry that has made as many attempts as its examination allows, and has no result to read or to [choose](results.md#cancelling-a-result) |
+| 409 | `attempt_limit_reached` | An access code of an entry that has made as many attempts as its examination allows, and has no result to read or to choose |
 | 409 | `attempt_terminated` | An access code of an entry whose last attempt staff terminated, which makes no other and has no result to read or to choose |
 | 409 | `entry_not_waiting` | An admission or a refusal of an entry that is not waiting |
 | 409 | `entry_waiting` | A withdrawal of an entry that is waiting |
@@ -294,9 +293,9 @@ jq '{status, code, errors}' <<<"$refused"
 | 409 | `start_code_not_released` | A read of a start code, or a start of an attempt that needs one, before a coordinator released it |
 | 409 | `no_response_to_mark` | No response of the item awaits the marker |
 | 409 | `response_not_reserved` | A mark of a response not reserved to the marker |
-| 409 | `response_not_settled` | A correction of a score of a response that awaits a mark, or a correction or a [change of a mark](marking.md#changing-a-mark) where the kernel does not hold the scores yet |
-| 409 | `mark_stands` | A [change of a mark](marking.md#changing-a-mark) on which something was decided, which only a [correction](marking.md#correcting-a-score) replaces |
-| 409 | `result_cancelled` | The [QTI document](results.md#results-as-qti-documents) of a result its candidate cancelled |
+| 409 | `response_not_settled` | A correction of a score of a response that awaits a mark, or a correction or a change of a mark where the kernel does not hold the scores yet |
+| 409 | `mark_stands` | A change of a mark on which something was decided, which only a correction replaces |
+| 409 | `result_cancelled` | The QTI document of a result its candidate cancelled |
 | 409 | `qti_identifier_in_use` | An assembled test whose QTI identifier another test of the item bank has |
 | 409 | `test_not_assembled` | The assembly, or a revision, of a test that was imported or made from a template |
 | 409 | `test_assembled` | An exchange of questions in a test that was assembled, which is revised instead |
@@ -319,7 +318,7 @@ jq '{status, code, errors}' <<<"$refused"
 | 422 | `cat_engine_refused` | A CAT engine or its token endpoint at an address the kernel does not call |
 | 422 | `item_pool_mismatch` | A CAT engine's item pool for an adaptive section that differs from the section's items, which `errors` names |
 | 422 | `too_many_entries` | An addition or a move of entries to a published examination that would then have more than 999,999, or the publication of one with more |
-| 422 | `too_many_reports` | A download in one document of the [score reports](results.md#score-reports) of an examination, or of a room, that has more than 10,000 |
+| 422 | `too_many_reports` | A download in one document of the score reports of an examination, or of a room, that has more than 10,000 |
 | 422 | `unknown_access_code` | No entry the candidate may enter has the access code |
 | 422 | `start_code_wrong` | A start of an attempt with a start code of neither the current period nor the one before |
 | 428 | `precondition_required` | A [change](#changes), or another request made on what was read, without `If-Match` |

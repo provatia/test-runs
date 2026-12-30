@@ -272,9 +272,11 @@ impl Rules {
 /// together, before those of the next.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct AssemblyPart {
-    /// Its title.
-    #[schema(min_length = 1, max_length = 200)]
-    pub(crate) title: String,
+    /// Its title, where it has one of its own; the test titles it by those of
+    /// its sections otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false, min_length = 1, max_length = 200)]
+    pub(crate) title: Option<String>,
     /// Its QTI identifier, which names the outcome of its score; one the
     /// assessment platform generates, unique within the test, when absent
     /// from a request, and always present in a response.

@@ -643,6 +643,7 @@ async fn an_imported_tests_description_gives_its_test_parts_and_sections() {
             "time_limits": {},
             "parts": [{
                 "identifier": "SKD",
+                "title": "TWK, TIU, TKP",
                 "navigation_mode": "nonlinear",
                 "submission_mode": "individual",
                 "time_limits": { "maximum_seconds": 6000.0 },

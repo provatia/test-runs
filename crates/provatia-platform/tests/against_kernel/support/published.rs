@@ -20,6 +20,9 @@ use super::{
 };
 use crate::instance::{Answer, Instance, SendChecked};
 
+/// Why an attempt is terminated.
+pub(crate) const MISCONDUCT: &str = "A second telephone on the desk";
+
 /// A published examination, open now, with `entries` entries, as an
 /// invigilator who also imports content sees it: the instance, the staff
 /// session, the examination, its delivery, each entry's access code, and a
@@ -311,13 +314,17 @@ impl Published {
     }
 
     /// The answer to the invigilator's request that acts on the
-    /// examination, at `path` below it.
+    /// examination, at `path` below it, with the reason that a termination
+    /// asks for.
     pub(crate) async fn act(&self, path: &str) -> Answer {
+        let reason = path
+            .ends_with("/termination")
+            .then(|| json!({ "reason": MISCONDUCT }));
         self.instance
             .post(
                 &format!("/v1/examinations/{}/{path}", self.examination),
                 &self.session,
-                None,
+                reason.as_ref(),
             )
             .await
     }

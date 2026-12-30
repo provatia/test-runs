@@ -459,7 +459,8 @@ export const INDONESIAN: typeof ENGLISH = {
   preview: "Pratinjau",
   previewPurpose: "Inilah yang akan dilihat peserta.",
   back: "Kembali ke soal",
-  notWhole: "Soalnya belum lengkap. Kembalilah dan lengkapi dulu.",
+  notWhole:
+    "Di sini tidak ada soal lengkap untuk dipratinjau. Kembalilah ke soalnya.",
   paste: {
     title: "Tempel soal",
     about: (passage) => `Semua soal ini tentang bacaan ${passage}.`,

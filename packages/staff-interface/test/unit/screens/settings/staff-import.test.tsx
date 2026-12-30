@@ -86,6 +86,7 @@ test("whoever was given a link before is counted once, and given another without
   const host = await withList();
   await userEvent.click(buttonOf(host, WORDS.import(1)));
   await expect.poll(() => host.textContent).toContain(WORDS.waiting(2));
+  await expect.poll(() => document.activeElement?.tagName).toBe("H1");
   expect(await linksIn(saved[0])).toEqual(["budi"]);
 
   await userEvent.click(buttonOf(host, WORDS.newLinks(2)));

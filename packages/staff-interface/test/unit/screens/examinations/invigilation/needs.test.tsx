@@ -164,6 +164,41 @@ test("the focus goes to the next one's name too as a colleague serves the one wh
   expect(document.activeElement?.textContent).toBe("Ani");
 });
 
+test("the focus goes to the first who is still to be looked at as everyone who waits is admitted, and to the heading where nobody is", () => {
+  const second = {
+    ...waits("Citra", 3),
+    attempt: { id: "att_citra", state: "in_progress" },
+  } as ObservedEntry;
+  const waiting = [waits("Ani", 1), waits("Budi", 2)];
+  const { host, show } = showScreen(null);
+  const room = (entries: readonly ObservedEntry[]) => {
+    show(
+      <main>
+        <h1 tabIndex={-1}>Lab 2</h1>
+        <List entries={entries} />
+      </main>,
+    );
+  };
+  const admitEveryone = () => {
+    settle();
+    const everyone = buttonOf(
+      host,
+      EXAMINATIONS.invigilation.admitEveryone(waiting.length),
+    );
+    everyone.focus();
+    everyone.click();
+  };
+  room([...waiting, second]);
+  admitEveryone();
+  room([second]);
+  expect(document.activeElement?.textContent).toBe("Citra");
+
+  room(waiting);
+  admitEveryone();
+  room([]);
+  expect(document.activeElement?.textContent).toBe("Lab 2");
+});
+
 /** platform/staff-interface/invigilation#Action whose answer is lost */
 test("an admission whose answer was lost is not said to have failed once the candidate is admitted", async () => {
   answerRequests(() => Promise.reject(new TypeError("Failed to fetch")));

@@ -20,10 +20,7 @@ unzip -p /tmp/provatia-candidate.zip candidate.json \
 ```
 
 ```json
-[
-  { "title": "Mars", "awaiting_release": false, "attempts": 1 },
-  { "title": "Mars, second sitting", "awaiting_release": false, "attempts": 1 }
-]
+[{ "title": "Mars", "awaiting_release": false, "attempts": 1 }]
 ```
 
 | In `candidate.json` | Holds |
@@ -33,15 +30,15 @@ unzip -p /tmp/provatia-candidate.zip candidate.json \
 | `examinations` | Each examination they were entered in: |
 | `entry` | their room, their time, the parts they chose, and their scores from elsewhere |
 | `record` | what happened: admissions, incidents, interventions, withdrawals with their reasons, and when each answer was saved |
-| `rank`, `rank_before_rescoring`, `score_reports`, `attempts` | the rank, the one before the last [rescoring](results.md#rescoring-an-examination) where that changed it, the reports, and [the result](results.md#the-result-of-an-attempt) of each completed attempt, with each answer, comment, score, mark, and correction, and without the right answers |
+| `rank`, `rank_before_rescoring`, `score_reports`, `attempts` | the rank, the one before the last rescoring where that changed it, the reports, and the result of each completed attempt, with each answer, comment, score, mark, and correction, and without the right answers |
 
 Beside it stand their [photo](../staff-guide.md#candidates), `photo.jpg`, where one is held, and each file they uploaded, as `<attempt>-<file>` with the extension of the name they gave it, such as `.docx`. Read the archive before you hand it over: the comments of markers, the incidents, and the reasons were written for staff.
 
 | Left out | Instead |
 |---|---|
-| The rank, the reports, and the attempts where `awaiting_release` is `true`, since the results are not [released](results.md#release) | Export it again after the release. Where none follows, since the entry is withdrawn, its candidate made no attempt or cancelled the result of each, or the examination lets its candidates read nothing, they are in it from the close on |
+| The rank, the reports, and the attempts where `awaiting_release` is `true`, since the results are not released | Export it again after the release. Where none follows, since the entry is withdrawn, its candidate made no attempt or cancelled the result of each, or the examination lets its candidates read nothing, they are in it from the close on |
 | An attempt still open | Export it again once it has ended |
-| The PDF document of a score report | [Download it](results.md#score-reports) by its number |
+| The PDF document of a score report | Download it by its number, with `POST /v1/reports/{report_number}/document` |
 
 A learner who came through the [LTI tool](../lti-tool.md) has no candidate record: the tool's operator [takes out](../lti-tool.md#taking-data-out) which attempts are theirs.
 
@@ -135,8 +132,8 @@ take_organisation /tmp/provatia-organisation
 | `content.jsonl` | The item bank |
 | `content/<test>-<version>.zip`, `content/<item>-<version>.zip` | Each test and item as a QTI package, which another system imports: its latest version, each that an examination offers, and each that scored an answer |
 | `content/<section>-<version>.xml`, `content/<stimulus>-<version>.xml` | The QTI document of each question set and passage |
-| `examinations.jsonl`, `<examination>/markers.json`, `<examination>/entries.jsonl`, `<examination>/incidents.jsonl` | Each examination with its settings, the [markers chosen](marking.md#who-marks-an-examination) for it, its candidates, and its incidents |
-| `<examination>/results.jsonl`, `<attempt>.json`, `<attempt>-<file>`, `<entry>.json` | Each entry's scores, rank, and score reports; [the result](results.md#the-result-of-an-attempt) of each completed attempt, and the files uploaded in it; and what happened to each entry. A draft has no results |
+| `examinations.jsonl`, `<examination>/markers.json`, `<examination>/entries.jsonl`, `<examination>/incidents.jsonl` | Each examination with its settings, the markers chosen for it, its candidates, and its incidents |
+| `<examination>/results.jsonl`, `<attempt>.json`, `<attempt>-<file>`, `<entry>.json` | Each entry's scores, rank, and score reports; the result of each completed attempt, and the files uploaded in it; and what happened to each entry. A draft has no results |
 | `<examination>/report.json` | The report of each closed examination: who was there, what happened, and the signatures of its staff, those under the reports of its rooms included |
 | `audit-records.jsonl` | The audit trail |
 
@@ -148,8 +145,8 @@ find /tmp/provatia-organisation -name 'att_*.json' -exec jq --raw-output '.items
 ```
 
 - An attempt still open and the PDF documents of score reports are left out, as for [one candidate](#one-candidate), and so are the photos and the [event log](events.md), which is kept for 90 days.
-- The [keys](results.md#score-reports) that verify the organisation's score reports are deleted with it. Keep what the address of the keys, which each printed score report names, answers before that, so that a report can be verified later.
-- An examination gives its results as a [table](results.md#exporting-the-results) and as [QTI documents](results.md#results-as-qti-documents) too, for a system that reads those.
+- The keys that verify the organisation's score reports are deleted with it. Before that, keep what `GET /v1/report-keys/{organization}` answers, so that a report can be verified later.
+- An examination gives its results as a table too, with `GET /v1/examinations/{examination}/results/export`, and as documents of QTI Results Reporting, with `GET /v1/examinations/{examination}/results/documents`, for a system that reads those.
 
 ## Marks of each marker
 
@@ -163,5 +160,5 @@ every /v1/audit-records "action=mark.record&from=$(at -2592000)" |
 ```
 
 ```json
-[{ "marker": "Rina Halim", "marks": 3 }]
+[{ "marker": "Rina Halim", "marks": 2 }]
 ```

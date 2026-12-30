@@ -204,20 +204,24 @@ export function answerRequests(
   return () => paths;
 }
 
-/** The files that the page saves from here on, none of which leaves it. */
-export function savedFiles(): readonly Blob[] {
-  const saved: Blob[] = [];
+/**
+ * The files that the page saves from here on, each under its name, none of
+ * which leaves it.
+ */
+export function savedFiles(): readonly File[] {
+  const saved: File[] = [];
+  let content = new Blob();
   const address = vi
     .spyOn(URL, "createObjectURL")
-    .mockImplementation((content) => {
-      if (content instanceof Blob) {
-        saved.push(content);
-      }
+    .mockImplementation((given) => {
+      content = given instanceof Blob ? given : content;
       return "blob:saved";
     });
   const click = vi
     .spyOn(HTMLAnchorElement.prototype, "click")
-    .mockImplementation(() => undefined);
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(new File([content], this.download));
+    });
   onTestFinished(() => {
     address.mockRestore();
     click.mockRestore();

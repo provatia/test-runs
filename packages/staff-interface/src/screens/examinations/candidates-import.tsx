@@ -531,7 +531,7 @@ export function CandidatesImport({
         chosenParts(needs, entry, examination).map(partName).join("; "),
       ]),
     );
-    saveFile(workbook, `${words.list.fileName}.xlsx`);
+    saveFile(workbook, `${words.list.fileName} ${examination.title}.xlsx`);
   };
   const rooms = roomsOf(examination, [], language).map(({ name }) => name);
   const newRoomsOf = (rows: readonly ListRow[]) =>

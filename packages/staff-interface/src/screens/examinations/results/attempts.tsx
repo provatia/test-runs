@@ -115,6 +115,7 @@ export function AttemptRow({
   note,
   examination,
   rankedBy,
+  hasIncident = false,
   row: { entry, attempt },
   actions,
 }: {
@@ -124,6 +125,8 @@ export function AttemptRow({
   readonly examination: string;
   /** The score that ranks beside others, shown in place of the total. */
   readonly rankedBy?: string | undefined;
+  /** Whether to say that an incident is recorded of the entry. */
+  readonly hasIncident?: boolean;
   readonly row: AttemptOf<ResultsOfEntry>;
   readonly actions?: ReactNode;
 }): ReactNode {
@@ -158,6 +161,7 @@ export function AttemptRow({
             : []),
           ...(entry.attempts.length === 1 ? [] : [words.attemptNumber(number)]),
           ...(cutShort.length === 0 ? [] : [words.isCutShort]),
+          ...(hasIncident ? [words.hasIncident] : []),
           ...(attempt.terminated ? [words.isTerminated] : []),
           ...(attempt.not_rescored ? [words.isNotRescored] : []),
           ...(entry.released_at === undefined ? [] : [words.isReleased]),

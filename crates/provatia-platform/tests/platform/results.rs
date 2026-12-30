@@ -196,6 +196,41 @@ async fn an_entry_released_before_its_result_is_final_is_counted_as_released() {
     assert_eq!(counts, [0, 0, 1], "{counted}");
 }
 
+/// platform/results-release#Counted with an incident
+#[tokio::test]
+async fn an_entry_of_which_an_incident_is_recorded_is_named_among_those_to_release() {
+    let sat = Sat::twice().await;
+    sat.change("UPDATE entries SET released_at = NULL, released_by = NULL")
+        .await;
+    let session = sat.administrator().await;
+    let examination = format!("/v1/examinations/{}", sat.examination);
+    let counts = async || {
+        let path = format!("{examination}/release");
+        let mut counted = sat.instance.read(&path, &session).await;
+        ["releasable_entries", "releasable_with_incidents"].map(|name| counted[name].take())
+    };
+    let [entries, noted] = counts().await;
+    assert_eq!(noted, json!([]));
+
+    let entry = entries[0].as_str().expect("an entry to release");
+    let recorded = sat
+        .instance
+        .post(
+            &format!("{examination}/entries/{entry}/incidents"),
+            &session,
+            &json!({ "text": "Had a telephone under the desk." }),
+        )
+        .await;
+    assert_eq!(
+        recorded.status(),
+        StatusCode::CREATED,
+        "{}",
+        recorded.text()
+    );
+
+    assert_eq!(counts().await, [json!([entry]), json!([entry])]);
+}
+
 /// The second attempt is under way as the ranks are computed, which an export
 /// has done at once, and is completed after.
 ///

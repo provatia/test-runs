@@ -123,6 +123,13 @@ The results of an examination SHALL say how many are to release, how many are no
 - **WHEN** an administrator opens the results of an open examination that releases each result as its candidate ends, 3 of which are released
 - **THEN** the screen says that 3 are released, and nothing of a release once the examination is closed
 
+### Requirement: Holding results back
+While results are to release, the staff interface SHALL say beside each whether an incident is recorded of its candidate, and SHALL say of how many before it releases them. It SHALL let a staff member release only some, SHALL begin that choice with every result to release, and SHALL let them take all out of it at once.
+
+#### Scenario: Candidate under investigation held back
+- **WHEN** an administrator releases the results of three candidates, of one of whom an invigilator recorded an incident
+- **THEN** the row of that candidate says that something was written down, and so does the question whether to release three; who then releases only some unticks that one, and the other two are released
+
 ### Requirement: Keys are checked before a release
 While an examination has results to release, the staff interface SHALL show above its results the questions least often answered right (`specs/platform/results-release` "Questions least often answered right"), and say that their keys be checked before the release. Each SHALL hold its number and its title, its share right in whole per cent, and how many chose the right option and how many the wrong one chosen most, and SHALL lead to the question. While they are counted, it SHALL say so.
 

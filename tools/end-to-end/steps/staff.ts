@@ -862,6 +862,7 @@ export async function releaseChosen(
   await administrator.goto(`/examinations/${id}/results`);
   await press(administrator, WORDS.more);
   await press(administrator, EXAMINATIONS.results.releaseSome);
+  await press(administrator, EXAMINATIONS.results.chooseNobody);
   for (const name of names) {
     await check(administrator, "checkbox", EXAMINATIONS.results.choose(name));
   }
