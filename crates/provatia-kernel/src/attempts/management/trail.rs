@@ -54,14 +54,15 @@ pub(crate) struct TrailEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, minimum = 1)]
     seconds: Option<i32>,
-    /// Why the attempt was suspended, where a reason was given, and `break`
-    /// for a resumption that ended its candidate's break.
+    /// Why the attempt was suspended, where a reason was given, `break` for a
+    /// resumption that ended its candidate's break, and `outage` for the one
+    /// at the end of an outage.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     reason: Option<SuspensionReason>,
     /// The kernel's time when it occurred. The end of a timed unit, of a break
-    /// at its limit, or of the delivery bears the moment it came, however late
-    /// the kernel applied it.
+    /// at its limit, or of the delivery, and the beginning and the end of an
+    /// outage bear the moment they came, however late the kernel applied them.
     #[serde(with = "time::serde::rfc3339")]
     occurred_at: OffsetDateTime,
 }

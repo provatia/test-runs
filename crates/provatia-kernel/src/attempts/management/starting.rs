@@ -367,13 +367,14 @@ async fn insert(
     // Read last, since loading the content takes nothing from the candidate's
     // time.
     let now = read_time(transaction).await?;
-    let schedule = delivered.part_schedule.as_deref().unwrap_or_default();
-    let closed_before_start = closed_before_start(delivery, schedule, &content, now)?;
+    let given = delivered.part_schedule.as_deref().unwrap_or_default();
+    let schedule = schedules::after_outages(transaction, given).await?;
+    let closed_before_start = closed_before_start(delivery, &schedule, &content, now)?;
     let session = new_session(
         &content,
         pinned.keys(),
         request,
-        (granted.additional_time, schedules::windows(schedule)),
+        (granted.additional_time, schedules::windows(&schedule)),
         now,
     )?;
     // Nothing would ever end an attempt that has ended as it begins, and it
@@ -391,8 +392,9 @@ async fn insert(
         "INSERT INTO attempts
              (tenant_id, attempt_id, delivery_id, candidate, preview, pnp_document, state, position,
               position_change, awaiting_stage, test_session, timers, pinned_rescoring,
-              scored_rescoring, awaiting_test_part, test_parts_closed_before_start, breaks_granted)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14, $15, $16)",
+              scored_rescoring, awaiting_test_part, test_parts_closed_before_start, breaks_granted,
+              time_runs_from)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14, $15, $16, $17)",
     )
     .bind(tenant)
     .bind(id)
@@ -410,6 +412,7 @@ async fn insert(
     .bind(AwaitedTestPart::of(&session, &content).map(sqlx::types::Json))
     .bind(sqlx::types::Json(&closed_before_start))
     .bind(granted.breaks)
+    .bind(now)
     .execute(&mut **transaction)
     .await?;
     plan::store(transaction, tenant, id, plan.iter()).await?;
