@@ -271,6 +271,20 @@ async fn answers_to_choose_out_of_their_bounds_are_refused_naming_each_member() 
     assert_refused(&cases).await;
 }
 
+/// platform/questions#Right option that gives fewer points
+#[tokio::test]
+async fn a_right_option_that_gives_fewer_points_than_another_is_refused() {
+    let mut scored = options(2);
+    for (option, points) in scored.iter_mut().zip([1, 5]) {
+        option["points"] = json!(points);
+    }
+    let of_right = |right: &str| request(&json!({ "options": scored, "right": right }));
+
+    assert_refused(&[(of_right("O0"), &["/right"])]).await;
+    let best = stated_question(&of_right("O1")).await;
+    best.expect("a question whose right option gives the most");
+}
+
 /// platform/questions#Whole number of more than 15 digits
 #[tokio::test]
 async fn a_whole_number_of_too_many_digits_is_refused_as_a_number_and_not_as_a_text() {

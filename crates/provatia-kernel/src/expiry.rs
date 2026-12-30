@@ -7,7 +7,6 @@
 //! different keys never wait for each other; the rest are deleted here, in
 //! batches that pass over the rows a request holds.
 
-use std::sync::Arc;
 use std::time::Duration;
 
 use provatia_api::EVENT_LIFETIME;
@@ -16,9 +15,8 @@ use provatia_service::transactions::unless_server_gone;
 use serde_json::json;
 
 use crate::api::idempotency::KEY_LIFETIME;
-use crate::database::{Database, Databases, directory_transaction};
+use crate::database::{Database, directory_transaction};
 use crate::leases::{self, LeasedWork};
-use crate::tenancy::Directory;
 
 /// How long after a deletion of what has expired ended the next begins: half
 /// of the hour within which a row is deleted once expired, so that the other
@@ -40,16 +38,13 @@ pub struct Expired {
     pub events: i64,
 }
 
-/// Deletes what has expired from the databases of `directory` once every
-/// [`EXPIRY_INTERVAL`] across the installation, for as long as it is polled,
-/// and logs what it deleted.
-pub(crate) async fn keep_expiring(directory: Arc<Directory>) {
-    let databases = directory.databases();
-    let main = databases.directory();
-    leases::run_every(LeasedWork::Expiry, main, EXPIRY_INTERVAL, || async {
-        let expired = expire(databases).await;
-        if expired != Expired::default() {
-            log::info(
+/// Deletes what has expired from `database` once every [`EXPIRY_INTERVAL`]
+/// across the installation, for as long as it is polled, and logs what it
+/// deleted, or why it did not, which leaves the rest to the next deletion.
+pub(crate) async fn keep_expiring(database: Database) {
+    leases::run_every(LeasedWork::Expiry, &database, EXPIRY_INTERVAL, || async {
+        match unless_server_gone(expire(&database)).await {
+            Ok(expired) if expired != Expired::default() => log::info(
                 "expired records were deleted",
                 [
                     ("idempotency_keys", json!(expired.idempotency_keys)),
@@ -59,40 +54,25 @@ pub(crate) async fn keep_expiring(directory: Arc<Directory>) {
                     ),
                     ("events", json!(expired.events)),
                 ],
-            );
+            ),
+            Ok(_) => {}
+            Err(error) => log::error(
+                "expired records were not deleted",
+                [("error", json!(log::chain(&error)))],
+            ),
         }
     })
     .await;
 }
 
-/// Deletes from every database of `databases` the idempotency keys first
-/// used more than `KEY_LIFETIME` ago, the candidate session tokens that have
-/// expired, and the events recorded more than [`EVENT_LIFETIME`] ago. A
-/// database's failure is logged and leaves its rows to the next deletion,
-/// and the rows of the others are deleted.
-pub async fn expire(databases: &Databases) -> Expired {
-    let mut expired = Expired::default();
-    for (name, database) in databases.with_names() {
-        match unless_server_gone(expire_in(database)).await {
-            Ok(of_database) => {
-                expired.idempotency_keys += of_database.idempotency_keys;
-                expired.candidate_session_tokens += of_database.candidate_session_tokens;
-                expired.events += of_database.events;
-            }
-            Err(error) => log::error(
-                "the expired records of a database were not deleted",
-                [
-                    ("database", json!(name.as_str())),
-                    ("error", json!(log::chain(&error))),
-                ],
-            ),
-        }
-    }
-    expired
-}
-
-/// Deletes from `database` what has expired, and returns how much.
-async fn expire_in(database: &Database) -> Result<Expired, sqlx::Error> {
+/// Deletes from `database` the idempotency keys first used more than
+/// `KEY_LIFETIME` ago, the candidate session tokens that have expired, and the
+/// events recorded more than [`EVENT_LIFETIME`] ago, and returns how many.
+///
+/// # Errors
+///
+/// Returns the database's error. What was deleted before it stays deleted.
+pub async fn expire(database: &Database) -> Result<Expired, sqlx::Error> {
     Ok(Expired {
         idempotency_keys: delete_expired(
             database,

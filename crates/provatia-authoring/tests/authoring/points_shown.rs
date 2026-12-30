@@ -6,9 +6,9 @@ use provatia_authoring::questions::choices::PointsFor;
 use provatia_authoring::questions::gaps::Filled;
 use provatia_authoring::questions::points::Points;
 use provatia_authoring::questions::{Answers, Asked, Question};
+use provatia_conformance::{assert_scores_are_read_as_run, score_by};
 use provatia_qti::{AssessmentItem, VariableValue};
 use provatia_qti_runtime::ItemInputError;
-use provatia_runtime_adapter::{assert_scores_are_read_as_run, score_by};
 
 use crate::any::any_question;
 use crate::support::identifier;
