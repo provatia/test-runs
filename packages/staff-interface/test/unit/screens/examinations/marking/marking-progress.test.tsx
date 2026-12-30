@@ -28,7 +28,7 @@ function essay(counted: Partial<ItemToMark["responses"]>): ItemToMark {
       awaiting_second_mark: 0,
       awaiting_adjudication: 0,
       awaiting_others: 0,
-      settled: 0,
+      marked: 0,
       ...counted,
     },
   };
@@ -61,7 +61,7 @@ test("a marker who has marked every response reads that they await another, and 
 test("a response to decide between two marks is offered, though every other is marked", async () => {
   answerRequests(() => ({
     title: "Mars",
-    items: [essay({ awaiting_adjudication: 1, settled: 2 })],
+    items: [essay({ awaiting_adjudication: 1, marked: 2 })],
   }));
   const { host } = showScreen(<Progress id="exm_1" readsExaminations />);
   await expect.poll(() => host.textContent).toContain(WORDS.toDecide(1));
