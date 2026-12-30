@@ -20,7 +20,7 @@ use provatia_qti_package::{
 };
 use provatia_qti_runtime::{ImageFile, ItemContent, TestContent, TestContentError, image_files};
 
-use crate::Refusal;
+use super::Refusal;
 
 type Files = BTreeMap<PackagePath, PackagedFile>;
 

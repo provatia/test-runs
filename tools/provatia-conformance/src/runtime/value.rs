@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use provatia_qti::{BaseType, Cardinality, File, Identifier, VariableValue, binding};
 use serde_json::{Map, Value as Json};
 
-use crate::Refusal;
+use super::Refusal;
 
 /// The cardinality and the base type of a value or a variable.
 pub(crate) type Type = (Cardinality, Option<BaseType>);
